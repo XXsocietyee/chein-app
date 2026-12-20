@@ -4,14 +4,6 @@ import CheinRoute
 import Combine
 import SwiftUI
 
-private func clubLine(_ club: L01Fixtures.Club) -> CheinCopy {
-    let groups = club.groups == 1 ? "upcoming group" : "upcoming groups"
-    return CheinCopy(
-        zh: "\(club.members) 位成员 · \(club.groups) 个近期团",
-        en: "\(club.members) \(club.members == 1 ? "member" : "members") · \(club.groups) \(groups)"
-    )
-}
-
 /// 俱乐部 root (`proto/pages/core/roots.js` id 'clubs', backgrounds from zz-bg.js, long-press from zz-ix.js,
 /// pull-to-refresh from zz-flow.js, card zoom from proto.js).
 struct ClubsPage: View {
@@ -65,13 +57,6 @@ struct ClubsPage: View {
         }
     }
 
-    /// zz-bg.js: the background is the visible tab's top club picture; loading/empty/signed-out keep the page
-    /// default (`bg: data.clubs[0].img`).
-    private var ambientPicture: String {
-        if shown == "normal", let top = clubs(for: tab).first { return top.picture }
-        return L01Fixtures.clubs[0].picture
-    }
-
     private func load() async {
         guard let provider = L01Live.provider else {
             live = nil
@@ -88,18 +73,41 @@ struct ClubsPage: View {
         live = result
     }
 
+    /// zzz-a1-roots-1219f.js: 推荐 / 我加入的 / 附近, or 同城 / 附近 for the merchant role.
+    private var tabTitles: [String] {
+        let titles = merchantPane
+            ? [CheinCopy(zh: "同城", en: "This city"), CheinCopy(zh: "附近", en: "Nearby")]
+            : [CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "我加入的", en: "Joined"), CheinCopy(zh: "附近", en: "Nearby")]
+        return titles.map { $0.text(lang) }
+    }
+
+    private var tabs: some View {
+        CheinPaperSegmented(
+            tabTitles,
+            selection: Binding(
+                get: { merchantPane ? min(tab, 1) : tab },
+                set: { next in session.clubsTab = next }
+            )
+        )
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+    }
+
     var body: some View {
         L01ClubsPullScroll(onRefresh: { reloads += 1 }) {
             VStack(alignment: .leading, spacing: 0) {
+                // zzz-a1-roots-1219f.js d.nav: 搜索, then ＋ (创建俱乐部 / 成为主理人); the merchant role has no ＋.
                 L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
-                    L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
-                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                         .background(.ultraThinMaterial, in: Circle())
+                    if !merchantPane {
+                        L01IconButton(system: "plus", label: CheinCopy(zh: "新建", en: "New")) { session.menu = createMenu }
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
                 }
                 if shown == "signed-out" {
                     L01ClubsSignedOut(
-                        title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"),
+                        title: CheinCopy(zh: "登录后查看俱乐部", en: "Log in to view clubs"),
                         detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Log in to view my clubs")
                     )
                 } else if shown == "denied" {
@@ -109,62 +117,35 @@ struct ClubsPage: View {
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { session.setState("clubs", "normal") }
                 } else if shown == "error" {
-                    // State gap (create area): the club list request can fail; one forward action.
-                    L01ClubsTabs(
-                        titles: [
-                            CheinCopy(zh: "推荐", en: "Recommended"),
-                            CheinCopy(zh: "我加入的", en: "Joined"),
-                            CheinCopy(zh: "附近", en: "Nearby")
-                        ],
-                        index: $session.clubsTab
-                    )
-                    .padding(.top, CheinSpace.side)
+                    tabs
                     if live != nil {
-                        // Live read failed: same layout as the prototype error (tabs + error, no create row).
                         failed
                     } else {
                         L01ClubsStateBox(
                             symbol: "exclamationmark.triangle",
-                            title: CheinCopy(zh: "俱乐部列表加载失败", en: "Club list failed to load"),
-                            detail: CheinCopy(zh: "俱乐部列表加载失败，请重试", en: "Couldn't load the club list. Retry."),
+                            title: CheinCopy(zh: "俱乐部没有加载出来", en: "Clubs didn't load"),
+                            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                             actionTitle: CheinCopy(zh: "重试", en: "Retry")
                         ) {
                             session.setState("clubs", "normal")
                         }
                     }
                 } else {
-                    L01ClubsTabs(
-                        titles: [
-                            CheinCopy(zh: "推荐", en: "Recommended"),
-                            CheinCopy(zh: "我加入的", en: "Joined"),
-                            CheinCopy(zh: "附近", en: "Nearby")
-                        ],
-                        index: $session.clubsTab
-                    )
-                    .padding(.top, CheinSpace.side)
-                    if shown == "refreshing" {
-                        L01HomeNotice(
-                            text: CheinCopy(zh: "正在更新俱乐部", en: "Updating clubs"),
-                            symbol: "arrow.triangle.2.circlepath",
-                            tone: CheinColor.textSecondary
-                        )
-                        .padding(.horizontal, CheinSpace.side)
-                    }
+                    if shown == "refreshing" { updating }
+                    tabs
                     if shown == "merchant-city" {
-                        L01HomeNotice(
-                            text: CheinCopy(zh: "同城范围暂未确认", en: "The same-city range isn't confirmed yet"),
-                            symbol: "exclamationmark.triangle.fill",
-                            tone: CheinColor.warning,
-                            actionTitle: CheinCopy(zh: "重试", en: "Retry")
-                        ) { session.setState("clubs", "merchant") }
-                        .padding(.horizontal, CheinSpace.side)
-                        L01Text(CheinCopy(zh: "网络异常，同城范围暂未确认", en: "Network error. The same-city range isn't confirmed yet."))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.bottom, CheinRadius.s)
+                        CheinSealList([
+                            CheinSealRowModel(
+                                id: "merchant-city",
+                                lead: .icon("exclamationmark.triangle.fill", tint: L01ClubsTone.warnTile),
+                                title: CheinCopy(zh: "同城范围未确认", en: "City range not confirmed").text(lang),
+                                subtitle: AnyView(Text(CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang))),
+                                dense: true
+                            ) { session.setState("clubs", "merchant") }
+                        ])
+                        .padding(.horizontal, CheinSpace.side - CheinSealMetric.side)
+                        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
                     }
-                    if !merchantPane { createRow }
                     pane
                         .id(tab)
                         .transition(.opacity)
@@ -172,15 +153,36 @@ struct ClubsPage: View {
             }
         }
         .padding(.top, -15)
-        .background(alignment: .top) { ambient }
+        .background { CheinSealTone.ground.ignoresSafeArea() }
         .task(id: reloads) { await load() }
     }
 
-    // MARK: sections
-
-    private var ambient: some View {
-        L01BAmbient(picture: ambientPicture)
+    /// `.a1-upd`: a small spinner and 更新中… above the tabs.
+    private var updating: some View {
+        HStack(spacing: CheinRadius.xs) {
+            ProgressView()
+                .controlSize(.mini)
+                .tint(CheinSealTone.ink2)
+            L01Text(CheinCopy(zh: "更新中…", en: "Updating…"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinSealTone.ink2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinRadius.xs)
+        .accessibilityElement(children: .combine)
     }
+
+    private var createMenu: L01Menu {
+        L01Menu(
+            title: CheinCopy(zh: "俱乐部", en: "Clubs"),
+            items: [
+                L01MenuItem(title: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") },
+                L01MenuItem(title: CheinCopy(zh: "成为主理人", en: "Become an organiser")) { session.open("club-apply") }
+            ]
+        )
+    }
+
+    // MARK: sections
 
     private var merchantPane: Bool {
         live == nil && (shown == "merchant" || shown == "merchant-empty" || shown == "merchant-city")
@@ -191,57 +193,109 @@ struct ClubsPage: View {
         return clubs(for: tab)
     }
 
-    private var createRow: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            L01Text(CheinCopy(zh: "创建你自己的俱乐部", en: "Start your own club"))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            Spacer(minLength: CheinSpace.side)
-            L01InlineButton(title: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+    /// Sample distances of the 附近 rows (prototype `['0.8', '1.6', '2.9']`); live clubs carry none.
+    private func distance(_ index: Int) -> String? {
+        guard live == nil else { return nil }
+        let km = ["0.8", "1.6", "2.9"]
+        return index < km.count ? km[index] : nil
+    }
+
+    private func membersCopy(_ club: L01Fixtures.Club) -> CheinCopy {
+        CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) \(club.members == 1 ? "member" : "members")")
+    }
+
+    private func termsCopy(_ club: L01Fixtures.Club) -> CheinCopy {
+        club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join")
+    }
+
+    /// `A1.row` for a club: 56 pt cover, name, one grey line.
+    private func clubRow(_ club: L01Fixtures.Club, sub: CheinCopy) -> CheinSealRowModel {
+        CheinSealRowModel(
+            id: club.id,
+            lead: .picture(AnyView(L01LivePicture(local: club.picture, url: club.coverURL))),
+            title: club.name.text(lang),
+            subtitle: AnyView(Text(sub.text(lang)))
+        ) {
+            session.open("club-detail", params: ["id": club.id], fromCard: true)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, 10)
+    }
+
+    /// The `.a1-list` panes (我加入的, 附近, both merchant tabs), inset to the 16 pt page margin.
+    private func list(_ rows: [CheinSealRowModel]) -> some View {
+        CheinSealList(rows)
+            .padding(.horizontal, CheinSpace.side - CheinSealMetric.side)
+            .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
     }
 
     @ViewBuilder
     private var pane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if tab == 1 && shown == "normal" && !merchantPane && !clubs(for: 1).isEmpty {
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L01Text(joinedLine(clubs(for: 1).count))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                    Spacer(minLength: CheinSpace.side)
-                    L01InlineButton(title: CheinCopy(zh: "管理我的俱乐部", en: "Manage my clubs")) { session.open("club-mine") }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinRadius.s)
-            }
             if shown == "loading" {
                 L01ClubsSkeleton(kind: .cards)
+                    .padding(.top, CheinSpace.side)
             } else if shown == "error" {
                 failed
             } else if shown == "merchant-empty" {
                 L01ClubsStateBox(
-                    symbol: "person.2",
-                    title: CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet")
+                    symbol: merchantTab == 1 ? "mappin.and.ellipse" : "person.2",
+                    title: merchantTab == 1 ? CheinCopy(zh: "附近还没有俱乐部", en: "No clubs nearby yet") : CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet")
                 )
             } else if shown == "empty" || listedClubs.isEmpty {
                 empty
+            } else if merchantPane || tab != 0 {
+                list(rows)
             } else {
-                VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                    ForEach(listedClubs) { club in
-                        L01ClubsCard(club: club, joined: tab == 1)
+                VStack(spacing: L01ClubsMetric.cardGap) {
+                    ForEach(Array(listedClubs.enumerated()), id: \.element.id) { i, club in
+                        L01ClubsCard(club: club, index: i)
                     }
                 }
+                .padding(.top, CheinSpace.titleToContent)
+                .padding(.bottom, CheinRadius.s)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func joinedLine(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "已加入 \(count) 个俱乐部", en: count == 1 ? "In 1 club" : "In \(count) clubs")
+    /// The list panes: 同城 / 附近 for the merchant role, 我加入的 (+ 管理我的俱乐部) and 附近 for players.
+    private var rows: [CheinSealRowModel] {
+        let items = listedClubs
+        if merchantPane && merchantTab == 0 {
+            return items.map { club in
+                let members = membersCopy(club)
+                let terms = termsCopy(club)
+                return clubRow(club, sub: CheinCopy(zh: "\(members.zh) · \(terms.zh)", en: "\(members.en) · \(terms.en)"))
+            }
+        }
+        if merchantPane || tab == 2 {
+            var out: [CheinSealRowModel] = []
+            for (i, club) in items.enumerated() {
+                out.append(clubRow(club, sub: nearbyLine(club, index: i)))
+            }
+            return out
+        }
+        var out: [CheinSealRowModel] = items.map { club in
+            clubRow(club, sub: CheinCopy(
+                zh: club.groups > 0 ? "会员 · \(club.groups) 个近期活动" : "会员 · 暂无活动",
+                en: club.groups > 0 ? "Member · \(club.groups) upcoming" : "Member · no events yet"
+            ))
+        }
+        out.append(CheinSealRowModel(
+            id: "club-mine",
+            lead: .icon("gearshape.fill", tint: CheinSealTone.tileStone),
+            title: CheinCopy(zh: "管理我的俱乐部", en: "Manage my clubs").text(lang),
+            dense: true
+        ) { session.open("club-mine") })
+        return out
+    }
+
+    private var merchantTab: Int { min(tab, 1) }
+
+    private func nearbyLine(_ club: L01Fixtures.Club, index: Int) -> CheinCopy {
+        if let km = distance(index) {
+            return CheinCopy(zh: "\(km) km · \(membersCopy(club).zh)", en: "\(km) km · \(membersCopy(club).en)")
+        }
+        return CheinCopy(zh: "\(membersCopy(club).zh) · \(club.city.zh)", en: "\(membersCopy(club).en) · \(club.city.en)")
     }
 
     /// A failed live read: one forward action, retry.
@@ -285,109 +339,78 @@ struct ClubsPage: View {
     }
 }
 
-/// `ui.seg(…, 'wide')` (cy-tabs wide): equal cells, 15 pt labels, a 44 pt bar with a hairline under it and an
-/// underline that hugs the selected label and slides across with an overshooting spring (roots.js placeThumb).
-private struct L01ClubsTabs: View {
-    let titles: [CheinCopy]
-    @Binding var index: Int
-    @Environment(\.cheinLang) private var lang
-    @Namespace private var underline
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    withAnimation(CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, CheinRadius.s)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(height: CheinRadius.xs * 0.375)
-                                    .matchedGeometryEffect(id: "bar", in: underline)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .bottom)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L01ClubsTabPress())
-                .accessibilityAddTraits(index == i ? .isSelected : [])
-            }
-        }
-        .overlay(alignment: .bottom) { L01ClubsHairline() }
-        .cheinHaptic(.selection, trigger: index)
-    }
+/// Prototype geometry of `.a1-clubcard` (zzz-a1-roots-1219f.js).
+private enum L01ClubsMetric {
+    /// `.a1-clubcard .cv{height:196px}`.
+    static let cover: CGFloat = 196
+    /// `.a1-clubcard+.a1-clubcard{margin-top:28px}`.
+    static let cardGap: CGFloat = 28
+    /// `A1.seal(…, { z: 40 })`, `right:14px;bottom:-14px`.
+    static let seal: CGFloat = 40
+    static let sealInset: CGFloat = 14
+    static let rotations: [Double] = [-6, 5, -3]
 }
 
-/// `.seg button:active { opacity: .62 }`.
-private struct L01ClubsTabPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.62 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
+enum L01ClubsTone {
+    /// `tint: '#9A5B00'` on the merchant 同城 warning row.
+    static let warnTile = Color(red: 0x9A / 255, green: 0x5B / 255, blue: 0x00 / 255)
 }
 
-/// `.pcard.club-card`: 204 pt photo card, city chip top-right, caption bottom-left over a bottom shade,
-/// press scale .98, tap zooms into club-detail, long-press lifts it with the glass menu.
+/// `.a1-clubcard`: a 196 pt cover (radius 20) with the club's 朱印 overlapping its lower-right edge, then name
+/// (20 bold), members · upcoming events · join-terms dot under it. Press scale, tap zooms into club-detail,
+/// long-press lifts it with the menu.
 private struct L01ClubsCard: View {
     let club: L01Fixtures.Club
-    /// 我加入的: the viewer is already a member, so the join terms chip is not shown.
-    var joined = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let index: Int
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+
+    private var eventsCopy: CheinCopy {
+        club.groups > 0
+            ? CheinCopy(zh: "\(club.groups) 个近期活动", en: "\(club.groups) upcoming \(club.groups == 1 ? "event" : "events")")
+            : CheinCopy(zh: "暂无活动", en: "No events yet")
+    }
+
+    private var membersCopy: CheinCopy {
+        CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) \(club.members == 1 ? "member" : "members")")
+    }
 
     var body: some View {
         L01Hold(make: { session.cardHoldMenu(page: "club-detail", params: ["id": club.id]) }) {
             Button {
                 session.consumeTap { session.open("club-detail", params: ["id": club.id], fromCard: true) }
             } label: {
-                ZStack(alignment: .bottomLeading) {
-                    cover
-                    VStack(alignment: .leading, spacing: 5) {
-                        if typeSize.isAccessibilitySize {
-                            cityChip
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                                .padding(.top, CheinRadius.s)
+                VStack(alignment: .leading, spacing: 0) {
+                    L01LivePicture(local: club.picture, url: club.coverURL)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: L01ClubsMetric.cover)
+                        .background(CheinSealTone.raised)
+                        .clipShape(RoundedRectangle(cornerRadius: CheinSealMetric.group, style: .continuous))
+                        .overlay(alignment: .bottomTrailing) {
+                            CheinSeal(
+                                String(club.name.text(lang).prefix(1)),
+                                size: L01ClubsMetric.seal,
+                                rotation: L01ClubsMetric.rotations[index % L01ClubsMetric.rotations.count]
+                            )
+                            .shadow(color: Color.black.opacity(0.35), radius: 7, y: 6)
+                            .offset(x: -L01ClubsMetric.sealInset, y: L01ClubsMetric.sealInset)
                         }
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L01Text(club.name)
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinSealTone.ink)
                             .multilineTextAlignment(.leading)
-                        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                            Image(systemName: "person.2")
-                                .font(.chein(.caption))
-                                .accessibilityHidden(true)
-                            L01Text(clubLine(club))
-                                .multilineTextAlignment(.leading)
+                            .padding(.trailing, L01ClubsMetric.seal)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: CheinRadius.s) { metaLine }
+                            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) { metaLine }
                         }
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                        L01Text(joined ? CheinCopy(zh: "已加入", en: "Joined") : club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join"))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinRadius.s)
-                            .padding(.vertical, CheinRadius.xs / 2)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .padding(.top, CheinRadius.xs)
                     }
-                    .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.top, L01ClubsMetric.sealInset)
+                    .padding(.horizontal, CheinRadius.xs / 2)
                 }
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3 + CheinSpace.side + 2, alignment: .bottomLeading)
-                .overlay(alignment: .topTrailing) {
-                    if !typeSize.isAccessibilitySize { cityChip }
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
-                .contentShape(CheinRadius.continuous(CheinRadius.card))
+                .contentShape(Rectangle())
             }
             .buttonStyle(L01CardTap())
             .padding(.horizontal, CheinSpace.side)
@@ -397,37 +420,17 @@ private struct L01ClubsCard: View {
         .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
     }
 
-    /// `.pcard` background-image (the club's own cover, aspect-fill) under `::after` 0 → 45% clear → 42% black.
-    private var cover: some View {
-        ZStack {
-            L01LivePicture(local: club.picture, url: club.coverURL)
-            // The progressive blur redraws the bundled picture, so it only belongs over that picture.
-            if L01LivePicture.remoteURL(club.coverURL) == nil {
-                L01APictureBlur(picture: club.picture)
-            }
-            LinearGradient(
-                stops: [
-                    .init(color: Color.clear, location: 0.45),
-                    .init(color: CheinColor.settingsGround.opacity(0.42), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var cityChip: some View {
-        HStack(spacing: CheinRadius.xs / 2) {
-            L01APin(style: .caption)
-            L01Text(club.city)
-        }
-        .font(.chein(.caption, weight: .semibold))
-        .foregroundStyle(CheinColor.textPrimary)
-        // `.chip`: 3 × 9 padding on rgba(255,255,255,.12) — a faint wash, not a frosted material.
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
-        .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
-        .padding(typeSize.isAccessibilitySize ? 0 : CheinRadius.s)
+    @ViewBuilder
+    private var metaLine: some View {
+        L01Text(membersCopy)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinSealTone.ink2)
+        L01Text(eventsCopy)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinSealTone.ink2)
+        CheinSealDot(
+            (club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join")).text(lang),
+            tone: club.free ? CheinSealTone.jade : CheinSealTone.warn
+        )
     }
 }

@@ -930,7 +930,8 @@ private struct L01RoamTicket: View {
         .frame(width: L01RoamMetric.ticketWidth)
         .frame(minHeight: L01RoamMetric.ticketHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background(CheinColor.textPrimary)
+        // `.xcx-ticket{background:#fff;color:#111}`: a white ticket body, not the cream ink.
+        .background(CheinCityStamp.paper)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 }
@@ -1021,45 +1022,45 @@ private struct L01RoamStateBox: View {
     }
 }
 
-/// The dark city map behind 漫游 (`map-9914601-dark.jpg`, brightened), with the side and top/bottom vignettes.
+/// The dark city map behind 漫游 (xcx-roam-root.js `.xcx-stage`): `map-9914601-dark.jpg` at 32 % on #1a1c20,
+/// under the side and top/bottom shades that fade into the page ground.
 private struct L01RoamMap: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        // `.amb>i.map{background:#111}` + `.amb>i.map>b{filter:brightness(1.6) contrast(1.15) saturate(1.1);
-        // opacity:.85;background-position:center 40%}` + the `::after` side and top/bottom vignettes.
         ZStack {
             CheinColor.ground
             GeometryReader { geo in
-                CheinPicture("gameplay/map-9914601-dark.jpg")
-                    .frame(width: geo.size.width, height: geo.size.height * 1.1)
-                    .offset(y: -geo.size.height * 0.04)
-                    // CSS brightness(1.6) multiplies channels. SwiftUI brightness adds a constant.
-                    .brightness(reduceTransparency ? -0.1 : 0.1875)
-                    .contrast(reduceTransparency ? 1.15 : 1.84)
-                    .saturation(1.1)
-                    .opacity(0.85)
+                ZStack {
+                    L01RoamMapTone.base
+                    CheinPicture("gameplay/map-9914601-dark.jpg")
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .opacity(reduceTransparency ? 0.18 : 0.32)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
             .clipped()
+            // `.shade`: 90deg #111 0 → .7 8 % → 0 26 % … 74 % → .7 92 % → 1, and 180deg 0 → .6 20 % → 0 34 % … 62 % → .9 78 % → 1.
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0.85), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.45), location: 0.08),
+                    .init(color: CheinColor.ground, location: 0),
+                    .init(color: CheinColor.ground.opacity(0.7), location: 0.08),
                     .init(color: CheinColor.ground.opacity(0), location: 0.26),
                     .init(color: CheinColor.ground.opacity(0), location: 0.74),
-                    .init(color: CheinColor.ground.opacity(0.45), location: 0.92),
-                    .init(color: CheinColor.ground.opacity(0.85), location: 1)
+                    .init(color: CheinColor.ground.opacity(0.7), location: 0.92),
+                    .init(color: CheinColor.ground, location: 1)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
             )
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0.9), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.45), location: 0.2),
+                    .init(color: CheinColor.ground, location: 0),
+                    .init(color: CheinColor.ground.opacity(0.6), location: 0.2),
                     .init(color: CheinColor.ground.opacity(0), location: 0.34),
-                    .init(color: CheinColor.ground.opacity(0), location: 0.7),
-                    .init(color: CheinColor.ground.opacity(0.45), location: 1)
+                    .init(color: CheinColor.ground.opacity(0), location: 0.62),
+                    .init(color: CheinColor.ground.opacity(0.9), location: 0.78),
+                    .init(color: CheinColor.ground, location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -1067,6 +1068,11 @@ private struct L01RoamMap: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// `.xcx-stage .map{background:#1a1c20}` under the map picture.
+private enum L01RoamMapTone {
+    static let base = Color(red: 0x1A / 255, green: 0x1C / 255, blue: 0x20 / 255)
 }
 
 #if DEBUG
