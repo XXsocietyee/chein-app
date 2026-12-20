@@ -11,6 +11,12 @@ class PlayerSettingsCleanupChecks(unittest.TestCase):
         text = (L15 / "SettingsScreen.swift").read_text(encoding="utf-8")
         self.assertNotIn('C("外观", "Appearance")', text)
 
+    def test_roam_history_hides_on_this_day(self):
+        """QA-116: 那年今日 is hidden in this release; the roam history tools offer only 月度回顾 and 导出."""
+        text = (ROOT / "CheinUI/Sources/L04Passport/HistoryPage.swift").read_text(encoding="utf-8")
+        self.assertNotIn('CheinLink.to("tools-anniversary")', text)
+        self.assertIn('CheinLink.to("tools-monthly-recap")', text)
+
 
 if __name__ == "__main__":
     unittest.main()

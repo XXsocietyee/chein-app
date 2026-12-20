@@ -217,9 +217,8 @@ struct HistoryPage: View {
     }
 
     private var tools: some View {
-        // `.§tools`: three equal 16pt-radius tiles 10pt apart, the prototype's calendar / filter / down glyphs.
+        // `.§tools`: equal 16pt-radius tiles 10pt apart (filter / down glyphs); 那年今日 stays hidden in this release.
         HStack(alignment: .top, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-            tool("calendar", L04Copy.anniversary, CheinLink.to("tools-anniversary"))
             tool("line.3.horizontal.decrease", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
             tool("chevron.down", L04Copy.exportShort, CheinLink.to("tools-export"))
         }
