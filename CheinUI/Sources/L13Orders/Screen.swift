@@ -125,6 +125,8 @@ struct L13Chrome: ViewModifier {
     var glassBack = false
     var trailing: L13Sheet?
     var info = false
+    /// `large: false` pages (入场码): the title sits inline in the bar.
+    var inline = false
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
 
@@ -132,7 +134,7 @@ struct L13Chrome: ViewModifier {
         content
             // Prototype pushed pages: large title under the back chevron, gliding to 17 pt on scroll.
             .navigationTitle(showsHeading ? title.text(lang) : "")
-            .navigationBarTitleDisplayMode(showsHeading ? .large : .inline)
+            .navigationBarTitleDisplayMode(showsHeading && !inline ? .large : .inline)
             .toolbar {
                 // A pushed page has the system back; the stack root draws one only to leave the lane.
                 if !pushed {
@@ -448,6 +450,7 @@ struct L13SheetHost: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 ruleLine(L13Copy.ruleEarly)
                 ruleLine(L13Copy.ruleLate)
+                ruleLine(L13Copy.ruleAfter)
                 ruleLine(L13Copy.rulePoints)
                 ruleLine(L13Copy.ruleSeats)
                 CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }

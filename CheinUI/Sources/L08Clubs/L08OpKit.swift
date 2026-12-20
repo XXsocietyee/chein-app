@@ -62,7 +62,7 @@ struct L08OpAvatar: View {
         if resolved.isEmpty {
             Text(String(name.text(lang).prefix(1)))
                 .font(.chein(size < CheinHit.minimum ? .footnote : .body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: size, height: size)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
@@ -90,7 +90,7 @@ struct L08OpMini: View {
 
     private var ink: Color {
         switch tone {
-        case .plain: return CheinColor.textPrimary
+        case .plain: return CheinPaper.ink
         case .warn: return CheinColor.warning
         case .red: return CheinColor.destructive
         }
@@ -109,7 +109,7 @@ struct L08OpMini: View {
                     .fixedSize()
                     .opacity(busy ? 0 : 1)
                 if busy {
-                    ProgressView().tint(CheinColor.textPrimary)
+                    ProgressView().tint(CheinPaper.ink)
                 }
             }
             .padding(.horizontal, CheinRadius.s)
@@ -137,7 +137,7 @@ struct L08OpPill: View {
     @State private var taps = 0
     @State private var blocked = 0
 
-    private var ink: Color { kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary }
+    private var ink: Color { kind == .primary ? CheinPaper.onPrimary : CheinPaper.ink }
 
     var body: some View {
         Button {
@@ -163,7 +163,7 @@ struct L08OpPill: View {
             .foregroundStyle(ink)
             .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.side + CheinRadius.xs)
             .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? CheinHit.minimum : CheinSpace.cta)
-            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
             .opacity(ready ? 1 : 0.38)
             .contentShape(Capsule())
         }
@@ -193,7 +193,7 @@ struct L08OpStateBox: View {
             L08Text(copy: title, style: .title3, weight: .bold)
                 .multilineTextAlignment(.center)
             if let detail {
-                L08Text(copy: detail, style: .subhead, color: CheinColor.textSecondary)
+                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink2)
                     .multilineTextAlignment(.center)
             }
             if let primary, let action {
@@ -206,7 +206,7 @@ struct L08OpStateBox: View {
         .frame(maxWidth: .infinity)
         .overlay(
             CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5)
+                .strokeBorder(CheinPaper.ink3.opacity(0.5), lineWidth: 0.5)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.l)
@@ -218,13 +218,13 @@ struct L08OpStateBox: View {
         if bare {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
@@ -306,8 +306,8 @@ struct L08OpBottomBar<Content: View>: View {
         .background(
             LinearGradient(
                 stops: [
-                    Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
-                    Gradient.Stop(color: CheinColor.ground, location: 0.4)
+                    Gradient.Stop(color: CheinPaper.ground.opacity(0), location: 0),
+                    Gradient.Stop(color: CheinPaper.ground, location: 0.4)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -360,7 +360,7 @@ struct L08OpSkeleton: View {
 
     private var bar: some View {
         RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-            .fill(CheinColor.surface)
+            .fill(CheinPaper.card)
     }
 }
 
@@ -372,11 +372,11 @@ struct L08OpQR: View {
         let cells = L08OpQR.cells(seed)
         return Canvas { context, size in
             let unit = min(size.width, size.height) / 23
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.primaryFill))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinPaper.primary))
             for (index, on) in cells.enumerated() where on {
                 let x = CGFloat(index % 21 + 1) * unit
                 let y = CGFloat(index / 21 + 1) * unit
-                context.fill(Path(CGRect(x: x, y: y, width: unit + 0.5, height: unit + 0.5)), with: .color(CheinColor.primaryText))
+                context.fill(Path(CGRect(x: x, y: y, width: unit + 0.5, height: unit + 0.5)), with: .color(CheinPaper.onPrimary))
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -422,12 +422,12 @@ struct L08OpChip: View {
         } label: {
             Text(title.text(lang))
                 .font(.chein(.footnote, weight: .medium))
-                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                .foregroundStyle(on ? CheinPaper.onPrimary : CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinRadius.s + 2)
                 .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
-                .background(on ? CheinColor.primaryFill : CheinColor.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(on ? Color.clear : CheinColor.textTertiary, lineWidth: 0.5))
+                .background(on ? CheinPaper.primary : CheinPaper.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(on ? Color.clear : CheinPaper.ink3, lineWidth: 0.5))
                 .opacity(disabled ? 0.35 : 1)
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())

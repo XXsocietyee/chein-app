@@ -23,11 +23,11 @@ struct L08StageCard: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack(spacing: 6) {
                 L08DtPulseDot()
-                L08Text(copy: CheinCopy(zh: "现在要做", en: "To do now"), style: .caption, color: CheinColor.textSecondary)
+                L08Text(copy: CheinCopy(zh: "现在要做", en: "To do now"), style: .caption, color: CheinPaper.ink2)
             }
             L08Text(copy: stage.label, style: .title3, weight: .bold)
             if let hint = stage.hint, stage != .publish {
-                L08Text(copy: hint, style: .footnote, color: CheinColor.textSecondary)
+                L08Text(copy: hint, style: .footnote, color: CheinPaper.ink2)
             }
             if let lead = stage.lead {
                 L08StageLine(reached: lead)
@@ -46,7 +46,7 @@ struct L08StageCard: View {
         )
         .overlay {
             CheinRadius.continuous(CheinRadius.m)
-                .stroke(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5)
+                .stroke(CheinPaper.ink.opacity(0.12), lineWidth: 0.5)
         }
         .animation(CheinMotion.push, value: stage.rawValue)
     }
@@ -96,7 +96,7 @@ struct L08StageLine: View {
     var body: some View {
         Self.steps.enumerated().reduce(Text(verbatim: "")) { (line: Text, item: (offset: Int, element: CheinCopy)) -> Text in
             let piece = Text(verbatim: (item.offset > 0 ? " → " : "") + item.element.text(lang))
-                .foregroundColor(item.offset <= reached ? CheinColor.textPrimary : CheinColor.textTertiary)
+                .foregroundColor(item.offset <= reached ? CheinPaper.ink : CheinPaper.ink3)
             return line + piece
         }
         .font(.chein(.caption))
@@ -117,7 +117,7 @@ struct L08DirectorPick: View {
             L08Text(
                 copy: CheinCopy(zh: "这个主题有多场活动，选一场进入导演台", en: "This theme has several sessions. Pick one to open the director desk"),
                 style: .footnote,
-                color: CheinColor.textSecondary
+                color: CheinPaper.ink2
             )
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

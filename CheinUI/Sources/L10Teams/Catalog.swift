@@ -22,7 +22,7 @@ public enum L10Teams {
         CheinPageSpec(
             id: "my-teams",
             title: "我的队伍",
-            states: ["normal", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty"]
+            states: ["normal", "teams", "invite-open", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty"]
         ),
         CheinPageSpec(
             id: "club-topic-detail",
@@ -228,12 +228,15 @@ public struct L10TeamsRoot: View {
                                 teamID: params["teamId"].flatMap(Int.init),
                                 registered: { CheinSessionPage.path(for: $0) != nil }) {
         case .live(let destination):
-            if destination == "team-join" {
+            if destination == "team-join", let code = params["code"], !code.isEmpty {
+                // Owner 12-19: a received invitation is a sheet over 我的队伍, never the old join page.
+                MyTeamsView(state: "loading", live: liveData, inviteCode: code)
+            } else if destination == "team-join" {
                 TeamJoinView(state: "code-entry", live: liveData)
             } else if destination == "team-create", let liveData {
                 TeamCreateLiveView(live: liveData)
             } else {
-                MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData)
+                MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData, inviteCode: params["code"])
             }
         case .liveTeam(let teamID):
             if let liveData {
@@ -341,7 +344,7 @@ struct L10StateBrowser: View {
             L10TeamsRoot(pageID: pageID, state: state)
                 .id(state)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 }
 

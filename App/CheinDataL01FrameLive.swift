@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import Foundation
 import L01Frame
@@ -220,7 +221,8 @@ final class L01FrameLive: L01FrameData {
                     startDate: row.startDate ?? "",
                     place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                     distanceMeters: row.distanceMeters,
-                    coverURL: L01FrameLive.nonempty(row.imageURL)
+                    coverURL: L01FrameLive.nonempty(row.imageURL),
+                    productType: row.productType
                 )
             }
             activitiesRead = true
@@ -230,6 +232,87 @@ final class L01FrameLive: L01FrameData {
         guard ticketsRead || activitiesRead else { return .failed(message: "") }
         let value = L01LiveRoam(tickets: tickets, activities: activities)
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+    }
+
+    // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
+
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
+        let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
+        do {
+            let items = try await reader.section(core)
+            var seen = Set<HomeFeedDestination>()
+            let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> {
+        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
+        guard page > 0 else { return .empty }
+        do {
+            let result = try await reader.page(query: HomeFeedQuery(kind: activities ? .activities : .topics), number: page)
+            let rows = result.items.map(L01FrameLive.homeCard)
+            if rows.isEmpty && page == 1 { return .empty }
+            return .loaded(L01LiveHomePage(cards: rows, hasMore: result.hasMore && !rows.isEmpty))
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func l01HomeCounts() async -> L01LiveHomeCounts {
+        guard let session, session.isSignedIn else { return L01LiveHomeCounts(unread: nil, tickets: nil) }
+        var unread: Int?
+        let inbox: MessagingSessionReader = session.messagingReader
+        if inbox.isConfigured, let rows = try? await inbox.messagingConversations() {
+            unread = rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
+        }
+        var tickets: Int?
+        if let wallet = try? await session.ticketWalletReader.ticketWallet() {
+            tickets = wallet.tickets.filter { $0.isWalletUsable }.count
+        }
+        return L01LiveHomeCounts(unread: unread, tickets: tickets)
+    }
+
+    private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
+        let isActivity: Bool
+        let id: String
+        switch item.id {
+        case .activity(let value): isActivity = true; id = String(value)
+        case .topic(let value): isActivity = false; id = String(value)
+        }
+        let tags = item.feedTags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var distance: String?
+        if let meters = item.distanceMeters, meters.isFinite, meters >= 0 {
+            distance = meters < 1000 ? "\(Int(meters.rounded())) m" : String(format: "%.1f km", meters / 1000)
+        }
+        var time = ""
+        if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            time = HomeFeedDate.display(raw, locale: Locale.current)
+        }
+        var price: Int?
+        if let amount = item.amount {
+            let value = NSDecimalNumber(decimal: amount).doubleValue
+            if value.isFinite, value >= 0 { price = Int(value.rounded(.up)) }
+        }
+        var stops: Int?
+        if case .topic(let topic) = item { stops = topic.locationCount }
+        return L01LiveHomeCard(
+            id: id,
+            isActivity: isActivity,
+            title: item.name,
+            eyebrow: item.featuredClubText ?? tags.first ?? "",
+            price: price,
+            time: time,
+            place: item.place ?? "",
+            coverURL: nonempty(item.imageURL),
+            distance: distance,
+            beta: item.isBeta,
+            productType: item.productType,
+            stops: stops
+        )
     }
 
     // MARK: 本月足迹
@@ -286,8 +369,18 @@ final class L01FrameLive: L01FrameData {
         }
         var orders: [L01LiveOrderCard]?
         if let page = try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) {
+            let now = Date()
             orders = page.rows.prefix(6).map { row in
-                L01LiveOrderCard(id: String(row.id), title: L01FrameLive.nonempty(row.title) ?? "", coverURL: L01FrameLive.nonempty(row.coverURL))
+                let (status, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
+                return L01LiveOrderCard(
+                    id: String(row.id),
+                    title: L01FrameLive.nonempty(row.title) ?? "",
+                    coverURL: L01FrameLive.nonempty(row.coverURL),
+                    startDate: L01FrameLive.nonempty(row.startDate),
+                    amount: row.actualPaidAmount,
+                    status: status,
+                    tone: tone
+                )
             }
         }
         guard session.account?.id == owner else { return .failed(message: "") }
@@ -334,6 +427,20 @@ final class L01FrameLive: L01FrameData {
     }
 
     // MARK: helpers
+
+    /// The 订单 row's status dot: same lifecycle projection as 我的订单 (`historyState`), display only.
+    private static func orderStatus(_ state: OrderLifecycleState) -> (CheinCopy, L01LiveOrderCard.Tone) {
+        switch state {
+        case .pendingPayment: (CheinCopy(zh: "待付款", en: "Awaiting payment"), .warn)
+        case .notStarted: (CheinCopy(zh: "未开始", en: "Not started"), .ok)
+        case .inProgress, .unknown: (CheinCopy(zh: "进行中", en: "In progress"), .ok)
+        case .completed: (CheinCopy(zh: "已完成", en: "Completed"), .off)
+        case .refunding, .manualRefund: (CheinCopy(zh: "退款中", en: "Refunding"), .warn)
+        case .refunded: (CheinCopy(zh: "已退款", en: "Refunded"), .off)
+        case .cancelled, .expired: (CheinCopy(zh: "已取消", en: "Cancelled"), .off)
+        case .nonRefundable: (CheinCopy(zh: "不可退款", en: "Non-refundable"), .off)
+        }
+    }
 
     private static func nonempty(_ text: String?) -> String? {
         guard let text else { return nil }

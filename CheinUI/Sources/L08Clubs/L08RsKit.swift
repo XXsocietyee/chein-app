@@ -28,7 +28,7 @@ struct L08RsPage<Trailing: View, Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 if let subtitle {
-                    L08Text(copy: subtitle, style: .footnote, color: CheinColor.textTertiary)
+                    L08Text(copy: subtitle, style: .footnote, color: CheinPaper.ink3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
@@ -38,7 +38,7 @@ struct L08RsPage<Trailing: View, Content: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .navigationTitle(title.text(lang))
         .l08LargeTitle()
         .l08RsNav(forceBack: forceBack) { trailing }
@@ -110,7 +110,7 @@ struct L08RsTitle: View {
         VStack(alignment: .leading, spacing: subtitle == nil ? 0 : CheinRadius.m) {
             L08Text(copy: title, style: .largeTitle, weight: .bold)
             if let subtitle {
-                L08Text(copy: subtitle, style: .footnote, color: CheinColor.textTertiary)
+                L08Text(copy: subtitle, style: .footnote, color: CheinPaper.ink3)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,15 +164,15 @@ struct L08RsMini: View {
 
     private var foreground: Color {
         switch tone {
-        case .plain: return CheinColor.textPrimary
+        case .plain: return CheinPaper.ink
         case .warn: return CheinColor.warning
         case .red: return CheinColor.destructive
-        case .primary: return CheinColor.primaryText
+        case .primary: return CheinPaper.onPrimary
         }
     }
 
     private var fill: Color {
-        tone == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+        tone == .primary ? CheinPaper.primary : CheinColor.secondaryFill
     }
 
     var body: some View {
@@ -230,9 +230,9 @@ struct L08RsWideButton: View {
                     .font(.chein(.body, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .foregroundStyle(primary ? CheinPaper.onPrimary : CheinPaper.ink)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill.opacity(0.6), in: Capsule())
+            .background(primary ? CheinPaper.primary : CheinColor.secondaryFill.opacity(0.6), in: Capsule())
             .overlay(Capsule().stroke(primary ? Color.clear : CheinColor.secondaryFill, lineWidth: 0.5))
             .contentShape(Capsule())
         }
@@ -253,7 +253,7 @@ struct L08RsAvatar: View {
         if path.isEmpty {
             Text(String(name.text(lang).prefix(1)))
                 .font(.chein(.subhead, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: size, height: size)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
@@ -266,7 +266,7 @@ struct L08RsAvatar: View {
 /// Small rounded tag (role badge, 已取消, 主理人).
 struct L08RsTag: View {
     let copy: CheinCopy
-    var tint: Color = CheinColor.textSecondary
+    var tint: Color = CheinPaper.ink2
 
     var body: some View {
         L08Text(copy: copy, style: .caption, weight: .semibold, color: tint)
@@ -314,7 +314,7 @@ struct L08RsErrorNote: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L08Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.destructive)
                 if let detail {
-                    L08Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                    L08Text(copy: detail, style: .footnote, color: CheinPaper.ink2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -368,15 +368,15 @@ struct L08RsSkeleton: View {
             ForEach(0..<rows, id: \.self) { _ in
                 HStack(alignment: .top, spacing: CheinRadius.s) {
                     CheinRadius.continuous(CheinRadius.s)
-                        .fill(CheinColor.surface)
+                        .fill(CheinPaper.card)
                         .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent * 2, height: CheinSpace.rowHeight + CheinRadius.xs)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         CheinRadius.continuous(CheinRadius.xs / 2)
-                            .fill(CheinColor.surface)
+                            .fill(CheinPaper.card)
                             .frame(height: CheinSpace.side)
                             .padding(.trailing, CheinSpace.side * 2)
                         CheinRadius.continuous(CheinRadius.xs / 2)
-                            .fill(CheinColor.surface)
+                            .fill(CheinPaper.card)
                             .frame(height: CheinRadius.s)
                             .padding(.trailing, CheinSpace.rowHeight + CheinSpace.side)
                     }
@@ -406,7 +406,7 @@ struct L08RsSearchField: View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinPaper.ink2)
             field
             if !text.isEmpty {
                 Button {
@@ -414,7 +414,7 @@ struct L08RsSearchField: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinPaper.ink3)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -433,13 +433,13 @@ struct L08RsSearchField: View {
             TextField(placeholder.text(lang), text: $text)
                 .focused(focused)
                 .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .submitLabel(.search)
                 .accessibilityLabel(Text(placeholder.text(lang)))
         } else {
             TextField(placeholder.text(lang), text: $text)
                 .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .submitLabel(.search)
                 .accessibilityLabel(Text(placeholder.text(lang)))
         }
@@ -557,7 +557,7 @@ struct L08RsRosterSearch: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L08RsSearchField(placeholder: CheinCopy(zh: "昵称或手机号后四位", en: "Nickname or last 4 digits of phone number"), text: $query, inset: false, focused: $focused)
                 if hits.isEmpty {
-                    L08Text(copy: CheinCopy(zh: "没有找到这位报名人", en: "No registrant found"), style: .subhead, color: CheinColor.textTertiary)
+                    L08Text(copy: CheinCopy(zh: "没有找到这位报名人", en: "No registrant found"), style: .subhead, color: CheinPaper.ink3)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
                         .transition(.opacity)
@@ -571,7 +571,7 @@ struct L08RsRosterSearch: View {
                                 .l08RsRise(index, step: 0.04)
                         }
                     }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -671,14 +671,14 @@ struct L08RsBox: View {
         VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                .background(CheinColor.surface, in: Circle())
+                .background(CheinPaper.card, in: Circle())
                 .accessibilityHidden(true)
             L08Text(copy: title, style: .title3, weight: .bold)
                 .multilineTextAlignment(.center)
             if let detail {
-                L08Text(copy: detail, style: .subhead, color: CheinColor.textSecondary)
+                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink2)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: CheinSpace.rowHeight * 4.5)
             }
@@ -716,13 +716,13 @@ struct L08RsBox: View {
                 if isSpinning {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(action.primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .tint(action.primary ? CheinPaper.onPrimary : CheinPaper.ink)
                 }
             }
-            .foregroundStyle(action.primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .foregroundStyle(action.primary ? CheinPaper.onPrimary : CheinPaper.ink)
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
             .frame(minWidth: CheinSpace.rowHeight * 2, minHeight: CheinHit.minimum)
-            .background(action.primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(action.primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(L08RsPress(scale: 0.97))
@@ -775,7 +775,7 @@ struct L08RsSheetHead: View {
         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
             Text(title.text(lang))
                 .font(.chein(.title1, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -800,7 +800,7 @@ struct L08RsField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L08Text(copy: label, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
+            L08Text(copy: label, style: .footnote, weight: .medium, color: CheinPaper.ink3)
                 .padding(.horizontal, CheinRadius.xs / 2)
             input
                 .background(error == nil ? Color.clear : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
@@ -825,7 +825,7 @@ struct L08RsField: View {
                     if showsCount {
                         Text("\(text.count)/\(limit)")
                             .font(.chein(.caption))
-                            .foregroundStyle(error == nil ? CheinColor.textTertiary : CheinColor.destructive)
+                            .foregroundStyle(error == nil ? CheinPaper.ink3 : CheinColor.destructive)
                             .contentTransition(.numericText())
                     }
                 }
@@ -840,14 +840,14 @@ struct L08RsField: View {
                 if text.isEmpty {
                     Text(placeholder.text(lang))
                         .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinPaper.ink3)
                         .padding(.horizontal, CheinRadius.m + CheinRadius.xs / 4)
                         .padding(.vertical, CheinRadius.m + CheinRadius.xs / 4)
                         .allowsHitTesting(false)
                 }
                 TextEditor(text: $text)
                     .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .scrollContentBackground(.hidden)
                     .padding(.horizontal, CheinRadius.s)
                     .padding(.vertical, CheinRadius.xs)
@@ -856,7 +856,7 @@ struct L08RsField: View {
         } else {
             TextField(placeholder.text(lang), text: $text)
                 .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .padding(.horizontal, CheinRadius.m + CheinRadius.xs / 4)
                 .frame(minHeight: CheinSpace.fieldHeight)
         }
@@ -881,13 +881,13 @@ struct L08RsSmall: View {
         } label: {
             Text(title.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .foregroundStyle(primary ? CheinPaper.onPrimary : CheinPaper.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.xs / 2)
                 .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
-                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill.opacity(0.6), in: Capsule())
+                .background(primary ? CheinPaper.primary : CheinColor.secondaryFill.opacity(0.6), in: Capsule())
                 .overlay(Capsule().stroke(primary ? Color.clear : CheinColor.secondaryFill, lineWidth: 0.5))
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())

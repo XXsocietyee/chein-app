@@ -8,7 +8,6 @@ import PhotosUI
 enum TopicEditorMode { case publish, edit }
 
 struct TopicEditorScreen: View {
-    @Environment(\.l18HasSystemBack) private var hasSystemBack
     var mode: TopicEditorMode
     var state: String
     @Environment(\.cheinLang) private var lang
@@ -17,6 +16,8 @@ struct TopicEditorScreen: View {
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var form: Draft
+    /// The draft as it was opened (or last saved): Cancel asks before dropping anything past it.
+    @State private var baseline: Draft
     /// Live topic categories (`L18PublishData`); nil keeps the prototype category set.
     @State private var liveCats: [L18PublishOption]?
     /// Live media: the real photo picker for 竖版 / 横版封面, then the project editor's topic image upload.
@@ -89,8 +90,10 @@ struct TopicEditorScreen: View {
         _live = State(initialValue: state)
         if mode == .edit {
             _form = State(initialValue: Draft.project())
+            _baseline = State(initialValue: Draft.project())
         } else if state == "step2" {
             _form = State(initialValue: Draft.step2())
+            _baseline = State(initialValue: Draft.step2())
         } else {
             let name = initialName.trimmingCharacters(in: .whitespacesAndNewlines)
             var draft = Draft()
@@ -107,6 +110,7 @@ struct TopicEditorScreen: View {
                 _toast = State(initialValue: CheinCopy(zh: "已创建「\(draft.name)」", en: "Created “\(draft.name)”"))
             }
             _form = State(initialValue: draft)
+            _baseline = State(initialValue: draft)
         }
         _soldLocked = State(initialValue: mode == .edit && state == "published")
     }
@@ -119,8 +123,6 @@ struct TopicEditorScreen: View {
                 CheinColor.ground.ignoresSafeArea()
             }
             VStack(spacing: 0) {
-                nav.padding(.top, -6)
-                    .zIndex(1)
                 Group {
                     if live == "loading" {
                         ScrollView { L18TopicEdSkeleton() }
@@ -347,6 +349,11 @@ struct TopicEditorScreen: View {
             }
         }
         .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
+        // Full-screen cover (NATIVE-RULES R3): Cancel leading, Done trailing, both system toolbar items.
+        .navigationTitle(live == "step2" && mode == .edit ? c("故事流", "Story flow").text(lang) : "")
+        .l18TitleMode(large: false)
+        .toolbar { editorToolbar }
+        .l18EditorCancel(dirty: edited) { cancelEditing() }
         .l18Push($pushed)
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
@@ -384,22 +391,53 @@ struct TopicEditorScreen: View {
         return held && ["published", "step3", "normal", "submitting", "review"].contains(live)
     }
 
-    private var nav: some View {
-        HStack {
-            if !hasSystemBack { CheinBackButton { leave() } }
-            Spacer(minLength: CheinSpace.side)
-            if live == "step2" && mode == .edit {
-                L18Label(copy: c("故事流", "Story flow"), style: .body, weight: .semibold, align: .center)
+    /// Anything typed since the editor opened or last saved.
+    private var edited: Bool { form != baseline && !["review", "published", "submitting"].contains(live) }
+
+    private var showsTools: Bool {
+        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+    }
+
+    @ToolbarContentBuilder
+    private var editorToolbar: some ToolbarContent {
+        if showsTools {
+            ToolbarItem(placement: .l18Trail) {
+                L18IconButton(system: "eye", label: c("预览", "Preview")) { openSheet(.preview) }
             }
-            Spacer(minLength: CheinSpace.side)
-            if !["signed-out", "no-permission", "loading", "error", "step2"].contains(live) {
-                L18IconButton(system: "eye", label: c("预览", "Preview"), glass: true) { openSheet(.preview) }
-                L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { menu = .more }
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            ToolbarItem(placement: .l18Trail) {
+                L18IconButton(system: "ellipsis", label: L18Copy.more) { menu = .more }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        ToolbarItem(placement: .confirmationAction) {
+            if busy == "draft" {
+                ProgressView()
+            } else {
+                Button(action: finishEditing) {
+                    L18Label(copy: c("完成", "Done"), style: .body, weight: .semibold)
+                }
+                .disabled(busy != nil || live == "submitting")
+            }
+        }
+    }
+
+    /// Cancel: leave at once when nothing changed, otherwise ask before dropping the edits.
+    private func cancelEditing() {
+        guard edited else { return leave() }
+        buzz.play(.warning)
+        ask = L18Ask(
+            title: c("放弃未保存的修改？", "Discard unsaved changes?"),
+            message: c("这次的修改还没有保存为草稿。", "These changes haven't been saved as a draft."),
+            confirm: L18Copy.giveUp,
+            cancel: L18Copy.keepEditing,
+            danger: true,
+            action: .discard
+        )
+    }
+
+    /// Done: nothing to keep → close; 发布主题 saves the draft, then closes; 编辑主题 asks to submit the changes for review.
+    private func finishEditing() {
+        guard edited else { return leave() }
+        if mode == .edit { askSave() } else { saveDraft(thenLeave: true) }
     }
 
     private var createPage: some View {
@@ -3357,6 +3395,8 @@ struct TopicEditorScreen: View {
 
     private func confirmAsk(_ action: Ask) {
         switch action {
+        case .discard:
+            leave()
         case .withdraw(let back):
             go(back)
             buzz.play(.success)
@@ -3693,7 +3733,7 @@ struct TopicEditorScreen: View {
         if busy == "draft" { busy = nil }
     }
 
-    private func saveDraft() {
+    private func saveDraft(thenLeave: Bool = false) {
         guard busy == nil else { return }
         if sheet != nil || menu != nil {
             closeSheet()
@@ -3708,6 +3748,8 @@ struct TopicEditorScreen: View {
             guard live == origin, form == snapshot else { return }
             buzz.play(.success)
             form.saved = "saved"
+            baseline = form
+            if thenLeave { return leave() }
             go("draft")
             report(c("已保存草稿", "Draft saved"))
         }
@@ -4769,7 +4811,7 @@ extension TopicEditorScreen {
     }
 
     enum Ask: Equatable {
-        case lock, unlist, cancelPublish, clearDraft, saveEdit, realName
+        case lock, unlist, cancelPublish, clearDraft, saveEdit, realName, discard
         case withdraw(String)
         case deleteChapter(String)
         case deleteNode(String, Int)

@@ -15,6 +15,7 @@ struct HistoryPage: View {
     @State private var liveTick = 0
     /// Server passport totals, so the summary shows even when this device holds no walks.
     @State private var summary: L04LiveSummary?
+    @State private var toolTaps = 0
 
     init(state: String) {
         self.state = state
@@ -75,13 +76,12 @@ struct HistoryPage: View {
                         .padding(.bottom, CheinRadius.xs)
                     }
                     if mode == "normal" || mode == "partial" {
-                        // `.§tot` 18pt above `.§tools`, then 16pt to the fog map and to the first card.
-                        VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        // R4 roam-history: big stats, the three tool pills 26 pt below, then month groups.
+                        VStack(alignment: .leading, spacing: 0) {
                             totals
-                            tools
-                            map
+                            tools.padding(.top, 26)
                             cards
-                            if canLoadMore { more }
+                            if canLoadMore { more.padding(.top, 16) }
                         }
                     } else if mode == "in-progress" {
                         if summary != nil { totals.padding(.bottom, CheinSpace.side) }
@@ -100,7 +100,7 @@ struct HistoryPage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(CheinAmbientGround())
+        .background(CheinPaper.ground.ignoresSafeArea())
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -180,36 +180,25 @@ struct HistoryPage: View {
         .padding(.vertical, 28)
     }
 
+    /// `R4.stats([总距离 km, 次漫游, 用时], { cols: 3, cls: 'big' })`: 40 pt values.
     private var totals: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                // `.§big`: 900 italic 64px — the largest Dynamic Type large title (60pt).
-                Text(totalKilometers)
-                    .font(L04Font(.largeTitle, weight: .black, italic: true))
-                    .dynamicTypeSize(.accessibility5)
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(L04Copy.kmUnit.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                if let summary, settled?.isEmpty ?? true {
-                    mini("\(summary.trips)", L04Copy.roamCount)
-                    mini(summary.shops.map(String.init) ?? "—", L04Copy.shopCount)
-                    mini("—", L04Copy.timeTaken)
-                } else if let settled {
-                    mini("\(max(settled.count, summary?.trips ?? 0))", L04Copy.roamCount)
-                    mini(summary?.shops.map(String.init) ?? "\(settled.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
-                    mini(L04HistoryLive.totalTime(settled), L04Copy.timeTaken)
-                } else {
-                    mini("4", L04Copy.roamCount)
-                    mini("10", L04Copy.shopCount)
-                    mini("5:11", L04Copy.timeTaken)
-                }
-            }
+        let trips: String
+        let time: String
+        if let summary, settled?.isEmpty ?? true {
+            trips = "\(summary.trips)"
+            time = "—"
+        } else if let settled {
+            trips = "\(max(settled.count, summary?.trips ?? 0))"
+            time = L04HistoryLive.totalTime(settled)
+        } else {
+            trips = "4"
+            time = "5:11"
         }
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        return CheinPaperStats([
+            CheinPaperStat(L04Copy.totalDistance.text(lang), value: totalKilometers, unit: "km"),
+            CheinPaperStat(L04Copy.roamCount.text(lang), value: trips),
+            CheinPaperStat(L04Copy.timeTaken.text(lang), value: time)
+        ], size: 40)
     }
 
     /// Server distance first (all walks); confirmed device walks only when the server did not send it.
@@ -222,144 +211,79 @@ struct HistoryPage: View {
     /// Live walks the server has confirmed; a syncing walk has no stats to add.
     private var settled: [L04LiveRun]? { live?.filter { !$0.syncing } }
 
-    private func mini(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-            Text(value)
-                .font(L04Font(.title2, weight: .heavy, italic: true))
-                .foregroundStyle(CheinColor.textPrimary)
-            Text(label.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .l04Wrap()
-        }
-        .frame(minHeight: CheinHit.minimum, alignment: .leading)
-    }
-
     private var tools: some View {
-        // `.§tools`: equal pills 10pt apart, icon beside the label (filter / download). 那年今日 is hidden (P30).
-        HStack(alignment: .top, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
+        // `.r4-tools`: equal 40 pt capsules 10 pt apart (filter / download). 那年今日 is hidden (P30, QA-116).
+        HStack(alignment: .top, spacing: 10) {
             tool("line.3.horizontal.decrease", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
-            tool("square.and.arrow.down", L04Copy.exportShort, CheinLink.to("tools-export"))
+            tool("arrow.down.to.line", L04Copy.exportShort, CheinLink.to("tools-export"))
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinPaper.side)
     }
 
     private func tool(_ symbol: String, _ title: CheinCopy, _ page: String) -> some View {
-        L04Hit(haptic: .selection) { session.open(page) } label: {
-            HStack(spacing: CheinRadius.xs) {
-                Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityHidden(true)
-                Text(title.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l04Wrap(.center)
+        Button {
+            toolTaps += 1
+            session.open(page)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title.text(lang)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .padding(.vertical, CheinRadius.xs)
-            .padding(.horizontal, CheinRadius.xs)
-            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
         }
+        .buttonStyle(CheinPaperPillStyle())
+        .sensoryFeedback(.selection, trigger: toolTaps)
     }
 
-    private var map: some View {
-        L04Hit(haptic: .light) { session.open(CheinLink.to("roam-map")) } label: {
-            ZStack(alignment: .bottomLeading) {
-                L04FogMap(scene: .overview, historyOverview: true)
-                L04Legend()
-                    .padding(CheinRadius.xs + CheinRadius.xs / 4)
+    /// Month groups: `.r4-gh` header, then an inset `.r4-list` of tall rows (route well, title, date, km · time).
+    private var groups: [(header: CheinCopy?, runs: [L04Run])] {
+        var out: [(header: CheinCopy?, runs: [L04Run])] = []
+        for run in runs {
+            if run.month != nil || out.isEmpty {
+                out.append((run.month, [run]))
+            } else {
+                out[out.count - 1].runs.append(run)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: L04Metric.map)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .contentShape(Rectangle())
         }
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
+        return out
     }
 
     private var cards: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            ForEach(Array(runs.enumerated()), id: \.element.id) { index, run in
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    if let month = run.month {
-                        // `.§month`: 13pt bold, 20pt in, 18pt above and 8pt above its first card.
-                        Text(month.text(lang))
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                            .padding(.top, index == 0 ? 0 : CheinRadius.xs)
-                    }
-                    runCard(run)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                if let header = group.header {
+                    CheinPaperGroupTitle(header.text(lang))
+                } else {
+                    Color.clear.frame(height: 30).accessibilityHidden(true)
                 }
-                // rjin: each card rises 0.06 s after the one above; a card read in by 加载更多 rises on its own.
-                .l04Rise(run.id == L04Data.extraRun.id ? 0 : index, step: 0.06)
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    ForEach(Array(group.runs.enumerated()), id: \.element.id) { row, run in
+                        runRow(run, divider: row > 0)
+                    }
+                }
+                .l04Rise(index, step: 0.06)
             }
         }
     }
 
-    private func runCard(_ run: L04Run) -> some View {
-        L04Hit(haptic: .light) {
-            session.open(CheinLink.to("roam-record"), state: "normal", params: ["ts": run.id])
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                L04FogMap(scene: .card(run.route))
-                    .frame(height: L04Metric.cardMap)
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                        Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                            .foregroundStyle(CheinColor.textPrimary)
-                        Text(run.title.text(lang))
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .l04Wrap()
-                        Spacer(minLength: CheinSpace.side)
-                        Text(run.dateCard.text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                    }
-                    if run.syncing {
-                        Label(L04Copy.syncing.text(lang), systemImage: "arrow.triangle.2.circlepath")
-                            .font(.chein(.subhead, weight: .medium))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.titleToContent) {
-                            pair(run.km, L04Copy.kmUnit)
-                            pair(L04Copy.shopsCount(run.shops).text(lang), L04Copy.shops)
-                            pair(run.time, L04Copy.timeTaken)
-                        }
-                    }
-                    if !run.syncing, run.medals.isEmpty == false || run.stamps > 0 {
-                        HStack(spacing: CheinRadius.xs) {
-                            ForEach(run.medals, id: \.zh) { _ in
-                                L04Mark(symbol: "star", gold: true, compact: true)
-                            }
-                            if run.stamps > 0 {
-                                Text(L04Copy.stamps(run.stamps).text(lang))
-                                    .font(.chein(.caption, weight: .medium))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .lineLimit(1)
-                                    // .chip: a 26 pt pill, not a tap target (the whole card is).
-                                    .padding(.horizontal, CheinRadius.xs)
-                                    .padding(.vertical, CheinRadius.xs / 2)
-                                    .background(CheinColor.secondaryFill, in: Capsule())
-                            }
-                        }
-                    }
-                }
-                .padding(CheinSpace.side)
-            }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .padding(.horizontal, CheinSpace.side)
+    private func runRow(_ run: L04Run, divider: Bool) -> some View {
+        CheinPaperA1Row(
+            lead: .well("point.topleft.down.to.point.bottomright.curvepath"),
+            title: run.title.text(lang),
+            sub: run.dateCard.text(lang),
+            divider: divider,
+            action: { session.open(CheinLink.to("roam-record"), state: "normal", params: ["ts": run.id]) }
+        ) {
+            Text(verbatim: run.syncing ? L04Copy.syncing.text(lang) : "\(run.km) km · \(run.time)")
+                .monospacedDigit()
+                .lineLimit(1)
         }
-        .accessibilityLabel(Text(run.syncing ? "\(run.dateCard.text(lang)) \(run.title.text(lang))" : "\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
+        .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang))"))
         .accessibilityValue(Text(run.syncing ? L04Copy.syncing.text(lang) : runSummary(run)))
     }
 
     private func runSummary(_ run: L04Run) -> String {
         var details = [
+            "\(run.km) km",
             "\(L04Copy.shops.text(lang)) \(run.shops)",
             "\(L04Copy.timeTaken.text(lang)) \(run.time)"
         ]
@@ -372,37 +296,26 @@ struct HistoryPage: View {
         return details.joined(separator: lang == .zh ? "，" : ", ")
     }
 
-    private func pair(_ value: String, _ label: CheinCopy) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-            Text(value)
-                .font(L04Font(.title3, weight: .heavy, italic: true))
-                .foregroundStyle(CheinColor.textPrimary)
-            Text(label.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-        }
-    }
-
+    /// `.r4-more` 加载更多: a centred text button.
     private var more: some View {
-        L04Hit(haptic: .selection) { loadMore() } label: {
+        Button { loadMore() } label: {
             Text((loadingMore ? L04Copy.readingHistory : L04Copy.loadMoreHistory).text(lang))
                 .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap(.center)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                .padding(.horizontal, CheinSpace.side)
+                .foregroundStyle(CheinPaper.ink2)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, CheinPaper.side)
     }
 
     private var skeleton: some View {
         VStack(spacing: CheinRadius.s) {
             ForEach(0..<3, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(CheinColor.textPrimary.opacity(0.06))
-                    .frame(height: 180)
-                    .padding(.horizontal, CheinSpace.side)
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(CheinPaper.card)
+                    .frame(height: 72)
+                    .padding(.horizontal, CheinPaper.side)
             }
         }
         .l04Shimmer()

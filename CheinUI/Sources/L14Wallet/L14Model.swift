@@ -249,6 +249,9 @@ final class L14Session: ObservableObject {
     @Published var pickedWithdrawID = "x1"
     @Published var email = "tanxz@example.com"
     @Published var showContact = false
+    /// The organiser / merchant who settles this player's earnings offline (OD #41). Samples carry one;
+    /// live has no counterpart read yet, so the page shows no withdrawal entry.
+    @Published var counterpart: L14Counterpart?
     @Published var sheet: L14Sheet?
     /// Sheets a newer one has covered. The covered sheet scales back to 0.92.
     @Published var sheetBehind: [L14Sheet] = []
@@ -290,6 +293,7 @@ final class L14Session: ObservableObject {
         titles = live == nil ? L14Fixture.titles : []
         invoices = live == nil ? L14Fixture.invoices : []
         applyGroups = live == nil ? L14Fixture.applyGroups : []
+        counterpart = live == nil ? L14Fixture.counterpart : nil
         selectedTitleID = live == nil ? (L14Fixture.titles.first(where: \.isDefault)?.id ?? "h1") : ""
         if live == nil { seedApply(pageID: pageID, params: params) }
     }

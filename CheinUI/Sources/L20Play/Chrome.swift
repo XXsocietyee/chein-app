@@ -308,7 +308,7 @@ struct PlayScrollKey: PreferenceKey {
 }
 
 enum PlayTrail {
-    case filter, scan, chat, rank, tools
+    case filter, scan, chat, rank, tools, share
 }
 
 struct Txt: View {
@@ -722,6 +722,8 @@ struct PlayNav: View {
     var showTitle: Bool = true
     /// `nav.clear` hero pages: glass circle buttons over the picture.
     var glass: Bool = false
+    /// Direction A play skin: the trailing tool is a glass circle with the `--glass-edge` hairline.
+    var paper: Bool = false
 
     @ViewBuilder var body: some View {
         HStack(spacing: 0) {
@@ -756,6 +758,8 @@ struct PlayNav: View {
             icon("medal", "排行榜") { session.open("leaderboard") }
         case .tools:
             icon("ellipsis", "游玩工具") { session.sheet = .feTools }
+        case .share:
+            icon("square.and.arrow.up", "分享") { session.sheet = .share }
         case nil:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
@@ -768,7 +772,10 @@ struct PlayNav: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
-                    if glass { Circle().fill(.ultraThinMaterial) }
+                    if glass || paper { Circle().fill(.ultraThinMaterial) }
+                }
+                .overlay {
+                    if paper { Circle().strokeBorder(CheinPaper.ink.opacity(0.16), lineWidth: 0.5) }
                 }
                 .contentShape(Rectangle())
         }
@@ -785,6 +792,8 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     /// `nav: { clear: true }`: the nav floats over a full-bleed hero; its title and glass backing
     /// fade in once the hero has scrolled under it (`.screen.hero-past`).
     var clear: Bool = false
+    /// Direction A 朱印 ground and ink (proto `zzzz-r4-1219f.js` `.screen.r4s`), 20 pt title margin.
+    var paper: Bool = false
     private let content: Content
     private let bottom: Bottom
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -795,11 +804,12 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     private var titleTravel: CGFloat { CheinSpace.cta + CheinRadius.xs / 2 }
     @State private var heroPast = false
 
-    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom) {
+    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, paper: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom) {
         self.navTitle = navTitle
         self.largeTitle = largeTitle
         self.trailing = trailing
         self.clear = clear
+        self.paper = paper
         self.content = content()
         self.bottom = bottom()
     }
@@ -862,10 +872,12 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
+    private var titleSide: CGFloat { paper ? 20 : CheinSpace.side }
+
     private func heading(_ title: String) -> some View {
         Text(L20Copy.s(title).text(lang))
             .font(.chein(.largeTitle, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
+            .foregroundStyle(paper ? CheinPaper.ink : CheinColor.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -874,7 +886,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         let progress = min(1, max(0, -scrollY / titleTravel))
         let compact = !typeSize.isAccessibilitySize && progress >= 0.92
         VStack(spacing: 0) {
-            PlayNav(title: largeTitle == nil ? navTitle : nil, trailing: trailing)
+            PlayNav(title: largeTitle == nil ? navTitle : nil, trailing: trailing, paper: paper)
                 .overlay {
                     if let largeTitle, compact {
                         Text(L20Copy.s(navTitle ?? largeTitle).text(lang))
@@ -897,7 +909,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                             .opacity(reduceMotion && !compact ? 1 : 0)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityHidden(!reduceMotion || compact)
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.horizontal, titleSide)
                             .padding(.bottom, CheinSpace.titleToContent)
                     }
                     content
@@ -913,14 +925,14 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 if let largeTitle, !reduceMotion {
                     GeometryReader { proxy in
                         let p = progress
-                        let dx = (proxy.size.width - titleSize.width) / 2 - CheinSpace.side
+                        let dx = (proxy.size.width - titleSize.width) / 2 - titleSide
                         let dy = (CheinHit.minimum + titleSize.height) / 2
                         let fade = Double(min(1, (1 - p) / 0.08))
                         heading(largeTitle)
                             .scaleEffect(1 - 0.5 * p)
                             .offset(x: dx * p, y: max(0, scrollY) - dy * p)
                             .opacity(fade)
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.horizontal, titleSide)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityHidden(compact)
                     }
@@ -928,18 +940,20 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 }
             }
             bottom
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, titleSide)
                 .padding(.bottom, CheinSpace.side)
-                .background(CheinColor.ground)
+                .background(paper ? CheinPaper.ground : CheinColor.ground)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background { CheinAmbientGround() }
+        .background {
+            if paper { CheinPaper.ground.ignoresSafeArea() } else { CheinAmbientGround() }
+        }
     }
 }
 
 extension PlayScreen where Bottom == EmptyView {
-    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(navTitle: navTitle, largeTitle: largeTitle, trailing: trailing, clear: clear, content: content, bottom: { EmptyView() })
+    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, paper: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(navTitle: navTitle, largeTitle: largeTitle, trailing: trailing, clear: clear, paper: paper, content: content, bottom: { EmptyView() })
     }
 }
 

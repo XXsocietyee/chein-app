@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import Foundation
 
@@ -158,8 +159,12 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     /// Nil when the server omits the distance.
     public let distanceMeters: Double?
     public let coverURL: String?
+    /// `productType` as sent: 1 城市定向, 2 自由探索 (the `.xcx-ac .tag` chip); nil when omitted.
+    public let productType: Int?
 
-    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?) {
+    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?,
+                productType: Int? = nil) {
+        self.productType = productType
         self.id = id
         self.title = title
         self.startDate = startDate
@@ -254,11 +259,90 @@ public protocol L01FrameData: AnyObject {
     /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
     /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
+    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections).
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]>
+    /// 首页 发现: one page of the 主题 (`activities: false`) or 活动 stream, 1-based.
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
+    /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
+    func l01HomeCounts() async -> L01LiveHomeCounts
 }
 
 public extension L01FrameData {
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
+    func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
+}
+
+/// 首页 rails read through the same home-feed reader as the old home (`HomeFeedSection`).
+public enum L01HomeSection: String, Sendable, Equatable {
+    /// 推荐主题 rail.
+    case recommended
+    /// 附近 list.
+    case nearby
+}
+
+/// One 推荐主题 stamp, 附近 row or 发现 card on 首页, already in display text.
+public struct L01LiveHomeCard: Sendable, Equatable, Identifiable {
+    public let id: String
+    /// Opens `activity-detail` when true, otherwise `topic-detail`.
+    public let isActivity: Bool
+    public let title: String
+    /// Category / club label (发现 eyebrow, 附近 subtitle).
+    public let eyebrow: String
+    /// Lowest price in yuan; nil unknown, 0 free.
+    public let price: Int?
+    /// Start time display text; empty = long-term open.
+    public let time: String
+    public let place: String
+    public let coverURL: String?
+    /// "1.2 km" style, nil when not sent.
+    public let distance: String?
+    public let beta: Bool
+    /// 1 城市定向, 2 自由探索; nil when not sent.
+    public let productType: Int?
+    /// Stop count (`locationCount`), nil when not sent.
+    public let stops: Int?
+
+    public init(id: String, isActivity: Bool, title: String, eyebrow: String = "", price: Int? = nil, time: String = "",
+                place: String = "", coverURL: String? = nil, distance: String? = nil, beta: Bool = false,
+                productType: Int? = nil, stops: Int? = nil) {
+        self.id = id
+        self.isActivity = isActivity
+        self.title = title
+        self.eyebrow = eyebrow
+        self.price = price
+        self.time = time
+        self.place = place
+        self.coverURL = coverURL
+        self.distance = distance
+        self.beta = beta
+        self.productType = productType
+        self.stops = stops
+    }
+}
+
+/// One page of the 发现 主题 / 活动 stream.
+public struct L01LiveHomePage: Sendable, Equatable {
+    public let cards: [L01LiveHomeCard]
+    public let hasMore: Bool
+
+    public init(cards: [L01LiveHomeCard], hasMore: Bool) {
+        self.cards = cards
+        self.hasMore = hasMore
+    }
+}
+
+/// The bell badge and the 我的票夹 value; nil = not read (badge hidden, no value).
+public struct L01LiveHomeCounts: Sendable, Equatable {
+    public let unread: Int?
+    public let tickets: Int?
+
+    public init(unread: Int?, tickets: Int?) {
+        self.unread = unread
+        self.tickets = tickets
+    }
 }
 
 /// 漫游护照 readings; nil = not sent (shown as "—").
@@ -284,14 +368,49 @@ public struct L01LivePassport: Sendable, Equatable {
 
 /// One 我的订单 cover card on 主页.
 public struct L01LiveOrderCard: Sendable, Equatable, Identifiable {
+    public enum Tone: Sendable, Equatable { case ok, warn, off }
     public let id: String
     public let title: String
     public let coverURL: String?
+    /// 主页 `订单` row sub line pieces, as sent: start day ("yyyy-MM-dd…") and the amount paid.
+    public let startDate: String?
+    public let amount: Decimal?
+    /// The order-history status word (已完成 / 待开始 …) and its dot tone; nil when it could not be derived.
+    public let status: CheinCopy?
+    public let tone: Tone
 
-    public init(id: String, title: String, coverURL: String?) {
+    public init(id: String, title: String, coverURL: String?, startDate: String? = nil, amount: Decimal? = nil,
+                status: CheinCopy? = nil, tone: Tone = .off) {
         self.id = id
         self.title = title
         self.coverURL = coverURL
+        self.startDate = startDate
+        self.amount = amount
+        self.status = status
+        self.tone = tone
+    }
+}
+
+/// A season stamp book (冬季 · 老城): seal glyphs in order and whether each is stamped. Season stamps are not served
+/// in v1 (owner decision 52), so the live profile sends nil and the 主页 strip stays out of the page.
+public struct L01LiveStampBook: Sendable, Equatable {
+    public let id: String
+    public let title: String
+    public let seals: [Seal]
+    public struct Seal: Sendable, Equatable {
+        public let glyph: String
+        public let stamped: Bool
+        public init(glyph: String, stamped: Bool) {
+            self.glyph = glyph
+            self.stamped = stamped
+        }
+    }
+    public var stamped: Int { seals.filter(\.stamped).count }
+
+    public init(id: String, title: String, seals: [Seal]) {
+        self.id = id
+        self.title = title
+        self.seals = seals
     }
 }
 
@@ -311,10 +430,13 @@ public struct L01LiveProfile: Sendable, Equatable {
     public let badgeCount: Int?
     /// Nil when the order history could not be read.
     public let orders: [L01LiveOrderCard]?
+    /// The current season stamp book; nil while season stamps are not served (owner decision 52).
+    public let stampBook: L01LiveStampBook?
 
     public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
                 streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
-                orders: [L01LiveOrderCard]?) {
+                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil) {
+        self.stampBook = stampBook
         self.level = level
         self.city = city
         self.following = following

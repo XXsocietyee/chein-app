@@ -7,9 +7,10 @@ import CheinAssets
 
 /// Sizes taken from the ticket and coupon present screens. CheinDesign has no token for them.
 enum L13PresentMetrics {
-    static let deckWidth: CGFloat = 309
-    static let deckHeight: CGFloat = 464
-    static let neighborGap: CGFloat = 13
+    /// `.tb2-wc`: 300 × 432 cards, 14 pt apart (zzz-r2-1219f.js).
+    static let deckWidth: CGFloat = 300
+    static let deckHeight: CGFloat = 432
+    static let neighborGap: CGFloat = 14
     static let walletCode: CGFloat = 214
     static let cardWidth: CGFloat = 310
     static let ticketLoadHeight: CGFloat = 430
@@ -439,58 +440,53 @@ struct L13TicketWalletView: View {
     private var showStart: Bool { showsDeck && !current.locked && !current.noGame }
 
     var body: some View {
-        // `.ticketing-b-wl` is an absolutely laid-out full screen: title top 92, team pill 146,
-        // deck 200 (309 × 464), count 676, start pill 52 high at bottom 60 — measured from the screen top.
-        GeometryReader { geo in
-            let screenH = geo.size.height
-            // The native back row ends lower than the web nav: at least one title gap under it, more under a tall bar.
-            let drop = max(CheinSpace.titleToContent, geo.safeAreaInsets.top + CheinRadius.s - 92)
-            let deckTop: CGFloat = 200 + drop
-            let startBottom: CGFloat = 60
-            // On short phones only, reserve space for the counter and the start button.
-            let available = screenH - deckTop - startBottom - CheinSpace.cta - 40
-            let deckH = min(L13PresentMetrics.deckHeight, max(CheinSpace.rowHeight * 4, available))
-            let wallet = ZStack(alignment: .topLeading) {
-                if showsDeck {
-                    atmosphere
-                }
-                if showsDeck {
-                    teamSlot
-                        .padding(.top, 146 + drop)
-                        .zIndex(4)
-                    deck(height: deckH)
-                        .padding(.top, deckTop)
-                        .zIndex(2)
-                    startButton
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, startBottom)
-                        .zIndex(6)
-                } else {
-                    status
-                        .padding(.top, 180 + drop)
-                        .zIndex(3)
-                }
-                burst
-                    .zIndex(7)
-            }
-            .frame(width: geo.size.width, height: screenH, alignment: .topLeading)
+        // `.tb2-wl` (zzz-r2-1219f.js): the system large title 票夹, the stamp-card deck, `1 / n`, the team row,
+        // then the one cream 开始游戏 / 查看记录 capsule; the 订单 list sits in the toolbar.
+        Group {
             if typeSize.isAccessibilitySize {
-                accessibleWallet(width: geo.size.width)
-            } else if live == "normal" {
-                ScrollView {
-                    VStack(spacing: CheinRadius.s) {
-                        wallet
-                        pills
-                            .padding(.bottom, CheinHit.minimum)
-                    }
-                }
-                .background(CheinColor.ground)
+                accessibleWallet
             } else {
-                wallet
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if showsDeck {
+                            deck(height: L13PresentMetrics.deckHeight)
+                                .padding(.top, 12)
+                            teamSlot
+                                .padding(.top, 10)
+                            if showStart {
+                                startButton
+                                    .padding(.horizontal, 20)
+                                    .padding(.top, 14)
+                            }
+                            if live == "normal" {
+                                pills
+                                    .padding(.top, 16)
+                            }
+                        } else {
+                            status
+                                .padding(.top, CheinSpace.sectionTop)
+                        }
+                    }
+                    .padding(.bottom, CheinHit.minimum)
+                }
+                .scrollDisabled(flipped)
             }
         }
-        .ignoresSafeArea(.container, edges: typeSize.isAccessibilitySize ? [] : [.top, .bottom])
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .overlay { burst }
         .modifier(L13Chrome(title: L13Copy.tickets, clear: true, trailing: nil))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    session.go(CheinLink.to("order-list"))
+                } label: {
+                    Image(systemName: "list.bullet")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "订单", en: "Orders").text(lang)))
+            }
+        }
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .overlay { L13CoverHost(stack: $covers) }
         .onChange(of: current.locked, initial: true) { _, locked in
@@ -518,15 +514,15 @@ struct L13TicketWalletView: View {
         }
     }
 
-    // At accessibility sizes the title, team, ticket and controls own their height.
-    private func accessibleWallet(width: CGFloat) -> some View {
+    // At accessibility sizes the team, ticket and controls own their height.
+    private var accessibleWallet: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 if showsDeck {
                     if current.team != nil && !flipped { teamSlot }
-                    deck(height: L13PresentMetrics.deckHeight, maxWidth: width - 2 * CheinSpace.side)
+                    deck(height: L13PresentMetrics.deckHeight)
                     if showStart {
-                        startButton.padding(.horizontal, CheinSpace.side)
+                        startButton.padding(.horizontal, 20)
                     }
                     if live == "normal" { pills }
                 } else {
@@ -535,45 +531,15 @@ struct L13TicketWalletView: View {
             }
             .padding(.vertical, CheinSpace.side)
         }
-        .background { if showsDeck { atmosphere } }
-        .overlay { burst }
     }
 
     private var pillShape: AnyShape {
         typeSize.isAccessibilitySize ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule())
     }
 
-    private var atmosphere: some View {
-        ZStack {
-            // `.ticketing-b-wbg`: the current ticket's own picture (or home-bg), blurred 22,
-            // saturate 1.15, scale 1.1, cross-fading with the deck; then `.ticketing-b-wmask`.
-            CheinColor.ground
-            ForEach(tickets) { item in
-                CheinPicture(L13Pictures.walletBackdrop(item.id))
-                    .scaleEffect(1.1)
-                    .blur(radius: 22)
-                    .saturation(1.15)
-                    .padding(-40)
-                    .opacity(item.id == current.id ? 1 : 0)
-            }
-            LinearGradient(
-                stops: [
-                    Gradient.Stop(color: CheinColor.ground.opacity(0.55), location: 0),
-                    Gradient.Stop(color: CheinColor.ground.opacity(0.72), location: 0.6),
-                    Gradient.Stop(color: CheinColor.ground.opacity(0.9), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .ignoresSafeArea()
-        .animation(CheinMotion.push, value: current.id)
-        .allowsHitTesting(false)
-    }
-
     private var burst: some View {
         Circle()
-            .fill(CheinColor.ground)
+            .fill(CheinPaper.ground)
             .frame(width: 32, height: 32)
             .scaleEffect(launching ? 60 : 0.01)
             .opacity(launching ? 1 : 0)
@@ -589,8 +555,8 @@ struct L13TicketWalletView: View {
         switch live {
         case "loading":
             VStack(spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
-                    .fill(CheinColor.surface)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(CheinPaper.card)
                     .aspectRatio(L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight, contentMode: .fit)
                     .l13Shimmer(radius: CheinRadius.l)
                     .frame(maxWidth: L13PresentMetrics.deckWidth)
@@ -621,55 +587,29 @@ struct L13TicketWalletView: View {
         }
     }
 
+    /// `R.list([{ icon: 'people', title, sub: 我的队伍, value: n }])` under the count while the front shows.
+    @ViewBuilder
     private var teamSlot: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
-            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
-        return ZStack {
-            if let team = current.team, !flipped {
+        if let team = current.team, !flipped {
+            CheinPlayGroup {
                 Button {
                     session.go(CheinLink.to("team-detail"), params: ["title": team.title.zh])
                 } label: {
-                    layout {
-                        Text(L13Copy.myTeam.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(team.title.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: CheinRadius.xs) {
-                            Text(team.count)
-                                .font(.chein(.footnote))
-                                .monospacedDigit()
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.caption, weight: .semibold))
-                        }
-                        .foregroundStyle(CheinColor.textSecondary)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinRadius.xs)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.surface.opacity(0.72), in: pillShape)
-                    .animation(CheinMotion.glass, value: current.id)
-                    .overlay {
-                        pillShape.stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
-                    }
+                    CheinPaperRowLabel(lead: .icon("person.2"), title: team.title.text(lang), subtitle: L13Copy.myTeam.text(lang), value: team.count)
                 }
-                .buttonStyle(L13PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "打开我的队伍", en: "Open my team").text(lang)))
+                .buttonStyle(CheinPaperRowStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "打开我的队伍，\(team.title.zh)，\(team.count)", en: "Open my team, \(team.title.en), \(team.count)").text(lang)))
             }
+            .padding(.horizontal, 20)
+            .transition(.opacity)
+            .animation(CheinMotion.glass, value: current.id)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func deck(height cardH: CGFloat, maxWidth: CGFloat = L13PresentMetrics.deckWidth) -> some View {
         let cardW = min(max(CheinHit.minimum, maxWidth), L13PresentMetrics.deckWidth, cardH * L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight)
         return Group {
-            VStack(spacing: CheinRadius.s) {
+            VStack(spacing: 12) {
                 ZStack {
                     ForEach(Array(tickets.enumerated()), id: \.element.id) { item in
                         let offset = item.offset - index
@@ -677,7 +617,6 @@ struct L13TicketWalletView: View {
                             deckCard(item.element, offset: offset, size: CGSize(width: cardW, height: cardH))
                         }
                     }
-                    strips(height: cardH * 400 / L13PresentMetrics.deckHeight)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: typeSize.isAccessibilitySize ? nil : cardH)
@@ -704,37 +643,18 @@ struct L13TicketWalletView: View {
                     return .handled
                 }
                 if tickets.count > 1 {
+                    // `.tb2-wcount`: 13/500 ink3, 6 pt above.
                     Text(L13Copy.count(index + 1, tickets.count).text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.footnote, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink3)
                         .monospacedDigit()
                         .frame(maxWidth: .infinity)
+                        .padding(.top, 6)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private func strips(height: CGFloat) -> some View {
-        HStack {
-            strip(height: height)
-            Spacer()
-            strip(height: height)
-                .scaleEffect(x: -1)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func strip(height: CGFloat) -> some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .frame(width: 15, height: height)
-            .overlay(alignment: .trailing) {
-                Rectangle()
-                    .fill(CheinColor.textPrimary.opacity(0.2))
-                    .frame(width: 0.5)
-            }
     }
 
     private func deckCard(_ ticket: L13Ticket, offset: Int, size: CGSize) -> some View {
@@ -756,20 +676,15 @@ struct L13TicketWalletView: View {
             drag: displayDrag,
             onFlip: flip,
             onRetry: regenerate,
-            onFull: { openCode(ticket) }
+            onFull: { openCode(ticket) },
+            onOrder: { openOrder(ticket) },
+            coverURL: session.data == nil ? nil : session.order(id: ticket.orderID).coverURL
         )
         .frame(width: size.width, height: typeSize.isAccessibilitySize ? nil : size.height)
         let face = interactiveCard(card, activate: activate)
-        .rotation3DEffect(
-            .degrees(offset == 0 ? 0 : (offset < 0 ? -18 : 18)),
-            axis: (x: 0, y: 1, z: 0),
-            anchor: offset < 0 ? .trailing : .leading,
-            perspective: 0.5
-        )
-        .scaleEffect(offset == 0 ? 1 : (abs(offset) == 1 ? 0.86 : 0.8))
+        .scaleEffect(offset == 0 ? 1 : 0.92)
         .offset(x: CGFloat(offset) * (size.width + L13PresentMetrics.neighborGap) + (abs(offset) <= 1 ? displayDrag : 0))
-        .brightness(offset == 0 ? 0 : -0.45)
-        .opacity(hidden ? 0 : 1)
+        .opacity(hidden ? 0 : (offset == 0 ? 1 : 0.5))
         .zIndex(isCurrent ? 2 : 1)
         .allowsHitTesting(!hidden && !launching)
         .accessibilityElement(children: isCurrent && flipped ? .contain : .ignore)
@@ -780,29 +695,7 @@ struct L13TicketWalletView: View {
         .accessibilityHidden(hidden)
         .animation(CheinMotion.push, value: index)
         .animation(CheinMotion.pop, value: flipped)
-        return Group {
-            if isCurrent && !flipped && !typeSize.isAccessibilitySize {
-                face.background(alignment: .bottom) {
-                    face
-                        .scaleEffect(x: 1, y: -1, anchor: .bottom)
-                        .offset(y: L13PresentMetrics.reflectGap)
-                        .mask(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.7),
-                                    .init(color: CheinColor.textPrimary.opacity(0.14), location: 1)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            } else {
-                face
-            }
-        }
+        return face
         .transaction { transaction in
             // The account sheet can present this wallet outside the frame's motion policy.
             if reduceMotion && !transaction.disablesAnimations {
@@ -968,13 +861,10 @@ struct L13TicketWalletView: View {
                         .font(.chein(.caption, weight: .semibold))
                 }
             }
-            .foregroundStyle(CheinColor.textPrimary)
+            .foregroundStyle(CheinPaper.ink)
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.secondaryFill, in: pillShape)
-            .overlay {
-                pillShape.stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
-            }
+            .background(CheinPaper.fill, in: pillShape)
         }
         .buttonStyle(L13PressStyle())
         .accessibilityLabel(Text((access ?? title).text(lang)))
@@ -990,29 +880,27 @@ struct L13TicketWalletView: View {
                     .accessibilityHidden(true)
                 if !typeSize.isAccessibilitySize && !reduceMotion {
                     Capsule()
-                        .fill(CheinColor.textPrimary.opacity(0.9))
+                        .fill(CheinPaper.stampPaper.opacity(0.9))
                         .frame(width: 64)
                         .rotationEffect(.degrees(-18))
-                        .offset(x: lit ? 300 : -90)
+                        .offset(x: lit ? 420 : -90)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                HStack(spacing: CheinRadius.xs) {
+                HStack(spacing: 8) {
                     Image(systemName: "play.fill")
                         .font(.chein(.footnote, weight: .bold))
                     Text(title.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .tracking(2)
+                        .font(.chein(.body, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(CheinColor.primaryText)
+                .foregroundStyle(CheinPaper.ground)
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
-            .frame(width: typeSize.isAccessibilitySize ? nil : L13PresentMetrics.startWidth,
-                   height: typeSize.isAccessibilitySize ? nil : CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: pillShape)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(CheinPaper.cream, in: pillShape)
             .clipShape(pillShape)
         }
         .buttonStyle(L13PressStyle())
@@ -1087,6 +975,11 @@ struct L13TicketWalletView: View {
         bumpSeed = true
         qr = "loading"
         session.pulse(.light)
+    }
+
+    private func openOrder(_ ticket: L13Ticket) {
+        session.orderID = ticket.orderID
+        session.go(CheinLink.to("order-detail"))
     }
 
     private func openCode(_ ticket: L13Ticket) {
@@ -1167,6 +1060,10 @@ struct L13TicketWalletView: View {
     }
 }
 
+/// One 票夹 card (proto/integrated-1218 `ticketing-b/zzz-r2-1219f.js` `wCard`): the front is a 300 × 432 card with a
+/// square perforated stamp, the notches at 287 pt, a dashed rule, kicker / 22 pt title / status dot, and a tilted 通 seal
+/// once cleared; the back is the `c7.ticket` stub — kicker, title, expiry, dashed perforation, the entry code, and the
+/// 订单 · 全屏 bar.
 private struct L13TicketFace: View {
     let ticket: L13Ticket
     let flipped: Bool
@@ -1179,8 +1076,13 @@ private struct L13TicketFace: View {
     let onFlip: () -> Void
     let onRetry: () -> Void
     let onFull: () -> Void
+    var onOrder: () -> Void = {}
+    /// Live: the order's https cover (nil keeps the bundled picture).
+    var coverURL: String? = nil
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 24, style: .continuous) }
 
     var body: some View {
         ZStack {
@@ -1202,137 +1104,117 @@ private struct L13TicketFace: View {
         .animation(CheinMotion.pop, value: flipped)
     }
 
-    private func heading(top: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Text(ticket.title.text(lang))
-                .font(.chein(.title2, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, top)
-            Text(ticket.subtitle.text(lang))
-                .font(.chein(.caption))
-                .tracking(1)
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, CheinRadius.xs)
-            if let tag = ticket.tag {
-                Text(tag.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .tracking(1)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 2)
-                    .background(CheinColor.textPrimary.opacity(0.16), in: Capsule())
-                    .padding(.top, 7)
-            }
-        }
+    /// `t.type`: the first part of the ticket line (城市定向 · 剩 30 天 → 城市定向).
+    private var kicker: String {
+        let line = ticket.subtitle.text(lang)
+        return line.components(separatedBy: " · ").first ?? line
     }
 
-    private var arrow: some View {
-        Image(systemName: "arrow.up.right")
-            .font(.chein(.footnote, weight: .bold))
-            .foregroundStyle(CheinColor.primaryText)
-            .frame(width: 33, height: 33)
-            .background(L13TicketPaint.badge(ticket.id), in: Circle())
-            .accessibilityHidden(true)
-    }
+    // MARK: front (.tb2-front)
 
     private var front: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: CheinSpace.side) {
-                    heading(top: 0)
-                    cover
-                        .aspectRatio(1, contentMode: .fit)
-                        .overlay(alignment: .topTrailing) { arrow.padding(CheinRadius.s) }
-                }
-                .padding(CheinSpace.side)
-                .background(LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom))
-                .overlay { holes }
-                .overlay { specular }
-            } else {
-                GeometryReader { geo in
-                    let w = geo.size.width
-                    let h = geo.size.height
-                    ZStack(alignment: .top) {
-                        LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                        cover
-                            .padding(.horizontal, w * 14.5 / L13PresentMetrics.deckWidth)
-                            .padding(.top, h * 154 / L13PresentMetrics.deckHeight)
-                            .padding(.bottom, h * 14.5 / L13PresentMetrics.deckHeight)
-                        heading(top: h * 54 / L13PresentMetrics.deckHeight)
-                            .padding(.horizontal, w * 25 / L13PresentMetrics.deckWidth)
-                        arrow
-                            .padding(.top, h * 14.5 / L13PresentMetrics.deckHeight)
-                            .padding(.trailing, w * 17 / L13PresentMetrics.deckWidth)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        holes
-                        specular
-                    }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperStamp(border: 7, hole: 3.2, pitch: 9) {
+                cover
+                    .aspectRatio(1, contentMode: .fit)
+            }
+            .grayscale(ticket.locked ? 1 : 0)
+            .brightness(ticket.locked ? -0.3 : 0)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(kicker)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+                Text(ticket.title.text(lang))
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                statusDot
+            }
+            .padding(.top, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) {
+                L13RuleLine()
+                    .stroke(CheinPaper.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .frame(height: 1.5)
+            }
+            .padding(.top, 16)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+        }
+        .padding(.top, 18)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinPaper.card, in: shape)
+        .overlay(alignment: .topTrailing) {
+            if ticket.completed {
+                CheinPaperSeal("通", size: 52, angle: -9)
+                    .shadow(color: .black.opacity(0.35), radius: 7, y: 6)
+                    .padding(.top, typeSize.isAccessibilitySize ? 18 : 236)
+                    .padding(.trailing, 24)
             }
         }
-        .clipShape(CheinRadius.continuous(CheinRadius.l))
-        .grayscale(ticket.locked ? 1 : 0)
-        .opacity(ticket.locked ? 0.55 : 1)
-        .contentShape(Rectangle())
+        .overlay { if !typeSize.isAccessibilitySize { notches } }
+        .overlay { specular }
+        .clipShape(shape)
+        .shadow(color: .black.opacity(0.35), radius: 20, y: 18)
+        .contentShape(shape)
+    }
+
+    /// `tkSub(t)`: locked → gold / orange word, cleared → jade 已通关, otherwise the live dot with the expiry.
+    private var statusDot: some View {
+        let (tint, word): (Color, String) = {
+            if ticket.locked {
+                let refunding = ticket.tag?.zh == L13Copy.refunding.zh
+                return (refunding ? CheinColor.warning : CheinPaper.gold, ticket.tag?.text(lang) ?? "")
+            }
+            if ticket.completed { return (CheinPaper.jade, L13Copy.cleared.text(lang)) }
+            return (CheinColor.success, ticket.expiry?.text(lang) ?? CheinCopy(zh: "可使用", en: "Ready").text(lang))
+        }()
+        return HStack(spacing: 6) {
+            Circle().fill(tint).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(word)
+                .font(.chein(.footnote, weight: .medium))
+                .foregroundStyle(CheinPaper.ink2)
+        }
+    }
+
+    /// `.tb2-front::before / ::after`: 22 pt paper notches centred on 287 pt.
+    private var notches: some View {
+        HStack {
+            Circle().fill(CheinPaper.ground).frame(width: 22, height: 22).offset(x: -11)
+            Spacer()
+            Circle().fill(CheinPaper.ground).frame(width: 22, height: 22).offset(x: 11)
+        }
+        .padding(.top, 287 - 11)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
     private var cover: some View {
-        if let path = L13Pictures.ticket(ticket.id) {
-            // `.ticketing-b-wim` (cover) + `::after` bottom scrim (clear 65% → .6).
-            ZStack {
-                CheinPicture(path)
-                LinearGradient(
-                    stops: [
-                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0.65),
-                        Gradient.Stop(color: CheinColor.ground.opacity(0.6), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .background(CheinColor.surface)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .accessibilityHidden(true)
+        if let path = L13Pictures.ticket(ticket.id) ?? (coverURL == nil ? nil : "home-bg.jpg") {
+            Color.clear
+                .overlay { L13CoverPicture(path: path, url: coverURL) }
+                .background(CheinPaper.raised)
+                .clipped()
+                .accessibilityHidden(true)
         } else {
-            // `.ticketing-b-wim.illus`: route illustration, no scrim.
-            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .fill(CheinColor.ground)
+            CheinPaper.raised
                 .overlay {
                     Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                        .font(.chein(.largeTitle, weight: .ultraLight))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.28))
+                        .font(.chein(.largeTitle, weight: .regular))
+                        .foregroundStyle(CheinPaper.ink3)
                 }
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .accessibilityHidden(true)
         }
-    }
-
-    private var holes: some View {
-        GeometryReader { geo in
-            HStack {
-                Circle().fill(CheinColor.ground).frame(width: 15, height: 15).offset(x: -7)
-                Spacer()
-                Circle().fill(CheinColor.ground).frame(width: 15, height: 15).offset(x: 7)
-            }
-            .position(x: geo.size.width / 2, y: geo.size.height * 0.29)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     @ViewBuilder
     private var specular: some View {
         if dragging {
             LinearGradient(
-                colors: [.clear, CheinColor.textPrimary.opacity(0.26), .clear],
+                colors: [.clear, CheinPaper.ink.opacity(0.18), .clear],
                 startPoint: .leading,
                 endPoint: .trailing
             )
@@ -1343,130 +1225,171 @@ private struct L13TicketFace: View {
         }
     }
 
+    // MARK: back (.tb2-back · c7.ticket)
+
     private var back: some View {
-        VStack(spacing: 0) {
-            Text(ticket.title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .contentShape(Rectangle())
-                .cheinTapButton(action: onFlip)
-            codeBox
-                .padding(.top, CheinSpace.titleToContent)
-            if let expiry = ticket.expiry {
-                Text(expiry.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.primaryText.opacity(0.5))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, CheinSpace.side)
-                    .cheinTapButton(action: onFlip)
-            }
-            if !ticket.completed {
-                Button(action: onFull) {
-                    Label(L13Copy.showFull.text(lang), systemImage: "qrcode")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: typeSize.isAccessibilitySize ? CheinHit.minimum : 32)
-                        .background(CheinColor.primaryText, in: typeSize.isAccessibilitySize ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
-                        .contentShape(Rectangle().inset(by: -6))
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: onFlip) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(kicker.uppercased())
+                        .font(.chein(.caption, weight: .semibold))
+                        .tracking(0.4)
+                        .foregroundStyle(CheinPaper.ink3)
+                    Text(ticket.title.text(lang))
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .multilineTextAlignment(.leading)
+                    if let sub = ticket.completed ? L13Copy.cleared : ticket.expiry {
+                        Text(sub.text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                    }
                 }
-                .buttonStyle(L13PressStyle())
-                .padding(.top, CheinRadius.s)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 22)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 18)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(CheinCopy(zh: "翻回正面，\(ticket.title.zh)", en: "Flip back, \(ticket.title.en)").text(lang)))
+            L13RuleLine()
+                .stroke(CheinPaper.ink.opacity(0.14), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                .frame(height: 2)
+                .padding(.horizontal, 18)
+                .accessibilityHidden(true)
+            codeStub
+                .frame(maxWidth: .infinity)
+                .padding(.top, 18)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 14)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            HStack {
+                Button(CheinCopy(zh: "订单", en: "Order").text(lang), action: onOrder)
+                    .buttonStyle(L13PaperLinkStyle())
+                Spacer(minLength: 8)
+                if !ticket.completed {
+                    Button(action: onFull) {
+                        Label(CheinCopy(zh: "全屏", en: "Full screen").text(lang), systemImage: "qrcode")
+                    }
+                    .buttonStyle(L13PaperLinkStyle())
+                    .accessibilityLabel(Text(L13Copy.showFull.text(lang)))
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 6)
         }
-        .padding(CheinSpace.titleToContent)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            CheinColor.primaryFill
-                .clipShape(CheinRadius.continuous(CheinRadius.l))
-                .cheinTapButton(action: onFlip)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinPaper.card, in: shape)
+        .clipShape(shape)
+        .shadow(color: .black.opacity(0.35), radius: 20, y: 18)
+    }
+
+    /// `.tb2-stub` / `.tb2-sealstub`: the code (160 pt) with its caption, or the 通 seal once cleared.
+    @ViewBuilder
+    private var codeStub: some View {
+        if ticket.completed {
+            VStack(spacing: 10) {
+                CheinPaperSeal("通", size: 84, angle: -8)
+                Text(L13Copy.cleared.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .padding(.top, 6)
+                Text(L13Copy.clearedNoCode.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(minHeight: 206)
+        } else {
+            VStack(spacing: 10) {
+                codeContent
+                    .frame(width: 176, height: 176)
+                    .background(qr == "ready" ? CheinPaper.stampPaper : CheinPaper.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                if qr == "ready" {
+                    Text(CheinCopy(zh: "出示给工作人员扫码", en: "Show this at the entrance").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                } else if qr == "loading" {
+                    Text(L13Copy.generating.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
+            }
+            .frame(minHeight: 206)
         }
     }
 
     private var codeContent: some View {
         ZStack {
-            if ticket.completed {
-                VStack(spacing: CheinRadius.xs) {
-                    Text(L13Copy.cleared.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.success)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(L13Copy.clearedNoCode.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.primaryText.opacity(0.55))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CheinColor.success.opacity(0.15))
-                .contentShape(Rectangle())
-                .cheinTapButton(action: onFlip)
-            } else if qr == "loading" {
-                Text(L13Copy.generating.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.primaryText.opacity(0.6))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            if qr == "loading" {
+                ProgressView()
+                    .tint(CheinPaper.ink2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .cheinTapButton(action: onFlip)
             } else if qr == "error" {
                 Button(action: onRetry) {
-                    Text(L13Copy.regenerate.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.chein(.title3))
+                            .foregroundStyle(CheinColor.warning)
+                        Text(CheinCopy(zh: "入场码没生成", en: "Code didn’t load").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text(L13Copy.regenerate.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(CheinPaper.fill, in: Capsule())
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "重新生成入场码", en: "Regenerate the entry code").text(lang)))
             } else if qr == "ready" {
-                Group {
-                    if let liveCode {
-                        L13LiveQR(text: liveCode)
-                    } else {
-                        L13QRCode(seed: ticket.id + "\(seed)")
+                Button(action: onFlip) {
+                    Group {
+                        if let liveCode {
+                            L13LiveQR(text: liveCode)
+                        } else {
+                            L13QRCode(seed: ticket.id + "\(seed)")
+                        }
                     }
+                    .padding(8)
                 }
-                    .padding(CheinRadius.xs)
-                    .contentShape(Rectangle())
-                    .cheinTapButton(action: onFlip)
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(L13Copy.entryCode.text(lang)))
+                .accessibilityHint(Text(CheinCopy(zh: "翻回正面", en: "Flips back").text(lang)))
             } else {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .cheinTapButton(action: onFlip)
+                Button(action: onFlip) { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
             }
         }
     }
+}
 
-    private var codeBox: some View {
-        Group {
-            if typeSize.isAccessibilitySize && (ticket.completed || qr != "ready") {
-                codeContent.fixedSize(horizontal: false, vertical: true)
-            } else {
-                codeContent
-                    .frame(maxWidth: L13PresentMetrics.walletCode, maxHeight: L13PresentMetrics.walletCode)
-                    .aspectRatio(1, contentMode: .fit)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .background(ticket.completed ? Color.clear : CheinColor.primaryFill)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .overlay {
-            if !ticket.completed {
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .stroke(CheinColor.primaryText.opacity(0.08), lineWidth: 0.5)
-            }
-        }
+/// `.tb2-link`: accent 15/500 text link with an optional leading symbol.
+private struct L13PaperLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.subhead, weight: .medium))
+            .foregroundStyle(CheinPaper.accent)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// A horizontal hairline path, stroked dashed for the ticket rules.
+private struct L13RuleLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
 
@@ -1480,6 +1403,8 @@ struct L13TicketDetailView: View {
     @State private var land: Bool
     @State private var seed = 0
     @State private var left = 30
+    /// The code's lifetime, for the `.tb2-cdbar` progress (30 s samples, the server's seconds live).
+    @State private var total = 30
     @State private var retrying = false
     @State private var brightTold: Date?
     @State private var brightnessHint: CheinCopy?
@@ -1519,8 +1444,8 @@ struct L13TicketDetailView: View {
                 present
             }
         }
-        .background { CheinAmbientGround() }
-        .modifier(L13Chrome(title: L13Copy.entryCode, trailing: nil))
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .modifier(L13Chrome(title: L13Copy.entryCode, trailing: nil, inline: true))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1546,20 +1471,23 @@ struct L13TicketDetailView: View {
     }
 
     private var loading: some View {
-        RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
-            .fill(CheinColor.surface)
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .fill(CheinPaper.card)
             .frame(width: L13PresentMetrics.cardWidth, height: L13PresentMetrics.ticketLoadHeight)
             .l13Shimmer(radius: CheinRadius.l)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .accessibilityLabel(Text(L13Copy.entryCode.text(lang)))
     }
 
+    /// `.tb2-td` (zzz-r2-1219f.js ticket-detail): the tilted 60 % stamp overlapping the ticket by 38 pt, the
+    /// `c7.ticket` (kicker · 主办, title, when, 票种 / 有效期, dashed perforation, 208 pt code), the 60 s countdown
+    /// with its bar, then the 订单 row. Brightness / landscape tools stay under it.
     private var present: some View {
         ScrollView {
-            VStack(spacing: CheinSpace.side) {
+            VStack(spacing: 0) {
                 if live == "offline" {
                     L13ErrBanner(copy: L13Copy.offlineBanner)
-                        .padding(.bottom, CheinRadius.s - CheinSpace.side)
+                        .padding(.bottom, CheinRadius.s)
                 }
                 // Rotated accessibility text would extend beyond both sides of the display.
                 let rotateCard = land && typeSize <= .large
@@ -1568,18 +1496,23 @@ struct L13TicketDetailView: View {
                     .scaleEffect(rotateCard ? 0.8 : 1)
                     .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                     .animation(CheinMotion.push, value: land)
+                    .padding(.top, 4)
+                countdown
+                    .padding(.top, 14)
+                orderRow
+                    .padding(.top, 16)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet, intrinsicTools: !typeSize.isAccessibilitySize, showsWallet: session.data == nil)
                     .frame(maxWidth: .infinity)
                     .overlay {
                         if let brightnessHint {
                             Text(brightnessHint.text(lang))
                                 .font(.chein(.footnote, weight: .medium))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(CheinPaper.ink)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, CheinSpace.side)
                                 .padding(.vertical, CheinRadius.s)
-                                .background(CheinColor.ground, in: Capsule())
+                                .background(CheinPaper.raised, in: Capsule())
                                 .padding(.top, CheinSpace.side)
                                 .allowsHitTesting(false)
                         }
@@ -1589,99 +1522,127 @@ struct L13TicketDetailView: View {
                         try? await Task.sleep(for: .seconds(1.6))
                         if !Task.isCancelled { brightnessHint = nil }
                     }
-                    .padding(.top, 4)
-                // `.ticketing-b-note`: margin-top 14, max-width 30ch.
-                L13Text(copy: L13Copy.dynamicNote, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.code)
-                    .padding(.top, -2)
+                    .padding(.top, 20)
                 if session.data == nil {
-                Button {
-                    live = "used"
-                    session.pulse(.light)
-                } label: {
-                    Text(CheinCopy(zh: "模拟：工作人员扫码核销", en: "Simulate: staff scans and redeems").text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .fontDesign(.monospaced)
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.vertical, CheinRadius.s / 2)
-                        .overlay {
-                            CheinRadius.continuous(CheinRadius.xs)
-                                .stroke(CheinColor.textPrimary.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
-                        }
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L13PressStyle())
+                    Button {
+                        live = "used"
+                        session.pulse(.light)
+                    } label: {
+                        Text(CheinCopy(zh: "模拟：工作人员扫码核销", en: "Simulate: staff scans and redeems").text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .fontDesign(.monospaced)
+                            .padding(.horizontal, CheinRadius.s)
+                            .padding(.vertical, CheinRadius.s / 2)
+                            .overlay {
+                                CheinRadius.continuous(CheinRadius.xs)
+                                    .stroke(CheinPaper.ink.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
+                            }
+                            .frame(minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L13PressStyle())
+                    .padding(.top, 8)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, 20)
             .padding(.bottom, L13PresentMetrics.landMargin)
         }
-        .background { glow }
     }
 
-    private var glow: some View {
-        RadialGradient(
-            colors: [CheinColor.textPrimary.opacity(bright ? 0.22 : 0), .clear],
-            center: UnitPoint(x: 0.5, y: 0.38),
-            startRadius: 0,
-            endRadius: 280
-        )
-        .ignoresSafeArea()
-        .animation(CheinMotion.push, value: bright)
-        .allowsHitTesting(false)
+    /// `kicker: type · org`.
+    private var kicker: String {
+        let type = ticket.subtitle.text(lang).components(separatedBy: " · ").first ?? ""
+        let mode = order.mode.text(lang).isEmpty ? type : order.mode.text(lang)
+        let org = order.org.text(lang)
+        return org.isEmpty ? mode : "\(mode) · \(org)"
     }
 
-    /// The v36 card stays 310 pt wide. Allow for the shorter native title and caption line boxes.
     private var card: some View {
         VStack(spacing: 0) {
-            Text(ticket.title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(ticket.subtitle.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.primaryText.opacity(0.55))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
-            qrBlock
-                .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
-            countdown
-                .padding(.top, CheinSpace.side)
-            meta
-                .padding(.top, CheinSpace.side)
+            CheinPaperStamp(border: 9, hole: 3.6, pitch: 10) {
+                L13CoverPicture(path: L13Pictures.walletBackdrop(ticket.id), url: order.coverURL)
+                    .aspectRatio(16 / 10, contentMode: .fit)
+            }
+            .containerRelativeFrame(.horizontal) { width, _ in width * 0.6 * 0.9 }
+            .rotationEffect(.degrees(-2))
+            .zIndex(1)
+            .padding(.bottom, -38)
+            ticketCard
         }
-        .padding(.horizontal, 20)
-        .padding(.top, CheinSpace.titleToContent)
-        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
-        .frame(maxWidth: L13PresentMetrics.cardWidth)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
-        .overlay { holes }
-        .compositingGroup()
-        .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
-        .brightness(bright ? 0.08 : 0)
-        .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
-        .animation(CheinMotion.push, value: bright)
         .frame(maxWidth: .infinity)
     }
 
-    private var holes: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Circle().fill(CheinColor.ground).frame(width: L13PresentMetrics.hole, height: L13PresentMetrics.hole).offset(x: -9)
-                Spacer()
-                Circle().fill(CheinColor.ground).frame(width: L13PresentMetrics.hole, height: L13PresentMetrics.hole).offset(x: 9)
+    /// `.c7-tk`: card ground, 22 pt corners, 12 pt notches on the perforation.
+    private var ticketCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(kicker.uppercased())
+                    .font(.chein(.caption, weight: .semibold))
+                    .tracking(0.4)
+                    .foregroundStyle(CheinPaper.ink3)
+                Text(ticket.title.text(lang))
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(order.when.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+                    GridRow {
+                        ticketFact(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
+                        ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
+                    }
+                }
+                .padding(.top, 12)
             }
-            .padding(.bottom, 92)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 30 + 24)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 18)
+            L13Dash(color: CheinPaper.ink.opacity(0.14))
+                .padding(.horizontal, 18)
+                .overlay {
+                    HStack {
+                        Circle().fill(CheinPaper.ground).frame(width: 24, height: 24).offset(x: -12)
+                        Spacer()
+                        Circle().fill(CheinPaper.ground).frame(width: 24, height: 24).offset(x: 12)
+                    }
+                    .accessibilityHidden(true)
+                }
+            VStack(spacing: 10) {
+                qrBlock
+                if live != "error" {
+                    Text(CheinCopy(zh: "出示给工作人员扫码", en: "Show this at the entrance").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 250)
+            .padding(.top, 18)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 22)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .brightness(bright ? 0.04 : 0)
+        .animation(CheinMotion.push, value: bright)
+    }
+
+    private func ticketFact(_ label: CheinCopy, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinPaper.ink3)
+            Text(value)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(CheinPaper.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -1693,11 +1654,12 @@ struct L13TicketDetailView: View {
         }
     }
 
+    /// `c7.qr(…, { size: 208 })` on the white code plate.
     private var squareCode: some View {
         ZStack {
             if live == "error" {
                 L13QRCode(seed: "error", dimmed: true)
-                    .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                    .padding(12)
                     .blur(radius: CheinRadius.s / 2)
                     .accessibilityHidden(true)
                 retryPrompt
@@ -1713,127 +1675,92 @@ struct L13TicketDetailView: View {
                             L13QRCode(seed: ticket.id + "\(seed)")
                         }
                     }
-                        .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
-                        .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
-                        .overlay { if live != "offline" { L13ScanBand() } }
+                    .padding(12)
+                    .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
+                    .overlay { if live != "offline" { L13ScanBand() } }
                 }
                 .buttonStyle(L13PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "点击刷新二维码", en: "Tap to refresh the QR code").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "入场码，轻点刷新", en: "Entry code, tap to refresh").text(lang)))
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: L13PresentMetrics.codeBox)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .overlay {
-            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                .stroke(CheinColor.primaryText.opacity(0.08), lineWidth: 0.5)
-        }
+        .frame(maxWidth: 236)
+        .background(CheinPaper.stampPaper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var retryPrompt: some View {
         VStack(spacing: CheinRadius.xs) {
             Text(L13Copy.codeFailed.text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
+                .foregroundStyle(CheinPaper.onPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: retry) {
                 Text((retrying ? L13Copy.generating : L13Copy.tapRetry).text(lang))
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryFill)
+                    .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryText, in: Capsule())
+                    .background(CheinPaper.ground, in: Capsule())
             }
             .buttonStyle(L13PressStyle())
         }
         .padding(CheinSpace.side)
     }
 
+    /// `.tb2-cd`: `N 秒后自动刷新` (13 pt ink2) over the 120 × 4 accent bar.
     private var countdown: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
-        return layout {
+        VStack(spacing: 8) {
             Group {
                 if live == "offline" {
                     Text(L13Copy.offlineCode.text(lang))
                 } else if live == "error" {
                     Text(L13Copy.codeMissing.text(lang))
                 } else {
-                    Text(L13Copy.qrSeconds(left).text(lang))
+                    Text(CheinCopy(zh: "\(left) 秒后自动刷新", en: "Refreshes in \(left) s").text(lang))
                         .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
                 }
             }
-            .font(.chein(.caption))
-            .foregroundStyle(CheinColor.primaryText.opacity(0.55))
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinPaper.ink2)
             .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            if live != "error" {
-                Button(action: refresh) {
-                    Label(L13Copy.refresh.text(lang), systemImage: "arrow.clockwise")
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(L13TicketPaint.refreshLink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.vertical, 14)
-                        .contentShape(Rectangle())
-                        .padding(.vertical, -14)
-                }
-                .buttonStyle(L13PressStyle())
-            }
-        }
-    }
-
-    private var meta: some View {
-        // `.meta`: dashed top rule, padding-top 10, rows 13 px with 6 px gaps, values regular weight.
-        VStack(alignment: .leading, spacing: 6) {
-            L13Dash(color: CheinColor.primaryText.opacity(0.15))
-                .padding(.bottom, 4)
-            metaRow(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
-            metaRow(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
-            Button {
-                session.copyOutcome(order.number, CheinCopy(zh: "已复制", en: "Copied"))
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                    Text(L13Copy.orderNumber.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.primaryText.opacity(0.5))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinSpace.side)
-                    HStack(spacing: 4) {
-                        Text(shortNumber)
-                            .font(.chein(.footnote))
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "doc.on.doc")
-                            .font(.chein(.caption))
+            if live != "error" && live != "offline" {
+                Capsule()
+                    .fill(CheinPaper.fill)
+                    .frame(width: 120, height: 4)
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(CheinPaper.accent)
+                            .frame(width: 120 * CGFloat(max(0, min(left, total))) / CGFloat(max(total, 1)), height: 4)
+                            .animation(.linear(duration: 1), value: left)
                     }
-                    .foregroundStyle(CheinColor.primaryText)
-                }
-                .padding(.vertical, 14)
-                .contentShape(Rectangle())
-                .padding(.vertical, -14)
+                    .accessibilityHidden(true)
             }
-            .buttonStyle(L13PressStyle())
-            .accessibilityLabel(Text(L13Copy.copyOrder.text(lang)))
         }
+        .frame(maxWidth: .infinity)
     }
 
-    private func metaRow(_ label: CheinCopy, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(label.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.primaryText.opacity(0.5))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.primaryText)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
+    /// `R.list([{ icon: 'doc', title: 订单, sub: order no }])` — long-press copies the number.
+    private var orderRow: some View {
+        CheinPlayGroup {
+            Button {
+                session.orderID = ticket.orderID
+                session.go(CheinLink.to("order-detail"))
+            } label: {
+                CheinPaperRowLabel(lead: .icon("doc.text"), title: CheinCopy(zh: "订单", en: "Order").text(lang), subtitle: order.number)
+            }
+            .buttonStyle(CheinPaperRowStyle())
+            .contextMenu {
+                Button {
+                    session.copyOutcome(order.number, CheinCopy(zh: "已复制", en: "Copied"))
+                } label: {
+                    Label(L13Copy.copyOrder.text(lang), systemImage: "doc.on.doc")
+                }
+            }
         }
     }
 
@@ -1957,6 +1884,7 @@ struct L13TicketDetailView: View {
         case .code(let value, let seconds):
             liveCode = value
             left = max(seconds, 1)
+            total = left
             if live == "error" { live = "normal" }
             if announce { session.toast(L13Copy.codeRefreshed, haptic: .light) }
         case .chooseSeat:
@@ -2399,4 +2327,16 @@ struct L13CoverItem: Identifiable {
     let title: CheinCopy
     let closes: Bool
     let run: () -> Void
+}
+
+#Preview("票夹") {
+    L13OrdersRoot(pageID: "ticket-wallet", state: "normal")
+}
+
+#Preview("票夹 · 翻面") {
+    L13OrdersRoot(pageID: "ticket-wallet", state: "flipped")
+}
+
+#Preview("入场码") {
+    L13OrdersRoot(pageID: "ticket-detail", state: "normal")
 }

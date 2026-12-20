@@ -135,7 +135,7 @@ struct L08Text: View {
     let copy: CheinCopy
     var style: CheinTextStyle = .body
     var weight: Font.Weight?
-    var color: Color = CheinColor.textPrimary
+    var color: Color = CheinPaper.ink
 
     var body: some View {
         Text(copy.text(lang))
@@ -175,7 +175,7 @@ struct L08Scaffold<Content: View>: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .navigationTitle(showsTitle ? title.text(lang) : "")
         .l08LargeTitle()
         .navigationBarBackButtonHidden(onBack != nil)
@@ -218,12 +218,12 @@ struct L08StateBox: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.surface, in: Circle())
+                .background(CheinPaper.card, in: Circle())
             L08Text(copy: title, style: .title2, weight: .bold)
             if let detail {
-                L08Text(copy: detail, style: .body, color: CheinColor.textSecondary)
+                L08Text(copy: detail, style: .body, color: CheinPaper.ink2)
             }
             if let primary {
                 CheinButton(
@@ -270,20 +270,20 @@ struct L08InlineNote: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L08Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.destructive)
                 if let detail {
-                    L08Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                    L08Text(copy: detail, style: .footnote, color: CheinPaper.ink2)
                 }
             }
             Spacer(minLength: CheinSpace.side)
             if let action, let onAction {
                 Button(action: onAction) {
-                    L08Text(copy: action, style: .subhead, weight: .semibold, color: CheinColor.textPrimary)
+                    L08Text(copy: action, style: .subhead, weight: .semibold, color: CheinPaper.ink)
                         .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L08PressStyle())
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -291,7 +291,7 @@ struct L08InlineNote: View {
 struct L08SectionTitle: View {
     let copy: CheinCopy
     var body: some View {
-        L08Text(copy: copy, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+        L08Text(copy: copy, style: .footnote, weight: .semibold, color: CheinPaper.ink2)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
     }
@@ -308,7 +308,7 @@ struct L08Group<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             content()
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -316,7 +316,7 @@ struct L08Group<Content: View>: View {
 struct L08Foot: View {
     let copy: CheinCopy
     var body: some View {
-        L08Text(copy: copy, style: .footnote, color: CheinColor.textSecondary)
+        L08Text(copy: copy, style: .footnote, color: CheinPaper.ink2)
             .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -336,7 +336,7 @@ struct L08IconButton: View {
         } label: {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -362,7 +362,7 @@ struct L08DangerButton: View {
             } label: {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.destructive, in: Capsule())
             }
@@ -370,7 +370,7 @@ struct L08DangerButton: View {
             .disabled(!enabled)
             .cheinHaptic(.light, trigger: taps)
             if !enabled, let reason {
-                L08Text(copy: reason, style: .footnote, color: CheinColor.textSecondary)
+                L08Text(copy: reason, style: .footnote, color: CheinPaper.ink2)
             }
         }
     }
@@ -422,13 +422,13 @@ struct L08ShareSheet: View {
                                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                                 .background(.ultraThinMaterial, in: Circle())
                                 .l08GlassIn()
-                            L08Text(copy: item.0, style: .caption, color: CheinColor.textSecondary)
+                            L08Text(copy: item.0, style: .caption, color: CheinPaper.ink2)
                                 .multilineTextAlignment(.center)
                         }
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(L08PressStyle())
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -451,15 +451,15 @@ struct L08Banners: View {
                     } label: {
                         Text(CheinCopy(zh: "撤销", en: "Undo").text(lang))
                             .font(.chein(.subhead, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
+                            .foregroundStyle(CheinPaper.onPrimary)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.horizontal, CheinSpace.side)
-                            .background(CheinColor.primaryFill, in: Capsule())
+                            .background(CheinPaper.primary, in: Capsule())
                     }
                     .buttonStyle(L08PressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.surface, in: Capsule())
+                .background(CheinPaper.card, in: Capsule())
                 .padding(.horizontal, CheinSpace.side)
             }
             if let toast = session.toast {
@@ -468,7 +468,7 @@ struct L08Banners: View {
                 } label: {
                     Text(toast.text(lang))
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .padding(.horizontal, CheinSpace.side)
@@ -516,7 +516,7 @@ public struct L08Screen: View {
                 .environment(\.l08Root, false)
         } chrome: { page in
             page
-                .background(CheinColor.ground)
+                .background(CheinPaper.ground)
                 .l08Pop($session.dialog)
                 .overlay(alignment: .bottom) {
                     L08Banners()

@@ -148,11 +148,11 @@ struct TopicDetailView: View {
             Button { present(.rules) } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "info.circle")
-                    L10Text(copy: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules"), style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules"), style: .footnote, color: CheinPaper.ink2)
                     Image(systemName: "chevron.right")
                 }
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinPaper.ink2)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
             }
@@ -167,8 +167,8 @@ struct TopicDetailView: View {
         .background {
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.4)
+                    .init(color: CheinPaper.ground.opacity(0), location: 0),
+                    .init(color: CheinPaper.ground, location: 0.4)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -187,9 +187,9 @@ struct TopicDetailView: View {
                 .overlay {
                     LinearGradient(
                         stops: [
-                            .init(color: CheinColor.ground.opacity(0.25), location: 0),
-                            .init(color: CheinColor.ground.opacity(0.1), location: 0.4),
-                            .init(color: CheinColor.ground, location: 1)
+                            .init(color: CheinPaper.ground.opacity(0.25), location: 0),
+                            .init(color: CheinPaper.ground.opacity(0.1), location: 0.4),
+                            .init(color: CheinPaper.ground, location: 1)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -204,8 +204,8 @@ struct TopicDetailView: View {
                         .frame(width: CheinSpace.rowHeight + CheinRadius.xs * 0.75, height: CheinSpace.rowHeight + CheinRadius.xs * 0.75)
                         .clipShape(Circle())
                         .padding(CheinRadius.xs * 0.375)
-                        .background(CheinColor.ground, in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.3)))
+                        .background(CheinPaper.ground, in: Circle())
+                        .overlay(Circle().strokeBorder(CheinPaper.ink.opacity(0.3)))
                         .padding(.leading, CheinSpace.side - CheinRadius.xs * 0.375)
                         .offset(y: CheinSpace.sectionTop + CheinRadius.xs * 0.375)
                         .accessibilityLabel(Text(CheinCopy(zh: "承接商家", en: "Taking merchant").text(lang)))
@@ -225,18 +225,18 @@ struct TopicDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10Word.topicName.text(lang))
                     .font(.system(size: headingSize, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 FlowRow(spacing: CheinRadius.s) {
-                    Label { L10Text(copy: CheinCopy(zh: "8月2日 — 8月16日", en: "Aug 2 — Aug 16"), style: .footnote, color: CheinColor.textSecondary) } icon: {
+                    Label { L10Text(copy: CheinCopy(zh: "8月2日 — 8月16日", en: "Aug 2 — Aug 16"), style: .footnote, color: CheinPaper.ink2) } icon: {
                         Image(systemName: "calendar")
                     }
-                    Label { L10Text(copy: CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store"), style: .footnote, color: CheinColor.textSecondary) } icon: {
+                    Label { L10Text(copy: CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store"), style: .footnote, color: CheinPaper.ink2) } icon: {
                         Image(systemName: "clock")
                     }
                 }
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinPaper.ink2)
                 FlowRow(spacing: CheinRadius.xs) {
                     metaChip(CheinCopy(zh: "经典定向", en: "Classic orienteering"))
                     metaChip(CheinCopy(zh: "本场 24 人", en: "This session: 24 people"))
@@ -266,22 +266,22 @@ struct TopicDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Rectangle()
-                .fill(CheinColor.surface)
+                .fill(CheinPaper.card)
                 .frame(height: L10Layout.hero)
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                    .fill(CheinColor.surface)
+                    .fill(CheinPaper.card)
                     .frame(height: CheinSpace.titleToContent)
                     .padding(.trailing, CheinSpace.sectionTop)
                 RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                    .fill(CheinColor.surface)
+                    .fill(CheinPaper.card)
                     .frame(height: CheinRadius.s)
                     .padding(.trailing, L10Layout.mark)
                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.surface)
+                    .fill(CheinPaper.card)
                     .frame(height: L10Layout.poster)
                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.surface)
+                    .fill(CheinPaper.card)
                     .frame(height: L10Layout.poster)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -340,7 +340,7 @@ struct TopicDetailView: View {
                         L10Text(
                             copy: CheinCopy(zh: "3 章 · 7 站 · 经典定向", en: "3 chapters · 7 stops · Classic orienteering"),
                             style: .footnote,
-                            color: CheinColor.textSecondary
+                            color: CheinPaper.ink2
                         )
                         HStack(spacing: CheinRadius.xs) {
                             L10Badge(text: CheinCopy(zh: "剧情已写", en: "Story written").text(lang), tone: .ok)
@@ -348,16 +348,16 @@ struct TopicDetailView: View {
                         }
                         HStack {
                             Spacer(minLength: 0)
-                            L10Text(copy: CheinCopy(zh: "打开剧情与玩法", en: "Open story & gameplay"), style: .footnote, color: CheinColor.textSecondary)
+                            L10Text(copy: CheinCopy(zh: "打开剧情与玩法", en: "Open story & gameplay"), style: .footnote, color: CheinPaper.ink2)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.caption, weight: .semibold))
-                                .foregroundStyle(CheinColor.textTertiary)
+                                .foregroundStyle(CheinPaper.ink3)
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, 14)
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -433,15 +433,15 @@ struct TopicDetailView: View {
                         HStack {
                             L10Text(copy: CheinCopy(zh: "集合时间", en: "Meetup time"), style: .body, weight: .semibold)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: CheinCopy(zh: "修改", en: "Edit"), style: .body, color: CheinColor.textSecondary)
+                            L10Text(copy: CheinCopy(zh: "修改", en: "Edit"), style: .body, color: CheinPaper.ink2)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinColor.textTertiary)
+                                .foregroundStyle(CheinPaper.ink3)
                         }
                         L10Text(
                             copy: CheinCopy(zh: "12月13日 周六 19:30 · 外滩信号台", en: "Sat, Dec 13 19:30 · Bund Signal Tower"),
                             style: .footnote,
-                            color: CheinColor.textSecondary
+                            color: CheinPaper.ink2
                         )
                     }
                     .padding(CheinSpace.side)
@@ -506,11 +506,11 @@ struct TopicDetailView: View {
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
                         if copying {
-                            ProgressView().tint(CheinColor.textPrimary)
+                            ProgressView().tint(CheinPaper.ink)
                         }
                         Text(CheinCopy(zh: "复制复盘数据", en: "Copy recap data").text(lang))
                             .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinPaper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -602,10 +602,10 @@ struct TopicDetailView: View {
             Spacer(minLength: CheinRadius.xs)
             Button(action: action) {
                 HStack(spacing: CheinRadius.xs) {
-                    L10Text(copy: trailing, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: trailing, style: .footnote, color: CheinPaper.ink2)
                     Image(systemName: "chevron.right")
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinPaper.ink3)
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
@@ -627,11 +627,11 @@ struct TopicDetailView: View {
         VStack(spacing: CheinSpace.side) {
             Image(systemName: systemImage)
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Circle())
             L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-            L10Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            L10Text(copy: detail, style: .subhead, color: CheinPaper.ink2, alignment: .center)
             SpinButton(title: primary.text(lang), spinning: spinning, action: action)
         }
         .padding(CheinSpace.side)
@@ -756,12 +756,12 @@ struct TopicDetailView: View {
                         HStack(alignment: .center, spacing: CheinRadius.s) {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 L10Text(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .semibold, color: CheinColor.destructive)
-                                L10Text(copy: CheinCopy(zh: "未核销票原价退回", en: "Unredeemed tickets refunded at full price"), style: .footnote, color: CheinColor.textSecondary)
+                                L10Text(copy: CheinCopy(zh: "未核销票原价退回", en: "Unredeemed tickets refunded at full price"), style: .footnote, color: CheinPaper.ink2)
                             }
                             Spacer(minLength: CheinRadius.xs)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinColor.textTertiary)
+                                .foregroundStyle(CheinPaper.ink3)
                         }
                         .padding(CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
@@ -774,7 +774,7 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var merchantsSheet: some View {
@@ -795,7 +795,7 @@ struct TopicDetailView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var customersSheet: some View {
@@ -830,8 +830,8 @@ struct TopicDetailView: View {
                 L10Card(raised: true) {
                     if rows.isEmpty {
                         VStack(spacing: CheinRadius.xs) {
-                            L10Text(copy: CheinCopy(zh: "这一档还没有人", en: "No one in this tier yet"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                            L10Text(copy: CheinCopy(zh: "换个筛选试试", en: "Try other filters"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                            L10Text(copy: CheinCopy(zh: "这一档还没有人", en: "No one in this tier yet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
+                            L10Text(copy: CheinCopy(zh: "换个筛选试试", en: "Try other filters"), style: .caption, color: CheinPaper.ink3, alignment: .center)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(CheinSpace.side)
@@ -855,7 +855,7 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CheinSpace.side)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var broadcastSheet: some View {
@@ -868,12 +868,12 @@ struct TopicDetailView: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 TopicSheetTitle(title: CheinCopy(zh: "定向广播", en: "Targeted broadcast"))
                 L10Segment(titles: audiences, index: $audience)
-                L10Text(copy: CheinCopy(zh: "将发送给 24 人", en: "Will be sent to 24 people"), style: .footnote, color: CheinColor.textSecondary)
+                L10Text(copy: CheinCopy(zh: "将发送给 24 人", en: "Will be sent to 24 people"), style: .footnote, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $broadcast)
                         .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: CheinSpace.fieldHeight + CheinSpace.rowHeight)
                         .padding(CheinRadius.s)
@@ -881,13 +881,13 @@ struct TopicDetailView: View {
                         L10Text(
                             copy: CheinCopy(zh: "写给玩家的现场通知，例如：集合点改到外滩信号台北侧", en: "An on-site notice for players, e.g., meeting point moved to the north side of the Bund Signal Tower"),
                             style: .body,
-                            color: CheinColor.textTertiary
+                            color: CheinPaper.ink3
                         )
                         .padding(CheinSpace.side)
                         .allowsHitTesting(false)
                     }
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
                 .onChange(of: broadcast) { _, next in
                     if next.count > broadcastLimit { broadcast = String(next.prefix(broadcastLimit)) }
@@ -905,7 +905,7 @@ struct TopicDetailView: View {
                 .padding(.horizontal, CheinSpace.side)
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var rulesSheet: some View {
@@ -918,8 +918,8 @@ struct TopicDetailView: View {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
                             ForEach(group.rows) { row in
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                    L10Text(copy: row.title, style: .body, weight: .semibold, color: row.tone == .danger ? CheinColor.destructive : row.tone == .warn ? CheinColor.warning : CheinColor.textPrimary)
-                                    L10Text(copy: row.detail, style: .footnote, color: CheinColor.textSecondary)
+                                    L10Text(copy: row.title, style: .body, weight: .semibold, color: row.tone == .danger ? CheinColor.destructive : row.tone == .warn ? CheinColor.warning : CheinPaper.ink)
+                                    L10Text(copy: row.detail, style: .footnote, color: CheinPaper.ink2)
                                 }
                             }
                         }
@@ -929,7 +929,7 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var endSessionSheet: some View {
@@ -968,7 +968,7 @@ struct TopicDetailView: View {
             ZStack {
                 Image(systemName: "qrcode")
                     .font(.chein(.largeTitle))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                 Rectangle()
                     .fill(CheinColor.success)
                     .frame(height: CheinRadius.xs / 2)
@@ -979,8 +979,8 @@ struct TopicDetailView: View {
             }
             .onAppear { scanDown = true }
             .frame(width: L10Layout.mark, height: L10Layout.mark)
-            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textSecondary))
-            L10Text(copy: CheinCopy(zh: "对准玩家票夹里的核销码", en: "Scan the redemption code in the player's ticket wallet"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.ink2))
+            L10Text(copy: CheinCopy(zh: "对准玩家票夹里的核销码", en: "Scan the redemption code in the player's ticket wallet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
             CheinButton(CheinCopy(zh: "模拟扫到：林夏 · 标准单人票", en: "Simulated scan: Lin Xia · Standard single ticket").text(lang)) {
                 closeAll()
                 router.to(CheinLink.to("club-checkin"))
@@ -994,7 +994,7 @@ struct TopicDetailView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var timeSheet: some View {
@@ -1031,7 +1031,7 @@ struct TopicDetailView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var unlockSheet: some View {
@@ -1050,29 +1050,29 @@ struct TopicDetailView: View {
                         HStack {
                             L10Text(copy: chapters[index], style: .body)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(chapter == index), style: .footnote, color: chapter == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            L10Text(copy: picked(chapter == index), style: .footnote, color: chapter == index ? CheinPaper.ink : CheinPaper.ink3)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
                     .buttonStyle(L10Press())
                 }
-                L10Text(copy: CheinCopy(zh: "现场原因（选填）", en: "On-site reason (optional)"), style: .footnote, color: CheinColor.textSecondary)
+                L10Text(copy: CheinCopy(zh: "现场原因（选填）", en: "On-site reason (optional)"), style: .footnote, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $reason)
                         .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: CheinSpace.fieldHeight)
                         .padding(CheinRadius.s)
                     if reason.isEmpty {
-                        L10Text(copy: CheinCopy(zh: "写明放行原因", en: "State the reason for approval"), style: .body, color: CheinColor.textTertiary)
+                        L10Text(copy: CheinCopy(zh: "写明放行原因", en: "State the reason for approval"), style: .body, color: CheinPaper.ink3)
                             .padding(CheinSpace.side)
                             .allowsHitTesting(false)
                     }
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
                 .onChange(of: reason) { _, next in
                     if next.count > broadcastLimit { reason = String(next.prefix(broadcastLimit)) }
@@ -1089,7 +1089,7 @@ struct TopicDetailView: View {
                 .padding(.horizontal, CheinSpace.side)
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var teamsSheet: some View {
@@ -1111,12 +1111,12 @@ struct TopicDetailView: View {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     L10Text(copy: team.0, style: .body, weight: .semibold)
-                                    L10Text(copy: team.1, style: .footnote, color: CheinColor.textSecondary)
+                                    L10Text(copy: team.1, style: .footnote, color: CheinPaper.ink2)
                                 }
                                 Spacer(minLength: CheinRadius.xs)
                                 Image(systemName: "chevron.right")
                                     .font(.chein(.footnote, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textTertiary)
+                                    .foregroundStyle(CheinPaper.ink3)
                             }
                             .padding(CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
@@ -1129,13 +1129,13 @@ struct TopicDetailView: View {
                 L10Card(raised: true) {
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         L10Text(copy: CheinCopy(zh: "霓虹一队 → 全场：「第二站门口排队较长」", en: "Neon Team 1 → Everyone: \"Long line at stop 2's entrance\""), style: .body)
-                        L10Text(copy: CheinCopy(zh: "19:52", en: "19:52"), style: .footnote, color: CheinColor.textSecondary)
+                        L10Text(copy: CheinCopy(zh: "19:52", en: "19:52"), style: .footnote, color: CheinPaper.ink2)
                     }
                     .padding(CheinSpace.side)
                 }
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var rolesSheet: some View {
@@ -1163,7 +1163,7 @@ struct TopicDetailView: View {
                             L10Avatar(name: people[index].text(lang), diameter: CheinHit.minimum)
                             L10Text(copy: people[index], style: .body)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(roleMember == index), style: .footnote, color: roleMember == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            L10Text(copy: picked(roleMember == index), style: .footnote, color: roleMember == index ? CheinPaper.ink : CheinPaper.ink3)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1193,7 +1193,7 @@ struct TopicDetailView: View {
                 .padding(.horizontal, CheinSpace.side)
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var incidentsSheet: some View {
@@ -1215,10 +1215,10 @@ struct TopicDetailView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 L10Text(copy: events[index].0, style: .body)
-                                L10Text(copy: events[index].1, style: .footnote, color: CheinColor.textSecondary)
+                                L10Text(copy: events[index].1, style: .footnote, color: CheinPaper.ink2)
                             }
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(incident == index), style: .footnote, color: incident == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            L10Text(copy: picked(incident == index), style: .footnote, color: incident == index ? CheinPaper.ink : CheinPaper.ink3)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1231,7 +1231,7 @@ struct TopicDetailView: View {
                         HStack {
                             L10Text(copy: modes[index], style: .body)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(mode == index), style: .footnote, color: mode == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            L10Text(copy: picked(mode == index), style: .footnote, color: mode == index ? CheinPaper.ink : CheinPaper.ink3)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1259,7 +1259,7 @@ struct TopicDetailView: View {
                 }
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private func round(_ system: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -1274,14 +1274,14 @@ struct TopicDetailView: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
         .buttonStyle(L10Press())
-        .foregroundStyle(CheinColor.textPrimary)
+        .foregroundStyle(CheinPaper.ink)
     }
 
     private func metaChip(_ copy: CheinCopy) -> some View {
         L10Text(copy: copy, style: .caption)
             .padding(.horizontal, CheinRadius.s)
             .frame(minHeight: 28)
-            .overlay(Capsule().strokeBorder(CheinColor.textTertiary))
+            .overlay(Capsule().strokeBorder(CheinPaper.ink3))
     }
 
     private func eventStatus(_ label: CheinCopy) -> CheinCopy {
@@ -1407,12 +1407,12 @@ struct TopicDetailView: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(value)
                     .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                L10Text(copy: label, style: .caption, color: CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink)
+                L10Text(copy: label, style: .caption, color: CheinPaper.ink3)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .padding(CheinRadius.s)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L10Press())
     }
@@ -1423,7 +1423,7 @@ struct TopicDetailView: View {
                 Circle().fill(CheinColor.success).frame(width: CheinRadius.xs, height: CheinRadius.xs).padding(.top, CheinRadius.s)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L10Text(copy: when, style: .body)
-                    L10Text(copy: who, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: who, style: .footnote, color: CheinPaper.ink2)
                     L10Text(copy: eta, style: .caption, color: CheinColor.success)
                 }
                 Spacer(minLength: CheinRadius.xs)
@@ -1442,7 +1442,7 @@ struct TopicDetailView: View {
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -1482,10 +1482,10 @@ struct TopicDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 L10Text(copy: title, style: .body)
                 Spacer(minLength: CheinRadius.xs)
-                L10Text(copy: value, style: .body, color: tone == .ok ? CheinColor.success : tone == .warn ? CheinColor.warning : CheinColor.textSecondary)
+                L10Text(copy: value, style: .body, color: tone == .ok ? CheinColor.success : tone == .warn ? CheinColor.warning : CheinPaper.ink2)
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
@@ -1503,13 +1503,13 @@ struct TopicDetailView: View {
             L10Avatar(name: name.text(lang), diameter: CheinHit.minimum)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L10Text(copy: name, style: .body, weight: .semibold)
-                L10Text(copy: sub, style: .footnote, color: CheinColor.textSecondary)
+                L10Text(copy: sub, style: .footnote, color: CheinPaper.ink2)
                 L10Text(
                     copy: phone == nil
                         ? CheinCopy(zh: "商家未公开联系方式", en: "Merchant hasn't made contact info public")
                         : CheinCopy(zh: phone ?? "", en: phone ?? ""),
                     style: .footnote,
-                    color: CheinColor.textTertiary
+                    color: CheinPaper.ink3
                 )
             }
             Spacer(minLength: CheinRadius.xs)
@@ -1530,8 +1530,8 @@ struct TopicDetailView: View {
             L10Avatar(name: guest.name.text(lang), diameter: CheinHit.minimum)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L10Text(copy: guest.name, style: .body, weight: .semibold)
-                L10Text(copy: guest.session, style: .footnote, color: CheinColor.textSecondary)
-                L10Text(copy: guest.phone, style: .footnote, color: CheinColor.textTertiary)
+                L10Text(copy: guest.session, style: .footnote, color: CheinPaper.ink2)
+                L10Text(copy: guest.phone, style: .footnote, color: CheinPaper.ink3)
             }
             if guest.callable {
                 Button {
@@ -1549,7 +1549,7 @@ struct TopicDetailView: View {
             VStack(alignment: .trailing, spacing: CheinRadius.xs) {
                 L10Badge(text: guest.status.text(lang), tone: guest.tone)
                 if let extra = guest.extra {
-                    L10Text(copy: extra, style: .caption, color: CheinColor.textTertiary)
+                    L10Text(copy: extra, style: .caption, color: CheinPaper.ink3)
                 }
             }
         }
@@ -1565,13 +1565,13 @@ struct TopicDetailView: View {
             HStack(spacing: CheinRadius.s) {
                 Text(place)
                     .font(.chein(.title3, weight: .bold).italic())
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .frame(width: CheinRadius.l)
                 L10Text(copy: name, style: .body, weight: .semibold)
                 Spacer(minLength: CheinRadius.xs)
                 Text(lang == .en ? en : zh)
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -1603,7 +1603,7 @@ private struct TopicSpec {
         case "selfrun":
             return TopicSpec(label: CheinCopy(zh: "进行中", en: "In progress"), primary: CheinCopy(zh: "去核销", en: "Redeem"), disabled: false, verify: true, reject: false, sessions: true, dot: CheinColor.success)
         case "ended":
-            return TopicSpec(label: CheinCopy(zh: "已结束", en: "Ended"), primary: CheinCopy(zh: "查看结算报告", en: "View settlement report"), disabled: false, verify: true, reject: false, sessions: true, dot: CheinColor.textTertiary)
+            return TopicSpec(label: CheinCopy(zh: "已结束", en: "Ended"), primary: CheinCopy(zh: "查看结算报告", en: "View settlement report"), disabled: false, verify: true, reject: false, sessions: true, dot: CheinPaper.ink3)
         default:
             return TopicSpec(label: CheinCopy(zh: "进行中", en: "In progress"), primary: CheinCopy(zh: "结束活动", en: "End event"), disabled: false, verify: true, reject: false, sessions: true, dot: CheinColor.success)
         }
@@ -1696,16 +1696,16 @@ private struct SpinButton: View {
             HStack(spacing: CheinRadius.xs) {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(danger ? CheinColor.textPrimary : CheinColor.primaryText)
+                    .foregroundStyle(danger ? CheinPaper.ink : CheinPaper.onPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if spinning {
                     ProgressView()
-                        .tint(danger ? CheinColor.textPrimary : CheinColor.primaryText)
+                        .tint(danger ? CheinPaper.ink : CheinPaper.onPrimary)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(danger ? CheinColor.destructive : CheinColor.primaryFill, in: Capsule())
+            .background(danger ? CheinColor.destructive : CheinPaper.primary, in: Capsule())
         }
         .buttonStyle(L10Press())
         .disabled(spinning)
@@ -1729,7 +1729,7 @@ private struct TopicDanger: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 TopicSheetTitle(title: title)
                 if let message {
-                    L10Text(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    L10Text(copy: message, style: .subhead, color: CheinPaper.ink2, alignment: .center)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, CheinSpace.side)
                 }
@@ -1738,9 +1738,9 @@ private struct TopicDanger: View {
                         HStack(alignment: .top, spacing: CheinRadius.s) {
                             Image(systemName: row.0)
                                 .font(.chein(.body))
-                                .foregroundStyle(row.0 == "exclamationmark.triangle" ? CheinColor.destructive : CheinColor.textTertiary)
+                                .foregroundStyle(row.0 == "exclamationmark.triangle" ? CheinColor.destructive : CheinPaper.ink3)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            L10Text(copy: row.1, style: .subhead, color: CheinColor.textSecondary)
+                            L10Text(copy: row.1, style: .subhead, color: CheinPaper.ink2)
                         }
                     }
                 }
@@ -1754,7 +1754,7 @@ private struct TopicDanger: View {
                     Button {
                         topicClose()
                     } label: {
-                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
+                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinPaper.ink2, alignment: .center)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(L10Press())
@@ -1762,7 +1762,7 @@ private struct TopicDanger: View {
                 .padding(CheinSpace.side)
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 }
 
@@ -1880,7 +1880,7 @@ struct TopicShareButton: View {
         } label: {
             Image(systemName: "square.and.arrow.up")
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
                     if glass { Circle().fill(.ultraThinMaterial) }
@@ -1913,7 +1913,7 @@ struct TopicShareBody: View {
                                 VStack(spacing: CheinRadius.xs) {
                                     Image(systemName: target.system)
                                         .font(.chein(.title3))
-                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .foregroundStyle(CheinPaper.ink)
                                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Circle())
                                     L10Text(copy: target.title, style: .caption, alignment: .center)
@@ -1929,7 +1929,7 @@ struct TopicShareBody: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(CheinColor.ground.opacity(0.94))
+        .background(CheinPaper.ground.opacity(0.94))
     }
 }
 

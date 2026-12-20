@@ -142,9 +142,11 @@ struct L13OrderDetailView: View {
                 }
                 refundBlock
                 teamBlock
-                section(L13Copy.orderProgress) {
-                    L13Timeline(steps: session.data == nil ? timeline : liveTimeline)
+                VStack(alignment: .leading, spacing: 0) {
+                    L13ODSectionTitle(copy: L13Copy.orderProgress)
+                    L13ODTimeline(steps: session.data == nil ? timeline : liveTimeline)
                 }
+                .padding(.horizontal, CheinSpace.side)
                 consentBlock
                 if paid {
                     section(order.free ? L13Copy.signupInfo : L13Copy.paymentInfo) {
@@ -196,48 +198,41 @@ struct L13OrderDetailView: View {
     }
 
     private var hero: some View {
-        // `.tx`: amount 700 34px · title 600 17px (margin-top 2) · when 12px (margin 3 0 8) · pill.
+        // `.xm-od-hero .tx` (left/right/bottom 20): amount 600 40/46 tabular · title 600 18 (+4) · when 500 12 at 66 % (+4) · pill.
         VStack(alignment: .leading, spacing: 0) {
             Text(L13Money.exact(order.wechat))
-                .font(.chein(.largeTitle, weight: .bold))
-                .monospacedDigit()
+                .font(L13OD.number(40))
                 .foregroundStyle(CheinColor.textPrimary)
             Text(order.title.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
+                .padding(.top, 4)
             Text(order.when.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.caption, weight: .medium))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.66))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 3)
-            // `.ticketing-b-pill` (+ tone): a muted status keeps the plain white-on-glass pill.
+                .padding(.top, 4)
+            // `.pill` (+ warning / success / info): 28 pt, 0 10 padding, black 55 %, tone-coloured 600 12 px.
             Text(status.text.text(lang))
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(status.tone == .mute ? CheinColor.textPrimary : L13ToneColor.ink(status.tone))
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinRadius.s - 2)
-                .frame(minHeight: 24)
-                .background(
-                    status.tone == .mute ? CheinColor.textPrimary.opacity(0.14) : L13ToneColor.ink(status.tone).opacity(0.2),
-                    in: Capsule()
-                )
+                .frame(minHeight: 28)
+                .background(CheinColor.primaryText.opacity(0.55), in: Capsule())
                 .padding(.top, CheinRadius.xs)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
+        .padding(.horizontal, CheinSpace.side + 4)
+        .padding(.bottom, CheinSpace.side + 4)
+        .frame(maxWidth: .infinity, minHeight: L13OD.heroHeight, alignment: .bottomLeading)
         .background {
             ZStack {
                 L13CoverPicture(path: L13Pictures.order(order.id), url: order.coverURL)
                     .background(CheinColor.surface)
-                // `.ticketing-b-hero::after` scrim: .35 → .1 (35%) → .85 (88%) → ground.
+                // `.xm-od-hero::after`: black 25 % → 86 %.
                 LinearGradient(
-                    stops: [
-                        Gradient.Stop(color: CheinColor.ground.opacity(0.35), location: 0),
-                        Gradient.Stop(color: CheinColor.ground.opacity(0.1), location: 0.35),
-                        Gradient.Stop(color: CheinColor.ground.opacity(0.85), location: 0.88),
-                        Gradient.Stop(color: CheinColor.ground, location: 1)
-                    ],
+                    colors: [CheinColor.primaryText.opacity(0.25), CheinColor.primaryText.opacity(0.86)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -245,23 +240,22 @@ struct L13OrderDetailView: View {
             .accessibilityHidden(true)
         }
         .clipped()
+        .accessibilityElement(children: .combine)
     }
 
     private var notice: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            HStack(alignment: .firstTextBaseline) {
-                L13Text(copy: status.headline, style: .subhead, weight: .semibold)
-                Spacer(minLength: CheinSpace.side)
-                L13Text(copy: status.text, style: .caption, color: L13ToneColor.ink(status.tone))
-            }
-            L13Text(copy: status.detail, style: .footnote, color: CheinColor.textSecondary)
+        // `.xm-od-notice`: 14 16 padding, 20 pt radius; `b` 600 14 px, `.s` 12 px #A8A8A8 (+8).
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L13Text(copy: status.headline, style: .subhead, weight: .semibold)
+            L13Text(copy: status.detail, style: .caption, color: L13OD.note)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.side - 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(L13OD.radius))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -296,7 +290,7 @@ struct L13OrderDetailView: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(CheinSpace.side)
+                    .padding(.vertical, CheinSpace.side)
                 if status != .inProgress {
                     HStack {
                         L13Text(copy: L13Copy.inviteOnly)
@@ -309,7 +303,6 @@ struct L13OrderDetailView: View {
                         .tint(CheinColor.success)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
-                    .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 kv(L13Copy.inviteTeammates, "", labelColor: CheinColor.textPrimary, chevron: true) { session.sheet = .team }
@@ -343,14 +336,12 @@ struct L13OrderDetailView: View {
                             .padding(.top, CheinRadius.s)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(L13RowPressStyle())
                 .accessibilityAddTraits(session.consent == .saved ? .isSelected : [])
                 if session.consent == .saving {
                     L13Text(copy: L13Copy.saving, style: .footnote, color: CheinColor.textSecondary)
-                        .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinSpace.side)
                 } else if session.consent == .saved {
                     HStack {
@@ -362,8 +353,7 @@ struct L13OrderDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                }
+                                    }
             }
         }
     }
@@ -438,7 +428,8 @@ struct L13OrderDetailView: View {
     @ViewBuilder
     private var stampBlock: some View {
         if status == .completed {
-            L13SectionTitle(copy: L13Copy.stamps)
+            L13ODSectionTitle(copy: L13Copy.stamps)
+                .padding(.horizontal, CheinSpace.side)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: CheinSpace.side) {
                 ForEach(L13Fixtures.stamps, id: \.0.zh) { stamp in
                     Button { session.sheet = .stamp } label: {
@@ -508,7 +499,7 @@ struct L13OrderDetailView: View {
                         CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
                     }
                 }
-                .padding(CheinSpace.side)
+                .padding(.vertical, CheinSpace.side)
                 if session.data == nil {
                     kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail", params: ["id": "a1"]) }
                 }
@@ -516,15 +507,20 @@ struct L13OrderDetailView: View {
         }
     }
 
+    /// `.xm-od-card.pad` with `h5` (700 14 px) 报名与客服 / 退款与客服, `.xm-od-refund` (600 12 px), `.sub`, `.org`.
     private var policy: some View {
-        section(order.free ? L13Copy.signupSupport : L13Copy.refundSupport) {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L13Text(copy: policyCopy, style: .footnote, color: CheinColor.textPrimary)
-                L13Text(copy: L13Copy.host(order.org.text(lang)), style: .caption, color: CheinColor.textTertiary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CheinSpace.side)
+        L13ODCard(padded: true) {
+            Text((order.free ? L13Copy.signupSupport : L13Copy.refundSupport).text(lang))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 10)
+            L13Text(copy: policyCopy, style: .caption, weight: .semibold, color: CheinColor.textPrimary)
+            L13Text(copy: L13Copy.host(order.org.text(lang)), style: .caption, weight: .medium, color: CheinColor.textPrimary)
+                .padding(.top, CheinRadius.xs)
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side - 4)
     }
 
     private var policyCopy: CheinCopy {
@@ -535,33 +531,35 @@ struct L13OrderDetailView: View {
 
     @ViewBuilder
     private var danger: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: 0) {
             if status == .pendingPayment {
-                L13Pill(title: L13Copy.cancelOrder.text(lang), role: .destructive) { cancelUnpaid() }
+                L13ODDangerButton(title: L13Copy.cancelOrder.text(lang)) { cancelUnpaid() }
             } else if status == .notStarted {
                 if order.free {
-                    L13Pill(title: L13Copy.cancelSignup.text(lang), role: .destructive) { cancelFree() }
+                    L13ODDangerButton(title: L13Copy.cancelSignup.text(lang)) { cancelFree() }
                 } else {
-                    L13Pill(title: L13Copy.refundTitle.text(lang), role: .destructive) {
+                    L13ODDangerButton(title: L13Copy.refundTitle.text(lang)) {
                         session.orderID = order.id
                         session.go("refund")
                     }
                 }
             } else if status == .nonRefundable {
-                L13Pill(title: L13Copy.requestManual.text(lang), role: .secondary) {
+                L13ODPairButton(title: L13Copy.requestManual.text(lang)) {
                     session.orderID = order.id
                     session.go("refund", state: "closed")
                 }
+                .padding(.bottom, CheinRadius.s)
             }
-            HStack(spacing: CheinSpace.side) {
-                CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
-                CheinButton(L13Copy.copyOrder.text(lang), kind: .secondary) {
+            // `.xm-od-pair`: two equal 32 pt buttons, 12 pt apart.
+            HStack(spacing: CheinRadius.s) {
+                L13ODPairButton(title: L13Copy.contact.text(lang)) { session.sheet = .customerService }
+                L13ODPairButton(title: L13Copy.copyOrder.text(lang)) {
                     session.copyOutcome(order.number, L13Copy.orderCopied)
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.top, CheinRadius.xs)
     }
 
     @ViewBuilder
@@ -687,14 +685,10 @@ struct L13OrderDetailView: View {
 
     private func section<V: View>(_ title: CheinCopy, @ViewBuilder _ content: () -> V) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L13SectionTitle(copy: title)
-            VStack(spacing: 0) {
-                content()
-            }
-            .modifier(L13RowGroup())
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
+            L13ODSectionTitle(copy: title)
+            L13ODCard { content() }
         }
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func kv(
@@ -708,15 +702,13 @@ struct L13OrderDetailView: View {
         chevron: Bool = false,
         action: (() -> Void)? = nil
     ) -> some View {
-        L13KVRow(
+        L13ODRow(
             label: label.text(lang),
             value: value,
-            emphasize: emphasize,
+            total: emphasize,
             valueColor: valueColor,
-            labelColor: labelColor,
-            symbol: symbol,
             tail: tail,
-            showsChevron: chevron,
+            chevron: chevron,
             action: action
         )
     }

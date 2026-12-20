@@ -12,6 +12,21 @@ enum L20EN {
     }()
 
     static let extra: [String: String] = [
+        // Parity 1220 · play-hub / play-recap (zzzz-r4-1219f.js R4.en)
+        "本局": "This run",
+        "距离": "Distance",
+        "名": "",
+        "新占 · 永康路 39 号": "New · 39 Yongkang Rd",
+        "徐汇梧桐区 · 第 7 格": "Xuhui plane-tree district · square 7",
+        "老门柱": "Old gate posts",
+        "河畔咖啡": "Riverside café",
+        "巷口豆浆": "Alley soy milk",
+        "检查点 1": "Checkpoint 1",
+        "检查点 2": "Checkpoint 2",
+        "检查点 3": "Checkpoint 3",
+        "检查点 4": "Checkpoint 4",
+        "检查点 5": "Checkpoint 5",
+        "走过的街会被点亮": "Streets light up as you walk",
         "下一种": "Next",
         "找到一个": "Found one",
         "已打开登录": "Login is open",

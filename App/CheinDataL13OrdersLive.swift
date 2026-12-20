@@ -335,7 +335,8 @@ enum L13LiveMap {
             phone: row.phone,
             signupDate: row.createTime,
             redeemedAt: row.verificationTime,
-            validUntil: row.expiresAt ?? row.endDate)
+            validUntil: row.expiresAt ?? row.endDate,
+            refundDeadline: row.refundDeadlineDisplay)
         let reason: CheinCopy? = row.detailFacts.refundReason.map { CheinCopy(zh: $0, en: $0) }
         return L13Order(
             id: String(row.id),

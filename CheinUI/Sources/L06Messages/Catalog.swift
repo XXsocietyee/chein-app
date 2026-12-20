@@ -199,7 +199,7 @@ private struct L06RouteStack: View {
     @ViewBuilder
     private func destination(_ route: L06Route) -> some View {
         switch route.pageID {
-        case "im-list": IMListView(state: route.state)
+        case "im-list": IMListView(state: route.state, params: route.params)
         case "im-chat":
             // A live conversation from im-list opens the session's own chat for that conversation id;
             // never the prototype chat seeded with sample messages.
@@ -240,3 +240,4 @@ private struct L06RouteStack: View {
 #Preview("聊天") { L06MessagesScreen(pageID: "im-chat", state: "normal").cheinMessagesPreview(true) }
 #Preview("频道") { L06MessagesScreen(pageID: "channel-chat", state: "normal").cheinMessagesPreview(true) }
 #Preview("帖文") { L06MessagesScreen(pageID: "post-detail", state: "normal").cheinMessagesPreview(true) }
+#Preview("新建帖文") { L06MessagesScreen(pageID: "post-compose", state: "normal").cheinMessagesPreview(true) }

@@ -2106,7 +2106,7 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     var body: some View {
         content()
             .background(pressed ? CheinColor.secondaryFill.opacity(0.6) : Color.clear)
-            .background(Color(red: 24 / 255, green: 24 / 255, blue: 27 / 255))
+            .background(CheinColor.surface)
             .clipShape(UnevenRoundedRectangle(
                 topLeadingRadius: CheinRadius.s,
                 bottomLeadingRadius: CheinRadius.s,

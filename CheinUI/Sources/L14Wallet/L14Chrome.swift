@@ -758,68 +758,27 @@ struct L14FieldBlock: View {
     /// Sheet content is already inset. The page field supplies its own 16pt margin.
     var inset = true
     var invoiceField = false
-    private var captionInk: Color { invoiceField ? CheinColor.textPrimary.opacity(0.68) : CheinColor.textTertiary }
-    @FocusState private var focused: Bool
 
+    /// "12/100" → 100 (the kit draws the live counter itself).
+    private var limit: Int? {
+        guard let slash = counter.lastIndex(of: "/") else { return nil }
+        return Int(counter[counter.index(after: slash)...])
+    }
+
+    /// The shared kit field (`P.fk.field`): capsule, floating label, ⓧ clear, helper + counter, inline red error.
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            field
-            if !hint.isEmpty || !counter.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                    Text(hint)
-                        .font(.chein(.caption))
-                        .foregroundStyle(bad ? CheinColor.destructive : captionInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentTransition(.opacity)
-                    if !counter.isEmpty {
-                        Text(counter)
-                            .font(.chein(.caption))
-                            .foregroundStyle(bad ? CheinColor.destructive : captionInk)
-                            .monospacedDigit()
-                            .fixedSize(horizontal: true, vertical: true)
-                            .contentTransition(.numericText())
-                    }
-                }
-                .frame(minHeight: invoiceField ? 17 : nil)
-                .padding(.horizontal, CheinRadius.xs - 2)
-            }
-        }
+        CheinTextField(
+            title,
+            text: text,
+            helper: bad ? nil : hint,
+            limit: limit,
+            error: bad ? hint : nil,
+            keyboard: capital ? .capitals : .text
+        )
+        .disabled(locked)
         .padding(.horizontal, inset ? CheinSpace.side : 0)
-        .padding(.top, CheinSpace.side)
-        .animation(CheinMotion.glass, value: bad)
-        .animation(CheinMotion.glass, value: focused)
-    }
-
-    private var fill: Color {
-        if bad { return CheinColor.destructive.opacity(0.2) }
-        return focused ? CheinColor.secondaryFill : CheinColor.surface
-    }
-
-    private var field: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            (Text(title).foregroundStyle(captionInk) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
-                .font(.chein(.caption, weight: .medium))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
-            TextField("", text: text, prompt: Text(placeholder).foregroundStyle(CheinColor.textTertiary))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .tint(CheinColor.textPrimary)
-                .l14Capital(capital)
-                .autocorrectionDisabled()
-                .focused($focused)
-                .disabled(locked)
-                .accessibilityLabel(Text(title))
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.top, CheinRadius.xs + 2)
-        .padding(.bottom, CheinRadius.s)
-        .frame(maxWidth: .infinity, minHeight: invoiceField ? 66 : CheinSpace.rowHeight, alignment: .leading)
-        .background(fill, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
-        .onTapGesture { if !locked { focused = true } }
-        .opacity(locked && !invoiceField ? 0.6 : 1)
+        .padding(.top, CheinFormMetrics.fieldGap)
+        .accessibilityHint(Text(required ? placeholder : ""))
     }
 }
 

@@ -13,7 +13,8 @@ enum L18PublishContract {
         "topic-pricing-partner",
         "topic-merchant-info",
         "topic-merchant-apply",
-        "game-import"
+        "game-import",
+        "ar-import"
     ]
 }
 
@@ -34,4 +35,12 @@ enum L18PublishContract {
     #expect(!L18TopicEdDnD.exceededTapSlop(dx: -8, dy: 8))
     #expect(L18TopicEdDnD.exceededTapSlop(dx: 8.1, dy: 0))
     #expect(L18TopicEdDnD.exceededTapSlop(dx: 0, dy: -8.1))
+}
+
+@Test func editorsOpenAsFullScreenCovers() {
+    for id in ["template-editor", "publish-activity", "publish-topic", "project-edit"] {
+        #expect(L18Publish.isEditor(id))
+    }
+    #expect(!L18Publish.isEditor("game-import"))
+    #expect(!L18Publish.isEditor("ar-import"))
 }

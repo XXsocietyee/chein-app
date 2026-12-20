@@ -149,7 +149,16 @@ struct DirectorScreen: View {
     /// live / paused / offline: teams, the six pills, the leaderboard with 隐藏榜单 / 显示榜单.
     private var liveBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            OfficeSection(CheinCopy(zh: "队伍", en: "Team"))
+            OfficeSection(CheinCopy(zh: "队伍", en: "Team")) {
+                // 队伍状态 (club-live-board): every team's card, stop seals and elapsed time.
+                Button { office.open("club-live-board") } label: {
+                    OfficeText(copy: CheinCopy(zh: "队伍状态", en: "Team status"), style: .subhead, weight: .semibold)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(offline)
+            }
             OfficeCard {
                 ForEach(L09DirFixture.live) { team in
                     teamRow(team)

@@ -110,19 +110,19 @@ struct TeamJoinView: View {
         let failed = phase == "code-error"
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinColor.textSecondary)
+                L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
                 TextField(CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the join code from your captain").text(lang), text: $code)
                     .lineLimit(1)
                     .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     #if os(iOS)
                     .textInputAutocapitalization(.characters)
                     #endif
                     .autocorrectionDisabled()
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
                     .overlay(
                         CheinRadius.continuous(CheinRadius.m)
                             .strokeBorder(failed ? CheinColor.destructive : Color.clear)
@@ -138,7 +138,7 @@ struct TeamJoinView: View {
                         ? codeFailureCopy
                         : CheinCopy(zh: "加入码在队长分享的邀请卡片上", en: "The join code is on the invite card shared by the team leader"),
                     style: .footnote,
-                    color: failed ? CheinColor.destructive : CheinColor.textTertiary
+                    color: failed ? CheinColor.destructive : CheinPaper.ink3
                 )
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -260,13 +260,13 @@ struct TeamJoinView: View {
                                 let filled = index < seats
                                 Image(systemName: filled ? "person" : "plus")
                                     .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(filled ? CheinColor.textPrimary : CheinColor.textTertiary)
+                                    .foregroundStyle(filled ? CheinPaper.ink : CheinPaper.ink3)
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                                     .background(filled ? CheinColor.secondaryFill : Color.clear, in: Circle())
                                     .overlay {
                                         if !filled {
                                             Circle().strokeBorder(
-                                                CheinColor.textTertiary,
+                                                CheinPaper.ink3,
                                                 style: StrokeStyle(dash: [CheinRadius.xs, CheinRadius.xs])
                                             )
                                         }
@@ -293,9 +293,9 @@ struct TeamJoinView: View {
                             HStack(spacing: CheinRadius.xs) {
                                 Image(systemName: "clock")
                                     .font(.chein(.footnote))
-                                L10Text(copy: expiryText, style: .footnote, color: CheinColor.textSecondary)
+                                L10Text(copy: expiryText, style: .footnote, color: CheinPaper.ink2)
                             }
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .foregroundStyle(CheinPaper.ink2)
                             Spacer(minLength: 0)
                         }
                     }
@@ -370,13 +370,13 @@ struct TeamJoinView: View {
         case "joining":
             HStack(spacing: CheinRadius.s) {
                 ProgressView()
-                    .tint(CheinColor.primaryText)
+                    .tint(CheinPaper.onPrimary)
                 Text(CheinCopy(zh: "加入中…", en: "Joining…").text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
+                    .foregroundStyle(CheinPaper.onPrimary)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: Capsule())
+            .background(CheinPaper.primary, in: Capsule())
             .opacity(0.72)
             .accessibilityElement(children: .combine)
         case "join-error":
@@ -451,7 +451,7 @@ struct TeamJoinView: View {
     private func stat(_ value: CheinCopy, _ label: CheinCopy) -> some View {
         VStack(spacing: CheinRadius.xs) {
             L10Text(copy: value, style: .body, weight: .bold, alignment: .center)
-            L10Text(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+            L10Text(copy: label, style: .caption, color: CheinPaper.ink3, alignment: .center)
         }
         .frame(maxWidth: .infinity)
     }
@@ -598,8 +598,8 @@ fileprivate struct TeamJoinCTABar<Content: View>: View {
             .background {
                 LinearGradient(
                     stops: [
-                        .init(color: CheinColor.ground.opacity(0), location: 0),
-                        .init(color: CheinColor.ground, location: 0.4)
+                        .init(color: CheinPaper.ground.opacity(0), location: 0),
+                        .init(color: CheinPaper.ground, location: 0.4)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
