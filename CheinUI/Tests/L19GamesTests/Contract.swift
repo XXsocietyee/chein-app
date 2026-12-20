@@ -7,6 +7,7 @@ enum L19GamesContract {
         "monopoly",
         "city-fog",
         "orienteering",
+        "orient-world",
         "play-session",
         "play-nav",
         "theme-picker",

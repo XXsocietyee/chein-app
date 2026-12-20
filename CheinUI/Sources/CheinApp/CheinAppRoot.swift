@@ -57,7 +57,6 @@ public enum CheinLane: String, CaseIterable, Sendable {
         for lane in CheinLane.allCases {
             for page in lane.pages where map[page.id] == nil { map[page.id] = lane }
         }
-        map["orient-world"] = .games
         return map
     }()
 
@@ -106,7 +105,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
             ))
         case .games:
             AnyView(L19GamesRoot(
-                pageID: id == "orient-world" ? "orienteering" : id, state: state,
+                pageID: id, state: state,
                 cityID: id == "xmas-hunt" ? params["city"] : nil,
                 params: L19RootParams.filter(id, params)
             ))

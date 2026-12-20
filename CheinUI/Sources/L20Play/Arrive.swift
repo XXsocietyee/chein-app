@@ -285,6 +285,7 @@ struct PlayScanPage: View {
     @State private var done = 0
     @State private var scanning = false
     @State private var refusal: String?
+    @State private var revealing = false
 
     /// Signed in: the real scanner and the server's checkin. Previews keep the prototype's simulated read.
     private var data: L20PlayData? { CheinData.resolve(L20PlayData.self) }
@@ -321,7 +322,20 @@ struct PlayScanPage: View {
         .cheinHaptic(.success, trigger: done)
         .task { if data != nil, code == "380512" { code = "" } }
         .sheet(isPresented: $scanning) { scanner }
+        // 扫码 · 显形 station: once the arrival is confirmed, the reveal opens full screen (ar-3d.js ar-reveal).
+        .cheinCover(isPresented: $revealing) {
+            ARRevealView(
+                start: "plane-find",
+                config: CheinData.showsSample("ar-reveal") && L20RevealSource.data == nil ? L20RevealSample.config(for: "normal") : nil,
+                previewOnly: false,
+                stationName: session.params["name"]
+            )
+            .environment(\.cheinLang, lang)
+        }
     }
+
+    /// The stop is a 显形 station: the live station card passes `reveal=1`; previews always show it.
+    private var hasReveal: Bool { session.params["reveal"] == "1" || CheinData.showsSample("ar-reveal") }
 
     @ViewBuilder private var scanner: some View {
         if let camera = data?.l20Scanner(onCode: { raw in
@@ -476,8 +490,13 @@ struct PlayScanPage: View {
             .anchorPreference(key: L20PlayScanHoleKey.self, value: .bounds) { $0 }
             .padding(.vertical, CheinSpace.titleToContent)
             .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
+            if ok, hasReveal {
+                PButton("显形", en: "Reveal") { revealing = true }
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+                    .padding(.bottom, 10)
+            }
             if ok, data != nil {
-                PButton("回到这一站", en: "Back to this stop") { session.back() }
+                PButton("回到这一站", en: "Back to this stop", kind: hasReveal ? .secondary : .primary) { session.back() }
                     .transition(.scale(scale: 0.96).combined(with: .opacity))
             } else if ok {
                 SealHold(title: "按住盖印", glyph: "码", seal: "老码头", detail: "扫码到达") {

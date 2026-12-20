@@ -21,6 +21,12 @@ public enum L19Games {
             states: ["normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
         ),
         CheinPageSpec(
+            // core/zz-games.js def('orient-world', 'orient'): the theme-world home of 城市定向 (hero, routes, 开始导航).
+            id: "orient-world",
+            title: "城市定向",
+            states: ["normal"]
+        ),
+        CheinPageSpec(
             id: "play-session",
             // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
             title: "城市定向",

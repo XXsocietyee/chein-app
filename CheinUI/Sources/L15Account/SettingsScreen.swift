@@ -91,6 +91,8 @@ struct SettingsScreen: View {
                     if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
                         AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", tint: .gray, action: { hub.go(CheinLink.to("appeal")) })
                     }
+                    // proto member/settings.js g3: 未成年模式 between 我的申诉 and 我的举报.
+                    AccountRow(title: C("未成年模式", "Minor mode"), systemImage: "person.2.fill", tint: .orange, action: { hub.go("minor-mode") })
                     if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
                         AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", tint: .red, action: { hub.go(CheinLink.to("report-list")) })
                     }
