@@ -254,22 +254,32 @@ struct L14WithdrawApply: View {
                     detail: session.t(L14Copy.noEarningsDetail),
                     framed: true
                 )
-            case "normal", "cs":
-                balance
             default:
-                balance
+                if session.counterpart == nil {
+                    // OD #41: no withdrawal entry without an organiser / merchant to settle with.
+                    L14StateBox(
+                        system: "person.crop.circle.badge.questionmark",
+                        title: session.t(L14CounterpartCopy.noneTitle),
+                        detail: session.t(L14CounterpartCopy.noneDetail),
+                        primaryTitle: session.t(L14Copy.withdrawHistory),
+                        primaryAction: { session.go(CheinLink.to("withdraw-history")) },
+                        framed: true
+                    )
+                } else {
+                    balance
+                }
             }
         } footer: {
-            if state == "normal" || state == "cs" {
+            if (state == "normal" || state == "cs"), let who = session.counterpart {
                 L14Footer {
-                    CheinButton(session.t(L14Copy.contactToWithdraw)) {
+                    CheinButton(session.t(L14CounterpartCopy.cta(who.roleCopy))) {
                         session.showContact = true
                     }
                 }
             }
         }
         .task(id: state) {
-            guard state == "cs", !session.isPeek else { return }
+            guard state == "cs", !session.isPeek, session.counterpart != nil else { return }
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard !Task.isCancelled else { return }
             guard session.route.pageID == "withdraw-apply", session.route.state == "cs", session.sheet == nil else { return }
@@ -300,7 +310,8 @@ struct L14WithdrawApply: View {
 
     private var balance: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            // `.ob-bal`: 18 pt padding, 6 pt gap, 22 pt radius; split 18 pt apart, 6 pt down.
+            VStack(alignment: .leading, spacing: 6) {
                 Text(session.t(L14Copy.withdrawable))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -310,17 +321,18 @@ struct L14WithdrawApply: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
                     .l14Wrap()
-                HStack(alignment: .top, spacing: CheinSpace.side) {
+                HStack(alignment: .top, spacing: 18) {
                     stat(session.t(L14Copy.pendingSettlement), sampleMoney(L14Fixture.pendingSettlement))
                     stat(session.t(L14Copy.totalEarnings), sampleMoney(L14Fixture.lifetimeEarnings))
                 }
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, 6)
             }
-            .padding(CheinSpace.side)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 LinearGradient(
-                    colors: [CheinColor.accent.opacity(0.28), CheinColor.accent.opacity(0.22)],
+                    // `.ob-bal`: 135° rgba(10,132,255,.28) → rgba(94,92,230,.22).
+                    colors: [CheinColor.accent.opacity(0.28), CheinColor.swipeMute.opacity(0.22)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
@@ -330,7 +342,8 @@ struct L14WithdrawApply: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(session.t(L14FundsCopy.earningsBalance)))
 
-            HStack(alignment: .top, spacing: CheinRadius.s) {
+            // `.opt-note`: 12 14 padding, 12 pt radius, white 6 %, 13 px, 10 pt gap.
+            HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "info.circle")
                     .font(.chein(.subhead))
                     .symbolRenderingMode(.monochrome)
@@ -340,11 +353,25 @@ struct L14WithdrawApply: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .l14Wrap()
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side - 2)
+            .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+            .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.s))
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinSpace.side - 2)
+
+            if let who = session.counterpart {
+                Text(session.t(L14CounterpartCopy.section))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l14Wrap()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, CheinSpace.titleToContent)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+                    .accessibilityAddTraits(.isHeader)
+                L14CounterpartCard(counterpart: who, session: session)
+            }
 
             Text(session.t(L14Copy.howTo))
                 .font(.chein(.subhead, weight: .semibold))
@@ -355,10 +382,11 @@ struct L14WithdrawApply: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
 
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                step("1", session.t(L14Copy.stepOpen), session.t(L14FundsCopy.stepOpenDetail))
-                step("2", session.t(L14Copy.stepAmount), session.t(L14Copy.stepAmountDetail))
-                step("3", session.t(L14Copy.stepOffline), session.t(L14FundsCopy.stepOfflineDetail))
+            // `.ob-steps div`: 10 0 padding, 12 pt gap; `i` 26 pt / 12 pt radius on white 12 %.
+            VStack(alignment: .leading, spacing: 0) {
+                step("1", session.t(L14CounterpartCopy.stepOpen(role)), session.t(L14CounterpartCopy.stepOpenDetail))
+                step("2", session.t(L14CounterpartCopy.stepAmount(role)), session.t(L14CounterpartCopy.stepAmountDetail(role)))
+                step("3", session.t(L14CounterpartCopy.stepOffline(role)), session.t(L14FundsCopy.stepOfflineDetail))
             }
             .padding(.horizontal, CheinSpace.side)
 
@@ -376,10 +404,14 @@ struct L14WithdrawApply: View {
         }
     }
 
+    private static let badge: CGFloat = 26
+
+    private var role: CheinCopy { session.counterpart?.roleCopy ?? CheinCopy(zh: "主理人", en: "organiser") }
+
     private var offlineNote: Text {
         let base = Font.chein(.footnote)
         let by = session.t(L14FundsCopy.noteBy)
-        let who = session.t(L14FundsCopy.noteWho)
+        let who = session.lang == .en ? "the " + role.en.lowercased() : role.zh
         let rest = session.t(L14FundsCopy.noteRest)
         let lead = session.lang == .en ? by + " " : by
         let tail = session.lang == .en ? " " + rest : rest
@@ -406,9 +438,9 @@ struct L14WithdrawApply: View {
             Text(number)
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinRadius.l, height: CheinRadius.l)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                .frame(width: Self.badge, height: Self.badge)
+                .background(CheinColor.textPrimary.opacity(0.12), in: CheinRadius.continuous(CheinRadius.s))
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -420,6 +452,7 @@ struct L14WithdrawApply: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
 }
@@ -631,8 +664,7 @@ private enum L14FundsCopy {
     static let stepOpenDetail = CheinCopy(zh: "添加客服微信，说明要提现", en: "Add support on WeChat and request a withdrawal")
     static let stepOfflineDetail = CheinCopy(zh: "处理进度可在「提现记录」查看", en: #"Track progress in "Withdrawal history""#)
     static let noteBy = CheinCopy(zh: "提现由", en: "Withdrawals are handled by")
-    static let noteWho = CheinCopy(zh: "平台客服", en: "platform support")
-    static let noteRest = CheinCopy(zh: "线下处理，不在 App 内提交。", en: "offline. You can’t submit a request in the app.")
+    static let noteRest = CheinCopy(zh: "线下处理，不在 App 内提交，也不需要填写银行卡。", en: "offline. Nothing is submitted in the app and no bank card is needed.")
     static let inviteFriend = CheinCopy(zh: "邀请好友「阿柚」注册", en: #"Invite friend "A-You" to sign up"#)
     static let redeemStamp = CheinCopy(zh: "兑换城市印章「外白渡桥」", en: #"Redeem city stamp "Waibaidu Bridge""#)
     static let redeemFilm = CheinCopy(zh: "兑换「胶片冲洗 9 折」", en: #"Redeem "10% off film developing""#)
