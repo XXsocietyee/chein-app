@@ -6,12 +6,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SUPPORT_SITES = [
     "CheinUI/Sources/L13Orders/Copy.swift",
     "CheinUI/Sources/L14Wallet/L14Copy.swift",
+    "CheinUI/Sources/L12Passes/Copy.swift",
 ]
-FAKE = re.compile(r"400-820-\d{4}|平均 2 分钟|Avg\. 2 min")
+FAKE = re.compile(r"400-820-\d{4}|平均 2 分钟|Avg\. 2 min|about 2 minutes")
 
 
 class SupportContactCopyChecks(unittest.TestCase):
-    """QA-105: support sheets show the operator's published line, never design sample contacts."""
+    """QA-105 / QA-131: support sheets show the operator's published line, never design sample contacts."""
 
     def test_support_copy_has_no_sample_numbers_or_reply_claims(self):
         for site in SUPPORT_SITES:
@@ -24,6 +25,10 @@ class SupportContactCopyChecks(unittest.TestCase):
         legal = (ROOT / "Core/SettingsSourceLegalCatalog.swift").read_text(encoding="utf-8")
         digits = re.search(r'digits = "(\d+)"', line).group(1)
         self.assertIn("客服电话：" + digits, legal)
+
+    def test_passes_copy_puts_the_published_line_on_the_clipboard(self):
+        model = (ROOT / "CheinUI/Sources/L12Passes/Model.swift").read_text(encoding="utf-8")
+        self.assertIn("supportDial = CheinSupportLine.digits", model)
 
     def test_call_actions_dial_instead_of_toasting(self):
         for site in ["CheinUI/Sources/L13Orders/Screen.swift", "CheinUI/Sources/L13Orders/TicketViews.swift",
