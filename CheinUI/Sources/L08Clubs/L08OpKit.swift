@@ -133,6 +133,8 @@ struct L08OpPill: View {
     var ready: Bool = true
     var busy: Bool = false
     var haptic: CheinHaptic = .light
+    /// `.btn.secondary` on the dark operator pages: the grey fill carries a 0.5 pt hairline.
+    var outlined: Bool = false
     let action: () -> Void
     @State private var taps = 0
     @State private var blocked = 0
@@ -164,6 +166,7 @@ struct L08OpPill: View {
             .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.side + CheinRadius.xs)
             .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? CheinHit.minimum : CheinSpace.cta)
             .background(kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
+            .overlay(Capsule().strokeBorder(outlined && kind != .primary ? CheinPaper.ink3 : Color.clear, lineWidth: 0.5))
             .opacity(ready ? 1 : 0.38)
             .contentShape(Capsule())
         }
@@ -173,7 +176,7 @@ struct L08OpPill: View {
     }
 }
 
-/// `.state-box` (proto.css + the v36 patch): a centred, hairline-bordered card — 56 pt icon disc, 20 pt bold title,
+/// `.state-box` (c7-kit "Empty State"): no card — a 64 pt rounded icon tile on two soft rings, 20 pt bold title,
 /// 15 pt grey detail and an auto-width 44 pt pill. P.ui.error's 重新加载 spins 900 ms before the page comes back.
 struct L08OpStateBox: View {
     let symbol: String
@@ -182,32 +185,30 @@ struct L08OpStateBox: View {
     var primary: CheinCopy?
     /// `btn secondary` instead of `btn primary` (e.g. 入会申请 empty 返回).
     var secondaryStyle: Bool = false
-    /// zz-club3 club-transfer `done` draws the bare check icon without the `.ico` disc.
+    /// zz-club3 club-transfer `done` draws the bare check icon without the `.ico` tile.
     var bare: Bool = false
     var busy: Bool = false
     var action: (() -> Void)?
 
+    private var tile: CGFloat { CheinHit.minimum + CheinSpace.side + 4 }
+
     var body: some View {
-        VStack(alignment: .center, spacing: CheinRadius.s + 2) {
+        VStack(alignment: .center, spacing: CheinRadius.xs) {
             icon
             L08Text(copy: title, style: .title3, weight: .bold)
                 .multilineTextAlignment(.center)
             if let detail {
-                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink2)
+                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink3)
                     .multilineTextAlignment(.center)
             }
             if let primary, let action {
-                L08OpPill(title: primary, kind: secondaryStyle ? .secondary : .primary, compact: true, busy: busy, haptic: .light, action: action)
-                    .padding(.top, CheinRadius.xs + 2)
+                L08OpPill(title: primary, kind: secondaryStyle ? .secondary : .primary, compact: true, busy: busy, haptic: .light, outlined: secondaryStyle, action: action)
+                    .padding(.top, CheinRadius.s + 2 - CheinRadius.xs)
             }
         }
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .padding(.horizontal, CheinRadius.card)
+        .padding(.vertical, CheinRadius.l)
+        .padding(.horizontal, CheinSpace.side + 4)
         .frame(maxWidth: .infinity)
-        .overlay(
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinPaper.ink3.opacity(0.5), lineWidth: 0.5)
-        )
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.l)
         .accessibilityElement(children: .contain)
@@ -225,8 +226,26 @@ struct L08OpStateBox: View {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink)
-                .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: Circle())
+                .frame(width: tile, height: tile)
+                .background(
+                    LinearGradient(colors: [CheinPaper.raised, CheinPaper.card], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: CheinRadius.continuous(CheinRadius.card)
+                )
+                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.ink.opacity(0.14), lineWidth: 0.5))
+                // `.ico::before` / `::after`: rings 20 and 42 pt outside the tile; drawn behind, outside layout.
+                .background {
+                    ZStack {
+                        Circle()
+                            .stroke(CheinPaper.ink.opacity(0.07), lineWidth: 1)
+                            .frame(width: tile + 40, height: tile + 40)
+                        Circle()
+                            .stroke(CheinPaper.ink.opacity(0.035), lineWidth: 1)
+                            .frame(width: tile + 84, height: tile + 84)
+                    }
+                    .allowsHitTesting(false)
+                }
+                .padding(.bottom, CheinRadius.xs + 2)
+                .padding(.top, CheinRadius.l - 4)
                 .accessibilityHidden(true)
         }
     }
@@ -435,5 +454,48 @@ struct L08OpChip: View {
         .buttonStyle(L08OpPressStyle())
         .cheinHaptic(disabled ? .light : .selection, trigger: taps)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// `.group-title` on the owner tools: 15 pt semibold grey, inset to the row content (32 pt from the screen edge).
+struct L08OpGroupTitle: View {
+    let copy: CheinCopy
+    var top: CGFloat = 0
+
+    var body: some View {
+        L08Text(copy: copy, style: .subhead, weight: .semibold, color: CheinPaper.ink2)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, top)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Copy shared by the owner tools.
+enum L08OpCopy {
+    /// 12-19 round 3: no-permission / expired states lead back to the club (`data-push="club-detail"`).
+    static let toClub = CheinCopy(zh: "回到俱乐部", en: "Back to the club")
+}
+
+/// `input[type=radio]` with `accent-color: var(--r3-accent)`: an accent ring with a centre dot when on,
+/// a filled grey disc with a hairline when off. Purely visual — the row Button carries the selection.
+struct L08OpRadio: View {
+    let on: Bool
+    var side: CGFloat = CheinRadius.l - CheinRadius.xs + 2
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(on ? Color.clear : CheinColor.secondaryFill)
+            Circle()
+                .strokeBorder(on ? CheinPaper.accent : CheinPaper.ink3.opacity(0.6), lineWidth: on ? 2 : 0.5)
+            Circle()
+                .fill(CheinPaper.accent)
+                .frame(width: side * 0.55, height: side * 0.55)
+                .scaleEffect(on ? 1 : 0.2)
+                .opacity(on ? 1 : 0)
+        }
+        .frame(width: side, height: side)
+        .animation(CheinMotion.press, value: on)
+        .accessibilityHidden(true)
     }
 }

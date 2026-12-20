@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // Shared pieces for the club list / ops pages in ClubRest.swift (成员, 我的俱乐部, 勋章, 报名名册, 入会申请).
 // They mirror the prototype's `clubs-a-*` fragments: nav row + large title, `clubs-a-mini` pills,
@@ -28,7 +29,8 @@ struct L08RsPage<Trailing: View, Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 if let subtitle {
-                    L08Text(copy: subtitle, style: .footnote, color: CheinPaper.ink3)
+                    // `.clubs-a-sub{font-size:15px;color:var(--ink3)}`
+                    L08Text(copy: subtitle, style: .subhead, color: CheinPaper.ink3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
@@ -98,25 +100,6 @@ extension ToolbarItemPlacement {
         #else
         .primaryAction
         #endif
-    }
-}
-
-struct L08RsTitle: View {
-    let title: CheinCopy
-    var subtitle: CheinCopy?
-
-    var body: some View {
-        // `.lt{margin-bottom:22px}` + `.clubs-a-sub{margin-top:-2px}`: ~20 pt between title and subtitle.
-        VStack(alignment: .leading, spacing: subtitle == nil ? 0 : CheinRadius.m) {
-            L08Text(copy: title, style: .largeTitle, weight: .bold)
-            if let subtitle {
-                L08Text(copy: subtitle, style: .footnote, color: CheinPaper.ink3)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        // `.screen:not(.is-root)>.lt{margin-bottom:24px}`: the page stack's 16 pt + 8 pt = 24 pt to content.
-        .padding(.bottom, CheinRadius.xs)
     }
 }
 
@@ -551,34 +534,33 @@ struct L08RsRosterSearch: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-        L08RsSheetHead(title: CheinCopy(zh: "搜索报名人", en: "Search registrants"), onClose: onClose)
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08RsSearchField(placeholder: CheinCopy(zh: "昵称或手机号后四位", en: "Nickname or last 4 digits of phone number"), text: $query, inset: false, focused: $focused)
-                if hits.isEmpty {
-                    L08Text(copy: CheinCopy(zh: "没有找到这位报名人", en: "No registrant found"), style: .subhead, color: CheinPaper.ink3)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
-                        .transition(.opacity)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
-                            if index > 0 {
-                                Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side)
+        L08RsSheetFrame(title: CheinCopy(zh: "搜索报名人", en: "Search registrants"), onClose: onClose) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    L08RsSearchField(placeholder: CheinCopy(zh: "昵称或手机号后四位", en: "Nickname or last 4 digits of phone number"), text: $query, inset: false, focused: $focused)
+                    if hits.isEmpty {
+                        L08Text(copy: CheinCopy(zh: "没有找到这位报名人", en: "No registrant found"), style: .subhead, color: CheinPaper.ink3)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
+                            .transition(.opacity)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
+                                if index > 0 {
+                                    Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side)
+                                }
+                                CheinRow(hit.reg.name.text(lang), subtitle: hit.line.text(lang)) { onPick(hit.reg) }
+                                    .l08RsRise(index, step: 0.04)
                             }
-                            CheinRow(hit.reg.name.text(lang), subtitle: hit.line.text(lang)) { onPick(hit.reg) }
-                                .l08RsRise(index, step: 0.04)
                         }
+                        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .animation(CheinMotion.push, value: hits.map(\.id))
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
-            .animation(CheinMotion.push, value: hits.map(\.id))
-        }
-        .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.interactively)
         }
         .onAppear { focused = true }
     }
@@ -765,25 +747,54 @@ struct L08RsOffline: View {
     }
 }
 
-/// Rule D header: large title on the left, round × on the right.
-struct L08RsSheetHead: View {
+/// Sheet chrome (owner 12-19, UI-STANDARD §4.2): the title in the sheet's own system bar (large, collapses on scroll)
+/// and Close in `.cancellationAction`, leading. Drag-to-dismiss stays the system sheet's.
+struct L08RsSheetFrame<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
+    /// False: inline bar title (a medium sheet whose question sits in the content).
+    var large: Bool = true
     let onClose: () -> Void
+    private let content: Content
+
+    init(title: CheinCopy, large: Bool = true, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.large = large
+        self.onClose = onClose
+        self.content = content()
+    }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(title.text(lang))
-                .font(.chein(.title1, weight: .bold))
-                .foregroundStyle(CheinPaper.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
+        CheinNavigationRoot {
+            if large {
+                framed.l08LargeTitle()
+            } else {
+                framed.l08InlineTitle()
+            }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s)
+        .cheinOwnsNavigation()
+    }
+
+    private var framed: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // Tall sheets are solid #1C1C1E (kit `cheinPresentation(.tall)`); a medium sheet keeps the system material.
+            .background(large ? CheinColor.surface : Color.clear)
+            .navigationTitle(title.text(lang))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if #available(iOS 26.0, macOS 26.0, *) {
+                        Button(role: .close) { onClose() }
+                    } else {
+                        Button { onClose() } label: {
+                            Image(systemName: "xmark")
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                        }
+                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    }
+                }
+            }
     }
 }
 

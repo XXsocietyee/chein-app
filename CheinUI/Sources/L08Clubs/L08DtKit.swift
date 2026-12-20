@@ -190,3 +190,67 @@ struct L08DtPulseDot: View {
             .accessibilityHidden(true)
     }
 }
+
+// MARK: - centred state tile (c7 `.state-box`: icon tile on soft rings, title, one line, one action)
+
+/// club-detail's empty / error / gone tile: a 64 pt card tile (20 pt corners, hairline, soft shadow) on two faint
+/// rings (+20 / +42 pt), a 20 pt bold title, one 15 pt ink3 line and one intrinsic-width 44 pt primary capsule.
+/// Lane-private until the kit has it (kit request: `CheinStateTile`).
+struct L08DtStateBox: View {
+    let symbol: String
+    let title: CheinCopy
+    var detail: CheinCopy? = nil
+    var primary: CheinCopy? = nil
+    var onPrimary: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(width: 64, height: 64)
+                .background(CheinPaper.card, in: CheinRadius.continuous(20))
+                .overlay(CheinRadius.continuous(20).strokeBorder(CheinPaper.line, lineWidth: 0.5))
+                .shadow(color: CheinPaper.ink.opacity(0.08), radius: 12, y: 8)
+                .background {
+                    ZStack {
+                        Circle().strokeBorder(CheinPaper.line, lineWidth: 1).frame(width: 104, height: 104)
+                        Circle().strokeBorder(CheinPaper.line.opacity(0.5), lineWidth: 1).frame(width: 148, height: 148)
+                    }
+                }
+                .padding(.vertical, 42)
+                .padding(.bottom, -32)
+                .accessibilityHidden(true)
+            Text(title.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                Text(detail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let primary, let onPrimary {
+                Button(action: onPrimary) {
+                    Text(primary.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.onPrimary)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinPaper.primary, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(L08PressStyle())
+                .padding(.top, 14)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 28)
+        .padding(.horizontal, CheinSpace.side)
+    }
+}

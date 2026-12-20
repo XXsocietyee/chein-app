@@ -174,9 +174,13 @@ struct ClubRolesPage: View {
         case "loading":
             L08OpSkeleton()
         case "expired":
-            L08OpStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), primary: L08Strings.back) { session.back() }
+            L08OpStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), primary: L08OpCopy.toClub) {
+                session.open(CheinLink.to("club-detail"), clubID: clubID)
+            }
         case "no-permission":
-            L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理角色", en: "Your current role can't manage roles"), primary: L08Strings.back) { session.back() }
+            L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理角色", en: "Your current role can't manage roles"), primary: L08OpCopy.toClub) {
+                session.open(CheinLink.to("club-detail"), clubID: clubID)
+            }
         case "offline":
             L08OpStateBox(
                 symbol: "wifi.slash",
@@ -208,9 +212,7 @@ struct ClubRolesPage: View {
     }
 
     @ViewBuilder private var form: some View {
-        L08Text(copy: CheinCopy(zh: "当前委派", en: "Current assignment"), style: .subhead, weight: .semibold, color: CheinPaper.ink2)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side + 2)
+        L08OpGroupTitle(copy: CheinCopy(zh: "当前委派", en: "Current assignment"), top: CheinRadius.xs - 2)
         L08Group {
             HStack(spacing: CheinRadius.s) {
                 L08OpAvatar(name: ownerName)
@@ -229,9 +231,7 @@ struct ClubRolesPage: View {
         }
         .animation(CheinMotion.push, value: assigned)
         .l08OpRise(0)
-        L08Text(copy: CheinCopy(zh: "分配固定角色", en: "Assign fixed roles"), style: .subhead, weight: .semibold, color: CheinPaper.ink2)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
+        L08OpGroupTitle(copy: CheinCopy(zh: "分配固定角色", en: "Assign fixed roles"), top: CheinRadius.xs)
         L08Group {
             CheinRow(
                 CheinCopy(zh: "选择成员", en: "Choose members").text(lang),
@@ -258,12 +258,14 @@ struct ClubRolesPage: View {
         }
         .animation(CheinMotion.push, value: role)
         .l08OpRise(1)
-        L08Foot(copy: eventScope
-            ? CheinCopy(zh: "场次角色只在本场有效，结束后自动收回。", en: "Session roles are valid only for this session and are revoked automatically when it ends.")
-            : CheinCopy(zh: "活动与现场权限按场次单独委派：在「项目 › 场次工具」里分配。", en: "Event and on-site permissions are assigned per session in \"Project > Session tools.\""))
-        L08OpPill(title: CheinCopy(zh: "分配", en: "Assign"), kind: .primary, ready: complete, busy: assigning) { assign() }
+        if eventScope {
+            L08Foot(copy: CheinCopy(zh: "仅本场有效", en: "This session only"))
+                .padding(.horizontal, CheinSpace.side)
+        }
+        // `.btn.primary` without aria-disabled: always full white; a missing member or role answers with a toast.
+        L08OpPill(title: CheinCopy(zh: "分配", en: "Assign"), kind: .primary, busy: assigning) { assign() }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
+            .padding(.top, 2)
     }
 
     private var ownerName: CheinCopy {
@@ -768,25 +770,16 @@ struct ClubGroupCodePage: View {
         }
     }
 
+    /// ready / loading / error: the large title 团核销码 on the system bar, system back (no hand-drawn ✕ in the content).
     private var ready: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
-                    CheinGlassClose { session.back() }
-                    Spacer(minLength: CheinSpace.side)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                L08Text(copy: CheinCopy(zh: "活动核验团码", en: "Event group code verification"), style: .largeTitle, weight: .bold)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, -CheinSpace.side)
-                    .padding(.bottom, CheinRadius.xs / 2)
+        L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true) {
                 card
                     .l08OpRise(0)
                 if phase == "ready" {
                     HStack(spacing: CheinRadius.s) {
                         // Live: no save-to-Photos path yet, so the pill is not offered (it would toast a save that never happened).
                         if live == nil {
-                        L08OpPill(title: CheinCopy(zh: "保存到相册", en: "Save to Photos"), symbol: "arrow.down.to.line", haptic: .light) {
+                        L08OpPill(title: CheinCopy(zh: "保存到相册", en: "Save to Photos"), symbol: "arrow.down.to.line", haptic: .light, outlined: true) {
                             pop = L08Dialog(
                                 title: CheinCopy(zh: "保存到相册？", en: "Save to Photos?"),
                                 message: CheinCopy(zh: "城瘾想把团核销码保存为图片", en: "Chein wants to save the group redemption code as an image"),
@@ -800,26 +793,17 @@ struct ClubGroupCodePage: View {
                             )
                         }
                         }
-                        L08OpPill(title: CheinCopy(zh: "刷新", en: "Refresh"), haptic: .light) { refresh() }
+                        L08OpPill(title: CheinCopy(zh: "刷新", en: "Refresh"), haptic: .light, outlined: true) { refresh() }
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .l08OpRise(1)
-                    L08Text(copy: CheinCopy(zh: "有些玩法要把码打印出来贴在站点上，现场靠纸质码核销", en: "Some games need printed codes posted at stops. Redemption happens on site with the paper code"), style: .footnote, color: CheinPaper.ink2)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, CheinSpace.side)
                 }
-            }
-            .padding(.bottom, CheinSpace.sectionTop)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var card: some View {
         VStack(alignment: .center, spacing: CheinRadius.xs) {
-            L08Text(copy: name.zh.isEmpty
-                ? CheinCopy(zh: "团核销码", en: "Group redemption code")
-                : CheinCopy(zh: "\(name.zh) · 团核销码", en: "\(name.en) · Group redemption code"), style: .body, weight: .bold)
+            L08Text(copy: name.zh.isEmpty ? CheinCopy(zh: "团核销码", en: "Group redemption code") : name, style: .body, weight: .bold)
                 .multilineTextAlignment(.center)
             L08Text(copy: CheinCopy(zh: "合作商家扫码登记", en: "Partner merchants scan to register"), style: .footnote, color: CheinPaper.ink2)
                 .multilineTextAlignment(.center)
@@ -1115,7 +1099,8 @@ struct ClubNotifyPage: View {
 
     var body: some View {
         let title = CheinCopy(zh: "群发通知", en: "Broadcast notification")
-        L08Scaffold(title: title, forceBack: true, onBack: askLeave) {
+        // System back while there is nothing to lose; with an unsent draft, Cancel (`.cancellationAction`) asks first.
+        L08Scaffold(title: title, forceBack: true, onBack: guardsLeave ? { askLeave() } : nil) {
             // Live: the board names no session, so the sample session line is fixture-only (as on club-roles).
             if eventMode && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinPaper.ink2)
@@ -1157,7 +1142,9 @@ struct ClubNotifyPage: View {
         case "loading":
             L08OpSkeleton()
         case "no-permission":
-            L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发通知", en: "Your current role can't send notices"), primary: L08Strings.back) { session.back() }
+            L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发通知", en: "Your current role can't send notices"), primary: L08OpCopy.toClub) {
+                session.open(CheinLink.to("club-detail"), clubID: clubID)
+            }
         case "offline":
             L08OpStateBox(
                 symbol: "wifi.slash",
@@ -1182,30 +1169,23 @@ struct ClubNotifyPage: View {
     }
 
     @ViewBuilder private var form: some View {
-        L08Text(copy: CheinCopy(zh: "选择受众", en: "Choose an audience"), style: .subhead, weight: .semibold, color: CheinPaper.ink2)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
+        L08OpGroupTitle(copy: CheinCopy(zh: "选择受众", en: "Choose an audience"), top: CheinRadius.xs)
+        // The three 本场 audiences exist only in a session notice (场次工具 › 通知本场成员); club-wide they are not drawn.
         L08WrapLayout(spacing: CheinRadius.xs) {
             ForEach(Array(audiences.enumerated()), id: \.offset) { index, item in
-                L08OpChip(title: item.0, on: audience == index, disabled: item.1 && !eventMode) {
-                    if item.1 && !eventMode {
-                        session.say(CheinCopy(zh: "仅在场次通知里可选", en: "Selectable only in session notices"))
-                    } else if audience != index {
-                        audience = index
-                        invalidatePreview()
+                if eventMode || !item.1 {
+                    L08OpChip(title: item.0, on: audience == index) {
+                        if audience != index {
+                            audience = index
+                            invalidatePreview()
+                        }
                     }
                 }
-                .accessibilityHint(item.1 && !eventMode ? Text(CheinCopy(zh: "仅在场次通知里可选", en: "Selectable only in session notices").text(lang)) : Text(""))
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .l08OpRise(0)
-        if !eventMode {
-            L08Foot(copy: CheinCopy(zh: "「本场」三类受众只在场次工具里发通知时可选", en: "The three \"this session\" audiences are only available when sending from session tools"))
-        }
-        L08Text(copy: CheinCopy(zh: "内容", en: "Content"), style: .subhead, weight: .semibold, color: CheinPaper.ink2)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
+        L08OpGroupTitle(copy: CheinCopy(zh: "内容", en: "Content"), top: CheinRadius.s)
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             VStack(alignment: .leading, spacing: 0) {
                 L08Text(copy: CheinCopy(zh: "标题", en: "Title"), style: .footnote, weight: .medium, color: CheinPaper.ink2)
@@ -1244,7 +1224,7 @@ struct ClubNotifyPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .l08OpRise(1)
-        L08OpPill(title: CheinCopy(zh: "预览受众", en: "Preview audience"), busy: previewing, haptic: .light) { preview() }
+        L08OpPill(title: CheinCopy(zh: "预览受众", en: "Preview audience"), busy: previewing, haptic: .light, outlined: true) { preview() }
             .padding(.horizontal, CheinSpace.side)
         if previewing {
             RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
@@ -1268,26 +1248,25 @@ struct ClubNotifyPage: View {
         }
     }
 
+    /// `.field .hint`: the error (when any) then the counter, leading under the field.
     private func counter(bad: Bool, error: CheinCopy, count: Int, max: Int) -> some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .top, spacing: CheinRadius.xs) {
             if bad {
                 L08Text(copy: error, style: .footnote, color: CheinColor.destructive)
                     .transition(.opacity)
             }
-            Spacer(minLength: CheinSpace.side)
             Text(verbatim: "\(count)/\(max)")
                 .font(.chein(.caption).monospacedDigit())
                 .foregroundStyle(bad ? CheinColor.destructive : CheinPaper.ink3)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, CheinRadius.s - 2)
         .animation(CheinMotion.glass, value: bad)
     }
 
     private var bottomBar: some View {
         VStack(spacing: CheinRadius.xs) {
             L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
-            L08Text(copy: CheinCopy(zh: "站内通知会出现在成员的消息中心；不会发微信订阅消息", en: "In-app notifications appear in members’ message center; no WeChat subscription messages are sent"), style: .caption, color: CheinPaper.ink3)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
@@ -1322,7 +1301,7 @@ struct ClubNotifyPage: View {
         let pending = max(0, total - delivered - failedCount)
         let fraction: CGFloat = total == 0 ? 1 : CGFloat(delivered) / CGFloat(total)
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L08SectionTitle(copy: CheinCopy(zh: "投递状态", en: "Delivery status"))
+            L08OpGroupTitle(copy: CheinCopy(zh: "投递状态", en: "Delivery status"), top: CheinRadius.s)
             VStack(spacing: 0) {
                 metric(CheinCopy(zh: "状态", en: "Status"), deliveryStatus ?? CheinCopy(zh: "投递中", en: "Delivering"))
                 metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
@@ -1330,17 +1309,19 @@ struct ClubNotifyPage: View {
             .padding(.vertical, CheinRadius.xs)
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(CheinColor.secondaryFill)
+            // `.clubs-a-bar`: the filled share grows from the leading edge (scaled, so no GeometryReader is needed).
+            Capsule()
+                .fill(CheinColor.secondaryFill)
+                .frame(maxWidth: .infinity)
+                .frame(height: 6)
+                .overlay(alignment: .leading) {
                     Capsule()
                         .fill(CheinColor.success)
-                        .frame(width: geo.size.width * fraction)
+                        .scaleEffect(x: max(fraction, 0.001), y: 1, anchor: .leading)
                         .animation(CheinMotion.push, value: delivered)
                 }
-            }
-            .frame(height: 6)
-            .padding(.horizontal, CheinSpace.side)
+                .clipShape(Capsule())
+                .padding(.horizontal, CheinSpace.side)
             HStack(alignment: .top, spacing: CheinRadius.xs) {
                 stat(delivered, CheinCopy(zh: "已送达站内", en: "Delivered in app"), CheinPaper.ink)
                 stat(pending, CheinCopy(zh: "待投递", en: "Awaiting delivery"), CheinPaper.ink)
@@ -1473,11 +1454,15 @@ struct ClubNotifyPage: View {
         }
     }
 
-    private func askLeave() {
+    private var guardsLeave: Bool {
         let draft = !titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || !bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let unsent = !sending && !sent && phase != "sending" && phase != "delivered" && phase != "partial-failed"
-        guard draft, unsent else {
+        return draft && unsent
+    }
+
+    private func askLeave() {
+        guard guardsLeave else {
             session.back()
             return
         }
@@ -1657,28 +1642,26 @@ struct ClubTransferPage: View {
             L08OpStateBox(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "成员名单没能加载", en: "Couldn't load the member list"),
-                detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
                 primary: L08Strings.reload
             ) { reload() }
         case "empty":
             L08OpStateBox(
                 symbol: "person.2",
                 title: CheinCopy(zh: "暂时没有可转让的成员", en: "No one can take over yet"),
-                detail: CheinCopy(zh: "只能转让给已加入 30 天以上、完成实名认证的成员", en: "You can only transfer to members who joined 30+ days ago and verified their identity"),
+                detail: CheinCopy(zh: "需加入满 30 天并实名", en: "Member for 30+ days and verified"),
                 primary: CheinCopy(zh: "邀请成员", en: "Invite members")
             ) { session.showShare() }
         case "no-permission":
             L08OpStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "只有主理人可以转让", en: "Only the host can transfer the club"),
-                detail: CheinCopy(zh: "管理员不能转让俱乐部，有需要请联系主理人", en: "Admins can't transfer the club. Contact the host if needed."),
+                title: CheinCopy(zh: "仅主理人可转让", en: "Only the owner can transfer"),
                 primary: CheinCopy(zh: "返回俱乐部", en: "Back to the club")
             ) { session.back() }
         default:
             L08OpStateBox(
                 symbol: "clock",
-                title: CheinCopy(zh: "转让等待阿柚确认", en: "Waiting for Ayou to accept"),
-                detail: CheinCopy(zh: "对方确认后生效，48 小时内未确认会自动取消。期间你仍是主理人。", en: "Takes effect once they accept, and cancels automatically after 48 hours. You stay host until then."),
+                title: CheinCopy(zh: "等待\(chosen.zh)确认", en: "Waiting for \(chosen.en)"),
+                detail: CheinCopy(zh: "48 小时内有效", en: "Valid for 48 hours"),
                 primary: CheinCopy(zh: "撤回转让", en: "Withdraw transfer"),
                 secondaryStyle: true
             ) { askWithdraw() }
@@ -1688,7 +1671,7 @@ struct ClubTransferPage: View {
     private func askWithdraw() {
         pop = L08Dialog(
             title: CheinCopy(zh: "撤回这次转让？", en: "Withdraw this transfer?"),
-            message: CheinCopy(zh: "撤回后阿柚会收到通知，你可以稍后重新发起。", en: "Ayou will be notified. You can start a new transfer later."),
+            message: CheinCopy(zh: "撤回后\(chosen.zh)会收到通知，你可以稍后重新发起。", en: "\(chosen.en) will be notified. You can start a new transfer later."),
             confirmTitle: CheinCopy(zh: "撤回转让", en: "Withdraw transfer"),
             cancelTitle: L08Strings.cancel,
             destructive: true,
@@ -1711,7 +1694,7 @@ struct ClubTransferPage: View {
                     L08OpStateBox(
                         symbol: "checkmark",
                         title: CheinCopy(zh: "已发起转让", en: "Transfer started"),
-                        detail: CheinCopy(zh: "\(chosen.zh)确认后生效，48 小时内未确认会自动取消。", en: "Takes effect after \(chosen.en) confirms. Auto-cancels if unconfirmed in 48 hours."),
+                        detail: CheinCopy(zh: "\(chosen.zh)确认后生效", en: "Takes effect when \(chosen.en) accepts"),
                         primary: CheinCopy(zh: "完成", en: "Done"),
                         bare: true
                     ) { session.back() }
@@ -1721,27 +1704,12 @@ struct ClubTransferPage: View {
                 L08Scaffold(title: title, forceBack: true) {
                     if phase == "failed" {
                         L08GapBanner(
-                            copy: CheinCopy(zh: "转让没有发起：阿柚还没完成实名认证，换一位成员或稍后再试", en: "Transfer not started: Ayou hasn't verified their identity yet. Pick someone else or try later."),
+                            copy: CheinCopy(zh: "\(people[0].0.zh)未实名，换一位成员", en: "\(people[0].0.en) is not verified — pick someone else"),
                             symbol: "exclamationmark.triangle"
                         )
                         .padding(.horizontal, CheinSpace.side)
                     }
-                    // `.banner` (role=note): amber ink on an amber 14 % wash, 13 pt, warn icon 16.
-                    HStack(alignment: .center, spacing: CheinRadius.xs) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.warning)
-                            .accessibilityHidden(true)
-                        L08Text(copy: CheinCopy(zh: "转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。", en: "After the transfer you'll become an admin, and club income and the settlement account go to the new host."), style: .footnote, color: CheinColor.warning)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.horizontal, CheinRadius.s + 2)
-                    .padding(.vertical, CheinRadius.s)
-                    .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityElement(children: .combine)
-                    .l08OpRise(0)
-                    L08SectionTitle(copy: CheinCopy(zh: "选择新主理人", en: "Choose new host"))
+                    L08OpGroupTitle(copy: CheinCopy(zh: "选择新主理人", en: "Choose new host"), top: phase == "failed" ? CheinRadius.s : CheinRadius.xs - 2)
                     L08Group {
                         ForEach(Array(people.enumerated()), id: \.offset) { index, person in
                             Button {
@@ -1752,17 +1720,15 @@ struct ClubTransferPage: View {
                                     L08OpAvatar(name: person.0, size: CheinSpace.titleToContent + CheinRadius.s, path: faces[index % faces.count])
                                     VStack(alignment: .leading, spacing: 0) {
                                         L08Text(copy: person.0, style: .body, weight: .medium)
-                                        L08Text(copy: person.1, style: .footnote, color: CheinPaper.ink2)
+                                        L08Text(copy: person.1, style: .subhead, color: CheinPaper.ink2)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    Image(systemName: selected == index ? "checkmark.circle.fill" : "circle")
-                                        .font(.chein(.title3))
-                                        .foregroundStyle(selected == index ? CheinPaper.ink : CheinPaper.ink3)
+                                    L08OpRadio(on: selected == index)
                                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                        .contentTransition(.symbolEffect(.replace))
                                 }
-                                .padding(.horizontal, CheinSpace.side)
-                                .frame(minHeight: CheinSpace.rowHeight)
+                                .padding(.leading, CheinSpace.side)
+                                .padding(.trailing, CheinRadius.xs)
+                                .frame(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(L08PressStyle())
@@ -1771,13 +1737,13 @@ struct ClubTransferPage: View {
                         }
                     }
                     .l08OpRise(1)
-                    L08Foot(copy: CheinCopy(zh: "只能转让给已加入 30 天以上的成员。对方需要完成实名认证。", en: "Can only be transferred to members who joined 30+ days ago. The recipient must complete identity verification."))
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    // `.cta` sticky bar with `btn danger` (red ink on a red wash).
-                    L08OpBottomBar {
-                        L08OpDangerPill(title: CheinCopy(zh: "转让", en: "Transfer")) { ask() }
-                    }
+                    L08Foot(copy: CheinCopy(zh: "收入与结算账户一并转交", en: "Income and payout account transfer too"))
+                        .padding(.horizontal, CheinSpace.side)
+                    // `.cta` + `btn danger` (red ink on a red wash) right under the list, as on the reference.
+                    L08OpDangerPill(title: CheinCopy(zh: "转让", en: "Transfer")) { ask() }
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs / 2)
+                        .l08OpRise(2)
                 }
                 .transition(.opacity)
             }
@@ -1917,7 +1883,7 @@ struct ClubAIPlanPage: View {
                         L08OpStateBox(
                             symbol: "exclamationmark.triangle",
                             title: CheinCopy(zh: "策划没有完成", en: "Planning didn't finish"),
-                            detail: liveFailure ?? CheinCopy(zh: "网络不稳定，你的想法已保留，点重试再来一次", en: "Unstable connection — your idea is saved. Tap retry."),
+                            detail: liveFailure ?? CheinCopy(zh: "想法已保留", en: "Your idea is saved"),
                             primary: L08Strings.retry
                         ) { startGenerating() }
                     }
@@ -1933,15 +1899,6 @@ struct ClubAIPlanPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if phase == "normal" {
-                // `.cta`: 生成方案 (data-busy → state result) rides a sticky bar over the form.
-                L08OpBottomBar {
-                    L08OpPill(title: CheinCopy(zh: "生成方案", en: "Generate plans"), symbol: "sparkles", kind: .primary, ready: ideaReady, busy: busy) { generate() }
-                }
-                .transition(.opacity)
-            }
-        }
         .background(CheinPaper.ground)
         .l08FormChrome(CheinCopy(zh: "AI 策划", en: "AI planned"), guarded: false) { session.back(fromForm: true) }
         .onAppear(perform: localize)
@@ -1967,8 +1924,6 @@ struct ClubAIPlanPage: View {
         VStack(spacing: CheinRadius.s + 2) {
             L08OpSpinner()
             L08Text(copy: CheinCopy(zh: "正在策划…", en: "Planning…"), style: .body, weight: .bold)
-            L08Text(copy: CheinCopy(zh: "参考俱乐部过去 6 场活动和附近的主题路线", en: "Based on the club's last 6 events and nearby theme routes"), style: .subhead, color: CheinPaper.ink2)
-                .multilineTextAlignment(.center)
         }
         .padding(.horizontal, CheinSpace.titleToContent)
         .padding(.vertical, CheinSpace.rowHeight - 2)
@@ -1977,37 +1932,37 @@ struct ClubAIPlanPage: View {
         .l08OpRise()
     }
 
+    /// `.cz-ai` form: two filled fields with the label inside (活动想法 / 预计人数), then 生成方案 right under them.
     private var form: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
-                    L08Text(copy: CheinCopy(zh: "让 AI 帮你策划一场活动", en: "Let AI plan an event for you"), style: .title3, weight: .bold)
-                    L08Text(copy: CheinCopy(zh: "说说想办什么样的活动，几个人、什么时候、什么氛围。会给你两份可以直接发布的方案。", en: "Describe the event — how many people, when, what vibe. You'll get two plans ready to publish."), style: .footnote, color: CheinPaper.ink2)
+            VStack(alignment: .leading, spacing: CheinSpace.side + 4) {
+                VStack(alignment: .leading, spacing: 0) {
+                    fieldLabel(CheinCopy(zh: "活动想法", en: "Event idea"))
+                    L08Area(title: CheinCopy(zh: "例如：周五晚上带新人走一次外滩，轻松一点，结束能拍合照", en: "e.g. A relaxed Friday night walk on the Bund for newcomers, with a group photo at the end").text(lang), text: $idea, limit: 400, embedded: true)
                 }
-                .padding(CheinSpace.side + 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    LinearGradient(colors: [CheinColor.accent.opacity(0.35), CheinColor.accent.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: CheinRadius.continuous(CheinRadius.card)
-                )
-                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.ink3.opacity(0.4), lineWidth: 0.5))
-                .padding(.top, CheinRadius.xs / 2)
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
                 .l08OpRise(0)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L08Text(copy: CheinCopy(zh: "活动想法", en: "Event idea"), style: .footnote, weight: .medium, color: CheinPaper.ink2)
-                    L08Area(title: CheinCopy(zh: "例如：周五晚上带新人走一次外滩，轻松一点，结束能拍合照", en: "e.g. A relaxed Friday night walk on the Bund for newcomers, with a group photo at the end").text(lang), text: $idea, limit: 400)
-                    L08Text(copy: CheinCopy(zh: "越具体，方案越贴合", en: "The more specific, the better the plan"), style: .footnote, color: CheinPaper.ink3)
-                }
-                .l08OpRise(1)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L08Text(copy: CheinCopy(zh: "预计人数", en: "Expected people"), style: .footnote, weight: .medium, color: CheinPaper.ink2)
+                VStack(alignment: .leading, spacing: 0) {
+                    fieldLabel(CheinCopy(zh: "预计人数", en: "Expected people"))
                     countField
                 }
-                .l08OpRise(2)
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+                .l08OpRise(1)
+                // `.cta`: 生成方案 (data-busy → state result).
+                L08OpPill(title: CheinCopy(zh: "生成方案", en: "Generate plans"), symbol: "sparkles", kind: .primary, ready: ideaReady, busy: busy) { generate() }
+                    .padding(.top, CheinRadius.xs + 2)
+                    .l08OpRise(2)
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs / 2)
             .padding(.bottom, CheinSpace.sectionTop)
         }
+    }
+
+    private func fieldLabel(_ copy: CheinCopy) -> some View {
+        L08Text(copy: copy, style: .footnote, weight: .medium, color: CheinPaper.ink2)
+            .padding(.horizontal, 18)
+            .padding(.top, CheinRadius.s - 2)
     }
 
     @ViewBuilder private var countField: some View {
@@ -2016,27 +1971,28 @@ struct ClubAIPlanPage: View {
             .keyboardType(.numberPad)
             .font(.chein(.body))
             .foregroundStyle(CheinPaper.ink)
-            .frame(minHeight: CheinSpace.fieldHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+            .padding(.horizontal, 18)
+            .padding(.bottom, CheinRadius.xs / 2)
+            .accessibilityLabel(Text(CheinCopy(zh: "预计人数", en: "Expected people").text(lang)))
             .onChange(of: count) { _, next in
                 let digits = String(next.filter(\.isNumber).prefix(4))
                 if digits != next { count = digits }
             }
         #else
-        L08Field(title: "15", text: $count, limit: 4)
+        L08Field(title: "15", text: $count, limit: 4, embedded: true)
         #endif
     }
 
     private var result: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08SectionTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"))
+                L08OpGroupTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"), top: CheinSpace.side)
                 ForEach(Array(shownPlans.enumerated()), id: \.offset) { index, item in
                     planCard(item)
                         .l08OpRise(index)
                 }
-                L08OpPill(title: CheinCopy(zh: "换个想法", en: "Try another idea"), haptic: .light) {
+                L08OpPill(title: CheinCopy(zh: "换个想法", en: "Try another idea"), haptic: .light, outlined: true) {
                     withAnimation(CheinMotion.push) { phase = "normal" }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -2069,7 +2025,7 @@ struct ClubAIPlanPage: View {
             HStack(spacing: CheinRadius.xs) {
                 // Live: there is no plan-draft store, so 存草稿 is not offered (it would claim a save).
                 if live == nil {
-                    L08OpPill(title: CheinCopy(zh: "存草稿", en: "Save draft"), compact: true, haptic: .light) {
+                    L08OpPill(title: CheinCopy(zh: "存草稿", en: "Save draft"), compact: true, haptic: .light, outlined: true) {
                         session.say(CheinCopy(zh: "已存为草稿", en: "Saved as draft"))
                     }
                 }
@@ -2081,9 +2037,9 @@ struct ClubAIPlanPage: View {
             .padding(.top, CheinRadius.xs)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s + 2)
+        .padding(.vertical, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
 
