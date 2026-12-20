@@ -17,37 +17,48 @@ struct PlayKitPage: View {
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
         let id = known ? PlayKits.order[index] : session.state
         PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
-            if sessionPage != nil {
-                Txt("本地练习 · 积分和奖励仅供体验", en: "Local practice · Points and rewards are simulated", style: .footnote, role: .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-            }
-            L20PlayKitGlassCard {
-                if !known {
-                    CheinUnavailable(.updateApp)
-                } else if L20Play.needsStation(id, hosted: sessionPage != nil) {
-                    StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
-                } else {
-                    KitHost(id: id, onContinue: {
-                        if sessionPage != nil { step(1) } else { session.report("已记在你的收藏里") }
-                    })
+            // `lookWrap`: the gallery sits on the default 星尘 look, below the large title.
+            VStack(alignment: .leading, spacing: 0) {
+                if sessionPage != nil {
+                    Txt("本地练习 · 积分和奖励仅供体验", en: "Local practice · Points and rewards are simulated", style: .footnote, role: .secondary)
+                        .padding(.horizontal, CheinSpace.side)
                 }
+                L20PlayKitGlassCard {
+                    if !known {
+                        CheinUnavailable(.updateApp)
+                    } else if L20Play.needsStation(id, hosted: sessionPage != nil) {
+                        StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
+                    } else {
+                        KitHost(id: id, onContinue: {
+                            if sessionPage != nil { step(1) } else { session.report("已记在你的收藏里") }
+                        })
+                    }
+                }
+                .id(id)
+                .transition(.opacity)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs / 2)
+                let steps = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+                steps {
+                    PButton("‹ 上一种", en: "‹ Previous", kind: .secondary, haptic: .selection) { step(-1) }
+                    PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
+                Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .secondary, align: .center)
+                    .padding(.top, CheinRadius.s)
+                    .frame(maxWidth: .infinity)
             }
-            .id(id)
-            .transition(.opacity)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs / 2)
-            let steps = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
-                : AnyLayout(HStackLayout(spacing: CheinRadius.s))
-            steps {
-                PButton("‹ 上一种", en: "‹ Previous", kind: .secondary, haptic: .selection) { step(-1) }
-                PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .top) {
+                L20KitStardust()
+                    .frame(height: L20KitStardust.depth)
+                    .offset(y: -CheinRadius.s)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
-            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .secondary, align: .center)
-                .padding(.top, CheinRadius.s)
-                .frame(maxWidth: .infinity)
         }
         .animation(CheinMotion.glass, value: id)
     }
@@ -61,6 +72,42 @@ struct PlayKitPage: View {
 
     private func enName(_ id: String) -> String { L20Copy.s(PlayKits.name[id] ?? id).en }
     private func enCat(_ id: String) -> String { L20Copy.s(PlayKits.cat[id] ?? "").en }
+}
+
+/// `.gameplay-fam-stardust.gameplay-bg-auto` (proto `gameplay/_common.js`): the near-black 星尘 ground, eight faint
+/// stars tiled every 260 × 340 pt and a 10 % accent glow from the top. Drawn still (no drift), so Reduce Motion needs
+/// no fallback. It runs past the content so short kits still sit on stars to the bottom of the screen.
+fileprivate struct L20KitStardust: View {
+    static let depth: CGFloat = 1600
+    private static let tile = CGSize(width: 260, height: 340)
+    /// (x, y) as a fraction of the tile, dot size in pt, white alpha (`#fff8` / `#fff9` / `#fff7` / `#fff6`).
+    private static let stars: [(CGFloat, CGFloat, CGFloat, Double)] = [
+        (0.12, 0.18, 1, 0.53), (0.72, 0.08, 1, 0.6), (0.40, 0.36, 1.5, 0.47), (0.88, 0.44, 1, 0.4),
+        (0.22, 0.62, 1, 0.53), (0.60, 0.74, 1.5, 0.4), (0.08, 0.88, 1, 0.47), (0.92, 0.92, 1, 0.4)
+    ]
+
+    var body: some View {
+        Canvas { context, size in
+            let rect = CGRect(origin: .zero, size: size)
+            context.fill(Path(rect), with: .color(CheinCityStamp.ground))
+            context.fill(Path(rect), with: .radialGradient(
+                Gradient(colors: [CheinColor.replayPaper.opacity(0.1), .clear]),
+                center: CGPoint(x: size.width / 2, y: 0), startRadius: 0, endRadius: size.width * 0.72))
+            var y: CGFloat = 0
+            while y < size.height {
+                var x: CGFloat = 0
+                while x < size.width {
+                    for star in Self.stars {
+                        let d = star.2 * 1.5
+                        let dot = CGRect(x: x + star.0 * Self.tile.width - d / 2, y: y + star.1 * Self.tile.height - d / 2, width: d, height: d)
+                        context.fill(Path(ellipseIn: dot), with: .color(Color.white.opacity(star.3)))
+                    }
+                    x += Self.tile.width
+                }
+                y += Self.tile.height
+            }
+        }
+    }
 }
 
 /// The gallery's kit card: `background:rgba(40,40,44,.55); backdrop-filter:blur(20px)` over the page.

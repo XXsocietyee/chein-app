@@ -101,13 +101,19 @@ struct PlayLeadPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             SquadMap()
             PlayCard {
-                HStack(alignment: .firstTextBaseline) {
-                    Txt("外滩夜行小队 · 4 人", weight: .bold)
-                    Spacer(minLength: CheinSpace.side)
-                    FidBTag(zh: "第三章进行中", tone: .success)
+                // `.op-card`: 15 px `.op-p` 6 pt under the title, the button 10 pt below it.
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Txt("外滩夜行小队 · 4 人", weight: .bold)
+                        Spacer(minLength: CheinSpace.side)
+                        FidBTag(zh: "第三章进行中", tone: .success)
+                    }
+                    Txt("黄线是全队的足迹，绿线是你的。林野离站 240 m。", style: .subhead, role: .secondary)
+                        .lineSpacing(4)
+                        .padding(.top, 6)
+                    PButton("开始导航", kind: .secondary) { navigate() }
+                        .padding(.top, 10)
                 }
-                Txt("黄线是全队的足迹，绿线是你的。林野离站 240 m。", role: .secondary)
-                PButton("开始导航", kind: .secondary) { navigate() }
             }
             .padding(.horizontal, CheinSpace.side)
             // .tl-grid: three equal columns, 10 pt gap.
@@ -610,8 +616,9 @@ struct PlaySensorPage: View {
                     Tap(action: { session.setState(kit.id) }, haptic: .selection) {
                         VStack(alignment: .leading, spacing: CheinRadius.s / 2) {
                             Spacer(minLength: 0)
-                            Txt(kit.title, weight: .semibold)
-                            Txt(kit.detail, style: .footnote, role: .secondary)
+                            // `.sk-kits button`: 600 15 px title, 400 12 px detail.
+                            Txt(kit.title, style: .subhead, weight: .semibold)
+                            Txt(kit.detail, style: .caption, role: .secondary)
                             if session.sensorDone.contains(kit.id) {
                                 Txt("✓ 已完成", en: "✓ Completed", style: .caption, weight: .semibold, role: .success)
                             }
