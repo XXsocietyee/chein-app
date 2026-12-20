@@ -48,6 +48,14 @@ import Testing
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
 }
 
+@Test func homeOrderCardReachesTheOrderDetail() {
+    let pushed = ["id": "992240", "title": "外滩钟声"]
+    #expect(L13RootParams.filter("order-detail", pushed) == ["id": "992240"])
+    #expect(L13RootParams.filter("refund", pushed) == ["id": "992240"])
+    #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
+    #expect(L13RootParams.filter("order-list", pushed).isEmpty)
+}
+
 @MainActor @Test func backAtAPushedRootLeavesThroughThePushingLane() {
     let model = L19Session(pageID: "play-session", state: "missing-param", params: ["topicId": "992001"])
     var left = 0
