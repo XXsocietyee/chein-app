@@ -53,13 +53,10 @@ struct FollowListScreen: View {
             } else {
                 ScrollView {
                     AccountLargeTitle(title: who)
-                    // follow-list reference 12-20: a full-width segmented control (seam rule: the system control).
-                    CheinSegmentedChoice(
-                        hub.text(C("关注与粉丝", "Following and followers")),
-                        selection: $tab,
-                        options: tabTitles.indices.map { ($0, hub.text(tabTitles[$0])) }
+                    AccountTabs(
+                        titles: tabTitles,
+                        selection: $tab
                     )
-                    .padding(.horizontal, CheinSpace.side)
                     search
                     list(fans: tab == 1)
                         .id(tab)
@@ -176,8 +173,8 @@ struct FollowListScreen: View {
         }
         .padding(.leading, CheinRadius.s - 2)
         .frame(minHeight: CheinSpace.cta - 4)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+        .background(CheinPaper.searchFill, in: Capsule())
+        .padding(.horizontal, CheinPaper.side)
         .padding(.top, CheinRadius.s - 2)
         .padding(.bottom, AccountMetrics.hair)
     }
@@ -258,7 +255,8 @@ struct FollowListScreen: View {
             } label: {
                 HStack(alignment: large ? .top : .center, spacing: AccountMetrics.tight) {
                     // proto .member-urow img: the person's own 46 pt round avatar.
-                    AccountAvatar(path: person.avatar, size: AccountMetrics.rowPhoto)
+                    // `.r5a .member-urow img`: 48 pt.
+                    AccountAvatar(path: person.avatar, size: AccountMetrics.rowPhoto + 2)
                         .background(CheinColor.surface, in: Circle())
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(person.name))
@@ -279,15 +277,17 @@ struct FollowListScreen: View {
             followButton(person, fans: fans)
                 .layoutPriority(1)
         }
-        .padding(.vertical, CheinRadius.s - 1)
-        .padding(.horizontal, CheinSpace.side)
+        // `.r5a .member-urow`: 70 pt rows, 20 pt sides.
+        .frame(minHeight: AccountMetrics.personRow)
+        .padding(.vertical, AccountMetrics.hair)
+        .padding(.horizontal, CheinPaper.side)
         .overlay(alignment: .bottom) {
             // proto .member-urow .tx: .5 pt --line under the text column only.
             Rectangle()
                 .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
                 .frame(height: AccountMetrics.rule / 2)
-                .padding(.leading, CheinSpace.side + AccountMetrics.rowPhoto + AccountMetrics.tight)
-                .padding(.trailing, CheinSpace.side)
+                .padding(.leading, CheinPaper.side + AccountMetrics.rowPhoto + 2 + AccountMetrics.tight)
+                .padding(.trailing, CheinPaper.side)
         }
     }
 
@@ -310,15 +310,14 @@ struct FollowListScreen: View {
             }
         } label: {
             // proto .member-fbtn: 32 pt pill, 600 13 pt, 14 pt sides; .on = 10 % white; .busy dims to 60 %.
-            // follow-list reference 12-20: 32 pt pill, 14 pt semibold, 18 pt sides.
             Text(hub.text(title))
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.footnote, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: CheinSpace.hit - CheinRadius.s)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, CheinRadius.s + 2)
                 .background(on ? CheinColor.textPrimary.opacity(0.1) : CheinColor.primaryFill, in: Capsule())
                 .opacity(busy ? 0.6 : 1)
                 .padding(.vertical, AccountMetrics.stackGap)

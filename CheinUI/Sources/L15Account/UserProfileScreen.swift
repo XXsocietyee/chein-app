@@ -86,13 +86,7 @@ struct UserProfileScreen: View {
                             header(dimmed: false)
                             stats
                             actions
-                            // user-profile reference 12-20: the system segmented control, 16 pt margins.
-                            CheinSegmentedChoice(
-                                hub.text(C("主页内容", "Profile sections")),
-                                selection: $tab,
-                                options: [(0, hub.text(C("帖文", "Posts"))), (1, hub.text(C("成就", "Achievements"))), (2, hub.text(C("关于", "About")))]
-                            )
-                            .padding(.horizontal, CheinSpace.side)
+                            AccountTabs(titles: [C("帖文", "Posts"), C("成就", "Achievements"), C("关于", "About")], selection: $tab)
                             pane
                         }
                     }
@@ -169,7 +163,7 @@ struct UserProfileScreen: View {
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
                 if let city = cityCopy {
-                    Label(hub.text(city), systemImage: "mappin")
+                    Label(hub.text(city), systemImage: "mappin.circle.fill")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 }
@@ -205,13 +199,13 @@ struct UserProfileScreen: View {
 
     private var followed: Bool { hub.following[person.id] == true }
 
-    /// user-profile reference 12-20: 30 pt counts (digit height 22 pt), left-aligned over 13 pt labels.
-    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = 30
+    /// `.member-stat b`: 30 pt counts, left-aligned in three equal columns (no rules between them).
+    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize + 6
 
     private var statLayout: AnyLayout {
         typeSize.isAccessibilitySize
             ? AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.hair))
     }
 
     private var stats: some View {
@@ -235,7 +229,7 @@ struct UserProfileScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinPaper.side)
     }
 
     private var whoName: String {

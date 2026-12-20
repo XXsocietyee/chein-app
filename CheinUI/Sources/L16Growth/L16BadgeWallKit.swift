@@ -154,14 +154,12 @@ struct L16BadgeWallTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        // Reference 12-20: the HTML shows a segmented control (warm track, sliding thumb), not an underline strip.
-        L16SegTrack(titles: titles, index: $index)
-            .padding(.horizontal, CheinSpace.side)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 
-/// `.member-ring` (reference 12-20): a 68 pt accent ring with the lit count inside, then 「4 / 7」 and 已点亮 beside it.
-/// The arc draws itself in once it appears.
+/// `.member-ring`: 96 pt progress ring that draws itself in once it appears.
 struct L16BadgeWallRing: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -170,35 +168,37 @@ struct L16BadgeWallRing: View {
     @State private var shown = false
 
     private var fraction: Double { total == 0 ? 0 : Double(lit) / Double(total) }
-    private var side: CGFloat { 68 }
-    private var line: CGFloat { 6 }
+    private var side: CGFloat { CheinSpace.cta + CheinSpace.hit }
+    private var line: CGFloat { CheinRadius.xs * 0.625 }
 
+    /// `.g5-prog`: a 60 pt accent ring (7 pt line) with the lit count inside, then `4 / 7` over 已点亮.
     var body: some View {
-        HStack(spacing: CheinSpace.side + CheinRadius.xs) {
+        HStack(spacing: CheinSpace.side + CheinRadius.xs / 4) {
             ZStack {
                 Circle()
-                    .stroke(CheinColor.secondaryFill, lineWidth: line)
+                    .stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: ringLine)
                 Circle()
                     .trim(from: 0, to: shown || reduceMotion ? fraction : 0)
-                    .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(lit)")
                     .font(.chein(.subhead, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }
-            .frame(width: side, height: side)
-            VStack(alignment: .leading, spacing: 2) {
+            .frame(width: ringSide, height: ringSide)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text("\(lit) / \(total)")
-                    .font(.chein(.largeTitle, weight: .bold).monospacedDigit())
+                    .font(.cheinNumber(30, relativeTo: .title))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText())
-                Text(CheinCopy(zh: "已点亮", en: "Lit").text(lang))
+                Text(CheinCopy(zh: "已点亮", en: "earned").text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
             }
         }
-        .padding(.top, CheinRadius.xs)
+        .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
+        .padding(.bottom, CheinRadius.xs / 2)
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement()
@@ -208,6 +208,9 @@ struct L16BadgeWallRing: View {
             withAnimation(reduceMotion ? nil : CheinMotion.push.speed(0.4).delay(0.1)) { shown = true }
         }
     }
+
+    private var ringSide: CGFloat { CheinSpace.fieldHeight + CheinRadius.xs / 4 }
+    private var ringLine: CGFloat { CheinRadius.xs - 1 }
 }
 
 /// `.member-medal .m`: rounded tile with a soft gradient, a top highlight and a drop shadow; a bevelled colour disc

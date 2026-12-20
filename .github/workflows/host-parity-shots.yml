@@ -1,0 +1,131 @@
+name: Host parity shots
+# Closes the loop for cloud UI lanes that cannot run a simulator: builds CheinHost on a macOS runner, captures every
+# page of the lanes this branch changed (all pages when CheinDesign changed or on manual dispatch with pages=all),
+# and uploads reference | native pairs as an artifact. Lanes download it with:
+#   gh run download <run-id> -n parity-pairs -D pairs/
+# References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
+on:
+  push:
+    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**']
+    paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml']
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: 'Space-separated page ids or lane folders (e.g. L08Clubs), or "all"'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: host-parity-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Pick pages
+        id: pick
+        env:
+          INPUT_PAGES: ${{ github.event.inputs.pages }}
+        run: |
+          set -e
+          git fetch --no-tags origin ui/preview-1220 || true
+          if [ -n "$INPUT_PAGES" ] && [ "$INPUT_PAGES" != "all" ]; then
+            ids=""
+            for t in $INPUT_PAGES; do
+              if [ -f "CheinUI/Sources/$t/pages.txt" ]; then ids="$ids $(tr '\n' ' ' < CheinUI/Sources/$t/pages.txt)"; else ids="$ids $t"; fi
+            done
+          else
+            changed=$(git diff --name-only FETCH_HEAD...HEAD 2>/dev/null | grep -E '^CheinUI/Sources/' || true)
+            if [ "$INPUT_PAGES" = "all" ] || [ -z "$changed" ] || echo "$changed" | grep -q '^CheinUI/Sources/CheinDesign/'; then
+              lanes=$(ls -d CheinUI/Sources/L*/ | xargs -n1 basename)
+            else
+              lanes=$(echo "$changed" | sed -E 's#^CheinUI/Sources/([^/]+)/.*#\1#' | grep '^L' | sort -u)
+            fi
+            ids=""
+            for l in $lanes; do [ -f "CheinUI/Sources/$l/pages.txt" ] && ids="$ids $(tr '\n' ' ' < CheinUI/Sources/$l/pages.txt)"; done
+          fi
+          ids=$(echo $ids | xargs)
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "pages: $(echo $ids | wc -w)"
+      - name: Simulator (402x874 pt iPhone, dark)
+        id: sim
+        run: |
+          udid=$(python3 - <<'EOF'
+          import json, subprocess
+          d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          devs = [x for rt, xs in d['devices'].items() if 'iOS' in rt for x in xs]
+          for name in ['iPhone 17 Pro', 'iPhone 17', 'iPhone 16 Pro', 'iPhone 16']:
+              hit = [x for x in devs if x['name'] == name]
+              if hit:
+                  print(hit[-1]['udid']); raise SystemExit
+          print(next(x['udid'] for x in devs if x['name'].startswith('iPhone')))
+          EOF
+          )
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance dark
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: DerivedData-Host
+          key: host-dd-${{ runner.os }}-${{ github.sha }}
+          restore-keys: host-dd-${{ runner.os }}-
+      - name: Build CheinHost
+        run: |
+          set -o pipefail
+          xcodebuild -project CheinHost/CheinHost.xcodeproj -scheme CheinHost -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData-Host \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build 2>&1 \
+            | tee host.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" host.log
+      - name: Errors (one per line)
+        if: failure()
+        run: |
+          grep -oE "(CheinUI|CheinHost)/[^ ]*: error: .*" host.log | sort -u | head -200 || true
+      - name: Shoot pages
+        run: |
+          udid=${{ steps.sim.outputs.udid }}
+          app=$(ls -d DerivedData-Host/Build/Products/Debug-iphonesimulator/CheinHost.app)
+          bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          xcrun simctl install "$udid" "$app"
+          mkdir -p native
+          for id in ${{ steps.pick.outputs.ids }}; do
+            xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
+            xcrun simctl launch "$udid" "$bid" --page "$id" --state normal >/dev/null 2>&1 || { echo "launch failed $id"; continue; }
+            sleep 3
+            xcrun simctl io "$udid" screenshot --type=png "native/$id.png" >/dev/null 2>&1 || echo "no shot $id"
+          done
+          echo "shots: $(ls native | wc -l)"
+      - name: Compose pairs (reference | native)
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
+          git fetch --no-tags --depth=1 origin native/launch-1217
+          mkdir -p refs pairs
+          for f in native/*.png; do
+            id=$(basename "$f" .png)
+            git show "FETCH_HEAD:handoff/parity-ref-1220/all/$id.jpg" > "refs/$id.jpg" 2>/dev/null || rm -f "refs/$id.jpg"
+          done
+          python3 - <<'EOF'
+          import os
+          from PIL import Image, ImageDraw
+          for f in sorted(os.listdir('native')):
+              pid = f[:-4]
+              nat = Image.open(f'native/{f}').convert('RGB').resize((402, 874))
+              rp = f'refs/{pid}.jpg'
+              ref = Image.open(rp).convert('RGB').resize((402, 874)) if os.path.exists(rp) else Image.new('RGB', (402, 874), 'white')
+              out = Image.new('RGB', (828, 900), (136, 136, 136))
+              out.paste(ref, (8, 22)); out.paste(nat, (418, 22))
+              d = ImageDraw.Draw(out)
+              d.text((8, 6), f'REFERENCE {pid}', fill='white'); d.text((418, 6), f'NATIVE {pid}', fill='white')
+              out.save(f'pairs/{pid}.jpg', quality=80)
+          print('pairs', len(os.listdir('pairs')))
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parity-pairs
+          path: pairs/
+          retention-days: 7

@@ -75,27 +75,8 @@ struct ProfileEditScreen: View {
                     .padding(.horizontal, AccountMetrics.thumbGap)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                // .amb > i.img uses the same image behind every profile state.
-                CheinPicture(shown.hero)
-                    .padding(-80)
-                    .blur(radius: 46)
-                    .saturation(1.35)
-                    .overlay(CheinColor.primaryText.opacity(0.28))
-                    .opacity(0.9)
-                    .overlay {
-                        // profile-edit reference 12-20: the ambient cover fades out under the name (~260 pt), cards sit on ground.
-                        LinearGradient(stops: [
-                            .init(color: CheinColor.ground.opacity(0.15), location: 0),
-                            .init(color: CheinColor.ground.opacity(0.55), location: 0.2),
-                            .init(color: CheinColor.ground, location: 0.36)
-                        ], startPoint: .top, endPoint: .bottom)
-                    }
-                    .clipped()
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            // The approved page (parity-ref profile-edit) shows only the 250 pt hero band; the cards sit on the plain
+            // paper ground, so there is no blurred ambient copy of the cover behind the whole page.
             .overlay(alignment: .bottom) {
                 if showsSave {
                     CheinButton(

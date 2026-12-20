@@ -15,18 +15,26 @@ struct AccountDetailCell: View {
     let title: CheinCopy
     let subtitle: CheinCopy
     let systemImage: String
-    /// privacy reference 12-20: the icon sits in the 40 pt rounded well of the account rows; nil = neutral well.
+    /// `ui.cell({ tint })`: a 40 pt rounded tile in that colour; nil keeps the neutral round well.
     var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
-                    .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.rowIconRadius, style: .continuous))
+            HStack(spacing: CheinSpace.side) {
+                if let tint {
+                    Image(systemName: systemImage)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                        .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
+                        .background(CheinColor.secondaryFill, in: Circle())
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(hub.text(title))
                         .font(.chein(.body, weight: .semibold))
@@ -241,17 +249,19 @@ struct PrivacyScreen: View {
                     title: C("附近的人与位置模糊", "Nearby & location blur"),
                     subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
                     systemImage: "person.2.fill",
-                    tint: AccountWell.blue,
+                    tint: CheinPaper.discBlue,
                     action: { hub.go(CheinLink.to("privacy-nearby")) }
                 )
                 .padding(.vertical, AccountMetrics.stackGap)
             }
             .padding(.bottom, CheinRadius.s + 2)
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: AccountWell.blue)
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue)
+                    .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: AccountWell.green)
+                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen)
+                    .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
                 roamRow
@@ -264,12 +274,9 @@ struct PrivacyScreen: View {
                     }
                 }
             }
-            Text(hub.text(C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use the map, check-ins or routes")))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side * 2)
+            // proto privacy `.group-foot`.
+            AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
+                .padding(.top, -CheinSpace.cardGap)
             AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
                 .padding(.vertical, -CheinSpace.cardGap)
             if phase == "media-error" {
@@ -376,14 +383,15 @@ struct PrivacyScreen: View {
             }
         } label: {
             HStack(spacing: AccountMetrics.tight) {
+                // `M.rcell` without a tint: the neutral 40 pt rounded well.
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
-                    .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.rowIconRadius, style: .continuous))
+                    .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                    .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(C("漫游定位", "Roam location")))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(hub.text(hub.roamWithdrawn
                         ? C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
@@ -456,14 +464,13 @@ struct PrivacyScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    // privacy reference 12-20: pending / unavailable read as neutral pills; failure and success keep their tone.
                     Text(hub.text(item.status))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(item.neutralPill ? CheinColor.textPrimary : color)
+                        .foregroundStyle(color)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, AccountMetrics.hair)
                         .padding(.vertical, 4)
-                        .background(item.neutralPill ? CheinColor.secondaryFill : color.opacity(0.14), in: Capsule())
+                        .background(color.opacity(0.14), in: Capsule())
                 }
                 if let reason = item.reason {
                     Text(hub.text(reason))
@@ -656,8 +663,6 @@ private struct MediaItem: Identifiable {
     var symbol = "waveform"
     /// 审核暂不可用 can be sent again, same as 未通过.
     var canResubmit = false
-
-    var neutralPill: Bool { tone == .warning || tone == .muted }
 
     var statusColor: Color {
         switch tone {

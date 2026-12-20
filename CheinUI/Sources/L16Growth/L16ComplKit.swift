@@ -295,9 +295,8 @@ struct L16ComplTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        // Reference 12-20: the HTML shows a segmented control (warm track, sliding thumb), not an underline strip.
-        L16SegTrack(titles: titles, index: $index)
-            .padding(.horizontal, CheinSpace.side)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 

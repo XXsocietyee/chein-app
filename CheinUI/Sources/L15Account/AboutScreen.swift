@@ -37,8 +37,7 @@ struct AboutScreen: View {
                         AboutLogo()
                             .padding(AccountMetrics.tight)
                             .frame(width: AccountMetrics.aboutLogo, height: AccountMetrics.aboutLogo)
-                            // about reference 12-20: a white app-icon tile.
-                            .background(Color.white, in: CheinRadius.continuous(CheinRadius.card))
+                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
                             .rotationEffect(.degrees(angle))
                             .animation(CheinMotion.pop, value: angle)
                             .contentShape(Rectangle())
@@ -82,11 +81,11 @@ struct AboutScreen: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 AccountGroup(rise: 1) {
-                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: AccountWell.gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
-                    AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: AccountWell.blue, action: privacy)
-                    AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: AccountWell.green, action: contact)
+                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
+                    AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: privacy)
+                    AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", tint: CheinPaper.discGreen, action: contact)
                     ZStack(alignment: .trailing) {
-                        AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: AccountWell.indigo, action: {
+                        AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", tint: .indigo, action: {
                             guard !checking else { return }
                             checking = true
                         })
@@ -96,11 +95,11 @@ struct AboutScreen: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                    AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: AccountWell.orange, action: {
+                    AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star.fill", tint: .orange, action: {
                         hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
                     })
                     if let icp = live?.icpFiling {
-                        AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: AccountWell.gray, action: {
+                        AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal.fill", showsChevron: false, tint: .gray, action: {
                             copyText(icp)
                         })
                     }
@@ -194,14 +193,12 @@ struct AboutScreen: View {
             Button {
                 hub.say(outcome)
             } label: {
-                // about reference 12-20: the copy action is an accent text line right under the authors.
+                // `.member-attr button`: the copy-source line in the accent colour.
                 Text(hub.text(button))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.accent)
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.accent)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, AccountMetrics.hair)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
             .buttonStyle(LanePressStyle())
         }

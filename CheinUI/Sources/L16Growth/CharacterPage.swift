@@ -91,36 +91,27 @@ struct CharacterPage: View {
                     status
                         .transition(.opacity)
                 } else {
-                    summary
-                    if !template { statRow }
-                    // Reference 12-20: 属性 caption over one grouped card of the three attributes.
-                    L16CharCaption(text: CheinCopy(zh: "属性", en: "Attributes").text(lang))
-                    L16Group {
-                        ForEach(Array(l16CharAttrs.enumerated()), id: \.element.id) { offset, attr in
-                            if offset > 0 { L16CharHairline() }
-                            Button {
-                                opens += 1
-                                sheet = .attribute(attr)
-                            } label: {
-                                attrRow(attr)
-                            }
-                            .buttonStyle(L16Press())
-                            .accessibilityHint(Text(CheinCopy(zh: "查看属性说明", en: "Shows what this stat does").text(lang)))
+                    hero
+                    if template {
+                        CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Play and create card").text(lang)) {
+                            bus.push(CheinLink.to("play-session"), lang: lang)
                         }
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
                     }
+                    attributes
                     if !template {
-                        L16CharCaption(text: CheinCopy(zh: "本局", en: "This round").text(lang))
                         momentum
                             .transition(.opacity)
                     }
                     L16CharBusyButton(
-                        title: CheinCopy(zh: "刷新角色卡", en: "Refresh role card").text(lang),
-                        systemName: "arrow.clockwise"
+                        title: CheinCopy(zh: "刷新角色卡", en: "Refresh card").text(lang),
+                        style: .link
                     ) {
                         bus.say(CheinCopy(zh: "角色卡已刷新", en: "Role card refreshed"), lang: lang)
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinSpace.side)
                 }
             }
             .animation(reduceMotion ? nil : CheinMotion.push, value: phase)
@@ -169,132 +160,137 @@ struct CharacterPage: View {
         }
     }
 
-    // MARK: cards
+    // MARK: hero (`.g5-kick` + status + `R.stats`, three columns)
 
-    /// Reference 12-20: no card — the theme in accent, then 「● 已建立」 (or the template / running line).
-    private var summary: some View {
-        let tag: CheinCopy = running
-            ? CheinCopy(zh: "本局进行中", en: "This round in progress")
-            : (template ? CheinCopy(zh: "尚未建卡", en: "No card yet") : CheinCopy(zh: "已建立", en: "Established"))
-        return VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            Text(CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk").text(lang))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.accent)
-            L16DotLine(dot: template ? CheinColor.textTertiary : CheinColor.success, parts: [tag.text(lang)])
-            if template {
-                Text(CheinCopy(zh: "以下为角色模板的初始属性，尚未创建角色", en: "These are the initial attributes of the character template; no character has been created yet").text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Start game and create card").text(lang)) {
-                    bus.push(CheinLink.to("play-session"), lang: lang)
-                }
-                .padding(.top, CheinRadius.xs)
+    private var hero: some View {
+        let status: (CheinCopy, Color) = running
+            ? (CheinCopy(zh: "本局进行中", en: "In play"), CheinColor.accent)
+            : (template ? (CheinCopy(zh: "尚未建卡", en: "Not created"), CheinColor.textTertiary) : (CheinCopy(zh: "已建立", en: "Created"), CheinColor.success))
+        return VStack(alignment: .leading, spacing: 0) {
+            L16Kicker(text: CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk").text(lang)) {
+                bus.push(CheinLink.to("topic-detail"), lang: lang)
+            }
+            L16DotStatus(word: status.0.text(lang), tone: status.1)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs / 4)
+            L16StatGrid(stats: l16CharAttrs.map { attr in
+                L16Stat(value: "\(attr.shown(template: template))", unit: "/\(attr.max)", label: attr.label.text(lang))
+            }) { index in
+                opens += 1
+                sheet = .attribute(l16CharAttrs[index])
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .combine)
     }
 
-    /// Reference 12-20: 「72 /100 体力」 in three equal columns.
-    private var statRow: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
-            ForEach(l16CharAttrs) { attr in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .lastTextBaseline, spacing: 2) {
-                        Text("\(attr.shown(template: template))")
-                            .font(.chein(.title1, weight: .bold).monospacedDigit())
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .contentTransition(.numericText())
-                        Text("/\(attr.max)")
-                            .font(.chein(.subhead, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(CheinColor.textSecondary)
+    // MARK: 属性 (one `.r5-list` of `.g5-meter` rows)
+
+    private var attributes: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L16GroupTitle(text: CheinCopy(zh: "属性", en: "Attributes").text(lang))
+            L16ListCard {
+                ForEach(Array(l16CharAttrs.enumerated()), id: \.element.id) { index, attr in
+                    if index > 0 { L16Hairline() }
+                    Button {
+                        opens += 1
+                        sheet = .attribute(attr)
+                    } label: {
+                        meter(attr)
                     }
-                    Text(attr.label.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                    .buttonStyle(L16Press())
+                    .accessibilityHint(Text(CheinCopy(zh: "查看属性说明", en: "Shows what this stat does").text(lang)))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
-    /// Reference 12-20 attribute row: semibold name, 「72 / 100」 trailing, an accent bar (segmented when the range
-    /// is small), then the 「● 保留范围」 line.
-    private func attrRow(_ attr: L16CharAttr) -> some View {
+    /// `.g5-meter`: name and `72 / 100`, an accent bar (ticks for small ranges), the scope as a coloured dot.
+    private func meter(_ attr: L16CharAttr) -> some View {
         let shown = attr.shown(template: template)
-        return VStack(alignment: .leading, spacing: CheinRadius.s) {
+        let span = max(attr.max - attr.min, 1)
+        let fraction = Double(shown - attr.min) / Double(span)
+        return VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(attr.label.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer(minLength: CheinSpace.side)
                 Text("\(shown) / \(attr.max)")
-                    .font(.chein(.body).monospacedDigit())
+                    .font(.chein(.body))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.numericText(value: Double(shown)))
             }
-            L16CharSegments(value: shown - attr.min, total: max(attr.max - attr.min, 1))
-            L16DotLine(dot: attr.tone, parts: [attr.scope.text(lang)])
+            if attr.kind == "stars" {
+                L16Ticks(lit: shown, total: attr.max)
+            } else {
+                L16Bar(fraction: fraction)
+            }
+            L16DotStatus(word: attr.scope.text(lang), tone: attr.tone)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinSpace.side)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(attr.label.text(lang)) \(shown) / \(attr.max)"))
         .accessibilityAddTraits(.isButton)
     }
 
+    // MARK: 本局 (momentum ticks) + 特质 (seal rows)
+
     private var momentum: some View {
-        L16Group {
-            momentumRow(CheinCopy(zh: "动量", en: "Momentum"), value: running ? 4 : 2, total: 6)
-            L16CharHairline()
-            momentumRow(CheinCopy(zh: "午夜钟声", en: "Midnight Chimes"), value: running ? 3 : 1, total: 4)
-            L16CharHairline()
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                trait(CheinCopy(zh: "老城区的眼睛", en: "Eyes of the old town"), tag: CheinCopy(zh: "侧面", en: "Side"), detail: CheinCopy(zh: "你记得每一条弄堂的近路。", en: "You remember every shortcut through every lane."))
-                trait(CheinCopy(zh: "欠了船夫一个人情", en: "Owe the boatman a favor"), tag: CheinCopy(zh: "本局特质", en: "This round's traits"), detail: CheinCopy(zh: "在码头相关节点可以免费过关一次。", en: "Pass once for free at dock-related nodes."))
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L16GroupTitle(text: CheinCopy(zh: "本局", en: "This run").text(lang))
+            L16ListCard {
+                tickRow(CheinCopy(zh: "动量", en: "Momentum"), lit: running ? 4 : 2, total: 6)
+                L16Hairline()
+                tickRow(CheinCopy(zh: "午夜钟声", en: "Midnight bell"), lit: running ? 3 : 1, total: 4)
             }
-            .padding(CheinSpace.side)
+            L16GroupTitle(text: CheinCopy(zh: "特质", en: "Traits").text(lang))
+            L16ListCard {
+                trait(glyph: "眼", CheinCopy(zh: "老城区的眼睛", en: "Eyes of the old town"), detail: CheinCopy(zh: "侧面 · 记得每条弄堂的近路", en: "Trait · knows every shortcut"))
+                L16Hairline(leading: L16Metric.rowInset + L16Metric.tile + CheinRadius.s + CheinRadius.xs / 4)
+                trait(glyph: "船", CheinCopy(zh: "欠了船夫一个人情", en: "A favour from the boatman"), detail: CheinCopy(zh: "本局特质 · 码头节点免费过关一次", en: "Run trait · one free pass at the docks"))
+            }
         }
     }
 
-    private func momentumRow(_ title: CheinCopy, value: Int, total: Int) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+    private func tickRow(_ title: CheinCopy, lit: Int, total: Int) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer(minLength: CheinSpace.side)
-                Text("\(value) / \(total)")
-                    .font(.chein(.body).monospacedDigit())
+                Text("\(lit) / \(total)")
+                    .font(.chein(.body))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.numericText())
             }
-            L16CharSegments(value: value, total: total)
+            L16Ticks(lit: lit, total: total)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinSpace.side)
         .accessibilityElement(children: .combine)
     }
 
-    private func trait(_ title: CheinCopy, tag: CheinCopy, detail: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+    private func trait(glyph: String, _ title: CheinCopy, detail: CheinCopy) -> some View {
+        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+            L16SealTile(glyph: glyph, size: L16Metric.tile, rotation: -3)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(title.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                L16CharChip(text: tag.text(lang))
+                Text(detail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(detail.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.top, CheinRadius.xs / 2)
+        .frame(minHeight: L16Metric.rowHeight)
+        .padding(.horizontal, L16Metric.rowInset)
         .accessibilityElement(children: .combine)
     }
 
@@ -325,54 +321,6 @@ struct CharacterPage: View {
             CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) {
                 sheet = nil
             }
-        }
-    }
-}
-
-/// Reference 12-20 caption over a group (属性 / 本局): 15 pt semibold grey, 8 pt inside the group's edge.
-private struct L16CharCaption: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.chein(.subhead, weight: .semibold))
-            .foregroundStyle(CheinColor.textSecondary)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, -CheinRadius.xs)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct L16CharHairline: View {
-    var body: some View {
-        Rectangle()
-            .fill(CheinColor.separator)
-            .frame(height: 0.5)
-            .padding(.leading, CheinSpace.side)
-            .accessibilityHidden(true)
-    }
-}
-
-/// Reference 12-20 meter: a 6 pt accent bar on the track, split into equal segments when the range is 10 or less.
-private struct L16CharSegments: View {
-    let value: Int
-    let total: Int
-
-    var body: some View {
-        if total <= 10 {
-            HStack(spacing: 4) {
-                ForEach(0..<total, id: \.self) { i in
-                    Capsule()
-                        .fill(i < value ? CheinColor.accent : CheinColor.secondaryFill)
-                        .frame(height: 6)
-                }
-            }
-            .animation(CheinMotion.pop, value: value)
-            .accessibilityHidden(true)
-        } else {
-            L16CharMeter(fraction: Double(min(max(value, 0), total)) / Double(total), fill: CheinColor.accent)
-                .accessibilityHidden(true)
         }
     }
 }

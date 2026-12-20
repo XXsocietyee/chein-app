@@ -37,8 +37,11 @@ struct MarketingScreen: View {
             AccountNav()
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
-                // marketing reference 12-20: one large title, no subtitle.
-                AccountLargeTitle(title: C("营销消息", "Marketing messages"))
+                // proto marketing `.lt`: 营销消息 at 30 pt, no subtitle.
+                AccountLargeTitle(
+                    title: C("营销消息", "Marketing messages"),
+                    style: .title1
+                )
                 .padding(.bottom, phase == "failed" ? -CheinRadius.xs : 0)
                 content
             }
@@ -108,17 +111,17 @@ struct MarketingScreen: View {
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.xs))
                     Text(hub.text(merchant.name))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, CheinSpace.side + 4)
-                // reference rhythm: 22 pt above each merchant label, 4 pt to its card.
-                .padding(.top, index == 0 ? (phase == "failed" ? 18 : 0) : CheinSpace.sectionTop - 8)
-                .padding(.bottom, 4)
+                // `.r5a .group-title`: 24 pt from the edge, 8 pt above the group.
+                .padding(.horizontal, CheinPaper.side + 4)
+                .padding(.top, index == 0 ? (phase == "failed" ? 18 : 0) : CheinSpace.sectionTop)
+                .padding(.bottom, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 AccountGroup(rise: index) {

@@ -38,8 +38,8 @@ private struct L16BountyTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        // Reference 12-20: the HTML shows a segmented control (warm track, sliding thumb), not an underline strip.
-        L16SegTrack(titles: titles, index: $index)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 
@@ -231,7 +231,6 @@ struct VideoBountyPage: View {
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
                     CheinCopy(zh: "播放与应计", en: "Plays and accruals"),
                 ], index: $tab)
-                .padding(.horizontal, CheinSpace.side)
                 .l16GrowRise(1)
                 ZStack(alignment: .top) {
                     if tab == 0 {
@@ -300,18 +299,10 @@ struct VideoBountyPage: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinRadius.s)
                 if !live || liveCampaign != nil {
-                    L16DotLine(dot: CheinColor.success, parts: [CheinCopy(zh: "进行中", en: "In progress").text(lang)])
+                    L16DotStatus(word: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: CheinColor.success)
                 }
             }
-            if !live {
-                // Reference 12-20: the sample rates read as two figures (¥8 每千次有效播放 · ¥400 单条上限).
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    bountyFigure("¥8", CheinCopy(zh: "每千次有效播放", en: "Per 1,000 valid plays"))
-                    bountyFigure("¥400", CheinCopy(zh: "单条上限", en: "Cap per video"))
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, -4)
-            } else if let formDetail {
+            if let formDetail {
                 Text(formDetail.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -341,19 +332,6 @@ struct VideoBountyPage: View {
             submit
                 .padding(.top, -4)
         }
-    }
-
-    private func bountyFigure(_ figure: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(figure)
-                .font(.chein(.title1, weight: .bold).monospacedDigit())
-                .foregroundStyle(CheinColor.textPrimary)
-            Text(label.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     private var formTitle: CheinCopy {

@@ -92,37 +92,31 @@ struct AppealPage: View {
         }
     }
 
-    /// `M.rcell` 账号信誉 with the right-hand tag, opens the reputation sheet.
+    /// `M.rcell` 账号信誉: jade shield tile, status as a dot, chevron; opens the reputation sheet.
     private var reputation: some View {
-        L16Group {
+        L16ListCard {
             Button {
                 repTaps += 1
                 showRep = true
             } label: {
-                HStack(spacing: CheinRadius.s) {
-                    // Reference 12-20: 40 pt rounded well in the deep green tile colour, shield glyph.
-                    Image(systemName: "exclamationmark.shield.fill")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: 40, height: 40)
-                        .background(CheinPaper.tileGreen, in: CheinRadius.continuous(CheinRadius.s))
-                        .accessibilityHidden(true)
+                HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+                    L16TintTile(symbol: "shield", tint: L16Ink.jade)
                     Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
-                    L16DotLine(
-                        dot: restricted ? CheinColor.textTertiary : CheinColor.success,
-                        parts: [restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang)]
+                    L16DotStatus(
+                        word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
+                        tone: restricted ? CheinColor.warning : CheinColor.success
                     )
                     .animation(CheinMotion.pop, value: restricted)
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
                 }
-                .frame(minHeight: CheinSpace.rowHeight)
-                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: L16Metric.rowHeight)
+                .padding(.horizontal, L16Metric.rowInset)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L16ComplRowPress())
@@ -163,26 +157,24 @@ struct AppealPage: View {
                 ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a ruling yet")
                 : CheinCopy(zh: "没有处理中的申诉", en: "No appeals in progress"))
         } else {
-            VStack(spacing: 0) {
-                L16Arrive(index: 1) {
-                    L16Group {
-                        ForEach(Array(filtered.enumerated()), id: \.element.id) { offset, item in
-                            if offset > 0 { L16ComplDivider() }
-                            row(item)
-                        }
+            L16Arrive(index: 1) {
+                L16ListCard {
+                    ForEach(Array(filtered.enumerated()), id: \.element.id) { offset, item in
+                        if offset > 0 { L16Hairline() }
+                        row(item)
                     }
                 }
             }
         }
     }
 
-    /// Reference 12-20: semibold title, then 「● 状态 · 活动 · 日期」 (the result replaces 处理中 once decided).
+    /// `.r5-item`: title, then the status dot inline with the topic and date (`● 处理中 · 外滩夜行 · 12月6日`).
     private func row(_ item: L16AppealItem) -> some View {
         let adopted = item.result?.zh == "已采纳"
-        let status: String = item.decided
+        let word = item.decided
             ? (item.result?.text(lang) ?? CheinCopy(zh: "已有结论", en: "Concluded").text(lang))
             : CheinCopy(zh: "处理中", en: "Processing").text(lang)
-        let dot: Color = item.decided ? (adopted ? CheinColor.success : CheinColor.textTertiary) : CheinColor.warning
+        let tone = item.decided ? (adopted ? CheinColor.success : CheinColor.textTertiary) : CheinColor.warning
         return Button {
             bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
         } label: {
@@ -192,21 +184,18 @@ struct AppealPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    L16DotLine(dot: dot, parts: [status, item.sub.text(lang)])
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    L16DotStatus(word: word, tone: tone, rest: [item.sub.text(lang)])
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
             }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.xs)
+            .frame(minHeight: L16Metric.rowHeight)
+            .padding(.horizontal, L16Metric.rowInset)
             .contentShape(Rectangle())
         }
         .buttonStyle(L16ComplRowPress())
-        .accessibilityElement(children: .combine)
         .l16Settle()
     }
 

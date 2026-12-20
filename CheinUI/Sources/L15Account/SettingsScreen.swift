@@ -48,61 +48,61 @@ struct SettingsScreen: View {
                 AccountGroup(rise: 0) {
                     firstRow
                     identity
-                    AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "safari", tint: AccountWell.indigo, action: howto)
-                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", tint: AccountWell.pink, action: { hub.go(CheinLink.to("my-likes")) })
-                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift.fill", tint: AccountWell.orange, action: { hub.go(CheinLink.to("invite")) })
-                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", tint: AccountWell.blue, action: { hub.go(CheinLink.to("address-list")) })
+                    AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "safari", tint: .indigo, action: howto)
+                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", tint: CheinPaper.discPink, action: { hub.go(CheinLink.to("my-likes")) })
+                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift.fill", tint: .orange, action: { hub.go(CheinLink.to("invite")) })
+                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("address-list")) })
                 }
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup(rise: 1) {
-                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: AccountWell.blue, action: { openPrivacySheet(failed: phase == "privacy-error") })
+                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: CheinPaper.discBlue, action: { openPrivacySheet(failed: phase == "privacy-error") })
                     // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
                     if L15SettingsSource.data == nil {
-                        AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: AccountWell.purple, action: {
+                        AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: CheinPaper.discPurple, action: {
                             hub.pulse(.light)
                             deck.sheet { AIHistorySheet() }
                         })
                     }
-                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket.fill", tint: AccountWell.orange, action: { hub.go(CheinLink.to("marketing")) })
-                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield.fill", tint: AccountWell.gray, action: {
+                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket.fill", tint: .orange, action: { hub.go(CheinLink.to("marketing")) })
+                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield.fill", tint: .gray, action: {
                         hub.pulse(.light)
                         deck.sheet { GovernanceSheet(mode: phase) }
                     })
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
                 AccountGroup(rise: 2) {
-                    AccountToggleRow(title: C("活动提醒", "Event reminders"), subtitle: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: AccountWell.red)
-                    AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: AccountWell.green)
-                    AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: AccountWell.orange)
-                    AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: AccountWell.pink)
-                    AccountToggleRow(title: C("触感反馈", "Haptics"), subtitle: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: AccountWell.indigo)
+                    AccountToggleRow(title: C("活动提醒", "Event reminders"), subtitle: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
+                    AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: CheinPaper.discGreen)
+                    AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: .orange)
+                    AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: CheinPaper.discPink)
+                    AccountToggleRow(title: C("触感反馈", "Haptics"), subtitle: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
                 }
                 AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                 AccountSectionTitle(title: C("通用", "General"))
                 AccountGroup(rise: 3) {
-                    AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", tint: AccountWell.blue, action: language)
-                    AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: AccountWell.gray, action: clearCache)
+                    AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", tint: CheinPaper.discBlue, action: language)
+                    AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                 }
                 AccountGroup(rise: 4) {
-                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", tint: AccountWell.cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
-                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: AccountWell.green, action: { hub.go(CheinLink.to("onb-hero")) })
+                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
+                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup(rise: 5) {
-                    AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone.fill", tint: AccountWell.orange, action: { hub.go(CheinLink.to("complaint")) })
+                    AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone.fill", tint: .orange, action: { hub.go(CheinLink.to("complaint")) })
                     if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
-                        AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", tint: AccountWell.gray, action: { hub.go(CheinLink.to("appeal")) })
+                        AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", tint: .gray, action: { hub.go(CheinLink.to("appeal")) })
                     }
                     if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
-                        AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", tint: AccountWell.red, action: { hub.go(CheinLink.to("report-list")) })
+                        AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", tint: .red, action: { hub.go(CheinLink.to("report-list")) })
                     }
-                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", tint: AccountWell.blue, action: { hub.go(CheinLink.to("invoice-list")) })
+                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("invoice-list")) })
                 }
                 AccountGroup(rise: 6) {
-                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: AccountWell.gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
-                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", tint: AccountWell.red, action: { hub.go(CheinLink.to("deregister")) })
-                    AccountRow(title: C("关于", "About"), systemImage: "info", tint: AccountWell.gray, action: { hub.go(CheinLink.to("about")) })
+                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
+                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", tint: .red, action: { hub.go(CheinLink.to("deregister")) })
+                    AccountRow(title: C("关于", "About"), systemImage: "info", tint: .gray, action: { hub.go(CheinLink.to("about")) })
                 }
                 // proto: a 22 pt spacer before the 协议 / 注销 / 关于 group.
                 .padding(.top, CheinRadius.card)
@@ -150,10 +150,10 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var firstRow: some View {
         if phase == "signed-out" {
-            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person.fill", tint: AccountWell.gray, action: { hub.go(CheinLink.to("login")) })
+            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person.fill", tint: .gray, action: { hub.go(CheinLink.to("login")) })
         } else if phase == "no-permission" {
             ZStack(alignment: .trailing) {
-                AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("轻点刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person.fill", tint: AccountWell.gray, action: {
+                AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("轻点刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person.fill", tint: .gray, action: {
                     guard !refreshingPermission else { return }
                     refreshingPermission = true
                 })
@@ -168,15 +168,15 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var identity: some View {
         if phase == "club" {
-            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag.fill", tint: AccountWell.orange, action: openClub)
+            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag.fill", tint: .orange, action: openClub)
         } else if case .merchant(let inApp) = merchantEntry {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
             // Without the in-app merchant side the intro says the back-office is in the mini-program.
-            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: AccountWell.green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
+            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
                 .accessibilityIdentifier("settings.switchToMerchant")
         } else {
             ZStack(alignment: .trailing) {
-                AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", tint: AccountWell.orange, action: openClubApply)
+                AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", tint: .orange, action: openClubApply)
                 if clubBusy {
                     AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
                         .padding(.trailing, CheinSpace.side + CheinHit.minimum)
@@ -184,7 +184,7 @@ struct SettingsScreen: View {
                 }
             }
             // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: AccountWell.green, action: { hub.go(CheinLink.to("merchant-intro")) })
+            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("merchant-intro")) })
                 .accessibilityIdentifier("settings.becomeMerchant")
         }
     }
@@ -1010,8 +1010,8 @@ private struct PrivacyLocationSheet: View {
 }
 
 
-/// `.group.r5-me`: the account header row — 60 pt avatar, nickname (17 semibold), the passport line
-/// (护照 · N 枚印章 · Lv.N, 15 pt), chevron; 92 pt tall (settings reference 12-20).
+/// `.group.r5-me`: the account header row — 60 pt avatar, nickname, the passport line (护照 · N 枚印章 · Lv.N,
+/// 15 pt), chevron; 92 pt tall (settings reference 12-20).
 struct SettingsMeHeader: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.cheinMe) private var me
@@ -1026,9 +1026,10 @@ struct SettingsMeHeader: View {
                         .frame(width: 60, height: 60)
                         .clipShape(Circle())
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        // `.r5-me .tx b`: 19 pt semibold.
                         Text(verbatim: nickname)
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.title3, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink)
                         if let line = passportLine {
                             Text(verbatim: line)

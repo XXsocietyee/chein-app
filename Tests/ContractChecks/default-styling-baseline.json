@@ -1418,18 +1418,15 @@
     },
     "CheinUI/Sources/L08Clubs/Chrome.swift": {
       "bordered_button": 1
-    },
-    "CheinUI/Sources/L15Account/AccountSupport.swift": {
-      "untinted_toggle": 1
     }
   },
-  "files_scanned": 2592,
+  "files_scanned": 2594,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 734,
+  "total": 733,
   "totals": {
     "bordered_button": 5,
     "default_list_form": 450,
@@ -1437,6 +1434,6 @@
     "segmented_picker": 10,
     "system_blue": 13,
     "unstyled_link": 20,
-    "untinted_toggle": 221
+    "untinted_toggle": 220
   }
 }

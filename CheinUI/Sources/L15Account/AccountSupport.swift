@@ -20,15 +20,15 @@ enum AccountMetrics {
     static let profilePhoto = CheinSpace.rowHeight + CheinSpace.fieldHeight
     static let personPhoto = CheinSpace.rowHeight + CheinRadius.l
     static let listPhoto = CheinSpace.cta
-    /// proto .member-urow img: 48 pt in the 12-20 follow-list reference.
-    static let rowPhoto: CGFloat = 48
-    /// proto `.r5a .cell` icon well (settings / about / privacy references, 12-20): 40 pt, 10 pt corners.
-    static let rowIcon: CGFloat = 40
-    static let rowIconRadius: CGFloat = 10
-    /// proto `.r5a .cell`: 64 pt row pitch (52 pt min + 6 / 6).
-    static let rowMin: CGFloat = 52
-    /// crop reference: the zoom stepper pill is 32 pt tall.
-    static let zoomPill: CGFloat = 32
+    /// proto .member-urow img: 46 pt.
+    static let rowPhoto: CGFloat = 46
+    /// `.r5a .member-urow`: 70 pt person rows.
+    static let personRow: CGFloat = 70
+    /// `.r5-ini`: 42 pt seal initial on participant rows.
+    static let initial: CGFloat = 42
+    /// `.r5a .cell .ic`: 40 pt icon tile, 9 pt corners.
+    static let tile: CGFloat = 40
+    static let tileRadius: CGFloat = 9
     /// proto .member-about img: 80 pt tile.
     static let aboutLogo: CGFloat = 80
     static let dim = 0.35
@@ -55,6 +55,11 @@ enum AccountMetrics {
     /// cy-tabs fill bar: 36 × 3 pt thumb over a 1 pt rule at 8 % white.
     static let thumb: CGFloat = 3
     static let ruleAlpha = 0.08
+    /// `.r5a .seg`: 36 pt track, 2 pt inset, 10 pt corners; 32 pt buttons on an 8 pt thumb.
+    static let segInset: CGFloat = 2
+    static let segRadius: CGFloat = 10
+    static let segThumbRadius: CGFloat = 8
+    static let segButton: CGFloat = 32
     /// M.busy default wait.
     static let busy: TimeInterval = 0.9
     /// proto .member-hero img.bg filter: blur(2px) brightness(.62) saturate(1.1).
@@ -627,10 +632,11 @@ struct AccountIconButton: View {
 struct AccountNav: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var scroll: AccountScrollModel
+    @Environment(\.cheinPushedPage) private var pushed
     var showsBack: Bool = true
     var title: CheinCopy? = nil
     var trailing: AnyView? = nil
-    /// Clear bar over a hero: the band and the inline title appear once the hero name scrolls past.
+    /// Clear bar over a hero: the inline title appears once the hero name scrolls past.
     var hero: Bool = false
 
     private var inlineTitle: CheinCopy? { title ?? scroll.title }
@@ -640,68 +646,66 @@ struct AccountNav: View {
         return hero ? scroll.heroPast : scroll.collapse >= 0.92
     }
 
-    private var edge: Bool { hero ? scroll.heroPast : scroll.scrolled }
-
+    /// UI-STANDARD §4.1: the items live in the system navigation bar. A pushed page keeps the system back and its
+    /// edge swipe; only the lane root (nothing below it in this stack) draws the back that leaves the lane.
     var body: some View {
-        ZStack {
-            if let inlineTitle {
-                Text(hub.text(inlineTitle))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinHit.minimum * 2 + CheinSpace.side)
-                    .frame(maxWidth: .infinity)
-                    .opacity(titleShown ? 1 : 0)
-                    .offset(y: titleShown || title != nil ? 0 : AccountMetrics.hair)
-                    .accessibilityHidden(!titleShown)
-            }
-            HStack(spacing: CheinSpace.side) {
-                if showsBack {
-                    CheinBackButton { hub.back() }
-                        .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
-                } else {
-                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        Color.clear
+            .frame(height: 0)
+            .accessibilityHidden(true)
+            .toolbar {
+                if showsBack && !pushed {
+                    ToolbarItem(placement: .l15Lead) {
+                        CheinBackButton { hub.back() }
+                            .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
+                    }
                 }
-                Spacer(minLength: 0)
+                if let inlineTitle {
+                    ToolbarItem(placement: .principal) {
+                        Text(hub.text(inlineTitle))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .opacity(titleShown ? 1 : 0)
+                            .accessibilityHidden(!titleShown)
+                            .animation(CheinMotion.glass, value: titleShown)
+                    }
+                }
                 if let trailing {
-                    trailing
+                    ToolbarItem(placement: .l15Trail) { trailing }
                 }
             }
-        }
-        .padding(.horizontal, AccountMetrics.tight)
-        .frame(minHeight: CheinSpace.rowHeight)
-        .background(alignment: .top) {
-            AccountEdgeBand()
-                .opacity(edge ? 1 : 0)
-        }
-        .zIndex(1)
-        .animation(CheinMotion.glass, value: edge)
-        .animation(CheinMotion.glass, value: titleShown)
+            .modifier(AccountBackVisibility(hidden: !showsBack))
     }
 }
 
-/// proto `.screen.scrolled > .nav::before`: blurred band that fades out 30 pt below the bar.
-struct AccountEdgeBand: View {
-    var body: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.settingsGround, location: 0),
-                        .init(color: CheinColor.settingsGround, location: 0.62),
-                        .init(color: .clear, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .padding(.bottom, -CheinSpace.sectionTop)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+/// A consent step that must be answered hides the system back too.
+private struct AccountBackVisibility: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        if hidden {
+            content.navigationBarBackButtonHidden(true)
+        } else {
+            content
+        }
+    }
+}
+
+extension ToolbarItemPlacement {
+    static var l15Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l15Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
     }
 }
 
@@ -710,11 +714,6 @@ struct AccountScreen<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var scroll = AccountScrollModel()
-    @State private var dragX: CGFloat = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var trackingBack = false
-    @State private var snapArmed = false
-    @State private var width: CGFloat = 1
 
     var body: some View {
         VStack(spacing: 0) {
@@ -723,73 +722,38 @@ struct AccountScreen<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .coordinateSpace(.named(AccountScrollModel.space))
         .environmentObject(scroll)
-        .offset(x: dragX)
         // R5 · direction A (proto member/zzz-r5a-apply.js + bets-passport/00-r5a-kit.js): every account page sits on
         // the 朱印 paper ground (`--paper` #15110D); `ground` is kept for callers.
         .background(CheinPaper.ground.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationBarBackButtonHidden(true)
+        // System bar (UI-STANDARD §4.1/§4.3): transparent over our ground, inline title only; the page draws its
+        // own large title (AccountLargeTitle) and the system back + edge swipe pop the lane stack.
+        .accountInlineBar()
         .tint(CheinColor.textPrimary)
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .onAppear {
-                        width = proxy.size.width
-                        scroll.width = proxy.size.width
-                    }
-                    .onChange(of: proxy.size.width) { _, next in
-                        width = next
-                        scroll.width = next
-                    }
+                    .onAppear { scroll.width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, next in scroll.width = next }
             }
         }
-        .simultaneousGesture(edgeSwipe)
+    }
+}
+
+extension View {
+    /// The crop editor is full screen like the system photo crop: no bar, its own 取消 / 选取 leave it.
+    func accountBarHidden() -> some View {
+        toolbar(.hidden, for: .navigationBar)
     }
 
-    private var edgeSwipe: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                guard !hub.stack.isEmpty, value.startLocation.x < CheinSpace.titleToContent else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                if trackingBack == false {
-                    trackingBack = true
-                    dragOrigin = dragX
-                }
-                let raw = dragOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    dragX = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = raw > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    hub.pulse(.selection)
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard trackingBack else { return }
-                trackingBack = false
-                let projected = dragOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    let armed = snapArmed
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion, completionCriteria: .logicallyComplete) {
-                        dragX = width
-                    } completion: {
-                        dragX = 0
-                        hub.back(haptic: !armed)
-                    }
-                } else {
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { dragX = 0 }
-                }
-            }
+    @ViewBuilder
+    func accountInlineBar() -> some View {
+        #if os(iOS)
+        self
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+        #else
+        self
+        #endif
     }
 }
 
@@ -866,11 +830,11 @@ struct AccountSectionTitle: View {
 
     var body: some View {
         Text(hub.text(title))
-            .font(.chein(.subhead, weight: .semibold))
+            .font(.chein(.footnote))
             .foregroundStyle(CheinPaper.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `.r5a .group-title`: margin 30 36 8; 15 pt semibold --ink2 in the 12-20 settings / privacy references.
+            // `.r5a .group-title`: margin 30 36 8, 13 pt --ink2.
             .padding(.horizontal, 36)
             .padding(.top, 30)
             .padding(.bottom, 8)
@@ -913,8 +877,8 @@ struct AccountRow: View {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
-                        .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.rowIconRadius, style: .continuous))
+                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                        .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -946,9 +910,9 @@ struct AccountRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            // `.r5a .cell`: 56 pt rows, 12 / 18 padding.
-            .frame(minHeight: AccountMetrics.rowMin)
-            .padding(.vertical, 6)
+            // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
+            .padding(.vertical, AccountMetrics.tight)
+            .frame(minHeight: 56)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
         }
@@ -1169,9 +1133,12 @@ struct AccountPrimaryBar: View {
     }
 }
 
-/// cy-tabs `fill`: equal-width labels, a 36 × 3 pt bar that springs under the selection, a 1 pt rule below.
+/// `.r5a .seg`: a full-width segmented pill — 36 pt track (8 % ink, 10 pt corners, 2 pt inset), equal columns, the
+/// selected column on a raised 8 pt thumb that springs between columns. Buttons with the selected trait, so VoiceOver,
+/// pressed state and the selection haptic stay native. Kit request: CheinDesign segmented pill (U10).
 struct AccountTabs: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var hub: AccountHub
     let titles: [CheinCopy]
     @Binding var selection: Int
@@ -1179,28 +1146,27 @@ struct AccountTabs: View {
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.segInset))
             : AnyLayout(HStackLayout(spacing: 0))
         layout {
             ForEach(titles.indices, id: \.self) { index in
                 Button {
                     guard selection != index else { return }
-                    withAnimation(CheinMotion.pop) { selection = index }
+                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { selection = index }
                     hub.pulse(.selection)
                 } label: {
                     Text(hub.text(titles[index]))
-                        .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
-                        .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(selection == index ? CheinPaper.ink : CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .overlay(alignment: .bottom) {
+                        .frame(maxWidth: .infinity, minHeight: AccountMetrics.segButton)
+                        .background {
                             if selection == index {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: AccountMetrics.tabMark, height: AccountMetrics.thumb)
+                                RoundedRectangle(cornerRadius: AccountMetrics.segThumbRadius, style: .continuous)
+                                    .fill(CheinPaper.segThumb)
+                                    .shadow(color: Color.black.opacity(0.25), radius: AccountMetrics.segInset * 3, y: AccountMetrics.segInset)
                                     .matchedGeometryEffect(id: "thumb", in: mark)
-                                    .offset(y: AccountMetrics.rule)
                             }
                         }
                         .contentShape(Rectangle())
@@ -1209,12 +1175,9 @@ struct AccountTabs: View {
                 .accessibilityAddTraits(selection == index ? [.isSelected, .isButton] : .isButton)
             }
         }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha))
-                .frame(height: AccountMetrics.rule)
-        }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(AccountMetrics.segInset)
+        .background(CheinPaper.ink.opacity(AccountMetrics.ruleAlpha), in: RoundedRectangle(cornerRadius: AccountMetrics.segRadius, style: .continuous))
+        .padding(.horizontal, CheinPaper.side)
     }
 }
 
@@ -1241,8 +1204,8 @@ struct AccountToggleRow: View {
                         Image(systemName: systemImage)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(Color.white)
-                            .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
-                            .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.rowIconRadius, style: .continuous))
+                            .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                            .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(title))
@@ -1267,7 +1230,7 @@ struct AccountToggleRow: View {
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
                     .labelsHidden()
-                    .tint(CheinPaper.discGreen)
+                    .tint(CheinColor.success)
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1284,11 +1247,13 @@ struct AccountToggleRow: View {
             )
             .accessibilityRepresentation {
                 Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
+                    .toggleStyle(.chein)
                     .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
             }
         }
-        .frame(minHeight: AccountMetrics.rowMin)
-        .padding(.vertical, 6)
+        // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.
+        .padding(.vertical, (62 - CheinHit.minimum) / 2)
+        .frame(minHeight: 56)
         .padding(.horizontal, 18)
     }
 

@@ -417,39 +417,6 @@ struct L16FillTabs: View {
     }
 }
 
-/// `.seg` in the 12-20 references (申诉 / 举报 / 收集册 / 排行榜 / 视频悬赏): the kit's warm segmented track —
-/// 36 pt, `segTrack` radius 10, `segThumb` radius 8, equal segments, selection haptic, selected trait.
-struct L16SegTrack: View {
-    @Environment(\.cheinLang) private var lang
-    let titles: [CheinCopy]
-    @Binding var index: Int
-
-    var body: some View {
-        CheinPaperSegmented(titles.map { $0.text(lang) }, selection: $index)
-    }
-}
-
-/// Reference 12-20 status line under a row title: a 6 pt status dot, then 「状态 · 地点 · 日期」 in 13 pt grey.
-struct L16DotLine: View {
-    let dot: Color
-    let parts: [String]
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Circle()
-                .fill(dot)
-                .frame(width: 6, height: 6)
-                .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
-                .accessibilityHidden(true)
-            Text(parts.filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
-        }
-    }
-}
-
 struct L16Segment: View {
     @Environment(\.cheinLang) private var lang
     let titles: [CheinCopy]
