@@ -66,6 +66,44 @@ The rules sheet (退款规则) now lists the 50 % and after-start tiers. The old
 | Bottom primary 联系主理人提现 → system alert with the counterpart's WeChat ID, 复制 / 返回 | ✓ (was the platform support alert) | ✓ | ✓ | white primary |
 | No counterpart (live, until a counterpart read exists): state box, no withdrawal CTA | ✓ new (OD #41) | — | — | — |
 
+### 提现记录 / 积分明细 (withdraw-history, points-history) — refs `ref/withdraw-history.png`, `ref/points-history.png`
+| Element | Present | Order | Size ±4 | Token |
+|---|---|---|---|---|
+| History card #141416, r16, 8 pad, rows 68 pt / 12 pad / 4 apart, no rules | ✓ (was surface + inset dividers) | ✓ | ✓ | textPrimary 4 % |
+| 提现到银行卡 14 regular · time 12 #C7C7C7 · amount 700 18 · status 12 tone | ✓ (was 15 medium / 17 semibold / ink3) | ✓ | ✓ | textPrimary 78 %, L14 tones |
+| Points card #1C1C1E + 1 px white 8 % border, full-width rules, 12 16 rows | ✓ (was inset Divider) | ✓ | ✓ | surface |
+| Points delta 700 14 ink (no green), balance 12 #C7C7C7 | ✓ | ✓ | ✓ | textPrimary |
+
+### 我的发票 (invoice-list) — ref `ref/invoice-list.png`
+| Element | Present | Order | Size ±4 | Token |
+|---|---|---|---|---|
+| Card 12 pad, r16, #1C1C1E, 1 px border, 24 apart | ✓ (was 16 pad, 12 apart, no border) | ✓ | ✓ | surface |
+| Top row 40 pt: 发票申请 500 12 #C7C7C7 + status chip (24 pt, #0A0A0B, 700 12, blue / amber / grey) + rule | ✓ (was 15 semibold + tinted pill, no rule) | ✓ | ✓ | ground / accent / warning |
+| 单位/个人 tag 17 pt, 800 12, blue / green on #2A2A2C + masked number | ✓ (was 26 pt white) | ✓ | ✓ | accent / success |
+| Company name 700 18 | ✓ (was 17 semibold) | ✓ | ✓ | textPrimary |
+| clock / doc lines 12 #C7C7C7, 6 apart | ✓ | ✓ | ✓ | textPrimary 78 % |
+| Bottom rule +16, 开票金额：¥ 700 20, 撤回申请 / 查看详情 pills | ✓ (amount was 17) | ✓ | ✓ | — |
+
+### 我的参与 (participation-list) — ref `ref/participation-list.png`
+| Element | Present | Order | Size ±4 | Token | Image |
+|---|---|---|---|---|---|
+| Card min 168, r16, #1C1C1E, 24 apart | ✓ (was 16 pad HStack, 14 apart) | ✓ | ✓ | surface | — |
+| Cover 216 pt fills the leading side, full height | ✓ (was a 118 pt square thumb) | ✓ | ✓ | — | record cover |
+| 168 pt text panel on the trailing side (16 / 18 / 16 margin, 12 pad) over the cover edge | ✓ | ✓ | ✓ | — | — |
+| Status 20 pt, r6, #2A2A2C, 700 12 | ✓ (was tinted capsule) | ✓ | ✓ | textPrimary 12 % | — |
+| Title 700 18, 2 lines | ✓ (was 15 bold) | ✓ | ✓ | textPrimary | — |
+| calendar / pin meta 12 #C7C7C7 | ✓ (was ink3) | ✓ | ✓ | textPrimary 78 % | — |
+| 查看报名凭证 full panel width, 32 pt, r8, #2C2C2E, 600 12, +10 | ✓ (was 44 pt capsule beside the thumb gap) | ✓ | ✓ | textPrimary 12 % | — |
+| AX sizes: cover above the text (no squeeze) | ✓ | — | — | — | — |
+
+### 结算 (checkout) — ref `ref/checkout.png`, `@1`
+I checked it against the reference. It was already at parity: notice, 参与人信息, 活动信息 64 pt cover, 费用明细 card, 包含内容, 退款规则 three tiers, 优惠码, consent + docked ¥ / 付款. The only change is the 50 % row's English. The refund confirm card now uses the same tier wording.
+
+### Not done in this PR (next pass)
+- 参与详情 (participation-detail): the prototype is title → name → one cover / tags / description card → 我的角色卡 / 定向成绩 rows → 开始游戏 + 联系客服. Native still has the older progress card, clue / receipt / order cells and the on-site tile grid. It needs a rebuild.
+- L12 market / pass / membership / library / gift / reveal: only checked against the references, not rebuilt (most of the prototype's product art is missing in the render).
+- 申请开票 / 发票详情 / 发票抬头 / 编辑抬头, 结算成功, 选择参与人: not re-checked in this pass.
+
 ### Rules
 `python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App --baseline Tests/ContractChecks/native-rules-baseline.json` → exit 0, 792 total (no increase).
 
