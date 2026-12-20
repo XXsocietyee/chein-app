@@ -29,6 +29,17 @@ class PlayerSettingsCleanupChecks(unittest.TestCase):
         text = (ROOT / "CheinUI/Sources/L14Wallet/L14Model.swift").read_text(encoding="utf-8")
         self.assertIn('if live != nil { _email = Published(initialValue: "") }', text)
 
+    def test_pages_pushed_from_settings_show_one_back(self):
+        """QA-111: 我的收藏 / 投诉建议 / 我的申诉 / 我的举报 keep the system back and drop the lane chevron."""
+        support = (L15 / "AccountSupport.swift").read_text(encoding="utf-8")
+        catalog = (L15 / "Catalog.swift").read_text(encoding="utf-8")
+        self.assertIn('static let systemBarPages: Set<String> = ["my-likes", "complaint", "appeal", "report-list"]', support)
+        self.assertIn(".environment(\\.cheinSystemBack, Self.systemBarPages.contains(pageID) && (pushed || lanePop != nil))", support)
+        self.assertIn("AccountPageBody(route: route, pushed: true)", catalog)
+        for lane in ("L02Discover", "L16Growth"):
+            for path in (ROOT / "CheinUI/Sources" / lane).glob("*.swift"):
+                self.assertNotIn("toolbar(.hidden, for: .navigationBar)", path.read_text(encoding="utf-8"), path.name)
+
 
 if __name__ == "__main__":
     unittest.main()

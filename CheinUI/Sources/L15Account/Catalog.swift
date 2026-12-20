@@ -76,7 +76,7 @@ public struct L15AccountScreen: View {
             AccountPageBody(route: root)
                 .modifier(AccountLanePop())
         } destination: { route in
-            AccountPageBody(route: route)
+            AccountPageBody(route: route, pushed: true)
         } chrome: { page in
             page
                 .modifier(AccountChromeModifier())
@@ -107,6 +107,7 @@ private struct AccountLanePop: ViewModifier {
 struct AccountPageBody: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     let route: L15Route
+    var pushed = false
 
     var body: some View {
         switch route.pageID {
@@ -150,7 +151,7 @@ struct AccountPageBody: View {
         case "deregister":
             DeregisterScreen(state: route.state)
         default:
-            ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
+            ExternalPage(pageID: route.pageID, state: route.state, params: route.params, pushed: pushed)
         }
     }
 }

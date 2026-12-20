@@ -1613,10 +1613,16 @@ struct ExternalPage: View {
     let pageID: String
     let state: String
     var params: [String: String] = [:]
+    var pushed = false
     @Environment(\.accountZoom) private var zoom
+    @Environment(\.cheinLanePop) private var lanePop
+
+    /// Lanes whose pages keep the system navigation bar, so a pushed page already has the system back.
+    static let systemBarPages: Set<String> = ["my-likes", "complaint", "appeal", "report-list"]
 
     var body: some View {
         CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
+            .environment(\.cheinSystemBack, Self.systemBarPages.contains(pageID) && (pushed || lanePop != nil))
     }
 
     @ViewBuilder private var laneFallback: some View {
