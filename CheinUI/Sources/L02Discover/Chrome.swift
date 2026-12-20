@@ -430,7 +430,7 @@ struct L02Cover<Content: View>: View {
             ZStack(alignment: .bottom) {
                 CheinColor.ground.opacity(0.45 * scrim)
                     .ignoresSafeArea()
-                    .onTapGesture { dismiss(height) }
+                    .cheinScrimButton { dismiss(height) }
                 VStack(alignment: .leading, spacing: 0) {
                     Capsule()
                         .fill(CheinColor.textTertiary)
@@ -529,7 +529,7 @@ struct L02ConfirmCard: View {
                 .opacity(shown ? 1 : 0)
                 .ignoresSafeArea()
                 .animation(CheinMotion.glass, value: shown)
-                .onTapGesture { onCancel() }
+                .cheinScrimButton { onCancel() }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Text(title)
                     .font(.chein(.title3, weight: .bold))
@@ -612,7 +612,7 @@ struct L02Menu: View {
             CheinColor.ground.opacity(shown ? 0.45 : 0)
                 .ignoresSafeArea()
                 .animation(CheinMotion.glass, value: shown)
-                .onTapGesture { close() }
+                .cheinScrimButton { close() }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(.chein(.title3, weight: .bold))

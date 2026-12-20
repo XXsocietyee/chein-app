@@ -657,11 +657,11 @@ private struct L16Badge3DCoin: View, Animatable {
     }
 
     /// `.face`: `radial-gradient(circle at 35% 30%, #fff3b0, #e6b84a 45%, #a77a1c)`, inset 10px white .25 rim,
-    /// inset bottom shade, `#3a2a00` ink. Prototype coin gold is not in CheinDesign (frozen), so lane-local.
+    /// inset bottom shade, `#3a2a00` ink. The highlight and shadow stops are not in CheinDesign (frozen), so lane-local.
     private func face<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         let gold = Gradient(stops: [
             .init(color: Color(red: 255 / 255, green: 243 / 255, blue: 176 / 255), location: 0),
-            .init(color: Color(red: 230 / 255, green: 184 / 255, blue: 74 / 255), location: 0.45),
+            .init(color: CheinColor.d20Light, location: 0.45),
             .init(color: Color(red: 167 / 255, green: 122 / 255, blue: 28 / 255), location: 1),
         ])
         return ZStack {
@@ -678,7 +678,7 @@ private struct L16Badge3DCoin: View, Animatable {
             ))
             Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: CheinRadius.s - CheinRadius.xs / 4)
             content()
-                .foregroundStyle(Color(red: 58 / 255, green: 42 / 255, blue: 0))
+                .foregroundStyle(CheinColor.d20Ink)
         }
         .frame(width: side, height: side)
     }

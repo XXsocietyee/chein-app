@@ -292,7 +292,7 @@ struct L03SheetModifier<Item: Identifiable, Sheet: View>: ViewModifier where Ite
                         ZStack(alignment: .bottom) {
                             CheinColor.ground.opacity(0.5 * shown)
                                 .ignoresSafeArea()
-                                .onTapGesture { dismiss(panel: panel) }
+                                .cheinScrimButton { dismiss(panel: panel) }
                             VStack(spacing: L03Measure.tight) {
                                 Capsule()
                                     .fill(CheinColor.textTertiary)
@@ -599,7 +599,7 @@ struct L03Root: View {
         if let dialog = chrome.dialog {
             ZStack {
                 CheinColor.ground.opacity(0.72).ignoresSafeArea()
-                    .onTapGesture { chrome.dialog = nil }
+                    .cheinScrimButton { chrome.dialog = nil }
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     Text(dialog.title.text(lang))
                         .font(.chein(.title3, weight: .bold))
@@ -640,7 +640,7 @@ struct L03Root: View {
             ZStack(alignment: .bottom) {
                 CheinColor.ground.opacity(0.5)
                     .ignoresSafeArea()
-                    .onTapGesture { chrome.menu = nil }
+                    .cheinScrimButton { chrome.menu = nil }
                 L03MenuSheet(menu: menu)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                     .padding(CheinSpace.side)

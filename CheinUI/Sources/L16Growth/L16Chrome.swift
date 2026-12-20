@@ -1011,7 +1011,7 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                                 .opacity(0.5 * scrim)
                                 .ignoresSafeArea()
                                 .contentShape(Rectangle())
-                                .onTapGesture { dismissSheet() }
+                                .cheinScrimButton { dismissSheet() }
                                 .accessibilityHidden(true)
                             sheet(mounted)
                                 .environment(\.l16SheetControl, L16SheetControl(
@@ -1297,7 +1297,7 @@ struct L16DialogView: View {
             CheinColor.secondaryFill
                 .opacity(shown || reduceMotion ? 1 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { bus.closeDialog() }
+                .cheinScrimButton { bus.closeDialog() }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 if spec.destructive {
                     Image(systemName: "exclamationmark.triangle")

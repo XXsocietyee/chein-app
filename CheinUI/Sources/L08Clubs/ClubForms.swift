@@ -352,7 +352,7 @@ struct L08DragSheet<Content: View>: View {
                 CheinColor.settingsGround.opacity(buried ? 0 : scrim)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
-                    .onTapGesture { requestClose(travel) }
+                    .cheinScrimButton { requestClose(travel) }
                 sheet(in: geo)
                     .offset(y: (visible ? offset : geo.size.height) + (buried ? -CheinRadius.xs : 0))
                     .scaleEffect(buried ? 0.92 : 1, anchor: .bottom)
@@ -405,7 +405,7 @@ struct L08DragSheet<Content: View>: View {
             .overlay(alignment: .topLeading) {
                 Button { requestClose(height) } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: 39, height: 39)
                         .background(CheinColor.secondaryFill, in: Circle())
@@ -571,7 +571,7 @@ struct L08PopCard: View {
             CheinColor.settingsGround.opacity(shown ? 0.45 : 0)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
-                .onTapGesture { close(confirm: false) }
+                .cheinScrimButton { close(confirm: false) }
             card
                 .padding(.horizontal, 18)
                 .scaleEffect(shown ? 1 : 1.08)
@@ -680,7 +680,7 @@ struct L08PopMenu<Content: View>: View {
             CheinColor.settingsGround.opacity(shown ? 0.45 : 0)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
-                .onTapGesture { dismiss() }
+                .cheinScrimButton { dismiss() }
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))

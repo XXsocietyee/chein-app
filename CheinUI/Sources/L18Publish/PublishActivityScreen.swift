@@ -1963,11 +1963,12 @@ struct PublishActivityScreen: View {
         ZStack {
             CheinColor.ground.opacity(0.72)
                 .ignoresSafeArea()
-                .onTapGesture {
+                .cheinScrimButton {
                     guard box.cancel != nil else { return }
                     pendingDelete = nil
                     ask = nil
                 }
+                .accessibilityHidden(box.cancel == nil)
             L18DialogCard(title: box.title, message: box.message, confirm: box.confirm, cancel: box.cancel, danger: box.danger, onConfirm: {
                 ask = nil
                 switch box.action {

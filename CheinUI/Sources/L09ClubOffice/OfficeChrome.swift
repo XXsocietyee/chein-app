@@ -1217,7 +1217,7 @@ struct OfficePresenter<Content: View>: View {
                     .opacity(0.72 * scrimFade)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
-                    .onTapGesture { dismiss() }
+                    .cheinScrimButton { dismiss() }
                 surface
                     .background { face }
                     .padding(CheinSpace.side)

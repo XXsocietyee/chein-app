@@ -732,7 +732,7 @@ struct L05DragSheet<Content: View>: View {
                         .opacity(shown ? 0.5 * max(0, 1 - max(0, drag) / travel) : 0)
                         .ignoresSafeArea()
                         .allowsHitTesting(shown)
-                        .onTapGesture { dismiss() }
+                        .cheinScrimButton { dismiss() }
                 }
                 VStack(spacing: 0) {
                     VStack(spacing: CheinRadius.xs) {

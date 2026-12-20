@@ -432,7 +432,7 @@ struct L08DialogCard: View {
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
                 .opacity(shown ? 1 : 0)
-                .onTapGesture { session.dialog = nil }
+                .cheinScrimButton { session.dialog = nil }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L08Text(copy: dialog.title, style: .title3, weight: .bold)
                 if let message = dialog.message {
@@ -869,7 +869,7 @@ struct L08MotionLayer<Content: View>: View {
                         .opacity(0.45 * scrim)
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
-                        .onTapGesture { finish(height, closeAll: false) }
+                        .cheinScrimButton { finish(height, closeAll: false) }
                 }
                 panel(height)
                     .scaleEffect(scale, anchor: .bottom)

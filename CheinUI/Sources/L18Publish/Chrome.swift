@@ -496,7 +496,7 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
             if !layers.isEmpty {
                 CheinColor.ground.opacity(0.72 * scrim)
                     .ignoresSafeArea()
-                    .onTapGesture { dismissAnimated() }
+                    .cheinScrimButton { dismissAnimated() }
                 ForEach(Array(layers.enumerated()), id: \.element.id) { index, layer in
                     let top = index == layers.count - 1
                     layerView(layer, top: top)

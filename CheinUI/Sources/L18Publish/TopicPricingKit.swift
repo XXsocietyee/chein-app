@@ -429,7 +429,7 @@ struct L18TpmDialog: View {
         ZStack {
             CheinColor.ground.opacity(shown ? 0.72 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { onCancel() }
+                .cheinScrimButton { onCancel() }
             L18DialogCard(
                 title: title,
                 message: message,

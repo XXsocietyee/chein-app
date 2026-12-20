@@ -83,7 +83,7 @@ fileprivate struct L06ChannelPromptLayer: View {
             if prompt != nil {
                 CheinColor.ground.opacity(0.6)
                     .ignoresSafeArea()
-                    .onTapGesture { prompt = nil }
+                    .cheinScrimButton { prompt = nil }
                     .transition(.opacity)
             }
             if let current = prompt {

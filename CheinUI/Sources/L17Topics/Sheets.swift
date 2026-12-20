@@ -603,7 +603,7 @@ private struct L17FaceLayer: View {
                     CheinColor.ground
                         .opacity(0.55 * max(0, 1 - max(0, drag) / travel))
                         .ignoresSafeArea()
-                        .onTapGesture { session.dismissSheet() }
+                        .cheinScrimButton { session.dismissSheet() }
                         .animation(reduceMotion ? nil : CheinMotion.sheet, value: drag)
                 }
                 layer(travel)

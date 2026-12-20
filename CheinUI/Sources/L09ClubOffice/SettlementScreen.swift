@@ -861,7 +861,7 @@ struct ClubSheetLayer<Content: View>: View {
                     CheinColor.ground.opacity(0.72 * fade)
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
-                        .onTapGesture { requestDismiss() }
+                        .cheinScrimButton { requestDismiss() }
                 }
                 VStack(spacing: 0) {
                     if !card {

@@ -1765,7 +1765,7 @@ private struct L02SheetMotion: @preconcurrency ViewModifier {
             ZStack(alignment: .bottom) {
                 Color.black.opacity(Double(0.5 * max(CGFloat(0), CGFloat(1) - max(CGFloat(0), drag) / height)))
                     .ignoresSafeArea()
-                    .onTapGesture { dismiss(height) }
+                    .cheinScrimButton { dismiss(height) }
                 VStack(spacing: CheinSpace.cardGap) {
                     Capsule()
                         .fill(CheinColor.textTertiary)
@@ -1835,7 +1835,7 @@ private struct L02PopScrim: @preconcurrency ViewModifier {
         ZStack {
             Color.black.opacity(0.5)
                 .ignoresSafeArea()
-                .onTapGesture { onDismiss() }
+                .cheinScrimButton { onDismiss() }
             content
         }
     }

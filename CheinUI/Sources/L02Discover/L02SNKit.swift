@@ -265,9 +265,7 @@ struct L02SNActionSheet: View {
         ZStack(alignment: .bottom) {
             CheinColor.ground.opacity(shown ? 0.72 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { close(nil) }
-                .accessibilityLabel(Text(L02Copy.close.text(lang)))
-                .accessibilityAddTraits(.isButton)
+                .cheinScrimButton { close(nil) }
             card
                 .padding(CheinRadius.xs)
                 .offset(y: shown ? max(0, drag) : CheinSpace.rowHeight * 8)
@@ -367,7 +365,7 @@ struct L02SNDialog: View {
         ZStack {
             CheinColor.ground.opacity(shown ? 0.72 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { finish(onCancel) }
+                .cheinScrimButton { finish(onCancel) }
             VStack(spacing: 0) {
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -651,7 +649,7 @@ struct L02SNSwipe<Content: View>: View {
                 if offset != 0 {
                     Color.clear
                         .contentShape(Rectangle())
-                        .onTapGesture { settle(0) }
+                        .cheinScrimButton { settle(0) }
                 }
             }
             .background { actions }
