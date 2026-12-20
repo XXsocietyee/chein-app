@@ -8,7 +8,12 @@ struct L14SheetRouter: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                // UI standard §4.2: Close sits leading; the confirm (when the sheet has one) trails.
+                CheinRoundButton(systemName: "xmark", label: session.t(CheinCopy(zh: "关闭", en: "Close"))) {
+                    guard session.sheet == sheet else { return }
+                    session.closeSheet()
+                }
                 Text(title)
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -22,10 +27,6 @@ struct L14SheetRouter: View {
                     }
                     .background(CheinColor.accent, in: Circle())
                     .disabled(sheet == .send && session.busyKey == "send")
-                }
-                CheinRoundButton(systemName: "xmark", label: session.t(CheinCopy(zh: "关闭", en: "Close"))) {
-                    guard session.sheet == sheet else { return }
-                    session.closeSheet()
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -459,13 +460,7 @@ struct L14Host: View {
         ))
         .offset(x: backDrag)
         .animation(CheinMotion.push, value: session.route.token)
-        .background {
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { screenWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { _, width in screenWidth = width }
-            }
-        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .simultaneousGesture(edgeSwipe)
     }
 
@@ -532,8 +527,8 @@ struct L14Host: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.rowHeight)
-                .opacity(collapsed ? 1 : 0)
-                .accessibilityHidden(!collapsed)
+                .opacity(collapsed || session.route.hasInlineTitle ? 1 : 0)
+                .accessibilityHidden(!(collapsed || session.route.hasInlineTitle))
             HStack(spacing: 0) {
                 CheinBackButton { session.back() }
                 Spacer(minLength: 0)
@@ -549,23 +544,11 @@ struct L14Host: View {
     private var trailing: some View {
         switch session.route.pageID {
         case "invoice-list":
-            L14IconButton(system: "ellipsis", label: session.t(L14Copy.more), glass: true) { session.present(.more) }
-                .opacity(session.sheet == .more ? 0 : 1)
-                .animation(CheinMotion.glass, value: session.sheet == .more)
-        case "invoice-title-edit":
-            if session.route.state == "edit" {
-                L14IconButton(system: "trash", label: session.t(L14Copy.deleteTitle), glass: true) {
-                    session.ask(.deleteTitle(session.route.titleID ?? "h1"))
-                }
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
-        case "points-history":
-            L14IconButton(system: "info.circle", label: session.t(L14Copy.rules), glass: true) { session.present(.rules) }
-        case "withdraw-history":
-            L14IconButton(system: "plus", label: session.t(L14Copy.startWithdraw), glass: true) { session.go("withdraw-apply") }
+            // proto r2 `nav.right`: a glass 抬头 capsule that opens 发票抬头.
+            L14TextNavButton(title: session.t(L14Copy.titlesShort)) { session.go(CheinLink.to("invoice-titles")) }
+                .accessibilityLabel(Text(session.t(L14Copy.invoiceTitles)))
         case "withdraw-apply":
-            L14TextNavButton(title: session.t(L14Copy.records)) { session.go("withdraw-history") }
+            L14IconButton(system: "clock", label: session.t(L14Copy.withdrawHistory), glass: true) { session.go("withdraw-history") }
         default:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
@@ -661,12 +644,18 @@ struct L14ToastModifier: ViewModifier {
 }
 
 extension L14Route {
+    /// Every wallet page uses the same 44 pt nav row and large-title inset (proto r2: one header for all eight).
     var hasCompactInvoiceLayout: Bool {
-        pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit" ||
-            pageID == "invoice-apply" || pageID == "invoice-titles"
+        ["invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "invoice-title-edit",
+         "points-history", "withdraw-history", "withdraw-apply"].contains(pageID)
     }
 
-    private var hasCompactNavigation: Bool { hasCompactInvoiceLayout || pageID == "points-history" }
+    /// proto r2 `large: false`: these pages show a centred inline title instead of the large title.
+    var hasInlineTitle: Bool {
+        pageID == "invoice-apply" || pageID == "invoice-detail" || pageID == "invoice-title-edit"
+    }
+
+    private var hasCompactNavigation: Bool { hasCompactInvoiceLayout }
 
     fileprivate var navigationHeight: CGFloat {
         hasCompactNavigation ? CheinHit.minimum : CheinSpace.rowHeight

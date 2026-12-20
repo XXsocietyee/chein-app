@@ -50,7 +50,7 @@ struct L14Page<Content: View, Footer: View>: View {
         // The footer is a bottom inset, so rows scroll on under its fade like the sticky `.ticketing-b-foot`.
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if showsLargeTitle {
+                if showsLargeTitle && !session.route.hasInlineTitle {
                     L14LargeTitle(text: session.largeTitle(), compact: session.route.hasCompactInvoiceLayout)
                 }
                 content()
@@ -356,17 +356,18 @@ struct L14Skeleton: View {
                             CheinRadius.continuous(CheinRadius.s)
                                 .fill(CheinColor.surface)
                                 .frame(width: 112, height: 70)
-                            GeometryReader { geo in
-                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                    CheinRadius.continuous(CheinRadius.xs)
-                                        .fill(CheinColor.surface)
-                                        .frame(width: geo.size.width * 0.8, height: 16)
-                                    CheinRadius.continuous(CheinRadius.xs)
-                                        .fill(CheinColor.surface)
-                                        .frame(width: geo.size.width * 0.55, height: 12)
-                                }
+                            // 80 % and 55 % lines without a GeometryReader: trailing room scales with the row.
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                CheinRadius.continuous(CheinRadius.xs)
+                                    .fill(CheinColor.surface)
+                                    .frame(height: 16)
+                                    .padding(.trailing, CheinSpace.titleToContent + CheinRadius.s)
+                                CheinRadius.continuous(CheinRadius.xs)
+                                    .fill(CheinColor.surface)
+                                    .frame(height: 12)
+                                    .padding(.trailing, CheinSpace.rowHeight + CheinSpace.titleToContent)
                             }
-                            .frame(height: 16 + CheinRadius.xs + 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
