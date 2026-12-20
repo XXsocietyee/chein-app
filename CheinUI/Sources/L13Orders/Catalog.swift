@@ -24,12 +24,12 @@ public enum L13Orders {
         CheinPageSpec(
             id: "order-detail",
             title: "订单详情",
-            states: ["normal", "pending", "in-progress", "done", "expired", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out", "missing-param"]
+            states: ["normal", "pending", "in-progress", "done", "expired", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "failed", "denied", "signed-out", "missing-param", "stale"]
         ),
         CheinPageSpec(
             id: "refund",
             title: "取消并退款",
-            states: ["normal", "submitting", "success", "failed", "closed", "loading", "half", "error", "signed-out"]
+            states: ["normal", "free", "unpaid", "submitting", "success", "failed", "closed", "loading", "half", "error", "signed-out"]
         ),
         CheinPageSpec(
             id: "ticket-wallet",

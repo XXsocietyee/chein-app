@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 private struct L13PublishedCoupon: Identifiable {
     let id: String
@@ -108,12 +109,12 @@ struct L13PublishedCouponsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L13LargeTitle(copy: L13Copy.coupons)
+                L13LargeTitle(copy: L13ParityCopy.publishedTitle)
                 content
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .modifier(L13Chrome(title: L13Copy.coupons, showsHeading: false))
+        .modifier(L13Chrome(title: L13ParityCopy.publishedTitle, showsHeading: false))
         .modifier(L13EdgeBack(blocked: openID != nil))
         .overlay { sheetLayer }
         .onAppear(perform: openEntry)
@@ -121,6 +122,17 @@ struct L13PublishedCouponsView: View {
 
     @ViewBuilder
     private var content: some View {
+        if session.data != nil {
+            // The batches below are prototype samples; the app has no published-coupon read yet, so a live
+            // account never sees them (UI-STANDARD §5: no sample data outside previews).
+            L13StatusBlock(title: L13ParityCopy.publishedUnavailable, detail: L13ParityCopy.publishedUnavailableDetail, symbol: "gift")
+        } else {
+            sampleContent
+        }
+    }
+
+    @ViewBuilder
+    private var sampleContent: some View {
         switch phase {
         case "loading":
             skeleton
@@ -148,108 +160,71 @@ struct L13PublishedCouponsView: View {
     }
 
     private var skeleton: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<3, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight * 3)
-                    .l13Shimmer(radius: CheinRadius.m)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
+        L13Skeleton(rows: 3, thumbs: true)
+            .padding(.top, CheinRadius.xs)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L13ParityCopy.publishedTitle.text(lang)))
     }
 
+    /// `published-coupons` (zzz-r2-1219f.js): banners, the merchant stats, then 全部批次 over one `.r2-list`.
     private var list: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            if phase == "merchant" {
-                merchantSummary
-            }
+        VStack(alignment: .leading, spacing: 0) {
             if phase == "stop-failed" {
                 L13Banner(copy: L13Copy.stopFailed, tone: .err)
+                    .padding(.top, CheinSpace.side)
             } else if phase == "stop-unknown" {
                 L13Banner(copy: L13Copy.stopUnknown)
+                    .padding(.top, CheinSpace.side)
             }
-            VStack(spacing: CheinRadius.s) {
-                ForEach(rows) { coupon in
-                    card(coupon)
+            if phase == "merchant" {
+                L13StatRow(items: [
+                    (value: "86", label: L13Copy.totalClaimed.text(lang)),
+                    (value: "41", label: L13Copy.totalRedeemed.text(lang)),
+                    (value: "48%", label: CheinCopy(zh: "核销率", en: "Redeem rate").text(lang))
+                ])
+                .padding(.top, CheinRadius.s)
+            }
+            L13GroupHeader(title: L13ParityCopy.allBatches.text(lang), first: true)
+            L13ListCard {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, coupon in
+                    row(coupon, divider: index > 0)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, CheinSpace.side)
     }
 
-    private var merchantSummary: some View {
-        HStack(spacing: CheinRadius.s) {
-            summary(L13Copy.totalClaimed, "86")
-            summary(L13Copy.totalRedeemed, "41")
+    private func tone(_ coupon: L13PublishedCoupon) -> (title: CheinCopy, color: Color, live: Bool) {
+        if coupon.status.zh == L13Copy.batchInProgress.zh {
+            return (title: L13ParityCopy.batchLive, color: CheinColor.success, live: true)
         }
-        .padding(.horizontal, CheinSpace.side)
+        if coupon.status.zh == L13Copy.batchEnded.zh {
+            return (title: coupon.status, color: CheinColor.textTertiary, live: false)
+        }
+        return (title: coupon.status, color: CheinColor.destructive, live: false)
     }
 
-    private func summary(_ title: CheinCopy, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L13Text(copy: title, style: .caption, color: CheinColor.textTertiary)
-            Text(value)
-                .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-    }
-
-    private func card(_ coupon: L13PublishedCoupon) -> some View {
-        Button {
+    private func row(_ coupon: L13PublishedCoupon, divider: Bool) -> some View {
+        let status = tone(coupon)
+        let sub: String = lang == .en
+            ? "\(coupon.type.en) · \(L13ParityCopy.claimed.en) \(coupon.got)/\(coupon.total)"
+            : "\(coupon.type.zh) · \(L13ParityCopy.claimed.zh) \(coupon.got)/\(coupon.total)"
+        return Button {
             openID = coupon.id
             session.pulse(.light)
         } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                    L13Text(copy: coupon.name, style: .body, weight: .bold)
-                    Spacer(minLength: CheinSpace.side)
-                    if coupon.showsBadge {
-                        Text(coupon.status.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(coupon.danger ? CheinColor.destructive : CheinColor.textSecondary)
-                            .padding(.horizontal, CheinRadius.s)
-                            .frame(minHeight: 26)
-                            .background(
-                                (coupon.danger ? CheinColor.destructive : CheinColor.textSecondary).opacity(0.16),
-                                in: Capsule()
-                            )
-                    }
-                }
-                L13Text(copy: coupon.desc, style: .subhead, color: CheinColor.textSecondary)
-                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                    Text(coupon.validity.text(lang))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(stockLine(coupon))
-                }
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
+            L13RowLabel(
+                title: coupon.name.text(lang),
+                subtitle: sub,
+                lead: .icon("gift.fill", tint: status.live ? CheinColor.accent : CheinColor.textTertiary),
+                divider: divider
+            ) {
+                L13ValueColumn(dot: L13StatusDot(title: status.title.text(lang), color: status.color, live: status.live))
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .opacity(coupon.canStop ? 1 : 0.72)
         }
-        .buttonStyle(L13PressButtonStyle())
-        .accessibilityLabel(Text("\(coupon.name.text(lang))，\(coupon.status.text(lang))"))
-    }
-
-    private func stockLine(_ coupon: L13PublishedCoupon) -> String {
-        let type = coupon.type.text(lang)
-        let stock = L13Copy.inStock.text(lang)
-        if lang == .en {
-            return "\(type) · \(coupon.remaining) \(stock)"
-        }
-        return "\(type) · \(coupon.remaining)\(stock)"
+        .buttonStyle(L13RowPressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(coupon.name.text(lang))，\(sub)，\(status.title.text(lang))"))
+        .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder
@@ -263,14 +238,26 @@ struct L13PublishedCouponsView: View {
     }
 
     private func detailSheet(_ coupon: L13PublishedCoupon) -> some View {
+        CheinNavigationRoot {
+            detailBody(coupon)
+                .navigationTitle(L13Copy.couponDetails.text(lang))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // UI-STANDARD §4.2: Close leading, in the system bar.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L13Copy.close.text(lang)) { openID = nil }
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                }
+                .background(CheinColor.ground)
+        }
+        // A system sheet is a new presentation: it owns its bar (CheinLaneStack rule QA-015).
+        .cheinOwnsNavigation()
+    }
+
+    private func detailBody(_ coupon: L13PublishedCoupon) -> some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                    L13Text(copy: L13Copy.couponDetails, style: .title3, weight: .bold)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
-                    CheinRoundButton(systemName: "xmark", label: L13Copy.close.text(lang)) { openID = nil }
-                }
                 Image(systemName: "gift")
                     .font(.chein(.title2, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -298,7 +285,6 @@ struct L13PublishedCouponsView: View {
                     }
                     L13Text(copy: L13Copy.stopIssueNote, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                 }
-                CheinButton(L13Copy.close.text(lang), kind: .secondary) { openID = nil }
             }
             .padding(CheinSpace.side)
         }
