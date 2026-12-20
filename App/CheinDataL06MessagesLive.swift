@@ -89,7 +89,7 @@ final class L06MessagesLive: L06MessagesData {
                 let body: String = comment.contents ?? ""
                 guard !body.isEmpty else { continue }
                 comments.append(L06LiveComment(id: comment.id, authorID: comment.memberID, authorName: comment.nickname ?? "",
-                                               body: body, when: L06MessagesLiveTime.short(comment.createTime),
+                                               body: body, when: comment.createTime,
                                                likes: comment.likeCount, liked: comment.isLiked == 1))
             }
         } catch {
@@ -97,7 +97,7 @@ final class L06MessagesLive: L06MessagesData {
         }
         let topic: String = post.clubName ?? post.referenceTitle ?? ""
         let live = L06LivePost(id: post.id, authorID: post.memberID, authorName: post.nickname ?? "", verified: post.verified,
-                               topic: topic, body: post.contents ?? "", when: L06MessagesLiveTime.short(post.createTime),
+                               topic: topic, body: post.contents ?? "", when: post.createTime,
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
                                liked: post.isLiked == 1, mine: viewer != nil && post.memberID == viewer,
                                canComment: post.viewerCanComment)
@@ -290,16 +290,6 @@ enum L06MessagesLiveTime {
             if let value = formatter.date(from: raw) { return value }
         }
         return nil
-    }
-
-    /// "MM-dd HH:mm" from a server time; the raw text when it cannot be read.
-    static func short(_ raw: String) -> String {
-        guard let value = date(raw) else { return raw }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-        formatter.dateFormat = "MM-dd HH:mm"
-        return formatter.string(from: value)
     }
 }
 

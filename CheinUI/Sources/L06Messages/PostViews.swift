@@ -37,6 +37,7 @@ struct PostDetailView: View {
     @State private var motionDialog: L06Dialog?
     @State private var burstTicks: [Int: Int] = [:]
     @State private var retrying = false
+    @State private var sending = false
     @State private var appeared = false
     /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
     @State private var livePost: DetailPost?
@@ -1099,7 +1100,7 @@ struct PostDetailView: View {
         let name: CheinCopy = raw.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: raw, en: raw)
         let author: String = post.mine ? "me" : "u\(post.authorID)"
         return DetailPost(id: postID, authorID: author, name: name, verified: post.verified,
-                          topic: CheinCopy(zh: post.topic, en: post.topic), when: CheinCopy(zh: post.when, en: post.when),
+                          topic: CheinCopy(zh: post.topic, en: post.topic), when: CheinPostTime.label(post.when),
                           text: CheinCopy(zh: post.body, en: post.body), images: 0,
                           likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
     }
@@ -1109,7 +1110,7 @@ struct PostDetailView: View {
         for (offset, comment) in comments.enumerated() {
             let raw: String = comment.authorName.trimmingCharacters(in: .whitespacesAndNewlines)
             let who: CheinCopy = raw.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: raw, en: raw)
-            rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinCopy(zh: comment.when, en: comment.when),
+            rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinPostTime.label(comment.when),
                                     text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
                                     liked: comment.liked, authorID: "u\(comment.authorID)", age: (offset + 1) * 600))
         }
@@ -1157,7 +1158,69 @@ struct PostDetailView: View {
         }
     }
 
-    /// Likes, reposts, follows and replies on a live post are not wired to a write yet; never fake them locally.
+    // MARK: live writes (MP 广场: like, comment, delete); the page changes only after the server confirms
+
+    private func likeLive(_ id: Int) {
+        guard let community = CheinCommunity.data, !sending else {
+            session.toast("暂时无法点赞", "Liking isn't available right now", haptic: .warning)
+            return
+        }
+        let next = !liked
+        sending = true
+        Task { @MainActor in
+            let result = await community.setLike(postID: id, liked: next)
+            sending = false
+            guard liveID == id else { return }
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                return
+            }
+            liked = next
+            likeCount = max(0, likeCount + (next ? 1 : -1))
+            if next { likeTick += 1 }
+            session.bump(next ? .light : .selection)
+        }
+    }
+
+    private func commentLive(_ id: Int, text: String) {
+        guard let community = CheinCommunity.data, !sending else {
+            session.toast("暂时无法评论", "Commenting isn't available right now", haptic: .warning)
+            return
+        }
+        sending = true
+        Task { @MainActor in
+            let result = await community.comment(postID: id, text: text)
+            sending = false
+            guard liveID == id else { return }
+            guard result == .done else {
+                let failure = CheinSafety.failureText(result)
+                session.toast(failure.zh, failure.en, haptic: .warning)
+                return
+            }
+            draft = ""
+            session.toast("已回复", "Replied")
+            await loadLive(id)
+        }
+    }
+
+    private func deleteLive(_ id: Int) {
+        guard let community = CheinCommunity.data else { return }
+        Task { @MainActor in
+            let result = await community.delete(postID: id)
+            guard liveID == id else { return }
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                return
+            }
+            posts?.remove(id: "live-\(id)")
+            session.toast("帖文已删除", "Post deleted")
+            if session.canGoBack { session.back() } else { withAnimation(CheinMotion.push) { phase = "missing" } }
+        }
+    }
+
+    /// Reposts, follows, comment likes and replies to a comment on a live post are not wired to a write yet; never fake them locally.
     private func liveInteractionBlocked() -> Bool {
         guard livePost != nil else { return false }
         session.toast("暂时无法在这里互动", "You can't interact with this post here yet", haptic: .warning)
@@ -1175,7 +1238,10 @@ struct PostDetailView: View {
 
     private func like(force: Bool) {
         if force && liked { return }
-        if liveInteractionBlocked() { return }
+        if let liveID, livePost != nil {
+            likeLive(liveID)
+            return
+        }
         liked.toggle()
         likeCount = max(0, likeCount + (liked ? 1 : -1))
         if liked { likeTick += 1 }
@@ -1223,6 +1289,10 @@ struct PostDetailView: View {
     private func sendReply() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if let liveID, livePost != nil, replyTarget == nil {
+            commentLive(liveID, text: text)
+            return
+        }
         if liveInteractionBlocked() { return }
         if let id = replyTarget, let index = replies.firstIndex(where: { $0.id == id }) {
             let me = L06People.name("me")
@@ -1275,7 +1345,12 @@ struct PostDetailView: View {
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 L06MenuItem("分享", "Share") { stageShare() },
                 L06MenuItem("删除", "Delete", destructive: true) {
-                    if liveInteractionBlocked() { return }
+                    if let liveID, livePost != nil {
+                        stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                            deleteLive(liveID)
+                        }
+                        return
+                    }
                     stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
                         posts?.remove(id: postID)
                         session.toast("动态已删除", "Post deleted")
@@ -1283,6 +1358,14 @@ struct PostDetailView: View {
                     }
                 }
             ])
+            return
+        }
+        if livePost != nil {
+            stageMenu(nil, items: [
+                session.copyLinkItem,
+                L06MenuItem("屏蔽", "Block") { blockAuthor() },
+                L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
+            ].compactMap { $0 })
             return
         }
         stageMenu(nil, items: [
@@ -1310,7 +1393,12 @@ struct PostDetailView: View {
     }
 
     private func openProfileID(_ id: String) {
-        if id == "me" { open("me") } else { open("friend-profile", context: ["person": id]) }
+        if id == "me" { open("me"); return }
+        if livePost != nil {
+            if let member = Self.memberID(id) { open("member-profile", context: ["id": String(member)]) }
+            return
+        }
+        open("friend-profile", context: ["person": id])
     }
 
     private func open(_ id: String, context: [String: String]? = nil) {

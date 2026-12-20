@@ -62,9 +62,19 @@ public struct L01LivePost: Sendable, Equatable, Identifiable {
     public let verified: Bool
     public let photoURLs: [String]
     public let avatarURL: String?
+    /// The author's member id (opens their profile); nil when the server sent none.
+    public let authorID: Int?
+    /// The signed-in viewer wrote this post: 编辑 / 删除 instead of 举报 / 屏蔽.
+    public let mine: Bool
+    /// The viewer has liked it; `likes` already counts that like.
+    public let liked: Bool
 
     public init(id: String, author: String, topic: String?, createTime: String, body: String, likes: Int?, comments: Int?,
-                reposts: Int?, verified: Bool, photoURLs: [String], avatarURL: String?) {
+                reposts: Int?, verified: Bool, photoURLs: [String], avatarURL: String?,
+                authorID: Int? = nil, mine: Bool = false, liked: Bool = false) {
+        self.authorID = authorID
+        self.mine = mine
+        self.liked = liked
         self.id = id
         self.author = author
         self.topic = topic

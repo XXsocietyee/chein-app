@@ -419,6 +419,10 @@ enum L01Fixtures {
         /// Live photos and avatar (L01FrameData); empty / nil for sample data.
         var photoURLs: [String] = []
         var avatarURL: String? = nil
+        /// Live posts only: the server post id, the author's member id and the viewer's like.
+        var liveID: Int? = nil
+        var authorID: Int? = nil
+        var liveLiked = false
     }
 
     struct FeedRec: Identifiable {

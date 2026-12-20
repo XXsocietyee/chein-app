@@ -77,6 +77,7 @@ final class L01FrameLive: L01FrameData {
         } catch {
             return .failed(message: "")
         }
+        let viewer: Int? = session.account?.id
         let posts: [L01LivePost] = page.items
             .filter { !$0.showsSelfOnlyRejection }
             .map { post in
@@ -91,7 +92,10 @@ final class L01FrameLive: L01FrameData {
                     reposts: post.repostCount,
                     verified: post.verified,
                     photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
-                    avatarURL: L01FrameLive.nonempty(post.avatar)
+                    avatarURL: L01FrameLive.nonempty(post.avatar),
+                    authorID: post.memberID > 0 ? post.memberID : nil,
+                    mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
+                    liked: post.isLiked == 1
                 )
             }
         return posts.isEmpty ? .empty : .loaded(posts)
