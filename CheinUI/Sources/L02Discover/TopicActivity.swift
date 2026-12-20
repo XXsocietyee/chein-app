@@ -633,7 +633,6 @@ struct L02ActivityList: View {
                 }
                 .padding(.horizontal, L02TALayout.paperSide)
                 .padding(.bottom, CheinSpace.titleToContent)
-                .accessibilityLabel(Text(summary(items.count)))
             }
         }
     }
