@@ -289,8 +289,9 @@ struct ClubDetailPage: View {
     /// Live events / members replace the fixtures; previews keep the prototype rows.
     private var eventRows: [L08Event] { live?.events ?? L08Data.events }
     private var peopleRows: [L08Person] { live?.people ?? L08Data.people }
-    /// Owner stats have no live reader in this lane yet: show an em dash rather than sample numbers.
-    private func statText(_ sample: String) -> String { live == nil ? sample : "—" }
+    /// Live owner stats come from `api/stats/club`; an unknown value shows an em dash, never the sample number.
+    private func statText(_ sample: String, _ value: String?) -> String { live == nil ? sample : (value ?? "—") }
+    private func statText(_ sample: String, _ value: Int?) -> String { statText(sample, value.map(String.init)) }
     /// Settings-sheet sample values (客户数 / 角色数 / 分润) have no live reader either: live rows show no value.
     private func sampleValue(_ sample: String) -> String? { live == nil ? sample : nil }
     /// 入会申请 badge: the prototype's 3 in fixtures; live shows the server's pending count (none when 0 / unknown).
@@ -1931,10 +1932,13 @@ struct ClubDetailPage: View {
             if role.owner && !hideProjects {
                 L08Text(copy: CheinCopy(zh: "成员与活动概况", en: "Members & events overview"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 HStack(spacing: CheinRadius.xs) {
-                    stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management")) { go("club-workbench", params: clubParams) }
-                    stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers")) { go("club-customers", params: clubParams) }
-                    stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers")) { go("club-customers", params: clubParams) }
-                    stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement")) { go("club-settlement", params: clubParams) }
+                    let stats = live?.stats
+                    let topics = statText("3", stats?.topics), plays = statText("128", stats?.plays)
+                    let completions = statText("97", stats?.completions), rate = statText("75.8%", stats?.rate)
+                    stat(topics, CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(topics) 个，打开俱乐部管理", en: "\(topics) projects, open club management")) { go("club-workbench", params: clubParams) }
+                    stat(plays, CheinCopy(zh: "游玩人次", en: "Plays"), hint: CheinCopy(zh: "游玩人次 \(plays)，查看客户", en: "\(plays) plays, view customers")) { go("club-customers", params: clubParams) }
+                    stat(completions, CheinCopy(zh: "完成人次", en: "Completions"), hint: CheinCopy(zh: "完成人次 \(completions)，查看客户", en: "\(completions) completions, view customers")) { go("club-customers", params: clubParams) }
+                    stat(rate, CheinCopy(zh: "完成率", en: "Completion rate"), hint: CheinCopy(zh: "完成率 \(rate)，查看结算", en: "\(rate) completion rate, view settlement")) { go("club-settlement", params: clubParams) }
                 }
                 VStack(spacing: 0) {
                     ForEach(eventRows) { event in

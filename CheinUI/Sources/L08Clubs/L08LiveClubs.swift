@@ -112,6 +112,7 @@ struct L08DetailLive {
     let clubID: String
     var people: [L08Person]
     var events: [L08Event]
+    var stats: L08LiveClubStats? = nil
 }
 
 /// club-detail with live data: reads the club, then its members (when visible), posts and public topics,
@@ -190,8 +191,12 @@ struct L08LiveClubDetail: View {
             if case .loaded(let rows) = eventLoad {
                 events = rows.map { (row: L08LiveEvent) -> L08Event in L08LiveMap.event(row) }
             }
+            var stats: L08LiveClubStats?
+            if value.owner, case .loaded(let loaded) = await data.clubStats(clubID: clubID) {
+                stats = loaded
+            }
             club = value
-            live = L08DetailLive(clubID: value.id, people: people, events: events)
+            live = L08DetailLive(clubID: value.id, people: people, events: events, stats: stats)
             revision += 1
             phase = "ready"
         case .failed(let message):

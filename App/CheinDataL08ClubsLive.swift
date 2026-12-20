@@ -382,6 +382,31 @@ final class L08ClubsLive: L08ClubsData {
         }
     }
 
+    func clubStats(clubID: String) async -> CheinLoad<L08LiveClubStats> {
+        guard let session else { return .failed(message: "club.gov.unavailable") }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        let access = session.clubGovernanceAccess
+        guard access.isConfigured, let identity = access.identity else { return .empty }
+        let scope = ClubGovernanceScope(clubID: id)
+        let context = ClubGovernanceReadContext(operation: .stats, scope: scope, identity: identity, viewerRevision: 0,
+                                                authorizationGeneration: access.authorizationGeneration, accessIdentity: ObjectIdentifier(access))
+        do {
+            let overview = try ClubStatsOverview(snapshot: try await access.read(.stats, scope: scope, options: [:]), context: context)
+            let rate: String?
+            switch overview.completion {
+            case .percentage(let value): rate = String(format: "%.1f%%", value)
+            case .noParticipants: rate = "0.0%"
+            case .unknown: rate = nil
+            }
+            return .loaded(L08LiveClubStats(topics: overview.topicCount, plays: overview.participants,
+                                            completions: overview.completed, rate: rate))
+        } catch let failure as ClubGovernanceFailure {
+            return .failed(message: failure.message ?? failure.localizationKey)
+        } catch {
+            return .failed(message: "club.gov.unknown")
+        }
+    }
+
     func clubAction(clubID: String, kind: L08ClubActionKind, message: String) async -> L08WriteResult {
         guard let session else { return .notSent(message: nil) }
         guard let id = Int(clubID), id > 0 else { return .notSent(message: nil) }

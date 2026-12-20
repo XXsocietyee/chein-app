@@ -388,6 +388,22 @@ public struct L08LiveEvent: Sendable, Equatable, Identifiable {
     }
 }
 
+/// The owner dashboard (项目 / 游玩人次 / 完成人次 / 完成率); nil fields are unknown and show "—".
+public struct L08LiveClubStats: Sendable, Equatable {
+    public let topics: Int?
+    public let plays: Int?
+    public let completions: Int?
+    /// Already formatted, e.g. "75.8%"; "0.0%" with no plays.
+    public let rate: String?
+
+    public init(topics: Int?, plays: Int?, completions: Int?, rate: String?) {
+        self.topics = topics
+        self.plays = plays
+        self.completions = completions
+        self.rate = rate
+    }
+}
+
 public struct L08LiveJoinRequest: Sendable, Equatable, Identifiable {
     /// The applicant's member id.
     public let id: String
@@ -643,6 +659,8 @@ public protocol L08ClubsData: AnyObject {
     func clubDetail(clubID: String) async -> CheinLoad<L08LiveClub>
     func clubPosts(clubID: String) async -> CheinLoad<[L08LivePost]>
     func clubEvents(clubID: String) async -> CheinLoad<[L08LiveEvent]>
+    /// Owner only (`api/stats/club`).
+    func clubStats(clubID: String) async -> CheinLoad<L08LiveClubStats>
     /// Join / apply / leave through the app's club action coordinator (fresh detail check, then the write).
     func clubAction(clubID: String, kind: L08ClubActionKind, message: String) async -> L08WriteResult
 
