@@ -202,6 +202,8 @@ import SwiftUI
         }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().privacySensitive().navigationTitle("playx.advanced").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.advanced.view")
         .onAppear { teamSurfaceVisible = true; model.beginTeamSurface(id: teamSurfaceID) }
         .task(id: model.state?.version) { await model.loadAdvancedLeaderboard(surfaceID: teamSurfaceID) }
+        // MP advanced-game starts (or resumes) the play on open; the server returns an earlier session as it stands.
+        .task { if model.state == nil, model.phase == "idle" { await model.start() } }
         .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }
         .cySheet(item: $openKit, onDismiss: { kitDirty = false; albumCapture = false; model.closePlayKitSheet() }) { sheet in
             NavigationStack { kitSheet(sheet) }

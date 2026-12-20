@@ -8,12 +8,13 @@ import SwiftUI
 struct L19LivePlay: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @State private var leaving = false
 
     var body: some View {
         if let read = model.livePlay {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: askLeave)
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
                             .accessibilityIdentifier("play.live.progress")
@@ -40,6 +41,12 @@ struct L19LivePlay: View {
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
+            .alert(L19Copy.leaveRunTitle.text(lang), isPresented: $leaving) {
+                Button(L19Copy.leaveRun.text(lang), role: .destructive) { model.leaveGame() }
+                Button(L19Copy.cancel.text(lang), role: .cancel) {}
+            } message: {
+                Text(L19Copy.leaveMessage.text(lang))
+            }
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
                 if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
                     L19LiveKitSheet(page: page)
@@ -58,6 +65,12 @@ struct L19LivePlay: View {
 
     private func refresh() {
         Task { await model.loadLivePlay() }
+    }
+
+    private func askLeave() {
+        guard let read = model.livePlay, read.doneCount < read.stations.count else { model.back(); return }
+        leaving = true
+        model.pulse(.warning)
     }
 
     @ViewBuilder
