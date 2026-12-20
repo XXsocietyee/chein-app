@@ -92,7 +92,7 @@ struct L14SheetRouter: View {
             supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
         case .pickTitle:
             if session.titles.isEmpty {
-                L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: nil, framed: true)
+                L14StateBox(system: "doc.text.fill", title: session.t(L14Copy.noTitles))
             } else {
                 L14Group(inset: false) {
                     ForEach(Array(session.titles.enumerated()), id: \.element.id) { index, title in

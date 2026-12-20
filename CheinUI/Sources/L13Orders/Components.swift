@@ -285,33 +285,19 @@ struct L13KVRow: View {
     }
 }
 
+/// The lane's state block: the R2 `.r2-cuv` (`L13Unavailable`) with one tinted action.
 struct L13StatusBlock: View {
     let title: CheinCopy
     var detail: CheinCopy?
     var symbol: String = "ticket"
+    var seal: String?
     var actionTitle: CheinCopy?
+    /// Kept for call sites; the R2 kit draws every state action as the one tinted capsule.
     var primary = true
     var action: (() -> Void)?
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-            L13Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                CheinButton(actionTitle.text(lang), kind: primary ? .primary : .secondary, action: action)
-                    .padding(.top, CheinSpace.side)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(CheinSpace.sectionTop)
-        .padding(.horizontal, CheinSpace.side)
+        L13Unavailable(title: title, detail: detail, symbol: symbol, seal: seal, actionTitle: actionTitle, action: action)
     }
 }
 
@@ -350,55 +336,67 @@ struct L13Banner: View {
     }
 }
 
+/// `R2.skeleton` (00-r2-1219f.js): `list` is one inset card of rows (44 pt radius-10 square, a 14 pt line at 62 %
+/// and a 12 pt line at 40 %, 8 apart, rows 14/16 padded); `detail` is the 260 pt hero 26 pt in, a 30 pt title
+/// line, a 12 pt line and a card of 3 rows. Blocks are ink at 8 % and pulse (`L13Bone`).
 struct L13Skeleton: View {
-    var rows: Int = 4
+    var rows: Int = 5
+    /// Kept for call sites: every list skeleton is the R2 row card.
     var thumbs = false
     var detail = false
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        if detail {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                block(height: 260, radius: 0)
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    block(height: 28).padding(.trailing, 80)
-                    block(height: 16).padding(.trailing, 140)
-                    block(height: 120)
-                    block(height: 120)
+        Group {
+            if detail {
+                VStack(alignment: .leading, spacing: 0) {
+                    L13Bone(radius: 4)
+                        .frame(height: 260)
+                        .padding(.horizontal, 26)
+                        .padding(.bottom, 22)
+                    L13Bone()
+                        .frame(maxWidth: 240)
+                        .frame(height: 30)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 12)
+                    L13Bone()
+                        .frame(maxWidth: 160)
+                        .frame(height: 12)
+                        .padding(.leading, 20)
+                        .padding(.bottom, 12)
+                    card(count: 3)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                card(count: rows)
             }
-            .padding(.top, CheinSpace.side)
-        } else if thumbs {
-            VStack(spacing: CheinSpace.cardGap) {
-                ForEach(0..<rows, id: \.self) { _ in
-                    HStack(alignment: .top, spacing: CheinSpace.side) {
-                        block(height: 70, fill: CheinColor.secondaryFill).frame(width: 112)
-                        VStack(alignment: .leading, spacing: CheinRadius.s) {
-                            block(height: 16, fill: CheinColor.secondaryFill)
-                            block(height: 12, fill: CheinColor.secondaryFill).padding(.trailing, 48)
-                        }
-                    }
-                    .padding(CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                }
-            }
-            .padding(CheinSpace.side)
-        } else {
-            VStack(spacing: CheinSpace.cardGap) {
-                ForEach(0..<rows, id: \.self) { _ in
-                    block(height: CheinSpace.rowHeight, radius: CheinRadius.card)
-                }
-            }
-            .padding(CheinSpace.side)
         }
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L13StateCopy.loading.text(lang)))
     }
 
-    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s, fill: Color = CheinColor.surface) -> some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(fill)
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .l13Shimmer(radius: radius)
+    private func card(count: Int) -> some View {
+        L13ListCard {
+            ForEach(0..<max(count, 1), id: \.self) { _ in
+                HStack(spacing: 14) {
+                    L13Bone(radius: 10)
+                        .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 8) {
+                        L13Bone()
+                            .frame(maxWidth: 174)
+                            .frame(height: 14)
+                        L13Bone()
+                            .frame(maxWidth: 112)
+                            .frame(height: 12)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 14)
+                .padding(.horizontal, 16)
+            }
+        }
     }
 }
 

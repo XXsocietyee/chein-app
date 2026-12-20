@@ -73,13 +73,13 @@ struct MarketLibraryScreen: View {
     @ViewBuilder
     private var bodyContent: some View {
         if live == "loading" {
-            L12CardSkeleton()
+            L12PaperSkeleton(kind: .cards)
         } else if live == "error" {
             L12RetryStatus(
-                symbol: "exclamationmark.triangle",
-                title: L12Copy.libraryFailed.text(lang),
-                detail: L12Copy.networkRetry.text(lang),
-                retryTitle: L12Copy.retry.text(lang)
+                symbol: "wifi.slash",
+                title: L12Copy.r2LibraryFailed.text(lang),
+                detail: L12Copy.r2CheckNetwork.text(lang),
+                retryTitle: L12Copy.r2TryAgain.text(lang)
             ) {
                 if L12Live.data != nil {
                     Task { @MainActor in await loadLive() }
@@ -88,7 +88,7 @@ struct MarketLibraryScreen: View {
                 }
             }
         } else if live == "empty" || themes.isEmpty {
-            CheinPaperUnavailable(symbol: "flag", title: L12Copy.emptyKind.text(lang))
+            L12Unavailable(symbol: "flag.fill", title: L12Copy.r2EmptyKind.text(lang))
         } else {
             // `.r2ta-grid`: two equal columns of stamp cards (`R.stamp`, title, meta, availability dot).
             LazyVGrid(
@@ -158,31 +158,6 @@ enum L12PassMetric {
     static let chipGap = L12Metric.tight - L12Metric.hair / 2
 }
 
-struct L12CardSkeleton: View {
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 24) {
-            ForEach(0..<4, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 8) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(CheinPaper.card)
-                        .aspectRatio(4 / 3, contentMode: .fit)
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(CheinPaper.card)
-                        .frame(width: 110, height: 16)
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(CheinPaper.card)
-                        .frame(width: 80, height: 12)
-                }
-            }
-        }
-        .padding(.horizontal, L12Paper.side)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L12Copy.processing.text(lang))
-    }
-}
-
 struct L12RowSkeleton: View {
     @Environment(\.cheinLang) private var lang
 
@@ -224,30 +199,8 @@ struct L12RetryStatus: View {
     @State private var finished = 0
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: symbol)
-                .font(.chein(.title1))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(detail)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if busy {
-                L12BusyButton()
-            } else {
-                CheinButton(retryTitle, action: run)
-            }
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity)
-        .cheinHaptic(.success, trigger: finished)
+        L12Unavailable(symbol: symbol, title: title, detail: detail, actionTitle: retryTitle, busy: busy, action: run)
+            .cheinHaptic(.success, trigger: finished)
     }
 
     private func run() {

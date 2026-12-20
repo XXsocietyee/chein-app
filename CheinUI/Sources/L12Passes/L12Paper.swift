@@ -256,32 +256,205 @@ struct L12PaperNote: View {
     }
 }
 
-/// A loading placeholder in the paper look: a title bar and rows of card blocks.
+/// `R2.skeleton`: `.list` is one inset card of five rows (44 pt square, a 62 % and a 40 % line), `.detail` a 260 pt
+/// hero block, a 60 % title line, a short line and a three-row card, `.cards` two 150 pt cards. Blocks are ink at
+/// 8 % and pulse (held still with Reduce Motion).
 struct L12PaperSkeleton: View {
+    enum Kind { case list, detail, cards }
+
     @Environment(\.cheinLang) private var lang
-    var hero = false
-    var rows = 4
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var kind: Kind = .list
+    @State private var dim = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if hero {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .aspectRatio(3 / 2, contentMode: .fit)
-                    .padding(.horizontal, L12Paper.heroInset - L12Paper.side)
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(width: 180, height: 30)
-            }
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: L12Paper.radius, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(height: 72)
+        VStack(alignment: .leading, spacing: 0) {
+            switch kind {
+            case .list:
+                rows(5)
+            case .detail:
+                block(radius: 4)
+                    .frame(height: 260)
+                    .padding(.horizontal, L12Paper.heroInset)
+                    .padding(.bottom, 22)
+                line(0.6, height: 30)
+                    .padding(.horizontal, L12Paper.side)
+                    .padding(.bottom, 12)
+                line(0.4, height: 12)
+                    .padding(.horizontal, L12Paper.side)
+                    .padding(.bottom, 14)
+                rows(3)
+            case .cards:
+                ForEach(0..<2, id: \.self) { _ in
+                    block(radius: L12Paper.radius)
+                        .frame(height: 150)
+                        .padding(.horizontal, L12Paper.side)
+                        .padding(.bottom, 14)
+                }
             }
         }
-        .padding(.horizontal, L12Paper.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 8)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { dim = true }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L12Copy.processing.text(lang))
+    }
+
+    private func rows(_ count: Int) -> some View {
+        L12PaperList {
+            ForEach(0..<count, id: \.self) { _ in
+                HStack(alignment: .center, spacing: 14) {
+                    block(radius: 10).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 8) {
+                        line(0.62, height: 14)
+                        line(0.4, height: 12)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 14)
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private func line(_ fraction: CGFloat, height: CGFloat) -> some View {
+        let layout = L12Fraction(fraction: fraction)
+        return layout {
+            block().frame(height: height)
+        }
+    }
+
+    private func block(radius: CGFloat = 8) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(CheinPaper.ink.opacity(0.08))
+            .opacity(dim && !reduceMotion ? 0.45 : 1)
+    }
+}
+
+/// Lays its one child out at a fraction of the offered width, leading aligned (skeleton lines).
+struct L12Fraction: Layout {
+    var fraction: CGFloat
+
+    init(fraction: CGFloat) {
+        self.fraction = fraction
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let height = subviews.first?.sizeThatFits(.unspecified).height ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width * fraction, height: bounds.height)
+        )
+    }
+}
+
+/// `R2.empty` (`.r2-cuv`), the one shape for every empty / error / signed-out / no-access state on these pages:
+/// a centred column 72 pt under the content top, a 44 pt ink3 symbol (or a dim 56 pt seal), the 22 pt bold title,
+/// an optional 15 pt ink2 line (280 pt wide at most) and at most one tinted capsule action.
+struct L12Unavailable: View {
+    @Environment(\.cheinLang) private var lang
+    private let symbol: String
+    private let seal: String?
+    private let title: String
+    private let detail: String?
+    private let actionTitle: String?
+    private let busy: Bool
+    private let action: (() -> Void)?
+
+    init(
+        symbol: String = "info.circle",
+        seal: String? = nil,
+        title: String,
+        detail: String? = nil,
+        actionTitle: String? = nil,
+        busy: Bool = false,
+        action: (() -> Void)? = nil
+    ) {
+        self.symbol = symbol
+        self.seal = seal
+        self.title = title
+        self.detail = detail
+        self.actionTitle = actionTitle
+        self.busy = busy
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            lead
+                .padding(.bottom, 8)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 280)
+            }
+            if let actionTitle, let action {
+                Button(action: action) {
+                    ZStack {
+                        Text(actionTitle)
+                            .opacity(busy ? 0 : 1)
+                        if busy {
+                            ProgressView()
+                                .tint(CheinPaper.accent)
+                        }
+                    }
+                }
+                .buttonStyle(L12TintedPillStyle())
+                .disabled(busy)
+                .accessibilityLabel(busy ? L12Copy.processing.text(lang) : actionTitle)
+                .padding(.top, 14)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 72)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 40)
+    }
+
+    @ViewBuilder
+    private var lead: some View {
+        if let seal {
+            CheinPaperSeal(seal, size: 56, stamped: false)
+        } else {
+            Image(systemName: symbol)
+                .font(.cheinNumber(44, relativeTo: .largeTitle, weight: .regular))
+                .foregroundStyle(CheinPaper.ink3)
+        }
+    }
+}
+
+/// `.r2-btn.tinted`: accent at 16 % behind accent text, 44 pt tall, 15 pt semibold, 20 pt sides.
+struct L12TintedPillStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinPaper.accent)
+            .lineLimit(1)
+            .padding(.horizontal, 20)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinPaper.accent.opacity(0.16), in: Capsule())
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 

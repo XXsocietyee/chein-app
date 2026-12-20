@@ -33,29 +33,35 @@ struct L13OrderDetailView: View {
 
     var body: some View {
         Group {
+            // `zzz-r2-1219f.js` order-detail: skeleton('detail') under the inline bar, then the R2 state blocks,
+            // top-aligned like the scrolling pages.
             if live == "loading" {
                 L13Skeleton(detail: true)
-                    .ignoresSafeArea(edges: .top)
             } else if live == "error" {
-                L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                L13StatusBlock(title: L13StateCopy.orderError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                     recover()
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             } else if live == "signed-out" {
-                L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.signInOrder, symbol: "person", actionTitle: L13Copy.logIn) {
+                L13StatusBlock(title: L13StateCopy.signedOutTitle, symbol: "person.fill", actionTitle: L13StateCopy.signIn) {
                     session.go("login")
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             } else if live == "denied" {
-                L13StatusBlock(title: L13ParityCopy.deniedTitle, detail: L13ParityCopy.deniedDetail, symbol: "lock", actionTitle: L13ParityCopy.switchAccount) {
+                L13StatusBlock(title: L13ParityCopy.deniedTitle, detail: L13ParityCopy.deniedDetail, symbol: "lock.fill", actionTitle: L13ParityCopy.switchAccount) {
                     session.go("login")
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             } else if live == "failed" {
-                L13StatusBlock(title: L13ParityCopy.failedTitle, detail: L13ParityCopy.failedDetail, symbol: "clock", actionTitle: L13Copy.retry) {
+                L13StatusBlock(title: L13ParityCopy.failedTitle, detail: L13ParityCopy.failedDetail, symbol: "clock", actionTitle: L13StateCopy.tryAgain) {
                     recover()
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             } else if live == "missing-param" {
-                L13StatusBlock(title: L13Copy.orderMissingTitle, detail: L13Copy.orderMissingDetail, symbol: "magnifyingglass", actionTitle: L13Copy.viewMyOrders) {
+                L13StatusBlock(title: L13Copy.orderMissingTitle, detail: L13Copy.orderMissingDetail, symbol: "info.circle", actionTitle: L13Copy.viewMyOrders) {
                     session.go(CheinLink.to("order-list"))
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 detail
             }

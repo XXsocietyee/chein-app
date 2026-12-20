@@ -36,11 +36,10 @@ struct MarketScreen: View {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12PaperTitle(text: L12Copy.pass.text(lang))
                     if live == "signed-out" {
-                        CheinPaperUnavailable(
-                            symbol: "person",
-                            title: L12Copy.signInTitle.text(lang),
-                            detail: (L12Live.data == nil ? L12Copy.marketSigned : L12Copy.marketSignedHeld).text(lang),
-                            actionTitle: L12Copy.login.text(lang)
+                        L12Unavailable(
+                            symbol: "person.fill",
+                            title: L12Copy.r2SignInTitle.text(lang),
+                            actionTitle: L12Copy.r2SignIn.text(lang)
                         ) { session.signIn() }
                     } else {
                         if live != "loading" && live != "error" {
@@ -172,16 +171,17 @@ struct MarketScreen: View {
     @ViewBuilder
     private var pane: some View {
         if live == "loading" {
-            L12PaperSkeleton(rows: 4)
+            L12PaperSkeleton(kind: .list)
         } else if live == "error" {
-            CheinPaperUnavailable(
-                symbol: "exclamationmark.triangle",
-                title: L12Copy.loadFailed.text(lang),
-                detail: L12Copy.networkBlip.text(lang),
-                actionTitle: retrying ? L12Copy.processing.text(lang) : L12Copy.retry.text(lang)
+            L12Unavailable(
+                symbol: "wifi.slash",
+                title: L12Copy.r2LoadFailed.text(lang),
+                detail: L12Copy.r2CheckNetwork.text(lang),
+                actionTitle: L12Copy.r2TryAgain.text(lang),
+                busy: retrying
             ) { retry() }
         } else if live == "empty" || liveTabEmpty {
-            CheinPaperUnavailable(symbol: emptySymbol, title: emptyTitle)
+            L12Unavailable(symbol: emptySymbol, seal: tab == 0 ? "证" : nil, title: emptyTitle)
         } else if tab == 0 {
             buyList
         } else if tab == 1 {
@@ -197,7 +197,7 @@ struct MarketScreen: View {
 
     private var emptyTitle: String {
         if tab == 1 { return L12Copy.emptyOrders.text(lang) }
-        if tab == 2 { return L12Copy.emptyGifts.text(lang) }
+        if tab == 2 { return L12Copy.r2EmptyGifts.text(lang) }
         return L12Copy.emptyPasses.text(lang)
     }
 

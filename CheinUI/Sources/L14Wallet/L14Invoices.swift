@@ -11,25 +11,26 @@ struct L14InvoiceList: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInInvoices), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
+                L14StateBox.signedOut(session)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
+                L14StateBox.invoicesClosed(session)
             case "loading":
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                // proto: seg + `.r2-pad` (28) + `R2.skeleton('list')` (8 pt top of its own).
+                VStack(alignment: .leading, spacing: CheinPaperMetric.side) {
                     filter(selected: 0, locked: true)
-                    L14Skeleton(list: true)
+                    L14Skeleton(label: session.t(L14Copy.loadingMore))
                 }
             case "error":
                 VStack(alignment: .leading, spacing: 0) {
                     filter(selected: 0, locked: true)
-                    L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.invoicesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+                    L14StateBox.failed(session, title: L14Copy.invoicesNotLoaded)
                 }
             case "empty":
-                L14StateBox(system: "doc.text", title: session.t(L14Copy.noInvoices), detail: session.t(L14Copy.noInvoicesDetail), framed: true)
+                L14StateBox(system: "doc.text.fill", title: session.t(L14Copy.r2NoInvoices), detail: session.t(L14Copy.r2NoInvoicesDetail))
             case "filter-empty":
                 VStack(alignment: .leading, spacing: 0) {
                     filter(selected: 1, locked: true)
-                    L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), detail: nil, framed: true)
+                    L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty))
                 }
             case "normal", "unknown", "notfound":
                 populated(state)
@@ -78,7 +79,7 @@ struct L14InvoiceList: View {
     private var list: some View {
         let rows = session.filteredInvoices()
         if rows.isEmpty {
-            L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), detail: nil, secondaryTitle: session.t(L14Copy.viewAll), secondaryAction: { session.invoiceTab = 0 }, framed: true)
+            L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), actionTitle: session.t(L14Copy.viewAll), action: { session.invoiceTab = 0 })
         } else {
             L14Group {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, invoice in
@@ -125,21 +126,19 @@ struct L14InvoiceList: View {
 /// 暂不可申请 dimmed with its foot; 开票金额 summary; docked 提交申请. Write outcomes show a banner on top.
 struct L14InvoiceApply: View {
     @ObservedObject var session: L14Session
-    // v36 .state-box p: 28ch, about 9 pt per zero at the default 15 pt size.
-    @ScaledMetric(relativeTo: .subheadline) private var emptyDetailWidth: CGFloat = 28 * 9
 
     var body: some View {
         let state = session.route.state
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInApply), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
+                L14StateBox.signedOut(session)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
+                L14StateBox.invoicesClosed(session)
             case "loading":
-                L14Skeleton(list: true)
+                L14Skeleton(label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.applyLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+                L14StateBox.failed(session, title: L14Copy.applyNotLoaded)
             case "success":
                 VStack(spacing: CheinSpace.side) {
                     L14Result(system: "checkmark", tone: .ok, title: session.t(L14Copy.submitted), message: session.successMessage())
@@ -213,9 +212,7 @@ struct L14InvoiceApply: View {
 
             if state == "empty" {
                 L14Heading(session.t(L14Copy.ordersSection))
-                L14StateBox(system: "tray", title: session.t(L14Copy.noEligible), detail: session.t(L14Copy.noEligibleDetail), framed: true, detailMaxWidth: emptyDetailWidth)
-                    .lineSpacing(3)
-                    .padding(.top, -CheinSpace.sectionTop)
+                L14StateBox(system: "tray", title: session.t(L14Copy.r2NoEligible))
             } else {
                 ForEach(session.applyGroups) { group in
                     groupBlock(group)
@@ -379,15 +376,15 @@ struct L14InvoiceDetail: View {
         L14Page(session: session) {
             switch state {
             case "missing-param":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.missingInfo), detail: session.t(L14Copy.missingInfoDetail), primaryTitle: session.t(L14Copy.back), primaryAction: { session.back() }, framed: true)
+                L14StateBox(system: "info.circle", title: session.t(L14Copy.linkExpired), actionTitle: session.t(L14Copy.myInvoices), action: { session.back() })
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInInvoices), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
+                L14StateBox.signedOut(session)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
+                L14StateBox.invoicesClosed(session)
             case "loading":
-                L14Skeleton(blocks: [70, 180, 120])
+                L14Skeleton(kind: .detail, label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.detailLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+                L14StateBox.failed(session, title: L14Copy.detailNotLoaded)
             case "normal", "issued", "rejected", "paused", "cancelled", "cancel-pending":
                 bodyContent(state)
             default:
@@ -543,13 +540,13 @@ struct L14InvoiceTitles: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInTitles), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
+                L14StateBox.signedOut(session)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
+                L14StateBox.invoicesClosed(session)
             case "loading":
-                L14Skeleton(list: true)
+                L14Skeleton(label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+                L14StateBox.failed(session, title: L14Copy.titlesNotLoaded)
             case "normal", "empty", "unknown":
                 titlesBody(state)
             default:
@@ -575,7 +572,7 @@ struct L14InvoiceTitles: View {
                     .padding(.bottom, CheinRadius.s)
             }
             if state == "empty" || session.titles.isEmpty {
-                L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: session.t(L14Copy.titlesEmptyDetail), framed: true)
+                L14StateBox(system: "doc.text.fill", title: session.t(L14Copy.r2NoTitles), detail: session.t(L14Copy.titlesEmptyDetail))
             } else {
                 L14Group {
                     ForEach(Array(session.titles.enumerated()), id: \.element.id) { index, title in
@@ -637,13 +634,13 @@ struct L14InvoiceTitleEdit: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInTitles), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
+                L14StateBox.signedOut(session)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
+                L14StateBox.invoicesClosed(session)
             case "loading":
-                L14Skeleton(blocks: [60, 60, 60])
+                L14Skeleton(label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+                L14StateBox.failed(session, title: L14Copy.titleNotLoaded)
             case "normal", "edit", "submitting", "failed", "unknown":
                 form(state)
             default:

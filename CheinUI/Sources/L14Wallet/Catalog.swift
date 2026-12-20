@@ -25,7 +25,7 @@ public enum L14Wallet {
     /// - Dimmed primary buttons use opacity 0.35, matching CheinFormConfirm.
     /// - Press feedback copies the private CheinPressStyle (opacity 0.72, scale 0.98).
     /// - Pill, banner, scrim, and result washes use opacity. There is no wash token.
-    /// - Skeleton bars use rowHeight. The prototype uses 112 by 70 thumbs.
+    /// - States use the R2 kit (`L14StateBox` = `.r2-cuv`, `L14Skeleton` = `R2.skeleton`) with its literal metrics.
     /// - Submitting uses ProgressView. There is no busy-spinner component.
     /// - The large title collapses using hit (44) as the threshold. The prototype uses about 56.
     public static let pages: [CheinPageSpec] = [

@@ -115,23 +115,22 @@ struct L13OrderListView: View {
     @ViewBuilder
     private var bodyContent: some View {
         switch live {
+        // `zzz-r2-1219f.js` order-list: R2.signedOut / noPerm / skeleton('list') / error / empty.
         case "signed-out":
-            L13StatusBlock(title: L13Copy.signedOutTitle, detail: L13Copy.signedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
+            L13StatusBlock(title: L13StateCopy.signedOutTitle, symbol: "person.fill", actionTitle: L13StateCopy.signIn) {
                 session.go("login")
             }
         case "no-permission":
-            L13StatusBlock(title: L13Copy.noPermTitle, detail: L13Copy.noPermDetail, symbol: "lock", actionTitle: L13Copy.myProjects) {
-                session.go("my-projects")
-            }
+            L13StatusBlock(title: L13StateCopy.ordersNoPerm, detail: L13StateCopy.noPermDetail, symbol: "lock.fill")
         case "loading":
-            L13Skeleton(rows: 5, thumbs: true)
+            L13Skeleton(rows: 5)
                 .padding(.top, CheinRadius.xs)
         case "error":
-            L13StatusBlock(title: L13Copy.loadFailed, detail: L13Copy.loadFailedDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+            L13StatusBlock(title: L13StateCopy.ordersError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 recover()
             }
         case "empty":
-            L13StatusBlock(title: L13Copy.emptyTitle, detail: L13Copy.emptyDetail, symbol: "ticket", actionTitle: L13Copy.discover) {
+            L13StatusBlock(title: L13StateCopy.ordersEmpty, detail: L13StateCopy.ordersEmptyDetail, symbol: "ticket.fill", actionTitle: L13StateCopy.explore) {
                 session.go("topic-list")
             }
         default:

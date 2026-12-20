@@ -17,10 +17,10 @@ struct ParticipantPickView: View {
                 L11Skeleton(kind: .list)
             } else if state == "error" {
                 L11Status(
-                    systemImage: "exclamationmark.triangle",
+                    systemImage: "wifi.slash",
                     title: t("参与人没能加载", "Couldn’t load participants"),
-                    detail: t("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-                    actionTitle: t("重试", "Retry"),
+                    detail: t("检查网络后重试", "Check your connection and try again"),
+                    actionTitle: t("重试", "Try again"),
                     busy: reloading,
                     action: {
                         guard reloading == false else { return }
@@ -48,7 +48,7 @@ struct ParticipantPickView: View {
 
     private var emptyState: some View {
         L11Status(
-            systemImage: "person",
+            systemImage: "person.fill",
             title: t("还没有参与人", "No participants yet"),
             detail: t("报名需要姓名和手机号", "Sign-up needs a name and phone"),
             actionTitle: t("新增参与人", "Add participant"),

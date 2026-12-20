@@ -30,7 +30,8 @@ struct ActivityDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typeSize.isAccessibilitySize && !hidesTools { dock }
         }
-        .l11Nav(title: "", showsTitle: false, back: { store.pop() }) { tools }
+        // proto `ad.nav`: the shell states keep the plain 活动 large title; the loaded page is a clear bar.
+        .l11Nav(title: hidesTools ? pair("活动", "Event") : "", showsTitle: hidesTools, back: { store.pop() }) { tools }
         .sheet(isPresented: $peopleOpen) { peopleSheet }
     }
 
@@ -40,11 +41,10 @@ struct ActivityDetailView: View {
             L11Skeleton()
         } else if state == "error" {
             L11Status(
-                outlined: true,
-                systemImage: "exclamationmark.triangle",
+                systemImage: "wifi.slash",
                 title: pair("活动没能打开", "Couldn’t open this event"),
-                detail: pair("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-                actionTitle: pair("重新读取", "Reload"),
+                detail: pair("检查网络后重试", "Check your connection and try again"),
+                actionTitle: pair("重试", "Try again"),
                 busy: reloading,
                 action: {
                     guard reloading == false else { return }
@@ -58,7 +58,6 @@ struct ActivityDetailView: View {
             )
         } else if state == "empty" {
             L11Status(
-                outlined: true,
                 systemImage: "calendar",
                 title: pair("活动不存在", "Event not found"),
                 detail: pair("可能已被主办方删除", "The host may have removed it"),
@@ -67,7 +66,6 @@ struct ActivityDetailView: View {
             )
         } else if state == "missing-param" {
             L11Status(
-                outlined: true,
                 systemImage: "link",
                 title: pair("链接不完整", "Incomplete link"),
                 detail: pair("换个入口再试", "Try opening it another way"),
@@ -76,8 +74,7 @@ struct ActivityDetailView: View {
             )
         } else if state == "gate" {
             L11Status(
-                outlined: true,
-                systemImage: "lock",
+                systemImage: "lock.fill",
                 title: pair("俱乐部成员活动", "Members-only event"),
                 detail: pair("加入外滩夜行俱乐部后查看", "Join Bund Night Club to see it"),
                 actionTitle: pair("查看俱乐部", "View club"),
