@@ -106,7 +106,7 @@ struct L04PassportSetsPage: View {
                     }
                     .padding(.bottom, 10)
                 Text(t("本季限定 · 上海", "This season · Shanghai")).font(.chein(.footnote, weight: .semibold)).foregroundStyle(CheinColor.accent)
-                Text(L04SeasonSample.name).font(.cheinSerif(30, relativeTo: .title1)).foregroundStyle(CheinColor.textPrimary)
+                Text(L04SeasonSample.name).font(.cheinSerif(30, relativeTo: .title)).foregroundStyle(CheinColor.textPrimary)
                     .padding(.vertical, 2)
                 HStack(spacing: 10) {
                     L04MetaChip(text: t("还剩 72 天", "72 days left"))
