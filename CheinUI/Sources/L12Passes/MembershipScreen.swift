@@ -116,11 +116,12 @@ struct MarketMembershipScreen: View {
                 L12PaperHero(
                     title: L12Copy.memberName.text(lang),
                     sub: active ? validLine.text(lang) : L12Copy.holdPassShort.text(lang),
-                    seal: active ? "证" : nil
+                    seal: active ? "证" : nil,
+                    aspect: 5 / 4
                 ) {
                     ZStack {
                         CheinPaper.ground
-                        L12KeyArt(mode: .spin, size: 100)
+                        L12KeyArt(mode: .spin, size: 160)
                     }
                 } kicker: {
                     L12Kicker(dot: active ? CheinPaper.jade : CheinPaper.ink3, parts: [(active ? L12Copy.activated : L12Copy.notEnabled).text(lang)])

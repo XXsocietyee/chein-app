@@ -74,6 +74,7 @@ struct L14PointsHistory: View {
         VStack(alignment: .leading, spacing: 0) {
             if let balance {
                 L14Big(value: balance.formatted(), label: session.t(L14Copy.pointsBalance))
+                    .padding(.top, CheinRadius.xs)
             }
             L14Choice(
                 titles: [L14Copy.all, L14Copy.earned, L14Copy.used].map { session.t($0) },
@@ -260,13 +261,13 @@ struct L14WithdrawHistory: View {
                     compact: true
                 ) { session.retryPage() }
                 .padding(.top, CheinRadius.s)
-            } else if session.showOlderWithdrawals || (session.isLive && !session.liveWithdrawalsMore) {
-                L14EndNote(text: session.t(L14Copy.endOfList))
-            } else {
+            } else if (session.isLive ? session.liveWithdrawalsMore : (state == "more" && !session.showOlderWithdrawals)) {
                 L14PlainButton(
                     title: session.t(session.loadingOlderWithdrawals ? L14Copy.loadingMore : L14Copy.loadMore),
                     busy: session.loadingOlderWithdrawals
                 ) { session.loadOlderWithdrawals() }
+            } else if session.showOlderWithdrawals {
+                L14EndNote(text: session.t(L14Copy.endOfList))
             }
         }
         .animation(CheinMotion.pop, value: session.showOlderWithdrawals)
@@ -380,6 +381,7 @@ struct L14WithdrawApply: View {
         let role = who.roleCopy
         return VStack(alignment: .leading, spacing: 0) {
             L14Big(value: L14Money.full(L14Fixture.withdrawable), label: session.t(L14Copy.available))
+                .padding(.top, CheinRadius.s)
                 .padding(.bottom, -22)
             L14Stats(items: [
                 (value: L14Money.full(L14Fixture.pendingSettlement), label: session.t(L14Copy.pendingSettlement)),
@@ -421,7 +423,7 @@ struct L14WithdrawApply: View {
 private enum L14FundsMoney {
     static func grouped(_ value: Double) -> String {
         let whole = value.rounded() == value
-        return "¥" + value.formatted(.number.precision(.fractionLength(whole ? 0 : 2)).locale(Locale(identifier: "en_US_POSIX")))
+        return "¥" + value.formatted(.number.precision(.fractionLength(whole ? 0 : 2)).locale(Locale(identifier: "en_US")))
     }
 
     /// `2026-12-08 14:22[:ss]` → `12月8日 14:22` / `Dec 8 14:22`; anything else is shown as given.

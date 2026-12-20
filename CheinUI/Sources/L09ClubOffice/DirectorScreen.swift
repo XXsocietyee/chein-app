@@ -32,7 +32,9 @@ struct DirectorScreen: View {
     @Environment(\.cheinLang) private var lang
 
     init(state: String) {
-        _state = State(initialValue: DirectorScreen.states.contains(state) ? state : "not-started")
+        // `normal` is the running console (club-topic-detail `normal` = 进行中 · 结束活动).
+        let start = state == "normal" ? "live" : state
+        _state = State(initialValue: DirectorScreen.states.contains(start) ? start : "not-started")
     }
 
     private var offline: Bool { state == "offline" }
@@ -66,7 +68,8 @@ struct DirectorScreen: View {
         OfficePage(
             title: navTitle ?? CheinCopy(zh: "活动导演台", en: "Event director desk"),
             navTitle: navTitle,
-            showsLargeTitle: navTitle != nil
+            showsLargeTitle: navTitle != nil,
+            bleedsTop: isActivityPage && !activity.isEmpty
         ) {
             Group {
                 switch state {

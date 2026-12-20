@@ -172,7 +172,7 @@ struct OfficialDetailView: View {
                     Label {
                         Text(t("上海 · 外滩", "Shanghai · the Bund"))
                     } icon: {
-                        Image(systemName: "mappin.and.ellipse").foregroundStyle(CheinPaper.ink2)
+                        Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
                     }
                     .frame(minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
@@ -214,7 +214,8 @@ struct OfficialDetailView: View {
                 ? CheinPaperStat(t("活动周期", "Duration"), value: "30", unit: t("天", "d"))
                 : CheinPaperStat(t("剩余", "Left"), value: "20", unit: t("天", "d"))
         ])
-        .padding(.top, 22)
+        // The meta row above already carries a 44 pt hit height, so the gap to the stats is shorter than 22.
+        .padding(.top, 10)
     }
 
     // MARK: sections

@@ -8,6 +8,10 @@ import CheinDesign
 /// Lines the parity pass needs beyond `L13Copy`.
 enum L13ParityCopy {
     static let afterSalesTab = CheinCopy(zh: "售后", en: "Refunds")
+    /// The 原因 list's short labels (zzz-r2-1219f.js refund): 行程有变 · … · 其他.
+    static let reasonPlansShort = CheinCopy(zh: "行程有变", en: "Plans changed")
+    static let reasonOtherShort = CheinCopy(zh: "其他", en: "Other")
+    static let couponNumber = CheinCopy(zh: "券号", en: "Coupon no.")
     static let activeTab = CheinCopy(zh: "进行中", en: "Active")
     static let free = CheinCopy(zh: "免费", en: "Free")
     static let tickets = CheinCopy(zh: "张票", en: "tickets")

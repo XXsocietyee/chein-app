@@ -847,7 +847,7 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             CheinPaperStamp {
                 Color.clear
-                    .aspectRatio(5 / 4, contentMode: .fit)
+                    .aspectRatio(3 / 2, contentMode: .fit)
                     .overlay { CheinPicture(picture) }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -932,8 +932,16 @@ struct L11SealSteps: View {
 }
 
 /// `R2.cta`: the bottom dock — 20 pt sides, 14 pt above, on a fade into the page ground.
+/// `solid`: for a stacked dock (checkout's consent line over 付款) the fade stays inside the 14 pt top padding and
+/// everything below it sits on the opaque ground, so scrolled content never shows through the upper row.
 struct L11Dock<Content: View>: View {
+    var solid: Bool
     @ViewBuilder var content: () -> Content
+
+    init(solid: Bool = false, @ViewBuilder content: @escaping () -> Content) {
+        self.solid = solid
+        self.content = content
+    }
 
     var body: some View {
         HStack(spacing: 10) { content() }
@@ -941,15 +949,28 @@ struct L11Dock<Content: View>: View {
             .padding(.top, 14)
             .padding(.bottom, 8)
             .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinPaper.ground.opacity(0), location: 0),
-                        .init(color: CheinPaper.ground, location: 0.36)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
+                if solid {
+                    VStack(spacing: 0) {
+                        LinearGradient(
+                            colors: [CheinPaper.ground.opacity(0), CheinPaper.ground],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 14)
+                        CheinPaper.ground
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                } else {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinPaper.ground.opacity(0), location: 0),
+                            .init(color: CheinPaper.ground, location: 0.36)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                }
             }
     }
 }

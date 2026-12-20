@@ -448,8 +448,7 @@ final class L14Session: ObservableObject {
         case "invoice-apply": return t(L14Copy.requestInvoice)
         case "invoice-detail": return t(L14Copy.invoiceDetails)
         case "invoice-titles": return t(L14Copy.invoiceTitles)
-        case "invoice-title-edit":
-            return t(editingTitle ? L14Copy.editTitleShort : L14Copy.addTitleShort)
+        case "invoice-title-edit": return t(L14Copy.invoiceTitles)
         case "points-history": return t(L14Copy.pointsHistory)
         case "withdraw-history": return t(L14Copy.withdrawHistory)
         case "withdraw-apply": return t(L14Copy.withdraw)

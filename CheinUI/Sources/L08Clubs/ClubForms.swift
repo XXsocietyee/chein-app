@@ -153,7 +153,7 @@ struct L08Area: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinPaper.ink)
                 .scrollContentBackground(.hidden)
-                .frame(minHeight: embedded ? 76 : 110 - 26)
+                .frame(minHeight: embedded ? 64 : 110 - 26)
                 .padding(.horizontal, 13)
                 .padding(.vertical, embedded ? 0 : 10)
         }
@@ -1371,7 +1371,8 @@ struct ClubApplyPage: View {
                 .l08FmRise(2)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
+            // Reference: the pill sits ~40 pt above the screen bottom (just above the home indicator).
+            .padding(.bottom, CheinRadius.xs)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "主理人申请封面", en: "Host application cover").text(lang)))

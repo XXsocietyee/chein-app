@@ -668,7 +668,7 @@ struct CheckoutView: View {
     // MARK: dock (consent pinned above the primary)
 
     private var payBar: some View {
-        L11Dock {
+        L11Dock(solid: true) {
             VStack(alignment: .leading, spacing: 6) {
                 consent
                 cta

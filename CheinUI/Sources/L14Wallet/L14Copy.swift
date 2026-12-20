@@ -278,6 +278,12 @@ enum L14Copy {
     static let typeShort = CheinCopy(zh: "类型", en: "Type")
     static let name = CheinCopy(zh: "名称", en: "Name")
     static let personName = CheinCopy(zh: "姓名", en: "Name")
+
+    // r2 page-parity pass (12-20): invoice-title-edit reference.
+    static let titleEditSubtitle = CheinCopy(zh: "开票时选用，可设一个默认", en: "Pick one when you request an invoice; set one as default")
+    static let companyHintShort = CheinCopy(zh: "与营业执照一致", en: "Matches the business license")
+    static let taxHintShort = CheinCopy(zh: "统一社会信用代码", en: "Unified social credit code")
+    static let help = CheinCopy(zh: "帮助", en: "Help")
     static let progress = CheinCopy(zh: "进度", en: "Progress")
     static let invoiceSection = CheinCopy(zh: "发票", en: "Invoice")
     static let ordersSection = CheinCopy(zh: "订单", en: "Orders")

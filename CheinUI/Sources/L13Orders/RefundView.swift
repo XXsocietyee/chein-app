@@ -214,6 +214,13 @@ struct L13RefundView: View {
     /// 行程有变 · 买错场次或票种 · 天气原因 · 其他 (indices into `L13Fixtures.reasons`).
     private var shownReasons: [Int] { [0, 1, 2, L13Fixtures.reasons.count - 1] }
 
+    /// The list shows the short labels; the stored reason keeps the full sentence.
+    private func reasonLabel(_ index: Int) -> CheinCopy {
+        if index == 0 { return L13ParityCopy.reasonPlansShort }
+        if index == L13Fixtures.reasons.count - 1 { return L13ParityCopy.reasonOtherShort }
+        return L13Fixtures.reasons[index]
+    }
+
     private var windowLine: CheinCopy? {
         guard !isFree else { return nil }
         if session.data == nil { return L13ParityCopy.untilDayBefore }
@@ -265,7 +272,7 @@ struct L13RefundView: View {
                             reason = index
                             session.pulse(.selection)
                         } label: {
-                            L13RowLabel(title: L13Fixtures.reasons[index].text(lang), divider: row > 0, chevron: false) {
+                            L13RowLabel(title: reasonLabel(index).text(lang), divider: row > 0, chevron: false) {
                                 Image(systemName: "checkmark")
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.accent)
