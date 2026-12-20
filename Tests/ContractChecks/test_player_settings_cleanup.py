@@ -17,6 +17,13 @@ class PlayerSettingsCleanupChecks(unittest.TestCase):
         self.assertNotIn('CheinLink.to("tools-anniversary")', text)
         self.assertIn('CheinLink.to("tools-monthly-recap")', text)
 
+    def test_about_version_is_never_a_dash(self):
+        """QA-141: About reads the running bundle's version and build when the live read has none."""
+        text = (L15 / "AboutScreen.swift").read_text(encoding="utf-8")
+        self.assertNotIn('"版本 —"', text)
+        self.assertNotIn('live.version ?? "—"', text)
+        self.assertIn('info?["CFBundleShortVersionString"]', text)
+
 
 if __name__ == "__main__":
     unittest.main()
