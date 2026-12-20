@@ -70,9 +70,6 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("通用", "General"))
                 AccountGroup(rise: 3) {
                     AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", action: language)
-                    AccountRow(title: C("外观", "Appearance"), value: C("深色", "Dark"), systemImage: "moon", action: {
-                        hub.say(C("城瘾玩家端仅提供深色外观", "The player app is dark-only"), haptic: .light)
-                    })
                     AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash", action: clearCache)
                 }
                 AccountGroup(rise: 4) {
