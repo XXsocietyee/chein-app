@@ -214,8 +214,18 @@ final class MerchantLoadModel<Value>: ObservableObject {
         if let reader = session.merchantOverviewReader {
             // No operational destinations, writers, image hosts, or record links.
             MerchantHomeView(reader: reader, showsRecordLinks: false).id(reader.id)
+                .cyPushedChrome(domain: .merchant)
         } else {
-            ContentUnavailableView("merchant.title", systemImage: "network.slash", description: Text("auth.notConfigured"))
+            // M02: no overview read approval is ever issued, so this page always said 这项功能还没开通 (and, pushed from
+            // the dark player shell, rendered dark). It now opens the session merchant workbench (light; its own
+            // loading / denied / failed states), the same one 设置 › 切换到商家端 opens.
+            if PlayerLaunch.merchantCenterEnabled {
+                SessionMerchantWorkbenchView(session: session)
+            } else {
+                // Lane G: no in-app merchant side in Release; the back-office stays in the mini-program (OD #3).
+                ContentUnavailableView("merchant.title", systemImage: "storefront", description: Text("pqm.merchantinfo.gated.message"))
+                    .cyPushedChrome(domain: .merchant)
+            }
         }
     }
 }
