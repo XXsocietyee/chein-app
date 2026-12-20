@@ -461,6 +461,28 @@ private final class PlayExperienceTestTransport: HTTPTransport {
         let pending = try await store.read(PlayRunStorageKey.make(session: session, scope: .topic(71)))
         XCTAssertNil(pending)
     }
+    /// QA-095: a confirmed review that can no longer be sent says so and frees the screen, instead of sitting in review.
+    func testRefusedSubmitLeavesReviewWithAVisibleIssue() async throws {
+        let session = try PlayExperienceSession(accountID: 9001, epoch: 1, namespace: "synthetic-cn", token: "synthetic")
+        let other = try PlayExperienceSession(accountID: 9002, epoch: 1, namespace: "synthetic-cn", token: "synthetic-2")
+        final class Box { var session: PlayExperienceSession?; init(_ s: PlayExperienceSession) { session = s } }
+        let box = Box(session)
+        let transport = PlayRecoveryRecordingTransport()
+        let nodes = PlayExperienceSyntheticFixtures.classic.replacingOccurrences(of: "\"validationMethod\":1", with: "\"validationMethod\":0")
+        transport.responses["/fixture/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(nodes), 200)
+        let service = PlayExperienceService(configuration: try APIConfiguration(baseURL: XCTUnwrap(URL(string: "https://example.com/fixture/"))),
+            transport: transport, enabled: [.reads, .classicCompletion])
+        let model = PlayExperienceCoordinator(scope: .topic(71), service: service, recovery: PlayMemoryCompletionRecovery(),
+            pausedStorage: PlayMemoryPausedStorage(), currentSession: { box.session })
+        await model.load()
+        let review = try model.review(nodeID: 701, evidence: evidence(5, time: Date()))
+        XCTAssertEqual(model.phase, .reviewing)
+        box.session = other
+        await model.submit(review)
+        XCTAssertEqual(model.phase, .ready)
+        XCTAssertEqual(model.issue, .staleSession)
+        XCTAssertFalse(transport.requests.contains { $0.httpMethod == "POST" })
+    }
     func testLegacyUnknownJournalKeepsItsIDAndAbsentMeasurementAfterRestart() throws {
         // Fixed pre-I01 schema fixture, not bytes emitted by the new encoder.
         let fixture = Data(#"{"intent":{"id":"11111111-2222-3333-4444-555555555555","owner":{"namespace":"synthetic-cn","accountID":9001,"role":"player"},"originEpoch":7,"nodeID":701,"evidence":{"location":{"longitude":116.4,"latitude":39.9,"coordinateSystem":"GCJ02"}},"advance":{"actionID":"legacy-route-action","expectedVersion":2},"routeSessionID":22,"gameplayMode":1},"state":"unknown","dispatchProcess":"AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"}"#.utf8)

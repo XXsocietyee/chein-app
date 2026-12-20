@@ -574,7 +574,10 @@ public struct PlayCompletionReview: Equatable {
     public func cancelReview() { if phase == .reviewing { phase = .ready } }
     public func submit(_ review: PlayCompletionReview) async {
         guard service.enabled.contains(.classicCompletion), review.gameplayMode == gameplayMode, gameplayMode != nil, phase == .reviewing, review.session == currentSession(), review.session == loadedSession,
-              review.generation == generation, !unresolved else { return }
+              review.generation == generation, !unresolved else {
+            if phase == .reviewing { phase = .ready; issue = unresolved ? .unknownResult : .staleSession }
+            return
+        }
         do { try review.evidence.validateNewLocationMeasurement() }
         catch { issue = .invalidAction; return }
         arrivalFailure = nil; submitRecovery = nil
