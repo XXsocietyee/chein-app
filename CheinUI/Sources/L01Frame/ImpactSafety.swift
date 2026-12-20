@@ -21,7 +21,8 @@ enum L01ImpactTime {
     static let frame: TimeInterval = 1.0 / 60.0
 }
 
-/// iOS segmented control from `proto.css .seg`: surface track, white thumb that slides with a spring.
+/// iOS segmented control skinned per direction A (`00-r5a-kit.js` / `safety.js .sfy .seg`): 36 pt track of ink at 8 %,
+/// 10 radius, 2 pt inset; 32 pt thumb #4A3F35 (strong + ink 6 %), 8 radius, soft shadow; 14 semibold labels, ink2 → ink.
 /// English labels wrap instead of clipping.
 struct L01ImpactSegmented: View {
     let titles: [CheinCopy]
@@ -43,28 +44,30 @@ struct L01ImpactSegmented: View {
                     onPick?(i)
                 } label: {
                     Text(titles[i].text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(index == i ? CheinColor.primaryText : CheinColor.textSecondary)
-                        .padding(.horizontal, CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - CheinRadius.xs / 2)
+                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 32)
                         .background {
                             if index == i {
-                                Capsule()
-                                    .fill(CheinColor.primaryFill)
+                                CheinRadius.continuous(CheinRadius.xs)
+                                    .fill(CheinColor.strong)
+                                    .overlay(CheinRadius.continuous(CheinRadius.xs).fill(CheinColor.textPrimary.opacity(0.06)))
+                                    .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
                         }
-                        .padding(.vertical, CheinRadius.xs / 4)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L01ImpactFadePress())
                 .accessibilityAddTraits(index == i ? .isSelected : [])
             }
         }
-        .padding(.horizontal, CheinRadius.xs / 4)
-        .background(CheinColor.surface, in: Capsule())
+        .padding(2)
+        .frame(minHeight: 36)
+        .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(10))
         .cheinHaptic(haptic, trigger: taps)
     }
 }
@@ -323,8 +326,9 @@ struct L01SafetyCell: View {
                 Image(systemName: symbol)
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                    .frame(width: CheinSpace.hit - CheinRadius.xs / 2, height: CheinSpace.hit - CheinRadius.xs / 2)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                    // `.cell.icon .ic`: 36 pt rounded tile on --card2
+                    .frame(width: 36, height: 36)
+                    .background(CheinColor.raised, in: CheinRadius.continuous(10))
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 L01Text(title)
@@ -378,8 +382,9 @@ struct L01SafetyToggleRow: View {
                 Image(systemName: symbol)
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.hit - CheinRadius.xs / 2, height: CheinSpace.hit - CheinRadius.xs / 2)
-                    .background(CheinColor.textPrimary.opacity(0.1), in: Circle())
+                    // `.cell.icon .ic`: 36 pt rounded tile on --card2
+                    .frame(width: 36, height: 36)
+                    .background(CheinColor.raised, in: CheinRadius.continuous(10))
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 L01Text(title)
@@ -433,8 +438,8 @@ struct ImpactMonthPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var deck = L01Deck()
     @State private var shownWhole = 0
-    @ScaledMetric(relativeTo: .largeTitle) private var distanceWhole: CGFloat = 104
-    @ScaledMetric(relativeTo: .largeTitle) private var distanceFraction: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceWhole: CGFloat = 112
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceFraction: CGFloat = 60
     @State private var grown = false
     /// Live monthly recap (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveMonth>? = nil
@@ -522,12 +527,10 @@ struct ImpactMonthPage: View {
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
                     .accessibilityAddTraits(.isHeader)
-                L01Text(dateLine)
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.titleToContent - 6) // prototype: date line sits well under the large title
+                // `.r5-kick`: the month in accent
+                G1BKicker(text: dateLine)
                 if let live {
                     liveBody(live)
                 } else if state == "loading" {
@@ -536,16 +539,16 @@ struct ImpactMonthPage: View {
                         .padding(.top, CheinSpace.titleToContent)
                 } else if state == "error" {
                     L01ClubsStateBox(
-                        symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "本月足迹没有加载出来，检查网络后重试", en: "This month didn't load. Check your connection and try again."),
+                        symbol: "wifi.exclamationmark",
+                        title: CheinCopy(zh: "没有加载出来", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { session.setState("impact-month", "normal") }
                 } else if state == "signed-out" {
                     L01ClubsStateBox(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                        detail: CheinCopy(zh: "登录后查看你这个月走过的路、光顾的小店", en: "Sign in to see the walks and shops of your month"),
+                        detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
                 } else if state == "empty" {
@@ -555,7 +558,11 @@ struct ImpactMonthPage: View {
                 }
             }
         }
-        .background(alignment: .top) { L01DAmbient(path: L01Pictures.dMonthBackdrop) }
+        .background(CheinColor.ground.ignoresSafeArea())
+        // `.r5-cta` 分享足迹卡: fixture months only (the card draws prototype numbers).
+        .g1bDockCTA(CheinCopy(zh: "分享足迹卡", en: "Share card"), enabled: live == nil && (state == "normal" || state == "first-month")) {
+            openCard()
+        }
         .accessibilityHidden(!deck.cards.isEmpty)
         .overlay { L01DeckHost(deck: deck) }
         .task(id: reloads) { await load() }
@@ -570,80 +577,74 @@ struct ImpactMonthPage: View {
         deck.present(ImpactCardSheet(monthState: state))
     }
 
-    // MARK: empty
+    // MARK: empty (`P.r5.empty` seal 足 + one action, then the 老城记忆地图 row)
 
     private var emptyBody: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.cta + CheinSpace.side, height: CheinSpace.cta + CheinSpace.side)
-                .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
-            L01Text(CheinCopy(zh: "这个月还没有出门", en: "No walks yet this month"))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-            L01Text(CheinCopy(zh: "走一段路，这里会记下你光顾的小店、发现的老建筑和一起走过的人。", en: "Go for a walk, and this page will remember the shops you visited, the old buildings you found and the people you walked with."))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-            L01Button(title: CheinCopy(zh: "开始漫游", en: "Start roaming")) { session.open(CheinLink.to("roam")) }
-                .padding(.top, CheinRadius.xs)
-            centeredLink(CheinCopy(zh: "看看大家的老城记忆地图", en: "Explore everyone's Old City Memory map"), page: "impact-memory")
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: CheinSpace.side) {
+                CheinSeal("足", size: 56, rotation: -6).accessibilityHidden(true)
+                L01Text(CheinCopy(zh: "这个月还没有出门", en: "No walks yet this month"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                L01ImpactPill(title: CheinCopy(zh: "开始漫游", en: "Start roaming"), kind: .primary, tall: false) { session.open(CheinLink.to("roam")) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, CheinSpace.sectionTop * 2)
+            .padding(.bottom, CheinSpace.sectionTop)
+            G1BList {
+                G1BRow(title: CheinCopy(zh: "老城记忆地图", en: "Old City Memory map"), action: { session.open(CheinLink.to("impact-memory")) }) {
+                    G1BIconTile(symbol: "map.fill", tint: G1BTone.goldTile)
+                }
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side * 2)
-        .padding(.top, CheinSpace.sectionTop + CheinRadius.xs + CheinSpace.sectionTop)
     }
 
-    // MARK: filled
+    // MARK: filled (impact.js normal / first-month, R5 direction A)
 
     private var filledBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            hero.padding(.top, CheinSpace.titleToContent)
-            spark.padding(.top, 20)
-            metrics.padding(.top, 22)
+            hero.padding(.top, CheinRadius.xs)
+            G1BDailyChart(
+                title: CheinCopy(zh: "每日距离", en: "Daily distance"),
+                daily: month.daily,
+                days: 31,
+                start: CheinCopy(zh: "12月1日", en: "Dec 1"),
+                end: CheinCopy(zh: "12月31日", en: "Dec 31"),
+                grown: grown
+            )
+            .padding(.top, CheinSpace.titleToContent)
+            G1BStats(items: [
+                G1BStat(value: "\(month.years)", label: CheinCopy(zh: "建筑年份", en: "Building years")) { session.open(CheinLink.to("impact-memory")) },
+                G1BStat(value: "\(month.club)", label: CheinCopy(zh: "俱乐部同行", en: "Club walks")) {
+                    if month.club > 0 { session.open(CheinLink.to("club-detail"), params: ["id": "c1"]) } else { session.open(CheinLink.to("clubs")) }
+                },
+                G1BStat(value: "\(month.lit)", label: CheinCopy(zh: "新点亮街区", en: "New blocks lit")) { session.open(CheinLink.to("roam-history")) },
+            ])
             if state == "first-month" {
                 firstMonthCard.padding(.top, CheinSpace.side)
             }
             shops
             heritage
             club
-            L01ImpactFlow(spacing: CheinRadius.xs) {
-                L01ImpactPill(title: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card"), symbol: "square.and.arrow.up", kind: .primary, tall: false, haptic: .light) { openCard() }
-                L01ImpactPill(title: CheinCopy(zh: "本月路线", en: "This month's routes"), symbol: "point.topleft.down.curvedto.point.bottomright.up", kind: .quiet, tall: false, haptic: .selection) {
-                    session.open(CheinLink.to("roam-history"))
+            G1BList {
+                G1BRow(title: CheinCopy(zh: "本月路线", en: "This month's routes"), action: { session.open(CheinLink.to("roam-history")) }) {
+                    G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up", tint: G1BTone.jadeTile)
+                }
+                G1BRow(title: CheinCopy(zh: "完整月度数据", en: "Full monthly stats"), action: { session.open(CheinLink.to("tools-monthly-recap")) }) {
+                    G1BIconTile(symbol: "calendar", tint: G1BTone.stoneTile)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop)
-            centeredLink(CheinCopy(zh: "查看完整月度数据", en: "See the full monthly numbers"), page: "tools-monthly-recap")
-                .padding(.top, CheinSpace.side)
-                .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.titleToContent + 4)
         }
-    }
-
-    private func centeredLink(_ title: CheinCopy, page: String) -> some View {
-        Button { session.open(CheinLink.to(page)) } label: {
-            HStack(spacing: CheinRadius.xs / 2) {
-                L01Text(title).multilineTextAlignment(.center)
-                Image(systemName: "chevron.right").font(.chein(.caption, weight: .semibold))
-            }
-            .font(.chein(.footnote, weight: .medium))
-            .foregroundStyle(CheinColor.textTertiary)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L01ImpactFadePress())
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             L01Text(CheinCopy(zh: "这个月你走了", en: "This month you walked"))
-                .font(.chein(.title3))
-                .fontDesign(.serif)
+                .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("\(shownWhole)")
                     .font(.system(size: distanceWhole, weight: .heavy))
                     .tracking(-5)
@@ -654,18 +655,17 @@ struct ImpactMonthPage: View {
                     .font(.system(size: distanceFraction, weight: .heavy))
                     .tracking(-2)
                     .monospacedDigit()
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary)
                 Text("km")
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .tracking(-1)
+                    .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.leading, 2)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(.vertical, -min(11, distanceWhole * 0.1))
             heroShops
-                .font(.chein(.title2))
-                .fontDesign(.serif)
+                .font(.cheinSerif(24, relativeTo: .title2))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -678,208 +678,101 @@ struct ImpactMonthPage: View {
     }
 
     private var heroShops: Text {
-        let count = Text(" \(month.shops) ").font(.chein(.largeTitle, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.textPrimary)
+        let count = Text(" \(month.shops) ").foregroundStyle(CheinColor.accent)
         if lang == .en {
-            return Text("and supported") + count + Text("independent \(month.shops == 1 ? "shop" : "shops")")
+            return count + Text("independent \(month.shops == 1 ? "shop" : "shops") supported")
         }
         return Text("光顾了") + count + Text("家独立小店")
     }
 
-    private var spark: some View {
-        let maxValue = max(month.daily.max() ?? 1, 1)
-        let height = CheinSpace.hit + CheinRadius.xs / 4
-        return VStack(spacing: CheinRadius.xs / 2) {
-            HStack(alignment: .bottom, spacing: CheinRadius.xs / 2.6) {
-                ForEach(0..<31, id: \.self) { day in
-                    sparkBar(day, maxValue: maxValue, height: height)
-                }
-            }
-            .frame(height: height, alignment: .bottom)
-            .accessibilityHidden(true)
-            HStack {
-                L01Text(CheinCopy(zh: "12月1日", en: "Dec 1"))
-                Spacer()
-                L01Text(CheinCopy(zh: "今天", en: "Today"))
-                Spacer()
-                L01Text(CheinCopy(zh: "12月31日", en: "Dec 31"))
-            }
-            .font(.chein(.caption, weight: .medium))
-            .foregroundStyle(CheinColor.textTertiary)
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    @ViewBuilder
-    private func sparkBar(_ day: Int, maxValue: Double, height: CGFloat) -> some View {
-        if day >= month.daily.count {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                Rectangle()
-                    .stroke(CheinColor.textPrimary.opacity(0.18), style: StrokeStyle(lineWidth: 2, dash: [1, 2]))
-                    .frame(height: 1)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            let value = month.daily[day]
-            let share = value > 0 ? max(0.08, value / maxValue) : 0.06
-            UnevenRoundedRectangle(cornerRadii: .init(topLeading: 3, bottomLeading: 3, bottomTrailing: 3, topTrailing: 3), style: .continuous)
-                .fill(CheinColor.textPrimary.opacity(value > 0 ? 0.88 : 0.16))
-                .frame(maxWidth: .infinity)
-                .frame(height: max(3, height * CGFloat(share)))
-                .scaleEffect(x: 1, y: grown || reduce ? 1 : 0.001, anchor: .bottom)
-                .animation(reduce ? nil : CheinMotion.push.delay(Double(day) * L01ImpactTime.barStagger), value: grown)
-        }
-    }
-
-    private var metrics: some View {
-        HStack(spacing: CheinRadius.xs) {
-            metric("\(month.years)", CheinCopy(zh: "建筑年份", en: "Building years"))
-            metric("\(month.club)", CheinCopy(zh: "俱乐部同行", en: "Club walks"))
-            metric("\(month.lit)", CheinCopy(zh: "新点亮街区", en: "New blocks lit"))
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func metric(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-            Text(value)
-                .font(.chein(.title1, weight: .heavy))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-            L01Text(label)
-                .font(.chein(.caption, weight: .medium))
-                .foregroundStyle(CheinColor.textTertiary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, CheinRadius.s)
-        .padding(.top, 18)
-        .padding(.bottom, CheinSpace.side)
-        .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
-        .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
-    }
-
+    /// `.imp-first`: seal 初 + 第一个月 / 每一步都算数 on a card.
     private var firstMonthCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            L01Text(CheinCopy(zh: "你在城瘾的第一个月", en: "Your first month on Chein"))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(zh: "数字还小，但每一步都算数。多走几次，这一页会越来越满。", en: "The numbers are small, but every step counts. Walk a few more times and this page will fill up."))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+        HStack(spacing: 14) {
+            CheinSeal("初", size: 40, rotation: -6).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                L01Text(CheinCopy(zh: "第一个月", en: "Your first month"))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                L01Text(CheinCopy(zh: "每一步都算数", en: "Every step counts"))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CheinSpace.side)
-        .background(
-            LinearGradient(colors: [CheinColor.warning.opacity(0.16), CheinColor.warning.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: CheinRadius.continuous(CheinRadius.card)
-        )
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.warning.opacity(0.25), lineWidth: 0.5))
+        .padding(.horizontal, 18)
+        .padding(.vertical, CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: shops
 
     private var shops: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01SectionHead(title: CheinCopy(zh: "你光顾的独立小店", en: "Independent shops you visited"))
-            L01Text(CheinCopy(zh: "每一站都是店主自己开的小店。你走进去，城市就多了一点生意。", en: "Every stop was a shop run by its owner. When you walk in, the city gets a little more business."))
-                .font(.chein(.subhead))
-                .fontDesign(.serif)
-                .foregroundStyle(CheinColor.textSecondary)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs / 2)
-                .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
-            L01ImpactGroup {
+            G1BSection(
+                title: CheinCopy(zh: "独立小店", en: "Independent shops"),
+                link: CheinCopy(zh: "\(month.list.count) 家", en: "\(month.list.count)")
+            ) { session.open(CheinLink.to("roam-history")) }
+            G1BList(foot: CheinCopy(zh: "非连锁 · 店主自营 · 经城瘾核实", en: "Not a chain · owner-run · verified by Chein")) {
                 ForEach(Array(month.list.enumerated()), id: \.element.id) { index, shop in
-                    shopRow(shop, index: index)
-                }
-            }
-            L01ImpactNote(text: CheinCopy(zh: "「独立小店」指非连锁、由店主自己经营的门店：入驻时由商家申报，城瘾到店核实后才会标注。", en: "\"Independent\" means a non-chain shop run by its owner. Shops declare it when they join, and Chein only shows the label after checking in person."))
-                .padding(.top, CheinRadius.xs)
-        }
-    }
-
-    private func shopRow(_ shop: L01Fixtures.Shop, index: Int) -> some View {
-        Button { session.open(CheinLink.to(shop.page), params: L01Pictures.dShopParams(shop.id)) } label: {
-            HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                shopThumb(index)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L01Text(shop.name)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    L01Text(shop.whereText)
-                        .font(.chein(.caption, weight: .medium))
-                        .foregroundStyle(CheinColor.textTertiary)
-                    L01Text(shop.did)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .padding(.top, CheinRadius.xs / 2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
-                    L01Text(shop.when)
-                    if shop.visits > 1 {
-                        L01Text(CheinCopy(zh: "去了 \(shop.visits) 次", en: "\(shop.visits) visits"))
+                    G1BRow(
+                        title: shop.name,
+                        subtitle: shop.did,
+                        value: shop.visits > 1
+                            ? CheinCopy(zh: "\(shop.when.zh) ×\(shop.visits)", en: "\(shop.when.en) ×\(shop.visits)")
+                            : shop.when,
+                        action: { session.open(CheinLink.to(shop.page), params: L01Pictures.dShopParams(shop.id)) }
+                    ) {
+                        shopThumb(index)
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.caption, weight: .semibold))
-                        .opacity(0.45)
                 }
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textTertiary)
-                .multilineTextAlignment(.trailing)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.xs + CheinRadius.xs / 4)
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(L01ImpactRowPress())
-        .accessibilityLabel(Text(shop.name.text(lang)))
     }
 
-    /// `.imp-shop img`: each shop's own photo from impact.js `SHOPS[].img`.
+    /// `.r5-im`: each shop's own photo from impact.js `SHOPS[].img`, 44 pt, 12 radius.
     private func shopThumb(_ index: Int) -> some View {
-        let side: CGFloat = CheinSpace.rowHeight + CheinRadius.xs + CheinRadius.xs / 4
-        return CheinPicture(L01Pictures.dShop(index))
-            .frame(width: side, height: side)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
+        CheinPicture(L01Pictures.dShop(index))
+            .frame(width: G1BMetrics.media, height: G1BMetrics.media)
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
             .accessibilityHidden(true)
     }
 
-    // MARK: heritage
+    // MARK: heritage (`.imp-card` > `.imp-her` big number + mini map, `.imp-tl` timeline of seals)
 
     private var heritage: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01SectionHead(title: CheinCopy(zh: "老城记忆", en: "Old City Memory"))
-                .padding(.bottom, CheinRadius.s)
+            G1BSection(title: CheinCopy(zh: "老城记忆", en: "Old City Memory"))
             Button { session.open(CheinLink.to("impact-memory")) } label: {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
-                        heritageQuote
-                            .font(.chein(.title3))
-                            .fontDesign(.serif)
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
-                            .padding(.bottom, CheinSpace.side)
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(month.years)")
+                                .font(.cheinSealNumber(size: 40))
+                                .monospacedDigit()
+                                .foregroundStyle(CheinColor.textPrimary)
+                            L01Text(CheinCopy(zh: "个建筑年份已上图", en: "building years on the map"))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 18)
+                        .padding(.bottom, CheinRadius.s)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                         miniMap
-                            .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
+                            .frame(width: 124)
                             .frame(maxHeight: .infinity)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     timeline
-                        .frame(height: CheinSpace.rowHeight - CheinRadius.xs / 2)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+                        .frame(height: 56)
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, CheinRadius.s)
                 }
-                .background(CheinColor.textPrimary.opacity(0.06))
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
-                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-                .contentShape(CheinRadius.continuous(CheinRadius.card))
+                .background(CheinColor.surface)
+                .clipShape(CheinRadius.continuous(CheinRadius.l))
+                .contentShape(CheinRadius.continuous(CheinRadius.l))
             }
             .buttonStyle(L01ImpactSpringPress(scale: 0.985))
             .padding(.horizontal, CheinSpace.side)
@@ -887,23 +780,12 @@ struct ImpactMonthPage: View {
         }
     }
 
-    private var heritageQuote: Text {
-        let count = Text(" \(month.years) ").font(.chein(.title2, weight: .heavy)).fontDesign(.default)
-        if lang == .en {
-            return Text("You uncovered") + count + Text("building years, now part of the ") + Text("Old City Memory").fontDesign(.default).bold() + Text(" map")
-        }
-        return Text("你发现了") + count + Text("个建筑年份，已收入") + Text("「老城记忆」") + Text("地图")
-    }
-
     private var miniMap: some View {
         GeometryReader { geo in
             ZStack {
                 L01ImpactMapArt(zoom: 3, focus: UnitPoint(x: 0.58, y: 0.3))
                 ForEach(mine) { building in
-                    Circle()
-                        .fill(CheinColor.warning)
-                        .frame(width: CheinRadius.xs - 1, height: CheinRadius.xs - 1)
-                        .background(Circle().fill(CheinColor.warning.opacity(0.22)).padding(-3))
+                    G1BMemorySeal(size: 9, pending: false)
                         .position(
                             x: geo.size.width * CGFloat(min(0.92, max(0.08, (building.x - 0.4) * 3))),
                             y: geo.size.height * CGFloat(min(0.92, max(0.08, (building.y - 0.1) * 1.6)))
@@ -920,21 +802,17 @@ struct ImpactMonthPage: View {
                 Rectangle()
                     .fill(CheinColor.textPrimary.opacity(0.18))
                     .frame(width: geo.size.width, height: 1)
-                    .position(x: geo.size.width / 2, y: CheinSpace.titleToContent + 2)
+                    .position(x: geo.size.width / 2, y: 24)
                 ForEach(mine) { building in
-                    Circle()
-                        .fill(building.confirmed ? CheinColor.warning : CheinColor.surface)
-                        .overlay(Circle().strokeBorder(CheinColor.warning, lineWidth: building.confirmed ? 0 : 1.5))
-                        .frame(width: CheinRadius.xs + 1, height: CheinRadius.xs + 1)
-                        .background(Circle().fill(CheinColor.surface).padding(-2))
-                        .position(x: geo.size.width * yearPosition(building.year), y: CheinSpace.titleToContent + 2)
+                    G1BMemorySeal(size: 10, pending: !building.confirmed, ring: false)
+                        .position(x: geo.size.width * yearPosition(building.year), y: 24)
                 }
                 ForEach([1870, 1900, 1930], id: \.self) { year in
                     Text(verbatim: "\(year)")
-                        .font(.chein(.caption, weight: .semibold))
+                        .font(.chein(.caption, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textTertiary)
-                        .position(x: geo.size.width * yearPosition(year), y: CheinSpace.sectionTop + CheinRadius.s + 2)
+                        .position(x: geo.size.width * yearPosition(year), y: 44)
                 }
             }
         }
@@ -945,93 +823,53 @@ struct ImpactMonthPage: View {
         min(1, max(0, CGFloat(year - 1860) / CGFloat(1950 - 1860)))
     }
 
-    // MARK: club
+    // MARK: club (`P.r5.list`: the club row with faces, then the three walks)
 
     private var club: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01SectionHead(title: CheinCopy(zh: "和俱乐部一起走", en: "Walking with your club"))
-                .padding(.bottom, CheinRadius.s)
+            G1BSection(title: CheinCopy(zh: "和俱乐部一起走", en: "Walks with your club"))
             if month.club == 0 {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                        Image(systemName: "person.2.fill")
-                            .font(.chein(.title2))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinSpace.rowHeight - 2, height: CheinSpace.rowHeight - 2)
-                            .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
-                        L01Text(CheinCopy(zh: "夜里结伴走更安心，也更好玩。找一个附近的俱乐部，下次一起出发。", en: "Walking together at night is safer, and more fun. Find a club nearby and head out with them next time."))
-                            .font(.chein(.subhead))
-                            .fontDesign(.serif)
-                            .foregroundStyle(CheinColor.textPrimary)
+                G1BList {
+                    G1BRow(
+                        title: CheinCopy(zh: "还没加入俱乐部", en: "Not in a club yet"),
+                        value: CheinCopy(zh: "找俱乐部", en: "Find a club"),
+                        action: { session.open(CheinLink.to("clubs")) }
+                    ) {
+                        G1BIconTile(symbol: "person.2.fill", tint: G1BTone.stoneTile)
                     }
-                    .padding(CheinSpace.side)
-                    L01ImpactPill(title: CheinCopy(zh: "找俱乐部", en: "Find a club"), kind: .quiet, tall: false, haptic: .selection) {
-                        session.open(CheinLink.to("clubs"))
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.card))
-                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-                .padding(.horizontal, CheinSpace.side)
             } else {
-                Button { session.open(CheinLink.to("club-detail"), params: ["id": "c1"]) } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                            // `.imp-club img.c`: the club's own cover (data.clubs[0].img)
+                G1BList {
+                    HStack(spacing: 0) {
+                        G1BRow(
+                            title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"),
+                            subtitle: CheinCopy(zh: "一起走了 \(month.club) 次", en: "\(month.club) walks together"),
+                            chevron: false,
+                            action: { session.open(CheinLink.to("club-detail"), params: ["id": "c1"]) }
+                        ) {
                             CheinPicture(L01Pictures.club("c1"))
-                            .frame(width: CheinSpace.rowHeight - 2, height: CheinSpace.rowHeight - 2)
-                            .clipShape(CheinRadius.continuous(CheinRadius.m))
-                            clubQuote
-                                .font(.chein(.body))
-                                .fontDesign(.serif)
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(width: G1BMetrics.media, height: G1BMetrics.media)
+                                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                                .accessibilityHidden(true)
                         }
-                        .padding(CheinSpace.side)
-                        L01ImpactFlow(spacing: CheinRadius.xs) {
-                            walkChip(CheinCopy(zh: "12月3日 · 外滩源", en: "Dec 3 · Rockbund"))
-                            walkChip(CheinCopy(zh: "12月6日 · 苏州河", en: "Dec 6 · Suzhou Creek"))
-                            walkChip(CheinCopy(zh: "12月10日 · 北外滩", en: "Dec 10 · North Bund"))
-                            faces
+                        .overlay(alignment: .trailing) {
+                            L01DFaces(paths: L01Pictures.dWalkers)
+                                .padding(.trailing, CheinSpace.side + 2)
+                                .allowsHitTesting(false)
                         }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.side)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.card))
-                    .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-                    .contentShape(CheinRadius.continuous(CheinRadius.card))
+                    walkRow(CheinCopy(zh: "外滩源", en: "Rockbund"), CheinCopy(zh: "12月3日", en: "Dec 3"))
+                    walkRow(CheinCopy(zh: "苏州河", en: "Suzhou Creek"), CheinCopy(zh: "12月6日", en: "Dec 6"))
+                    walkRow(CheinCopy(zh: "北外滩", en: "North Bund"), CheinCopy(zh: "12月10日", en: "Dec 10"))
                 }
-                .buttonStyle(L01ImpactSpringPress(scale: 0.985))
-                .padding(.horizontal, CheinSpace.side)
-                .accessibilityLabel(Text(CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club").text(lang)))
             }
         }
     }
 
-    private var clubQuote: Text {
-        let count = Text(" \(month.club) ").font(.chein(.title2, weight: .heavy)).fontDesign(.default)
-        if lang == .en {
-            return Text("You walked with Bund Night Walk Club") + count + Text("times")
+    private func walkRow(_ title: CheinCopy, _ date: CheinCopy) -> some View {
+        G1BRow(title: title, value: date, action: { session.open(CheinLink.to("roam-history")) }) {
+            G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up", tint: CheinColor.accent.opacity(0.32))
         }
-        return Text("你和外滩夜行俱乐部一起走了") + count + Text("次")
-    }
-
-    private func walkChip(_ title: CheinCopy) -> some View {
-        L01Text(title)
-            .font(.chein(.caption, weight: .medium))
-            .foregroundStyle(CheinColor.textSecondary)
-            .padding(.horizontal, CheinRadius.s - 2)
-            .padding(.vertical, CheinRadius.xs - 2)
-            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
-    }
-
-    private var faces: some View {
-        L01DFaces(paths: L01Pictures.dWalkers)
-            .padding(.leading, CheinRadius.xs)
     }
 
     private func countUp() async {
@@ -1269,24 +1107,20 @@ struct ImpactMemoryPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01PushedHeader(title: CheinCopy(zh: "老城记忆", en: "Old City Memory")) {
                     L01IconButton(system: "info.circle", label: CheinCopy(zh: "贡献怎么被使用", en: "How contributions are used")) {
-                        session.toast(CheinCopy(zh: "向下滑动查看说明", en: "Scroll down for the explanation"))
+                        openHow()
                     }
+                    .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                 }
-                L01Text(CheinCopy(zh: "玩家在门牌、奠基石和铭牌上读到的年份，一点点拼出这座城的年轮。", en: "Year by year, from door plates, foundation stones and plaques, players are piecing together the age rings of the city."))
-                    .font(.chein(.subhead))
-                    .fontDesign(.serif)
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro a section gap under the large title
-                    .padding(.bottom, CheinRadius.s + 4)
+                .padding(.bottom, CheinSpace.side)
                 if state == "loading" {
                     // State gap (create area): the community map is fetched; a first open waits, a dropped network fails.
                     L01ClubsSkeleton(kind: .cards)
                 } else if state == "error" {
                     L01ClubsStateBox(
-                        symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "老城记忆地图没有加载出来，检查网络后重试", en: "The Old City Memory map didn't load. Check your connection and try again."),
+                        symbol: "wifi.exclamationmark",
+                        title: CheinCopy(zh: "没有加载出来", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { session.setState("impact-memory", "normal") }
                 } else {
@@ -1294,7 +1128,7 @@ struct ImpactMemoryPage: View {
                 }
             }
         }
-        .background(alignment: .top) { L01DAmbient(path: L01Pictures.darkMap) }
+        .background(CheinColor.ground.ignoresSafeArea())
         .overlay { L01DeckHost(deck: deck) }
         .cheinHaptic(.light, trigger: showTicks)
         .task(id: state) { await pointAtNewest() }
@@ -1319,12 +1153,15 @@ struct ImpactMemoryPage: View {
                 ) { _ in
                     withAnimation(reduce ? nil : CheinMotion.pop) { session.memoryID = nil }
                 }
-                .padding(.horizontal, CheinSpace.side * 2) // prototype shot: era track inset 32 pt
-                .padding(.top, CheinSpace.side)
-                stats.padding(.top, CheinSpace.side + 2)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 18)
+                G1BStats(items: [
+                    G1BStat(value: "3,482", label: CheinCopy(zh: "个年份已上图", en: "years on the map")),
+                    G1BStat(value: "1,206", label: CheinCopy(zh: "位玩家贡献", en: "contributors")),
+                    G1BStat(value: "\(mine.count)", label: CheinCopy(zh: "来自你", en: "from you")),
+                ])
                 histogram
                 contributions
-                how
                 credits
     }
 
@@ -1339,6 +1176,10 @@ struct ImpactMemoryPage: View {
         }
         guard !Task.isCancelled else { return }
         select("m8")
+    }
+
+    private func openHow() {
+        deck.present(G1BMemoryHowSheet())
     }
 
     private func select(_ id: String?) {
@@ -1393,7 +1234,7 @@ struct ImpactMemoryPage: View {
             }
         }
         .aspectRatio(1 / 1.02, contentMode: .fit)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
         .padding(.horizontal, CheinSpace.side)
         .animation(reduce ? nil : CheinMotion.pop, value: session.memoryID)
         .animation(reduce ? nil : CheinMotion.pop, value: session.memoryEra)
@@ -1402,25 +1243,21 @@ struct ImpactMemoryPage: View {
     private func dotButton(id: String, year: Int, mine: Bool, pending: Bool, at point: CGPoint, label: CheinCopy) -> some View {
         let off = !inEra(year)
         let selected = session.memoryID == id
-        let size = mine ? CheinRadius.s - 1 : CheinRadius.xs - 1
         return Button { select(selected ? nil : id) } label: {
-            Circle()
-                .fill(mine ? (pending ? CheinColor.ground : CheinColor.warning) : CheinColor.warning.opacity(0.62))
-                .overlay {
-                    if pending {
-                        Circle().strokeBorder(CheinColor.warning, lineWidth: 2)
-                    }
+            Group {
+                if mine {
+                    // `.imp-dot.me i`: 12 pt turned seal square; pending finds are hollow with a gold ring
+                    G1BMemorySeal(size: 12, pending: pending)
+                } else {
+                    // `.imp-dot i`: 7 pt gold dot at 60 %
+                    Circle()
+                        .fill(G1BTone.gold.opacity(0.6))
+                        .frame(width: 7, height: 7)
                 }
-                .frame(width: size, height: size)
-                .background {
-                    if mine {
-                        Circle().fill(CheinColor.warning.opacity(0.28)).padding(-3)
-                    }
-                }
-                .shadow(color: CheinColor.warning.opacity(mine ? 0.7 : 0.55), radius: mine ? 7 : 4)
-                .scaleEffect(selected ? 1.5 : 1)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+            }
+            .scaleEffect(selected ? 1.5 : 1)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .opacity(off ? 0.08 : 1)
@@ -1440,8 +1277,8 @@ struct ImpactMemoryPage: View {
                 year: building.year,
                 title: building.name,
                 detail: CheinCopy(
-                    zh: "你在 \(building.found.zh) 发现 · \(building.confirmed ? "已确认" : "等待第 2 位玩家确认")",
-                    en: "You found it on \(building.found.en) · \(building.confirmed ? "confirmed" : "waiting for a second player")"
+                    zh: "\(building.found.zh) · \(building.confirmed ? "已上图" : "待确认")",
+                    en: "Found \(building.found.en) · \(building.confirmed ? "on the map" : "pending")"
                 ),
                 mine: true
             )
@@ -1459,258 +1296,249 @@ struct ImpactMemoryPage: View {
         }
     }
 
+    /// `.imp-pop`: card surface, 28 heavy year (accent for yours, gold for the community), 15 / 13 text.
     private func popCard(year: Int, title: CheinCopy, detail: CheinCopy, mine: Bool) -> some View {
-        HStack(spacing: CheinRadius.s) {
+        HStack(spacing: 14) {
             Text(verbatim: "\(year)")
                 .font(.chein(.title1, weight: .heavy))
+                .tracking(-1)
                 .monospacedDigit()
-                .foregroundStyle(mine ? CheinColor.warning : CheinColor.warning.opacity(0.75))
+                .foregroundStyle(mine ? CheinColor.accent : G1BTone.gold)
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(title).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
-                L01Text(detail).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
+                L01Text(detail).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-        .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
         .accessibilityElement(children: .combine)
     }
 
+    /// `.imp-legend`: seal square · gold dot · gold ring square, 13 ink2.
     private var legend: some View {
-        L01ImpactFlow(spacing: CheinSpace.side) {
-            legendDot(CheinColor.warning, CheinCopy(zh: "你的发现", en: "Your finds"), ring: false)
-            legendDot(CheinColor.warning.opacity(0.7), CheinCopy(zh: "其他玩家", en: "Other players"), ring: false)
-            legendDot(CheinColor.warning, CheinCopy(zh: "待确认", en: "Pending"), ring: true)
+        L01ImpactFlow(spacing: 18) {
+            legendItem(CheinCopy(zh: "你的发现", en: "Your finds")) { G1BMemorySeal(size: 9, ring: false) }
+            legendItem(CheinCopy(zh: "其他玩家", en: "Other players")) { Circle().fill(G1BTone.gold.opacity(0.7)).frame(width: 9, height: 9) }
+            legendItem(CheinCopy(zh: "待确认", en: "Pending")) {
+                CheinRadius.continuous(2).strokeBorder(G1BTone.gold, lineWidth: 1.5).frame(width: 9, height: 9)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func legendDot(_ color: Color, _ title: CheinCopy, ring: Bool) -> some View {
-        HStack(spacing: CheinRadius.xs - 2) {
-            Circle()
-                .fill(ring ? Color.clear : color)
-                .overlay(Circle().strokeBorder(color, lineWidth: ring ? 1.5 : 0))
-                .frame(width: CheinRadius.xs + 1, height: CheinRadius.xs + 1)
-            L01Text(title).font(.chein(.caption, weight: .medium)).foregroundStyle(CheinColor.textTertiary)
+    private func legendItem<Mark: View>(_ title: CheinCopy, @ViewBuilder mark: () -> Mark) -> some View {
+        HStack(spacing: 6) {
+            mark().accessibilityHidden(true)
+            L01Text(title).font(.chein(.footnote, weight: .medium)).foregroundStyle(CheinColor.textSecondary)
         }
     }
 
-    private var stats: some View {
-        HStack(alignment: .top, spacing: CheinSpace.side + CheinRadius.xs - 2) {
-            stat("3,482", CheinCopy(zh: "个年份已上图", en: "years on the map"))
-            stat("1,206", CheinCopy(zh: "位玩家贡献", en: "contributors"))
-            stat("\(mine.count)", CheinCopy(zh: "来自你", en: "from you"))
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func stat(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: value)
-                .font(.chein(.title1, weight: .heavy))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-            L01Text(label).font(.chein(.caption, weight: .medium)).foregroundStyle(CheinColor.textTertiary)
-        }
-    }
-
+    /// `上海的年轮`: `.r5-card` with gold community columns, your finds in accent, a two-line grid.
     private var histogram: some View {
         let mineCounts = decades.map { decade in mine.filter { $0.year >= decade && $0.year < decade + 10 }.count }
         let communityCounts = decades.map { decade in L01Fixtures.community.filter { $0.year >= decade && $0.year < decade + 10 }.count }
         let maxBar = max((0..<decades.count).map { communityCounts[$0] + mineCounts[$0] }.max() ?? 1, 1)
-        let height = CheinSpace.cta * 2 - CheinRadius.xs
-        let top = CheinRadius.xs / 2
+        let height: CGFloat = 96
+        let top: CGFloat = 4
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                L01Text(CheinCopy(zh: "上海的年轮", en: "Shanghai's age rings"))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
-                L01Text(CheinCopy(zh: "按年代", en: "by decade"))
-                    .font(.chein(.footnote, weight: .medium))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop + CheinRadius.xs / 2)
-            HStack(alignment: .bottom, spacing: CheinRadius.xs - 3) {
-                ForEach(decades.indices, id: \.self) { i in
-                    let total = CGFloat(communityCounts[i] + mineCounts[i]) / CGFloat(maxBar)
-                    let mineShare = CGFloat(mineCounts[i]) / CGFloat(maxBar)
-                    ZStack(alignment: .bottom) {
-                        UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, topTrailing: top), style: .continuous)
-                            .fill(CheinColor.warning.opacity(0.34))
-                            .frame(height: height * total)
-                            .scaleEffect(x: 1, y: grown || reduce ? 1 : 0.001, anchor: .bottom)
-                            .animation(reduce ? nil : CheinMotion.push.delay(Double(i) * L01ImpactTime.histStagger), value: grown)
-                        if mineCounts[i] > 0 {
+            G1BSection(title: CheinCopy(zh: "上海的年轮", en: "Shanghai by decade"))
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 5) {
+                    ForEach(decades.indices, id: \.self) { i in
+                        let total = CGFloat(communityCounts[i] + mineCounts[i]) / CGFloat(maxBar)
+                        let mineShare = CGFloat(mineCounts[i]) / CGFloat(maxBar)
+                        ZStack(alignment: .bottom) {
                             UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, topTrailing: top), style: .continuous)
-                                .fill(CheinColor.warning)
-                                .frame(height: height * mineShare)
+                                .fill(G1BTone.gold.opacity(0.38))
+                                .frame(height: height * total)
+                                .scaleEffect(x: 1, y: grown || reduce ? 1 : 0.001, anchor: .bottom)
+                                .animation(reduce ? nil : CheinMotion.push.delay(Double(i) * L01ImpactTime.histStagger), value: grown)
+                            if mineCounts[i] > 0 {
+                                UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, topTrailing: top), style: .continuous)
+                                    .fill(CheinColor.accent)
+                                    .frame(height: height * mineShare)
+                            }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
-            }
-            .frame(height: height, alignment: .bottom)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s + 2)
-            .accessibilityHidden(true)
-            HStack(spacing: CheinRadius.xs - 3) {
-                ForEach(decades.indices, id: \.self) { i in
-                    Text(verbatim: i % 3 == 0 ? "\(decades[i])" : "")
-                        .font(.chein(.caption, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize()
-                        .frame(maxWidth: .infinity)
+                .frame(height: height, alignment: .bottom)
+                .background(alignment: .top) {
+                    VStack(spacing: 0) {
+                        Rectangle().fill(CheinColor.separator).frame(height: 1)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(CheinColor.separator).frame(height: 1)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(CheinColor.separator).frame(height: 1)
+                    }
                 }
+                .accessibilityHidden(true)
+                HStack(spacing: 5) {
+                    ForEach(decades.indices, id: \.self) { i in
+                        Text(verbatim: i % 3 == 0 ? "\(decades[i])" : "")
+                            .font(.chein(.caption, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize()
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.top, CheinRadius.xs)
+                .accessibilityHidden(true)
             }
+            .padding(18)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs - 2)
-            .accessibilityHidden(true)
         }
     }
 
     private var contributions: some View {
         let confirmed = mine.filter(\.confirmed).count
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                L01Text(CheinCopy(zh: "你的贡献", en: "Your contributions"))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
-                if !mine.isEmpty {
-                    L01Text(CheinCopy(zh: "\(confirmed) 个已确认", en: "\(confirmed) confirmed"))
-                        .font(.chein(.footnote, weight: .medium))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop + CheinRadius.xs / 2)
-            .padding(.bottom, CheinRadius.xs + 2)
+            G1BSection(
+                title: CheinCopy(zh: "你的贡献", en: "Your finds"),
+                link: mine.isEmpty ? nil : CheinCopy(zh: "\(confirmed) 个已确认", en: "\(confirmed) confirmed")
+            )
             if mine.isEmpty {
-                L01ImpactNote(text: CheinCopy(zh: "你还没有贡献年份。下次走到老建筑门口，留意门楣、奠基石或铭牌上的数字，打卡时拍下来就会出现在这里。", en: "You haven't added any years yet. Next time you reach an old building, look for a date over the door, on the foundation stone or on a plaque — photograph it when you check in and it will appear here."))
-                L01Button(title: CheinCopy(zh: "试试「老建筑年份线索」", en: "Try \"Old Building Year Clues\"")) { session.open(CheinLink.to("topic-detail")) }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s + 2)
-            } else {
-                L01ImpactGroup {
-                    ForEach(Array(mine.enumerated()), id: \.element.id) { index, building in
-                        if index > 0 { L01ImpactDivider() }
-                        yearRow(building)
+                // `P.r5.empty`: seal 年, one line, one action
+                VStack(spacing: CheinSpace.side) {
+                    CheinSeal("年", size: 56, rotation: -6).accessibilityHidden(true)
+                    L01Text(CheinCopy(zh: "还没有贡献年份", en: "No years found yet"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    L01ImpactPill(title: CheinCopy(zh: "试试「老建筑年份线索」", en: "Try the building-year clue"), kind: .primary, tall: false) {
+                        session.open(CheinLink.to("topic-detail"))
                     }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinSpace.titleToContent)
+            } else {
+                G1BList {
+                    ForEach(mine) { building in yearRow(building) }
                 }
             }
         }
     }
 
+    /// `.r5-item`: building, date · status dot, the year as the trailing value.
     private func yearRow(_ building: L01Fixtures.Building) -> some View {
-        HStack(spacing: CheinRadius.s + 2) {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                L01Text(building.name)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(building.confirmed ? CheinColor.success : CheinColor.warning)
+                        .frame(width: 7, height: 7)
+                    L01Text(building.confirmed ? CheinCopy(zh: "已上图", en: "On the map") : CheinCopy(zh: "待确认", en: "Pending"))
+                    Text(verbatim: "·").foregroundStyle(CheinColor.textTertiary)
+                    L01Text(building.found)
+                }
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "\(building.year)")
                 .font(.chein(.title3, weight: .heavy))
                 .monospacedDigit()
-                .foregroundStyle(CheinColor.warning)
-                .frame(minWidth: CheinSpace.fieldHeight, alignment: .leading)
-            VStack(alignment: .leading, spacing: 0) {
-                L01Text(building.name).font(.chein(.subhead, weight: .medium)).foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(
-                    zh: "\(building.found.zh) · \(building.confirmed ? "已确认" : "等待第 2 位玩家确认")",
-                    en: "\(building.found.en) · \(building.confirmed ? "Confirmed" : "Waiting for a second player to confirm")"
-                ))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: CheinRadius.xs / 2) {
-                if building.confirmed {
-                    Image(systemName: "checkmark").font(.chein(.caption, weight: .bold))
-                }
-                L01Text(building.confirmed ? CheinCopy(zh: "已上图", en: "On the map") : CheinCopy(zh: "待确认", en: "Pending"))
-            }
-            .font(.chein(.caption, weight: .medium))
-            .foregroundStyle(building.confirmed ? CheinColor.success : CheinColor.textPrimary)
-            .padding(.horizontal, CheinRadius.xs + 1)
-            .padding(.vertical, CheinRadius.xs / 2 - 1)
-            .background(building.confirmed ? CheinColor.success.opacity(0.16) : CheinColor.textPrimary.opacity(0.12), in: Capsule())
+                .foregroundStyle(CheinColor.textPrimary)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s - 1)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: G1BMetrics.row)
         .accessibilityElement(children: .combine)
     }
 
-    private var how: some View {
-        let steps: [(CheinCopy, CheinCopy)] = [
-            (CheinCopy(zh: "收录什么", en: "What we keep"), CheinCopy(zh: "只收录你在打卡照片里读到的年份，和这栋建筑的大致位置。", en: "Only the year you read in your check-in photo and the approximate location of the building.")),
-            (CheinCopy(zh: "怎么确认", en: "How it's confirmed"), CheinCopy(zh: "至少 2 位玩家拍到同一个年份才会上图。还没对上的标「待确认」，不会算你答错。", en: "A year goes on the map once at least 2 players have photographed it. Until then it's marked \"Pending\" — it never counts against you.")),
-            (CheinCopy(zh: "不收录什么", en: "What we don't keep"), CheinCopy(zh: "照片里的人脸和车牌上传前会自动打码；你的轨迹、到达时间和账号信息都不进入这张地图。", en: "Faces and licence plates are blurred automatically before upload. Your route, arrival times and account details never go into this map.")),
-            (CheinCopy(zh: "用在哪里", en: "Where it's used"), CheinCopy(zh: "地图对所有玩家免费开放。我们不出售这些数据，也不拿来做广告。如果档案馆或学校想用于研究，会先在这里告诉你，你可以退出。", en: "The map is free for every player. We don't sell this data or use it for ads. If an archive or school wants to use it for research, we'll tell you here first, and you can opt out."))
-        ]
-        return VStack(alignment: .leading, spacing: 0) {
-            L01SectionHead(title: CheinCopy(zh: "你的贡献怎么被使用", en: "How your contributions are used"))
-                .padding(.bottom, CheinRadius.xs / 2)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(steps.indices, id: \.self) { i in
-                    if i > 0 { L01ImpactDivider(inset: 0) }
-                    HStack(alignment: .top, spacing: CheinRadius.s + 2) {
-                        Text(verbatim: "\(i + 1)")
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinRadius.l, height: CheinRadius.l)
-                            .background(CheinColor.textPrimary.opacity(0.1), in: Circle())
-                        VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
-                            L01Text(steps[i].0).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
-                            L01Text(steps[i].1).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-                        }
+    private var credits: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            G1BList {
+                G1BRow(title: CheinCopy(zh: "贡献怎么被使用", en: "How finds are used"), action: { openHow() }) {
+                    G1BIconTile(symbol: "info", tint: G1BTone.stoneTile)
+                }
+                G1BRow(
+                    title: CheinCopy(zh: "署名方式", en: "Credit as"),
+                    value: session.creditAnonymous ? CheinCopy(zh: "匿名", en: "Anonymous") : CheinCopy(zh: "探索者", en: "Explorer"),
+                    action: {
+                        deck.menu = L01Menu(
+                            title: CheinCopy(zh: "在地图上怎么署名", en: "How should we credit you on the map?"),
+                            items: [
+                                L01MenuItem(title: CheinCopy(zh: "显示我的昵称", en: "Show my nickname")) {
+                                    session.creditAnonymous = false
+                                    session.toast(CheinCopy(zh: "署名：探索者", en: "Credited as Explorer"))
+                                },
+                                L01MenuItem(title: CheinCopy(zh: "匿名", en: "Anonymous")) {
+                                    session.creditAnonymous = true
+                                    session.toast(CheinCopy(zh: "之后的贡献将匿名显示", en: "Future contributions will be anonymous"))
+                                }
+                            ]
+                        )
                     }
-                    .padding(.vertical, CheinRadius.s + 2)
+                ) {
+                    G1BIconTile(symbol: "person.fill", tint: G1BTone.stoneTile)
+                }
+            }
+            G1BList {
+                G1BRow(title: CheinCopy(zh: "撤回我的全部贡献", en: "Withdraw all my finds"), destructive: true, chevron: false, action: {
+                    deck.ask = L01Ask(
+                        title: CheinCopy(zh: "撤回全部贡献？", en: "Withdraw all contributions?"),
+                        message: CheinCopy(zh: "已被其他玩家确认的年份会保留，但不再显示你的署名。", en: "Years other players have also confirmed will stay, but without your name."),
+                        confirm: CheinCopy(zh: "撤回", en: "Withdraw"),
+                        destructive: true
+                    ) {
+                        session.withdrawn = true
+                        session.toast(CheinCopy(zh: "已撤回，地图会在几分钟内更新", en: "Withdrawn. The map will update in a few minutes"))
+                    }
+                })
+            }
+        }
+        .padding(.top, CheinSpace.titleToContent + 4)
+    }
+}
+
+/// `imp-how` sheet: how finds are used, as a key–value card (`P.r5.kv`).
+struct G1BMemoryHowSheet: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L01Text(CheinCopy(zh: "贡献怎么被使用", en: "How finds are used"))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                let rows: [(CheinCopy, CheinCopy)] = [
+                    (CheinCopy(zh: "收录", en: "Collected"), CheinCopy(zh: "照片里读到的年份 + 建筑大致位置", en: "The year read from your photo + rough building location")),
+                    (CheinCopy(zh: "确认", en: "Confirmed"), CheinCopy(zh: "2 位玩家拍到同一年份", en: "Two players photograph the same year")),
+                    (CheinCopy(zh: "不收录", en: "Never collected"), CheinCopy(zh: "人脸、车牌、轨迹、账号", en: "Faces, plates, tracks, account")),
+                    (CheinCopy(zh: "用途", en: "Use"), CheinCopy(zh: "免费开放，不出售，不做广告", en: "Free to all; never sold or used for ads")),
+                    (CheinCopy(zh: "研究", en: "Research"), CheinCopy(zh: "研究使用会先通知你，可退出", en: "Research use is announced first; you can opt out")),
+                ]
+                ForEach(rows.indices, id: \.self) { i in
+                    if i > 0 {
+                        Rectangle().fill(CheinColor.separator).frame(height: 0.5).padding(.leading, 18)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        L01Text(rows[i].0)
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        L01Text(rows[i].1)
+                            .fontWeight(.medium)
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .font(.chein(.subhead))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, CheinRadius.s)
+                    .frame(minHeight: 52)
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-    }
-
-    private var credits: some View {
-        L01ImpactGroup {
-            L01SafetyCell(
-                title: CheinCopy(zh: "署名方式", en: "Credit as"),
-                accessory: .value(session.creditAnonymous ? CheinCopy(zh: "匿名", en: "Anonymous") : CheinCopy(zh: "探索者", en: "Explorer"))
-            ) {
-                deck.menu = L01Menu(
-                    title: CheinCopy(zh: "在地图上怎么署名", en: "How should we credit you on the map?"),
-                    items: [
-                        L01MenuItem(title: CheinCopy(zh: "显示我的昵称", en: "Show my nickname")) {
-                            session.creditAnonymous = false
-                            session.toast(CheinCopy(zh: "署名：探索者", en: "Credited as Explorer"))
-                        },
-                        L01MenuItem(title: CheinCopy(zh: "匿名", en: "Anonymous")) {
-                            session.creditAnonymous = true
-                            session.toast(CheinCopy(zh: "之后的贡献将匿名显示", en: "Future contributions will be anonymous"))
-                        }
-                    ]
-                )
-            }
-            L01ImpactDivider()
-            L01SafetyCell(
-                title: CheinCopy(zh: "撤回我的全部贡献", en: "Withdraw all my contributions"),
-                accessory: .none,
-                destructive: true
-            ) {
-                deck.ask = L01Ask(
-                    title: CheinCopy(zh: "撤回全部贡献？", en: "Withdraw all contributions?"),
-                    message: CheinCopy(zh: "你发现的年份会从地图上移除；已经被其他玩家确认的年份会保留，但不再显示你的署名。", en: "Years you found will be removed from the map. Years other players have also confirmed will stay, but without your name."),
-                    confirm: CheinCopy(zh: "撤回", en: "Withdraw"),
-                    destructive: true
-                ) {
-                    session.withdrawn = true
-                    session.toast(CheinCopy(zh: "已撤回，地图会在几分钟内更新", en: "Withdrawn. The map will update in a few minutes"))
-                }
-            }
-        }
-        .padding(.top, CheinSpace.side + 2)
+        .padding(.bottom, CheinSpace.titleToContent)
     }
 }
 
@@ -1744,12 +1572,8 @@ private struct L01SafetyAvatar: View {
                 .frame(width: size, height: size)
                 .background {
                     if contact.id == "mom" {
-                        // #B5577B: rose = seal ink laid over accent blue
-                        ZStack {
-                            CheinColor.accent
-                            CheinColor.sealInk.opacity(0.65)
-                        }
-                        .clipShape(Circle())
+                        // #B5577B rose: seal ink mixed toward the indigo swipe tone (no rose token in the kit)
+                        Circle().fill(CheinColor.sealInk.mix(with: CheinColor.swipeMute, by: 0.4))
                     } else {
                         Circle().fill(fill)
                     }
@@ -1764,7 +1588,7 @@ struct SafetySharePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 56
     @State private var starting = false
     @State private var startTicks = 0
     @State private var pickTicks = 0
@@ -1833,10 +1657,10 @@ struct SafetySharePage: View {
                 ],
                 index: $session.safetyDur
             )
-            .padding(.horizontal, CheinSpace.side * 2) // prototype shot: track inset 32 pt from the screen edge
+            .padding(.horizontal, CheinSpace.side)
             L01Text(durationNote)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .id(session.safetyDur)
                 .transition(.opacity)
                 .animation(reduce ? nil : CheinMotion.glass, value: session.safetyDur)
@@ -1848,7 +1672,6 @@ struct SafetySharePage: View {
                 L01SafetyToggleRow(
                     symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
                     title: CheinCopy(zh: "实时路线", en: "Live route"),
-                    subtitle: CheinCopy(zh: "你走过的路和现在的位置", en: "Where you've walked and where you are now"),
                     locked: true,
                     isOn: .constant(true)
                 )
@@ -1856,38 +1679,36 @@ struct SafetySharePage: View {
                 L01SafetyToggleRow(
                     symbol: "battery.75percent",
                     title: CheinCopy(zh: "手机电量", en: "Phone battery"),
-                    subtitle: CheinCopy(zh: "电量低于 15% 时也会提醒对方", en: "They'll also be alerted if your battery drops below 15%"),
                     isOn: animated($session.seeBattery)
                 )
                 L01ImpactDivider(inset: CheinSpace.side * 2 + CheinSpace.hit)
                 L01SafetyToggleRow(
                     symbol: "clock",
                     title: CheinCopy(zh: "预计到达时间", en: "Estimated arrival"),
-                    subtitle: CheinCopy(zh: "按你的步速估算", en: "Based on your walking pace"),
                     isOn: animated($session.seeETA)
                 )
             }
             if !noContacts {
-                bubble.padding(.top, CheinSpace.side)
+                label(CheinCopy(zh: "\(contact.name.zh) 会收到", en: "\(contact.name.en) will receive"))
+                bubble
             }
             L01ImpactPill(
                 title: CheinCopy(zh: "开始共享", en: "Start sharing"),
                 symbol: "location.north.fill",
                 busy: starting,
                 enabled: !noContacts,
-                reason: CheinCopy(zh: "还没有可以分享的好友。加一位好友，或设置一位紧急联系人。", en: "You don't have anyone to share with yet. Add a friend or set an emergency contact."),
                 haptic: nil
             ) { start() }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side + 2)
-            L01Text(CheinCopy(zh: "城瘾不会把你的位置给其他任何人。共享结束后，这段路线 24 小时内从服务器删除。", en: "Chein never gives your location to anyone else. When sharing ends, the route is deleted from our servers within 24 hours."))
-                .font(.chein(.caption))
+            .padding(.top, 22)
+            L01Text(CheinCopy(zh: "结束后 24 小时内删除路线", en: "Route deleted within 24 h after"))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.s)
-            sos.padding(.top, CheinSpace.side)
+                .padding(.top, 10)
+            sos
         }
     }
 
@@ -1898,33 +1719,22 @@ struct SafetySharePage: View {
         )
     }
 
+    /// `.sfy-head`: 52 pt jade badge with the shield, 22 bold 分享实时路线.
     private var head: some View {
-        VStack(spacing: 0) {
+        HStack(spacing: 14) {
             Image(systemName: "checkmark.shield.fill")
-                .font(.chein(.title1))
+                .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
-                .background(
-                    LinearGradient(colors: [CheinColor.accent.opacity(0.32), CheinColor.surface], startPoint: .top, endPoint: .bottom),
-                    in: CheinRadius.continuous(CheinRadius.card)
-                )
-                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.18), lineWidth: 0.5))
-                .padding(.bottom, CheinRadius.s)
+                .frame(width: 52, height: 52)
+                .background(CheinSealTone.tileJade, in: CheinRadius.continuous(CheinRadius.m))
                 .accessibilityHidden(true)
-            L01Text(CheinCopy(zh: "把实时路线分享给朋友", en: "Share your live route with a friend"))
-                .font(.chein(.title3, weight: .bold))
+            L01Text(CheinCopy(zh: "分享实时路线", en: "Share live route"))
+                .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-            L01Text(CheinCopy(zh: "夜里走路时，让一个信任的人知道你在哪。只有对方能看到，结束后立刻停止。", en: "When you walk at night, let someone you trust know where you are. Only they can see it, and it stops the moment you end it."))
-                .font(.chein(.subhead))
-                .lineSpacing(3)
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                .multilineTextAlignment(.center)
-                .padding(.top, CheinRadius.xs - 2)
+                .accessibilityAddTraits(.isHeader)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinSpace.sectionTop) // prototype: badge sits ~30 pt under the large title
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
         .padding(.bottom, CheinRadius.xs)
     }
 
@@ -1940,12 +1750,14 @@ struct SafetySharePage: View {
     @ViewBuilder
     private var people: some View {
         if noContacts {
-            L01ImpactNote(text: CheinCopy(zh: "还没有可以分享的好友。加一位好友，或设置一位紧急联系人。", en: "You don't have anyone to share with yet. Add a friend or set an emergency contact."))
-            L01ImpactPill(title: CheinCopy(zh: "添加联系人", en: "Add a contact"), kind: .secondary, haptic: .selection) {
-                session.open(CheinLink.to("im-new"))
+            // safety.js no-contacts: one 添加联系人 cell in a group
+            L01ImpactGroup {
+                L01SafetyCell(
+                    symbol: "plus",
+                    title: CheinCopy(zh: "添加联系人", en: "Add a contact"),
+                    subtitle: CheinCopy(zh: "还没有可以分享的好友", en: "No one to share with yet")
+                ) { session.open(CheinLink.to("im-new")) }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs + 2)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinRadius.s + 2) {
@@ -2041,30 +1853,24 @@ struct SafetySharePage: View {
         return CheinCopy(zh: zh, en: en)
     }
 
+    /// `.sfy-prev`: 32 pt avatar + `.r5-quote` bubble (card2, 18 / 6 corners).
     private var bubble: some View {
         let bubbleShape = UnevenRoundedRectangle(
-            cornerRadii: .init(topLeading: CheinRadius.xs / 2, bottomLeading: CheinRadius.m, bottomTrailing: CheinRadius.m, topTrailing: CheinRadius.m),
+            cornerRadii: .init(topLeading: 18, bottomLeading: 6, bottomTrailing: 18, topTrailing: 18),
             style: .continuous
         )
-        return HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
-            L01SafetyAvatar(contact: contact, size: CheinSpace.titleToContent + CheinRadius.xs)
+        return HStack(alignment: .bottom, spacing: 10) {
+            L01SafetyAvatar(contact: contact, size: 32)
                 .id(contact.id)
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                L01Text(CheinCopy(zh: "\(contact.name.zh) 会收到", en: "\(contact.name.en) will receive"))
-                    .font(.chein(.caption, weight: .medium))
-                    .foregroundStyle(CheinColor.textTertiary)
-                L01Text(previewText)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinRadius.xs + 2)
-                    .background(CheinColor.secondaryFill, in: bubbleShape)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            L01Text(previewText)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, 14)
+                .background(CheinColor.raised, in: bubbleShape)
         }
-        .padding(CheinRadius.s + 2)
-        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .animation(reduce ? nil : CheinMotion.glass, value: previewText)
         .animation(reduce ? nil : CheinMotion.pop, value: contact.id)
@@ -2141,13 +1947,13 @@ struct SafetySharePage: View {
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                     }
-                    L01Text(CheinCopy(zh: "\(contact.name.zh) 2 分钟前看过你的路线", en: "\(contact.name.en) viewed your route 2 min ago"))
-                        .font(.chein(.footnote))
+                    L01Text(CheinCopy(zh: "2 分钟前看过", en: "Viewed 2 min ago"))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                 }
             }
             remain.padding(.top, CheinRadius.s + 2)
-            L01ImpactFlow(spacing: CheinRadius.xs - 2) {
+            L01ImpactFlow(spacing: CheinSpace.side) {
                 chip("point.topleft.down.curvedto.point.bottomright.up", CheinCopy(zh: "实时路线", en: "Live route"))
                 if session.seeBattery { chip("battery.75percent", CheinCopy(zh: "手机电量", en: "Phone battery")) }
                 if session.seeETA { chip("clock", CheinCopy(zh: "预计到达", en: "ETA")) }
@@ -2156,26 +1962,21 @@ struct SafetySharePage: View {
         }
         .padding(CheinSpace.side + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [CheinColor.success.opacity(0.16), CheinColor.success.opacity(0.03)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: CheinRadius.continuous(CheinRadius.card)
-        )
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.success.opacity(0.35), lineWidth: 0.5))
+        // `.sfy-live-card`: plain card, 26 radius
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.xs / 2)
         .accessibilityElement(children: .combine)
     }
 
+    /// `P.r5.badge('#5FC2A4', …)`: jade dot + 13 pt word.
     private func chip(_ symbol: String, _ title: CheinCopy) -> some View {
-        HStack(spacing: CheinRadius.xs / 2 + 1) {
-            Image(systemName: symbol).font(.chein(.caption, weight: .semibold))
+        HStack(spacing: 5) {
+            Circle().fill(CheinColor.success).frame(width: 7, height: 7).accessibilityHidden(true)
             L01Text(title)
         }
-        .font(.chein(.caption, weight: .medium))
-        .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinRadius.xs + 2)
-        .padding(.vertical, CheinRadius.xs - 2)
-        .background(CheinColor.textPrimary.opacity(0.1), in: Capsule())
+        .font(.chein(.footnote, weight: .medium))
+        .foregroundStyle(CheinColor.textSecondary)
     }
 
     @ViewBuilder
@@ -2218,56 +2019,40 @@ struct SafetySharePage: View {
         return max(0, Int(ceil(shareEnds.timeIntervalSince(date) / 60)))
     }
 
+    /// `sosHtml`: 紧急情况 · one destructive 拨打 110 cell.
     private var sos: some View {
-        HStack(spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                L01Text(CheinCopy(zh: "遇到危险", en: "In danger?"))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.destructive)
-                L01Text(CheinCopy(zh: "请先报警，再告诉朋友。", en: "Call the police first, then tell a friend."))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                deck.ask = L01Ask(
-                    title: CheinCopy(zh: "拨打 110？", en: "Call 110?"),
-                    message: CheinCopy(zh: "将用电话拨打 110。通话时，你的实时路线会继续分享给已选的朋友。", en: "This will call 110. During the call, your live route keeps being shared with the friend you chose."),
-                    confirm: CheinCopy(zh: "拨打 110", en: "Call 110"),
-                    destructive: true
-                ) {
-                    session.toast(CheinCopy(zh: "正在呼叫 110（演示）", en: "Calling 110 (demo)"))
+        VStack(alignment: .leading, spacing: 0) {
+            label(CheinCopy(zh: "紧急情况", en: "Emergency"))
+            L01ImpactGroup {
+                L01SafetyCell(symbol: "phone.fill", title: CheinCopy(zh: "拨打 110", en: "Call 110"), accessory: .none, destructive: true) {
+                    deck.ask = L01Ask(
+                        title: CheinCopy(zh: "拨打 110？", en: "Call 110?"),
+                        message: CheinCopy(zh: "通话时，实时路线继续分享给已选的朋友。", en: "During the call, your live route keeps being shared with the friend you chose."),
+                        confirm: CheinCopy(zh: "拨打 110", en: "Call 110"),
+                        destructive: true
+                    ) {
+                        session.toast(CheinCopy(zh: "正在呼叫 110", en: "Calling 110"))
+                    }
                 }
-            } label: {
-                Text(CheinCopy(zh: "拨打 110", en: "Call 110").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize()
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(L01ImpactSpringPress(scale: 0.94))
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s + 2)
-        .background(CheinColor.destructive.opacity(0.1), in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var footLinks: some View {
-        L01ImpactGroup {
-            L01SafetyCell(symbol: "eye.slash", title: CheinCopy(zh: "附近可见与位置模糊", en: "Nearby visibility & location blur")) {
-                session.open(CheinLink.to("privacy-nearby"))
-            }
-            L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) {
-                session.open(CheinLink.to("blocked-users"))
-            }
-            L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) {
-                session.open(CheinLink.to("report-list"))
+        VStack(alignment: .leading, spacing: 0) {
+            label(CheinCopy(zh: "更多", en: "More"))
+            L01ImpactGroup {
+                L01SafetyCell(symbol: "eye.slash", title: CheinCopy(zh: "附近可见与位置模糊", en: "Nearby visibility & location blur")) {
+                    session.open(CheinLink.to("privacy-nearby"))
+                }
+                L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) {
+                    session.open(CheinLink.to("blocked-users"))
+                }
+                L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) {
+                    session.open(CheinLink.to("report-list"))
+                }
             }
         }
-        .padding(.top, CheinSpace.side)
     }
 }
 
@@ -2279,11 +2064,12 @@ struct PrivacyNearbyPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var pickTicks = 0
+    @StateObject private var deck = L01Deck()
 
-    private let who: [(CheinCopy, CheinCopy)] = [
-        (CheinCopy(zh: "没有人", en: "No one"), CheinCopy(zh: "默认。附近的局里不会出现你", en: "Default. You won't appear in Nearby")),
-        (CheinCopy(zh: "好友", en: "Friends"), CheinCopy(zh: "只有互相关注的好友能看到你在附近", en: "Only friends who follow each other can see you nearby")),
-        (CheinCopy(zh: "俱乐部成员", en: "Club members"), CheinCopy(zh: "同一个俱乐部的成员能看到你在附近", en: "Members of your clubs can see you nearby"))
+    private let who: [CheinCopy] = [
+        CheinCopy(zh: "没有人", en: "Nobody"),
+        CheinCopy(zh: "互相关注的好友", en: "Mutual follows"),
+        CheinCopy(zh: "同俱乐部成员", en: "Club members")
     ]
 
     var body: some View {
@@ -2297,29 +2083,31 @@ struct PrivacyNearbyPage: View {
                 }
             }
         }
+        .accessibilityHidden(!deck.cards.isEmpty)
+        .overlay { L01DeckHost(deck: deck) }
         .cheinHaptic(.light, trigger: pickTicks)
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01Text(CheinCopy(zh: "「附近的局」能帮你找到一起走的人。是否出现在里面，由你决定，默认不出现。", en: "\"Nearby\" helps you find people to walk with. Whether you appear there is up to you — by default, you don't."))
+            // `.sfy-intro`: one 15 pt ink2 line under the large title
+            L01Text(CheinCopy(zh: "默认不出现在「附近的局」", en: "Hidden from Nearby games by default"))
                 .font(.chein(.subhead))
-                .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro sits a section gap under the large title
-                .padding(.bottom, CheinRadius.s + 4)
+                .padding(.top, -CheinRadius.s)
+                .padding(.bottom, CheinSpace.side)
             HStack(spacing: CheinRadius.xs) {
                 fuzzTile(real: true)
                 fuzzTile(real: false)
             }
             .padding(.horizontal, CheinSpace.side)
             .animation(reduce ? nil : CheinMotion.pop, value: session.nearbyWho == 0)
-            L01Text(CheinCopy(zh: "别人只能看到一个约 200 米的范围，圆心还会随机偏移，看不出你在哪栋楼；位置每 15 分钟才更新一次，看不出你往哪走。", en: "Others only see an area about 200 m across, with its centre randomly shifted, so no one can tell which building you're in. It updates only every 15 minutes, so no one can tell which way you're going."))
+            L01Text(CheinCopy(zh: "范围随机偏移 · 每 15 分钟更新", en: "Randomly offset · updates every 15 min"))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.xs + 2)
+                .foregroundStyle(CheinColor.textTertiary)
+                .padding(.horizontal, CheinSpace.side + CheinSpace.side + 4)
+                .padding(.top, 10)
             L01ImpactGroupTitle(title: CheinCopy(zh: "谁可以在附近看到我", en: "Who can see me nearby"))
             L01ImpactGroup {
                 // `.sfy-who` radio cells run without hairlines in the prototype
@@ -2333,56 +2121,29 @@ struct PrivacyNearbyPage: View {
             L01ImpactGroup {
                 L01SafetyToggleRow(
                     title: CheinCopy(zh: "夜里漫游时隐藏我", en: "Hide me while roaming at night"),
-                    subtitle: CheinCopy(zh: "每晚 21:00 – 次日 06:00 开始漫游后，附近的人看不到你", en: "From 21:00 to 06:00, once you start roaming, people nearby can't see you"),
+                    subtitle: CheinCopy(zh: "21:00 – 06:00", en: "21:00 – 06:00"),
                     isOn: toasting(\.hideNight)
                 )
                 L01ImpactDivider(inset: CheinSpace.side + CheinRadius.xs / 4)
                 L01SafetyToggleRow(
                     title: CheinCopy(zh: "漫游时一律隐藏", en: "Always hide while roaming"),
-                    subtitle: CheinCopy(zh: "只要在漫游，任何时间都不出现在附近", en: "Whenever you're roaming, at any hour, you won't appear nearby"),
+                    subtitle: CheinCopy(zh: "任何时间", en: "Any time"),
                     isOn: toasting(\.hideRoam)
                 )
                 L01ImpactDivider(inset: CheinSpace.side + CheinRadius.xs / 4)
                 L01SafetyCell(
                     symbol: "checkmark.shield.fill",
-                    title: CheinCopy(zh: "分享实时路线给朋友", en: "Share your live route with a friend"),
-                    subtitle: CheinCopy(zh: "只给你选的人看，和「附近」无关", en: "Only the person you choose sees it — separate from Nearby")
+                    title: CheinCopy(zh: "分享实时路线给朋友", en: "Share your live route with a friend")
                 ) { session.open(CheinLink.to("safety-share")) }
             }
             L01ImpactGroupTitle(title: CheinCopy(zh: "举报与拉黑", en: "Report & block"))
-            HStack(alignment: .top, spacing: CheinRadius.xs) {
-                explain(
-                    "nosign",
-                    tint: CheinColor.textPrimary,
-                    CheinCopy(zh: "拉黑", en: "Block"),
-                    CheinCopy(zh: "对方马上看不到你：", en: "They immediately lose sight of you:"),
-                    [
-                        CheinCopy(zh: "不出现在对方的「附近」", en: "You won't appear in their Nearby"),
-                        CheinCopy(zh: "看不到你的帖文和组局", en: "They can't see your posts or meetups"),
-                        CheinCopy(zh: "不能私信你", en: "They can't message you")
-                    ],
-                    CheinCopy(zh: "对方不会收到通知。", en: "They won't be notified.")
-                )
-                explain(
-                    "flag.fill",
-                    tint: CheinColor.destructive,
-                    CheinCopy(zh: "举报", en: "Report"),
-                    CheinCopy(zh: "在对方主页、消息或「附近的局」里长按即可举报。", en: "Long-press on their profile, a message or a Nearby card to report."),
-                    [
-                        CheinCopy(zh: "在 24 小时内处理", en: "Handled within 24 hours"),
-                        CheinCopy(zh: "对方看不到是谁举报的", en: "They can't see who reported them"),
-                        CheinCopy(zh: "可以同时拉黑", en: "You can block at the same time")
-                    ],
-                    CheinCopy(zh: "紧急情况请直接拨打 110。", en: "In an emergency, call 110 directly.")
-                )
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CheinSpace.side)
             L01ImpactGroup {
                 L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open(CheinLink.to("blocked-users")) }
+                L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
                 L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
+                L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
+                L01SafetyCell(symbol: "info", title: CheinCopy(zh: "拉黑与举报规则", en: "Block and report rules")) { deck.present(G1BRulesSheet()) }
             }
-            .padding(.top, CheinRadius.s)
         }
     }
 
@@ -2407,25 +2168,21 @@ struct PrivacyNearbyPage: View {
         }
     }
 
+    /// `.sfy-who .cell`: title only, accent check on the chosen row (radio group).
     private func whoRow(_ index: Int) -> some View {
         let on = session.nearbyWho == index
-        let dot = (CheinSpace.titleToContent - CheinRadius.s) / 2
         return Button { pick(index) } label: {
             HStack(spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L01Text(who[index].0).font(.chein(.body, weight: .medium)).foregroundStyle(CheinColor.textPrimary)
-                    L01Text(who[index].1).font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                ZStack {
-                    Circle().strokeBorder(on ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.3), lineWidth: 2)
-                    Circle()
-                        .fill(CheinColor.textPrimary)
-                        .padding(dot)
-                        .scaleEffect(on ? 1 : 0.001)
-                }
-                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                .animation(reduce ? nil : CheinMotion.pop, value: on)
+                L01Text(who[index])
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "checkmark")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.accent)
+                    .opacity(on ? 1 : 0)
+                    .animation(reduce ? nil : CheinMotion.glass, value: on)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
             .padding(.vertical, CheinRadius.s)
@@ -2495,16 +2252,11 @@ struct PrivacyNearbyPage: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(CheinRadius.s)
                 }
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L01Text(real ? CheinCopy(zh: "你的真实位置", en: "Your exact location") : CheinCopy(zh: "别人看到的", en: "What others see"))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    L01Text(real ? CheinCopy(zh: "只有你自己能看到", en: "Only you can see this") : CheinCopy(zh: "一个模糊范围", en: "A blurred area"))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                }
-                .padding(.horizontal, CheinRadius.s)
-                .padding(.bottom, CheinRadius.xs + 2)
+                L01Text(real ? CheinCopy(zh: "你看到的", en: "You see") : CheinCopy(zh: "别人看到的", en: "Others see"))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.bottom, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 if hidden {
                     VStack(spacing: CheinRadius.xs) {
@@ -2524,46 +2276,66 @@ struct PrivacyNearbyPage: View {
             }
         }
         .aspectRatio(1 / 1.08, contentMode: .fit)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(22))
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func explain(_ symbol: String, tint: Color, _ title: CheinCopy, _ lead: CheinCopy, _ bullets: [CheinCopy], _ foot: CheinCopy) -> some View {
+/// `sfy-rules` sheet: 拉黑 / 举报 as two key–value cards (`P.r5.kv`).
+struct G1BRulesSheet: View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: CheinSpace.sectionTop + CheinRadius.xs / 2 + 2, height: CheinSpace.sectionTop + CheinRadius.xs / 2 + 2)
-                .background(tint.opacity(tint == CheinColor.destructive ? 0.16 : 0.1), in: CheinRadius.continuous(CheinRadius.s))
-                .padding(.bottom, CheinRadius.xs + 2)
-                .accessibilityHidden(true)
-            L01Text(title)
-                .font(.chein(.subhead, weight: .bold))
+            L01Text(CheinCopy(zh: "拉黑与举报规则", en: "Block and report rules"))
+                .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(.bottom, CheinRadius.xs / 2)
-            L01Text(lead).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                ForEach(bullets.indices, id: \.self) { i in
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 2) {
-                        Text(verbatim: "•")
-                        L01Text(bullets[i])
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .accessibilityAddTraits(.isHeader)
+            group(CheinCopy(zh: "拉黑", en: "Block"), [
+                (CheinCopy(zh: "附近", en: "Nearby"), CheinCopy(zh: "对方看不到你", en: "They can't see you")),
+                (CheinCopy(zh: "帖文与组局", en: "Posts and games"), CheinCopy(zh: "对方看不到", en: "Hidden from them")),
+                (CheinCopy(zh: "私信", en: "Messages"), CheinCopy(zh: "对方不能私信你", en: "They can't message you")),
+                (CheinCopy(zh: "通知", en: "Notice"), CheinCopy(zh: "对方不会收到", en: "They aren't notified")),
+            ])
+            group(CheinCopy(zh: "举报", en: "Report"), [
+                (CheinCopy(zh: "入口", en: "Where"), CheinCopy(zh: "主页、消息或附近的局里长按", en: "Long-press on a profile, message or Nearby game")),
+                (CheinCopy(zh: "处理", en: "Handled"), CheinCopy(zh: "24 小时内", en: "Within 24 hours")),
+                (CheinCopy(zh: "匿名", en: "Anonymous"), CheinCopy(zh: "对方看不到是谁举报", en: "They can't see who reported")),
+                (CheinCopy(zh: "紧急情况", en: "Emergency"), CheinCopy(zh: "直接拨打 110", en: "Call 110 directly")),
+            ])
+        }
+        .padding(.bottom, CheinSpace.titleToContent)
+    }
+
+    private func group(_ title: CheinCopy, _ rows: [(CheinCopy, CheinCopy)]) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L01Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .padding(.horizontal, CheinSpace.side + 4)
+                .padding(.top, CheinSpace.side)
+            VStack(spacing: 0) {
+                ForEach(rows.indices, id: \.self) { i in
+                    if i > 0 {
+                        Rectangle().fill(CheinColor.separator).frame(height: 0.5).padding(.leading, 18)
                     }
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        L01Text(rows[i].0)
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        L01Text(rows[i].1)
+                            .fontWeight(.medium)
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .font(.chein(.subhead))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, CheinRadius.s)
+                    .frame(minHeight: 52)
+                    .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.top, CheinRadius.xs)
-            L01Text(foot)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .padding(.top, CheinRadius.xs)
-            Spacer(minLength: 0)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, CheinRadius.s + 2)
-        .padding(.vertical, CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .accessibilityElement(children: .combine)
     }
 }
 

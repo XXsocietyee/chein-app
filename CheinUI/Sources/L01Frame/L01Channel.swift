@@ -163,7 +163,7 @@ struct ChannelRoot: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: CheinRadius.xs) {
                 L01ChanRailButton(
-                    content: .symbol("bubble.left.and.bubble.right.fill"),
+                    content: .symbol("message.fill"),
                     tint: CheinColor.secondaryFill,
                     selected: selection == "dm",
                     unread: dmUnread > 0,
@@ -299,9 +299,11 @@ struct ChannelRoot: View {
             }
             .clipShape(L01ChanPanelShape())
             .overlay(L01ChanPanelShape().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-            .ignoresSafeArea(edges: .bottom)
         }
         .clipShape(L01ChanPanelShape())
+        // ref handoff/parity-ref-1220/all/channel.jpg: the panel and its list run on under the dock (the dock is a
+        // bottom safe-area inset; every panel list already ends with dock-height padding), no hard edge above it.
+        .ignoresSafeArea(.container, edges: .bottom)
     }
 
     @ViewBuilder

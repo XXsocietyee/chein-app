@@ -189,16 +189,25 @@ struct L02TopicList: View {
     @ViewBuilder
     private var content: some View {
         if current == "loading" {
-            VStack(spacing: CheinRadius.s) {
-                ForEach(0..<3, id: \.self) { _ in
-                    L02TASkeleton(height: L02TALayout.topicSkeleton)
+            // `A1.skel('rows', 5)`: stamp-sized block + two text lines per row.
+            VStack(spacing: 0) {
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(spacing: 16) {
+                        G1CSkeletonBlock(height: 92, radius: 4, width: 76)
+                        VStack(alignment: .leading, spacing: 8) {
+                            G1CSkeletonBlock(height: 16, radius: 4, width: 140)
+                            G1CSkeletonBlock(height: 13, radius: 4, width: 100)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 12)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, L02TALayout.paperSide)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))
         } else if current == "error" {
-            L02TARetryBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load recommended themes")) {
+            L02TARetryBox(title: CheinCopy(zh: "推荐主题没有加载出来", en: "Featured themes didn't load")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive(reset: true) }
                 } else {
@@ -208,8 +217,7 @@ struct L02TopicList: View {
         } else if current == "empty" {
             L02TAStateBox(
                 symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
-                detail: CheinCopy(zh: "这个城市还没有推荐主题，换个城市看看", en: "No recommended themes in this city yet. Try another city").text(lang),
+                title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
                 actionTitle: L02Copy.switchCity.text(lang),
                 action: { citySheet = true }
             )
@@ -282,7 +290,8 @@ struct L02TopicList: View {
                     .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(topic.priceText(lang))
+                // `.a1-trow .pr`: ¥39 / 免费 (no 起 on this list).
+                Text(listPrice(topic))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
                     .lineLimit(1)
@@ -305,6 +314,11 @@ struct L02TopicList: View {
         .accessibilityIdentifier("topic.card")
         .accessibilityLabel(Text("\(topic.title.text(lang))，\(topic.sub.text(lang))，\(topic.priceText(lang))"))
         .accessibilityHint(Text(CheinCopy(zh: "打开主题详情", en: "Opens theme details").text(lang)))
+    }
+
+    private func listPrice(_ topic: L02Topic) -> String {
+        if topic.unknownPrice { return topic.priceText(lang) }
+        return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
     }
 
     @ViewBuilder private func topicMark(_ title: String, size: CheinTextStyle) -> some View {
@@ -419,9 +433,9 @@ struct L02ActivityList: View {
         .init(zh: "我的", en: "Mine")
     ]
     private let emptyTitles: [CheinCopy] = [
-        .init(zh: "暂无进行中的活动", en: "No events in progress"),
-        .init(zh: "暂无即将上线的活动", en: "No upcoming events"),
-        .init(zh: "暂无已结束的活动", en: "No ended events"),
+        .init(zh: "没有进行中的活动", en: "No events in progress"),
+        .init(zh: "没有即将上线的活动", en: "No upcoming events"),
+        .init(zh: "没有已结束的活动", en: "No ended events"),
         .init(zh: "还没有参与的活动", en: "No events joined yet")
     ]
 
@@ -432,7 +446,8 @@ struct L02ActivityList: View {
     private var bound: Bool { current == "normal" || current == "refreshing" }
 
     /// `sf.hidden = tab === 3` runs only in the bound states.
-    private var showsSearch: Bool { bound ? tab != 3 : true }
+    /// A1 (zzz-a1-1219f.js): the search field stays above the segmented control on every tab.
+    private var showsSearch: Bool { true }
 
     private var shown: [L02Event] {
         guard bound else { return [] }
@@ -473,7 +488,6 @@ struct L02ActivityList: View {
                 }
             }
         )
-        .padding(.top, -CheinRadius.s)
         .l02PaperScreen()
         .onAppear { if (state == "signed-out" || state == "denied") && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
@@ -542,7 +556,7 @@ struct L02ActivityList: View {
         } else if current == "error" || (tab == 3 && liveMineFailed && !mineSignedOut) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 manageRow(both: false)
-            L02TARetryBox(title: CheinCopy(zh: "活动列表没能打开", en: "Couldn't open the event list")) {
+            L02TARetryBox(title: CheinCopy(zh: "活动没有加载出来", en: "Events didn't load")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive() }
                 } else {
@@ -1009,64 +1023,9 @@ fileprivate struct L02TAStateBox: View {
     var busy = false
     var action: (() -> Void)? = nil
 
+    /// `.a1-cuv` (core/a1-skin-1219f.js): ink3 symbol, 20 pt title, 15 pt detail, small primary capsule.
     var body: some View {
-        VStack(spacing: L02TALayout.bodyX) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: L02TALayout.iconDisc, height: L02TALayout.iconDisc)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .l02Wrap()
-            if let detail, !detail.isEmpty {
-                Text(detail)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .l02Wrap()
-            }
-            if let actionTitle, let action {
-                pill(actionTitle, action: action)
-                    .padding(.top, L02TALayout.chipGap)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .padding(.horizontal, L02TALayout.bodyX + CheinRadius.xs)
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
-        }
-        .padding(.vertical, CheinSpace.sectionTop - 2)
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func pill(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            ZStack {
-                Text(label)
-                    .font(.chein(.body, weight: .semibold))
-                    .lineLimit(1)
-                    .opacity(busy ? 0 : 1)
-                if busy {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
-                }
-            }
-            .foregroundStyle(CheinColor.primaryText)
-            .padding(.horizontal, L02TALayout.bodyX + CheinRadius.xs)
-            .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.primaryFill, in: Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(L02PressStyle(scale: 0.98))
-        .allowsHitTesting(!busy)
-        .accessibilityLabel(Text(label))
+        G1CUnavailable(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, busy: busy, action: action)
     }
 }
 
@@ -1081,9 +1040,9 @@ fileprivate struct L02TARetryBox: View {
 
     var body: some View {
         L02TAStateBox(
-            symbol: "exclamationmark.triangle",
+            symbol: "wifi.slash",
             title: title.text(lang),
-            detail: L02Copy.net.text(lang),
+            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
             actionTitle: L02Copy.retry.text(lang),
             busy: busy,
             action: retry

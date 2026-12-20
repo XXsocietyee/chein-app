@@ -22,6 +22,8 @@ struct HomePage: View {
     @State private var retries = 0
     @State private var feedTab = 0
     @State private var model = L01HomeModel()
+    /// The `privacy` review state: the 隐私保护 consent as a system sheet (prototype `.a1-sheetcard`).
+    @State private var privacySheet = false
 
     private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     private var isSample: Bool { L01Live.provider == nil && CheinData.showsSample("home") }
@@ -61,6 +63,12 @@ struct HomePage: View {
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
         }
+        .sheet(isPresented: $privacySheet) {
+            L01HomePrivacySheet { privacySheet = false }
+                .environmentObject(session)
+                .environment(\.cheinLang, lang)
+        }
+        .onAppear { if isSample && state == "privacy" { privacySheet = true } }
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: retries)
         .task { if !isSample { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) } }
@@ -86,7 +94,7 @@ struct HomePage: View {
                     citySheet = true
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "mappin.and.ellipse").font(.chein(.footnote, weight: .semibold))
+                        Image(systemName: "mappin").font(.chein(.footnote, weight: .semibold))
                         Text(L01HomeCity.short(cityKey, lang)).font(.chein(.body, weight: .semibold))
                         Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
                     }
@@ -108,9 +116,10 @@ struct HomePage: View {
                     taps += 1
                     session.open("notifications")
                 } label: {
-                    Image(systemName: "bell").padding(.horizontal, 4)
+                    // `.glass-btn.a1-bellb`: a 44 pt circle like search, the badge on its corner.
+                    Image(systemName: "bell")
                 }
-                .buttonStyle(CheinPaperGlassStyle(.capsule))
+                .buttonStyle(CheinPaperGlassStyle())
                 .overlay(alignment: .topTrailing) {
                     if let unread = content.unread, unread > 0 {
                         Text(verbatim: unread > 99 ? "99+" : "\(unread)")
@@ -130,17 +139,25 @@ struct HomePage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 1)
         .padding(.bottom, 6)
     }
 
     // MARK: passport card (`.a1-pass`)
 
+    private var signedOut: Bool { source.profileState(state) == "signed-out" }
+
     private var passCard: some View {
-        let pass = content.pass
+        var pass = content.pass
+        if signedOut {
+            // `A1.passport({ signedOut })`: 0 stamped, every seal an outline, 登录后开始收集, tap → 登录.
+            pass.count = 0
+            pass.seals = pass.seals.map { L01HomeSeal(glyph: $0.glyph, stamped: false) }
+            pass.distance = nil
+        }
+        let out = signedOut
         return Button {
             taps += 1
-            session.open("roam-passport")
+            session.open(out ? "login" : "roam-passport")
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -161,16 +178,16 @@ struct HomePage: View {
                 .padding(.top, 6)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 12) {
                     ForEach(Array(pass.seals.enumerated()), id: \.offset) { index, seal in
-                        CheinPaperSeal(seal.glyph, size: 38, angle: seal.stamped ? L01A1.tilt(index) : 0, stamped: seal.stamped)
-                            .scaleEffect(seal.stamped ? 1.06 : 1)
-                            .shadow(color: seal.stamped ? .black.opacity(0.3) : .clear, radius: 2, y: 2)
+                        // `.a1-seal` (z 38): drawn heavy (L01A1Seal); the paper seal read thin next to the reference (parity 12-20).
+                        L01A1Seal(glyph: seal.glyph, size: 38, rotation: seal.stamped ? L01A1.tilt(index) : 0, off: !seal.stamped)
                     }
                 }
                 .padding(.top, 16)
                 .padding(.horizontal, 4)
                 Rectangle().fill(CheinPaper.line).frame(height: 0.5).padding(.top, 18)
                 HStack(spacing: 8) {
-                    Text(pass.next.map { CheinCopy(zh: "下一枚 · ", en: "Next · ").text(lang) + $0 } ?? CheinCopy(zh: "去漫游收集印章", en: "Roam to collect stamps").text(lang))
+                    Text(out ? CheinCopy(zh: "登录后开始收集", en: "Sign in to start collecting").text(lang)
+                         : pass.next.map { CheinCopy(zh: "下一枚 · ", en: "Next · ").text(lang) + $0 } ?? CheinCopy(zh: "去漫游收集印章", en: "Roam to collect stamps").text(lang))
                         .font(.chein(.subhead, weight: .medium))
                         .foregroundStyle(CheinPaper.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -211,29 +228,48 @@ struct HomePage: View {
     private var exploreButton: some View {
         Button {
             taps += 1
-            session.select(tab: .roam)
+            if signedOut { session.open("login") } else { session.select(tab: .roam) }
         } label: {
-            Label(CheinCopy(zh: "开始探索", en: "Start exploring").text(lang), systemImage: "safari")
-                .labelStyle(L01A1CenteredLabel())
+            if signedOut {
+                // Signed out the one primary is 登录 (`A1.cta('登录')`), no icon.
+                Text(CheinCopy(zh: "登录", en: "Sign in").text(lang))
+            } else {
+                Label(CheinCopy(zh: "开始探索", en: "Start exploring").text(lang), systemImage: "safari")
+                    .labelStyle(L01A1CenteredLabel())
+            }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        .accessibilityIdentifier("home.explore")
+        .frame(minHeight: CheinSealMetric.cta)
+        .accessibilityIdentifier(signedOut ? "home.signInPrimary" : "home.explore")
     }
 
     private var ticketRow: some View {
-        let signedOut = source.profileState(state) == "signed-out"
-        return L01A1Group {
-            L01A1Row(
-                tile: signedOut ? "person.fill" : "ticket.fill",
-                tint: CheinPaper.seal,
-                title: signedOut ? CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang) : CheinCopy(zh: "我的票夹", en: "My tickets").text(lang),
-                value: signedOut ? nil : content.tickets.map { CheinCopy(zh: "\($0) 张待使用", en: "\($0) to use").text(lang) },
-                titleWeight: .regular
-            ) {
-                taps += 1
-                session.open(signedOut ? "login" : "ticket-wallet")
+        L01A1Group {
+            if signedOut {
+                // Signed out: 先逛逛 · 不登录也能看主题和活动 → 漫游 (the primary above already signs in).
+                CheinPaperA1Row(
+                    lead: .icon("safari.fill", tint: CheinSealTone.tileStone),
+                    title: CheinCopy(zh: "先逛逛", en: "Look around first").text(lang),
+                    sub: CheinCopy(zh: "不登录也能看主题和活动", en: "Browse themes and events without signing in").text(lang),
+                    dense: true
+                ) {
+                    taps += 1
+                    session.select(tab: .roam)
+                }
+                .accessibilityIdentifier("home.browse")
+            } else {
+                L01A1Row(
+                    tile: "ticket.fill",
+                    tint: CheinPaper.seal,
+                    title: CheinCopy(zh: "我的票夹", en: "My tickets").text(lang),
+                    value: content.tickets.map { CheinCopy(zh: "\($0) 张待使用", en: "\($0) to use").text(lang) },
+                    titleWeight: .regular
+                ) {
+                    taps += 1
+                    session.open("ticket-wallet")
+                }
+                .accessibilityIdentifier("home.tickets")
             }
-            .accessibilityIdentifier(signedOut ? "home.signIn" : "home.tickets")
         }
     }
 
@@ -357,7 +393,7 @@ struct HomePage: View {
                     }
                     .padding(20)
                 }
-                .overlay(alignment: .topTrailing) { CheinPaperSeal("颂", size: 50, angle: 4).padding(16) }
+                .overlay(alignment: .topTrailing) { L01A1Seal(glyph: "颂", size: 50, rotation: 4).padding(16) }
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .buttonStyle(L01PressStyle(scale: 0.97))
@@ -684,12 +720,13 @@ enum L01A1 {
     static let gap: CGFloat = 16
     /// Section rhythm: 32 pt between a block and the next `.a1-head`.
     static let section: CGFloat = 32
-    static let barGap: CGFloat = 10
+    /// Nav row → passport card: 11 pt in the reference (was 16 with the bar's own 6 pt bottom).
+    static let barGap: CGFloat = 5
     static let stampWidth: CGFloat = 228
     static let stampHeight: CGFloat = 270
 
-    /// Stamped seals sit slightly askew (−3° … 3°), the same angle for the same slot.
-    static func tilt(_ index: Int) -> Double { [-3, 2, 0, 3, -2, 1][index % 6] }
+    /// Stamped seals sit askew by the prototype's `ROT` table (zzz-a1-roots-1219f.js), the same angle per slot.
+    static func tilt(_ index: Int) -> Double { [-6, 4, -3, 7, -4, 3, -7, 5, -2, 6, -5, 2][index % 12] }
 
     static func kind(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
         if card.beta { return CheinCopy(zh: "Beta 试玩", en: "Beta").text(lang) }
@@ -863,4 +900,65 @@ struct L01A1MetaLine: View {
     L01FrameShell(page: "home", state: "loading")
         .environment(\.cheinLoginHost, .preview)
         .preferredColorScheme(.dark)
+}
+
+
+/// `home@privacy`: 隐私保护 — three facts, the legal line, 同意并继续 / 不同意 (zzz-a1-roots-1219f.js `.a1-sheetcard`),
+/// on a system sheet sized to its content so drag-to-dismiss and VoiceOver stay native.
+struct L01HomePrivacySheet: View {
+    let done: () -> Void
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @State private var agreed = 0
+
+    private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(t("隐私保护", "Privacy"))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 24)
+                .padding(.bottom, 14)
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置只用于城市和漫游", "Location is only for your city and roams"),
+                                dense: true, chevron: false)
+                CheinPaperA1Row(lead: .icon("lock.fill", tint: CheinSealTone.tileStone), title: t("只在用到时收集", "Collected only when used"),
+                                dense: true, chevron: false, divider: true)
+                CheinPaperA1Row(lead: .icon("gearshape.fill", tint: CheinPaper.tintSlate), title: t("随时在设置里撤回", "Withdraw any time in Settings"),
+                                dense: true, divider: true) { session.open("privacy") }
+            }
+            .padding(.horizontal, -CheinPaper.side)
+            HStack(spacing: 4) {
+                Text(t("继续即表示同意", "By continuing you agree to"))
+                Button(t("《用户服务协议》", "Terms")) { session.open("legal") }
+                Text(t("和", "and"))
+                Button(t("《隐私保护指引》", "Privacy Policy")) { session.open("legal") }
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinPaper.ink2)
+            .tint(CheinPaper.coral)
+            .buttonStyle(.borderless)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            CheinSealPrimaryButton(t("同意并继续", "Agree and continue")) {
+                agreed += 1
+                done()
+            }
+            Button(t("不同意", "Disagree"), action: done)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(CheinPaper.raised, in: Capsule())
+                .buttonStyle(CheinSealPressStyle())
+                .padding(.top, 10)
+        }
+        .padding(.horizontal, CheinPaper.side)
+        .padding(.bottom, 20)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.card)
+        .sensoryFeedback(.success, trigger: agreed)
+    }
 }

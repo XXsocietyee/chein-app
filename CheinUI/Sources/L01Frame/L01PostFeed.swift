@@ -191,11 +191,13 @@ struct PostFeedPage: View {
                 }
                 .padding(.top, -CheinRadius.xs)
                 if signedOut {
-                    L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
+                    L01ClubsSignedOut(
+                        title: CheinCopy(zh: "登录后查看帖文", en: "Sign in to view posts"),
+                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts")
+                    )
                 } else {
-                    if shown == "refreshing" { refreshDot }
-                    // v1 sells no pass. The live card stays when the list fails or is empty and does not quote a price.
-                    if shown == "normal" || shown == "refreshing" || shown == "error" || shown == "empty" { storeCard }
+                    // threads.js: the feed opens straight on the compose row (no store card above it).
+                    if shown == "refreshing" { refreshBanner }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
                     if shown == "loading" {
@@ -206,7 +208,6 @@ struct PostFeedPage: View {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
-                            detail: CheinCopy(zh: "关注一些玩家，或者发第一条，分享你在城市里的发现", en: "Follow some players, or post the first one to share what you've found in the city"),
                             actionTitle: CheinCopy(zh: "发帖", en: "Post")
                         ) { session.open("post-compose") }
                     } else {
@@ -233,8 +234,8 @@ struct PostFeedPage: View {
             // Prototype error state (threads.js): 加载失败 + the feed detail; 重试 settles back to normal.
             L01ClubsStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                detail: CheinCopy(zh: "帖文没有加载出来，检查网络后重试", en: "Posts didn't load. Check your connection and try again."),
+                title: CheinCopy(zh: "动态加载失败", en: "Couldn't load posts"),
+                detail: CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again."),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry")
             ) {
                 session.setState("post-feed", "normal")
@@ -278,81 +279,17 @@ struct PostFeedPage: View {
         }
     }
 
-    /// Loaded feed only: the Shanghai pass sits above compose (threads.js store card).
-    private var storeCard: some View {
-        Button { session.open("market") } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                // The city, theme count and theme names are the sample pass; a live card names no pass contents.
-                HStack {
-                    L01Text(source == .preview ? CheinCopy(zh: "上海通票", en: "Shanghai pass") : CheinCopy(zh: "城市通票", en: "City passes"))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer(minLength: CheinSpace.side)
-                    if source == .preview {
-                        L01Text(CheinCopy(zh: "5 个主题", en: "5 themes"))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
-                }
-                if source == .preview {
-                    HStack(spacing: CheinRadius.xs) {
-                        ForEach(["外滩夜行档案", "城市相机", "高温末日逃生"], id: \.self) { name in
-                            Text(chip(name))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .padding(.horizontal, CheinRadius.s)
-                                .padding(.vertical, CheinRadius.xs / 2)
-                                .background(CheinColor.secondaryFill, in: Capsule())
-                        }
-                    }
-                }
-                HStack {
-                    if source == .preview {
-                        Text(verbatim: "¥99.00")
-                            .font(.chein(.subhead, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                        Spacer(minLength: CheinSpace.side)
-                        Text(CheinCopy(zh: "获取通票", en: "Get a combo pass").text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .padding(.horizontal, CheinRadius.s)
-                            .frame(minHeight: 32)
-                            .background(CheinColor.primaryFill, in: Capsule())
-                    } else {
-                        // Purchases are off. The live card opens the pass page and does not quote a price.
-                        Text(CheinCopy(zh: "通行证暂未开放", en: "Pass not available yet").text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
-                        Spacer(minLength: 0)
-                    }
-                }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
-        }
-        .buttonStyle(L01PressStyle())
-        .accessibilityIdentifier("posts.pass")
-    }
-
-    private func chip(_ zh: String) -> String {
-        switch zh {
-        case "外滩夜行档案": return CheinCopy(zh: zh, en: "Bund Night Walk archive").text(lang)
-        case "城市相机": return CheinCopy(zh: zh, en: "City Camera").text(lang)
-        default: return CheinCopy(zh: zh, en: "Heatwave Escape").text(lang)
-        }
-    }
-
-    /// threads.js refreshing: a shimmering 26 pt dot above the compose row until the state settles.
-    private var refreshDot: some View {
-        Circle()
-            .fill(CheinColor.textPrimary.opacity(0.06))
-            .frame(width: L01FeedSize.refreshDot, height: L01FeedSize.refreshDot)
-            .l01ClubsShimmer()
-            .frame(maxWidth: .infinity, minHeight: L01FeedSize.refreshHeight)
-            .transition(.opacity)
-            .accessibilityLabel(Text(CheinCopy(zh: "刷新中", en: "Refreshing").text(lang)))
+    /// threads.js refreshing: `<div class="banner" style="margin:12px 16px">正在更新帖文</div>` above compose until the
+    /// state settles.
+    private var refreshBanner: some View {
+        L01HomeNotice(
+            text: CheinCopy(zh: "正在更新帖文", en: "Updating posts"),
+            symbol: "arrow.triangle.2.circlepath",
+            tone: CheinColor.textSecondary
+        )
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .transition(.opacity)
     }
 }
 

@@ -16,7 +16,6 @@ struct L01MeLive: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var live: CheinLoad<L01LiveProfile> = .loading
-    @State private var ticketTaps = 0
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -96,44 +95,14 @@ struct L01MeLive: View {
     }
 
     private var header: some View {
-        VStack(spacing: 0) {
-            Button { session.open("profile-edit") } label: {
-                L01CurrentAvatar(size: 96)
-                    // box-shadow 0 0 0 3px var(--bg), 0 0 0 4.5px rgba(255,111,97,.7)
-                    .padding(3)
-                    .overlay(Circle().strokeBorder(CheinPaper.coral.opacity(0.7), lineWidth: 1.5).padding(-1.5))
-                    .overlay(alignment: .bottomTrailing) {
-                        if (profile?.stampBook?.stamped ?? 0) > 0 {
-                            CheinPaperSeal("探", size: 30, angle: -8)
-                                .offset(x: 6 - 3, y: 2 - 3)
-                        }
-                    }
-                    .padding(1.5)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(L01PressStyle())
-            .accessibilityLabel(Text(t("编辑资料", "Edit profile")))
-            Button { session.open("user-profile-self") } label: {
-                VStack(spacing: 2) {
-                    Text(verbatim: account.displayName.text(lang))
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinPaper.ink)
-                    Text(verbatim: subtitle)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink2)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .padding(.top, 14 - 1.5)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinPaper.side)
-        .padding(.bottom, 22)
+        L01MeA1Header(
+            name: account.displayName.text(lang),
+            subtitle: subtitle,
+            sealed: (profile?.stampBook?.stamped ?? 0) > 0,
+            avatarLabel: t("编辑资料", "Edit profile"),
+            onAvatar: { session.open("profile-edit") },
+            onName: { session.open("user-profile-self") }
+        )
     }
 
     /// `A1.stats(…, { cols: 4 })`. 关注 / 粉丝 stay counts: the server has no follow-list route yet.
@@ -149,58 +118,14 @@ struct L01MeLive: View {
         ]
     }
 
-    /// `.a1-me-strip`: the first eight seals of the season book, 冬季 · 老城 + n / 12, chevron.
+    /// `.a1-me-strip` (L01MeA1Strip).
     private func strip(_ book: L01LiveStampBook) -> some View {
-        let angles: [Double] = [-6, 4, -3, 7, -4, 3, -7, 5]
-        return Button { session.open("roam-passport") } label: {
-            HStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    ForEach(Array(book.seals.prefix(8).enumerated()), id: \.offset) { i, seal in
-                        CheinPaperSeal(seal.glyph, size: 24, angle: seal.stamped ? angles[i % angles.count] : 0, stamped: seal.stamped)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: book.title)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                    Text(verbatim: "\(book.stamped) / \(book.seals.count)")
-                        .font(.chein(.footnote))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinPaper.ink2)
-                }
-                .fixedSize()
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink3)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .buttonStyle(L01PressStyle(scale: 0.97))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(book.title) \(book.stamped) / \(book.seals.count)"))
-        .accessibilityAddTraits(.isButton)
-        .padding(.horizontal, CheinPaper.side)
+        L01MeA1Strip(title: book.title, seals: book.seals) { session.open("roam-passport") }
     }
 
-    /// `A1.cta('票夹', …, { icon: 'ticket' })`: the one primary capsule, 54 pt, cream on ink.
+    /// `A1.cta('票夹', …, { icon: 'ticket' })`.
     private var ticketButton: some View {
-        Button {
-            ticketTaps += 1
-            session.open("ticket-wallet")
-        } label: {
-            Label(t("票夹", "Tickets"), systemImage: "ticket.fill")
-                .labelStyle(.titleAndIcon)
-        }
-        .buttonStyle(CheinDockButtonStyle(.primary))
-        .frame(minHeight: 54)
-        .cheinHaptic(.medium, trigger: ticketTaps)
-        .accessibilityIdentifier("me.tickets")
-        .padding(.horizontal, CheinPaper.side)
+        L01MeA1TicketButton(title: t("票夹", "Tickets")) { session.open("ticket-wallet") }
     }
 
     // MARK: 我的

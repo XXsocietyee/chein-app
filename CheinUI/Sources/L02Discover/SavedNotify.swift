@@ -180,7 +180,7 @@ struct L02MyLikes: View {
         if currentIDs.isEmpty {
             L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))
         } else {
-            VStack(spacing: tab == 0 ? CheinRadius.s : CheinRadius.s + CheinRadius.xs / 4) {
+            VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 if tab == 0 {
                     ForEach(Array(visiblePosts.enumerated()), id: \.element.id) { index, post in
                         postCard(post)
@@ -218,7 +218,8 @@ struct L02MyLikes: View {
                     .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { postMenu = post.id }
+                // `.home-search-fav .glass-btn`: 36 pt disc in the card head (hit area stays 44 pt).
+                L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more, size: 36) { postMenu = post.id }
             }
             Text(post.text.text(lang))
                 .font(.chein(.subhead))
@@ -274,7 +275,7 @@ struct L02MyLikes: View {
     private func lineLabel(_ symbol: String, _ count: String?, _ ink: Color) -> some View {
         HStack(spacing: CheinRadius.xs / 2 + 1) {
             Image(systemName: symbol)
-                .font(.chein(.subhead))
+                .font(.chein(.footnote))
             if let count {
                 Text(count)
                     .font(.chein(.footnote))
@@ -579,8 +580,8 @@ struct L02Notifications: View {
         } else if live == "empty" {
             L02SNStateBox(
                 symbol: "bell",
+                // zzz-a1-1219f.js drops the explanatory line under the empty title.
                 title: CheinCopy(zh: "还没有通知", en: "No notifications yet").text(lang),
-                detail: CheinCopy(zh: "有人点赞、评论，或者你报名的活动快开始时，会在这里告诉你", en: "You'll be told here when someone likes or comments, or an event you signed up for is about to start").text(lang),
                 actionTitle: CheinCopy(zh: "去逛逛", en: "Browse").text(lang),
                 action: {
                     if let rootTab { rootTab("home", nil, nil) }
@@ -964,7 +965,8 @@ private struct L02SNNoticeRow: View {
     @State private var pressed = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        // zzz-a1-1219f.js `.nrow{padding:14px 20px;gap:14px;min-height:76px}`.
+        HStack(alignment: .top, spacing: 14) {
             Image(systemName: glyph)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.onSeal)
@@ -972,11 +974,11 @@ private struct L02SNNoticeRow: View {
                 .background { iconFill.clipShape(Circle()) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     titleLine
                     bodyLine
                 }
-                .padding(.bottom, CheinRadius.s)
+                .padding(.bottom, 14)
                 Rectangle().fill(CheinPaper.line).frame(height: 0.5).accessibilityHidden(true)
             }
             if thumb {
@@ -1027,7 +1029,7 @@ private struct L02SNNoticeRow: View {
             Text(item.body.text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinPaper.ink2)
-                .lineSpacing(CheinRadius.xs / 4)
+                .lineSpacing(CheinRadius.xs / 2)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onMore) {
@@ -1114,11 +1116,7 @@ struct L02NotifySettings: View {
                         L02SNGroupTitle(title: group.0.text(lang))
                         groupCard(group.1)
                     }
-                    Text(CheinCopy(zh: "提醒和小程序的订阅消息一致；在 App 里通过推送送达，进行中的漫游会显示在灵动岛。", en: "Reminders match the mini program's subscription messages. In the app they arrive as push, and an ongoing roam shows in the Dynamic Island.").text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l02Wrap()
-                        .padding(.horizontal, CheinSpace.side * 2)
+                    // zzz-a1-1219f.js drops the `.group-foot` line under the last group.
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop * 2)
@@ -1127,7 +1125,7 @@ struct L02NotifySettings: View {
             overlays
         }
         .l02Screen(.settings)
-        .l02SNBar(L02SNCopy.settings.text(lang), large: false, onBack: { session.pop() })
+        .l02SNBar(L02SNCopy.settings.text(lang), onBack: { session.pop() })
         .cheinHaptic(.warning, trigger: warnTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .onAppear(perform: seed)

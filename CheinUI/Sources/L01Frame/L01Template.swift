@@ -3,25 +3,22 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-// MARK: - 模板 root (proto/pages/core/roots.js `template`)
+// MARK: - 模板 root (proto/pages/core/zzz-a1-roots-1219f.js `template`, over roots.js)
 //
 // Prototype behaviour carried over:
-// - large title 模板 with only a search icon top-right (owner 12-12);
-// - Telegram folder tabs 主题 / 玩法: one glass capsule, count badges, a dark see-through pill that travels and
-//   swells into a lens for 0.3 s while it moves;
-// - the top carousel auto-advances every 3 s, pauses 5 s after a touch, its dots follow the swipe, and the page's
-//   blurred background cross-fades to the current cover;
+// - large title 模板 with 我的模板 (tray) and the publish ＋ top-right; ＋ opens 发布主题 / 发布玩法模板 / 导入游戏 /
+//   导入 AR 模型 (merchant-locked and publish-error answer with one line instead);
+// - the system segmented control 主题 / 玩法 (iOS track + sliding thumb);
+// - a featured rail of perforated stamps (252 × 168) with title and tag · meta under each, swiped by hand;
 // - tag chips really filter both lists (empty sections hide; nothing left shows the category empty state);
-// - rows and cards rise in with a 0.04 s stagger, press feedback, long-press lift + glass menu (zz-ix);
-// - pull-to-refresh at the top: the 印 ring inks with the pull, light haptic at 64 pt, 已刷新 + success on release;
-// - scrolling hides the dock and shows the publish ＋ (Shell, `dockHide` + `plus`).
+// - `.a1-list` rows (56 pt cover, title, tag · meta, price, chevron), long-press lift + menu (zz-ix);
+// - system pull-to-refresh; merchant permission notes are one row each.
 
 struct TemplateRoot: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var carouselPos: Int?
     /// Live templates (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveTemplates>? = nil
     @State private var reloads = 0
@@ -58,7 +55,6 @@ struct TemplateRoot: View {
         if let loaded { return loaded.themes.prefix(3).map(TemplateRoot.topic) }
         return Array(L01Fixtures.topics.prefix(3))
     }
-    private var ambientIndex: Int { shown == "normal" ? session.carousel : 0 }
 
     private func load() async {
         guard let provider = L01Live.provider else {
@@ -69,129 +65,127 @@ struct TemplateRoot: View {
         let result = await provider.l01Templates()
         guard !Task.isCancelled else { return }
         live = result
-        if case .loaded(let value) = result {
-            let count = min(3, value.themes.count)
-            session.carouselCount = count
-            if session.carousel >= count { session.carousel = 0 }
-        }
     }
 
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "模板", en: "Templates")) {
-                    L01IconButton(system: "bell", label: CheinCopy(zh: "消息", en: "Messages")) { session.open("im-list") }
-                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "tray", label: CheinCopy(zh: "我的模板", en: "My templates")) { session.open("my-templates") }
                         .background(.ultraThinMaterial, in: Circle())
-                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                    L01IconButton(system: "plus", label: CheinCopy(zh: "发布", en: "Publish")) { publish() }
                         .background(.ultraThinMaterial, in: Circle())
                 }
-                merchantNotes
-                L01TplFolderTabs(
-                    titles: [CheinCopy(zh: "主题", en: "Themes"), CheinCopy(zh: "玩法", en: "Games")],
-                    counts: loaded.map { [$0.themes.count, $0.games.count] } ?? [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
-                    index: $session.templateTab
+                CheinPaperSegmented(
+                    [CheinCopy(zh: "主题", en: "Themes").text(lang), CheinCopy(zh: "玩法", en: "Games").text(lang)],
+                    selection: Binding(
+                        get: { min(max(session.templateTab, 0), 1) },
+                        set: { next in session.templateTab = next }
+                    )
                 )
-                .padding(.top, CheinSpace.side)
-                .padding(.bottom, CheinSpace.titleToContent)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
                 content
             }
-            .overlay(alignment: .top) {
-                L01TplPullRefresh {
-                    session.toast(L01TplPullRefresh.refreshed)
-                    if live != nil { reloads += 1 }
-                }
-            }
         }
+        .refreshable { await pullRefresh() }
         .padding(.top, -CheinSpace.side)
-        .background {
-            ZStack {
-                L01TplAmbient(tint: L01TplTint.of(ambientIndex), picture: cards.indices.contains(ambientIndex) ? cards[ambientIndex].picture : nil)
-                    .id(ambientIndex)
-                    .transition(.opacity)
-            }
-            .animation(reduce ? nil : CheinMotion.sheet, value: ambientIndex)
-        }
-        .onAppear { session.startCarousel() }
+        .background { CheinSealTone.ground.ignoresSafeArea() }
         .task(id: reloads) { await load() }
     }
 
-    @ViewBuilder
-    private var merchantNotes: some View {
-        if live == nil && (shown == "merchant" || shown == "merchant-locked" || shown == "merchant-error" || shown == "publish-error") {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                if shown == "merchant-error" {
-                    L01HomeNotice(
-                        text: CheinCopy(zh: "岗位权限没加载出来，点此重试", en: "Role permissions didn't load. Tap to retry."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
-                    ) { session.setState("template", "merchant") }
-                }
-                if shown == "publish-error" {
-                    L01HomeNotice(
-                        text: CheinCopy(zh: "发布信息没加载出来，点此重试", en: "Publish info didn't load. Tap to retry."),
-                        tone: CheinColor.destructive,
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
-                    ) {
-                        session.toast(CheinCopy(zh: "发布信息加载失败，请重试", en: "Couldn't load publish info. Retry."))
-                    }
-                }
-                if shown == "merchant-locked" {
-                    L01HomeNotice(
-                        text: CheinCopy(zh: "仅店主、店长可发布和复制", en: "Only the shop owner and managers can publish and copy"),
-                        symbol: "lock.fill"
-                    )
-                }
-                CheinButton(CheinCopy(zh: "发布", en: "Publish").text(lang)) {
-                    if shown == "merchant-locked" {
-                        session.toast(CheinCopy(zh: "当前身份不能发布项目", en: "This account cannot publish a project"))
-                    } else {
-                        session.menu = merchantPublishMenu(blocked: shown == "publish-error")
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+    /// System pull-to-refresh: a live page reads again; the prototype page settles after a short beat.
+    private func pullRefresh() async {
+        if live != nil {
+            await load()
+        } else {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+        }
+        session.toast(L01TplPullRefresh.refreshed)
+    }
+
+    // MARK: publish ＋
+
+    private func publish() {
+        if live == nil && shown == "merchant-locked" {
+            session.toast(CheinCopy(zh: "仅店主、店长可发布", en: "Only the shop owner and managers can publish"))
+        } else if live == nil && shown == "publish-error" {
+            session.toast(CheinCopy(zh: "发布信息没加载出来", en: "Publish info didn't load"))
+        } else {
+            session.menu = publishMenu
         }
     }
 
-    private func merchantPublishMenu(blocked: Bool) -> L01Menu {
-        let openOrBlock: (String) -> () -> Void = { page in
-            {
-                if blocked {
-                    session.toast(CheinCopy(zh: "发布信息尚未就绪，请稍后重试", en: "Publish info isn't ready. Try again later."))
-                } else {
-                    session.open(page)
-                }
-            }
-        }
+    /// `pubSheet`: 发布主题 / 发布玩法模板 / 导入游戏 (sample-gated in Session) / 导入 AR 模型.
+    private var publishMenu: L01Menu {
+        let base = session.publishMenu()
         return L01Menu(
             title: CheinCopy(zh: "发布", en: "Publish"),
-            items: [
-                L01MenuItem(title: CheinCopy(zh: "自由探索", en: "Free Explore"), action: openOrBlock("publish-topic")),
-                L01MenuItem(title: CheinCopy(zh: "城市定向", en: "City Orienteering"), action: openOrBlock("publish-topic")),
-                L01MenuItem(title: CheinCopy(zh: "互动", en: "Social"), action: openOrBlock("publish-template"))
+            items: base.items + [
+                L01MenuItem(title: CheinCopy(zh: "导入 AR 模型", en: "Import AR model")) { session.open("station-reveal") }
             ]
         )
+    }
+
+    /// One `.a1-list` row per merchant note (merchant-error / publish-error / merchant-locked).
+    @ViewBuilder
+    private var merchantNote: some View {
+        if live == nil, let note = noteRow {
+            CheinSealList([note])
+                .padding(.horizontal, CheinSpace.side - CheinSealMetric.side)
+                .padding(.top, CheinSpace.side)
+        }
+    }
+
+    private var noteRow: CheinSealRowModel? {
+        switch shown {
+        case "merchant-error":
+            return CheinSealRowModel(
+                id: "merchant-error",
+                lead: .icon("exclamationmark.triangle.fill", tint: L01ClubsTone.warnTile),
+                title: CheinCopy(zh: "岗位权限没加载出来", en: "Role permissions didn't load").text(lang),
+                subtitle: AnyView(Text(CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang))),
+                dense: true
+            ) { session.setState("template", "merchant") }
+        case "publish-error":
+            return CheinSealRowModel(
+                id: "publish-error",
+                lead: .icon("exclamationmark.triangle.fill", tint: L01ClubsTone.warnTile),
+                title: CheinCopy(zh: "发布信息没加载出来", en: "Publish info didn't load").text(lang),
+                subtitle: AnyView(Text(CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang))),
+                dense: true
+            ) { session.toast(CheinCopy(zh: "已重新加载", en: "Reloaded")) }
+        case "merchant-locked":
+            return CheinSealRowModel(
+                id: "merchant-locked",
+                lead: .icon("lock.fill", tint: L01TplTone.lockTile),
+                title: CheinCopy(zh: "仅店主、店长可发布", en: "Only the shop owner and managers can publish").text(lang),
+                dense: true
+            ) { session.toast(CheinCopy(zh: "仅店主、店长可发布", en: "Only the shop owner and managers can publish")) }
+        default:
+            return nil
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         if shown == "loading" {
             L01TplSkeleton(kind: .cards)
+                .padding(.top, CheinSpace.side)
         } else if shown == "error" {
             failed
         } else if shown == "empty" {
             L01TplStateBox(
                 symbol: "sparkles",
-                title: CheinCopy(zh: "还没有可用的模板", en: "No templates available yet"),
-                detail: CheinCopy(zh: "换个分类看看，或者自己发布一个", en: "Try another category, or publish your own"),
-                actionTitle: CheinCopy(zh: "发布模板", en: "Publish")
-            ) { session.menu = session.publishMenu() }
+                title: CheinCopy(zh: "还没有模板", en: "No templates yet"),
+                actionTitle: CheinCopy(zh: "发布", en: "Publish")
+            ) { publish() }
         } else {
-            carousel
+            merchantNote
+            featured
+                .padding(.top, CheinRadius.s)
             chips
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
             Group {
                 if session.templateTab == 0 { themeLists } else { gameList }
             }
@@ -203,11 +197,10 @@ struct TemplateRoot: View {
     @ViewBuilder
     private var failed: some View {
         if live == nil {
-            // Prototype error state: 加载失败 + the template detail; 重试 settles back to normal.
             L01TplStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                detail: CheinCopy(zh: "模板没有加载出来，检查网络后重试", en: "Templates didn't load. Check your connection and try again."),
+                title: CheinCopy(zh: "模板没有加载出来", en: "Templates didn't load"),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry")
             ) {
                 session.setState("template", "normal")
@@ -230,93 +223,52 @@ struct TemplateRoot: View {
         ) { reloads += 1 }
     }
 
-    // MARK: carousel
+    // MARK: featured stamps (`.a1-feat`)
 
-    private var carousel: some View {
-        VStack(spacing: CheinRadius.s) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinRadius.s) {
-                    ForEach(cards.indices, id: \.self) { i in
-                        carouselCard(cards[i], index: i)
-                            .l01TplRise(i)
-                    }
+    private var featured: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: L01TplMetric.featGap) {
+                ForEach(Array(cards.enumerated()), id: \.element.id) { i, topic in
+                    featuredCard(topic)
+                        .l01TplRise(i)
                 }
-                .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $carouselPos)
-            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in session.holdCarousel() })
-            dots
-                .padding(.top, CheinRadius.xs)
+            .padding(.vertical, CheinRadius.xs)
+            .scrollTargetLayout()
         }
-        .onAppear { carouselPos = session.carousel }
-        .onChange(of: session.carousel) { _, next in
-            guard carouselPos != next else { return }
-            withAnimation(reduce ? nil : CheinMotion.push) { carouselPos = next }
-        }
-        .onChange(of: carouselPos) { _, next in
-            guard let next, next != session.carousel else { return }
-            session.carousel = next
-        }
+        .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
     }
 
-    private func carouselCard(_ topic: L01Fixtures.Topic, index: Int) -> some View {
-        L01Hold(make: { session.cardHoldMenu(page: L01TemplateCard.detailPage(theme: true), params: ["id": topic.id]) }) {
-            Button { session.consumeTap { session.open(L01TemplateCard.detailPage(theme: true), params: ["id": topic.id], fromCard: true) } } label: {
-                ZStack(alignment: .bottomLeading) {
-                    L01TplCover(tint: L01TplTint.of(index), picture: topic.picture, coverURL: topic.coverURL)
-                    L01APictureBlur(picture: topic.picture)
-                    // proto `.pcard::after`: clear to 78% black from 35% down.
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color.clear, location: 0.45),
-                            .init(color: CheinColor.ground.opacity(0.42), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .allowsHitTesting(false)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                        L01TplTag(topic.tag)
-                            .padding(.bottom, CheinRadius.xs / 2)
-                        L01Text(topic.title)
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.top, CheinRadius.xs / 2)
-                        L01Text(topic.meta)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
+    private func featuredCard(_ topic: L01Fixtures.Topic) -> some View {
+        let page = L01TemplateCard.detailPage(theme: true)
+        return L01Hold(make: { session.cardHoldMenu(page: page, params: ["id": topic.id]) }) {
+            Button { session.consumeTap { session.open(page, params: ["id": topic.id], fromCard: true) } } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    CheinStamp(width: L01TplMetric.stampWidth, height: L01TplMetric.stampHeight) {
+                        L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL)
                     }
-                    .multilineTextAlignment(.leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s - 2)
+                    .accessibilityHidden(true)
+                    L01Text(topic.title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinSealTone.ink)
+                        .lineLimit(1)
+                    Text(tagMeta(topic))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinSealTone.ink2)
+                        .lineLimit(1)
                 }
-                // `.pcard` on 模板: 300 × 190.
-                .frame(width: L01TplMetric.cardWidth, height: L01TplMetric.cardHeight)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
-                .contentShape(CheinRadius.continuous(CheinRadius.m))
+                .frame(width: L01TplMetric.stampWidth, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(L01CardTap())
-            .accessibilityLabel(Text("\(topic.title.text(lang)), \(topic.tag.text(lang)), \(topic.meta.text(lang))"))
+            .accessibilityElement(children: .combine)
         }
     }
 
-    private var dots: some View {
-        HStack(spacing: CheinRadius.xs / 2 + 1) {
-            ForEach(cards.indices, id: \.self) { i in
-                Capsule()
-                    .fill(i == session.carousel ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.3))
-                    .frame(width: i == session.carousel ? CheinRadius.m : CheinRadius.xs * 0.75, height: CheinRadius.xs * 0.75)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .animation(reduce ? nil : CheinMotion.push, value: session.carousel)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(
-            zh: "第 \(session.carousel + 1) 张，共 \(cards.count) 张",
-            en: "Card \(session.carousel + 1) of \(cards.count)"
-        ).text(lang)))
+    private func tagMeta(_ topic: L01Fixtures.Topic) -> String {
+        "\(topic.tag.text(lang)) · \(topic.meta.text(lang))"
     }
 
     // MARK: chips + lists
@@ -338,8 +290,9 @@ struct TemplateRoot: View {
                     .accessibilityAddTraits(session.templateChip == i ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.xs / 2)
         }
+        .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .cheinHaptic(.selection, trigger: session.templateChip)
     }
 
@@ -381,14 +334,10 @@ struct TemplateRoot: View {
         return VStack(alignment: .leading, spacing: 0) {
             if all.isEmpty && quick.isEmpty { filterEmpty }
             if !all.isEmpty {
-                L01TplSectionHead(title: CheinCopy(zh: "全部主题", en: "All themes"), linkTitle: CheinCopy(zh: "更多", en: "More")) {
-                    session.open("topic-list")
-                }
-                ForEach(Array(all.enumerated()), id: \.element.id) { i, topic in row(topic, rank: i, theme: true) }
+                section(CheinCopy(zh: "全部主题", en: "All themes"), all, theme: true, more: true)
             }
             if !quick.isEmpty {
-                L01TplSectionHead(title: CheinCopy(zh: "两小时内玩完", en: "Done playing within two hours"))
-                ForEach(Array(quick.enumerated()), id: \.element.id) { i, topic in row(topic, rank: all.count + i, theme: true) }
+                section(CheinCopy(zh: "两小时内玩完", en: "Done within two hours"), quick, theme: true, more: false)
             }
         }
         .padding(.bottom, CheinSpace.rowHeight * 2)
@@ -400,8 +349,7 @@ struct TemplateRoot: View {
             if games.isEmpty {
                 filterEmpty
             } else {
-                L01TplSectionHead(title: CheinCopy(zh: "全部玩法", en: "All games"))
-                ForEach(Array(games.enumerated()), id: \.element.id) { i, topic in row(topic, rank: i, theme: false) }
+                section(CheinCopy(zh: "全部玩法", en: "All games"), games, theme: false, more: false)
             }
         }
         .padding(.bottom, CheinSpace.rowHeight * 2)
@@ -410,53 +358,54 @@ struct TemplateRoot: View {
     private var filterEmpty: some View {
         L01TplStateBox(
             symbol: "sparkles",
-            title: CheinCopy(zh: "这个分类还没有模板", en: "No templates in this category yet"),
-            detail: CheinCopy(zh: "换个分类看看，或者自己发布一个", en: "Try another category, or publish your own")
+            title: CheinCopy(zh: "这个分类还没有模板", en: "No templates in this category yet")
         )
         .transition(.opacity)
     }
 
-    private func row(_ topic: L01Fixtures.Topic, rank: Int, theme: Bool) -> some View {
-        let page = L01TemplateCard.detailPage(theme: theme)
-        return L01Hold(make: { session.cardHoldMenu(page: page, params: ["id": topic.id]) }) {
-            Button { session.consumeTap { session.open(page, params: ["id": topic.id], fromCard: true) } } label: {
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL)
-                        .frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)
-                        .clipShape(CheinRadius.continuous(CheinRadius.m))
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                        L01Text(topic.title)
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                        // `.lrow .s`: one line, ellipsis.
-                        Text(topic.sub.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        HStack(spacing: CheinRadius.xs * 0.75) {
-                            L01TplTag(topic.tag)
-                            L01Text(topic.meta)
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textTertiary)
-                        }
-                        .padding(.top, CheinRadius.xs * 0.75)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .padding(.bottom, CheinRadius.xs + 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // `.lrow .tx{border-bottom:.5px solid var(--line);padding-bottom:10px}`
-                    .overlay(alignment: .bottom) { L01ClubsHairline() }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinRadius.s + 2)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(L01CardTap())
+    /// `.a1-sec`: `A1.head` (22 bold, 全部 ›) over an `.a1-list` inset card; the kit's 20 pt inset is pulled to
+    /// the 16 pt page margin.
+    private func section(_ title: CheinCopy, _ topics: [L01Fixtures.Topic], theme: Bool, more: Bool) -> some View {
+        let openAll: (() -> Void)? = more ? { session.open("topic-list") } : nil
+        return VStack(alignment: .leading, spacing: CheinRadius.s) {
+            CheinSealSectionHeader(
+                title.text(lang),
+                more: more ? CheinCopy(zh: "全部", en: "All").text(lang) : nil,
+                action: openAll
+            )
+            CheinSealList(topics.map { row($0, theme: theme) })
         }
-        .l01TplRise(rank)
-        .transition(.opacity)
+        .padding(.horizontal, CheinSpace.side - CheinSealMetric.side)
+        .padding(.top, CheinSpace.sectionTop - 2)
     }
+
+    private func row(_ topic: L01Fixtures.Topic, theme: Bool) -> CheinSealRowModel {
+        let page = L01TemplateCard.detailPage(theme: theme)
+        return CheinSealRowModel(
+            id: topic.id,
+            lead: .picture(AnyView(L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL))),
+            title: topic.title.text(lang),
+            subtitle: AnyView(Text(tagMeta(topic))),
+            value: price(topic)
+        ) {
+            session.open(page, params: ["id": topic.id], fromCard: true)
+        }
+    }
+
+    /// `value: t.price ? '¥' + t.price : '免费'` — prototype prices for the sample topics only; live templates carry
+    /// no price yet, so their rows show none.
+    private func price(_ topic: L01Fixtures.Topic) -> String? {
+        guard live == nil, let yuan = L01TplTone.samplePrice[topic.id] else { return nil }
+        return yuan > 0 ? "¥\(yuan)" : CheinCopy(zh: "免费", en: "Free").text(lang)
+    }
+}
+
+/// Colours and sample values of the 模板 root that the kit does not carry.
+enum L01TplTone {
+    /// `tint: '#7D7265'` on the merchant-locked row.
+    static let lockTile = Color(red: 0x7D / 255, green: 0x72 / 255, blue: 0x65 / 255)
+    /// proto data.js `price` of the sample topics (fixture path only).
+    static let samplePrice: [String: Int] = ["t1": 39, "t2": 49, "t3": 59, "t4": 29, "t5": 39, "t6": 0]
 }
 
 /// 主题 cards open the topic template; 玩法 cards open the play template. MP shelf does the same
@@ -468,10 +417,11 @@ enum L01TemplateCard {
     }
 }
 
-/// `.pcard` size on 模板 (roots.js: `width:300px;height:190px`).
+/// `.a1-featc` geometry (zzz-a1-roots-1219f.js: stamp 252 × 168, 14 pt gap).
 private enum L01TplMetric {
-    static let cardWidth: CGFloat = 300
-    static let cardHeight: CGFloat = 190
+    static let stampWidth: CGFloat = 252
+    static let stampHeight: CGFloat = 168
+    static let featGap: CGFloat = 14
 }
 
 // MARK: - Lane helpers shared by 模板 and 主页 (L01Me.swift)

@@ -23,7 +23,6 @@ struct MeRoot: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     /// How far the page has scrolled up, clamped to the avatar's 140 pt sink.
     @State private var sink: CGFloat = 0
-    @State private var ticketTaps = 0
     @State private var backdropSheet = false
     /// zz-bg.js `P.data.userBg`: empty = the default profile-hero.jpg.
     @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
@@ -44,40 +43,45 @@ struct MeRoot: View {
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }
-                .padding(.bottom, CheinRadius.xs)
                 if source.profileState(state) == "signed-out" {
-                    L01TplStateBox(
+                    CheinPaperUnavailable(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                        detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
-                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                        title: t("登录后查看主页", "Sign in to see your profile"),
+                        actionTitle: t("登录", "Sign in")
                     ) { session.open("login") }
+                    .padding(.top, 40)
                 } else if state == "error" {
-                    // State gap (create area): the profile request can fail; one forward action.
-                    L01TplStateBox(
+                    CheinPaperUnavailable(
                         symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "主页没有加载出来，检查网络后重试", en: "Your profile didn't load. Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        title: t("主页没有加载出来", "Profile didn’t load"),
+                        detail: t("检查网络后重试", "Check your connection and retry"),
+                        actionTitle: t("重试", "Retry")
                     ) { session.setState("me", "normal") }
+                    .padding(.top, 40)
                 } else if let account = source.account {
                     L01MeLive(account: account)
                 } else if state == "loading" {
-                    L01TplSkeleton(kind: .profile)
-                        .padding(.top, CheinSpace.side)
+                    L01MeA1Skeleton()
                 } else {
-                    header
-                    stats
-                    ticketButton
-                    L01MeTabs(
-                        titles: [
-                            CheinCopy(zh: "我的", en: "Profile"),
-                            CheinCopy(zh: "成就", en: "Achievements"),
-                            CheinCopy(zh: "帖文", en: "Posts"),
-                            CheinCopy(zh: "关于", en: "About")
-                        ],
+                    // Review host (fixture account): the same Direction A layout as L01MeLive.
+                    L01MeA1Header(
+                        name: L01Fixtures.meName.text(lang),
+                        subtitle: (empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel).text(lang) + " · " + L01Fixtures.city.text(lang),
+                        sealed: !empty,
+                        avatarLabel: t("头像", "Avatar"),
+                        onAvatar: avatarMenu
+                    )
+                    .opacity(reduce ? 1 : Double(max(0, 1 - sink / L01MeSize.sink * 1.1)))
+                    CheinPaperStats(stats)
+                    L01MeA1Strip(title: t("冬季 · 老城", "Winter · Old Town"), seals: seals) { session.open("roam-passport") }
+                        .padding(.top, 20)
+                    L01MeA1TicketButton(title: t("票夹", "Tickets")) { session.open("ticket-wallet") }
+                        .padding(.top, 16)
+                    CheinPaperSegmented(
+                        [t("我的", "Profile"), t("成就", "Achievements"), t("帖文", "Posts"), t("关于", "About")],
                         index: $session.meTab
                     )
+                    .padding(.top, 24)
                     Group {
                         switch session.meTab {
                         case 1: achievements
@@ -111,122 +115,36 @@ struct MeRoot: View {
         }
     }
 
-    // MARK: header
+    private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
-    private var header: some View {
-        let p = sink / L01MeSize.sink
-        return HStack(alignment: .center, spacing: CheinRadius.s + 2) {
-            avatar
-                .offset(y: reduce ? 0 : -sink * 0.55)
-                .scaleEffect(reduce ? 1 : 1 - p * 0.75, anchor: .top)
-                .opacity(reduce ? 1 : Double(max(0, 1 - p * 1.1)))
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                L01Text(L01Fixtures.meName)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
-                    L01APin(style: .caption)
-                    L01Text(empty
-                        ? CheinCopy(zh: "上海 · 连续探索 0 天", en: "Shanghai · 0-day streak")
-                        : CheinCopy(zh: "上海 · 连续探索 \(L01Fixtures.streak) 天", en: "Shanghai · \(L01Fixtures.streak)-day streak"))
-                }
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-            }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs * 0.75)
-        .padding(.bottom, CheinRadius.m)
+    // MARK: header (L01MeA1Header) · stats · strip
+
+    /// Avatar tap (zz-bg): 编辑资料 / 更换主页背景.
+    private func avatarMenu() {
+        session.menu = L01Menu(
+            title: CheinCopy(zh: "主页", en: "Profile"),
+            items: [
+                L01MenuItem(title: CheinCopy(zh: "编辑资料", en: "Edit profile")) { session.open("profile-edit") },
+                L01MenuItem(title: CheinCopy(zh: "更换主页背景", en: "Change profile background")) { backdropSheet = true }
+            ]
+        )
     }
 
-    private var avatar: some View {
-        Button {
-            session.menu = L01Menu(
-                title: CheinCopy(zh: "主页", en: "Profile"),
-                items: [
-                    L01MenuItem(title: CheinCopy(zh: "编辑资料", en: "Edit profile")) { session.open("profile-edit") },
-                    L01MenuItem(title: CheinCopy(zh: "更换主页背景", en: "Change profile background")) { backdropSheet = true }
-                ]
-            )
-        } label: {
-            CheinPicture(L01Pictures.meAvatar)
-                .frame(width: L01MeSize.avatar, height: L01MeSize.avatar)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "pencil")
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinRadius.l - 2, height: CheinRadius.l - 2)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .offset(x: CheinRadius.xs * 0.75, y: -CheinRadius.xs * 0.75)
-                }
-                .padding(CheinRadius.xs * 0.75)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(L01PressStyle())
-        .accessibilityLabel(Text(CheinCopy(zh: "头像", en: "Avatar").text(lang)))
-        .accessibilityHint(Text(CheinCopy(zh: "编辑资料或更换主页背景", en: "Edit your profile or change its background").text(lang)))
+    /// `A1.stats(…, { cols: 4 })`: 关注 / 粉丝 / 连续探索 天 / 印章 枚.
+    private var stats: [CheinPaperStat] {
+        let day = lang == .en ? "d" : "天"
+        let piece = lang == .en ? "" : "枚"
+        return [
+            CheinPaperStat(t("关注", "Following"), value: "\(empty ? 0 : L01Fixtures.following)") { session.open("follow-list") },
+            CheinPaperStat(t("粉丝", "Followers"), value: "\(empty ? 0 : L01Fixtures.fans)") { session.open("follow-list", params: ["tab": "1"]) },
+            CheinPaperStat(t("连续探索", "Streak"), value: "\(empty ? 0 : L01Fixtures.streak)", unit: day) { session.open("growth") },
+            CheinPaperStat(t("印章", "Stamps"), value: "\(seals.filter { $0.stamped }.count)", unit: piece) { session.open("roam-passport") }
+        ]
     }
 
-    private var stats: some View {
-        HStack(spacing: 0) {
-            stat(empty ? 0 : L01Fixtures.following, CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
-            // Prototype: a hairline between the two counts.
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.12))
-                .frame(width: 0.5, height: CheinSpace.cta)
-            stat(empty ? 0 : L01Fixtures.fans, CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.m)
-    }
-
-    private func stat(_ value: Int, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: CheinRadius.xs / 4) {
-                Text("\(value)")
-                    .font(.chein(.title2, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(label)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L01PressStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(value) \(label.text(lang))"))
-        .accessibilityAddTraits(.isButton)
-    }
-
-    private var ticketButton: some View {
-        Button {
-            ticketTaps += 1
-            session.open("ticket-wallet")
-        } label: {
-            HStack(spacing: CheinRadius.xs) {
-                Image(systemName: "ticket.fill")
-                    .accessibilityHidden(true)
-                Text(CheinCopy(zh: "票夹", en: "Tickets").text(lang))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.chein(.body, weight: .semibold))
-            .foregroundStyle(CheinColor.primaryText)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: Capsule())
-        }
-        .buttonStyle(L01PressStyle(scale: 0.98))
-        .cheinHaptic(.medium, trigger: ticketTaps)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.m)
+    /// 冬季 · 老城 (zzz-a1-roots-1219f.js `SET`); the empty account has every seal as an outline.
+    private var seals: [L01LiveStampBook.Seal] {
+        L01HomeContent.sample.pass.seals.map { L01LiveStampBook.Seal(glyph: $0.glyph, stamped: $0.stamped && !empty) }
     }
 
     // MARK: 我的
@@ -234,67 +152,40 @@ struct MeRoot: View {
     @ViewBuilder
     private var mine: some View {
         if empty {
-            L01TplStateBox(
+            CheinPaperUnavailable(
                 symbol: "ticket",
-                title: CheinCopy(zh: "还没有订单和项目", en: "No orders or projects yet"),
-                detail: CheinCopy(zh: "去发现一个感兴趣的主题吧", en: "Discover a theme you like"),
-                actionTitle: CheinCopy(zh: "去逛逛", en: "Browse")
-            ) { session.open("publish") }
+                title: t("还没有订单和项目", "No orders or projects yet"),
+                actionTitle: t("去逛逛", "Browse")
+            ) { session.select(tab: .home) }
+            .padding(.top, 24)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                L01TplSectionHead(title: CheinCopy(zh: "我的订单", en: "My orders"), top: CheinSpace.titleToContent) {
-                    session.open("order-list")
+                CheinPaperHead(t("订单", "Orders"), more: t("全部", "All")) { session.open("order-list") }
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    L01Hold(make: { session.cardHoldMenu(page: "order-detail", params: ["id": "o1"]) }) {
+                        CheinPaperA1Row(
+                            lead: .picture(AnyView(CheinPicture(L01Pictures.bOrderCover))),
+                            title: t("外滩夜行路线", "Bund Night Walk route"),
+                            sub: t("12月12日 · ¥68", "Dec 12 · ¥68"),
+                            action: { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } }
+                        ) { CheinStatusDot(t("已完成", "Completed"), tone: .off) }
+                    }
                 }
-                orderCard
-                    .padding(.horizontal, CheinSpace.side)
-                    .l01TplRise(0)
-                L01TplSectionHead(title: CheinCopy(zh: "我的项目", en: "My projects"), linkTitle: CheinCopy(zh: "管理全部", en: "Manage all")) {
-                    session.open("my-projects")
-                }
-                L01MeGroup {
-                    L01MeCell(
-                        title: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"),
-                        sub: CheinCopy(zh: "8月1日 · 已发布", en: "Aug 1 · Published")
-                    ) { session.open("project-detail") }
-                    L01MeDivider()
-                    L01MeCell(
-                        symbol: "sparkles",
-                        title: CheinCopy(zh: "视频悬赏", en: "Video bounty"),
-                        sub: CheinCopy(zh: "参与城市影像征集", en: "Join the city video call-out")
-                    ) { session.open("video-bounty") }
+                .l01TplRise(0)
+                // Video bounty removed (owner decision 8).
+                CheinPaperHead(t("项目", "Projects"), more: t("管理", "Manage")) { session.open("my-projects") }
+                    .padding(.top, 32)
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    CheinPaperA1Row(
+                        lead: .picture(AnyView(CheinPicture("shanghai-slice.jpg"))),
+                        title: t("外滩夜行档案", "Bund Night Walk archive"),
+                        sub: t("8月1日", "Aug 1"),
+                        action: { session.open("project-detail") }
+                    ) { CheinStatusDot(t("已发布", "Published"), tone: .ok) }
                 }
                 .l01TplRise(1)
             }
-        }
-    }
-
-    private var orderCard: some View {
-        L01Hold(make: { session.cardHoldMenu(page: "order-detail", params: ["id": "o1"]) }) {
-            Button { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } } label: {
-                ZStack(alignment: .bottomLeading) {
-                    CheinPicture(L01Pictures.bOrderCover)
-                    L01APictureBlur(picture: L01Pictures.bOrderCover)
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color.clear, location: 0.45),
-                            .init(color: CheinColor.settingsGround.opacity(0.42), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .accessibilityHidden(true)
-                    L01Text(CheinCopy(zh: "外滩夜行路线", en: "Bund Night Walk route"))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinRadius.s)
-                }
-                .frame(width: L01MeSize.orderWidth, height: L01MeSize.orderHeight)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
-                .contentShape(CheinRadius.continuous(CheinRadius.m))
-            }
-            .buttonStyle(L01CardTap())
+            .padding(.top, 24)
         }
     }
 
@@ -302,6 +193,10 @@ struct MeRoot: View {
 
     private var achievements: some View {
         VStack(alignment: .leading, spacing: 0) {
+            achievementRows
+                .padding(.top, 24)
+                .padding(.bottom, CheinRadius.s + 2)
+                .l01TplRise(0)
             L01MeLevelCard(empty: empty)
                 .padding(.top, CheinRadius.s)
                 .l01TplRise(0)
@@ -317,33 +212,21 @@ struct MeRoot: View {
                 decks
                     .l01TplRise(2)
             }
-            L01MeGroup {
-                L01MeCell(
-                    symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
-                    title: CheinCopy(zh: "本月足迹", en: "This month"),
-                    sub: CheinCopy(zh: "23 km · 光顾 4 家独立小店 · 发现 12 个建筑年份", en: "23 km · 4 independent shops visited · 12 building years found")
-                ) { session.open("impact-month") }
-                L01MeDivider()
-                L01MeCell(
-                    symbol: "medal",
-                    title: CheinCopy(zh: "城市点亮 12%", en: "City lit up 12%"),
-                    sub: CheinCopy(zh: "上海 · 已点亮 38 个街区", en: "Shanghai · 38 blocks lit")
-                ) { session.open("roam-passport") }
-                L01MeDivider()
-                L01MeCell(
-                    symbol: "star",
-                    title: CheinCopy(zh: "徽章墙", en: "Badge wall"),
-                    sub: CheinCopy(zh: "已获得 6 枚", en: "Earned 6")
-                ) { session.open("badges") }
-                L01MeDivider()
-                L01MeCell(
-                    symbol: "sparkles",
-                    title: CheinCopy(zh: "成长中心", en: "Growth"),
-                    sub: CheinCopy(zh: "等级、经验与连续探索", en: "Level, XP, and streak")
-                ) { session.open("growth") }
-            }
-            .padding(.top, CheinRadius.s)
-            .l01TplRise(3)
+        }
+    }
+
+    /// pAch `A1.list`: 本月足迹 / 城市点亮 / 徽章墙 / 成长中心.
+    private var achievementRows: some View {
+        CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+            CheinPaperA1Row(lead: .icon("point.topleft.down.to.point.bottomright.curvepath", tint: CheinPaper.tintJade),
+                            title: t("本月足迹", "This month"), sub: t("23 km · 4 家小店", "23 km · 4 shops"),
+                            action: { session.open("impact-month") })
+            CheinPaperA1Row(lead: .icon("seal.fill", tint: CheinPaper.seal), title: t("城市点亮", "City lit"),
+                            divider: true, action: { session.open("roam-passport") }) { Text(verbatim: empty ? "0%" : "12%") }
+            CheinPaperA1Row(lead: .icon("medal.fill", tint: CheinPaper.tintGold), title: t("徽章墙", "Badge wall"),
+                            divider: true, action: { session.open("badges") }) { Text(verbatim: empty ? t("0 枚", "0") : t("6 枚", "6")) }
+            CheinPaperA1Row(lead: .icon("sparkles", tint: CheinPaper.tintSlate), title: t("成长中心", "Growth"),
+                            divider: true, action: { session.open("growth") }) { Text(verbatim: empty ? "Lv.1" : "Lv.6") }
         }
     }
 
@@ -443,31 +326,26 @@ struct MeRoot: View {
     @ViewBuilder
     private var posts: some View {
         if empty && session.publishedCards.isEmpty {
-            L01TplStateBox(
-                symbol: "bubble.left.and.bubble.right",
-                title: CheinCopy(zh: "还没有帖文和草稿", en: "No posts or drafts yet"),
-                detail: CheinCopy(zh: "在帖文里发布后，会出现在这里", en: "Posts you publish will show up here")
-            )
+            CheinPaperUnavailable(symbol: "bubble.left.and.bubble.right", title: t("还没有帖文", "No posts yet"))
+                .padding(.top, 24)
         } else {
             let published = minePosts
             VStack(alignment: .leading, spacing: 0) {
-                L01TplSectionHead(title: CheinCopy(zh: "草稿", en: "Drafts"), count: "2", top: CheinSpace.titleToContent)
-                L01MeGroup {
-                    L01MeCell(
-                        symbol: "pencil",
-                        title: CheinCopy(zh: "外滩夜行 · 第三站的灯", en: "Bund Night Walk · the lights at stop 3"),
-                        sub: CheinCopy(zh: "草稿 · 昨天 22:14 · 2 张图", en: "Draft · yesterday 22:14 · 2 photos")
-                    ) { session.open("post-compose") }
-                    L01MeDivider()
-                    L01MeCell(
-                        symbol: "pencil",
-                        title: CheinCopy(zh: "周末胶片散步记录", en: "Weekend film walk notes"),
-                        sub: CheinCopy(zh: "草稿 · 12月8日", en: "Draft · Dec 8")
-                    ) { session.open("post-compose") }
+                CheinPaperHead(t("草稿", "Drafts"))
+                    .padding(.top, 24)
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    CheinPaperA1Row(lead: .icon("pencil", tint: CheinSealTone.tileStone),
+                                    title: t("外滩夜行 · 第三站的灯", "Bund Night Walk · the lights at stop 3"),
+                                    sub: t("昨天 22:14 · 2 张图", "Yesterday 22:14 · 2 photos"),
+                                    action: { session.open("post-compose") })
+                    CheinPaperA1Row(lead: .icon("pencil", tint: CheinSealTone.tileStone),
+                                    title: t("周末胶片散步记录", "Weekend film walk notes"),
+                                    sub: t("12月8日", "Dec 8"), divider: true,
+                                    action: { session.open("post-compose") })
                 }
-                .padding(.top, CheinRadius.xs)
                 .l01TplRise(0)
-                L01TplSectionHead(title: CheinCopy(zh: "已发布", en: "Published"), count: "\(published.count)", top: CheinSpace.titleToContent)
+                CheinPaperHead(t("已发布", "Published"))
+                    .padding(.top, 32)
                 ForEach(Array(published.enumerated()), id: \.element.id) { i, card in
                     VStack(spacing: 0) {
                         L01ThreadCard(card: card)
@@ -482,36 +360,29 @@ struct MeRoot: View {
     // MARK: 关于
 
     private var about: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L01MeGroup {
-                L01MeCell(
-                    title: CheinCopy(zh: "个人简介", en: "Bio"),
-                    sub: CheinCopy(zh: "喜欢在城市里慢慢走的人。", en: "For people who like to wander the city slowly.")
-                ) { session.open("profile-edit") }
-                L01MeDivider()
-                L01MeCell(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L01Fixtures.city) { session.open("city-picker") }
-                L01MeDivider()
-                L01MeCell(title: CheinCopy(zh: "加入城瘾", en: "Joined Chein"), value: CheinCopy(zh: "2026 年 8 月", en: "Aug 2026"), chevron: false)
+        VStack(alignment: .leading, spacing: 12) {
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                CheinPaperA1Row(title: t("个人简介", "Bio"), sub: t("喜欢在城市里慢慢走的人。", "For people who like to wander the city slowly."),
+                                dense: true, action: { session.open("profile-edit") })
+                CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true,
+                                action: { session.open("city-picker") }) { Text(verbatim: L01Fixtures.city.text(lang)) }
+                CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
+                                action: nil) { Text(verbatim: t("2026 年 8 月", "Aug 2026")) }
             }
             .l01TplRise(0)
             if !empty {
-                L01MeGroup {
-                    L01MeCell(
-                        symbol: "gift",
-                        title: CheinCopy(zh: "邀请好友", en: "Invite friends"),
-                        sub: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")
-                    ) { session.presentSheet(.playerCode) }
-                    L01MeDivider()
-                    L01MeCell(
-                        symbol: "square.and.arrow.up",
-                        title: CheinCopy(zh: "分享我的主页", en: "Share my profile"),
-                        sub: CheinCopy(zh: "生成主页卡片", en: "Create profile card")
-                    ) { session.presentSheet(.shareProfile) }
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
+                                    sub: t("好友用你的玩家码注册，你们各得 200 积分", "Friends who sign up with your player code each get 200 points"),
+                                    action: { session.presentSheet(.playerCode) })
+                    CheinPaperA1Row(lead: .icon("square.and.arrow.up", tint: CheinPaper.tintSlate), title: t("分享我的主页", "Share my profile"),
+                                    sub: t("生成主页卡片", "Create profile card"), divider: true,
+                                    action: { session.presentSheet(.shareProfile) })
                 }
                 .l01TplRise(1)
             }
         }
-        .padding(.top, CheinRadius.s)
+        .padding(.top, 24)
     }
 }
 
@@ -594,8 +465,8 @@ struct L01MeChrome<Actions: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 .allowsHitTesting(false)
         }
+        // Sits directly under the status bar like the reference nav row (the extra 8 pt pushed the page down).
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs)
     }
 }
 
