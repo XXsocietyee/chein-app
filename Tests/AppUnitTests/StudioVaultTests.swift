@@ -448,6 +448,13 @@ extension StudioVaultTests {
             try JSONDecoder().decode(StudioPublisherMetrics.self, from: Data(text.utf8)).valid(for: 8)
         }
         XCTAssertTrue(try valid(reports))
+        func expanded(_ count: Int) -> String {
+            let nodes = (1...count).map { #"{"nodeId":\#($0),"title":"门"}"# }.joined(separator: ",")
+            return reports.replacingOccurrences(of: #"{"nodeId":7,"title":"门"}"#, with: nodes)
+        }
+        // Older weeks may contain only the original ten nodes. Never synthesize the missing rows.
+        XCTAssertTrue(try valid(expanded(300)))
+        XCTAssertFalse(try valid(expanded(301)))
         XCTAssertFalse(try valid(reports.replacingOccurrences(of: #""title":"灯""#, with: #""playerCount":1,"title":"灯""#)))
         XCTAssertFalse(try valid(reports.replacingOccurrences(of: #""completion":"PENDING""#, with: #""completion":"ZERO""#)))
         XCTAssertThrowsError(try valid(reports.replacingOccurrences(of: "TEN", with: "SIX")))

@@ -454,6 +454,7 @@ enum StudioRemoteRoute {
     case topics(before: Int?)
     case metrics(Int)
     case retestPlan(Int, Int)
+    case releaseRetestPlan(UUID, String, Int)
     case retestSave(StudioRetestPlan.Save)
     case preview(StudioStory)
     case start(Int, UUID, StudioStory)
@@ -568,6 +569,11 @@ enum StudioRemoteRoute {
             path = "retest/plan?topicId=\(topic)&nodeId=\(node)"
             body = nil
             type = nil
+        case .releaseRetestPlan(let id, let digest, let scene):
+            guard StudioRetestScope.valid(digest, scene) else { throw APIError.invalidRequest }
+            path = "retest/plan?submissionId=\(id)&digest=\(digest)&scene=\(scene)"
+            body = nil
+            type = nil
         case .retestSave(let input):
             guard input.valid else { throw APIError.invalidRequest }
             path = "retest/save"
@@ -622,7 +628,7 @@ enum StudioRemoteRoute {
         else { throw APIError.invalidRequest }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         switch self {
-        case .releaseDefault, .releaseMine, .journey, .releaseInfo, .compare, .submissionHistory, .manuscript, .submissionStatus, .topics, .metrics, .retestPlan, .state, .signalReport, .vault(.read): request.httpMethod = "GET"
+        case .releaseDefault, .releaseMine, .journey, .releaseInfo, .compare, .submissionHistory, .manuscript, .submissionStatus, .topics, .metrics, .retestPlan, .releaseRetestPlan, .state, .signalReport, .vault(.read): request.httpMethod = "GET"
         default: request.httpMethod = "POST"
         }
         request.httpShouldHandleCookies = false
@@ -664,6 +670,10 @@ enum StudioRemoteRoute {
              "bind" where url.path.hasSuffix("/sites/bind"), "status" where url.path.hasSuffix("/sites/status"):
             guard let binding = StudioSiteBindingRoute.parse(request) else { return false }
             route = .site(binding)
+        case "plan" where query.count == 3:
+            guard let id = UUID(uuidString: query[0].value ?? ""), let digest = query[1].value,
+                  let scene = Int(query[2].value ?? "") else { return false }
+            route = .releaseRetestPlan(id, digest, scene)
         case "plan":
             guard query.count == 2, let topic = Int(query[0].value ?? ""),
                   let node = Int(query[1].value ?? "") else { return false }
@@ -905,6 +915,7 @@ struct StudioChannelState: Decodable {
     }
     var visit: Visit? = nil
     var style: StudioStory.Style? = nil
+    var hint: String? = nil
 
     func checkStation(pin: String?, version: String) async throws {
         guard let releaseId else {
@@ -920,16 +931,19 @@ struct StudioChannelState: Decodable {
         let room = roomId, rev = revision, number = scene, before = prompt ?? "", after = feedback ?? ""
         let fields = Set([field].compactMap { $0 })
         let board = kit, reference = publication, expectedStyle = style?.rawValue.uppercased()
+        let publicHint = hint ?? ""
         try await Task.detached(priority: .userInitiated) {
             let station = try QuestRuntime.studioStation(envelope: pack.envelope, theme: pack.theme, pin: key,
                 appVersion: version, room: room, release: releaseId, revision: rev, scene: number, task: task)
             struct SignedBoard: Decodable {
                 let style: String
+                let hint: String?
                 let kit: StudioKitBoard?
                 let publication: Publication?
             }
             let signed = try JSONDecoder().decode(SignedBoard.self, from: pack.theme)
             guard expectedStyle.map({ $0 == signed.style }) ?? (reference == nil),
+                  (signed.hint ?? "").utf8.elementsEqual(publicHint.utf8),
                   StudioFieldAsset.validate(theme: pack.theme, fields: fields),
                   signed.kit == board, signed.publication == reference,
                   zip(signed.kit?.cards ?? [], board?.cards ?? []).allSatisfy({ $0.0.utf8.elementsEqual($0.1.utf8) }),
@@ -994,6 +1008,7 @@ struct StudioChannelState: Decodable {
     var kind: StudioStory.Game? { game.flatMap(StudioStory.Game.init(rawValue:)) }
     var valid: Bool {
         guard revision >= 0, validSignals, visit == nil || field == "site",
+              (hint ?? "").unicodeScalars.count <= 4096, !finished || (hint ?? "").isEmpty,
               stationPack == nil || releaseId != nil else { return false }
         if let publication {
             guard style != nil, let releaseId, releaseId != publication.workId, releaseId != roomId, roomId != publication.workId,
@@ -1064,7 +1079,7 @@ struct StudioChannelState: Decodable {
         case .signal(let input):
             return roomId == input.roomId && revision >= input.revision && mySlot != nil
         case .site, .releaseDefault, .setDefault, .releaseMine, .journey, .releaseInfo, .listing, .compare, .submissionHistory, .manuscript, .submissionStatus, .submit, .revise, .withdraw,
-             .topics, .metrics, .retestPlan, .retestSave, .preview, .vault: return false
+             .topics, .metrics, .retestPlan, .releaseRetestPlan, .retestSave, .preview, .vault: return false
         }
     }
 }

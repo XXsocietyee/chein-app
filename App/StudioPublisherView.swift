@@ -66,7 +66,7 @@ struct StudioPublisherMetrics: Decodable {
 
     func valid(for expected: Int) -> Bool {
         let ids = Set(nodes.map(\.nodeId))
-        guard topicId == expected, expected > 0, nodes.count <= 10,
+        guard topicId == expected, expected > 0, nodes.count <= (weeks == nil ? 10 : 300),
               ids.count == nodes.count, ids.allSatisfy({ $0 > 0 }) else { return false }
         if let weeks {
             return participantCount == nil && playerCount == nil && runCount == nil &&
@@ -88,13 +88,52 @@ struct StudioPublisherMetrics: Decodable {
     }
 }
 
+enum StudioRetestScope: Hashable {
+    case topic(Int, Int)
+    case release(UUID, String, Int)
+
+    init?(topic: Int?, node: Int?, submission: UUID?, digest: String?, scene: Int?) {
+        switch (topic, node, submission, digest, scene) {
+        case let (topic?, node?, nil, nil, nil) where topic > 0 && node > 0:
+            self = .topic(topic, node)
+        case let (nil, nil, id?, digest?, scene?) where Self.valid(digest, scene):
+            self = .release(id, digest, scene)
+        default: return nil
+        }
+    }
+
+    static func valid(_ digest: String, _ scene: Int) -> Bool {
+        (1...128).contains(scene) && digest.utf8.count == 64 &&
+            digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    var route: StudioRemoteRoute {
+        switch self {
+        case .topic(let topic, let node): .retestPlan(topic, node)
+        case .release(let id, let digest, let scene): .releaseRetestPlan(id, digest, scene)
+        }
+    }
+}
+
 struct StudioRetestPlan: Decodable, Equatable {
-    let topicId, nodeId, revision: Int
+    let topicId, nodeId: Int?
+    let revision: Int
     var observation, change, targetVersion, criterion: String
     var resolved: Bool
+    var submissionId: UUID? = nil
+    var digest: String? = nil
+    var scene: Int? = nil
+
+    var scope: StudioRetestScope? {
+        StudioRetestScope(topic: topicId, node: nodeId, submission: submissionId, digest: digest, scene: scene)
+    }
 
     struct Save: Codable {
-        let topicId, nodeId, expectedRevision: Int
+        let topicId, nodeId: Int?
+        let submissionId: UUID?
+        let digest: String?
+        let scene: Int?
+        let expectedRevision: Int
         let requestId: UUID
         let observation, change, targetVersion, criterion: String
         let resolved: Bool
@@ -102,6 +141,9 @@ struct StudioRetestPlan: Decodable, Equatable {
         init(_ draft: StudioRetestPlan, requestId: UUID = UUID()) {
             topicId = draft.topicId
             nodeId = draft.nodeId
+            submissionId = draft.submissionId
+            digest = draft.digest
+            scene = draft.scene
             expectedRevision = draft.revision
             self.requestId = requestId
             observation = draft.observation.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -111,18 +153,22 @@ struct StudioRetestPlan: Decodable, Equatable {
             resolved = draft.resolved
         }
 
+        var scope: StudioRetestScope? {
+            StudioRetestScope(topic: topicId, node: nodeId, submission: submissionId, digest: digest, scene: scene)
+        }
+
         var valid: Bool {
-            (0..<Int(Int32.max)).contains(expectedRevision) && topicId > 0 && nodeId > 0 &&
+            (0..<Int(Int32.max)).contains(expectedRevision) && scope != nil &&
                 StudioRetestPlan.validFields(observation, change, targetVersion, criterion)
         }
 
         // A replay can return today's newer document instead of the original receipt.
         func superseded(by result: StudioRetestPlan) -> Bool {
-            valid && result.valid(topic: topicId, node: nodeId) && result.revision > expectedRevision + 1
+            valid && result.valid(scope: scope) && result.revision > expectedRevision + 1
         }
 
         func matches(_ receipt: StudioRetestPlan) -> Bool {
-            valid && receipt.valid(topic: topicId, node: nodeId) && receipt.revision == expectedRevision + 1 &&
+            valid && receipt.valid(scope: scope) && receipt.revision == expectedRevision + 1 &&
                 receipt.observation == observation && receipt.change == change && receipt.targetVersion == targetVersion &&
                 receipt.criterion == criterion && receipt.resolved == resolved
         }
@@ -139,12 +185,16 @@ struct StudioRetestPlan: Decodable, Equatable {
     }
 
     var canSave: Bool {
-        topicId > 0 && nodeId > 0 && (0..<Int(Int32.max)).contains(revision) &&
+        scope != nil && (0..<Int(Int32.max)).contains(revision) &&
             Self.validFields(observation, change, targetVersion, criterion)
     }
 
     func valid(topic: Int, node: Int) -> Bool {
-        guard topic > 0, node > 0, topic == topicId, node == nodeId,
+        valid(scope: .topic(topic, node))
+    }
+
+    func valid(scope expected: StudioRetestScope?) -> Bool {
+        guard let expected, scope == expected,
               (0...Int(Int32.max)).contains(revision) else { return false }
         if revision == 0 {
             return observation.isEmpty && change.isEmpty && targetVersion.isEmpty && criterion.isEmpty && !resolved
@@ -155,14 +205,14 @@ struct StudioRetestPlan: Decodable, Equatable {
     // An unchanged revision must still refer to the exact same server document.
     func follows(_ prior: Self?) -> Bool {
         guard let prior else { return true }
-        return valid(topic: prior.topicId, node: prior.nodeId) && (revision > prior.revision || self == prior)
+        return valid(scope: prior.scope) && (revision > prior.revision || self == prior)
     }
 }
 
-private struct RetestTarget: Identifiable {
-    let topicId: Int
-    let node: StudioPublisherMetrics.Node
-    var id: Int { node.nodeId }
+struct RetestTarget: Identifiable {
+    let scope: StudioRetestScope
+    let title: String
+    var id: StudioRetestScope { scope }
 }
 
 /// TEST-only publisher readback, 待 UI 设计. No local copies of account-scoped results.
@@ -196,7 +246,8 @@ private struct RetestTarget: Identifiable {
                 }
                 if let metrics {
                     PublisherMetricsPanel(metrics: metrics, fetchedAt: fetchedAt) { node in
-                        retest = RetestTarget(topicId: metrics.topicId, node: node)
+                        retest = RetestTarget(scope: .topic(metrics.topicId, node.nodeId),
+                                              title: "\(node.title) · #\(node.nodeId)")
                     }
                 } else {
                     Section("本人已发布且在架的主题") {
@@ -328,11 +379,12 @@ private struct PublisherMetricsPanel: View {
             footer: { Text("先计算每位评价者的当周均分，再按人平均。") }
             Section {
                 if metrics.nodes.isEmpty { Text("暂无可查看的关卡。") }
+                let results = Dictionary(uniqueKeysWithValues: week.nodes.map { ($0.nodeId, $0) })
                 ForEach(metrics.nodes, id: \.nodeId) { node in
                     Button { edit(node) } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(verbatim: "\(node.title) · #\(node.nodeId)").font(.headline)
-                            if let result = week.nodes.first(where: { $0.nodeId == node.nodeId }) {
+                            if let result = results[node.nodeId] {
                                 row("曾答错", result.wrong.label)
                                 row("曾用提示", result.hints.label)
                             } else { Text("此关未纳入该周汇总") }
@@ -342,7 +394,7 @@ private struct PublisherMetricsPanel: View {
                     .accessibilityIdentifier("studio.retest.open.\(node.nodeId)")
                 }
             } header: { Text("关卡复测") }
-            footer: { Text("按关卡编号显示前 10 关。曾答错按作答人数计算，曾用提示按作答或取提示人数计算。有活动的周，未到达的关卡也显示“待积累”。") }
+            footer: { Text("按关卡编号显示有效关卡。旧周报未收录的关卡不补算。曾答错按作答人数计算，曾用提示按作答或取提示人数计算。有活动的周，未到达的关卡也显示“待积累”。") }
         }
     }
 
@@ -363,7 +415,7 @@ struct StudioWeekPicker: View {
     }
 }
 
-@MainActor private struct StudioRetestEditor: View {
+@MainActor struct StudioRetestEditor: View {
     @ObservedObject var session: AppSession
     let api: StudioRemoteAPI
     let target: RetestTarget
@@ -385,7 +437,7 @@ struct StudioWeekPicker: View {
             Form {
                 if current {
                     Section {
-                        Text(verbatim: "\(target.node.title) · #\(target.node.nodeId)")
+                        Text(verbatim: target.title)
                         if let original {
                             Text(original.revision == 0 ? "尚未创建计划" : "计划修订 \(original.revision)")
                         }
@@ -467,7 +519,7 @@ struct StudioWeekPicker: View {
             defer { if !Task.isCancelled { operation = nil } }
             do {
                 if let save {
-                    guard save.topicId == target.topicId, save.nodeId == target.node.nodeId,
+                    guard save.scope == target.scope,
                           save.expectedRevision == original?.revision, !conflict, receipt == nil
                     else { throw APIError.invalidRequest }
                     pending = save
@@ -478,9 +530,9 @@ struct StudioWeekPicker: View {
                     receipt = reply
                     pending = nil
                 }
-                let result: StudioRetestPlan = try await api.send(.retestPlan(target.topicId, target.node.nodeId))
+                let result: StudioRetestPlan = try await api.send(target.scope.route)
                 guard current, !Task.isCancelled else { return }
-                guard result.valid(topic: target.topicId, node: target.node.nodeId),
+                guard result.valid(scope: target.scope),
                       result.follows(receipt ?? original) else { throw APIError.malformedResponse }
                 if let receipt {
                     let matched = original.map { $0.revision + 1 == receipt.revision } ?? false

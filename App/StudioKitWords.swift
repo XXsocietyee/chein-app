@@ -236,6 +236,12 @@ struct StudioKitWordsDraft {
     }
 }
 
+/// The channel may defer a teammate's scene change. No entered text leaves this view.
+struct StudioKitInputKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
+}
+
 @MainActor
 struct StudioKitWords: View {
     let board: StudioKitBoard
@@ -265,6 +271,7 @@ struct StudioKitWords: View {
             }
         }
         .opacity(scenePhase == .active ? 1 : 0)
+        .preference(key: StudioKitInputKey.self, value: inputFocused || !draft.input.isEmpty)
         .studioKitSelection(draft.selectedIndex.map(StudioKitSelection.choice)) { saved in
             guard case .choice(let index) = saved, draft.selectedIndex == nil else { return }
             draft.showProfile(index, on: board)

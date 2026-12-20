@@ -2,6 +2,15 @@
 import SwiftUI
 
 extension StudioChannelState {
+    var canPollTeam: Bool { !finished && peers?.isEmpty == false }
+
+    /// A passive read can update signals in place. Do not swap the editor out from
+    /// underneath the author of an answer. Access changes and site revocation win.
+    func defersAdvance(from prior: Self, editing: Bool) -> Bool {
+        editing && roomId == prior.roomId && releaseId == prior.releaseId && mySlot == prior.mySlot &&
+            revision > prior.revision && scene != prior.scene && prior.visit == nil
+    }
+
     // Both values have already passed transport and station signature checks.
     func confirmsPublicLaunch(_ launch: StudioDirectoryRoute.Launch, team: Int, receipt: Self?) -> Bool {
         guard let receipt, launch.teamId == team, roomId == receipt.roomId,
@@ -33,6 +42,7 @@ extension StudioChannelState {
     @State private var message = ""
     @State private var order: [String] = []
     @State private var siteEntry = ""
+    @State private var editingWords = false
     @State private var pulses = 0
     @State private var revealed = false
     @State private var checkpoint = StudioChannelRecovery.Checkpoint()
@@ -77,6 +87,7 @@ extension StudioChannelState {
                         }
                         if !room.finished {
                             play(room).id("\(room.roomId).\(room.scene).\(room.mySlot ?? 0)")
+                                .onPreferenceChange(StudioKitInputKey.self) { editingWords = $0 }
                                 .cyThemeLook(look)
                                 .listRowBackground(look?.colors.bg.swiftUIColor)
                                 .environment(\.studioDirector, StudioDirector.Visit(
@@ -187,13 +198,13 @@ extension StudioChannelState {
         .task(id: scenePhase) {
             guard scenePhase == .active, current else { return }
             if room == nil && retry == nil && selection == nil { perform(.state(source.teamID)) }
-            // During a shared puzzle a teammate can leave without changing the answer revision.
+            // A teammate can advance an ordinary scene or leave without changing the answer revision.
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
-                guard current, !Task.isCancelled else { return }
-                guard operation == nil, let previous = room,
-                      previous.kind == .partners || siteRoute == .field else { continue }
-                await reread(previous: previous, generation: generation, note: nil)
+                guard current, scenePhase == .active, !Task.isCancelled else { return }
+                guard operation == nil, retry == nil, checkpoint.pending == nil, !storageFailed,
+                      let previous = room, previous.canPollTeam else { continue }
+                await reread(previous: previous, generation: generation, note: nil, passive: true)
             }
         }
         .onChange(of: progress) { before, after in
@@ -224,6 +235,10 @@ extension StudioChannelState {
 
     @ViewBuilder private func play(_ room: StudioChannelState) -> some View {
         Text(room.prompt ?? "")
+        if let hint = room.hint, !hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            DisclosureGroup("本场作者提示") { Text(verbatim: hint) }
+                .accessibilityIdentifier("studio.channel.authorHint")
+        }
         if room.kind == .partners, let clue = room.clue { Text(verbatim: clue) }
         if room.waiting {
             Text("正在等待另一角色作答。")
@@ -330,6 +345,7 @@ extension StudioChannelState {
 
     private func resetDraft() {
         pendingEdit?.cancel()
+        editingWords = false
         pendingEdit = nil
         checkpoint = .init()
         storageFailed = false
@@ -610,7 +626,7 @@ extension StudioChannelState {
 
     // A manual action supersedes an in-flight passive read, even at the same revision.
     private func reread(previous: StudioChannelState?, generation stamp: UUID, note: String?,
-                        launch: StudioDirectoryRoute.Launch? = nil) async {
+                        launch: StudioDirectoryRoute.Launch? = nil, passive: Bool = false) async {
         let route = StudioRemoteRoute.state(source.teamID)
         do {
             if let crew {
@@ -621,6 +637,14 @@ extension StudioChannelState {
             let latest: StudioChannelState = try await api.send(route)
             guard current, !Task.isCancelled, generation == stamp else { return }
             guard latest.follows(previous, for: route) else { throw APIError.malformedResponse }
+            if passive, let previous {
+                guard scenePhase == .active, operation == nil else { return }
+                let editing = editingWords || !siteEntry.isEmpty || !order.isEmpty || checkpoint.progress.kit != nil
+                if latest.defersAdvance(from: previous, editing: editing) {
+                    message = "队友已推进本场。刷新本队试局将放弃当前输入并同步进度。"
+                    return
+                }
+            }
             if let launch {
                 guard latest.confirmsPublicLaunch(launch, team: source.teamID, receipt: previous)
                 else { throw APIError.malformedResponse }

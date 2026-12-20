@@ -48,6 +48,10 @@ public struct QuestRuntime {
     private static func validShape(_ raw: ContentDraftJSON, studio: Bool) -> Bool {
         guard case .object(var root) = raw else { return false }
         if studio {
+            if let hint = root.removeValue(forKey: Data("hint".utf8)) {
+                guard case .string(let bytes) = hint, let text = String(data: bytes, encoding: .utf8),
+                      text.unicodeScalars.count <= 4096 else { return false }
+            }
             if let fields = root.removeValue(forKey: Data("fieldAssets".utf8)) {
                 guard case .array(let assets) = fields, assets.count <= 2 else { return false }
             }

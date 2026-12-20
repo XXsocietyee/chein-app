@@ -596,8 +596,15 @@ private enum StudioReviewSelection: Identifiable {
     @State private var selected = 0
     @State private var failed = false
     @State private var reconciling = false
+    @Binding var retest: RetestTarget?
 
     var body: some View {
+        rows.onChange(of: api.current) { _, active in
+            if !active { weeks = nil; loading = false; failed = false; reconciling = false; selected = 0 }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
         if api.current {
             Button("读取各场通过情况") { loading = true }
                 .disabled(loading)
@@ -637,6 +644,12 @@ private enum StudioReviewSelection: Identifiable {
                             LabeledContent("自报 · 离开页面意愿", value: exit.label)
                             LabeledContent("自报 · 二级提示", value: deep.label)
                         } else { Text("该周未采集分场明细。") }
+                        Button("本版第 \(row.scene) 场复测计划") {
+                            retest = RetestTarget(scope: .release(submissionId, digest, row.scene),
+                                                  title: "已审版 · 第 \(row.scene) 场")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("studio.retest.scene.\(row.scene)")
                     } label: {
                         LabeledContent("第 \(row.scene) 场通过比例", value: row.pass.label)
                     }
@@ -646,9 +659,6 @@ private enum StudioReviewSelection: Identifiable {
                 Text("按开局周分组，采用首次封存时的状态。完成比例按本版开局房间计算，各场通过比例按进入该场的房间计算。未到达的支线也可能显示“待积累”。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }
-        .onChange(of: api.current) { _, active in
-            if !active { weeks = nil; loading = false; failed = false; reconciling = false; selected = 0 }
         }
     }
 }
@@ -664,6 +674,7 @@ private enum StudioReviewSelection: Identifiable {
     @State private var reason = ""
     @State private var confirmDefault = false
     @State private var retryDefault: StudioReleasePointer.Change?
+    @State private var retest: RetestTarget?
     @State private var info: StudioReleaseInfo?
     @State private var confirming = false
     @State private var message = ""
@@ -682,7 +693,8 @@ private enum StudioReviewSelection: Identifiable {
                 }
                 if let info {
                     Text(info.listed ? "已发布给持邀请码的 TEST 队长" : "当前未上架")
-                    StudioJourneyRows(session: session, api: api, submissionId: submissionId, digest: digest)
+                    StudioJourneyRows(session: session, api: api, submissionId: submissionId, digest: digest,
+                                      retest: $retest)
                     NavigationLink("本版独立评审与盲测") {
                         StudioTrialPanel(session: session, api: api, info: info)
                     }.accessibilityIdentifier("studio.trial.result")
@@ -706,6 +718,12 @@ private enum StudioReviewSelection: Identifiable {
             }
         }
         .disabled(operation != nil)
+        .sheet(item: $retest) { target in
+            StudioRetestEditor(session: session, api: api, target: target) {
+                retest = nil
+                refresh()
+            }
+        }
         .alert(info?.listed == true ? "停止本版新开局？" : "发布这个 TEST 版本？",
                isPresented: $confirming, presenting: info) { previous in
             Button(previous.listed ? "确认下架" : "确认发布", role: previous.listed ? .destructive : nil) {
@@ -767,6 +785,7 @@ private enum StudioReviewSelection: Identifiable {
         operation = nil
         confirming = false
         confirmDefault = false
+        retest = nil
         pointer = nil
         verified = false
         retryDefault = nil

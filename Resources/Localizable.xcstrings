@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "本场作者提示" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creator’s hint for this scene"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本场作者提示"
+          }
+        }
+      }
+    },
+    "按关卡编号显示有效关卡。旧周报未收录的关卡不补算。曾答错按作答人数计算，曾用提示按作答或取提示人数计算。有活动的周，未到达的关卡也显示“待积累”。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active stages appear in ID order. Older reports keep their original coverage. Wrong answers count players who answered. Hint use counts players who answered or requested a hint. In active weeks, unreached stages show as awaiting data."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按关卡编号显示有效关卡。旧周报未收录的关卡不补算。曾答错按作答人数计算，曾用提示按作答或取提示人数计算。有活动的周，未到达的关卡也显示“待积累”。"
+          }
+        }
+      }
+    },
     "该版本仍在核对场次，请稍后重新读取。" : {
       "extractionState" : "manual",
       "localizations" : {

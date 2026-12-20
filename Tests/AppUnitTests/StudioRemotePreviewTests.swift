@@ -101,6 +101,54 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertFalse(StudioRemoteRoute.accepts(invalid, baseURL: base))
     }
 
+    func testReleaseRetestSeparatesScopesAndValidatesReadback() throws {
+        let id = UUID(), digest = String(repeating: "a", count: 64)
+        let target = StudioRetestScope.release(id, digest, 14)
+        var request = try target.route.request(baseURL: base, token: "unit")
+        let prefix = base.absoluteString + "api/studio/retest/plan?"
+        let query = "submissionId=\(id)&digest=\(digest)&scene=14"
+        XCTAssertEqual(request.url?.absoluteString, prefix + query)
+        XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        for bad in [query + "&nodeId=7", query + "&topicId=8", query.replacingOccurrences(of: "scene=", with: "nodeId="),
+                    query.replacingOccurrences(of: "scene=14", with: "scene=014")] {
+            request.url = URL(string: prefix + bad)
+            XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+        }
+        for scene in [0, 129] {
+            XCTAssertThrowsError(try StudioRemoteRoute.releaseRetestPlan(id, digest, scene).request(baseURL: base, token: "unit"))
+        }
+        XCTAssertThrowsError(try StudioRemoteRoute.releaseRetestPlan(id, "invalid", 1).request(baseURL: base, token: "unit"))
+        let payload = #"{"submissionId":"\#(id)","digest":"\#(digest)","scene":14,"revision":1,"observation":"提示多","change":"提早提示","targetVersion":"2","criterion":"独立完成","resolved":false}"#
+        let first = try JSONDecoder().decode(StudioRetestPlan.self, from: Data(payload.utf8))
+        XCTAssertTrue(first.valid(scope: target))
+        XCTAssertFalse(first.valid(topic: 7, node: 14))
+        let write = StudioRetestPlan.Save(first)
+        let post = try StudioRemoteRoute.retestSave(write).request(baseURL: base, token: "unit")
+        XCTAssertTrue(StudioRemoteRoute.accepts(post, baseURL: base))
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(post.httpBody)) as? [String: Any])
+        XCTAssertNil(fields["topicId"])
+        XCTAssertNil(fields["nodeId"])
+        XCTAssertEqual(fields["submissionId"] as? String, id.uuidString)
+        XCTAssertEqual(fields["digest"] as? String, digest)
+        XCTAssertEqual(fields["scene"] as? Int, 14)
+        let reply = payload.replacingOccurrences(of: #""revision":1"#, with: #""revision":2"#)
+        var ack = try JSONDecoder().decode(StudioRetestPlan.self, from: Data(reply.utf8))
+        XCTAssertTrue(write.matches(ack))
+        ack.scene = 15
+        XCTAssertFalse(write.matches(ack))
+        ack.scene = 14
+        ack.digest = String(repeating: "b", count: 64)
+        XCTAssertFalse(ack.follows(first))
+        ack.digest = digest
+        ack.submissionId = UUID()
+        XCTAssertFalse(write.matches(ack))
+        var mixed = retest(1)
+        mixed.scene = 14
+        XCTAssertFalse(mixed.canSave)
+        XCTAssertThrowsError(try StudioRemoteRoute.retestSave(.init(mixed)).request(baseURL: base, token: "unit"))
+    }
+
     func testRetestFreshPlanCASAndIndependentReadbackRejectStaleOrForeignData() throws {
         let bytes = Data(#"{"topicId":7,"nodeId":8,"revision":0,"observation":"","change":"","targetVersion":"","criterion":"","resolved":false}"#.utf8)
         let empty = try JSONDecoder().decode(StudioRetestPlan.self, from: bytes)
@@ -404,7 +452,8 @@ private struct StudioSignedStationFixture {
     }
 
     func state(field: String = "dial", board: StudioKitBoard? = nil, finished: Bool = false,
-               variant: Variant = .normal, style: StudioStory.Style = .paper, invited: Bool = false) throws -> StudioChannelState {
+               variant: Variant = .normal, style: StudioStory.Style = .paper, invited: Bool = false,
+               hint: String? = nil) throws -> StudioChannelState {
         let game = finished ? "" : (board == nil ? "field" : "kit")
         let adapter = game == "field" ? field : ""
         let type = finished ? "end" : game + (board?.kind.lowercased() ?? adapter)
@@ -436,6 +485,7 @@ private struct StudioSignedStationFixture {
             "publication": publication, "fieldAssets": resources
         ]
         if invited { theme.removeValue(forKey: "publication") }
+        if let hint { theme["hint"] = hint }
         if let board { theme["kit"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(board)) }
         let bytes = try JSONSerialization.data(withJSONObject: theme, options: .sortedKeys)
         let binding = Data(edition.uuidString.lowercased().utf8)
@@ -459,6 +509,7 @@ private struct StudioSignedStationFixture {
         result.style = style
         result.publication = invited ? nil : reference
         result.kit = board
+        result.hint = hint
         result.stationPack = .init(envelope: envelope, theme: bytes)
         return result
     }
@@ -471,6 +522,48 @@ extension StudioRemotePreviewTests {
             try await state.checkStation(pin: pin, version: "1.0")
             XCTFail("Unverified studio station accepted", file: file, line: line)
         } catch {}
+    }
+
+    @MainActor
+    func testSignedHintsAreBoundByteForByteAndNeverCarriedIntoTheEnding() async throws {
+        let sample = StudioSignedStationFixture()
+        for text: String? in [nil, "", "轻提示：找三角形\n重提示：检查边缘", String(repeating: "🌙", count: 4096)] {
+            let room = try sample.state(hint: text)
+            try await room.checkStation(pin: sample.pin, version: "1.0")
+        }
+        var altered = try sample.state(hint: "é")
+        altered.hint = "e\u{301}"
+        await expectRejection(altered, pin: sample.pin)
+        altered.hint = nil
+        await expectRejection(altered, pin: sample.pin)
+        var unsignedHint = try sample.state(invited: true)
+        unsignedHint.hint = "伪造提示"
+        await expectRejection(unsignedHint, pin: sample.pin)
+        let ending = try sample.state(finished: true, hint: "下一场")
+        XCTAssertFalse(ending.valid)
+        await expectRejection(ending, pin: sample.pin)
+        let long = try sample.state(hint: String(repeating: "🌙", count: 4097))
+        XCTAssertFalse(long.valid)
+        await expectRejection(long, pin: sample.pin)
+    }
+
+    func testTeamPollingIncludesOrdinaryBoardsAndDefersOnlyActiveSameRoomEditing() {
+        let id = UUID()
+        func board(_ scene: Int, room: UUID? = nil, slot: Int = 1) -> StudioChannelState {
+            StudioChannelState(roomId: room ?? id, revision: scene - 1, scene: scene, game: "quiz",
+                               prompt: "哪一格", options: ["甲", "乙"], clue: "", waiting: false, finished: false,
+                               feedback: "", field: "", mySlot: slot, peers: [.init(slot: 2, role: "B")], signals: [])
+        }
+        var current = board(1)
+        let later = board(2)
+        XCTAssertTrue(current.canPollTeam)
+        XCTAssertFalse(current.defersAdvance(from: current, editing: true))
+        XCTAssertTrue(later.defersAdvance(from: current, editing: true))
+        XCTAssertFalse(later.defersAdvance(from: current, editing: false))
+        XCTAssertFalse(board(2, room: UUID()).defersAdvance(from: current, editing: true))
+        XCTAssertFalse(board(2, slot: 3).defersAdvance(from: current, editing: true))
+        current.peers = []
+        XCTAssertFalse(current.canPollTeam)
     }
 
     @MainActor
