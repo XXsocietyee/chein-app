@@ -38,15 +38,6 @@ struct ParticipantPickView: View {
                 list
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsList {
-                L11Dock {
-                    L11DockButton(title: confirmTitle) {
-                        store.confirmParticipantPage(lang: lang)
-                    }
-                }
-            }
-        }
         .l11Nav(title: t("参与人", "Participants"), back: { store.pop() }, trailing: { plus })
         .onAppear {
             guard store.openFormOnAppear else { return }
@@ -106,6 +97,15 @@ struct ParticipantPickView: View {
                 .buttonStyle(CheinPaperRowPress())
             }
             foot(t("仅提供给本场主办方核验", "Only shared with this event’s host"), tone: CheinPaper.ink3)
+            // Reference: 确认 follows the privacy line in the scroll content rather than docking at the bottom.
+            if showsList {
+                L11DockButton(title: confirmTitle) {
+                    store.confirmParticipantPage(lang: lang)
+                }
+                .padding(.horizontal, CheinPaperMetric.side)
+                .padding(.top, 32)
+                .padding(.bottom, 16)
+            }
         }
     }
 

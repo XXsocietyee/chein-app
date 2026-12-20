@@ -3,7 +3,7 @@ import CheinDesign
 import CheinRoute
 
 /// Hosted live 发起组队: the viewer's own team-open registrations, sizes from the server (at most
-/// `L10TeamLimits.maxMembers`), then /api/team/create. Same layout as the `team-create` prototype.
+/// `L10TeamLimits.maxMembers`), then /api/team/create. Same form-kit layout as the `team-create` preview.
 struct TeamCreateLiveView: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.l10Router) private var router
@@ -23,27 +23,63 @@ struct TeamCreateLiveView: View {
     @State private var size = 2
     @State private var inviteOnly = false
     @State private var message: String?
+    @State private var picking = false
+    @State private var showsHelp = false
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true) {
+        L10Scaffold(
+            title: CheinCopy(zh: "发起组队", en: "Start a team"),
+            collapsesTitle: true,
+            teamPage: true,
+            trailing: showsForm ? AnyView(helpButton) : nil
+        ) {
             VStack(alignment: .leading, spacing: 0) {
-                L10Text(copy: CheinCopy(zh: "和队友一起出发", en: "Set out with your teammates"), style: .largeTitle, weight: .bold)
+                if !showsForm {
+                    CheinFormHeader(
+                        CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
+                        subtitle: CheinCopy(zh: "和队友一起出发 · 不影响订单与退款", en: "Set out together · orders and refunds unchanged").text(lang)
+                    )
                     .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
-                L10Text(copy: CheinCopy(zh: "不影响订单与退款", en: "Doesn't change orders or refunds"), style: .footnote, color: CheinPaper.ink2)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s)
+                }
                 content
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            switch phase {
-            case .ready, .submitting: createBar
-            default: EmptyView()
+        .l10CreateDock(showsForm) { createBar }
+        .cheinInfoSheet(
+            isPresented: $showsHelp,
+            title: CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
+            message: L10TeamCreateFields.helpCopy.text(lang),
+            button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
+        )
+        .sheet(isPresented: $picking) {
+            CheinSearchSheet(
+                title: CheinCopy(zh: "为哪一场组队", en: "Which session to team up for").text(lang),
+                options: registrations.map { row in
+                    CheinPickerOption(id: String(row.id), title: row.title, code: row.subtitle.isEmpty ? nil : row.subtitle)
+                },
+                selectedID: picked.map { String($0.id) },
+                searchable: false
+            ) { option in
+                guard let row = registrations.first(where: { String($0.id) == option.id }) else { return }
+                Task { @MainActor in await pick(row) }
             }
         }
         .task { await load() }
+    }
+
+    /// The form (and its docked primary) shows once the server has sizes for the picked registration.
+    private var showsForm: Bool {
+        switch phase {
+        case .ready, .submitting: true
+        default: false
+        }
+    }
+
+    private var helpButton: some View {
+        Button { showsHelp = true } label: { Image(systemName: "questionmark") }
+            .buttonStyle(CheinPaperCircleStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "组队说明", en: "About teams").text(lang)))
     }
 
     @ViewBuilder
@@ -79,7 +115,14 @@ struct TeamCreateLiveView: View {
                 onPrimary: { Task { @MainActor in await load() } }
             )
         case .ineligible:
-            registrationList
+            CheinPickerField(
+                CheinCopy(zh: "场次", en: "Session").text(lang),
+                value: picked?.title
+            ) {
+                picking = true
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.titleToFirstField)
             L10Status(
                 title: CheinCopy(zh: "这个报名暂时不能发起组队", en: "This registration can't start a team right now"),
                 detail: CheinCopy(zh: "活动可能未开启组队，或报名状态已变化", en: "Teams may be off for this activity, or the registration changed"),
@@ -87,25 +130,15 @@ struct TeamCreateLiveView: View {
                 boxed: true
             )
         case .ready(let sizes), .submitting(let sizes):
-            registrationList
-            // Prototype team-create: one 加入方式 card — the invite-only switch, then 叫上队友 with the size.
-            L10SectionTitle(title: CheinCopy(zh: "加入方式", en: "How to join"), compact: true)
-            L10Card(radius: CheinRadius.m) {
-                VStack(spacing: 0) {
-                    L10ToggleRow(
-                        title: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"),
-                        subtitle: picked?.started == true
-                            ? CheinCopy(zh: "场次已开始", en: "Session has started")
-                            : (inviteOnly
-                                ? CheinCopy(zh: "只能用邀请码加入", en: "Join with an invite code only")
-                                : CheinCopy(zh: "附近持票玩家可申请", en: "Nearby ticket holders can apply")),
-                        isOn: $inviteOnly,
-                        locked: picked?.started == true,
-                        teamStyle: true
-                    )
-                    Divider().overlay(CheinPaper.ink3)
-                    sizePicker(sizes)
-                }
+            L10TeamCreateFields(
+                session: picked?.title,
+                sizes: sizes,
+                size: $size,
+                inviteOnly: $inviteOnly,
+                started: picked?.started == true,
+                busy: isSubmitting
+            ) {
+                picking = true
             }
             if let message {
                 L10InlineError(title: CheinCopy(zh: message, en: message))
@@ -117,75 +150,15 @@ struct TeamCreateLiveView: View {
         }
     }
 
-    @ViewBuilder
-    private var registrationList: some View {
-        L10SectionTitle(title: CheinCopy(zh: "场次", en: "Sessions"), compact: true)
-        VStack(spacing: CheinSpace.cardGap / 2) {
-            ForEach(registrations) { row in
-                Button { Task { @MainActor in await pick(row) } } label: {
-                    L10Card {
-                        HStack(spacing: CheinSpace.cardGap / 2) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                L10Text(copy: CheinCopy(zh: row.title, en: row.title), style: .body, weight: .semibold)
-                                if !row.subtitle.isEmpty {
-                                    L10Text(copy: CheinCopy(zh: row.subtitle, en: row.subtitle), style: .footnote,
-                                            color: CheinPaper.ink2)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: picked?.id == row.id ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(picked?.id == row.id ? CheinColor.accent : CheinPaper.ink3)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(CheinSpace.side)
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(isSubmitting)
-                .accessibilityAddTraits(picked?.id == row.id ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    /// 叫上队友 row (prototype `B.row` with a value); the choice is a native menu instead of a segmented control.
-    private func sizePicker(_ sizes: [Int]) -> some View {
-        Menu {
-            Picker(CheinCopy(zh: "叫上队友", en: "Invite teammates").text(lang), selection: $size) {
-                ForEach(sizes, id: \.self) { count in
-                    Text(CheinCopy(zh: "\(count) 人队伍", en: "\(count)-person team").text(lang)).tag(count)
-                }
-            }
-        } label: {
-            HStack {
-                L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .subhead, weight: .medium)
-                Spacer(minLength: CheinRadius.xs)
-                L10Text(copy: CheinCopy(zh: "\(size) 人队伍", en: "\(size)-person team"), style: .subhead, color: CheinPaper.ink2)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink3)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: L10TeamRow.minimumHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L10Press())
-        .disabled(isSubmitting)
-        .onChange(of: size) { _, _ in session.feel(.selection) }
-    }
-
     private var createBar: some View {
-        CheinButton(
-            isSubmitting ? CheinCopy(zh: "正在创建…", en: "Creating…").text(lang) : CheinCopy(zh: "创建 \(size) 人队伍", en: "Create \(size)-person team").text(lang),
-            enabled: picked != nil && !isSubmitting,
-            identifier: "l10.team-create.submit"
+        CheinCapsuleButton(
+            L10TeamCreateFields.createCopy.text(lang),
+            isLoading: isSubmitting
         ) {
             Task { @MainActor in await create() }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.cardGap / 2)
-        .background(CheinPaper.ground)
+        .disabled(picked == nil)
+        .accessibilityIdentifier("l10.team-create.submit")
     }
 
     private func created(teamID: Int, code: String?) -> some View {

@@ -86,13 +86,14 @@ struct L13Dash: View {
     var color: Color
 
     var body: some View {
+        // Stroked through the middle of its own height: a line on y = 0 lost half its width to the clip.
         Canvas { context, size in
             var path = Path()
-            path.move(to: .zero)
-            path.addLine(to: CGPoint(x: size.width, y: 0))
-            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            path.move(to: CGPoint(x: 0, y: size.height / 2))
+            path.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
         }
-        .frame(height: 1)
+        .frame(height: 1.5)
         .accessibilityHidden(true)
     }
 }

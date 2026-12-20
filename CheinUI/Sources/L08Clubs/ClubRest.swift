@@ -114,7 +114,7 @@ struct ClubMembersPage: View {
         .background(CheinPaper.ground)
         .navigationTitle(title.text(lang))
         .l08LargeTitle()
-        .l08RsNav(forceBack: false) {
+        .l08RsNav(forceBack: true) {
             if manage {
                 L08IconButton(symbol: "plus", label: CheinCopy(zh: "邀请成员", en: "Invite members")) { session.showShare() }
             }
@@ -262,7 +262,7 @@ struct ClubMembersPage: View {
             CheinCopy(zh: "本月新加入", en: "New this month").text(lang)
         ], selected: chip) { pick($0) }
         .padding(.top, 4)
-        .padding(.bottom, 16)
+        .padding(.bottom, 6)
     }
 
     private func pick(_ index: Int) {
@@ -314,7 +314,7 @@ struct ClubMembersPage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, CheinRadius.xs + CheinRadius.xs / 4)
+            .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
@@ -912,7 +912,8 @@ struct ClubBadgesPage: View {
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink2)
                 .contentTransition(.numericText())
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.m)
+                .padding(.top, CheinRadius.xs)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(badges.enumerated()), id: \.element.id) { index, badge in
                     if index > 0 {
@@ -1966,6 +1967,8 @@ struct ClubJoinRequestsPage: View {
             .opacity(pending > 0 ? 1 : 0.5)
         }
         .padding(.horizontal, CheinSpace.side)
+        // Reference: the card starts ~18 pt under the line; the 44 pt 全部通过 hit area must not push it down.
+        .padding(.bottom, -(CheinRadius.s + CheinRadius.xs))
     }
 
     /// `.cell.jr-row`: 44 pt avatar, name + time, quoted note or 没有留言, mutual line, and a column of 拒绝 / 通过.
@@ -1996,7 +1999,7 @@ struct ClubJoinRequestsPage: View {
             .fixedSize()
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.vertical, CheinRadius.s)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "\(row.name.zh) 的入会申请", en: "\(row.name.en) join request").text(lang)))
     }

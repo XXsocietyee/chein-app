@@ -12,17 +12,20 @@ struct TeamCreateView: View {
     @State private var size: Int
     @State private var sheet: CreateSheet?
     @State private var showsPoster = false
+    @State private var showsHelp = false
     @State private var showsPosterShare = false
 
     private let tickets: [Ticket] = [
         Ticket(
             title: L10Word.topicName,
             subtitle: CheinCopy(zh: "12月13日 周六 19:30 · 标准单人票", en: "Sat, Dec 13 19:30 · Standard single ticket"),
+            when: CheinCopy(zh: "12月13日 19:30", en: "Dec 13 19:30"),
             started: false
         ),
         Ticket(
             title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"),
             subtitle: CheinCopy(zh: "12月14日 10:00 · 已开场", en: "Dec 14 10:00 · started"),
+            when: CheinCopy(zh: "12月14日 10:00", en: "Dec 14 10:00"),
             started: true
         )
     ]
@@ -30,12 +33,18 @@ struct TeamCreateView: View {
     init(state: String) {
         _phase = State(initialValue: state)
         _activity = State(initialValue: state == "started" ? 1 : 0)
-        _inviteOnly = State(initialValue: false)
+        _inviteOnly = State(initialValue: state == "started")
         _size = State(initialValue: 4)
     }
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true, teamPage: true, teamFooter: teamFooter) {
+        L10Scaffold(
+            title: CheinCopy(zh: "发起组队", en: "Start a team"),
+            collapsesTitle: true,
+            teamPage: true,
+            teamFooter: teamFooter,
+            trailing: showsForm ? AnyView(helpButton) : nil
+        ) {
             VStack(alignment: .leading, spacing: 0) {
                 if ["success", "no-ticket", "signed-out"].contains(phase) {
                     L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
@@ -54,6 +63,13 @@ struct TeamCreateView: View {
             }
             .padding(.bottom, 18)
         }
+        .l10CreateDock(showsForm) { createAction }
+        .cheinInfoSheet(
+            isPresented: $showsHelp,
+            title: CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
+            message: L10TeamCreateFields.helpCopy.text(lang),
+            button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
+        )
         .overlay {
             if let item = sheet {
                 L10SheetChrome(onDismiss: {
@@ -95,11 +111,18 @@ struct TeamCreateView: View {
     }
 
     private var teamFooter: AnyView? {
-        switch phase {
-        case "signed-out", "no-ticket": nil
-        case "success": AnyView(TeamCreateCTABar { successActions })
-        default: AnyView(TeamCreateCTABar { createAction })
-        }
+        phase == "success" ? AnyView(TeamCreateCTABar { successActions }) : nil
+    }
+
+    /// The form states dock the white primary at the bottom (FORMS-REVOLUT); the others carry their own actions.
+    private var showsForm: Bool {
+        !["success", "no-ticket", "signed-out"].contains(phase)
+    }
+
+    private var helpButton: some View {
+        Button { showsHelp = true } label: { Image(systemName: "questionmark") }
+            .buttonStyle(CheinPaperCircleStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "组队说明", en: "About teams").text(lang)))
     }
 
     private var started: Bool {
@@ -108,75 +131,16 @@ struct TeamCreateView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L10Text(copy: CheinCopy(zh: "和队友一起出发", en: "Set out with your teammates"), style: .largeTitle, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-            L10Text(
-                copy: CheinCopy(zh: "不影响订单与退款", en: "Doesn't change orders or refunds"),
-                style: .footnote,
-                color: CheinPaper.ink2
-            )
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
-
-            L10SectionTitle(title: CheinCopy(zh: "场次", en: "Sessions"), compact: true)
-            L10Card(radius: CheinRadius.m) {
-                Button {
-                    sheet = .activity
-                } label: {
-                    row(tickets[activity].title, tickets[activity].subtitle, chevron: true)
-                }
-                .buttonStyle(L10Press())
-                .accessibilityLabel(Text(tickets[activity].title.text(lang)))
-                .accessibilityValue(Text(tickets[activity].subtitle.text(lang)))
-            }
-
-            L10SectionTitle(title: CheinCopy(zh: "加入方式", en: "How to join"), compact: true)
-            L10Card(radius: CheinRadius.m) {
-                VStack(spacing: 0) {
-                    if started {
-                        HStack(alignment: .center, spacing: CheinRadius.s) {
-                            VStack(alignment: .leading, spacing: L10TeamRow.labelSpacing) {
-                                L10Text(copy: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"), style: .subhead, weight: .medium)
-                                L10Text(
-                                    copy: CheinCopy(zh: "场次已开始", en: "Session has started"),
-                                    style: .footnote,
-                                    color: CheinPaper.ink2
-                                )
-                            }
-                            .padding(.vertical, L10TeamRow.verticalPadding)
-                            Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: CheinCopy(zh: "已锁定", en: "Locked"), style: .subhead, color: CheinPaper.ink2)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: L10TeamRow.minimumHeight)
-                    } else {
-                        L10ToggleRow(
-                            title: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"),
-                            subtitle: inviteOnly
-                                ? CheinCopy(zh: "只能用邀请码加入", en: "Join with an invite code only")
-                                : CheinCopy(zh: "附近持票玩家可申请", en: "Nearby ticket holders can apply"),
-                            isOn: $inviteOnly,
-                            teamStyle: true
-                        )
-                    }
-                    Divider().overlay(CheinPaper.ink3)
-                    Button {
-                        sheet = .size
-                    } label: {
-                        HStack {
-                            L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .subhead, weight: .medium)
-                            Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: sizeCopy(size), style: .subhead, color: CheinPaper.ink2)
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinPaper.ink3)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: L10TeamRow.minimumHeight)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L10Press())
-                }
+            L10TeamCreateFields(
+                session: tickets[activity].title.text(lang),
+                when: tickets[activity].when.text(lang),
+                sizes: L10TeamLimits.sizes,
+                size: $size,
+                inviteOnly: $inviteOnly,
+                started: started,
+                busy: phase == "submitting"
+            ) {
+                sheet = .activity
             }
 
             if phase == "error" {
@@ -192,15 +156,12 @@ struct TeamCreateView: View {
         }
     }
 
-    @ViewBuilder private var createAction: some View {
-        if phase == "submitting" {
-            ProgressView()
-                .tint(CheinPaper.onPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinPaper.primary, in: Capsule())
-                .accessibilityLabel(Text(CheinCopy(zh: "正在创建队伍", en: "Creating the team").text(lang)))
-        } else {
-            CheinButton(createTitle.text(lang)) { phase = "submitting" }
+    private var createAction: some View {
+        CheinCapsuleButton(
+            L10TeamCreateFields.createCopy.text(lang),
+            isLoading: phase == "submitting"
+        ) {
+            phase = "submitting"
         }
     }
 
@@ -273,10 +234,6 @@ struct TeamCreateView: View {
         )
     }
 
-    private var createTitle: CheinCopy {
-        CheinCopy(zh: "创建 \(size) 人队伍", en: "Create a \(size)-person team")
-    }
-
     private var successDetail: CheinCopy {
         // Prototype: `${createMax} 人队伍 · ${inviteOnly ? '仅邀请' : '公开招募'}。…`; zz-en joins "4-person".
         let modeZH: String = inviteOnly ? "仅邀请" : "公开招募"
@@ -285,10 +242,6 @@ struct TeamCreateView: View {
             zh: "\(size) 人队伍 · \(modeZH)",
             en: "\(size)-person team · \(modeEN)"
         )
-    }
-
-    private func sizeCopy(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "\(count) 人队伍", en: "\(count)-person team")
     }
 
     @ViewBuilder
@@ -305,19 +258,8 @@ struct TeamCreateView: View {
                 withAnimation(CheinMotion.push) {
                     activity = index
                     phase = tickets[index].started ? "started" : "normal"
+                    if tickets[index].started { inviteOnly = true }
                 }
-            }
-        case .size:
-            L10PickSheet(
-                title: CheinCopy(zh: "叫上队友", en: "Invite teammates"),
-                rows: L10TeamLimits.sizes.map { count in
-                    L10Pick(id: count, title: sizeCopy(count))
-                },
-                selected: size,
-                hint: CheinCopy(zh: "选好人数后立即建队", en: "The team is created as soon as you pick a size")
-            ) { count in
-                size = count
-                session.say(CheinCopy(zh: "\(count) 人队伍 · 准备创建", en: "\(count)-person team · Ready to create"), lang)
             }
         case .invite:
             L10InviteSheet(code: L10Word.teamCode, onCopy: {}, onLeave: {
@@ -326,25 +268,6 @@ struct TeamCreateView: View {
                 showsPosterShare = false
             }, showsPoster: $showsPoster)
         }
-    }
-
-    private func row(_ title: CheinCopy, _ subtitle: CheinCopy, chevron: Bool) -> some View {
-        HStack(spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: L10TeamRow.labelSpacing) {
-                L10Text(copy: title, style: .subhead, weight: .medium)
-                L10Text(copy: subtitle, style: .footnote, color: CheinPaper.ink2)
-            }
-            .padding(.vertical, L10TeamRow.verticalPadding)
-            Spacer(minLength: CheinRadius.xs)
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink3)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: L10TeamRow.minimumHeight)
-        .contentShape(Rectangle())
     }
 
     private func advanceIfNeeded() async {
@@ -359,11 +282,13 @@ struct TeamCreateView: View {
 private struct Ticket {
     let title: CheinCopy
     let subtitle: CheinCopy
+    /// Start time shown trailing in the 场次 field.
+    let when: CheinCopy
     let started: Bool
 }
 
 private enum CreateSheet: String, Identifiable {
-    case activity, size, invite
+    case activity, invite
     var id: String { rawValue }
 }
 
@@ -388,5 +313,89 @@ fileprivate struct TeamCreateCTABar<Content: View>: View {
                 )
                 .ignoresSafeArea(edges: .bottom)
             }
+    }
+}
+
+/// 发起组队 on the form kit (FORMS-REVOLUT, parity 12-20): large title + one-line subtitle, the 场次 picker field,
+/// 队伍人数 as a segmented choice and the 仅邀请可加入 switch field. The page docks 创建队伍 at the bottom.
+struct L10TeamCreateFields: View {
+    static let createCopy = CheinCopy(zh: "创建队伍", en: "Create team")
+    static let helpCopy = CheinCopy(
+        zh: "组队与否不影响活动举行，也不改变订单与退款规则。建队这一刻选的公开 / 仅邀请，之后队长可以在队伍详情里随时切换。",
+        en: "Teaming up doesn't affect the event, your order or refunds. Open or invite-only can be switched later in the team details."
+    )
+
+    let session: String?
+    var when: String?
+    let sizes: [Int]
+    @Binding var size: Int
+    @Binding var inviteOnly: Bool
+    var started = false
+    var busy = false
+    let onPickSession: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+            CheinFormHeader(
+                CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
+                subtitle: CheinCopy(zh: "和队友一起出发 · 不影响订单与退款", en: "Set out together · orders and refunds unchanged").text(lang)
+            )
+            .padding(.bottom, CheinFormMetrics.titleToFirstField - CheinFormMetrics.fieldGap)
+
+            CheinPickerField(
+                CheinCopy(zh: "场次", en: "Session").text(lang),
+                value: session,
+                code: when,
+                action: onPickSession
+            )
+            .disabled(busy)
+
+            if sizes.count > 1 {
+                CheinFormGroupTitle(sizeTitle)
+                CheinSegmentedChoice(sizeTitle, selection: $size, options: sizeOptions)
+                    .disabled(busy)
+            }
+
+            CheinToggleField(
+                CheinCopy(zh: "仅邀请可加入", en: "Join by invite only").text(lang),
+                subtitle: toggleDetail.text(lang),
+                isOn: $inviteOnly
+            )
+            .disabled(busy || started)
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var sizeTitle: String {
+        CheinCopy(zh: "队伍人数", en: "Team size").text(lang)
+    }
+
+    private var sizeOptions: [(Int, String)] {
+        sizes.map { count in
+            (count, CheinCopy(zh: "\(count) 人", en: "\(count)").text(lang))
+        }
+    }
+
+    private var toggleDetail: CheinCopy {
+        if started {
+            return CheinCopy(zh: "场次已开始，只能建仅邀请队伍", en: "Session has started: invite-only teams only")
+        }
+        return inviteOnly
+            ? CheinCopy(zh: "只能用邀请码加入", en: "Join with an invite code only")
+            : CheinCopy(zh: "关闭后，附近持票玩家可申请", en: "When off, nearby ticket holders can apply")
+    }
+}
+
+extension View {
+    /// Docks the form kit's bottom actions only while the page shows its form.
+    @ViewBuilder
+    func l10CreateDock<Dock: View>(_ shown: Bool, @ViewBuilder _ dock: () -> Dock) -> some View {
+        if shown {
+            cheinFormDock(dock)
+        } else {
+            self
+        }
     }
 }

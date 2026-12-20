@@ -583,26 +583,32 @@ struct ClubGroupCodePage: View {
             case "normal":
                 L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true) {
                     L08Group {
-                        if live != nil {
-                            ForEach(Array(liveSessions.enumerated()), id: \.offset) { index, item in
-                                CheinRow(item.label) { livePick(item) }
-                                    .l08OpRise(index)
-                            }
-                        } else {
-                            ForEach(Array(sessions.enumerated()), id: \.offset) { index, item in
-                                CheinRow(item.text(lang)) { pick(item) }
-                                    .l08OpRise(index)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if live != nil {
+                                ForEach(Array(liveSessions.enumerated()), id: \.offset) { index, item in
+                                    L08OpPickRow(title: item.label) { livePick(item) }
+                                        .l08OpRise(index)
+                                }
+                            } else {
+                                ForEach(Array(sessions.enumerated()), id: \.offset) { index, item in
+                                    L08OpPickRow(title: item.text(lang)) { pick(item) }
+                                        .l08OpRise(index)
+                                }
                             }
                         }
+                        .padding(.vertical, 6)
                     }
                 }
             case "themes":
                 L08Scaffold(title: CheinCopy(zh: "选择主题", en: "Choose a theme"), forceBack: true) {
                     L08Group {
-                        ForEach(Array(liveThemes.enumerated()), id: \.offset) { index, item in
-                            CheinRow(item.name) { livePickTheme(item) }
-                                .l08OpRise(index)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(liveThemes.enumerated()), id: \.offset) { index, item in
+                                L08OpPickRow(title: item.name) { livePickTheme(item) }
+                                    .l08OpRise(index)
+                            }
                         }
+                        .padding(.vertical, 6)
                     }
                 }
             case "empty":
@@ -1261,6 +1267,8 @@ struct ClubNotifyPage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, CheinRadius.s - 2)
+        // The reference keeps ~26 pt between a counter and the next field / 预览受众.
+        .padding(.bottom, CheinRadius.s - 2)
         .animation(CheinMotion.glass, value: bad)
     }
 
@@ -2312,5 +2320,31 @@ struct L08OpSpinner: View {
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
         .accessibilityLabel(Text(CheinCopy(zh: "正在策划", en: "Planning").text(lang)))
+    }
+}
+
+/// 选择场次 / 选择主题 rows: 17 pt semibold ink title, trailing chevron, 62 pt rows (the reference list).
+private struct L08OpPickRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: CheinRadius.s) {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 18)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08PressStyle())
     }
 }

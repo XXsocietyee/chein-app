@@ -32,7 +32,7 @@ struct TopicStoryView: View {
                 L10Text(copy: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 4)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.bottom, CheinRadius.s + CheinRadius.xs)
                     .accessibilityAddTraits(.isHeader)
                 if phase != "missing-param" {
                     storyTabs
@@ -151,7 +151,6 @@ struct TopicStoryView: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(CheinColor.secondaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s)
             }
             Group {
                 if tab == 0 { route } else { play }

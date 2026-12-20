@@ -791,6 +791,8 @@ struct L14Choice: View {
     var sharesWidth = true
     var compact = false
     var shortLabels = false
+    /// The title editor's segment: the picked pill is the raised surface with an ink label, not the white fill.
+    var quiet = false
     let onSelect: (Int) -> Void
     @State private var taps = 0
 
@@ -805,7 +807,7 @@ struct L14Choice: View {
                 } label: {
                     Text(titles[index])
                         .font(.chein(shortLabels ? .footnote : .subhead, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : (compact ? CheinColor.textPrimary.opacity(0.8) : CheinColor.textSecondary))
+                        .foregroundStyle(on ? (quiet ? CheinColor.textPrimary : CheinColor.primaryText) : (compact ? CheinColor.textPrimary.opacity(0.8) : CheinColor.textSecondary))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: !sharesWidth, vertical: true)
                         .frame(maxWidth: sharesWidth ? .infinity : nil, minHeight: compact ? 36 : CheinHit.minimum)
@@ -813,7 +815,7 @@ struct L14Choice: View {
                         .background {
                             if on {
                                 Capsule()
-                                    .fill(CheinColor.primaryFill)
+                                    .fill(quiet ? CheinColor.raised : CheinColor.primaryFill)
                                     .matchedGeometryEffect(id: "l14-choice", in: segment)
                             }
                         }

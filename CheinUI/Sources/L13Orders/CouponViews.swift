@@ -124,7 +124,8 @@ struct L13CouponWalletView: View {
                 lead: .icon("gift.fill", tint: usable ? CheinColor.accent : CheinColor.textTertiary),
                 divider: divider
             ) {
-                L13ValueColumn(dot: L13StatusDot(title: coupon.label.text(lang), color: L13DotTone.coupon(coupon), live: usable && !coupon.notStarted))
+                // A solid dot: the wallet rows draw no live halo.
+                L13ValueColumn(dot: L13StatusDot(title: coupon.label.text(lang), color: L13DotTone.coupon(coupon), live: false))
             }
         }
         .buttonStyle(L13RowPressStyle())
@@ -440,16 +441,12 @@ struct L13CouponDetailView: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
-                if let validUntil {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L13ParityCopy.validUntil.text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinPaper.ink3)
-                        Text(validUntil)
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(CheinPaper.ink)
+                if validUntil != nil || coupon.number != nil {
+                    // 有效期 · 券号 side by side, as the ticket's 票种 · 有效期.
+                    HStack(alignment: .top, spacing: 12) {
+                        if let validUntil { couponFact(L13ParityCopy.validUntil, validUntil) }
+                        if let number = coupon.number { couponFact(L13ParityCopy.couponNumber, number) }
                     }
-                    .accessibilityElement(children: .combine)
                     .padding(.top, CheinRadius.s)
                 }
             }
@@ -483,6 +480,21 @@ struct L13CouponDetailView: View {
         }
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func couponFact(_ label: CheinCopy, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinPaper.ink3)
+            Text(value)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     /// `R.list([{ icon: 'pin', title: shop name, sub: address }])`.

@@ -2,20 +2,18 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-/// `club-workbench` is the mini-program's legacy redirect shell: it shows a skeleton and, after 1.6 s,
-/// pushes the club detail "manage" tab. The error state offers a busy retry and a way back to the club.
-/// With a registered `L09ClubOfficeData` it reads the account's owned clubs (as the old route did): exactly one opens
-/// that club's 管理 tab, several show a picker, none shows the prototype's `no-permission` box (你还没有可管理的俱乐部),
+/// `club-workbench` is the mini-program's legacy redirect: the latest prototype merged the workbench into club
+/// detail, so `normal` shows the club detail page (管理 tab) in place — no holding screen, no timer.
+/// The error state offers a busy retry. With a registered `L09ClubOfficeData` it reads the account's owned clubs
+/// (as the old route did): only a system spinner while the read runs, then exactly one shows that club's detail,
+/// several show a picker, none shows the prototype's `no-permission` box (你还没有可管理的俱乐部),
 /// a failed read shows the error state.
 /// State-gap conditions (no-permission, pick-club, offline, gone, admin-removed) each show one forward action,
 /// matching `proto/pages/clubs-b/club-ops.js`; live `signed-out` / `clubs` take precedence.
 struct WorkbenchScreen: View {
     @State private var state: String
-    /// Set once the automatic 1.6 s redirect has fired (or the page was left), so it never fires twice.
-    @State private var redirected = false
     @State private var retrying = false
     @State private var arrived = 0
-    @State private var skeletonShown = false
     @State private var liveOwned: [L09OwnedClub] = []
     @State private var liveSingle: Int?
     @State private var liveRun = 0
@@ -29,7 +27,49 @@ struct WorkbenchScreen: View {
 
     @MainActor private var live: L09ClubOfficeData? { L09Live.data }
 
+    /// The club whose detail page `normal` shows in place: the live owned club, or the fixture club.
+    @MainActor private var detailClubID: String? {
+        guard state == "normal" else { return nil }
+        if let liveSingle { return String(liveSingle) }
+        return live == nil ? "c1" : nil
+    }
+
     var body: some View {
+        // One container (not a `Group`), so the tasks and sheet below attach once, not to each branch.
+        ZStack {
+            if let detailClubID {
+                // The prototype's redirect target, shown directly: club detail on its 管理 tab.
+                OfficeLinkedPage(pageID: CheinLink.to("club-detail") + "?id=\(detailClubID)&tab=manage")
+            } else {
+                shell
+            }
+        }
+        .task(id: liveRun) { await loadLive() }
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
+            signInSheet
+        }
+        .task(id: retrying) {
+            guard retrying else { return }
+            if live != nil {
+                retrying = false
+                liveRun += 1
+                return
+            }
+            try? await Task.sleep(nanoseconds: OfficeWait.save)
+            guard !Task.isCancelled, retrying else { return }
+            retrying = false
+            arrived += 1
+            if state == "offline" || state == "error" {
+                // Retrying into management shows the club detail directly.
+                state = "normal"
+            } else {
+                enterClub()
+            }
+        }
+        .cheinHaptic(.success, trigger: arrived)
+    }
+
+    @MainActor private var shell: some View {
         OfficePage(title: CheinCopy(zh: "俱乐部管理", en: "Club management")) {
             switch state {
             case "error":
@@ -59,40 +99,12 @@ struct WorkbenchScreen: View {
                     retrying = true
                 })
             default:
-                redirectBody
+                // Live owned-clubs read in flight: a system spinner only, then the read routes on its own.
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinSpace.sectionTop)
             }
         }
-        .task(id: liveRun) { await loadLive() }
-        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
-            signInSheet
-        }
-        .task(id: state) {
-            // Live pages redirect from the owned-clubs read, never from the sample timer.
-            guard live == nil, state == "normal" else { return }
-            try? await Task.sleep(nanoseconds: OfficeWait.redirect)
-            guard !Task.isCancelled, state == "normal", !redirected else { return }
-            redirected = true
-            enterClub()
-        }
-        .task(id: retrying) {
-            guard retrying else { return }
-            if live != nil {
-                retrying = false
-                liveRun += 1
-                return
-            }
-            try? await Task.sleep(nanoseconds: OfficeWait.save)
-            guard !Task.isCancelled, retrying else { return }
-            retrying = false
-            arrived += 1
-            if state == "offline" {
-                // The offline box retries into the normal redirect shell, as the prototype's busy-then state.
-                state = "normal"
-            } else {
-                enterClub()
-            }
-        }
-        .cheinHaptic(.success, trigger: arrived)
     }
 
     @MainActor @ViewBuilder private var signInSheet: some View {
@@ -103,6 +115,8 @@ struct WorkbenchScreen: View {
 
     @MainActor private func loadLive() async {
         guard let live else { return }
+        // Already showing the owned club's detail (the task re-runs when a pushed page pops back).
+        if liveSingle != nil, state == "normal" { return }
         guard live.l09SignedIn else {
             state = "signed-out"
             return
@@ -124,10 +138,7 @@ struct WorkbenchScreen: View {
             liveOwned = clubs
             if clubs.count == 1, let only = clubs.first {
                 liveSingle = only.id
-                guard !redirected else { return }
-                redirected = true
-                arrived += 1
-                enterClub()
+                state = "normal"
             } else {
                 state = clubs.isEmpty ? "no-permission" : "clubs"
             }
@@ -166,61 +177,6 @@ struct WorkbenchScreen: View {
         )
     }
 
-    @ViewBuilder private var redirectBody: some View {
-        if live == nil {
-            fixtureRedirect
-        } else {
-            // Live: the owned-clubs read redirects on its own; the skeleton fades in after 0.3 s
-            // (`skIn .2s ease .3s`), so a fast redirect never flashes it.
-            OfficeLoading(label: CheinCopy(zh: "正在进入管理…", en: "Opening management…"))
-                .opacity(skeletonShown ? 1 : 0)
-                .onAppear {
-                    withAnimation(CheinMotion.glass.delay(0.3)) { skeletonShown = true }
-                }
-                .accessibilityAddTraits(.updatesFrequently)
-        }
-    }
-
-    /// club-ops.js `normal`: the club row, the 正在进入管理… hint, then the 常用 card
-    /// (活动导演台 · 俱乐部结算 · 客户). Fixtures only — a live read redirects from the owned-clubs list.
-    private var fixtureRedirect: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L09SettlementCard {
-                L09SettlementRow(
-                    title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"),
-                    subtitle: CheinCopy(zh: "主理人 · 26 名成员", en: "Host · 26 members"),
-                    lead: OfficeMark(name: "外", diameter: 44, avatar: "fe-night.jpg")
-                ) {
-                    redirected = true
-                    enterClub()
-                }
-            }
-            OfficeText(copy: CheinCopy(zh: "正在进入管理…", en: "Opening management…"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.s)
-                .accessibilityAddTraits(.updatesFrequently)
-            L09SettlementSection(CheinCopy(zh: "常用", en: "Shortcuts"))
-            L09SettlementCard {
-                L09SettlementRow(
-                    title: CheinCopy(zh: "活动导演台", en: "Event director desk"),
-                    subtitle: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow")
-                ) {
-                    redirected = true
-                    office.open(CheinLink.to("club-director") + "?clubId=c1&topicId=a3&activityId=s1&state=live")
-                }
-                L09SettlementRow(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement"), divided: true) {
-                    redirected = true
-                    office.open(CheinLink.to("club-settlement") + "?clubId=42")
-                }
-                L09SettlementRow(title: CheinCopy(zh: "客户", en: "Customers"), divided: true) {
-                    redirected = true
-                    office.open(CheinLink.to("club-customers") + "?clubId=42")
-                }
-            }
-            .padding(.top, CheinRadius.s)
-        }
-    }
-
     private var errorBody: some View {
         OfficeStatus(
             symbol: "exclamationmark.triangle",
@@ -240,7 +196,7 @@ struct WorkbenchScreen: View {
         if let id = liveSingle {
             open(id)
         } else if liveOwned.isEmpty, live == nil {
-            office.open(CheinLink.to("club-detail") + "?id=c1&tab=manage")
+            state = "normal"
         } else if !liveOwned.isEmpty {
             state = "clubs"
         }

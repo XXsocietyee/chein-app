@@ -57,7 +57,7 @@ struct L14InvoiceList: View {
                     .padding(.top, CheinRadius.s)
             }
             list
-                .padding(.top, CheinRadius.s)
+                .padding(.top, 4)
         }
     }
 
@@ -71,6 +71,7 @@ struct L14InvoiceList: View {
             .scrollIndicators(.hidden)
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
     }
 
     @ViewBuilder
@@ -263,7 +264,7 @@ struct L14InvoiceApply: View {
                                 .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(on ? CheinColor.success : CheinColor.textTertiary)
                             Text(session.t(row.name))
-                                .font(.chein(.body, weight: .medium))
+                                .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -582,7 +583,7 @@ struct L14InvoiceTitles: View {
                             .transition(.l14Row)
                     }
                 }
-                .padding(.top, CheinRadius.s)
+                .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
                 .animation(CheinMotion.push, value: session.titles.map(\.id))
                 L14ListFoot(text: session.t(L14Copy.tapToEdit))
             }
@@ -682,14 +683,21 @@ struct L14InvoiceTitleEdit: View {
     private var locked: Bool { session.invoiceWriteLocked }
 
     private func form(_ state: String) -> some View {
-        // proto r2 + forms-1219g: 类型 (单位 / 个人) → 抬头 capsule fields (名称, 税号 for 单位) → 设为默认 → 删除 (edit).
+        // Ref r2: large 发票抬头 + subtitle → 单位 / 个人 segment → capsule fields (名称, 税号 for 单位) → 设为默认 → 删除 (edit).
         VStack(alignment: .leading, spacing: 0) {
-            L14Heading(session.t(L14Copy.typeShort), top: CheinRadius.xs)
+            Text(session.t(L14Copy.titleEditSubtitle))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinFormMetrics.titleToFirstField)
             L14Choice(
                 titles: [session.t(L14Copy.company), session.t(L14Copy.personal)],
                 selected: company ? 0 : 1,
                 locked: locked,
-                compact: true
+                compact: true,
+                quiet: true
             ) { [token = session.route.token] index in
                 let value = index == 0
                 withAnimation(CheinMotion.pop) { company = value }
@@ -699,7 +707,6 @@ struct L14InvoiceTitleEdit: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(session.t(L14Copy.titleType)))
 
-            L14Heading(session.t(L14Copy.titlesShort))
             L14FieldBlock(
                 title: session.t(company ? L14Copy.name : L14Copy.personName),
                 required: true,
@@ -710,12 +717,11 @@ struct L14InvoiceTitleEdit: View {
                     }
                 }),
                 placeholder: session.t(L14Copy.namePlaceholder),
-                hint: company ? session.t(L14Copy.companyHint) : session.t(L14Copy.personalHint),
+                hint: company ? session.t(L14Copy.companyHintShort) : session.t(L14Copy.personalHint),
                 counter: "\(name.count)/100",
                 locked: locked,
                 invoiceField: true
             )
-            .padding(.top, -CheinFormMetrics.fieldGap)
 
             if company {
                 L14FieldBlock(
@@ -723,8 +729,9 @@ struct L14InvoiceTitleEdit: View {
                     required: true,
                     text: Binding(get: { tax }, set: { setTax($0) }),
                     placeholder: session.editingTitle ? session.t(L14Copy.taxPlaceholderEdit) : session.t(L14Copy.taxPlaceholderNew),
-                    hint: tax.isEmpty || taxOK ? session.t(session.editingTitle ? L14Copy.taxPlaceholderEdit : L14Copy.taxHint) : session.t(L14Copy.taxBad),
-                    counter: "\(tax.count)/20",
+                    hint: tax.isEmpty || taxOK ? session.t(session.editingTitle ? L14Copy.taxPlaceholderEdit : L14Copy.taxHintShort) : session.t(L14Copy.taxBad),
+                    // Ref: no counter under 税号 (setTax still caps it at 20).
+                    counter: "",
                     bad: !tax.isEmpty && !taxOK,
                     locked: locked,
                     capital: true,
@@ -739,7 +746,7 @@ struct L14InvoiceTitleEdit: View {
             }))
             .disabled(locked)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.fieldGap)
 
             if state == "unknown" {
                 L14Banner(title: session.t(L14Copy.saveResultUnconfirmed), detail: session.t(L14Copy.dontSaveAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "edit-query", compact: true) { session.confirmEdit() }

@@ -237,7 +237,7 @@ struct MarketScreen: View {
             }
             L12PaperSection(title: L12Copy.more.text(lang), top: memberActive || !products.isEmpty ? 30 : 0)
             L12PaperList {
-                CheinPaperA1Row(lead: .well("flag"), title: L12Copy.themeLibrary.text(lang),
+                CheinPaperA1Row(lead: .well("flag.fill"), title: L12Copy.themeLibrary.text(lang),
                                 action: { session.open(CheinLink.to("market-library")) })
                 if feed?.redeemEnabled ?? true {
                     CheinPaperA1Row(lead: .well("qrcode"), title: L12Copy.redeemCode.text(lang), divider: true,

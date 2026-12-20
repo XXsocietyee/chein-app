@@ -259,7 +259,7 @@ struct ParticipationDetailScreen: View {
                     L12PaperList {
                         CheinPaperA1Row(lead: .seal("侦", angle: -4), title: L12Copy.nightDetective.text(lang), sub: L12Copy.yourRole.text(lang),
                                         action: { session.open(CheinLink.to("character")) })
-                        CheinPaperA1Row(lead: .well("flag"), title: L12Copy.orientScoreLink.text(lang), divider: true,
+                        CheinPaperA1Row(lead: .well("flag.fill"), title: L12Copy.orientScoreLink.text(lang), divider: true,
                                         action: { session.open(CheinLink.to("orient-score")) })
                         if live == "links" {
                             CheinPaperA1Row(lead: .well("safari"), title: L12Copy.freeExploreAccess.text(lang), divider: true,

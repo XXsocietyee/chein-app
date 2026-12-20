@@ -10,8 +10,8 @@ enum L12Paper {
     static let side = CheinSpace.side
     /// `.r2-list` corner.
     static let radius: CGFloat = 22
-    /// `.r2-hero .r2-stamp.big`: the stamp sits 12 pt inside the margin so the seal can overhang it.
-    static let heroInset: CGFloat = CheinSpace.side + 12
+    /// `.r2-hero .r2-stamp.big`: the stamp sits 6 pt inside the margin so the seal can overhang it.
+    static let heroInset: CGFloat = CheinSpace.side + 6
 }
 
 /// `.lt`: the large leading page title (34 bold, ink).
@@ -79,6 +79,7 @@ struct L12KVRow: View {
     var body: some View {
         CheinPaperA1Row(title: label, dense: true, chevron: action != nil, divider: divider, action: action) {
             Text(value)
+                .font(.chein(.body))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
@@ -142,6 +143,8 @@ struct L12PaperHero<Art: View, Kicker: View>: View {
     var sub: String?
     var seal: String?
     var sealStamped = true
+    /// Width over height of the stamp window (3:2 covers; the membership key stage is 5:4).
+    var aspect: CGFloat = 3 / 2
     @ViewBuilder var art: () -> Art
     @ViewBuilder var kicker: () -> Kicker
 
@@ -149,7 +152,7 @@ struct L12PaperHero<Art: View, Kicker: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             CheinPaperStamp(border: 9, hole: 3.6, pitch: 10) {
                 Color.clear
-                    .aspectRatio(3 / 2, contentMode: .fit)
+                    .aspectRatio(aspect, contentMode: .fit)
                     .overlay { art() }
                     .clipped()
             }
@@ -157,7 +160,7 @@ struct L12PaperHero<Art: View, Kicker: View>: View {
                 if let seal {
                     CheinPaperSeal(seal, size: 54, angle: -6, stamped: sealStamped)
                         .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
-                        .offset(x: 10, y: 14)
+                        .offset(x: 4, y: 14)
                 }
             }
             .padding(.horizontal, L12Paper.heroInset - L12Paper.side)

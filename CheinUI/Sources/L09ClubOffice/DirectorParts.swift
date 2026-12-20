@@ -641,7 +641,7 @@ struct L09DirHero: View {
     /// The cover runs under the transparent navigation bar and fades into the ground (`.cdirect-hero`).
     private var cover: some View {
         CheinPicture(activity.cover)
-            .frame(height: 240)
+            .frame(height: 258)
             .frame(maxWidth: .infinity)
             .overlay {
                 LinearGradient(

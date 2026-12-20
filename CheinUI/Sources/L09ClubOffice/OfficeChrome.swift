@@ -312,6 +312,8 @@ struct OfficePage<Content: View>: View {
     var onCancel: (() -> Void)?
     var trailing: AnyView?
     var titleAccessory: AnyView?
+    /// A full-bleed hero page: the scroll content starts under the transparent bar and status bar.
+    var bleedsTop: Bool = false
     @ViewBuilder var content: () -> Content
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -332,6 +334,7 @@ struct OfficePage<Content: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .ignoresSafeArea(.container, edges: bleedsTop ? .top : [])
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if eventOps { CheinAmbientGround().ignoresSafeArea() }

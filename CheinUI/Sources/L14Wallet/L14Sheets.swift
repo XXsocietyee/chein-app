@@ -549,6 +549,9 @@ struct L14Host: View {
                 .accessibilityLabel(Text(session.t(L14Copy.invoiceTitles)))
         case "withdraw-apply":
             L14IconButton(system: "clock", label: session.t(L14Copy.withdrawHistory), glass: true) { session.go("withdraw-history") }
+        case "invoice-title-edit":
+            // Ref: round glass Help circle top-right (FORMS-REVOLUT §5); opens the support sheet.
+            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: true) { session.present(.support) }
         default:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
@@ -652,7 +655,7 @@ extension L14Route {
 
     /// proto r2 `large: false`: these pages show a centred inline title instead of the large title.
     var hasInlineTitle: Bool {
-        pageID == "invoice-apply" || pageID == "invoice-detail" || pageID == "invoice-title-edit"
+        pageID == "invoice-apply" || pageID == "invoice-detail"
     }
 
     private var hasCompactNavigation: Bool { hasCompactInvoiceLayout }

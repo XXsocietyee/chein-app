@@ -789,7 +789,7 @@ struct ClubDetailPage: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title.text(lang))
-                        .font(.chein(.body, weight: .medium))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(subtitle.text(lang))
@@ -824,7 +824,8 @@ struct ClubDetailPage: View {
                 joinHidden = false
             }
         }
-        .padding(.horizontal, 20)
+        // Reference: the bar sits 32 pt in from each edge (narrower than the hub card above it).
+        .padding(.horizontal, 32)
         .padding(.top, 28)
         .padding(.bottom, 14)
         .listRowInsets(EdgeInsets())

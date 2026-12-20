@@ -48,6 +48,8 @@ struct L14HeadingLink: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L14Press())
+        // Keeps the 44 pt hit area without making the 22 pt heading row taller (ref: card 12 pt under the name).
+        .padding(.vertical, -CheinRadius.xs)
     }
 }
 
@@ -99,13 +101,13 @@ struct L14Lead: Equatable {
     static let weChat = L14Lead(symbol: "bubble.left.and.bubble.right.fill", tint: CheinPaper.discGreen)
 }
 
-/// `.r2-lead.ic`: 40 pt well, 12 pt corners, tint at 16 % with the symbol in the tint.
+/// `.r2-lead.ic`: 40 pt well, 12 pt corners, tint at 16 % with a 13 pt symbol in the tint.
 struct L14Tile: View {
     let lead: L14Lead
 
     var body: some View {
         Image(systemName: lead.symbol)
-            .font(.chein(.body, weight: .semibold))
+            .font(.chein(.footnote, weight: .semibold))
             .symbolRenderingMode(.monochrome)
             .foregroundStyle(lead.tint)
             .frame(width: 40, height: 40)

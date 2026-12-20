@@ -195,7 +195,8 @@ struct L13PublishedCouponsView: View {
 
     private func tone(_ coupon: L13PublishedCoupon) -> (title: CheinCopy, color: Color, live: Bool) {
         if coupon.status.zh == L13Copy.batchInProgress.zh {
-            return (title: L13ParityCopy.batchLive, color: CheinColor.success, live: true)
+            // A solid dot, as the reference batch list.
+            return (title: L13ParityCopy.batchLive, color: CheinColor.success, live: false)
         }
         if coupon.status.zh == L13Copy.batchEnded.zh {
             return (title: coupon.status, color: CheinColor.textTertiary, live: false)

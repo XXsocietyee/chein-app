@@ -169,7 +169,7 @@ struct ParticipationListScreen: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .lineLimit(1)
                     CheinStatusDot(record.status.text(lang), tone: tone(record))
-                        .padding(.top, 4)
+                        .padding(.top, 7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
@@ -177,9 +177,9 @@ struct ParticipationListScreen: View {
                     .foregroundStyle(CheinPaper.ink3)
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 14)
             .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 95, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(CheinPaperRowPress())

@@ -43,7 +43,7 @@ struct L13OrderListView: View {
         for order in visible {
             let month = L13OrderMonth.key(order.number)
             let id = month.map { "\($0.year)-\($0.month)" } ?? "none"
-            if out.isEmpty == false, out[out.count - 1].id == id {
+            if out.isEmpty == false, out[out.count - 1].key == id {
                 out[out.count - 1].orders.append(order)
             } else {
                 let title = month.map { L13OrderMonth.title(year: $0.year, month: $0.month) }
