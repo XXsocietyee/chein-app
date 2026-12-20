@@ -31,10 +31,7 @@ struct WorkbenchScreen: View {
     @MainActor private var live: L09ClubOfficeData? { L09Live.data }
 
     var body: some View {
-        OfficePage(
-            title: CheinCopy(zh: "俱乐部管理", en: "Club management"),
-            onBack: leave
-        ) {
+        OfficePage(title: CheinCopy(zh: "俱乐部管理", en: "Club management")) {
             switch state {
             case "error":
                 errorBody

@@ -207,7 +207,7 @@ struct EventOpsScreen: View {
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
-            onBack: { discard = true }
+            onCancel: { if showsEditor { discard = true } else { office.back() } }
         ) {
             switch mode {
             case "loading":
@@ -236,6 +236,7 @@ struct EventOpsScreen: View {
             }
         }
         .environment(\.officeEventOps, true)
+        .interactiveDismissDisabled(showsEditor)
         .task(id: liveRun) { await loadLive() }
         .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }

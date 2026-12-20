@@ -27,11 +27,15 @@ struct SettlementScreen: View {
     @State private var signingIn = false
     @State private var askSettle = false
     @Environment(\.office) private var office
+    @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
 
     init(state: String) {
         _mode = State(initialValue: state)
     }
+
+    /// The club picked on the pushing page (`settleClub`); the picker pushes one club's settlement.
+    private var pickedClub: Int? { L09Params.int(params, "settleClub") }
 
     @MainActor private var live: L09ClubOfficeData? { L09Live.data }
     private var isLive: Bool { liveSummary != nil }
@@ -73,7 +77,7 @@ struct SettlementScreen: View {
     }
 
     var body: some View {
-        OfficePage(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement"), onBack: back) {
+        OfficePage(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement")) {
             content
                 .id(mode)
                 .transition(.opacity)
@@ -131,16 +135,6 @@ struct SettlementScreen: View {
     }
 
     /// Back from one club's settlement returns to the club list when there is more than one club.
-    private func back() {
-        if liveClub != nil, liveClubs.count > 1 {
-            liveClub = nil
-            liveSummary = nil
-            mode = "clubs"
-        } else {
-            office.back()
-        }
-    }
-
     // MARK: live reads
 
     @MainActor private func loadLive() async {
@@ -164,7 +158,7 @@ struct SettlementScreen: View {
             fail(message)
         case .loaded(let clubs):
             liveClubs = clubs
-            if clubs.count == 1, let only = clubs.first {
+            if let only = clubs.first(where: { $0.id == pickedClub }) ?? (clubs.count == 1 ? clubs.first : nil) {
                 liveClub = only
                 await loadClub(only, live: live)
             } else {
@@ -322,14 +316,13 @@ struct SettlementScreen: View {
                 if liveClubs.isEmpty {
                     ForEach(Array(L09SettlementData.clubs.enumerated()), id: \.offset) { index, club in
                         L09SettlementRow(title: club, divided: index > 0) {
-                            mode = "normal"
+                            office.open("club-settlement?state=normal")
                         }
                     }
                 } else {
                     ForEach(Array(liveClubs.enumerated()), id: \.offset) { index, club in
                         L09SettlementRow(title: L09Live.server(club.name), divided: index > 0) {
-                            liveClub = club
-                            liveRun += 1
+                            office.open("club-settlement?settleClub=\(club.id)")
                         }
                     }
                 }

@@ -76,7 +76,7 @@ struct OfficeShareItem: Identifiable, Equatable {
     let text: String
 }
 
-struct OfficePush: Hashable {
+struct OfficePush: Hashable, Identifiable {
     let id = UUID()
     let page: String
 }
@@ -91,6 +91,8 @@ struct OfficeHost<Content: View>: View {
     @State private var pushed: [OfficePush] = []
     @State private var savedRemark: (id: Int, value: CheinCopy)?
     @State private var shareItem: OfficeShareItem?
+    @State private var cover: OfficePush?
+    @Environment(\.officeParams) private var params
 
     var body: some View {
         let actions = OfficeActions(
@@ -102,7 +104,11 @@ struct OfficeHost<Content: View>: View {
             open: { id in
                 let route = OfficeRoutes.parse(id)
                 if route.id == "club-customer-detail", savedRemark?.id != (route.memberId ?? 41) { savedRemark = nil }
-                pushed.append(OfficePush(page: CheinLink.to(id)))
+                if OfficeRoutes.isModal(route.id) {
+                    cover = OfficePush(page: CheinLink.to(id))
+                } else {
+                    pushed.append(OfficePush(page: CheinLink.to(id)))
+                }
             },
             back: {
                 if !pushed.isEmpty { pushes.wrappedValue = Array(pushed.dropLast()) }
@@ -134,6 +140,7 @@ struct OfficeHost<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty) }
+        .officeCover(item: $cover, params: params)
         .sheet(item: $shareItem) { item in
             OfficeShareSheet(text: item.text) { copy, haptic in
                 notice = copy
@@ -164,6 +171,26 @@ struct OfficeHost<Content: View>: View {
                 pushed = next
             }
         )
+    }
+}
+
+private extension View {
+    /// A modal task opened from this lane: its own host and stack, Cancel to leave (a sheet on macOS).
+    @ViewBuilder
+    func officeCover(item: Binding<OfficePush?>, params: [String: String]) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: item) { push in
+            CheinNavigationRoot { OfficeHost { OfficeLinkedPage(pageID: push.page) } }
+                .environment(\.officeParams, params)
+                .cheinOwnsNavigation()
+        }
+        #else
+        sheet(item: item) { push in
+            CheinNavigationRoot { OfficeHost { OfficeLinkedPage(pageID: push.page) } }
+                .environment(\.officeParams, params)
+                .cheinOwnsNavigation()
+        }
+        #endif
     }
 }
 
@@ -216,6 +243,9 @@ struct OfficeLinkedPage: View {
 }
 
 enum OfficeRoutes {
+    /// Editing tasks open modally (Cancel / discard), not as pushes.
+    static func isModal(_ id: String) -> Bool { id == "club-event-ops" }
+
     static func parse(_ raw: String) -> (id: String, memberId: Int?) {
         let parts = raw.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let id = String(parts.first ?? "")
@@ -288,7 +318,10 @@ struct OfficePage<Content: View>: View {
     let title: CheinCopy
     var navTitle: CheinCopy?
     var showsLargeTitle: Bool = true
+    /// The lane root's back (a pushed page uses the system back).
     var onBack: (() -> Void)?
+    /// A modal task (a cover): Cancel at `.cancellationAction` instead of a back; it asks before dropping edits.
+    var onCancel: (() -> Void)?
     var trailing: AnyView?
     var titleAccessory: AnyView?
     @ViewBuilder var content: () -> Content
@@ -297,10 +330,6 @@ struct OfficePage<Content: View>: View {
 
     @Environment(\.officeEventOps) private var eventOps
     @Environment(\.cheinPushedPage) private var pushed
-
-    /// A page whose back does something first (a discard check, a step back inside the page) keeps its own back,
-    /// so the system back cannot skip it; every other page uses the system back.
-    private var ownsBack: Bool { onBack != nil }
 
     var body: some View {
         ScrollView {
@@ -322,9 +351,13 @@ struct OfficePage<Content: View>: View {
         }
         .navigationTitle((showsLargeTitle ? title : navTitle)?.text(lang) ?? "")
         .officeTitleMode(large: showsLargeTitle)
-        .navigationBarBackButtonHidden(ownsBack)
+        .navigationBarBackButtonHidden(onCancel != nil)
         .toolbar {
-            if ownsBack || !pushed {
+            if let onCancel {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { onCancel() } label: { OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body) }
+                }
+            } else if !pushed {
                 ToolbarItem(placement: .officeLead) {
                     CheinBackButton { (onBack ?? office.back)() }
                 }
