@@ -100,6 +100,7 @@ struct ClubDetailPage: View {
     @State private var welcomeDraft = ""
     @State private var sheetPile: [L08DetailSheet] = []
     @State private var reporting: L08Person?
+    @State private var reportingTarget: L08ReportAsk?
     @State private var viewerPath = ""
     @State private var holdLock = false
     @State private var holdPulse = 0
@@ -354,6 +355,7 @@ struct ClubDetailPage: View {
         .cheinHaptic(.medium, trigger: holdPulse)
         .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
         .l08ReportReason($reporting, lang: lang) { person, reason in reportMember(person, reason: reason) }
+        .l08ReportReason($reportingTarget, title: \.title, lang: lang) { ask, reason in liveReport(ask.target, note: reason) }
     }
 
     private var signInCard: some View {
@@ -1194,7 +1196,7 @@ struct ClubDetailPage: View {
                                 confirmTitle: CheinCopy(zh: "举报", en: "Report"),
                                 cancelTitle: L08Strings.cancel,
                                 destructive: false,
-                                onConfirm: { liveReport(Int(comment.id).map { CheinReportTarget.clubPostComment(id: $0) }) }
+                                onConfirm: { liveReport(Int(comment.id).map { CheinReportTarget.clubPostComment(id: $0) }, note: "俱乐部页举报") }
                             ))
                         } label: {
                             Text(CheinCopy(zh: "举报", en: "Report").text(lang))
@@ -2812,15 +2814,9 @@ struct ClubDetailPage: View {
         askReport(title: CheinCopy(zh: "举报动态", en: "Report post"), target: clubPostTarget(postID))
     }
 
+    /// MP pages/club/governance promptAndSubmitCase: a club-page report carries a written reason (QA-048).
     private func askReport(title: CheinCopy, target: CheinReportTarget?) {
-        session.ask(L08Dialog(
-            title: title,
-            message: CheinCopy(zh: "确认举报？平台将尽快处理。", en: "Confirm report? The platform will handle it soon."),
-            confirmTitle: CheinCopy(zh: "举报", en: "Report"),
-            cancelTitle: L08Strings.cancel,
-            destructive: false,
-            onConfirm: { liveReport(target) }
-        ))
+        reportingTarget = L08ReportAsk(title: title, target: target)
     }
 
     private func clubPostTarget(_ postID: String) -> CheinReportTarget? {
@@ -2829,13 +2825,13 @@ struct ClubDetailPage: View {
     }
 
     /// Sample clubs keep the prototype toast; a live club reports through the server or says why it can't.
-    private func liveReport(_ target: CheinReportTarget?) {
+    private func liveReport(_ target: CheinReportTarget?, note: String) {
         guard live != nil, let safety = CheinSafety.data else { return session.say(L08Strings.reported) }
         guard let target else {
             return session.say(CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
         }
         Task { @MainActor in
-            let result = await safety.report(target, reason: "其他", note: "俱乐部页举报")
+            let result = await safety.report(target, reason: "其他", note: note)
             if result == .done { return session.say(L08Strings.reported) }
             let text = CheinSafety.failureText(result)
             session.say(CheinCopy(zh: text.zh, en: text.en))
