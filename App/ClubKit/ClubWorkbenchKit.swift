@@ -222,7 +222,7 @@ struct ClubInviteShareLink<LabelContent: View>: View {
                 PlayerShareCardSheet(
                     content: ClubCoverShareCard.content(clubID: clubID, clubName: clubName, locale: locale),
                     coverHTTPS: ClubCoverShareCard.httpsCover(cover),
-                    titleKey: "r4club.header.share",
+                    titleKey: "mp.common.share",
                     saveKey: "playerShare.session.save",
                     backKey: "action.done"
                 )
