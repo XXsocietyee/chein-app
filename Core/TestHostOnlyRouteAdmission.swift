@@ -22,8 +22,17 @@ public enum TestHostOnlyRouteAdmission {
               request.allHTTPHeaderFields == approved.allHTTPHeaderFields,
               let token = request.value(forHTTPHeaderField: "Authorization"),
               AuthRequestBuilder.isValidToken(token), target.fragment == nil else { return false }
-        let urls = request.httpMethod == "GET" ? ["api/studio/channel/state", "api/studio/vault/read"] :
+        let urls = request.httpMethod == "GET" ? [
+            "api/studio/channel/state", "api/studio/channel/report", "api/studio/vault/read", "api/studio/submissions/status",
+            "api/studio/publisher/topics", "api/studio/publisher/metrics", "api/studio/retest/plan",
+            "api/studio/releases/default", "api/studio/releases/mine", "api/studio/releases/journey", "api/studio/releases/info", "api/studio/sites/status",
+            "api/studio/sites/landmarks", "api/studio/submissions/history", "api/studio/submissions/compare"
+        ] :
             ["api/studio/preview", "api/studio/channel/start", "api/studio/channel/answer",
+             "api/studio/releases/default", "api/studio/releases/launch-default",
+             "api/studio/releases/listing", "api/studio/releases/launch", "api/studio/sites/bind", "api/studio/retest/save",
+             "api/studio/channel/mute", "api/studio/channel/report",
+             "api/studio/channel/signal", "api/studio/submissions/submit", "api/studio/submissions/withdraw",
              "api/studio/vault/open", "api/studio/vault/save", "api/studio/vault/restore", "api/studio/vault/delete"]
         return ["GET", "POST"].contains(request.httpMethod ?? "") && urls.contains {
             target.absoluteString.split(separator: "?", maxSplits: 1).first.map(String.init)

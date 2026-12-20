@@ -120,6 +120,44 @@ import Core
         }
     }
 
+    #if DEBUG
+    func testStudioPublisherSignalsAndReviewRequireTheExactApprovedTestRequest() throws {
+        let baseURL = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let vault = UUID(), project = UUID()
+        let routes: [StudioRemoteRoute] = [
+            .topics(before: nil), .topics(before: 78), .metrics(3),
+            .signal(.init(teamId: 2, roomId: UUID(), revision: 0, requestId: UUID(), toSlot: 2, kind: "thanks")),
+            .submit(.init(vaultId: vault, projectId: project, version: 1, requestId: UUID())),
+            .compare(vault, project), .submissionHistory(before: nil), .submissionHistory(before: 2), .site(.landmarks(vault)),
+            .site(.status(vault, project, 1, UUID())),
+            .site(.bind(.init(submissionId: vault, projectId: project, version: 1, sceneId: UUID(),
+                             requestId: UUID(), expectedRevision: 0, mode: "archiveOnly",
+                             placeId: nil, observation: nil, accessibleAlternative: nil, opensAt: nil, closesAt: nil))),
+            .journey(project), .releaseDefault(project), .launchDefault(project, 2, UUID()),
+            .releaseMine(before: nil), .releaseMine(before: 21), .releaseInfo(project),
+            .listing(project, 0, true), .launch(project, 7, UUID()),
+            .submissionStatus(vault, project, 1),
+            .withdraw(.init(submissionId: UUID(), requestId: UUID()))
+        ]
+        let prior = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = prior }
+        for route in routes {
+            let request = try route.request(baseURL: baseURL, token: Self.token)
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: baseURL))
+            TestHostOnlyRouteAdmission.testHostActive = true
+            XCTAssertFalse(TestHostOnlyRouteAdmission.admitsStudioRequest(request))
+            TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
+                XCTAssertTrue(TestHostOnlyRouteAdmission.admitsStudioRequest(request))
+                var changed = request
+                changed.setValue("other", forHTTPHeaderField: "Authorization")
+                XCTAssertFalse(TestHostOnlyRouteAdmission.admitsStudioRequest(changed))
+                TestHostOnlyRouteAdmission.testHostActive = false
+                XCTAssertFalse(TestHostOnlyRouteAdmission.admitsStudioRequest(request))
+            }
+        }
+    }
+    #endif
+
     // MARK: F-16 merchant workbench reads
 
     private func merchantRequest(_ path: String, events: Bool = false) throws -> URLRequest {

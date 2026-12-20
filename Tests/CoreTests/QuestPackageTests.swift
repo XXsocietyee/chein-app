@@ -36,6 +36,28 @@ final class QuestPackageTests: XCTestCase {
                                 capabilities: ["theme.runtime@1"], assets: files ?? ["theme.json": theme])
     }
 
+    func testStudioStationBindsReleaseRoomRevisionAndCapability() throws {
+        let room = UUID(), release = UUID(), task = "game.studioquiz@1"
+        theme = Data(#"""
+        {"topicId":23,"contentVersion":"s4","style":"PAPER","chapters":[{"id":1,"stations":[
+          {"nodeId":3,"task":"game.studioquiz@1","before":"读信","after":"抵达",
+           "trigger":{"triggerMode":"manual","nonSequential":false}}]}]}
+        """#.utf8)
+        let source = Data(release.uuidString.lowercased().utf8)
+        let binding: [String: Any] = ["path":"release.txt","size":source.count,"tier":"base","required":true,
+            "sha256":SHA256.hash(data: source).map { String(format: "%02x", $0) }.joined()]
+        let pack = try envelope(manifest(["id":"studio." + room.uuidString.lowercased(), "semver":"1.0.3",
+            "signer":"studio.test.v1", "capabilities":["theme.runtime@1", task], "assets":[asset(), binding]]))
+        func step(_ id: UUID, _ version: Int, _ scene: Int) throws -> QuestRuntime.Station {
+            try QuestRuntime.studioStation(envelope: pack, theme: theme, pin: key.publicKey.rawRepresentation,
+                appVersion: "2.0", room: room, release: id, revision: version, scene: scene, task: task)
+        }
+        XCTAssertEqual(try step(release, 3, 3).before, "读信")
+        XCTAssertThrowsError(try step(UUID(), 3, 3))
+        XCTAssertThrowsError(try step(release, 4, 3))
+        XCTAssertThrowsError(try step(release, 3, 1))
+    }
+
     func testSignatureBindsExactBytesAndUsesExternalTrust() throws {
         let bytes = try manifest(), wire = try envelope(bytes)
         let pack = try verify(wire)

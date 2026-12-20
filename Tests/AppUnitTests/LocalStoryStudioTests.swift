@@ -21,6 +21,22 @@ final class LocalStoryStudioTests: XCTestCase {
         XCTAssertEqual(StudioRevisionDiff(old: next, new: old).removed, 2)
     }
 
+    func testNewSubjectKeepsTheMechanicsAndDropsEveryAuthoredField() throws {
+        let reference = try XCTUnwrap(StudioStory.examples.first { $0.scenes.count == 14 })
+        var draft = reference.emptyAdaptation()
+        XCTAssertTrue(draft.title.isEmpty)
+        XCTAssertNotNil(draft.issue)
+        XCTAssertTrue(Set(draft.scenes.map(\.id)).isDisjoint(with: reference.scenes.map(\.id)))
+        XCTAssertTrue(draft.scenes.allSatisfy {
+            $0.prompt.isEmpty && $0.payoff.isEmpty && $0.hint.isEmpty && $0.clueA.isEmpty && $0.clueB.isEmpty &&
+                ($0.game == .field ? StudioField.keys.contains($0.items) : $0.items.isEmpty)
+        })
+        XCTAssertEqual(draft.differentSteps(from: reference), [])
+        draft.scenes[0].game = .partners
+        draft.scenes.removeLast()
+        XCTAssertEqual(draft.differentSteps(from: reference), [1, 14])
+    }
+
     func testBothOriginalThemesHaveDistinctPlayableBranches() throws {
         let ferry = StudioStory.ferry(), greenhouse = StudioStory.greenhouse()
         XCTAssertNotEqual(ferry.style, greenhouse.style)

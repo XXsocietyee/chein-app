@@ -1,5 +1,267 @@
 #if DEBUG
 import Foundation
+import CryptoKit
+
+/// Only a previously saved, server-read version may be confirmed. Keep no script or answers in the sheet.
+struct StudioReviewVersion {
+    let vaultId: UUID
+    let projectId: UUID
+    let version: Int
+    let title: String
+    let digest: String
+
+    init(index: StudioVaultIndex, project: StudioVaultIndex.Project, version: Int,
+         copy: StudioVaultIndex.Copy) throws {
+        guard index.valid, index.projects.contains(project), (1...project.latestVersion).contains(version),
+              copy.projectId == project.id, copy.version == version else { throw APIError.malformedResponse }
+        let data = Data(copy.document.utf8)
+        let story = try StudioStory.decodeDocument(data)
+        guard version != project.currentVersion || story.title == project.title else { throw APIError.malformedResponse }
+        self.vaultId = index.vaultId
+        self.projectId = project.id
+        self.version = version
+        self.title = story.title
+        self.digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    init(history: StudioReviewHistory.Item) {
+        vaultId = history.receipt.vaultId
+        projectId = history.receipt.projectId
+        version = history.receipt.version
+        title = history.title
+        digest = history.receipt.digest
+    }
+
+    var statusRoute: StudioRemoteRoute { .submissionStatus(vaultId, projectId, version) }
+
+    func submit(requestId: UUID) -> StudioRemoteRoute {
+        .submit(.init(vaultId: vaultId, projectId: projectId, version: version, requestId: requestId))
+    }
+}
+
+struct StudioLayoutComparison: Decodable {
+    let referenceId, candidateId: UUID
+    let referenceScenes, candidateScenes: Int
+    let sameLayout, sameDocument: Bool
+    let changedScenes: [Int]
+
+    func matches(_ reference: StudioReviewReceipt, _ candidate: StudioReviewReceipt) -> Bool {
+        guard referenceId == reference.submissionId, candidateId == candidate.submissionId,
+              referenceId != candidateId, sameDocument == (reference.digest == candidate.digest),
+              (1...128).contains(referenceScenes), (1...128).contains(candidateScenes),
+              sameLayout == changedScenes.isEmpty, !sameDocument || sameLayout else { return false }
+        let maxScene = max(referenceScenes, candidateScenes)
+        guard changedScenes.count <= maxScene, changedScenes == Set(changedScenes).sorted(),
+              changedScenes.allSatisfy({ (1...maxScene).contains($0) }) else { return false }
+        return Set((min(referenceScenes, candidateScenes)..<maxScene).map { $0 + 1 }).isSubset(of: changedScenes)
+    }
+}
+
+struct StudioReviewHistory: Decodable {
+    struct Item: Decodable, Identifiable {
+        let id: Int
+        let title: String
+        let receipt: StudioReviewReceipt
+
+        private enum Keys: CodingKey { case id, title }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            id = try fields.decode(Int.self, forKey: .id)
+            title = try fields.decode(String.self, forKey: .title)
+            receipt = try StudioReviewReceipt(from: decoder)
+        }
+    }
+    let items: [Item]
+    let hasMore: Bool
+
+    func valid(after previous: [Item]) -> Bool {
+        guard items.count <= 20, !hasMore || items.count == 20 else { return false }
+        var seen = Set(previous.map(\.receipt.submissionId))
+        var before = previous.last?.id
+        for item in items {
+            let receipt = item.receipt
+            guard item.id > 0, before.map({ item.id < $0 }) ?? true, seen.insert(receipt.submissionId).inserted,
+                  (1...6).contains(receipt.version), receipt.digest.utf8.count == 64,
+                  receipt.digest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+                  !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  item.title.unicodeScalars.count <= 96 else { return false }
+            before = item.id
+        }
+        return true
+    }
+}
+
+struct StudioReviewReceipt: Decodable {
+    enum Status: String, Decodable { case pending = "PENDING", approved = "APPROVED", rejected = "REJECTED", withdrawn = "WITHDRAWN" }
+    let submissionId: UUID
+    let vaultId: UUID
+    let projectId: UUID
+    let version: Int
+    let status: Status
+    let digest: String
+    let feedback: String?
+
+    func matches(_ target: StudioReviewVersion, previous: Self? = nil) -> Bool {
+        guard vaultId == target.vaultId, projectId == target.projectId, version == target.version,
+              digest == target.digest else { return false }
+        guard let previous else { return true }
+        return previous.submissionId == submissionId && (previous.status == .pending || previous.status == status)
+    }
+}
+
+struct StudioJourney: Decodable {
+    struct Stage: Decodable { let scene: Int, entered: Int, passed: Int }
+    let submissionId: UUID
+    let digest: String
+    let stages: [Stage]
+
+    func matches(_ id: UUID, _ expected: String) -> Bool {
+        guard submissionId == id, digest == expected, stages.count <= 128 else { return false }
+        var last = 0
+        for stage in stages {
+            guard stage.scene > last, stage.scene <= 128, stage.entered > 0,
+                  stage.passed >= 0, stage.passed <= stage.entered else { return false }
+            last = stage.scene
+        }
+        return true
+    }
+}
+
+struct StudioReleaseInfo: Decodable, Equatable {
+    let submissionId: UUID
+    let digest: String
+    let revision: Int
+    let listed: Bool
+    let runs: Int
+    let completed: Int
+
+    var valid: Bool {
+        digest.utf8.count == 64 && digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+            && revision >= 0 && completed >= 0 && completed <= runs
+    }
+
+    func matches(id: UUID, digest expected: String, after previous: Self? = nil) -> Bool {
+        guard valid, submissionId == id, digest == expected else { return false }
+        guard let previous else { return true }
+        return previous.submissionId == id && previous.digest == expected && revision >= previous.revision
+            && (revision > previous.revision || listed == previous.listed)
+    }
+}
+
+struct StudioReleasePointer: Decodable, Equatable {
+    let inviteId, submissionId: UUID?
+    let version, revision: Int
+    let listed: Bool
+    let reason: String
+
+    struct Change: Codable {
+        let submissionId: UUID
+        let expectedRevision: Int
+        let requestId: UUID
+        let reason: String
+
+        var valid: Bool {
+            (0..<Int(Int32.max)).contains(expectedRevision) && StudioReleasePointer.validReason(reason)
+        }
+    }
+
+    static func validReason(_ reason: String) -> Bool {
+        (1...200).contains(reason.unicodeScalars.count) &&
+            reason == reason.trimmingCharacters(in: .whitespacesAndNewlines) &&
+            reason.unicodeScalars.allSatisfy { $0.value >= 32 && !(127...159).contains($0.value) }
+    }
+
+    var valid: Bool {
+        if revision == 0 {
+            return inviteId == nil && submissionId == nil && version == 0 && !listed && reason.isEmpty
+        }
+        return (1...Int(Int32.max)).contains(revision) && (1...6).contains(version) &&
+            inviteId != nil && submissionId != nil && Self.validReason(reason)
+    }
+
+    func follows(_ previous: Self?) -> Bool {
+        guard valid else { return false }
+        guard let previous else { return true }
+        guard revision >= previous.revision, previous.inviteId == nil || inviteId == previous.inviteId else { return false }
+        // Delisting a version pauses this code without changing the project revision.
+        return revision > previous.revision ||
+            (submissionId == previous.submissionId && version == previous.version && reason == previous.reason)
+    }
+
+    func confirms(_ change: Change, from previous: Self, version expected: Int) -> Bool {
+        change.valid && previous.valid && follows(previous) && previous.submissionId != change.submissionId &&
+            previous.revision == change.expectedRevision && revision == change.expectedRevision + 1 &&
+            submissionId == change.submissionId && version == expected &&
+            listed && reason == change.reason
+    }
+}
+
+enum StudioReleaseInvitation: Equatable {
+    case fixed(UUID)
+    case project(UUID)
+
+    private static let prefix = "default:"
+
+    init?(_ text: String) {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.hasPrefix(Self.prefix) {
+            guard let id = UUID(uuidString: String(value.dropFirst(Self.prefix.count))) else { return nil }
+            self = .project(id)
+        } else {
+            guard let id = UUID(uuidString: value) else { return nil }
+            self = .fixed(id)
+        }
+    }
+
+    var code: String {
+        switch self {
+        case .fixed(let id): return id.uuidString
+        case .project(let id): return Self.prefix + id.uuidString
+        }
+    }
+
+    func launch(teamId: Int, requestId: UUID = UUID()) -> StudioRemoteRoute {
+        switch self {
+        case .fixed(let id): return .launch(id, teamId, requestId)
+        case .project(let id): return .launchDefault(id, teamId, requestId)
+        }
+    }
+}
+
+struct StudioReleasePage: Decodable {
+    struct Item: Decodable, Identifiable {
+        let id: Int
+        let submissionId: UUID
+        let title: String
+        let version: Int
+        let digest: String
+        let revision: Int
+        let listed: Bool
+        let runs: Int
+        let completed: Int
+        var info: StudioReleaseInfo {
+            .init(submissionId: submissionId, digest: digest, revision: revision,
+                  listed: listed, runs: runs, completed: completed)
+        }
+    }
+
+    let items: [Item]
+    let hasMore: Bool
+
+    func valid(after previous: [Item]) -> Bool {
+        var seen = Set(previous.map(\.submissionId))
+        var before = previous.last?.id
+        guard items.count <= 20, !hasMore || items.count == 20 else { return false }
+        for item in items {
+            guard item.id > 0, before.map({ item.id < $0 }) ?? true,
+                  seen.insert(item.submissionId).inserted, item.info.valid, (1...6).contains(item.version),
+                  !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  item.title.unicodeScalars.count <= 96 else { return false }
+            before = item.id
+        }
+        return true
+    }
+}
 
 enum StudioRemoteRoute {
     struct Answer: Codable {
@@ -28,20 +290,162 @@ enum StudioRemoteRoute {
         let kind: String
         static let kinds = ["thanks", "help", "ready", "hint"]
     }
+    struct Mute: Codable {
+        let teamId: Int
+        let roomId: UUID
+        let slot: Int
+        let muted: Bool
+        let expectedRevision: Int
+        let requestId: UUID
+
+        var valid: Bool { teamId > 0 && slot > 0 && (0..<Int(Int32.max)).contains(expectedRevision) }
+    }
+    struct Report: Codable {
+        enum Reason: String, Codable, CaseIterable {
+            case spam = "SPAM"
+            case harassment = "HARASSMENT"
+            case inappropriate = "INAPPROPRIATE"
+        }
+        let teamId: Int
+        let roomId: UUID
+        let signalId: UUID
+        let reason: Reason
+        let requestId: UUID
+    }
+    struct Submit: Codable {
+        let vaultId: UUID
+        let projectId: UUID
+        let version: Int
+        let requestId: UUID
+    }
+    struct Withdraw: Codable {
+        let submissionId: UUID
+        let requestId: UUID
+    }
+    private struct Listing: Codable {
+        let submissionId: UUID
+        let expectedRevision: Int
+        let listed: Bool
+    }
+    private struct Launch: Codable {
+        let submissionId: UUID
+        let teamId: Int
+        let requestId: UUID
+    }
+    private struct LaunchDefault: Codable {
+        let inviteId: UUID
+        let teamId: Int
+        let requestId: UUID
+    }
+    case releaseDefault(UUID)
+    case setDefault(StudioReleasePointer.Change)
+    case launchDefault(UUID, Int, UUID)
+    case site(StudioSiteBindingRoute)
+    case releaseMine(before: Int?)
+    case journey(UUID)
+    case releaseInfo(UUID)
+    case listing(UUID, Int, Bool)
+    case launch(UUID, Int, UUID)
+    case compare(UUID, UUID)
+    case submissionHistory(before: Int?)
+    case submissionStatus(UUID, UUID, Int)
+    case submit(Submit)
+    case withdraw(Withdraw)
     case signal(Signal)
+    case mute(Mute)
+    case report(Report)
+    case signalReport(Int, UUID, UUID)
     case topics(before: Int?)
     case metrics(Int)
+    case retestPlan(Int, Int)
+    case retestSave(StudioRetestPlan.Save)
     case preview(StudioStory)
     case start(Int, UUID, StudioStory)
     case state(Int)
     case answer(Answer)
     case vault(StudioVaultRoute)
 
+    var reportTarget: (teamId: Int, roomId: UUID, signalId: UUID)? {
+        switch self {
+        case .report(let input): return (input.teamId, input.roomId, input.signalId)
+        case .signalReport(let team, let room, let signal): return (team, room, signal)
+        default: return nil
+        }
+    }
+
     private static let media = "application/vnd.chein.studio+json"
+
+    private static func jsonBody(_ value: some Encodable) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(value)
+    }
 
     func request(baseURL: URL, token: String) throws -> URLRequest {
         let path: String, body: Data?, type: String?
         switch self {
+        case .site(let binding): return try binding.request(baseURL: baseURL, token: token)
+        case .compare(let reference, let candidate):
+            guard reference != candidate else { throw APIError.invalidRequest }
+            path = "submissions/compare?referenceId=\(reference)&candidateId=\(candidate)"
+            body = nil
+            type = nil
+        case .submissionHistory(let before):
+            if let before, before <= 0 { throw APIError.invalidRequest }
+            path = "submissions/history" + (before.map { "?beforeId=\($0)" } ?? "")
+            body = nil
+            type = nil
+        case .releaseMine(let before):
+            if let before, before <= 0 { throw APIError.invalidRequest }
+            path = "releases/mine" + (before.map { "?beforeId=\($0)" } ?? "")
+            body = nil
+            type = nil
+        case .releaseDefault(let submission):
+            path = "releases/default?submissionId=\(submission)"
+            body = nil
+            type = nil
+        case .setDefault(let change):
+            guard change.valid else { throw APIError.invalidRequest }
+            path = "releases/default"
+            type = "application/json"
+            body = try Self.jsonBody(change)
+        case .launchDefault(let invite, let team, let requestId):
+            guard team > 0 else { throw APIError.invalidRequest }
+            path = "releases/launch-default"
+            type = "application/json"
+            body = try Self.jsonBody(LaunchDefault(inviteId: invite, teamId: team, requestId: requestId))
+        case .journey(let submission):
+            path = "releases/journey?submissionId=\(submission)"
+            body = nil
+            type = nil
+        case .releaseInfo(let submission):
+            path = "releases/info?submissionId=\(submission)"
+            body = nil
+            type = nil
+        case .listing(let submission, let revision, let listed):
+            guard revision >= 0 else { throw APIError.invalidRequest }
+            path = "releases/listing"
+            type = "application/json"
+            body = try Self.jsonBody(Listing(submissionId: submission, expectedRevision: revision, listed: listed))
+        case .launch(let submission, let team, let requestId):
+            guard team > 0 else { throw APIError.invalidRequest }
+            path = "releases/launch"
+            type = "application/json"
+            body = try Self.jsonBody(Launch(submissionId: submission, teamId: team, requestId: requestId))
+        case .submissionStatus(let vault, let project, let version):
+            guard (1...6).contains(version) else { throw APIError.invalidRequest }
+            path = "submissions/status?projectId=\(project)&version=\(version)&vaultId=\(vault)"
+            body = nil
+            type = nil
+        case .submit(let input):
+            guard (1...6).contains(input.version) else { throw APIError.invalidRequest }
+            path = "submissions/submit"
+            type = "application/json"
+            body = try Self.jsonBody(input)
+        case .withdraw(let input):
+            path = "submissions/withdraw"
+            type = "application/json"
+            body = try Self.jsonBody(input)
         case .topics(let before):
             if let before, before <= 0 { throw APIError.invalidRequest }
             path = "publisher/topics" + (before.map { "?beforeTopicId=\($0)" } ?? "")
@@ -52,14 +456,37 @@ enum StudioRemoteRoute {
             path = "publisher/metrics?topicId=\(topic)"
             body = nil
             type = nil
+        case .retestPlan(let topic, let node):
+            guard topic > 0, node > 0 else { throw APIError.invalidRequest }
+            path = "retest/plan?topicId=\(topic)&nodeId=\(node)"
+            body = nil
+            type = nil
+        case .retestSave(let input):
+            guard input.valid else { throw APIError.invalidRequest }
+            path = "retest/save"
+            type = "application/json"
+            body = try Self.jsonBody(input)
+        case .mute(let input):
+            guard input.valid else { throw APIError.invalidRequest }
+            path = "channel/mute"
+            type = "application/json"
+            body = try Self.jsonBody(input)
+        case .report(let input):
+            guard input.teamId > 0 else { throw APIError.invalidRequest }
+            path = "channel/report"
+            type = "application/json"
+            body = try Self.jsonBody(input)
+        case .signalReport(let team, let room, let signal):
+            guard team > 0 else { throw APIError.invalidRequest }
+            path = "channel/report?teamId=\(team)&roomId=\(room)&signalId=\(signal)"
+            type = nil
+            body = nil
         case .signal(let event):
             guard event.teamId > 0, event.revision >= 0, event.toSlot > 0,
                   Signal.kinds.contains(event.kind) else { throw APIError.invalidRequest }
             path = "channel/signal"
             type = "application/json"
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            body = try encoder.encode(event)
+            body = try Self.jsonBody(event)
         case .preview(let story):
             path = "preview"
             type = Self.media
@@ -88,7 +515,7 @@ enum StudioRemoteRoute {
         else { throw APIError.invalidRequest }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         switch self {
-        case .topics, .metrics, .state, .vault(.read): request.httpMethod = "GET"
+        case .releaseDefault, .releaseMine, .journey, .releaseInfo, .compare, .submissionHistory, .submissionStatus, .topics, .metrics, .retestPlan, .state, .signalReport, .vault(.read): request.httpMethod = "GET"
         default: request.httpMethod = "POST"
         }
         request.httpShouldHandleCookies = false
@@ -109,9 +536,73 @@ enum StudioRemoteRoute {
         let route: Self
         let query = parts.queryItems ?? []
         switch url.lastPathComponent {
+        case "landmarks" where url.path.hasSuffix("/sites/landmarks"),
+             "bind" where url.path.hasSuffix("/sites/bind"), "status" where url.path.hasSuffix("/sites/status"):
+            guard let binding = StudioSiteBindingRoute.parse(request) else { return false }
+            route = .site(binding)
+        case "plan":
+            guard query.count == 2, let topic = Int(query[0].value ?? ""),
+                  let node = Int(query[1].value ?? "") else { return false }
+            route = .retestPlan(topic, node)
+        case "save" where url.path.hasSuffix("/retest/save"):
+            guard let body = request.httpBody, body.count <= 8192,
+                  let input = try? JSONDecoder().decode(StudioRetestPlan.Save.self, from: body)
+            else { return false }
+            route = .retestSave(input)
         case "open", "save", "read", "restore", "delete":
             guard let vault = StudioVaultRoute.parse(url.lastPathComponent, query, request.httpBody) else { return false }
             route = .vault(vault)
+        case "compare":
+            guard query.count == 2, let reference = UUID(uuidString: query[0].value ?? ""),
+                  let candidate = UUID(uuidString: query[1].value ?? "") else { return false }
+            route = .compare(reference, candidate)
+        case "history":
+            if query.isEmpty { route = .submissionHistory(before: nil) }
+            else if query.count == 1, let before = Int(query[0].value ?? "") { route = .submissionHistory(before: before) }
+            else { return false }
+        case "mine":
+            if query.isEmpty { route = .releaseMine(before: nil) }
+            else if query.count == 1, let before = Int(query[0].value ?? "") { route = .releaseMine(before: before) }
+            else { return false }
+        case "journey":
+            guard query.count == 1, let id = UUID(uuidString: query[0].value ?? "") else { return false }
+            route = .journey(id)
+        case "info":
+            guard query.count == 1, let id = UUID(uuidString: query[0].value ?? "") else { return false }
+            route = .releaseInfo(id)
+        case "default" where request.httpMethod == "GET":
+            guard query.count == 1, let id = UUID(uuidString: query[0].value ?? "") else { return false }
+            route = .releaseDefault(id)
+        case "default":
+            guard let body = request.httpBody, body.count <= 2048,
+                  let change = try? JSONDecoder().decode(StudioReleasePointer.Change.self, from: body)
+            else { return false }
+            route = .setDefault(change)
+        case "launch-default":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(LaunchDefault.self, from: body) else { return false }
+            route = .launchDefault(input.inviteId, input.teamId, input.requestId)
+        case "listing":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(Listing.self, from: body) else { return false }
+            route = .listing(input.submissionId, input.expectedRevision, input.listed)
+        case "launch":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(Launch.self, from: body) else { return false }
+            route = .launch(input.submissionId, input.teamId, input.requestId)
+        case "status":
+            guard query.count == 3, let project = UUID(uuidString: query[0].value ?? ""),
+                  let version = Int(query[1].value ?? ""), let vault = UUID(uuidString: query[2].value ?? "")
+            else { return false }
+            route = .submissionStatus(vault, project, version)
+        case "submit":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(Submit.self, from: body) else { return false }
+            route = .submit(input)
+        case "withdraw":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(Withdraw.self, from: body) else { return false }
+            route = .withdraw(input)
         case "topics":
             if query.isEmpty { route = .topics(before: nil) }
             else if query.count == 1, let cursor = Int(query[0].value ?? "") { route = .topics(before: cursor) }
@@ -119,6 +610,19 @@ enum StudioRemoteRoute {
         case "metrics":
             guard query.count == 1, let topic = Int(query[0].value ?? "") else { return false }
             route = .metrics(topic)
+        case "mute":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(Mute.self, from: body) else { return false }
+            route = .mute(input)
+        case "report" where request.httpMethod == "GET":
+            guard query.count == 3, let team = Int(query[0].value ?? ""),
+                  let room = UUID(uuidString: query[1].value ?? ""),
+                  let signal = UUID(uuidString: query[2].value ?? "") else { return false }
+            route = .signalReport(team, room, signal)
+        case "report":
+            guard let body = request.httpBody, body.count < 512,
+                  let input = try? JSONDecoder().decode(Report.self, from: body) else { return false }
+            route = .report(input)
         case "signal":
             guard let data = request.httpBody, data.count < 1024,
                   let event = try? JSONDecoder().decode(Signal.self, from: data) else { return false }
@@ -148,6 +652,11 @@ enum StudioRemoteRoute {
 }
 
 struct StudioRemoteReport: Decodable {
+    struct Capability: Decodable {
+        let key, input, resolution, device, fallback: String
+        let version, channelMembers: Int
+    }
+    var requiredGames: [Capability]? = nil
     struct Issue: Decodable { let scene: Int, code: String, message: String }
     struct Path: Decodable { let route: StudioStory.Route, scenes: [Int] }
     let playable: Bool
@@ -162,7 +671,7 @@ struct StudioRemoteReport: Decodable {
         self.suggestions = suggestions
     }
 
-    private enum CodingKeys: CodingKey { case playable, issues, paths, suggestions }
+    private enum CodingKeys: CodingKey { case playable, issues, paths, suggestions, requiredGames }
 
     init(from decoder: Decoder) throws {
         let data = try decoder.container(keyedBy: CodingKeys.self)
@@ -171,6 +680,9 @@ struct StudioRemoteReport: Decodable {
                   issues: try data.decode([Issue].self, forKey: .issues),
                   paths: try data.decode([Path].self, forKey: .paths),
                   suggestions: (try? data.decodeIfPresent([Issue].self, forKey: .suggestions)) ?? [])
+        if data.contains(.requiredGames) {
+            requiredGames = try data.decode([Capability].self, forKey: .requiredGames)
+        }
     }
 
     func advice(for story: StudioStory) -> [Issue] {
@@ -187,6 +699,13 @@ struct StudioRemoteReport: Decodable {
                 (0...story.scenes.count).contains($0.scene) && !$0.code.isEmpty && !$0.message.isEmpty
             }
         }
+        if let requiredGames {
+            let expected = Set(story.scenes.map { $0.game == .field ? "field." + $0.items : $0.game.rawValue })
+            guard requiredGames.count == expected.count, Set(requiredGames.map(\.key)) == expected,
+                  requiredGames.allSatisfy({ $0.version == 1 && $0.channelMembers == ($0.key == "partners" ? 2 : 1)
+                      && ["local","server","choice","twoRoles"].contains($0.resolution) })
+            else { return false }
+        }
         let routes: [StudioStory.Route] = story.scenes.contains { $0.game == .fork } ? [.first, .second] : [.both]
         return issues.isEmpty && paths.count == routes.count && routes.allSatisfy { route in
             let expected = story.scenes.indices.filter {
@@ -194,6 +713,25 @@ struct StudioRemoteReport: Decodable {
             }.map { $0 + 1 }
             return paths.contains { $0.route == route && $0.scenes == expected }
         }
+    }
+}
+
+struct StudioSignalReceipt: Decodable, Equatable {
+    enum Status: String, Decodable {
+        case pending = "PENDING"
+        case upheld = "UPHELD"
+        case dismissed = "DISMISSED"
+    }
+    let reportId, roomId, signalId: UUID
+    let reason: StudioRemoteRoute.Report.Reason
+    let status: Status
+
+    func matches(_ route: StudioRemoteRoute, after previous: Self? = nil) -> Bool {
+        guard let target = route.reportTarget, target.roomId == roomId, target.signalId == signalId else { return false }
+        if case .report(let input) = route, reason != input.reason { return false }
+        guard let previous else { return true }
+        return previous.roomId == roomId && previous.signalId == signalId && previous.reportId == reportId &&
+            previous.reason == reason && (previous.status == .pending || previous.status == status)
     }
 }
 
@@ -217,17 +755,61 @@ struct StudioChannelState: Decodable {
     var mySlot: Int? = nil
     var peers: [Peer]? = nil
     var signals: [Interaction]? = nil
+    var remainingSignals: Int? = nil
+    var mutedSlots: [Int]? = nil
+    var muteRevision: Int? = nil
+    var releaseId: UUID? = nil
+    struct Pack: Decodable { let envelope: Data, theme: Data }
+    var stationPack: Pack? = nil
+    struct Visit: Decodable, Equatable {
+        let landmark, address, observation, alternative: String
+        let revision: Int
+    }
+    var visit: Visit? = nil
+
+    func checkStation(pin: String?, version: String) async throws {
+        guard let releaseId else {
+            guard stationPack == nil else { throw APIError.malformedResponse }
+            return
+        }
+        // Unsigned TEST rehearsals are allowed only when neither side has enabled signing.
+        if pin == nil && stationPack == nil { return }
+        guard valid, let pin, let key = Data(base64Encoded: pin), key.count == 32, let pack = stationPack
+        else { throw APIError.malformedResponse }
+        let task = "game.studio" + (finished ? "end" : (game ?? "") + (field ?? "")) + "@1"
+        let room = roomId, rev = revision, number = scene, before = prompt ?? "", after = feedback ?? ""
+        try await Task.detached(priority: .userInitiated) {
+            let station = try QuestRuntime.studioStation(envelope: pack.envelope, theme: pack.theme, pin: key,
+                appVersion: version, room: room, release: releaseId, revision: rev, scene: number, task: task)
+            guard station.before.utf8.elementsEqual(before.utf8), station.after.utf8.elementsEqual(after.utf8)
+            else { throw APIError.malformedResponse }
+        }.value
+    }
+
+    func received(_ signal: UUID) -> Bool {
+        guard let mySlot else { return false }
+        return signals?.contains { $0.id == signal && $0.toSlot == mySlot &&
+            $0.fromSlot != mySlot && mutedSlots?.contains($0.fromSlot) != true } == true
+    }
 
     private var validSignals: Bool {
-        if mySlot == nil && peers == nil && signals == nil { return true }
+        if mySlot == nil && peers == nil && signals == nil {
+            return remainingSignals == nil && mutedSlots == nil && muteRevision == nil
+        }
+        if let remainingSignals, !(0...48).contains(remainingSignals) { return false }
         guard let mySlot, mySlot > 0, let peers, let signals, signals.count <= 24 else { return false }
         let slots = Set(peers.map(\.slot))
         guard slots.count == peers.count, !slots.contains(mySlot),
+              (muteRevision == nil) == (mutedSlots == nil),
+              (0...Int(Int32.max)).contains(muteRevision ?? 0),
+              Set(mutedSlots ?? []).isSubset(of: slots),
+              Set(mutedSlots ?? []).count == (mutedSlots?.count ?? 0),
               peers.allSatisfy({ $0.slot > 0 && ["A", "B"].contains($0.role) }),
               Set(signals.map(\.id)).count == signals.count else { return false }
         return signals.allSatisfy { event in
             let mine = event.fromSlot == mySlot && slots.contains(event.toSlot)
-            let theirs = event.toSlot == mySlot && slots.contains(event.fromSlot)
+            let theirs = event.toSlot == mySlot && slots.contains(event.fromSlot) &&
+                mutedSlots?.contains(event.fromSlot) != true
             return (mine || theirs) && StudioRemoteRoute.Signal.kinds.contains(event.kind) &&
                 ((1...128).contains(event.scene) || (event.scene == 0 && event.kind == "thanks" && finished))
         }
@@ -239,6 +821,11 @@ struct StudioChannelState: Decodable {
         let lines = clue.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard lines.count > 1, !lines.dropFirst().contains(where: { $0.hasPrefix("答案") }) else { return nil }
+        if let visit {
+            guard releaseId != nil, visit.revision > 0, lines[0] == visit.landmark,
+                  !visit.observation.isEmpty, !visit.alternative.isEmpty, !visit.address.isEmpty
+            else { return nil }
+        } else if releaseId != nil && lines[0] != "仅查档" { return nil }
         return (lines[0], lines.dropFirst().joined(separator: "\n"))
     }
 
@@ -254,7 +841,7 @@ struct StudioChannelState: Decodable {
 
     var kind: StudioStory.Game? { game.flatMap(StudioStory.Game.init(rawValue:)) }
     var valid: Bool {
-        guard revision >= 0, validSignals else { return false }
+        guard revision >= 0, validSignals, visit == nil || field == "site" else { return false }
         if kind != .field && !(field ?? "").isEmpty { return false }
         if field != "director" && (!(directorA ?? "").isEmpty || !(directorB ?? "").isEmpty) { return false }
         if finished {
@@ -284,13 +871,31 @@ struct StudioChannelState: Decodable {
 
     func follows(_ previous: Self?, for route: StudioRemoteRoute) -> Bool {
         guard valid else { return false }
-        if let previous, roomId == previous.roomId, revision < previous.revision { return false }
+        if let previous, roomId == previous.roomId,
+           revision < previous.revision || releaseId != previous.releaseId { return false }
+        if let previous, roomId == previous.roomId, let priorMute = previous.muteRevision {
+            guard let muteRevision, muteRevision >= priorMute, mySlot == previous.mySlot else { return false }
+            if priorMute == muteRevision {
+                let shared = Set((peers ?? []).map(\.slot)).intersection((previous.peers ?? []).map(\.slot))
+                guard Set(mutedSlots ?? []).intersection(shared) ==
+                        Set(previous.mutedSlots ?? []).intersection(shared) else { return false }
+            }
+        }
         switch route {
+        case .report, .signalReport: return false
+        case .mute(let input):
+            guard input.valid, input.roomId == roomId, peers?.contains(where: { $0.slot == input.slot }) == true,
+                  let muteRevision, let mutedSlots, mutedSlots.contains(input.slot) == input.muted else { return false }
+            return muteRevision == input.expectedRevision + 1 || muteRevision == input.expectedRevision
         case .answer(let input): return roomId == input.roomId && revision > input.revision
-        case .state, .start: return true
+        case .launch(let id, _, _): return releaseId == id
+        case .launchDefault: return releaseId != nil
+        case .start: return releaseId == nil
+        case .state: return true
         case .signal(let input):
             return roomId == input.roomId && revision >= input.revision && mySlot != nil
-        case .topics, .metrics, .preview, .vault: return false
+        case .site, .releaseDefault, .setDefault, .releaseMine, .journey, .releaseInfo, .listing, .compare, .submissionHistory, .submissionStatus, .submit, .withdraw,
+             .topics, .metrics, .retestPlan, .retestSave, .preview, .vault: return false
         }
     }
 }
@@ -345,7 +950,13 @@ struct StudioChannelState: Decodable {
             let response = try await session.runtimeHTTPTransport.send(request)
             try Task.checkCancellation()
             guard current else { throw CancellationError() }
-            return try Self.decode(response)
+            let decoded: T = try Self.decode(response)
+            if let room = decoded as? StudioChannelState {
+                try await room.checkStation(pin: ProcessInfo.processInfo.environment["STUDIO_TEST_SIGNING_PUBLIC_KEY"],
+                    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                guard current, !Task.isCancelled else { throw CancellationError() }
+            }
+            return decoded
         } catch APIError.unauthorized {
             guard current, !Task.isCancelled else { throw CancellationError() }
             session.expireIfMatching(error: APIError.unauthorized, stamp: context.session.epoch,

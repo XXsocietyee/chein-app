@@ -55,6 +55,110 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertFalse(StudioRemoteRoute.accepts(invalid, baseURL: base))
     }
 
+    private func retest(_ revision: Int, topic: Int = 7, node: Int = 8) -> StudioRetestPlan {
+        .init(topicId: topic, nodeId: node, revision: revision, observation: "提示多，作答少",
+              change: "补一条档案提示", targetVersion: "1.2", criterion: "新人能独立找到线索", resolved: false)
+    }
+
+    func testRetestRoutesRequireCanonicalScopeAndStableWriteIdentity() throws {
+        let prefix = base.absoluteString + "api/studio/retest/"
+        var get = try StudioRemoteRoute.retestPlan(7, 8).request(baseURL: base, token: "unit")
+        XCTAssertEqual(get.httpMethod, "GET")
+        XCTAssertNil(get.httpBody)
+        XCTAssertEqual(get.url?.absoluteString, prefix + "plan?topicId=7&nodeId=8")
+        XCTAssertTrue(StudioRemoteRoute.accepts(get, baseURL: base))
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(get))
+        for query in ["nodeId=8&topicId=7", "topicId=7&nodeId=0", "topicId=7&nodeId=8&owner=1",
+                      "topicId=07&nodeId=8", "topicId=7&topicId=8", "topicId=-1&nodeId=8"] {
+            get.url = URL(string: prefix + "plan?" + query)
+            XCTAssertFalse(StudioRemoteRoute.accepts(get, baseURL: base), query)
+        }
+        let id = UUID()
+        let route = StudioRemoteRoute.retestSave(.init(retest(3), requestId: id))
+        let post = try route.request(baseURL: base, token: "unit")
+        XCTAssertEqual(post.url?.absoluteString, prefix + "save")
+        XCTAssertEqual(post.httpMethod, "POST")
+        XCTAssertEqual(post.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertTrue(StudioRemoteRoute.accepts(post, baseURL: base))
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(post))
+        let body = try XCTUnwrap(post.httpBody)
+        XCTAssertEqual(body, try route.request(baseURL: base, token: "unit").httpBody)
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(Set(fields.keys), ["topicId", "nodeId", "expectedRevision", "requestId", "observation",
+                                         "change", "targetVersion", "criterion", "resolved"])
+        XCTAssertEqual(fields["expectedRevision"] as? Int, 3)
+        XCTAssertEqual(fields["requestId"] as? String, id.uuidString)
+        var invalid = post
+        invalid.httpBody = Data(body.dropLast()) + Data(#","owner":1}"#.utf8)
+        XCTAssertFalse(StudioRemoteRoute.accepts(invalid, baseURL: base))
+        invalid = post
+        invalid.url = base.appendingPathComponent("api/studio/vault/save")
+        XCTAssertFalse(StudioRemoteRoute.accepts(invalid, baseURL: base))
+        invalid = post
+        invalid.httpMethod = "GET"
+        XCTAssertFalse(StudioRemoteRoute.accepts(invalid, baseURL: base))
+    }
+
+    func testRetestFreshPlanCASAndIndependentReadbackRejectStaleOrForeignData() throws {
+        let bytes = Data(#"{"topicId":7,"nodeId":8,"revision":0,"observation":"","change":"","targetVersion":"","criterion":"","resolved":false}"#.utf8)
+        let empty = try JSONDecoder().decode(StudioRetestPlan.self, from: bytes)
+        XCTAssertTrue(empty.valid(topic: 7, node: 8))
+        XCTAssertFalse(empty.canSave)
+        XCTAssertFalse(retest(0).valid(topic: 7, node: 8))
+        let first = StudioRetestPlan.Save(retest(0))
+        XCTAssertTrue(first.matches(retest(1)))
+        XCTAssertFalse(first.matches(retest(2)))
+        XCTAssertTrue(first.superseded(by: retest(2)))
+        XCTAssertFalse(first.superseded(by: retest(2, node: 10)))
+        XCTAssertFalse(first.superseded(by: retest(1)))
+        XCTAssertFalse(first.matches(retest(1, topic: 9)))
+        XCTAssertFalse(first.matches(retest(1, node: 9)))
+        let write = StudioRetestPlan.Save(retest(3))
+        let ack = retest(4)
+        XCTAssertTrue(write.matches(ack))
+        XCTAssertFalse(write.matches(retest(3)))
+        XCTAssertTrue(ack.follows(ack))
+        XCTAssertTrue(retest(5).follows(ack))
+        XCTAssertFalse(retest(5, node: 10).follows(ack))
+        XCTAssertFalse(retest(5, topic: 11).follows(ack))
+        XCTAssertFalse(retest(3).follows(ack))
+        var altered = ack
+        altered.resolved = true
+        XCTAssertFalse(write.matches(altered))
+        XCTAssertFalse(altered.follows(ack))
+        altered = ack
+        altered.criterion = "不同条件"
+        XCTAssertFalse(write.matches(altered))
+        XCTAssertFalse(altered.follows(ack))
+    }
+
+    func testRetestLimitsCountUnicodeScalarsAndRejectInvalidCAS() throws {
+        for revision in [-1, Int(Int32.max), Int.max] {
+            let command = StudioRetestPlan.Save(retest(revision))
+            XCTAssertFalse(command.matches(retest(1)))
+            XCTAssertThrowsError(try StudioRemoteRoute.retestSave(command).request(baseURL: base, token: "unit"))
+        }
+        var draft = retest(1)
+        draft.observation = String(repeating: "🌉", count: 300)
+        draft.change = String(repeating: "灯", count: 300)
+        draft.targetVersion = String(repeating: "版", count: 64)
+        draft.criterion = String(repeating: "e\u{301}", count: 150)
+        XCTAssertTrue(draft.canSave)
+        let request = try StudioRemoteRoute.retestSave(.init(draft)).request(baseURL: base, token: "unit")
+        XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+        let keys: [WritableKeyPath<StudioRetestPlan, String>] = [\.observation, \.change, \.targetVersion, \.criterion]
+        for key in keys {
+            var modified = draft
+            modified[keyPath: key] += "一"
+            XCTAssertFalse(modified.canSave)
+            XCTAssertFalse(StudioRetestPlan.Save(modified).valid)
+            modified[keyPath: key] = " "
+            XCTAssertFalse(StudioRetestPlan.Save(modified).valid)
+            modified[keyPath: key] = "a\0b"
+            XCTAssertFalse(StudioRetestPlan.Save(modified).valid)
+        }
+    }
+
     func testSignalsUseFixedCommandsAndRejectForeignReceipts() throws {
         let room = UUID()
         let event = StudioRemoteRoute.Signal(teamId: 7, roomId: room, revision: 3,
@@ -78,6 +182,115 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertTrue(state.follows(nil, for: route))
         state.signals = [.init(id: UUID(), fromSlot: 3, toSlot: 2, kind: "help", scene: 1)]
         XCTAssertFalse(state.valid)
+    }
+
+    func testMuteAndReportRequireExactAuthenticatedTeamRoomAndSignal() throws {
+        let room = UUID(), signal = UUID(), id = UUID()
+        let mute = StudioRemoteRoute.Mute(teamId: 3, roomId: room, slot: 2, muted: true,
+                                         expectedRevision: 0, requestId: id)
+        let report = StudioRemoteRoute.Report(teamId: 3, roomId: room, signalId: signal,
+                                             reason: .harassment, requestId: id)
+        let cases: [(StudioRemoteRoute, String, String)] = [
+            (.mute(mute), "mute", "POST"),
+            (.report(report), "report", "POST"),
+            (.signalReport(3, room, signal), "report?teamId=3&roomId=\(room)&signalId=\(signal)", "GET")
+        ]
+        for (route, path, method) in cases {
+            let request = try route.request(baseURL: base, token: "unit")
+            XCTAssertEqual(request.httpMethod, method)
+            XCTAssertTrue(request.url?.absoluteString.hasSuffix("/api/studio/channel/" + path) == true)
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+            var wrong = request
+            wrong.httpMethod = method == "GET" ? "POST" : "GET"
+            XCTAssertFalse(StudioRemoteRoute.accepts(wrong, baseURL: base))
+            wrong = request
+            if method == "GET" {
+                XCTAssertNil(request.httpBody)
+                wrong.url = URL(string: try XCTUnwrap(request.url).absoluteString + "&fromSlot=2")
+            } else {
+                let data = try XCTUnwrap(request.httpBody)
+                XCTAssertEqual(data, try route.request(baseURL: base, token: "unit").httpBody)
+                let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                XCTAssertEqual(json["requestId"] as? String, id.uuidString)
+                if path == "mute" {
+                    XCTAssertEqual(Set(json.keys), ["teamId", "roomId", "slot", "muted", "expectedRevision", "requestId"])
+                } else {
+                    XCTAssertEqual(Set(json.keys), ["teamId", "roomId", "signalId", "reason", "requestId"])
+                    XCTAssertEqual(json["reason"] as? String, "HARASSMENT")
+                    let unknown = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "HARASSMENT", with: "OTHER")
+                    wrong.httpBody = Data(unknown.utf8)
+                    XCTAssertFalse(StudioRemoteRoute.accepts(wrong, baseURL: base))
+                }
+                wrong.httpBody = Data(data.dropLast()) + Data(#","fromSlot":2}"#.utf8)
+            }
+            XCTAssertFalse(StudioRemoteRoute.accepts(wrong, baseURL: base))
+        }
+        XCTAssertThrowsError(try StudioRemoteRoute.signalReport(0, room, signal).request(baseURL: base, token: "unit"))
+        XCTAssertThrowsError(try StudioRemoteRoute.mute(.init(teamId: 3, roomId: room, slot: 0, muted: true,
+            expectedRevision: 1, requestId: id)).request(baseURL: base, token: "unit"))
+    }
+
+    func testMuteDoesNotAdvancePuzzleAndCannotExposeSuppressedIncomingSignals() {
+        let room = UUID(), sent = UUID(), received = UUID()
+        var original = StudioChannelState(roomId: room, revision: 9, scene: 1, game: "shake",
+            prompt: "试一试", options: [], clue: nil, waiting: false, finished: false, feedback: nil, field: nil)
+        original.mySlot = 1
+        original.peers = [.init(slot: 2, role: "B")]
+        original.signals = [.init(id: sent, fromSlot: 1, toSlot: 2, kind: "thanks", scene: 1),
+                            .init(id: received, fromSlot: 2, toSlot: 1, kind: "help", scene: 1)]
+        original.mutedSlots = []
+        original.muteRevision = 0
+        XCTAssertTrue(original.valid)
+        XCTAssertFalse(original.received(sent))
+        XCTAssertTrue(original.received(received))
+        let mute = StudioRemoteRoute.mute(.init(teamId: 3, roomId: room, slot: 2,
+                                                muted: true, expectedRevision: 0, requestId: UUID()))
+        var updated = original
+        updated.muteRevision = 1
+        updated.mutedSlots = [2]
+        XCTAssertFalse(updated.received(received))
+        XCTAssertFalse(updated.valid)
+        updated.signals = original.signals?.filter { $0.id == sent }
+        XCTAssertTrue(updated.follows(original, for: mute))
+        XCTAssertTrue(updated.follows(updated, for: mute))
+        XCTAssertFalse(original.follows(updated, for: .state(3)))
+        XCTAssertFalse(original.follows(original, for: mute))
+        XCTAssertFalse(updated.follows(original, for: .mute(.init(teamId: 3, roomId: UUID(), slot: 2,
+                                                                  muted: true, expectedRevision: 0, requestId: UUID()))))
+        var stale = updated
+        stale.muteRevision = 0
+        XCTAssertFalse(stale.follows(original, for: mute))
+        stale.muteRevision = nil
+        XCTAssertFalse(stale.valid)
+        for invalidSlots in [[2, 2], [1], [3]] {
+            var invalid = updated
+            invalid.mutedSlots = invalidSlots
+            XCTAssertFalse(invalid.valid)
+        }
+        var restored = original
+        restored.muteRevision = 2
+        XCTAssertTrue(restored.follows(updated, for: .mute(.init(teamId: 3, roomId: room, slot: 2,
+                                                                  muted: false, expectedRevision: 1, requestId: UUID()))))
+    }
+
+    func testReportReceiptBindsRoomSignalReasonAndTerminalDecision() {
+        let room = UUID(), signal = UUID(), id = UUID()
+        let command = StudioRemoteRoute.report(.init(teamId: 3, roomId: room, signalId: signal,
+                                                     reason: .spam, requestId: UUID()))
+        let read = StudioRemoteRoute.signalReport(3, room, signal)
+        let pending = StudioSignalReceipt(reportId: id, roomId: room, signalId: signal, reason: .spam, status: .pending)
+        let upheld = StudioSignalReceipt(reportId: id, roomId: room, signalId: signal, reason: .spam, status: .upheld)
+        XCTAssertTrue(pending.matches(command))
+        XCTAssertTrue(upheld.matches(read, after: pending))
+        XCTAssertFalse(pending.matches(read, after: upheld))
+        XCTAssertFalse(upheld.matches(.signalReport(3, UUID(), signal)))
+        XCTAssertFalse(upheld.matches(.signalReport(3, room, UUID())))
+        XCTAssertFalse(upheld.matches(.report(.init(teamId: 3, roomId: room, signalId: signal,
+                                                    reason: .inappropriate, requestId: UUID()))))
+        XCTAssertFalse(upheld.matches(read, after: .init(reportId: UUID(), roomId: room, signalId: signal,
+                                                         reason: .spam, status: .pending)))
+        XCTAssertFalse(upheld.matches(.state(3)))
     }
 
     func testOrderAnswerPreservesExactLinesAndRejectsInjectedFields() throws {

@@ -57,7 +57,9 @@ import XCTest
                 XCTAssertFalse(app.staticTexts["studio.site.evidence"].firstMatch.label.contains("答案："))
                 let answer = app.textFields["studio.site.answer"].firstMatch
                 answer.tap()
-                answer.typeText("2")
+                // Finish editing before the solved scene removes its text field.
+                answer.typeText("2\n")
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
                 press("studio.site.submit")
                 press("studio.next")
             }

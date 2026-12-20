@@ -607,6 +607,7 @@
         "StudioLookMatrixTests",
         "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",
+        "StudioSiteBindingHoursTests",
         "SupportTicketR463HostTests",
         "TeamInviteCopyTests",
         "TeamMeetingHandshakeSectionViewTests",

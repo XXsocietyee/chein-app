@@ -1,5 +1,36 @@
 import SwiftUI
 
+// A story climate is fiction. Only a recent reading the player confirms can inform narration.
+enum StudioWeatherChoice {
+    static func rain(_ context: WeatherContext?, now: Date) -> Bool? {
+        guard let context, context.observedAt <= now, context.isFresh(now: now) else { return nil }
+        switch context.source {
+        case .story, .daylightOnly: return nil
+        case .mapAmbience, .weatherKit, .environment:
+            return context.kind == .rain || context.kind == .storm
+        }
+    }
+}
+
+@MainActor private struct StudioWeatherSuggestion: View {
+    @ObservedObject private var board = WeatherContextBoard.shared
+    @Binding var raining: Bool
+    var body: some View {
+        if let context = board.current, StudioWeatherChoice.rain(context, now: Date()) != nil {
+            let attribution = WeatherKitReader.shared.attribution
+            if !context.usesAppleWeather || attribution != nil {
+                CYWeatherChip(context: context, attribution: attribution) {
+                    guard let wet = StudioWeatherChoice.rain(board.current, now: Date()),
+                          board.current == context else { return }
+                    raining = wet
+                }
+                .accessibilityHint("按最近查看的地图天气设置雨天选项")
+                .accessibilityIdentifier("studio.weather.useMap")
+            }
+        }
+    }
+}
+
 /// The file can choose from reviewed native actions. It cannot supply code, URLs or scores.
 @MainActor struct StudioFieldView: View {
     let scene: StudioStory.Scene
@@ -7,16 +38,13 @@ import SwiftUI
     @State private var edition: RadioEdition?
     @State private var failed = false
     @State private var raining = false
-    @State private var brief = false
-    @State private var question = ""
-    @State private var cue: RadioNarrator.Cue?
-    @State private var asking = false
     @State private var ambient = RadioSound.Ambience.wind
 
     @ViewBuilder var body: some View {
         switch scene.items {
         case "site": StudioSiteView(scene: scene) { done() }
-        case "director": director
+        case "director":
+            StudioDirectionView(person: scene.clueA, evidence: scene.clueB, recommending: false, done: done)
         case "sound":
             Picker("环境声", selection: $ambient) {
                 ForEach(RadioSound.Ambience.allCases, id: \.rawValue) { item in
@@ -51,24 +79,42 @@ import SwiftUI
         Button("收下这条线索", action: done).accessibilityIdentifier("studio.field.continue")
     }
 
-    @ViewBuilder private var director: some View {
+}
+
+@MainActor struct StudioDirectionView: View {
+    let person: String
+    let evidence: String
+    let recommending: Bool
+    var done: (() -> Void)? = nil
+    @State private var raining = false
+    @State private var brief = false
+    @State private var question = ""
+    @State private var cue: RadioNarrator.Cue?
+    @State private var asking = false
+    var body: some View {
         if let cue {
             Text(verbatim: cue.sourceLabel).font(.caption)
-            Text(verbatim: cue.branch == .voice ? scene.clueA : scene.clueB)
-            complete
+            let text = cue.branch == .voice ? person : evidence
+            Text(verbatim: recommending ? "推荐路线 · \(text)" : text)
+            if let done {
+                Button("收下这条线索", action: done).accessibilityIdentifier("studio.field.continue")
+            } else {
+                Button("重新推荐") { self.cue = nil }
+            }
         } else {
+            StudioWeatherSuggestion(raining: $raining)
             Toggle("雨天", isOn: $raining)
             Toggle("只有十分钟", isOn: $brief)
             TextField("想追问谁或哪件物证？", text: $question)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: question) { _, q in if q.count > 120 { question = String(q.prefix(120)) } }
-            Button("寻找线索") { asking = true }
+            Button(recommending ? "推荐路线" : "寻找线索") { asking = true }
                 .disabled(asking).accessibilityIdentifier("studio.director.ask")
                 .task(id: asking) {
                     guard asking else { return }
                     let value = await RadioNarrator.narrate(raining: raining, minutes: brief ? 10 : 35,
                                                             evidenceCount: 0, question: question,
-                                                            direction: .init(person: scene.clueA, evidence: scene.clueB))
+                                                            direction: .init(person: person, evidence: evidence))
                     guard !Task.isCancelled else { return }
                     question = ""
                     cue = value

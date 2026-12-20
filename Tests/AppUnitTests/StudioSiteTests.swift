@@ -2,6 +2,88 @@ import XCTest
 @testable import Questify
 
 final class StudioSiteTests: XCTestCase {
+    #if DEBUG
+    func testPreviewCapabilitiesRejectMissingAndFutureAdapters() {
+        let story = StudioStory(title: "信封", style: .paper, scenes: [
+            .init(game: .shake, prompt: "打开信封", payoff: "一封信")
+        ])
+        var report = StudioRemoteReport(playable: true, issues: [], paths: [.init(route: .both, scenes: [1])])
+        report.requiredGames = []
+        XCTAssertFalse(report.matches(story))
+        for version in [1, 2] {
+            report.requiredGames = [.init(key: "shake", input: "none", resolution: "local",
+                                         device: "motion", fallback: "tap", version: version, channelMembers: 1)]
+            XCTAssertEqual(report.matches(story), version == 1)
+        }
+    }
+
+    func testReleasedLandmarkRequiresMatchingReviewedDetailsOrArchive() {
+        var room = StudioChannelState(roomId: UUID(), revision: 0, scene: 1, game: "field", prompt: "观察",
+            options: [], clue: "钟楼\n可查档", waiting: false, finished: false, feedback: "", field: "site",
+            releaseId: UUID())
+        XCTAssertFalse(room.valid)
+        room.visit = .init(landmark: "钟楼", address: "广场", observation: "广场停稳", alternative: "读档案", revision: 1)
+        XCTAssertTrue(room.valid)
+        room.visit = .init(landmark: "门楼", address: "广场", observation: "广场停稳", alternative: "读档案", revision: 2)
+        XCTAssertFalse(room.valid)
+    }
+
+    func testVersionJourneyAllowsSkippedScenesWithoutDoubleCounting() {
+        let id = UUID()
+        let first = StudioJourney.Stage(scene: 1, entered: 2, passed: 2)
+        let third = StudioJourney.Stage(scene: 3, entered: 1, passed: 0)
+        XCTAssertTrue(StudioJourney(submissionId: id, digest: "a", stages: [first, third]).matches(id, "a"))
+        XCTAssertFalse(StudioJourney(submissionId: id, digest: "a", stages: [first, first]).matches(id, "a"))
+        XCTAssertFalse(StudioJourney(submissionId: id, digest: "a",
+            stages: [.init(scene: 1, entered: 1, passed: 2)]).matches(id, "a"))
+    }
+
+    func testHistoryAndLandmarksStayBoundToTheApprovedSubmission() throws {
+        let id = UUID(), digest = String(repeating: "a", count: 64)
+        let row = """
+        {"id":6,"title":"档案","submissionId":"\(id)","vaultId":"\(UUID())","projectId":"\(UUID())",
+         "version":2,"status":"APPROVED","digest":"\(digest)"}
+        """
+        let page = try JSONDecoder().decode(StudioReviewHistory.self, from: Data("""
+        {"items":[\(row)],"hasMore":false}
+        """.utf8))
+        XCTAssertTrue(page.valid(after: []))
+        XCTAssertFalse(page.valid(after: page.items))
+        let item = try XCTUnwrap(page.items.first)
+        XCTAssertTrue(item.receipt.matches(.init(history: item)))
+        let entry = StudioLandmarks.Entry(number: 4, sceneId: UUID(), landmark: "钟楼")
+        XCTAssertTrue(StudioLandmarks(submissionId: id, digest: digest, sites: [entry]).matches(item.receipt))
+        XCTAssertFalse(StudioLandmarks(submissionId: UUID(), digest: digest, sites: [entry]).matches(item.receipt))
+        XCTAssertFalse(StudioLandmarks(submissionId: id, digest: digest, sites: [entry, entry]).matches(item.receipt))
+    }
+    #endif
+
+    func testForkRecommendationRequiresExplicitAuthorChoiceAndDoesNotReuseOtherClues() {
+        var scene = StudioStory.Scene(game: .fork, prompt: "去哪里", items: "问人\n查档", payoff: "出发")
+        XCTAssertFalse(scene.suggestsRoute)
+        scene.clueA = StudioStory.Scene.directedFork
+        XCTAssertTrue(scene.suggestsRoute)
+        let story = StudioStory(title: "探访", style: .paper, scenes: [scene])
+        XCTAssertTrue(story.emptyAdaptation().differentSteps(from: story).isEmpty)
+        scene.clueB = "旧线索"
+        XCTAssertFalse(scene.suggestsRoute)
+    }
+
+    func testWeatherSuggestionRequiresFreshObservationAndExcludesStoryEffects() {
+        let now = Date(timeIntervalSince1970: 12000)
+        func read(_ source: WeatherContext.Source, _ seconds: Double, kind: WeatherSceneKind = .rain) -> Bool? {
+            let weather = WeatherContext(kind: kind, daypart: .morning, source: source,
+                                         observedAt: now.addingTimeInterval(-seconds))
+            return StudioWeatherChoice.rain(weather, now: now)
+        }
+        XCTAssertNil(read(.story, 1))
+        XCTAssertNil(read(.daylightOnly, 1))
+        XCTAssertNil(read(.mapAmbience, WeatherContext.mapFreshFor))
+        XCTAssertNil(read(.weatherKit, -1))
+        XCTAssertEqual(read(.weatherKit, 10, kind: .storm), true)
+        XCTAssertEqual(read(.environment, 20, kind: .clear), false)
+    }
+
     private func sample() -> StudioStory.Scene {
         .init(game: .field, prompt: "从门前的示意图里只数相连的站点，一共几座？",
               items: "site", payoff: "你找到了信上画的那条线。", hint: "没有连线的点不算。",

@@ -76,6 +76,8 @@ import SwiftUI
 /// goes into a user-initiated search. No GPS request and no access to the puzzle key.
 @MainActor struct StudioSiteSearch: View {
     let landmark: String
+    var reviewedAddress: String? = nil
+    var authorize: ((@escaping () -> Void) -> Void)? = nil
     @Environment(\.scenePhase) private var phase
     @State private var search: MKLocalSearch?
     @State private var results: [MKMapItem] = []
@@ -89,13 +91,17 @@ import SwiftUI
             ForEach(results.indices, id: \.self) { index in
                 let item = results[index]
                 Button {
-                    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking],
-                                    from: nil) { opened in
-                        Task { @MainActor in
-                            guard !opened, results.contains(where: { $0 === item }) else { return }
-                            failed = true
+                    let open = {
+                        guard phase == .active, results.contains(where: { $0 === item }) else { return }
+                        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking],
+                                        from: nil) { opened in
+                            Task { @MainActor in
+                                guard !opened, results.contains(where: { $0 === item }) else { return }
+                                failed = true
+                            }
                         }
                     }
+                    if let authorize { authorize(open) } else { open() }
                 } label: {
                     VStack(alignment: .leading) {
                         Label("步行前往\(item.name ?? "")", systemImage: "figure.walk")
@@ -116,7 +122,7 @@ import SwiftUI
         guard search == nil, phase == .active else { return }
         reset()
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = landmark
+        request.naturalLanguageQuery = (reviewedAddress.map { $0 + " " } ?? "") + landmark
         let current = MKLocalSearch(request: request)
         search = current
         Task { @MainActor in
@@ -124,7 +130,10 @@ import SwiftUI
                 let response = try await current.start()
                 guard search === current else { return }
                 results = Array(response.mapItems.filter {
-                    $0.name?.isEmpty == false && CLLocationCoordinate2DIsValid($0.placemark.coordinate)
+                    guard let name = $0.name, !name.isEmpty, CLLocationCoordinate2DIsValid($0.placemark.coordinate)
+                    else { return false }
+                    guard let reviewedAddress else { return true }
+                    return name == landmark && $0.placemark.title?.contains(reviewedAddress) == true
                 }.prefix(5))
                 failed = results.isEmpty
             } catch {

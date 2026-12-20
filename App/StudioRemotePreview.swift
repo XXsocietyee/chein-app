@@ -54,6 +54,24 @@ extension EnvironmentValues {
                                 Text(title + " · " + path.scenes.map(String.init).joined(separator: " → "))
                             }
                         }
+                        if result.playable, let games = result.requiredGames {
+                            Section("玩法与设备要求") {
+                                ForEach(games, id: \.key) { game in
+                                    let device = ["map":"地图","screen":"屏幕","channel":"队伍频道","model":"设备模型",
+                                                  "audio":"声音","motion":"动作感应","video":"视频","spatial":"空间互动",
+                                                  "nearby":"附近设备","web":"内置网页"][game.device]
+                                    let fallback = ["archive":"查档","manualChoice":"手动选择","rules":"本地规则",
+                                                    "indoor":"室内","tap":"点按"][game.fallback]
+                                    let action = ["choice":"选择路线","twoRoles":"两位队员分别作答",
+                                                  "server":"服务端核对","local":"本机排练回执"][game.resolution]
+                                    VStack(alignment: .leading) {
+                                        Text(verbatim: "\(game.key) · v\(game.version)")
+                                        Text(verbatim: [device, fallback.map { "可改为" + $0 }, action]
+                                            .compactMap { $0 }.joined(separator: " · ")).font(.caption)
+                                    }
+                                }
+                            }
+                        }
                         let suggestions = result.advice(for: story)
                         if !suggestions.isEmpty {
                             Section("体验建议 · 可选") {

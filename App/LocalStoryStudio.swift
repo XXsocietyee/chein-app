@@ -32,6 +32,9 @@ struct StudioStory: Codable, Equatable {
         var clueA = ""
         var clueB = ""
 
+        static let directedFork = "studio.directed.v1"
+        var suggestsRoute: Bool { game == .fork && clueA == Self.directedFork && clueB.isEmpty }
+
         var choices: [String] {
             items.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
@@ -213,7 +216,11 @@ struct StudioArchive: Codable, Equatable {
 
     /// Local selection only. The caller can explicitly export a story, never this identifier or the run.
     static func frozenCopies(from file: URL = localFile) throws -> [FrozenCopy] {
-        try read(from: file).projects.flatMap { project in
+        try read(from: file).frozenEditions
+    }
+
+    var frozenEditions: [FrozenCopy] {
+        projects.flatMap { project in
             project.editions.reversed().map { edition in
                 FrozenCopy(id: "\(project.id.uuidString)-v\(edition.id)", version: edition.id, story: edition.story)
             }
@@ -392,5 +399,25 @@ struct StudioRevisionDiff: Equatable {
         }
 
         moved = movedCount
+    }
+}
+
+extension StudioStory {
+    /// Retain only the mechanism and branching. The new work has no inherited IDs or answers.
+    func emptyAdaptation() -> StudioStory {
+        StudioStory(title: "", style: style, scenes: scenes.map { scene in
+            Scene(game: scene.game, prompt: "",
+                  items: scene.game == .field ? scene.items : "", payoff: "", route: scene.route,
+                  clueA: scene.suggestsRoute ? Scene.directedFork : "")
+        })
+    }
+
+    func differentSteps(from reference: StudioStory) -> [Int] {
+        (0..<max(scenes.count, reference.scenes.count)).compactMap { i in
+            guard scenes.indices.contains(i), reference.scenes.indices.contains(i) else { return i + 1 }
+            let a = scenes[i], b = reference.scenes[i]
+            return a.route == b.route && a.game == b.game && a.suggestsRoute == b.suggestsRoute && (a.game != .field || a.items == b.items)
+                ? nil : i + 1
+        }
     }
 }

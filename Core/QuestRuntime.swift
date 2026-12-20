@@ -100,6 +100,24 @@ public struct QuestRuntime {
         stations = rows
     }
 
+    /// Verify one TEST room projection without converting a rehearsal ID to a live topic.
+    public static func studioStation(envelope: Data, theme: Data, pin: Data, appVersion: String,
+                                     room: UUID, release: UUID, revision: Int, scene: Int,
+                                     task: String) throws -> Station {
+        guard (0...999_999_999).contains(revision), (0...128).contains(scene),
+              task.hasPrefix("game.studio"), (scene == 0) == (task == "game.studioend@1")
+        else { throw QuestPackage.Failure.malformed }
+        let pack = try QuestPackage.verify(envelope, trustedKeys: ["studio.test.v1": pin],
+            appVersion: appVersion, capabilities: ["theme.runtime@1", task],
+            assets: ["theme.json": theme, "release.txt": Data(release.uuidString.lowercased().utf8)])
+        let runtime = try QuestRuntime(package: pack, id: "studio." + room.uuidString.lowercased(),
+                                       version: "1.0.\(revision)", preview: true)
+        guard runtime.contentVersion == "s\(revision + 1)", runtime.stations.count == 1,
+              let station = runtime.stations.values.first?.1, station.task == task,
+              scene == 0 || station.nodeId == scene else { throw QuestPackage.Failure.malformed }
+        return station
+    }
+
     /// Public, non-scoring stories shipped in the application. No URLs, downloaded packs or server snapshots.
     public static func bundledStory(folder: String, id: String, version: String, trustedKeys: [String: Data],
                                     files: [String]) throws -> [Int: Station] {

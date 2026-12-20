@@ -605,6 +605,7 @@
         "StudioLookMatrixTests",
         "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",
+        "StudioSiteBindingHoursTests",
         "StudioSiteTests",
         "StudioVaultTests",
         "SupportTicketR463HostTests",

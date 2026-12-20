@@ -105,7 +105,7 @@ private struct StudioPlay: Identifiable {
         }
         .alert("文件无法导入，请核对主题格式、场景与分支。", isPresented: $importFailed) {}
         .sheet(item: $editing) { project in
-            StudioEditor(project: project) { updated in store(updated) }
+            StudioEditor(project: project, references: library.frozenEditions) { updated in store(updated) }
         }
         .fullScreenCover(item: $playing) { play in
             StudioPlayer(play: play, review: review) { run in
@@ -170,6 +170,13 @@ private struct StudioPlay: Identifiable {
                         }
                         .accessibilityIdentifier("studio.review.\(edition.id)")
                     }
+                    Button("只用玩法和路线新建主题") {
+                        let fresh = StudioProject(draft: edition.story.emptyAdaptation())
+                        guard store(fresh) else { failed = true; return }
+                        editing = fresh
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("studio.adapt.\(edition.id)")
                     StudioExportButton(story: edition.story, version: edition.id)
                         .buttonStyle(.borderless)
                     #if DEBUG
@@ -267,7 +274,11 @@ private struct StudioDocument: FileDocument {
     @State private var failed = false
     @State private var discarding = false
 
-    init(project: StudioProject, store: @escaping (StudioProject) -> Bool) {
+    let references: [StudioArchive.FrozenCopy]
+    @State private var compareID = ""
+
+    init(project: StudioProject, references: [StudioArchive.FrozenCopy], store: @escaping (StudioProject) -> Bool) {
+        self.references = references
         self.project = project
         self.store = store
         _draft = State(initialValue: project.draft)
@@ -308,6 +319,25 @@ private struct StudioDocument: FileDocument {
                 }
                 if !draft.scenes.isEmpty {
                     Section("路线排练") {
+                        if !references.isEmpty {
+                            Picker("对照已冻结的版本", selection: $compareID) {
+                                Text("不对照").tag("")
+                                ForEach(references) { item in
+                                    Text(verbatim: "\(item.story.title) · v\(item.version)").tag(item.id)
+                                }
+                            }
+                            .accessibilityIdentifier("studio.compare")
+                            if let base = references.first(where: { $0.id == compareID }) {
+                                let changes = draft.differentSteps(from: base.story)
+                                Text(verbatim: changes.isEmpty ? "逐场玩法和路线一致" :
+                                     "玩法或路线不同的场次　" + changes.map(String.init).joined(separator: "、"))
+                                    .accessibilityIdentifier("studio.compare.result")
+                            }
+                        }
+                        let unfinished = draft.scenes.indices.filter { draft.scenes[$0].issue != nil }
+                        if !unfinished.isEmpty {
+                            Text(verbatim: "待填写　" + unfinished.map { String($0 + 1) }.joined(separator: "、"))
+                        }
                         ForEach(StudioRehearsalPlan(story: draft).routes) { route in
                             DisclosureGroup {
                                 Text(verbatim: route.numbers.map(String.init).joined(separator: " → "))
@@ -409,6 +439,15 @@ private struct StudioDocument: FileDocument {
                 }
             } else if scene.game != .shake {
                 Section {
+                    if scene.game == .fork && (scene.suggestsRoute || (scene.clueA.isEmpty && scene.clueB.isEmpty)) {
+                        Toggle("按天气和时间推荐路线", isOn: Binding(
+                            get: { scene.suggestsRoute },
+                            set: { scene.clueA = $0 ? StudioStory.Scene.directedFork : "" }
+                        ))
+                        if scene.suggestsRoute {
+                            Text("第一行写短时人物线，第二行写室内物证线。玩家最后选择。")
+                        }
+                    }
                     TextField("填写内容", text: $scene.items, axis: .vertical).lineLimit(3...12)
                         .accessibilityIdentifier("studio.items")
                 } header: { Text(verbatim: instruction) }
@@ -613,6 +652,9 @@ private struct StudioDocument: FileDocument {
                     }
                 }
             case .quiz, .fork:
+                if scene.suggestsRoute, options.count == 2 {
+                    StudioDirectionView(person: options[0], evidence: options[1], recommending: true)
+                }
                 answers
             }
             if wrong { Text("再对照一下线索，换个答案试试。").font(.callout) }
