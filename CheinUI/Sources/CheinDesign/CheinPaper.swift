@@ -52,9 +52,10 @@ public enum CheinPaper {
 }
 
 extension Font {
-    /// The 64 pt `.a1-pass-n b` count: system heavy, scaling with `style` (never a fixed size).
+    /// The 64 pt `.a1-pass-n b` count: an unregistered face name, so the system font stands in (heavy), scaling with
+    /// `style` (never a fixed size).
     public static func cheinDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom(".SFUI-Heavy", size: size, relativeTo: style).weight(.heavy)
+        .custom("CheinDisplay-Heavy", size: size, relativeTo: style).weight(.heavy)
     }
 }
 
