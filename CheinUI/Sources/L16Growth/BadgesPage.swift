@@ -13,13 +13,7 @@ struct L16BadgeDetail: View {
         L16Sheet(title: CheinCopy(zh: "", en: "")) {
             VStack(spacing: CheinRadius.xs) {
                 L16PopIn {
-                    L16BadgeWallMedal(
-                        badge: badge,
-                        side: CheinSpace.fieldHeight + CheinSpace.rowHeight,
-                        corner: CheinRadius.sheet - CheinRadius.xs / 2,
-                        glyphStyle: .largeTitle,
-                        lockGlyph: false
-                    )
+                    L16SealTile(glyph: badge.glyph, kind: .of(badge), size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
                 }
                 .frame(maxWidth: .infinity)
                 Text(badge.name.text(lang))
@@ -237,23 +231,24 @@ struct BadgesPage: View {
             L16BadgeWallRing(lit: lit, total: all.count)
             // `.member-gtitle { margin: 22px 16px 12px }` and `.member-bgrid { gap: 16px 10px }`.
             ForEach(Array(groups.enumerated()), id: \.element.id) { groupIndex, group in
+                // `.r5-sec h3` 22 pt bold, then `.g5-grid` (3 columns, 22 / 8 pt gaps) of seals.
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     Text(group.title.text(lang))
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs + 2), count: 3), spacing: CheinSpace.cardGap) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                         ForEach(Array(group.items.enumerated()), id: \.element.id) { index, badge in
                             L16Arrive(index: start(of: groupIndex) + index) {
-                                medalButton(badge)
+                                medalButton(badge, index: start(of: groupIndex) + index)
                             }
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.top, CheinRadius.xs - 2)
+                .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
     }
@@ -278,21 +273,22 @@ struct BadgesPage: View {
         }
     }
 
-    private func medalButton(_ badge: L16Badge) -> some View {
+    /// `.g5-medal`: a 72 pt seal (gold for rare and up, dashed outline while locked), name, date or condition.
+    private func medalButton(_ badge: L16Badge, index: Int) -> some View {
         Button {
             medalTaps += 1
             selected = badge
         } label: {
-            VStack(spacing: CheinRadius.xs * 0.75) {
-                L16BadgeMedalTile(badge: badge)
+            VStack(spacing: CheinRadius.xs) {
+                L16BadgeMedalTile(badge: badge, index: index)
                 Text(badge.name.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(badge.locked ? CheinColor.textSecondary : CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(badge.locked ? badge.condition.text(lang) : (badge.earned?.text(lang) ?? ""))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
@@ -385,9 +381,10 @@ fileprivate struct L16BadgeMedalTile: View {
     @Environment(\.l16BadgeMedalPressed) private var pressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let badge: L16Badge
+    var index = 0
 
     var body: some View {
-        L16BadgeWallMedal(badge: badge)
+        L16SealTile(glyph: badge.glyph, kind: .of(badge), rotation: [-5, 3, -2, 6][index % 4])
             .scaleEffect(pressed ? 0.94 : 1)
             .animation(reduceMotion ? nil : CheinMotion.pop, value: pressed)
     }
@@ -468,28 +465,29 @@ struct Badge3DPage: View {
                     CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { bus.share() }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
+                .padding(.top, CheinSpace.titleToContent + CheinRadius.xs)
             }
         }
         .cheinHaptic(.selection, trigger: faceTicks)
         .task { await loadLive() }
     }
 
+    /// `.r5-moment` serif name, rarity as a dot + date, the quiet drag hint.
     private var info: some View {
-        VStack(spacing: CheinRadius.xs / 2) {
+        VStack(spacing: CheinRadius.xs) {
             Text(badge.name.text(lang))
-                .font(.chein(.title2, weight: .bold))
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(badge.rarity.text(lang)) · \(badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit").text(lang) : (badge.earned?.text(lang) ?? ""))")
+            L16DotStatus(
+                word: badge.rarity.text(lang),
+                tone: rarityDot,
+                rest: [badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit").text(lang) : (badge.earned?.text(lang) ?? "")]
+            )
+            Text(status.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(status.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, CheinRadius.s)
@@ -499,10 +497,19 @@ struct Badge3DPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    private var rarityDot: Color {
+        switch badge.rarity.zh {
+        case "稀有": CheinColor.exploreNote
+        case "史诗": CheinColor.warning
+        case "限定": CheinColor.accent
+        default: CheinColor.textTertiary
+        }
+    }
+
     private var status: CheinCopy {
         if phase == "loading" { return CheinCopy(zh: "正在准备 3D 徽章…", en: "Preparing 3D badge…") }
         if phase == "fallback" { return CheinCopy(zh: "静态预览", en: "Static preview") }
-        return CheinCopy(zh: "拖动可以转动徽章", en: "Drag to rotate the badge")
+        return CheinCopy(zh: "拖动转动", en: "Drag to turn")
     }
 
     /// Auto-spin runs until the first touch (`.member-3d.drag .coin { animation: none }`); fallback and Reduce Motion
@@ -660,9 +667,9 @@ private struct L16Badge3DCoin: View, Animatable {
     /// inset bottom shade, `#3a2a00` ink. The highlight and shadow stops are not in CheinDesign (frozen), so lane-local.
     private func face<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         let gold = Gradient(stops: [
-            .init(color: Color(red: 255 / 255, green: 243 / 255, blue: 176 / 255), location: 0),
+            .init(color: CheinColor.collectionPaper, location: 0),
             .init(color: CheinColor.d20Light, location: 0.45),
-            .init(color: Color(red: 167 / 255, green: 122 / 255, blue: 28 / 255), location: 1),
+            .init(color: CheinColor.d20Gold, location: 1),
         ])
         return ZStack {
             Circle().fill(RadialGradient(

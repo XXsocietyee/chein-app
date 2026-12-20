@@ -78,6 +78,17 @@ struct DeregisterScreen: View {
             if showsConfirm {
                 // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
                 VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
+                        // `.dock-legal .legal-pin`: the notice link sits above the agreement row.
+                    Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
+                        Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
+                            .font(.chein(.footnote))
+                            .underline()
+                            .foregroundStyle(CheinPaper.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(LanePressStyle())
                     agreeRow
                         .disabled(phase == "submitting")
                     CheinCapsuleButton(
@@ -552,26 +563,39 @@ struct DeregisterScreen: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                Text(hub.text(C("注销后账号无法恢复；公开内容将匿名化，依法需要留存的交易记录将停止用于其他目的。", "After deletion, the account can't be recovered. Public content will be anonymized, and transaction records that must be kept by law will no longer be used for other purposes.")))
-                    .font(.chein(.subhead))
-                    .lineSpacing(5)
-                    .foregroundStyle(CheinColor.textSecondary)
+            // `.r5-dr-h`: centred hero — 30 pt person-x in the soft red, 22 pt bold line, 注销须知 › link.
+            VStack(spacing: 8) {
+                Image(systemName: "person.crop.circle.badge.xmark")
+                    .font(.chein(.title1, weight: .semibold))
+                    .foregroundStyle(CheinColor.destructive)
+                    .accessibilityHidden(true)
+                Text(hub.text(C("注销后无法恢复", "This cannot be undone")))
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
-                    Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
-                        .font(.chein(.subhead, weight: .medium))
-                        .foregroundStyle(CheinColor.accent)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                        .contentShape(Rectangle())
+                    HStack(spacing: AccountMetrics.hair) {
+                        Text(hub.text(C("注销须知", "What happens")))
+                            .font(.chein(.subhead))
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.caption, weight: .semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(CheinPaper.ink2)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(LanePressStyle())
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinPaper.side)
+            .padding(.top, 8)
             .accountRise(0)
+            AccountSectionTitle(title: C("注销条件", "Before you delete"))
+                .padding(.top, -CheinSpace.side)
+                .padding(.bottom, -CheinSpace.side)
             // Live has no read for these conditions (the server checks them on submit): unticked rows to verify.
             let mark = L15SettingsSource.data == nil ? "checkmark" : "circle"
             AccountGroup(rise: 1) {
@@ -585,9 +609,9 @@ struct DeregisterScreen: View {
                         action: {}
                     )
                 } else {
-                    AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
-                    AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
-                    AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
+                    AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("withdraw-history")) })
+                    AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("order-list")) })
+                    AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("my-teams")) })
                 }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))

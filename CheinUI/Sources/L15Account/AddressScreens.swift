@@ -111,7 +111,7 @@ struct AddressListScreen: View {
         } else if phase == "empty" || hub.addresses.isEmpty {
             AccountStatus(
                 systemImage: "person",
-                title: C("还没有参与人信息", "No participant info yet"),
+                title: C("还没有参与人", "No participants yet"),
                 detail: C("添加后，报名时一键填入", "Once added, fill it in with one tap when signing up")
             )
         } else if phase == "normal" || phase == "refreshing" || phase == "delete-failed" {
@@ -124,7 +124,8 @@ struct AddressListScreen: View {
                                 Rectangle()
                                     .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
                                     .frame(height: AccountMetrics.rule / 2)
-                                    .padding(.leading, CheinSpace.side)
+                                    // `.r5-addr+.r5-addr::before`: the rule starts under the name (74 pt).
+                                    .padding(.leading, 18 + AccountMetrics.initial + 14)
                             }
                         }
                         // proto .member-row: member-in .35 s spring on every row as the list renders.
@@ -137,27 +138,37 @@ struct AddressListScreen: View {
                 }
             }
             .animation(CheinMotion.push, value: hub.addresses)
-            AccountFoot(text: C("报名活动时可直接选择，手机号仅用于活动联系", "Choose one when signing up. Phone number is only used for event contact"))
+            AccountFoot(text: C("报名时一键选用", "Pick one with a tap when signing up"))
         }
     }
 
     private func row(_ person: AccountAddress) -> some View {
-        HStack(spacing: AccountMetrics.tight) {
+        HStack(spacing: 14) {
             Button {
                 picked = person.id
                 hub.say(selectedCopy(person.name), haptic: .selection)
                 if choosing { hub.back() }
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
-                    // proto .member-row .main b: 500 15 pt name, the phone 15 pt --ink2 10 pt after it.
-                    Text(person.name)
-                        .font(.chein(.subhead, weight: .medium))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(person.phone)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: true, vertical: false)
+                HStack(spacing: 14) {
+                    // `.r5-ini`: 42 pt seal disc with the name's first character in the serif face.
+                    Text(String(person.name.prefix(1)))
+                        .font(.cheinSerif(19, relativeTo: .body))
+                        .foregroundStyle(CheinPaper.onSeal)
+                        .frame(width: AccountMetrics.initial, height: AccountMetrics.initial)
+                        .background(CheinPaper.seal, in: Circle())
+                        .accessibilityHidden(true)
+                    // `.r5a .member-row .main`: 600 17 pt name over the masked 14 pt phone.
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair / 2) {
+                        Text(person.name)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(AccountAddressList.masked(person.phone))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 .contentShape(Rectangle())
@@ -166,19 +177,17 @@ struct AddressListScreen: View {
             Button {
                 hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
-                // proto .btn.secondary.small: 36 pt pill, 16 pt sides, 600 13 pt, 8 % white with a 0.5 pt 14 % rim; 44 pt hit.
+                // `.r5-ed`: plain 500 15 pt accent text, 44 pt hit.
                 Text(hub.text(C("编辑", "Edit")))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(CheinPaper.accent)
                     .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.sectionTop + AccountMetrics.tight / 2)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: AccountMetrics.rule / 2))
+                    .padding(.horizontal, AccountMetrics.stackGap)
                     .frame(minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
+            .accessibilityLabel(Text("\(hub.text(C("编辑", "Edit"))) \(person.name)"))
             Button {
                 delete(person)
             } label: {
@@ -194,8 +203,11 @@ struct AddressListScreen: View {
             .buttonStyle(LanePressStyle())
             .accessibilityLabel(Text(hub.text(deleteName(person.name))))
         }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .padding(.horizontal, CheinSpace.side)
+        // `.r5a .member-row`: 64 pt rows, 14 / 18 padding.
+        .padding(.vertical, AccountMetrics.hair)
+        .frame(minHeight: 64)
+        .padding(.leading, 18)
+        .padding(.trailing, AccountMetrics.tight)
         .background(picked == person.id ? CheinColor.accent.opacity(0.14) : Color.clear)
         .animation(CheinMotion.glass, value: picked)
     }
@@ -223,6 +235,17 @@ struct AddressListScreen: View {
         }
         if hub.addresses.isEmpty { phase = "empty" }
         return nil
+    }
+}
+
+/// Phone masking shared by the participant list and form.
+enum AccountAddressList {
+    /// `138 **** 8001` (list) / `138****8001` (compact): an 11-digit mainland mobile keeps its first three and last
+    /// four digits; anything else shows as entered.
+    static func masked(_ phone: String, compact: Bool = false) -> String {
+        let digits = phone.filter(\.isNumber)
+        guard digits.count == 11, digits.count == phone.count else { return phone }
+        return compact ? "\(digits.prefix(3))****\(digits.suffix(4))" : "\(digits.prefix(3)) **** \(digits.suffix(4))"
     }
 }
 
@@ -318,7 +341,7 @@ struct AddressEditScreen: View {
                 ) { hub.go(CheinLink.to("login")) }
             } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" || phase == "bound-phone" {
                 ScrollView {
-                    AccountLargeTitle(title: heading, subtitle: C("报名时选用，仅主办方可见", "Used at sign-up · only the organiser sees it"))
+                    AccountLargeTitle(title: heading)
                     ParticipantField(
                         title: C("姓名", "Name"),
                         placeholder: C("输入姓名", "Enter your name"),
@@ -337,9 +360,21 @@ struct AddressEditScreen: View {
                         limit: 11,
                         phone: true,
                         locked: boundPhone,
-                        // proto `act: 本机号码` (sample device number only exists outside the live app)
-                        deviceAction: L15ALive.data == nil && !boundPhone ? useDevice : nil
+                        deviceAction: nil
                     )
+                    // proto address-edit: a `使用本机号码` cell under the phone field (the sample device number only
+                    // exists outside the live app, so the live app has no row).
+                    if L15ALive.data == nil && !boundPhone {
+                        AccountGroup {
+                            AccountRow(
+                                title: C("使用本机号码", "Use this phone's number"),
+                                subtitle: C(AccountAddressList.masked(AccountSample.devicePhone, compact: true), AccountAddressList.masked(AccountSample.devicePhone, compact: true)),
+                                systemImage: "iphone",
+                                action: useDevice
+                            )
+                        }
+                        .padding(.top, AccountMetrics.stackGap)
+                    }
                     Group {
                         if phase == "submitting" {
                             AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
@@ -399,8 +434,9 @@ struct AddressEditScreen: View {
         .accessibilityHint(Text(complete ? "" : hub.text(missing)))
     }
 
+    /// proto address-edit `.lt`: 编辑参与人 for an existing row, 新增参与人 otherwise.
     private var heading: CheinCopy {
-        C("参与人信息", "Participant info")
+        editing ? C("编辑参与人", "Edit participant") : C("新增参与人", "Add participant")
     }
 
     private var nameError: Bool {
@@ -580,7 +616,8 @@ private struct ParticipantField: View {
             hub.text(title),
             text: Binding(get: { text }, set: { text = String($0.prefix(limit)) }),
             helper: error ? nil : hub.text(shownHint),
-            limit: phone ? nil : limit,
+            // proto address-edit shows no counter (maxlength only).
+            limit: nil,
             error: error ? hub.text(shownHint) : nil,
             prefix: phone ? "+86" : nil,
             keyboard: phone ? .phone : .name,
@@ -781,72 +818,10 @@ struct LanePressStyle: ButtonStyle {
 }
 
 struct LaneChrome: ViewModifier {
-    @EnvironmentObject private var deck: LaneDeck
-    @EnvironmentObject private var hub: AccountHub
-    @State private var swipe: CGFloat = 0
-    @State private var swipeOrigin: CGFloat = 0
-    @State private var edge = false
-    @State private var snapArmed = false
-
+    /// Back and edge swipe are the system navigation's (UI-STANDARD §4.1); this only hosts the lane's sheets.
     func body(content: Content) -> some View {
-        // QA-152: one view identity whatever the deck holds. Swapping between two branches when a layer was pushed
-        // rebuilt the screen and its overlay, so a just-mounted popup host could be torn down before it presented.
-        content
-            .offset(x: swipe)
-            .overlay { stage }
-            .simultaneousGesture(backSwipe, including: deck.layers.isEmpty ? .all : .subviews)
-    }
-
-    private var stage: some View {
-        LaneLevel()
-    }
-
-    private var backSwipe: some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .local)
-            .onChanged { value in
-                guard !hub.stack.isEmpty else { return }
-                if !edge {
-                    guard value.startLocation.x < 24, abs(value.translation.width) > abs(value.translation.height) else { return }
-                    edge = true
-                    swipeOrigin = swipe
-                }
-                let raw = swipeOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    swipe = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let width = max(value.startLocation.x + abs(value.translation.width), 1)
-                let inZone = raw > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    hub.pulse(.selection)
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                defer { edge = false }
-                guard edge else { return }
-                let width = max(value.startLocation.x + abs(value.translation.width), 1)
-                let projected = swipeOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    let armed = snapArmed
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) {
-                        swipe = width
-                    } completion: {
-                        swipe = 0
-                        hub.back(haptic: !armed)
-                    }
-                } else {
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { swipe = 0 }
-                }
-            }
+        // QA-152: one view identity whatever the deck holds (no branch swap), so a popup host is never torn down mid-present.
+        content.overlay { LaneLevel() }
     }
 }
 

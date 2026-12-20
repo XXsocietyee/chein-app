@@ -154,39 +154,8 @@ struct L16BadgeWallTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    taps += 1
-                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs / 2, height: CheinRadius.xs * 0.375)
-                                    .matchedGeometryEffect(id: "l16-badge-wall-thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L16BadgeWallPress())
-                .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
-            }
-        }
-        .background(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.secondaryFill)
-                .frame(height: 1)
-        }
-        .cheinHaptic(.selection, trigger: taps)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 
@@ -202,26 +171,34 @@ struct L16BadgeWallRing: View {
     private var side: CGFloat { CheinSpace.cta + CheinSpace.hit }
     private var line: CGFloat { CheinRadius.xs * 0.625 }
 
+    /// `.g5-prog`: a 60 pt accent ring (7 pt line) with the lit count inside, then `4 / 7` over 已点亮.
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(CheinColor.secondaryFill, lineWidth: line)
-            Circle()
-                .trim(from: 0, to: shown || reduceMotion ? fraction : 0)
-                .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: CheinRadius.xs / 2) {
+        HStack(spacing: CheinSpace.side + CheinRadius.xs / 4) {
+            ZStack {
+                Circle()
+                    .stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: ringLine)
+                Circle()
+                    .trim(from: 0, to: shown || reduceMotion ? fraction : 0)
+                    .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
                 Text("\(lit)")
-                    .font(.chein(.title1, weight: .heavy))
+                    .font(.chein(.subhead, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
-                Text(lang == .en ? "of \(total)" : "共 \(total)")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .frame(width: ringSide, height: ringSide)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                Text("\(lit) / \(total)")
+                    .font(.cheinNumber(30, relativeTo: .title))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(CheinCopy(zh: "已点亮", en: "earned").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
             }
         }
-        .frame(width: side, height: side)
-        .padding(.top, CheinRadius.xs)
+        .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
+        .padding(.bottom, CheinRadius.xs / 2)
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement()
@@ -231,6 +208,9 @@ struct L16BadgeWallRing: View {
             withAnimation(reduceMotion ? nil : CheinMotion.push.speed(0.4).delay(0.1)) { shown = true }
         }
     }
+
+    private var ringSide: CGFloat { CheinSpace.fieldHeight + CheinRadius.xs / 4 }
+    private var ringLine: CGFloat { CheinRadius.xs - 1 }
 }
 
 /// `.member-medal .m`: rounded tile with a soft gradient, a top highlight and a drop shadow; a bevelled colour disc

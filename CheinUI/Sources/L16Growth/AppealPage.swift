@@ -92,37 +92,31 @@ struct AppealPage: View {
         }
     }
 
-    /// `M.rcell` 账号信誉 with the right-hand tag, opens the reputation sheet.
+    /// `M.rcell` 账号信誉: jade shield tile, status as a dot, chevron; opens the reputation sheet.
     private var reputation: some View {
-        L16Group {
+        L16ListCard {
             Button {
                 repTaps += 1
                 showRep = true
             } label: {
-                HStack(spacing: CheinRadius.s) {
-                    // `.cell .ic`: 40 pt circle on a faint fill, `m-shield` (shield with an exclamation mark).
-                    Image(systemName: "exclamationmark.shield")
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                    // `.cell .tx b { font: 500 17px }`
+                HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+                    L16TintTile(symbol: "shield", tint: L16Ink.jade)
                     Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
-                        .font(.chein(.body, weight: .medium))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
-                    L16Tag(
-                        text: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                        tone: restricted ? .secondary : .success
+                    L16DotStatus(
+                        word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
+                        tone: restricted ? CheinColor.warning : CheinColor.success
                     )
                     .animation(CheinMotion.pop, value: restricted)
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
                 }
-                .frame(minHeight: CheinSpace.rowHeight)
-                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: L16Metric.rowHeight)
+                .padding(.horizontal, L16Metric.rowInset)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L16ComplRowPress())
@@ -163,53 +157,42 @@ struct AppealPage: View {
                 ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a ruling yet")
                 : CheinCopy(zh: "没有处理中的申诉", en: "No appeals in progress"))
         } else {
-            VStack(spacing: 0) {
-                L16Arrive(index: 1) {
-                    L16Group {
-                        ForEach(Array(filtered.enumerated()), id: \.element.id) { offset, item in
-                            if offset > 0 { L16ComplDivider() }
-                            row(item)
-                        }
+            L16Arrive(index: 1) {
+                L16ListCard {
+                    ForEach(Array(filtered.enumerated()), id: \.element.id) { offset, item in
+                        if offset > 0 { L16Hairline() }
+                        row(item)
                     }
                 }
-                L16ComplEnd()
             }
         }
     }
 
+    /// `.r5-item`: title, then the status dot inline with the topic and date (`● 处理中 · 外滩夜行 · 12月6日`).
     private func row(_ item: L16AppealItem) -> some View {
         let adopted = item.result?.zh == "已采纳"
-        let subtitle = item.result == nil ? item.sub.text(lang) : "\(item.sub.text(lang)) · \(item.result?.text(lang) ?? "")"
+        let word = item.decided
+            ? (item.result?.text(lang) ?? CheinCopy(zh: "已有结论", en: "Concluded").text(lang))
+            : CheinCopy(zh: "处理中", en: "Processing").text(lang)
+        let tone = item.decided ? (adopted ? CheinColor.success : CheinColor.textTertiary) : CheinColor.warning
         return Button {
             bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                        Text(item.title.text(lang))
-                            .font(.chein(.body, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        L16Tag(
-                            text: item.decided
-                                ? CheinCopy(zh: "已有结论", en: "Concluded").text(lang)
-                                : CheinCopy(zh: "处理中", en: "Processing").text(lang),
-                            tone: item.decided ? (adopted ? .success : .secondary) : .warning
-                        )
-                    }
-                    Text(subtitle)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(item.title.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    L16DotStatus(word: word, tone: tone, rest: [item.sub.text(lang)])
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s)
+            .frame(minHeight: L16Metric.rowHeight)
+            .padding(.horizontal, L16Metric.rowInset)
             .contentShape(Rectangle())
         }
         .buttonStyle(L16ComplRowPress())

@@ -105,13 +105,16 @@ struct GrowthCenterPage: View {
         case "normal", "celebrate", "loading", "empty", "error":
             // growthcenter: card → 总积分榜 (16 below) → 我的足迹 (hidden for a new player) → 我的徽章. No level card
             // on this page (zz-opt.js: "Growth center is the mini-program page. It does not have this level card.").
+            // Direction A (growth.js `growth`): person row → big score → four stat columns → 总积分榜 row →
+            // 我的徽章 / 收集册 › → seal grid or the seal empty state.
             VStack(alignment: .leading, spacing: 0) {
                 summary.l16GrowRise(0)
-                if !empty {
-                    GrowthSectionHeader(title: CheinCopy(zh: "我的足迹", en: "My footprints"))
-                    footprint.l16GrowRise(1)
+                footprint.l16GrowRise(1)
+                board.l16GrowRise(1)
+                L16SecHeader(title: CheinCopy(zh: "我的徽章", en: "My badges").text(lang), link: CheinCopy(zh: "收集册", en: "Collection").text(lang)) {
+                    bus.push(CheinLink.to("badges"), lang: lang)
                 }
-                GrowthSectionHeader(title: CheinCopy(zh: "我的徽章", en: "My badges"))
+                .padding(.top, CheinSpace.side)
                 badgesBlock.l16GrowRise(2)
                 if phase == "celebrate" {
                     L16PopIn {
@@ -161,101 +164,117 @@ struct GrowthCenterPage: View {
         }
     }
 
-    // MARK: summary (`.gc-card` + `.gc-rank`)
+    // MARK: summary (`.g5-person` + `.g5-big`)
+
+    private var personName: String {
+        if let liveNickname { return liveNickname }
+        return L16Live.data == nil ? CheinCopy(zh: "阿柚", en: "Ayou").text(lang) : CheinCopy(zh: "我", en: "Me").text(lang)
+    }
+
+    private var shownPoints: String { phase == "error" ? "—" : (empty ? "0" : livePoints) }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.m) {
-            // `.gc-card`: 48 pt avatar leading, 36 pt score + 14 pt 积分 trailing, min height 48.
-            HStack(spacing: CheinRadius.s) {
-                CheinPicture("avatar.jpg")
-                    .frame(width: GrowthMetric.avatar, height: GrowthMetric.avatar)
-                    .background(CheinColor.surface)
-                    .clipShape(Circle())
-                    .accessibilityHidden(true)
-                Spacer(minLength: CheinRadius.s)
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                    if phase == "loading" {
-                        // `.gc-sk` 92 × 42
-                        L16GrowBone(height: GrowthMetric.scoreBoneHeight, corner: CheinRadius.xs)
-                            .frame(width: GrowthMetric.scoreBoneWidth)
-                    } else {
-                        Text(phase == "error" ? "—" : (empty ? "0" : livePoints))
-                            .font(.chein(.largeTitle, weight: .semibold).monospacedDigit())
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+            // `.g5-person`: 48 pt avatar, name, level line; opens the own profile.
+            Button {
+                bus.push(CheinLink.to("user-profile"), param: "self", lang: lang)
+            } label: {
+                HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+                    CheinPicture("avatar.jpg")
+                        .frame(width: GrowthMetric.avatar, height: GrowthMetric.avatar)
+                        .background(CheinColor.surface)
+                        .clipShape(Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        Text(personName)
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .contentTransition(.numericText())
+                        Text((empty ? CheinCopy(zh: "新玩家", en: "New player") : CheinCopy(zh: "城市探索者", en: "City explorer")).text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
                     }
-                    Text(CheinCopy(zh: "积分", en: "pts").text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: GrowthMetric.avatar)
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(liveNickname ?? CheinCopy(zh: "我的积分", en: "My points").text(lang)))
-            .accessibilityValue(Text(phase == "loading" ? CheinCopy(zh: "加载中", en: "Loading").text(lang)
-                                     : "\(phase == "error" ? "—" : (empty ? "0" : livePoints)) \(CheinCopy(zh: "积分", en: "points").text(lang))"))
-            GrowthRankRow(
-                title: (empty || live == nil || live?.pointsRank == nil)
-                    ? CheinCopy(zh: "总积分榜", en: "Points leaderboard").text(lang)
-                    : CheinCopy(zh: "总积分榜 · 第 \(live?.pointsRank ?? 0) 名", en: "#\(live?.pointsRank ?? 0) on the points leaderboard").text(lang),
-                value: CheinCopy(zh: "查看榜单", en: "View leaderboard").text(lang),
-                muted: phase == "loading" || phase == "error"
-            ) { bus.push(CheinLink.to("leaderboard"), lang: lang) }
+            .buttonStyle(L16Press())
+            if phase == "loading" {
+                L16GrowBone(height: GrowthMetric.scoreBoneHeight * 2, corner: CheinRadius.xs)
+                    .frame(width: GrowthMetric.scoreBoneWidth + CheinSpace.titleToContent + CheinRadius.xs / 2)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs / 2)
+            } else {
+                L16BigNumber(value: shownPoints, unit: CheinCopy(zh: "积分", en: "points").text(lang))
+                    .accessibilityLabel(Text("\(shownPoints) \(CheinCopy(zh: "积分", en: "points").text(lang))"))
+            }
         }
     }
 
-    // MARK: footprints (`.gc-box` of 44 pt `.gc-row`s)
+    // MARK: stats (`R.stats` four columns; each opens its explanation)
 
     @ViewBuilder
     private var footprint: some View {
         if phase == "loading" {
-            GrowthBox {
+            HStack(spacing: CheinRadius.s) {
                 ForEach(0..<stats.count, id: \.self) { _ in
-                    HStack(spacing: 0) {
-                        L16GrowBone(height: GrowthMetric.boneHeight, corner: CheinRadius.xs / 2)
-                            .frame(width: GrowthMetric.boneLabel)
-                        Spacer(minLength: 0)
-                        L16GrowBone(height: GrowthMetric.boneHeight, corner: CheinRadius.xs / 2)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 4) {
+                        L16GrowBone(height: CheinSpace.sectionTop, corner: CheinRadius.xs / 2)
+                            .frame(width: CheinSpace.titleToContent * 5 / 3)
+                        L16GrowBone(height: CheinRadius.s, corner: CheinRadius.xs / 2)
                             .frame(width: GrowthMetric.boneValue)
                     }
-                    .frame(minHeight: CheinHit.minimum)
-                    .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载足迹", en: "Loading footprints").text(lang)))
         } else {
-            GrowthBox {
-                ForEach(stats.indices, id: \.self) { i in
-                    statRow(stats[i])
-                }
+            L16StatGrid(stats: stats.map { row -> L16Stat in
+                let value = phase == "error" ? "—" : (empty ? "0" : row.2)
+                let unit = row.3 == "km" ? "km" : nil
+                return L16Stat(value: value, unit: unit, label: row.1.text(lang))
+            }) { index in
+                sheet = .stat(stats[index].0)
             }
         }
     }
 
-    private func statRow(_ row: (String, CheinCopy, String, String)) -> some View {
-        let value = phase == "error" ? "—" : [row.2, unit(row.3)].filter { !$0.isEmpty }.joined(separator: " ")
-        return Button {
-            sheet = .stat(row.0)
-        } label: {
-            HStack(spacing: CheinRadius.s) {
-                Text(row.1.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.s)
-                Text(value)
-                    .font(.chein(.title3, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(CheinColor.textPrimary)
+    /// `R.list` 总积分榜: gold trophy tile, subtitle, chevron → leaderboard.
+    private var board: some View {
+        let rank = live?.pointsRank
+        let sub: CheinCopy? = (phase == "loading" || phase == "error") ? nil
+            : (rank.map { CheinCopy(zh: "第 \($0) 名", en: "Rank \($0)") } ?? CheinCopy(zh: "完成一局即可上榜", en: "Finish a run to join"))
+        return L16ListCard {
+            Button {
+                bus.push(CheinLink.to("leaderboard"), lang: lang)
+            } label: {
+                HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+                    L16TintTile(symbol: "trophy.fill", tint: L16Ink.gold)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        Text(CheinCopy(zh: "总积分榜", en: "Points board").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        if let sub {
+                            Text(sub.text(lang))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: L16Metric.rowHeight)
+                .padding(.horizontal, L16Metric.rowInset)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
+            .buttonStyle(L16Press())
         }
-        .buttonStyle(L16Press())
-        .accessibilityLabel(Text("\(row.1.text(lang)) \(value)"))
-        .accessibilityHint(Text(CheinCopy(zh: "查看说明", en: "Shows what this counts").text(lang)))
+        .padding(.top, CheinSpace.titleToContent)
     }
 
     private func unit(_ raw: String) -> String {
@@ -265,79 +284,60 @@ struct GrowthCenterPage: View {
         }
     }
 
-    // MARK: badges (`.gc-bsk` / `.gc-empty` / badge rows)
+    // MARK: badges (seal grid / seal empty state)
 
     @ViewBuilder
     private var badgesBlock: some View {
         if phase == "loading" {
-            GrowthBox {
-                L16GrowBone(height: CheinHit.minimum, corner: CheinRadius.xs)
-                    .padding(CheinSpace.side)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(CheinCopy(zh: "正在加载徽章", en: "Loading badges").text(lang)))
+            RoundedRectangle(cornerRadius: L16Metric.listRadius, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(height: CheinHit.minimum * 3 - CheinRadius.s)
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载徽章", en: "Loading badges").text(lang)))
         } else if phase == "error" {
-            GrowthEmptyCard(
-                symbol: nil,
-                text: CheinCopy(zh: "成长数据没有加载出来", en: "Growth data didn't load").text(lang),
+            L16SealEmpty(
+                glyph: "徽",
+                title: CheinCopy(zh: "成长数据没有加载出来", en: "Growth data didn't load").text(lang),
                 action: CheinCopy(zh: "重试", en: "Retry").text(lang)
             ) {
                 phase = "normal"
                 if L16Live.data != nil { liveTick += 1 }
             }
-        } else if empty {
-            GrowthEmptyCard(
-                symbol: "star.fill",
-                text: CheinCopy(zh: "还没有点亮任何徽章", en: "No badges lit up yet").text(lang),
+        } else if empty || featured.isEmpty {
+            L16SealEmpty(
+                glyph: "场",
+                title: CheinCopy(zh: "还没有点亮徽章", en: "No badges yet").text(lang),
                 action: CheinCopy(zh: "去探索", en: "Explore").text(lang)
             ) { bus.push(CheinLink.to("home"), lang: lang) }
         } else {
-            GrowthBox {
-                ForEach(Array(featured.enumerated()), id: \.element.id) { index, badge in
-                    badgeRow(badge, divider: index > 0)
-                }
-                Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5).padding(.leading, CheinSpace.side)
-                L16LinkRow(title: CheinCopy(zh: "查看全部徽章", en: "View all badges").text(lang)) {
-                    bus.push(CheinLink.to("badges"), lang: lang)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
+                ForEach(Array(featured.prefix(6).enumerated()), id: \.element.id) { index, badge in
+                    badgeRow(badge, index: index)
                 }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
         }
     }
 
-    private func badgeRow(_ badge: L16Badge, divider: Bool) -> some View {
+    /// `.g5-medal`: 72 pt seal, name, date.
+    private func badgeRow(_ badge: L16Badge, index: Int) -> some View {
         Button {
             sheet = .badge(badge)
         } label: {
-            HStack(spacing: CheinRadius.s) {
-                Text(badge.glyph)
-                    .font(.chein(.body, weight: .heavy))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
-                    .background(badge.tone.color, in: CheinRadius.continuous(CheinRadius.s))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Text(badge.name.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(badge.earned?.text(lang) ?? "")
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                }
-                Spacer(minLength: CheinRadius.s)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
+            VStack(spacing: CheinRadius.xs) {
+                L16SealTile(glyph: badge.glyph, kind: .of(badge), rotation: [-5, 3, -2, 6][index % 4])
+                Text(badge.name.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                Text(badge.earned?.text(lang) ?? "")
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(1)
             }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
-            .overlay(alignment: .top) {
-                if divider {
-                    Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5).padding(.leading, CheinSpace.side + CheinHit.minimum + CheinRadius.s - 4)
-                }
-            }
         }
         .buttonStyle(L16Press())
         .accessibilityLabel(Text("\(badge.name.text(lang)), \(badge.earned?.text(lang) ?? "")"))
@@ -478,7 +478,7 @@ struct LeaderboardPage: View {
         showsBoard && pageBottom > 0 && meBottom > 0 && meBottom + CheinRadius.s > pageBottom
     }
 
-    private var title: CheinCopy { CheinCopy(zh: "完整排行榜", en: "Leaderboard") }
+    private var title: CheinCopy { CheinCopy(zh: "排行榜", en: "Leaderboard") }
     private var total: Bool { phase == "total" }
     private var rows: [L16BoardRow] {
         if let liveBoard { return L16LiveMap.boardRows(liveBoard) }
@@ -493,7 +493,7 @@ struct LeaderboardPage: View {
     private var unit: String {
         // growth.js: `unit = M.lbExp ? 'EXP' : '积分'` — `EXP` stays as-is in English mode.
         if growth { return "EXP" }
-        return CheinCopy(zh: "积分", en: "pts").text(lang)
+        return CheinCopy(zh: "分", en: "pts").text(lang)
     }
     private var showsBoard: Bool { phase == "normal" || phase == "total" }
     private func score(_ points: Int) -> Int { growth && liveBoard == nil ? L16Format.growthPoints(points) : points }
@@ -580,36 +580,24 @@ struct LeaderboardPage: View {
         }
     }
 
+    /// `.g5-lbbar`: full-width 周榜 / 总榜 segmented control, then the 积分 / 成长 chips under it, leading.
     private var controls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CheinRadius.s) {
-                period
-                Spacer(minLength: CheinRadius.s)
-                metrics
-            }
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                period
-                metrics
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var period: some View {
-        L16BoardPeriod(
-            titles: [CheinCopy(zh: "周榜", en: "Weekly"), CheinCopy(zh: "总榜", en: "All-time")],
-            index: total ? 1 : 0
-        ) { index in
-            phase = index == 0 ? "normal" : "total"
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            L16PillTabs(
+                titles: [CheinCopy(zh: "周榜", en: "Weekly"), CheinCopy(zh: "总榜", en: "All-time")],
+                index: Binding(get: { total ? 1 : 0 }, set: { phase = $0 == 0 ? "normal" : "total" })
+            )
+            metrics
+                .padding(.horizontal, CheinSpace.side)
         }
     }
 
     private var metrics: some View {
         HStack(spacing: CheinRadius.xs) {
-            L16GrowChip(title: CheinCopy(zh: "积分榜", en: "Points").text(lang), isOn: !growth) {
+            L16GrowChip(title: CheinCopy(zh: "积分", en: "Points").text(lang), isOn: !growth) {
                 withAnimation(CheinMotion.push) { growth = false }
             }
-            L16GrowChip(title: CheinCopy(zh: "成长榜", en: "Growth").text(lang), isOn: growth) {
+            L16GrowChip(title: CheinCopy(zh: "成长", en: "Growth").text(lang), isOn: growth) {
                 withAnimation(CheinMotion.push) { growth = true }
             }
         }
@@ -622,7 +610,7 @@ struct LeaderboardPage: View {
         let ranks = [2, 1, 3]
         return VStack(spacing: 0) {
             if hasPodium {
-            HStack(alignment: .bottom, spacing: CheinRadius.m - 2) {
+            HStack(alignment: .bottom, spacing: CheinRadius.xs) {
                 ForEach(podium.indices, id: \.self) { i in
                     podiumColumn(podium[i], rank: ranks[i])
                         .l16GrowSettle(delay: Double(i) * L16GrowMotion.rankStep)
@@ -630,17 +618,25 @@ struct LeaderboardPage: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            .padding(.bottom, CheinRadius.xs)
+            .padding(.top, CheinSpace.titleToContent - CheinRadius.xs / 4)
+            .padding(.bottom, CheinRadius.xs / 2)
             }
-            ForEach(Array(all.dropFirst(hasPodium ? 3 : 0).enumerated()), id: \.offset) { offset, row in
-                rankRow(place: offset + (hasPodium ? 4 : 1), row: row)
-                    .l16GrowSettle(delay: Double(offset) * L16GrowMotion.rankStep)
+            let rest = Array(all.dropFirst(hasPodium ? 3 : 0))
+            if !rest.isEmpty {
+                L16ListCard {
+                    ForEach(Array(rest.enumerated()), id: \.offset) { offset, row in
+                        if offset > 0 { L16Hairline() }
+                        rankRow(place: offset + (hasPodium ? 4 : 1), row: row)
+                            .l16GrowSettle(delay: Double(offset) * L16GrowMotion.rankStep)
+                    }
+                }
+                .padding(.top, CheinSpace.side)
             }
             // In-flow place of the sticky row (`margin: 8px 16px`); hidden while the pinned copy shows.
             meRow
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinRadius.xs)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinRadius.xs)
                 .opacity(meStuck ? 0 : 1)
                 .accessibilityHidden(meStuck)
                 .background {
@@ -652,49 +648,36 @@ struct LeaderboardPage: View {
         }
     }
 
+    /// `.g5-pod`: 64 pt avatars (84 pt in the middle) with a rank seal at the lower trailing edge, name, score.
     private func podiumColumn(_ row: L16BoardRow, rank: Int) -> some View {
-        let side = rank == 1 ? CheinSpace.rowHeight + CheinRadius.s : CheinSpace.fieldHeight
+        let side = rank == 1 ? CheinSpace.cta * 2 - CheinSpace.side - CheinRadius.xs / 2 : CheinSpace.fieldHeight + CheinRadius.xs * 3 / 4
         return Button {
             // Live board rows carry no member link the profile page can open safely; the sample keeps its demo profile.
             if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u\(rank + 2)", lang: lang) }
         } label: {
-            VStack(spacing: CheinRadius.xs / 2) {
-                if rank == 1 {
-                    Image(systemName: "star.fill")
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinPaper.gold)
-                        .accessibilityHidden(true)
-                }
-                ZStack(alignment: .bottom) {
-                    Text(row.mark)
-                        .font(.chein(.title2, weight: .heavy))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: side, height: side)
-                        .background(row.tone.color, in: Circle())
-                        // `box-shadow: 0 0 0 3px #E8C55A`: the gold ring sits outside the avatar, not over it.
-                        .background(Circle().fill(CheinPaper.gold).padding(-3))
-                    Text("\(rank)")
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinRadius.s + CheinRadius.xs, height: CheinRadius.s + CheinRadius.xs)
-                        .background(CheinPaper.gold, in: Circle())
-                        .offset(y: CheinRadius.xs)
-                }
-                .padding(.bottom, CheinRadius.xs)
-                Text(row.name.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
+            VStack(spacing: CheinRadius.xs * 3 / 4) {
+                Text(row.mark)
+                    .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: side, height: side)
+                    .background(row.tone.color, in: Circle())
+                    .overlay(alignment: .bottomTrailing) {
+                        L16SealTile(glyph: "\(rank)", kind: rank == 1 ? .gold : .seal, size: CheinSpace.titleToContent)
+                            .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
+                    }
+                    .padding(.bottom, CheinRadius.xs / 2)
+                Text(row.name.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text("\(L16Format.grouped(score(row.points))) \(unit)")
-                    .font(.chein(.caption).monospacedDigit())
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.chein(.footnote).monospacedDigit())
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(1)
                     .contentTransition(.numericText())
             }
-            .frame(maxWidth: CheinSpace.cta * 2 - CheinRadius.xs)
-            .frame(minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(L16Press())
@@ -709,57 +692,64 @@ struct LeaderboardPage: View {
         Button {
             if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u5", lang: lang) }
         } label: {
-            rankLine(place: place, name: row.name.text(lang), mark: row.mark, tone: row.tone, points: score(row.points), mine: false)
-                .padding(.horizontal, CheinSpace.side)
+            rankLine(place: place, name: row.name.text(lang), mark: row.mark, tone: row.tone.color, points: score(row.points), mine: false)
+                .padding(.horizontal, L16Metric.rowInset)
                 .padding(.vertical, CheinRadius.s)
+                .frame(minHeight: L16Metric.rowHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L16BoardRowPress())
     }
 
+    /// `.g5-me`: my row as its own card with the accent outline.
     private var meRow: some View {
         Button {
             bus.push(CheinLink.to("growth"), lang: lang)
         } label: {
-            rankLine(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: CheinCopy(zh: "我", en: "Me").text(lang), tone: .warning, points: score(me.points), mine: true)
-                .padding(.horizontal, CheinSpace.side)
+            rankLine(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: CheinCopy(zh: "我", en: "Me").text(lang), tone: CheinColor.sealInk.opacity(0.8), points: score(me.points), mine: true)
+                .padding(.horizontal, L16Metric.rowInset)
                 .padding(.vertical, CheinRadius.s)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .frame(minHeight: L16Metric.rowHeight)
+                .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: L16Metric.listRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: L16Metric.listRadius, style: .continuous)
+                        .strokeBorder(CheinColor.accent.opacity(0.45), lineWidth: 1.5)
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L16Press())
         .accessibilityHint(Text(CheinCopy(zh: "打开成长中心", en: "Opens Growth").text(lang)))
     }
 
-    private func rankLine(place: Int, name: String, mark: String, tone: L16Tone, points: Int, mine: Bool) -> some View {
-        HStack(spacing: CheinRadius.s) {
+    /// `.r5-item` rank row: 26 pt place, 44 pt mark avatar, name, score, chevron.
+    private func rankLine(place: Int, name: String, mark: String, tone: Color, points: Int, mine: Bool) -> some View {
+        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text("\(place)")
-                .font(.chein(.subhead, weight: .semibold).monospacedDigit())
-                .foregroundStyle(CheinColor.textTertiary)
-                .frame(minWidth: CheinSpace.side + CheinRadius.xs - 2)
+                .font(.chein(.body, weight: .bold).monospacedDigit())
+                .foregroundStyle(mine ? CheinColor.accent : CheinColor.textSecondary)
+                .frame(minWidth: CheinSpace.titleToContent + CheinRadius.xs / 4)
                 .contentTransition(.numericText())
             Text(mark)
-                .font(.chein(mine && lang == .en ? .caption : .subhead, weight: .bold))
+                .font(.chein(mine && lang == .en ? .caption : .body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
-                .background(tone.color, in: Circle())
+                .frame(width: L16Metric.tile, height: L16Metric.tile)
+                .background(tone, in: Circle())
                 .accessibilityHidden(true)
-            HStack(spacing: CheinRadius.xs / 2) {
-                Text(name)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if mine {
-                    L16Tag(text: CheinCopy(zh: "我", en: "Me").text(lang), tone: .warning)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(name)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(L16Format.grouped(points)) \(unit)")
-                .font(.chein(.subhead, weight: mine ? .semibold : .regular).monospacedDigit())
-                .foregroundStyle(mine ? CheinColor.warning : CheinColor.textSecondary)
+                .font(.chein(.subhead, weight: .semibold).monospacedDigit())
+                .foregroundStyle(CheinColor.textSecondary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
+            Image(systemName: "chevron.right")
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
     }

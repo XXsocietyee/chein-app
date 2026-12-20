@@ -735,40 +735,8 @@ fileprivate struct L16RepTabs: View {
     }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    taps += 1
-                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinRadius.xs / 4)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs * 3 / 8)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L16Press())
-                .accessibilityAddTraits(index == i ? [.isSelected, .isButton] : .isButton)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.08))
-                .frame(height: 1)
-        }
-        .cheinHaptic(.selection, trigger: taps)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 
@@ -784,35 +752,27 @@ fileprivate struct L16RepTimeline: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(nodes.indices, id: \.self) { i in
                 let current = i == nodes.count - 1
-                HStack(alignment: .top, spacing: CheinRadius.xs) {
+                HStack(alignment: .top, spacing: CheinRadius.s + CheinRadius.xs / 4) {
+                    // `R.tl` seal nodes (受 / 理 / 查 / 结) joined by a vermilion rule.
                     VStack(spacing: CheinRadius.xs / 4) {
-                        Circle()
-                            .fill(current ? CheinColor.accent : CheinColor.textTertiary)
-                            .frame(width: CheinRadius.xs + CheinRadius.xs / 4, height: CheinRadius.xs + CheinRadius.xs / 4)
-                            .background {
-                                if current {
-                                    Circle()
-                                        .fill(CheinColor.accent.opacity(0.22))
-                                        .frame(width: CheinSpace.side + CheinRadius.xs / 4, height: CheinSpace.side + CheinRadius.xs / 4)
-                                }
-                            }
-                            .padding(.top, CheinRadius.xs * 5 / 8)
+                        L16SealTile(glyph: Self.glyph(i, title: nodes[i].0), size: CheinSpace.side + CheinRadius.xs * 3 / 4)
+                            .padding(.top, CheinRadius.xs / 4)
                         if !current {
                             Rectangle()
-                                .fill(CheinColor.secondaryFill)
-                                .frame(width: CheinRadius.xs / 4)
+                                .fill(CheinColor.sealInk.opacity(0.6))
+                                .frame(width: 1)
                                 .frame(maxHeight: .infinity)
                         }
                     }
-                    .frame(width: CheinSpace.side + CheinRadius.xs / 2)
+                    .frame(width: CheinSpace.titleToContent)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         Text(nodes[i].0)
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(nodes[i].1)
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -826,10 +786,19 @@ fileprivate struct L16RepTimeline: View {
         .padding(.vertical, CheinRadius.xs / 2)
         .animation(CheinMotion.push, value: nodes.count)
     }
+
+    /// The node's seal glyph: submitted 受, accepted 理, investigating 查, appeal 申, any outcome 结.
+    static func glyph(_ index: Int, title: String) -> String {
+        if title.contains("申诉") || title.localizedCaseInsensitiveContains("appeal") { return "申" }
+        if index == 0 { return "受" }
+        if title.contains("受理") || title.localizedCaseInsensitiveContains("accepted") { return "理" }
+        if title.contains("调查") || title.localizedCaseInsensitiveContains("investigat") { return "查" }
+        return "结"
+    }
 }
 
 /// Sheet with the prototype `ios-sh` header (clubs-a/00-shared.js upgrades every sheet `h4`):
-/// a glass ✕ top-left that closes the top layer, the centred title, and a blue ✓ that runs the sheet's primary
+/// a glass ✕ top-left that closes the top layer, the title, and an accent ✓ that runs the sheet's primary
 /// action (hidden when the sheet has none). The whole header row drags the sheet like the grabber.
 fileprivate struct L16RepSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
@@ -851,6 +820,8 @@ fileprivate struct L16RepSheet<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                // UI-STANDARD §7: sheet Close leading, Done trailing.
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -874,7 +845,6 @@ fileprivate struct L16RepSheet<Content: View>: View {
                     .cheinHaptic(okHaptic, trigger: okTaps)
                     .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
                 }
-                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
             }
             .padding(.top, CheinSpace.side)
             ScrollView {
@@ -1055,18 +1025,21 @@ struct ReportPage: View {
         }
     }
 
+    /// `.r5-gt` 选择原因, then one `.r5-list` of reasons (68 pt rows, 18 pt inset hairlines), helper under it.
     private var reasons: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(lead.text(lang))
-                .font(.chein(.subhead))
+            Text(CheinCopy(zh: "选择原因", en: "Choose a reason").text(lang))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs / 2)
-                .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
+                .padding(.bottom, CheinRadius.s)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint(Text(lead.text(lang)))
             L16Arrive(index: 0) {
-                L16RepGroup {
+                L16ListCard {
                     ForEach(L16Library.reportReasons.indices, id: \.self) { i in
+                        if i > 0 { L16Hairline() }
                         reasonRow(L16Library.reportReasons[i])
                     }
                 }
@@ -1074,10 +1047,10 @@ struct ReportPage: View {
             .accessibilityElement(children: .contain)
             Text(CheinCopy(zh: "恶意举报会影响你的账号信誉", en: "Malicious reports affect your account reputation").text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side * 2)
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinSpace.side)
         }
     }
 
@@ -1090,13 +1063,13 @@ struct ReportPage: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(item.0.text(lang))
-                        .font(.chein(.subhead))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !item.1.zh.isEmpty {
                         Text(item.1.text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1108,9 +1081,9 @@ struct ReportPage: View {
                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
-            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, L16Metric.rowInset)
+            .padding(.vertical, CheinRadius.s)
+            .frame(minHeight: CheinSpace.rowHeight - CheinRadius.xs / 2)
             .contentShape(Rectangle())
         }
         // `.member-opt:active` is a background highlight, not a scale; every radio tap speaks `selection`.
@@ -1287,18 +1260,8 @@ struct ReportPage: View {
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L16RepPill(CheinCopy(zh: "下一步", en: "Next").text(lang), enabled: !reason.isEmpty) { go("form") }
-                    if reason.isEmpty {
-                        Text(CheinCopy(zh: "请选择原因", en: "Choose a reason").text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(CheinMotion.glass, value: reason.isEmpty)
+                L16RepPill(CheinCopy(zh: "下一步", en: "Next").text(lang), enabled: !reason.isEmpty) { go("form") }
+                    .accessibilityHint(reason.isEmpty ? Text(CheinCopy(zh: "请选择原因", en: "Choose a reason").text(lang)) : Text(""))
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -1309,6 +1272,15 @@ struct ReportPage: View {
 }
 
 // MARK: - report-list (report-mine)
+
+/// `12/02` from a `2026-12-02 21:14` timestamp (the list shows the day; the detail shows the full time).
+enum L16ReportDate {
+    static func short(_ stamp: String) -> String {
+        let parts = stamp.split(separator: " ").first.map { $0.split(separator: "-") } ?? []
+        guard parts.count == 3 else { return stamp }
+        return "\(parts[1])/\(parts[2])"
+    }
+}
 
 struct ReportListPage: View {
     @Environment(\.cheinLang) private var lang
@@ -1417,7 +1389,7 @@ struct ReportListPage: View {
         } else {
             VStack(spacing: 0) {
                 L16Arrive(index: 0) {
-                    L16RepGroup {
+                    L16ListCard {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, report in
                             row(report, first: index == 0)
                                 .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
@@ -1437,44 +1409,37 @@ struct ReportListPage: View {
         }
     }
 
+    /// `.r5-item`: 17 pt title, then `● 已处理 · 12/02 · 预计…` (status as a dot, inline), chevron.
     private func row(_ report: L16Report, first: Bool) -> some View {
         Button {
             bus.push(CheinLink.to("report-detail"), param: report.id, lang: lang)
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                        Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
-                            .font(.chein(.subhead, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        L16RepChip(text: report.stage.text(lang), tone: report.tone)
-                    }
-                    Text(report.created)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let eta = report.eta {
-                        Text(eta.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    L16DotStatus(
+                        word: report.stage.text(lang),
+                        tone: report.tone.color,
+                        rest: [L16ReportDate.short(report.created), report.eta?.text(lang) ?? ""]
+                    )
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
-            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, L16Metric.rowInset)
+            .padding(.vertical, CheinRadius.s)
+            .frame(minHeight: L16Metric.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(L16RepRowPress())
         .overlay(alignment: .top) {
-            if !first { L16RepHairline() }
+            if !first { L16Hairline() }
         }
         .l16Settle()
         .accessibilityElement(children: .combine)
@@ -1505,8 +1470,8 @@ struct ReportListPage: View {
                     L16RepRing(tint: CheinColor.textSecondary, size: CheinRadius.m)
                 }
                 Text(loadingMore ? CheinCopy(zh: "正在加载…", en: "Loading…").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(loadingMore ? CheinColor.textSecondary : CheinColor.textPrimary)
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -1804,23 +1769,24 @@ struct ReportDetailPage: View {
 
     private func groupTitle(_ copy: CheinCopy) -> some View {
         Text(copy.text(lang))
-            .font(.chein(.subhead, weight: .semibold))
+            .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.horizontal, CheinSpace.side * 2 + CheinRadius.xs / 2)
             .padding(.top, CheinSpace.sectionTop - CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    /// `.r5-list` card (26 pt radius, 18 pt inset); `raised` is `--card2` for the reporter's own note.
+    private func card<Content: View>(raised: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, L16Metric.rowInset)
         .padding(.vertical, CheinSpace.side + CheinRadius.xs / 4)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(raised ? CheinColor.raised : CheinColor.surface, in: RoundedRectangle(cornerRadius: L16Metric.listRadius, style: .continuous))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -1832,61 +1798,61 @@ struct ReportDetailPage: View {
                 card {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                         Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
-                            .font(.chein(.body, weight: .bold))
+                            .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityAddTraits(.isHeader)
-                        L16RepChip(text: stage.text(lang), tone: tone)
+                        L16DotStatus(word: stage.text(lang), tone: tone.color)
                             .id(stage.zh)
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            .transition(.opacity)
                     }
-                    .padding(.bottom, CheinRadius.xs / 4)
                     Text(appealing
                         ? CheinCopy(zh: "申诉已受理，平台会重新调查", en: "Appeal accepted; the platform will investigate again").text(lang)
                         : report.hint.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                        Text(CheinCopy(zh: "提交于 \(report.created)", en: "Submitted \(report.created)").text(lang))
-                        if let eta = report.eta, !appealing {
-                            Text(eta.text(lang))
-                        }
-                    }
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                        Image(systemName: "lock")
-                            .accessibilityHidden(true)
-                        Text(CheinCopy(zh: "被举报方看不到你的身份和举报内容", en: "The reported party can’t see your identity or report content").text(lang))
+                    if let eta = report.eta, !appealing {
+                        Text(eta.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.success)
-                    .padding(.top, CheinRadius.xs / 2)
                 }
             }
+            // `.r5-gf` under the card: the privacy line, quiet.
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 3 / 4) {
+                Image(systemName: "lock.fill")
+                    .accessibilityHidden(true)
+                Text(CheinCopy(zh: "被举报方看不到你的身份", en: "The reported party can’t see who you are").text(lang))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side * 2)
             if let decision = report.decision {
                 groupTitle(CheinCopy(zh: "处理结论", en: "Outcome"))
                 L16Arrive(index: 1) {
                     card {
                         Text(decision.text(lang))
-                            .font(.chein(.subhead))
+                            .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             if let desc = report.desc, !desc.zh.isEmpty {
-                groupTitle(CheinCopy(zh: "你的举报说明", en: "Your report details"))
+                groupTitle(CheinCopy(zh: "你的说明", en: "Your note"))
                 L16Arrive(index: 2) {
-                    card {
+                    card(raised: true) {
                         Text(desc.text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                        Text(report.created)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
                     }
                 }
             }

@@ -91,29 +91,27 @@ struct CharacterPage: View {
                     status
                         .transition(.opacity)
                 } else {
-                    summary
-                    ForEach(l16CharAttrs) { attr in
-                        Button {
-                            opens += 1
-                            sheet = .attribute(attr)
-                        } label: {
-                            attrCard(attr)
+                    hero
+                    if template {
+                        CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Play and create card").text(lang)) {
+                            bus.push(CheinLink.to("play-session"), lang: lang)
                         }
-                        .buttonStyle(L16Press())
-                        .accessibilityHint(Text(CheinCopy(zh: "查看属性说明", en: "Shows what this stat does").text(lang)))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
                     }
+                    attributes
                     if !template {
                         momentum
                             .transition(.opacity)
                     }
                     L16CharBusyButton(
-                        title: CheinCopy(zh: "刷新角色卡", en: "Refresh role card").text(lang),
-                        systemName: "arrow.clockwise"
+                        title: CheinCopy(zh: "刷新角色卡", en: "Refresh card").text(lang),
+                        style: .link
                     ) {
                         bus.say(CheinCopy(zh: "角色卡已刷新", en: "Role card refreshed"), lang: lang)
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinSpace.side)
                 }
             }
             .animation(reduceMotion ? nil : CheinMotion.push, value: phase)
@@ -162,142 +160,137 @@ struct CharacterPage: View {
         }
     }
 
-    // MARK: cards
+    // MARK: hero (`.g5-kick` + status + `R.stats`, three columns)
 
-    private var summary: some View {
-        let headline: CheinCopy = template
-            ? CheinCopy(zh: "角色模板", en: "Role templates")
-            : CheinCopy(zh: "本人角色卡", en: "Your character card")
-        let tag: CheinCopy = running
-            ? CheinCopy(zh: "本局进行中", en: "This round in progress")
-            : (template ? CheinCopy(zh: "尚未建卡", en: "No card yet") : CheinCopy(zh: "已建立", en: "Established"))
-        let body: CheinCopy = template
-            ? CheinCopy(zh: "以下为角色模板的初始属性，尚未创建角色", en: "These are the initial attributes of the character template; no character has been created yet")
-            : (running
-                ? CheinCopy(zh: "属性定义已随本局冻结", en: "Attribute definitions are frozen for this round")
-                : CheinCopy(zh: "属性以当前已保存的记录为准", en: "Attributes follow the latest saved record"))
-        return L16Card {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                Text(headline.text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                L16CharChip(text: tag.text(lang), green: running)
+    private var hero: some View {
+        let status: (CheinCopy, Color) = running
+            ? (CheinCopy(zh: "本局进行中", en: "In play"), CheinColor.accent)
+            : (template ? (CheinCopy(zh: "尚未建卡", en: "Not created"), CheinColor.textTertiary) : (CheinCopy(zh: "已建立", en: "Created"), CheinColor.success))
+        return VStack(alignment: .leading, spacing: 0) {
+            L16Kicker(text: CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk").text(lang)) {
+                bus.push(CheinLink.to("topic-detail"), lang: lang)
             }
-            Text(body.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if template {
-                CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Start game and create card").text(lang)) {
-                    bus.push(CheinLink.to("play-session"), lang: lang)
-                }
-                .padding(.top, CheinRadius.xs)
+            L16DotStatus(word: status.0.text(lang), tone: status.1)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs / 4)
+            L16StatGrid(stats: l16CharAttrs.map { attr in
+                L16Stat(value: "\(attr.shown(template: template))", unit: "/\(attr.max)", label: attr.label.text(lang))
+            }) { index in
+                opens += 1
+                sheet = .attribute(l16CharAttrs[index])
             }
         }
     }
 
-    private func attrCard(_ attr: L16CharAttr) -> some View {
+    // MARK: 属性 (one `.r5-list` of `.g5-meter` rows)
+
+    private var attributes: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L16GroupTitle(text: CheinCopy(zh: "属性", en: "Attributes").text(lang))
+            L16ListCard {
+                ForEach(Array(l16CharAttrs.enumerated()), id: \.element.id) { index, attr in
+                    if index > 0 { L16Hairline() }
+                    Button {
+                        opens += 1
+                        sheet = .attribute(attr)
+                    } label: {
+                        meter(attr)
+                    }
+                    .buttonStyle(L16Press())
+                    .accessibilityHint(Text(CheinCopy(zh: "查看属性说明", en: "Shows what this stat does").text(lang)))
+                }
+            }
+        }
+    }
+
+    /// `.g5-meter`: name and `72 / 100`, an accent bar (ticks for small ranges), the scope as a coloured dot.
+    private func meter(_ attr: L16CharAttr) -> some View {
         let shown = attr.shown(template: template)
         let span = max(attr.max - attr.min, 1)
         let fraction = Double(shown - attr.min) / Double(span)
-        return L16Card {
-            HStack(spacing: CheinRadius.xs) {
-                Image(systemName: attr.symbol)
-                    .font(.chein(.title3))
-                    .foregroundStyle(attr.tone)
-                    .accessibilityHidden(true)
+        return VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(attr.label.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
-                Text("\(shown)")
-                    .font(.chein(.title3, weight: .heavy))
+                Text("\(shown) / \(attr.max)")
+                    .font(.chein(.body))
                     .monospacedDigit()
-                    .fontWidth(.condensed)
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.numericText(value: Double(shown)))
             }
-            if attr.kind == "bar" {
-                L16CharMeter(fraction: fraction, fill: attr.tone)
-            }
             if attr.kind == "stars" {
-                L16CharStars(count: attr.max, lit: shown, tone: attr.tone)
+                L16Ticks(lit: shown, total: attr.max)
+            } else {
+                L16Bar(fraction: fraction)
             }
-            HStack(alignment: .firstTextBaseline) {
-                Text(attr.scope.text(lang))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
-                Text(CheinCopy(zh: "范围 \(attr.min)–\(attr.max)", en: "Range \(attr.min)–\(attr.max)").text(lang))
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.trailing)
-            }
-            .font(.chein(.caption))
-            .foregroundStyle(CheinColor.textTertiary)
-            if let level = attr.level, !template {
-                Text(level.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            L16DotStatus(word: attr.scope.text(lang), tone: attr.tone)
         }
+        .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinSpace.side)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(attr.label.text(lang)) \(shown) / \(attr.max)"))
         .accessibilityAddTraits(.isButton)
     }
 
+    // MARK: 本局 (momentum ticks) + 特质 (seal rows)
+
     private var momentum: some View {
-        L16Card {
-            HStack(alignment: .firstTextBaseline) {
-                Text(CheinCopy(zh: "动量", en: "Momentum").text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
-                Text(running ? "4 / 6" : "2 / 6")
-                    .font(.chein(.body, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText())
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L16GroupTitle(text: CheinCopy(zh: "本局", en: "This run").text(lang))
+            L16ListCard {
+                tickRow(CheinCopy(zh: "动量", en: "Momentum"), lit: running ? 4 : 2, total: 6)
+                L16Hairline()
+                tickRow(CheinCopy(zh: "午夜钟声", en: "Midnight bell"), lit: running ? 3 : 1, total: 4)
             }
-            L16CharMeter(fraction: running ? 0.66 : 0.33, fill: CheinColor.accent)
-            HStack(alignment: .firstTextBaseline) {
-                Text(CheinCopy(zh: "午夜钟声", en: "Midnight Chimes").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
-                Text(running ? "3 / 4" : "1 / 4")
-                    .font(.chein(.footnote))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .contentTransition(.numericText())
+            L16GroupTitle(text: CheinCopy(zh: "特质", en: "Traits").text(lang))
+            L16ListCard {
+                trait(glyph: "眼", CheinCopy(zh: "老城区的眼睛", en: "Eyes of the old town"), detail: CheinCopy(zh: "侧面 · 记得每条弄堂的近路", en: "Trait · knows every shortcut"))
+                L16Hairline(leading: L16Metric.rowInset + L16Metric.tile + CheinRadius.s + CheinRadius.xs / 4)
+                trait(glyph: "船", CheinCopy(zh: "欠了船夫一个人情", en: "A favour from the boatman"), detail: CheinCopy(zh: "本局特质 · 码头节点免费过关一次", en: "Run trait · one free pass at the docks"))
             }
-            L16CharMeter(fraction: running ? 0.75 : 0.25, fill: CheinColor.warning)
-            trait(CheinCopy(zh: "老城区的眼睛", en: "Eyes of the old town"), tag: CheinCopy(zh: "侧面", en: "Side"), detail: CheinCopy(zh: "你记得每一条弄堂的近路。", en: "You remember every shortcut through every lane."))
-            trait(CheinCopy(zh: "欠了船夫一个人情", en: "Owe the boatman a favor"), tag: CheinCopy(zh: "本局特质", en: "This round's traits"), detail: CheinCopy(zh: "在码头相关节点可以免费过关一次。", en: "Pass once for free at dock-related nodes."))
         }
     }
 
-    private func trait(_ title: CheinCopy, tag: CheinCopy, detail: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+    private func tickRow(_ title: CheinCopy, lit: Int, total: Int) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(title.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Spacer(minLength: CheinSpace.side)
+                Text("\(lit) / \(total)")
+                    .font(.chein(.body))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .contentTransition(.numericText())
+            }
+            L16Ticks(lit: lit, total: total)
+        }
+        .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func trait(glyph: String, _ title: CheinCopy, detail: CheinCopy) -> some View {
+        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+            L16SealTile(glyph: glyph, size: L16Metric.tile, rotation: -3)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                L16CharChip(text: tag.text(lang))
+                Text(detail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(detail.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.top, CheinRadius.xs / 2)
+        .frame(minHeight: L16Metric.rowHeight)
+        .padding(.horizontal, L16Metric.rowInset)
         .accessibilityElement(children: .combine)
     }
 
