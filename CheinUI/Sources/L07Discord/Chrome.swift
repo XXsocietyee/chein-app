@@ -14,6 +14,16 @@ enum DiscordMeasure {
     static var tile: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
     static var radio: CGFloat { CheinSpace.titleToContent }
     static var upload: CGFloat { CheinSpace.rowHeight + CheinSpace.side + CheinRadius.m }
+    /// `.cell { padding: 12px 18px }` with a 40 pt icon → 64 pt row.
+    static let cell: CGFloat = 64
+    static let cellSide: CGFloat = 18
+    /// `.group { padding: 6px 0 }`
+    static let groupInset: CGFloat = 6
+    /// `.group-title { margin: 0 20px }`
+    static let groupTitleSide: CGFloat = 20
+    /// `.dcx-radio { padding: 13px 14px }` → 48 pt row (the full row is the hit target).
+    static let radioRow: CGFloat = 48
+    static let radioSide: CGFloat = 14
 }
 
 enum DiscordIconPlate {
@@ -334,9 +344,10 @@ struct DiscordSectionTitle: View {
     let copy: CheinCopy
 
     var body: some View {
-        DiscordText(copy: copy, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+        // `.group-title`: 15 pt semibold, 20 pt from the edge, 30 pt below the previous group.
+        DiscordText(copy: copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, DiscordMeasure.groupTitleSide)
             .padding(.top, CheinSpace.sectionTop)
     }
 }
@@ -368,7 +379,9 @@ struct DiscordGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        // `.group { padding: 6px 0 }` on the raised surface.
         VStack(spacing: 0) { content() }
+            .padding(.vertical, DiscordMeasure.groupInset)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap)
@@ -391,14 +404,14 @@ struct DiscordRow: View {
     var body: some View {
         Group {
             if let toggle {
-                labeled.frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
+                labeled.frame(maxWidth: .infinity, minHeight: DiscordMeasure.cell, alignment: .leading)
+                    .padding(.horizontal, DiscordMeasure.cellSide)
                     .overlay(alignment: .trailing) {
                         Toggle("", isOn: toggle)
                             .labelsHidden()
                             .tint(CheinColor.accent)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                            .padding(.trailing, CheinSpace.side)
+                            .padding(.trailing, DiscordMeasure.cellSide)
                     }
                     .onChange(of: toggle.wrappedValue) { _ in taps += 1 }
                     .cheinHaptic(.selection, trigger: taps)
@@ -408,16 +421,16 @@ struct DiscordRow: View {
                     action()
                 } label: {
                     labeled
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, minHeight: DiscordMeasure.cell, alignment: .leading)
+                        .padding(.horizontal, DiscordMeasure.cellSide)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(DiscordPress())
                 .cheinHaptic(.selection, trigger: taps)
             } else {
                 labeled
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: DiscordMeasure.cell, alignment: .leading)
+                    .padding(.horizontal, DiscordMeasure.cellSide)
             }
         }
         .accessibilityElement(children: .combine)
@@ -432,20 +445,22 @@ struct DiscordRow: View {
                     .frame(width: CheinSpace.side + CheinSpace.titleToContent, height: CheinSpace.side + CheinSpace.titleToContent)
                     .background(CheinColor.secondaryFill, in: Circle())
             }
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 2) {
+                // `.cell b`: 17 pt medium; `.cell .tx span`: 15 pt secondary.
                 DiscordText(
                     copy: title,
                     style: .body,
+                    weight: .medium,
                     color: destructive ? CheinColor.destructive : CheinColor.textPrimary
                 )
                 if let subtitle {
-                    DiscordText(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                    DiscordText(copy: subtitle, style: .subhead, color: CheinColor.textSecondary)
                 }
             }
             Spacer(minLength: CheinRadius.s)
             if let value {
                 Text(value)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -914,12 +929,12 @@ struct DiscordRadioRow: View {
             action()
         } label: {
             HStack(spacing: CheinRadius.s) {
-                DiscordText(copy: title, style: .body)
+                DiscordText(copy: title, style: .subhead)
                 Spacer(minLength: CheinRadius.s)
                 DiscordRadioMark(on: selected)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .padding(.horizontal, DiscordMeasure.radioSide)
+            .frame(maxWidth: .infinity, minHeight: DiscordMeasure.radioRow, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
