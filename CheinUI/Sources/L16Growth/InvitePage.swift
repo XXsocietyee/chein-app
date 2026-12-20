@@ -146,7 +146,7 @@ struct InvitePage: View {
         .task(id: liveTick) { await loadLive() }
         .animation(CheinMotion.push, value: more)
         .animation(CheinMotion.push, value: phase)
-        .l16EdgeBack(enabled: !shareCard && !shareOpen)
+        .l16SwipeBack(enabled: !shareCard && !shareOpen)
         .l16Sheet(isPresented: $shareCard) {
             L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), onConfirm: { shareOpen = true }) {
                 VStack(spacing: CheinSpace.side) {

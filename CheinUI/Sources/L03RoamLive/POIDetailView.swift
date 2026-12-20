@@ -88,7 +88,6 @@ struct POIDetailPage: View {
                 }
             }
         }
-        .l03EdgeBack(enabled: !isRoot && sheet == nil)
         .safeAreaInset(edge: .bottom) {
             if interactive {
                 cta

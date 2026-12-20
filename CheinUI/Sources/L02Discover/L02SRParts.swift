@@ -410,38 +410,25 @@ struct L02SRArt: View {
 
 // MARK: - wave 3 pieces
 
-/// `nav: { title: '' }`: the fixed bar over the page — one glass back button (`.glass-btn`, 44 pt,
-/// `:active` scale .9) on a scroll-edge fade, so the content scrolls underneath it.
+/// `nav: { title: '' }`: the fixed bar over the page — one back button on a scroll-edge fade, so the content scrolls
+/// underneath it. A pushed frame has the system bar and back instead, so the bar is not drawn there.
 struct L02SRNavBar: View {
     let back: () -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
+    @Environment(\.l02Pushed) private var pushed
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button {
-                taps += 1
-                back()
-            } label: {
-                // Bare chevron on plain ground (glass only over imagery — owner rule).
-                Image(systemName: "chevron.left")
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .leading)
-                    .contentShape(Rectangle())
+        if !pushed {
+            HStack(spacing: 0) {
+                CheinBackButton(action: back)
+                Spacer(minLength: CheinSpace.side)
             }
-            .buttonStyle(L02PressStyle(scale: 0.9))
-            .accessibilityLabel(Text(L02Copy.back.text(lang)))
-            .accessibilityIdentifier("nav.back")
-            .cheinHaptic(.selection, trigger: taps)
-            Spacer(minLength: CheinSpace.side)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(colors: [CheinColor.ground, CheinColor.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs)
+            .background {
+                LinearGradient(colors: [CheinColor.ground, CheinColor.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            }
         }
     }
 }

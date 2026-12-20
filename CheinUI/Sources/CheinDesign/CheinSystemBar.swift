@@ -24,28 +24,30 @@ extension View {
         preference(key: CheinContentOwnsSystemBarKey.self, value: owns)
     }
 
-    /// `.toolbar(.hidden, for: .navigationBar)` unless the content owns the bar.
-    public func cheinHidesSystemBar() -> some View {
-        modifier(CheinSystemBarHiding(part: .bar))
+    /// `.toolbar(.hidden, for: .navigationBar)` unless the content owns the bar; `hides: false` keeps the bar.
+    public func cheinHidesSystemBar(_ hides: Bool = true) -> some View {
+        modifier(CheinSystemBarHiding(part: .bar, hides: hides))
     }
 
     /// `.navigationBarBackButtonHidden(true)` unless the content owns the bar.
     public func cheinHidesSystemBack() -> some View {
-        modifier(CheinSystemBarHiding(part: .back))
+        modifier(CheinSystemBarHiding(part: .back, hides: true))
     }
 }
 
 private struct CheinSystemBarHiding: ViewModifier {
     enum Part { case bar, back }
     let part: Part
+    let hides: Bool
     @State private var contentOwnsBar = false
 
     func body(content: Content) -> some View {
         let page = content.onPreferenceChange(CheinContentOwnsSystemBarKey.self) { contentOwnsBar = $0 }
+        let shown = contentOwnsBar || !hides
         #if os(iOS)
         switch part {
-        case .bar: page.toolbar(contentOwnsBar ? .automatic : .hidden, for: .navigationBar)
-        case .back: page.navigationBarBackButtonHidden(!contentOwnsBar)
+        case .bar: page.toolbar(shown ? .automatic : .hidden, for: .navigationBar)
+        case .back: page.navigationBarBackButtonHidden(!shown)
         }
         #else
         page

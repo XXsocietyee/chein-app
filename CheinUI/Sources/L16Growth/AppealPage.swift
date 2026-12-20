@@ -80,7 +80,7 @@ struct AppealPage: View {
         .animation(CheinMotion.push, value: phase)
         .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.selection, trigger: repTaps)
-        .l16EdgeBack(enabled: !showRep)
+        .l16SwipeBack(enabled: !showRep)
         .overlay {
             if showRep {
                 L16MotionSheet(dismissSignal: repClose, onDismiss: { showRep = false }) {

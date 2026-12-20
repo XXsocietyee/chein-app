@@ -34,6 +34,8 @@ struct L05Bridge {
     var chooseBadge: (Int) -> Void
     var notice: (CheinCopy) -> Void
     var isRoot: Bool
+    /// A frame this lane pushed onto the navigation stack: the system back pops it, so the lane's own back is not drawn.
+    var pushed = false
     var canGoBack: Bool { !isRoot || CheinRoute.hasExit }
 
     static let inactive = L05Bridge(
@@ -105,14 +107,17 @@ struct L05Text: View {
 struct L05Back: View {
     var overImage: Bool = false
     var action: () -> Void
+    @Environment(\.l05) private var l05
 
     var body: some View {
-        CheinBackButton(action: action)
-            .background {
-                if overImage {
-                    Circle().fill(.ultraThinMaterial)
+        if !l05.pushed {
+            CheinBackButton(action: action)
+                .background {
+                    if overImage {
+                        Circle().fill(.ultraThinMaterial)
+                    }
                 }
-            }
+        }
     }
 }
 

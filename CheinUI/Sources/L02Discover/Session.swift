@@ -10,6 +10,32 @@ struct L02Frame: Equatable {
     var params: [String: String] = [:]
 }
 
+private struct L02PushedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// A frame this lane pushed onto the navigation stack: the system back pops it.
+    var l02Pushed: Bool {
+        get { self[L02PushedKey.self] }
+        set { self[L02PushedKey.self] = newValue }
+    }
+}
+
+/// The lane's back control. Not drawn on a pushed frame, where the system back pops it.
+struct L02Back: View {
+    let action: () -> Void
+    @Environment(\.l02Pushed) private var pushed
+
+    init(action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    var body: some View {
+        if !pushed { CheinBackButton(action: action) }
+    }
+}
+
 struct L02UndoBox: Identifiable {
     let id = UUID()
     let message: CheinCopy

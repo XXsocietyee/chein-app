@@ -104,6 +104,8 @@ public struct L20PlayHost: View {
             }
         }
         .preference(key: CheinInnerNavigation.self, value: session.canGoBack)
+        // Pages swap in place, so a system swipe would leave the whole lane; the back control pops one page.
+        .cheinSystemSwipeBack(session.canGoBack ? false : nil)
     }
 
     private var back: (@MainActor @Sendable () -> Void)? {

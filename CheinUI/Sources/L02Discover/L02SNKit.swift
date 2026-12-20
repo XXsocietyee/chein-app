@@ -223,7 +223,7 @@ struct L02SNNav<Trailing: View>: View {
     var body: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
             // owner 12-12: on a plain dark page the back button is a bare chevron, never a glass circle
-            CheinBackButton(action: onBack)
+            L02Back(action: onBack)
                 .accessibilityLabel(Text(L02Copy.back.text(lang)))
             Spacer(minLength: CheinSpace.side)
             trailing()

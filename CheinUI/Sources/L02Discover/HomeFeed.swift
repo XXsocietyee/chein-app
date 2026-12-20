@@ -207,7 +207,7 @@ struct L02HomeFeed: View {
     private var nav: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
             if session.stack.count > 1 || CheinRoute.hasExit {
-                CheinBackButton { session.pop() }
+                L02Back { session.pop() }
                     .accessibilityLabel(Text(L02Copy.back.text(lang)))
             }
             Spacer(minLength: 0)

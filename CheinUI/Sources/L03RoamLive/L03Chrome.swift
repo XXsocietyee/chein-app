@@ -395,44 +395,36 @@ struct L03Root: View {
     @StateObject private var chrome = L03Chrome()
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragX: CGFloat = 0
-    @State private var trackingEdge = false
-    @State private var popTask: Task<Void, Never>?
-    @State private var edgeIn = false
-    @State private var edgeTick = 0
 
     var body: some View {
-        GeometryReader { geo in
-            let width = max(geo.size.width, 1)
-            let progress = min(1, max(0, dragX / width))
-            ZStack(alignment: .topLeading) {
-                if chrome.path.count < 2 {
-                    lane(pageID, state: state, params: params, root: true)
-                        .allowsHitTesting(chrome.path.isEmpty)
-                        .accessibilityHidden(!chrome.path.isEmpty)
-                        .offset(x: chrome.path.isEmpty ? 0 : -width * 0.3 * (1 - progress))
-                }
-                // Keep the session and its recap alive while the record covers it.
-                ForEach(Array(chrome.path.enumerated()).suffix(2), id: \.offset) { index, id in
-                    let hop = chrome.hop(index)
-                    let top = index == chrome.path.count - 1
-                    lane(id, state: hop.state, params: hop.params, root: false)
-                        .offset(x: top ? dragX : -width * 0.3 * (1 - progress))
-                        .gesture(edgeSwipe(width: width), including: top ? .all : .none)
-                        .allowsHitTesting(top)
-                        .accessibilityHidden(!top)
-                }
+        // Each pushed page is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            lane(pageID, state: state, params: params, root: true)
+        } destination: { push in
+            L03PushedPage(push: push, chrome: chrome) { id, hop in
+                lane(id, state: hop.state, params: hop.params, root: false)
             }
-            .animation(trackingEdge || reduceMotion ? nil : (chrome.popping ? CheinMotion.swipeBackFinish : CheinMotion.push), value: chrome.path.count)
+        } chrome: { content in
+            content
+                .background(CheinColor.ground.ignoresSafeArea())
+                .overlay(alignment: .bottom) { notice.allowsHitTesting(false) }
+                .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.notice)
+                .overlay { L03Popups(level: 0) }
+                // Last, so the notice, dialog and menu layers above are inside it too.
+                .environmentObject(chrome)
         }
-        .background(CheinColor.ground.ignoresSafeArea())
-        .cheinHaptic(.selection, trigger: edgeTick)
-        .overlay(alignment: .bottom) { notice.allowsHitTesting(false) }
-        .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.notice)
-        .overlay { L03Popups(level: 0) }
-        // Last, so the notice, dialog and menu layers above are inside it too.
-        .environmentObject(chrome)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !chrome.path.isEmpty) }
+    }
+
+    /// The pushed pages as the lane path; a system pop drops them from the chrome.
+    private var pushes: Binding<[L03Push]> {
+        let chrome = chrome
+        return Binding(
+            get: { chrome.path.enumerated().map { L03Push(index: $0.offset, pageID: $0.element) } },
+            set: { next in
+                while chrome.path.count > next.count { chrome.pop() }
+            }
+        )
     }
 
     @ViewBuilder
@@ -474,59 +466,13 @@ struct L03Root: View {
             .navigationTitle((isRoute ? L03Text.routeDetail : L03Text.spot).text(lang))
             .l03LargeNav()
             .toolbar {
-                ToolbarItem(placement: .l03Lead) {
-                    CheinBackButton { close(root) }
+                if root {
+                    ToolbarItem(placement: .l03Lead) {
+                        CheinBackButton { close(root) }
+                    }
                 }
             }
         }
-    }
-
-    private func edgeSwipe(width: CGFloat) -> some Gesture {
-        let limit = max(width, 1)
-        return DragGesture(minimumDistance: L03Measure.tight, coordinateSpace: .local)
-            .onChanged { value in
-                guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                popTask?.cancel()
-                let inside = value.translation.width > limit * 0.5
-                if inside && !edgeIn {
-                    edgeIn = true
-                    edgeTick += 1
-                } else if !inside {
-                    edgeIn = false
-                }
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    trackingEdge = true
-                    dragX = L03Feel.resist(value.translation.width, range: 0...limit)
-                }
-            }
-            .onEnded { value in
-                guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                let projected = value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                edgeIn = false
-                if projected > limit * 0.5 || value.translation.width > limit * 0.5 {
-                    trackingEdge = false
-                    let curve: Animation? = reduceMotion ? nil : L03Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(curve) { dragX = limit }
-                    popTask = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(340))
-                        guard !Task.isCancelled else { return }
-                        trackingEdge = true
-                        dragX = 0
-                        chrome.pop()
-                        try? await Task.sleep(for: .milliseconds(32))
-                        guard !Task.isCancelled else { return }
-                        trackingEdge = false
-                    }
-                } else {
-                    trackingEdge = false
-                    let curve: Animation? = reduceMotion ? nil : L03Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(curve) { dragX = 0 }
-                }
-            }
     }
 
     @ViewBuilder private var notice: some View {
@@ -545,6 +491,24 @@ struct L03Root: View {
                 .padding(.bottom, 134)
                 .transition(.offset(y: 240).combined(with: .opacity))
                 .accessibilityAddTraits(.isStaticText)
+        }
+    }
+}
+
+struct L03Push: Hashable {
+    let index: Int
+    let pageID: String
+}
+
+/// A pushed page, read live from the chrome so its state and params follow it.
+private struct L03PushedPage<Page: View>: View {
+    let push: L03Push
+    @ObservedObject var chrome: L03Chrome
+    @ViewBuilder let page: (String, L03Hop) -> Page
+
+    var body: some View {
+        if chrome.path.indices.contains(push.index) {
+            page(chrome.path[push.index], chrome.hop(push.index))
         }
     }
 }
@@ -605,14 +569,6 @@ struct L03HandoffPage: View {
         .background(CheinColor.ground.ignoresSafeArea())
         .navigationTitle(title.text(lang))
         .l03LargeNav()
-        .l03HideSystemBack()
-        .toolbar {
-            if !isRoot {
-                ToolbarItem(placement: .l03Lead) {
-                    CheinBackButton { chrome.pop() }
-                }
-            }
-        }
     }
 
     private var title: CheinCopy {
@@ -930,9 +886,10 @@ struct L03BackToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .l03HideSystemBack()
+            // A pushed page keeps the system back; the lane root draws one only when it can exit.
+            .l03HideSystemBack(isRoot || !enabled)
             .toolbar {
-                if enabled && (!isRoot || chrome.canExit) {
+                if enabled && isRoot && chrome.canExit {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { chrome.pop() }
                     }
@@ -947,9 +904,9 @@ extension View {
     }
 
     @ViewBuilder
-    func l03HideSystemBack() -> some View {
+    func l03HideSystemBack(_ hidden: Bool = true) -> some View {
         #if os(iOS)
-        self.navigationBarBackButtonHidden(true)
+        self.navigationBarBackButtonHidden(hidden)
         #else
         self
         #endif

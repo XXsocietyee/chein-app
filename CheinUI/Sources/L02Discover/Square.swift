@@ -299,7 +299,7 @@ struct L02Square: View {
 
     private var navBar: some View {
         HStack {
-            CheinBackButton { session.pop() }
+            L02Back { session.pop() }
                 .accessibilityLabel(Text(L02Copy.back.text(lang)))
             Spacer(minLength: CheinSpace.side)
         }

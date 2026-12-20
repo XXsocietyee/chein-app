@@ -103,7 +103,6 @@ struct CollectionBookPage: View {
                 EmptyView()
             }
         }
-        .l16EdgeBack()
     }
 
     private func reload() {

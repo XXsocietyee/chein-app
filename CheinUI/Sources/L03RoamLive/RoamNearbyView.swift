@@ -100,6 +100,7 @@ struct RoamNearbyPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
+        .cheinSystemSwipeBack(isRoot ? nil : true)
         .overlay {
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("team") }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
@@ -112,7 +113,6 @@ struct RoamNearbyPage: View {
                 }
             }
         }
-        .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: filter)
         .cheinHaptic(.light, trigger: snapTaps)
         .onChange(of: state) { _, _ in
