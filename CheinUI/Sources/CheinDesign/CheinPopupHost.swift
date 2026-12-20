@@ -162,7 +162,10 @@ private struct CheinSystemPopupHost: View {
     @State private var presenter = CheinUIKitPopup()
 
     var body: some View {
-        CheinHostAnchor()
+        CheinWindowProbe { presenter.anchor = $0 }
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
             .onAppear(perform: show)
             .onDisappear { presenter.dismiss() }
             .onChange(of: key) { _, _ in show() }
@@ -203,6 +206,7 @@ private struct CheinSystemPopupHost: View {
 /// Presents a `UIAlertController` from the topmost view controller, after any presentation that is still closing.
 @MainActor
 private final class CheinUIKitPopup {
+    weak var anchor: UIView?
     private weak var controller: UIAlertController?
     private var pending: Task<Void, Never>?
 
@@ -230,7 +234,7 @@ private final class CheinUIKitPopup {
         pending = Task { @MainActor [weak self, weak alert] in
             for _ in 0..<40 {
                 guard let self, let alert, self.controller === alert, !Task.isCancelled else { return }
-                if let top = Self.topController(), top.presentedViewController == nil, !top.isBeingPresented, !top.isBeingDismissed {
+                if let top = Self.topController(in: self.anchor?.window), top.presentedViewController == nil, !top.isBeingPresented, !top.isBeingDismissed {
                     if let popover = alert.popoverPresentationController {
                         popover.sourceView = top.view
                         popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY, width: 0, height: 0)
@@ -253,14 +257,29 @@ private final class CheinUIKitPopup {
         controller = nil
     }
 
-    private static func topController() -> UIViewController? {
+    /// Overlay windows above `.normal` (the island, celebrations) only pass touches through, so a pop-up shown
+    /// from them is unreachable or hidden: present from the host's own window, else the key app-level window.
+    private static func topController(in own: UIWindow?) -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let windows = scenes.flatMap(\.windows)
-        var top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+        let windows = scenes.flatMap(\.windows).filter { !$0.isHidden && $0.windowLevel == .normal }
+        var top = (own ?? windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed {
             top = next
         }
         return top
     }
+}
+
+private struct CheinWindowProbe: UIViewRepresentable {
+    let found: (UIView) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        found(view)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }
 #endif
