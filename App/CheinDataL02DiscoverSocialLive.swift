@@ -219,9 +219,23 @@ import L02Discover
             kind = 3
             symbol = "megaphone"
         }
+        // QA-156: the list read drops the last-message text on purpose (it can retain recalled text, see
+        // MessagingConversation), so the preview line names the conversation kind instead of staying blank.
+        let preview: (zh: String, en: String)
+        switch row.kind {
+        case .direct: preview = ("私信", "Direct message")
+        case .group: preview = ("群聊消息", "Group chat")
+        case .merchant: preview = ("商家消息", "Merchant message")
+        case .system, .unknown: preview = ("系统通知", "System notice")
+        }
+        let text = row.lastMessageText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let moment = L02NoticeTime.parse(row.lastMessageAt)
         return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
-                             title: name(row.counterparty?.nickname), body: row.lastMessageText ?? "",
-                             when: row.lastMessageAt ?? "", page: "im-chat", param: String(row.id))
+                             title: name(row.counterparty?.nickname), body: text.isEmpty ? preview.zh : text,
+                             when: moment.map { L02NoticeTime.text($0, english: false) } ?? "",
+                             page: "im-chat", param: String(row.id),
+                             whenEN: moment.map { L02NoticeTime.text($0, english: true) },
+                             bodyEN: text.isEmpty ? preview.en : text)
     }
 
     // MARK: notifications · row writes (MessagingHomeView.rowSwipeActions: IMConversationRowActions + IMSafetyCoordinator)
@@ -392,5 +406,59 @@ import L02Discover
 @MainActor enum L02DiscoverSocialLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L02DiscoverSocialData.self, L02DiscoverSocialLive(session: session))
+    }
+}
+
+/// QA-156: inbox times as the mini-program shows them (刚刚 / N 分钟前 / HH:mm / 昨天 / M月d日 / yyyy/M/d) instead of the raw
+/// server text. A time without an offset is Asia/Shanghai wall clock, like the other server times.
+enum L02NoticeTime {
+    private static let shanghai = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
+
+    static func parse(_ raw: String?) -> Date? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        if let number = Double(raw), number > 0 {
+            return Date(timeIntervalSince1970: number > 10_000_000_000 ? number / 1000 : number)
+        }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: raw) { return date }
+        iso.formatOptions = [.withInternetDateTime]
+        if let date = iso.date(from: raw) { return date }
+        let plain = DateFormatter()
+        plain.locale = Locale(identifier: "en_US_POSIX")
+        plain.timeZone = shanghai
+        for pattern in ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
+            plain.dateFormat = pattern
+            if let date = plain.date(from: raw) { return date }
+        }
+        return nil
+    }
+
+    static func text(_ date: Date, english: Bool, now: Date = Date()) -> String {
+        let seconds = now.timeIntervalSince(date)
+        if seconds >= 0, seconds < 60 { return english ? "Just now" : "刚刚" }
+        if seconds >= 0, seconds < 3600 {
+            let minutes = Int(seconds / 60)
+            return english ? "\(minutes) min ago" : "\(minutes) 分钟前"
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = shanghai
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = shanghai
+        if calendar.isDate(date, inSameDayAs: now) {
+            clock.dateFormat = "HH:mm"
+            return clock.string(from: date)
+        }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            return english ? "Yesterday" : "昨天"
+        }
+        if calendar.component(.year, from: date) == calendar.component(.year, from: now) {
+            clock.dateFormat = english ? "MMM d" : "M月d日"
+            if english { clock.locale = Locale(identifier: "en_US") }
+            return clock.string(from: date)
+        }
+        clock.dateFormat = "yyyy/M/d"
+        return clock.string(from: date)
     }
 }
