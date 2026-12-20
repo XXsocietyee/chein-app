@@ -158,7 +158,7 @@ struct PlayHubPage: View {
                         .clipped()
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .center, spacing: 12) {
-                            CheinPaperSeal(game.glyph, size: 34, state: last == nil ? .todo : .on)
+                            CheinPlaySeal(game.glyph, size: 34, state: last == nil ? .todo : .on)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L20Copy.s(game.tag).text(lang))
                                     .font(.chein(.footnote, weight: .semibold))
@@ -472,7 +472,7 @@ struct PlayRecapPage: View {
         Group {
             if recap.mode == "monopoly" {
                 HStack(spacing: 16) {
-                    CheinPaperSeal("店", size: 72, state: .on)
+                    CheinPlaySeal("店", size: 72, state: .on)
                         .modifier(RecapDrop(index: 0, landed: landed, reduce: reduceMotion))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L20Copy.s("新占 · 永康路 39 号").text(lang))
@@ -490,7 +490,7 @@ struct PlayRecapPage: View {
                 HStack(alignment: .top, spacing: 6) {
                     ForEach(Array(row.stops.enumerated()), id: \.offset) { index, stop in
                         VStack(spacing: 6) {
-                            CheinPaperSeal(stop.0, size: recap.mode == "score" ? 40 : 38, state: index < row.done ? .on : (index == row.done ? .next : .todo))
+                            CheinPlaySeal(stop.0, size: recap.mode == "score" ? 40 : 38, state: index < row.done ? .on : (index == row.done ? .next : .todo))
                                 .modifier(RecapDrop(index: index, landed: index < row.done ? landed : 1, reduce: reduceMotion))
                             Text(L20Copy.s(stop.1).text(lang))
                                 .font(.chein(.caption))

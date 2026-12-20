@@ -10,7 +10,7 @@ public enum CheinSealState: Sendable {
 }
 
 /// `R4.seal(glyph, { size, state })`.
-public struct CheinPaperSeal: View {
+public struct CheinPlaySeal: View {
     private let glyph: String
     private let size: CGFloat
     private let state: CheinSealState
@@ -137,7 +137,7 @@ public struct CheinPaperRowLabel: View {
                     .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityHidden(true)
             case .seal(let glyph, let state):
-                CheinPaperSeal(glyph, size: 36, state: state)
+                CheinPlaySeal(glyph, size: 36, state: state)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)

@@ -1114,7 +1114,7 @@ private struct L13TicketFace: View {
 
     private var front: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CheinStamp(border: 7, hole: 3.2, pitch: 9) {
+            CheinPaperStamp(border: 7, hole: 3.2, pitch: 9) {
                 cover
                     .aspectRatio(1, contentMode: .fit)
             }
@@ -1147,7 +1147,7 @@ private struct L13TicketFace: View {
         .background(CheinPaper.card, in: shape)
         .overlay(alignment: .topTrailing) {
             if ticket.completed {
-                CheinSeal("通", size: 52, angle: -9)
+                CheinPaperSeal("通", size: 52, angle: -9)
                     .shadow(color: .black.opacity(0.35), radius: 7, y: 6)
                     .padding(.top, typeSize.isAccessibilitySize ? 18 : 236)
                     .padding(.trailing, 24)
@@ -1290,7 +1290,7 @@ private struct L13TicketFace: View {
     private var codeStub: some View {
         if ticket.completed {
             VStack(spacing: 10) {
-                CheinSeal("通", size: 84, angle: -8)
+                CheinPaperSeal("通", size: 84, angle: -8)
                 Text(L13Copy.cleared.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
@@ -1562,7 +1562,7 @@ struct L13TicketDetailView: View {
 
     private var card: some View {
         VStack(spacing: 0) {
-            CheinStamp(border: 9, hole: 3.6, pitch: 10) {
+            CheinPaperStamp(border: 9, hole: 3.6, pitch: 10) {
                 L13CoverPicture(path: L13Pictures.walletBackdrop(ticket.id), url: order.coverURL)
                     .aspectRatio(16 / 10, contentMode: .fit)
             }
