@@ -354,7 +354,7 @@ public struct CheinPaperStats: View {
     }
 
     @ViewBuilder private func cell(_ item: CheinPaperStat) -> some View {
-        let body = VStack(alignment: .leading, spacing: 4) {
+        let content = VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(item.value)
                     .font(.cheinNumber(size, relativeTo: .title))
@@ -376,11 +376,11 @@ public struct CheinPaperStats: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(item.label) \(item.value)\(item.unit ?? "")"))
         if let action = item.action {
-            Button(action: action) { body }
+            Button(action: action) { content }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(.isButton)
         } else {
-            body
+            content
         }
     }
 }

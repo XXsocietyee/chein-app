@@ -213,9 +213,8 @@ struct L01MeLive: View {
                 .padding(.top, 32)
             CheinPaperList {
                 CheinPaperRow(lead: .icon("folder.fill", tint: CheinPaper.well), title: t("我的项目", "My projects"),
-                              sub: t("主题、模板与草稿", "Themes, templates and drafts")) {
-                    session.open("my-projects")
-                }
+                              sub: t("主题、模板与草稿", "Themes, templates and drafts"),
+                              action: { session.open("my-projects") })
             }
         }
         .padding(.top, 24)
@@ -273,7 +272,7 @@ struct L01MeLive: View {
         VStack(alignment: .leading, spacing: 0) {
             CheinPaperList {
                 CheinPaperRow(lead: .icon("point.topleft.down.to.point.bottomright.curvepath", tint: CheinPaper.tintJade),
-                              title: t("本月足迹", "This month")) { session.open("impact-month") }
+                              title: t("本月足迹", "This month"), action: { session.open("impact-month") })
                 CheinPaperRow(lead: .icon("seal.fill", tint: CheinPaper.seal), title: t("城市点亮", "City lit"),
                               divider: true, action: { session.open("roam-passport") }) { EmptyView() }
                 CheinPaperRow(lead: .icon("medal.fill", tint: CheinPaper.tintGold), title: t("徽章墙", "Badge wall"),
@@ -321,16 +320,14 @@ struct L01MeLive: View {
     private var about: some View {
         let intro = profile?.intro ?? ""
         return CheinPaperList {
-            CheinPaperRow(title: t("个人简介", "Bio"), sub: intro.isEmpty ? t("还没有填写简介", "No bio yet") : intro, dense: true) {
-                session.open("profile-edit")
-            }
+            CheinPaperRow(title: t("个人简介", "Bio"), sub: intro.isEmpty ? t("还没有填写简介", "No bio yet") : intro, dense: true,
+                          action: { session.open("profile-edit") })
             CheinPaperRow(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("city-picker") }) {
                 Text(verbatim: profile?.city ?? "—")
             }
             if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
-                CheinPaperRow(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true) {
-                    Text(verbatim: joined)
-                }
+                CheinPaperRow(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
+                              action: nil, value: { Text(verbatim: joined) })
             }
         }
         .padding(.top, 24)
