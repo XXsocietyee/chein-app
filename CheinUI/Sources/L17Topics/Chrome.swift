@@ -11,18 +11,9 @@ struct L17ScrollKey: PreferenceKey {
 
 struct L17Ground: View {
     var body: some View {
-        // The glow is wider than the phone (558 pt). It is drawn as an overlay of the
-        // ground so it never widens the host ZStack; a sized child here pushed every
-        // L17 page ~156 pt past the right edge (wave 6 native shots).
+        // The approved pages sit on the flat ground token (12-20 parity pairs: #15120D edge to edge); the warm
+        // top glow the earlier pass drew is not in the reference.
         CheinColor.ground
-            .overlay(alignment: .top) {
-                Circle()
-                    .fill(CheinColor.secondaryFill)
-                    .frame(width: L17Metric.poster, height: L17Metric.poster)
-                    .blur(radius: CheinSpace.sectionTop)
-                    .offset(y: -L17Metric.cover)
-            }
-            .clipped()
             .ignoresSafeArea()
             .allowsHitTesting(false)
     }
@@ -649,35 +640,50 @@ extension EnvironmentValues {
     }
 }
 
+/// `ui.seg` pill track (我的模板 我发布的 · 收藏 · 导入的): the surface capsule with the cream primary thumb, as the
+/// approved page draws it (12-20 pair: 40 pt track, 15 pt labels, bold on the selected one).
 struct L17Segment: View {
     let titles: [CheinCopy]
     @Binding var selection: Int
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var thumb
     @State private var taps = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: L17Metric.tight) {
+        HStack(alignment: .center, spacing: 0) {
             ForEach(titles.indices, id: \.self) { index in
+                let on = selection == index
                 Button(action: {
-                    selection = index
                     taps += 1
+                    guard index != selection else { return }
+                    if reduceMotion { selection = index } else { withAnimation(CheinMotion.push) { selection = index } }
                 }) {
                     Text(titles[index].text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(selection == index ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .font(.chein(.subhead, weight: on ? .bold : .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: L17Metric.segmentThumb)
                         .padding(.horizontal, L17Metric.tight)
-                        .background(selection == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                        .background {
+                            if on {
+                                Capsule()
+                                    .fill(CheinColor.primaryFill)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(L17PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(L17Metric.tight)
+        .padding(L17Metric.segmentInset)
         .background(CheinColor.surface, in: Capsule())
-        .animation(CheinMotion.push, value: selection)
+        .accessibilityElement(children: .contain)
         .cheinHaptic(.selection, trigger: taps)
     }
 }

@@ -278,20 +278,23 @@ struct L17MyTemplates: View {
         }
     }
 
-    /// `ui.seg` 我发布的 4 · 收藏 3 · 导入的 3: the kit's segmented control (system behaviour, `.selection` haptic).
+    /// `ui.seg` 我发布的 4 · 收藏 3 · 导入的 3: the cream-thumb pill track of the approved page (`.selection` haptic).
     private var segment: some View {
-        let selection = Binding<L17MyTplList>(
-            get: { session.pageState == "loading" ? .mine : list },
-            set: { next in
+        let shown = L17MyTplList.shown
+        let selection = Binding<Int>(
+            get: { session.pageState == "loading" ? 0 : (shown.firstIndex(of: list) ?? 0) },
+            set: { index in
+                guard shown.indices.contains(index) else { return }
+                let next = shown[index]
                 guard next != list else { return }
                 withAnimation(reduceMotion ? nil : CheinMotion.push) { list = next }
             }
         )
-        return CheinSegmentedChoice(
-            L17Copy("我的模板", "My templates").text(lang),
-            selection: selection,
-            options: L17MyTplList.shown.map { item in (item, "\(item.title.text(lang)) \(rows(item).count)") }
+        return L17Segment(
+            titles: shown.map { item in L17Copy("\(item.title.zh) \(rows(item).count)", "\(item.title.en) \(rows(item).count)") },
+            selection: selection
         )
+        .accessibilityLabel(Text(L17Copy("我的模板", "My templates").text(lang)))
     }
 
     @ViewBuilder

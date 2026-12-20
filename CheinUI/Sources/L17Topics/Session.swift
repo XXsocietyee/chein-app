@@ -7,6 +7,9 @@ import CheinDesign
 /// `CheinSpace.rowHeight` (248 and 86), nearest to the prototype's 250 and 94.
 enum L17Metric {
     static var tight: CGFloat { CheinRadius.xs }
+    /// `ui.seg` pill thumb (36 pt) inside a 2 pt track inset: 40 pt overall, as the reference.
+    static var segmentThumb: CGFloat { 36 }
+    static var segmentInset: CGFloat { 2 }
     static var stack: CGFloat { CheinRadius.s }
     static var inset: CGFloat { CheinSpace.side }
     static var block: CGFloat { CheinSpace.titleToContent }
