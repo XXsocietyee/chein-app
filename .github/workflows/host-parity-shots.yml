@@ -6,7 +6,7 @@ name: Host parity shots
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
 on:
   push:
-    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**']
+    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**', 'ui/st-**']
     paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml']
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
         description: 'Space-separated page ids or lane folders (e.g. L08Clubs), or "all"'
         required: false
         default: ''
+      states:
+        description: 'yes = shoot the key non-normal states that have a reference (handoff/parity-ref-1220/states)'
+        required: false
+        default: 'no'
 permissions:
   contents: read
 concurrency:
@@ -49,6 +53,13 @@ jobs:
             for l in $lanes; do [ -f "CheinUI/Sources/$l/pages.txt" ] && ids="$ids $(tr '\n' ' ' < CheinUI/Sources/$l/pages.txt)"; done
           fi
           ids=$(echo $ids | xargs)
+          if [ "${{ github.event.inputs.states }}" = "yes" ] || [[ "${{ github.ref_name }}" == ui/st-* ]]; then
+            git fetch --no-tags --depth=1 origin native/launch-1217
+            avail=$(git ls-tree --name-only FETCH_HEAD handoff/parity-ref-1220/states/ | sed 's#.*/##; s#\.jpg$##')
+            specs=""
+            for id in $ids; do specs="$specs $(echo "$avail" | grep "^$id@" | tr '\n' ' ')"; done
+            ids=$(echo $specs | xargs)
+          fi
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "pages: $(echo $ids | wc -w)"
       - name: Simulator (402x874 pt iPhone, dark)
@@ -93,11 +104,12 @@ jobs:
           bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$udid" "$app"
           mkdir -p native
-          for id in ${{ steps.pick.outputs.ids }}; do
+          for spec in ${{ steps.pick.outputs.ids }}; do
+            id=${spec%%@*}; st=normal; [[ "$spec" == *@* ]] && st=${spec#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
-            xcrun simctl launch "$udid" "$bid" --page "$id" --state normal >/dev/null 2>&1 || { echo "launch failed $id"; continue; }
+            xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             sleep 3
-            xcrun simctl io "$udid" screenshot --type=png "native/$id.png" >/dev/null 2>&1 || echo "no shot $id"
+            xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
           done
           echo "shots: $(ls native | wc -l)"
       - name: Compose pairs (reference | native)
@@ -107,7 +119,8 @@ jobs:
           mkdir -p refs pairs
           for f in native/*.png; do
             id=$(basename "$f" .png)
-            git show "FETCH_HEAD:handoff/parity-ref-1220/all/$id.jpg" > "refs/$id.jpg" 2>/dev/null || rm -f "refs/$id.jpg"
+            if [[ "$id" == *@* ]]; then rp="handoff/parity-ref-1220/states/$id.jpg"; else rp="handoff/parity-ref-1220/all/$id.jpg"; fi
+            git show "FETCH_HEAD:$rp" > "refs/$id.jpg" 2>/dev/null || rm -f "refs/$id.jpg"
           done
           python3 - <<'EOF'
           import os
