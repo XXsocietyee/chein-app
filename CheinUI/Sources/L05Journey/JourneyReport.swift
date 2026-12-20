@@ -212,7 +212,7 @@ struct JourneyReportPage: View {
     }
 
     var body: some View {
-        L05Screen(title: pageTitle, showsLargeTitle: false) {
+        L05Screen(title: pageTitle) {
             ScrollView {
                 VStack(spacing: 0) {
                     if showsReplay {
