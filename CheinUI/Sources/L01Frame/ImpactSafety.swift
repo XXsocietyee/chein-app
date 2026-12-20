@@ -1573,7 +1573,11 @@ private struct L01SafetyAvatar: View {
                 .background {
                     if contact.id == "mom" {
                         // #B5577B rose: seal ink mixed toward the indigo swipe tone (no rose token in the kit)
-                        Circle().fill(CheinColor.sealInk.mix(with: CheinColor.swipeMute, by: 0.4))
+                        if #available(iOS 18.0, *) {
+                            Circle().fill(CheinColor.sealInk.mix(with: CheinColor.swipeMute, by: 0.4))
+                        } else {
+                            Circle().fill(CheinColor.sealInk)
+                        }
                     } else {
                         Circle().fill(fill)
                     }

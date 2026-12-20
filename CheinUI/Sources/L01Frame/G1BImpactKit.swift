@@ -86,16 +86,20 @@ struct G1BList<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 0) {
-                Group(subviews: content()) { rows in
-                    ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                        if index > 0 {
-                            Rectangle()
-                                .fill(CheinColor.separator)
-                                .frame(height: 0.5)
-                                .padding(.leading, CheinSpace.side + 2)
+                if #available(iOS 18.0, *) {
+                    Group(subviews: content()) { rows in
+                        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                            if index > 0 {
+                                Rectangle()
+                                    .fill(CheinColor.separator)
+                                    .frame(height: 0.5)
+                                    .padding(.leading, CheinSpace.side + 2)
+                            }
+                            row
                         }
-                        row
                     }
+                } else {
+                    content()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
