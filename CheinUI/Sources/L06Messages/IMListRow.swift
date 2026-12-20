@@ -224,7 +224,18 @@ struct L06IMListRow: View {
             pill(CheinCopy(zh: "官方", en: "Official"), tone: .official)
         }
         if let invite = item.invite {
-            pill(invite.status, tone: invite.tone)
+            // Invite status in the reference: a 6 pt tone dot and the status in secondary ink, no chip.
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(invite.tone.ink)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+                Text(invite.status.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .contentTransition(.opacity)
+            }
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         }
         if item.muted {
             Image(systemName: "bell.slash")
@@ -337,7 +348,7 @@ struct L06IMListRow: View {
             ZStack {
                 Circle().fill(tint)
                 Image(systemName: name)
-                    .font(.chein(.title2, weight: .semibold))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
         case .letter(let letter, let tint):

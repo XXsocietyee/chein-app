@@ -263,10 +263,6 @@ struct IMListView: View {
                             row(item, index: index)
                                 .id(item.id)
                         }
-                        L06Label(CheinCopy(zh: "左滑会话可标已读、免打扰或删除", en: "Swipe a chat left to mark read, mute or delete"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.vertical, CheinSpace.side + CheinRadius.xs / 2)
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)

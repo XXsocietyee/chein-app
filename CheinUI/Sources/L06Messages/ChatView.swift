@@ -176,16 +176,7 @@ struct L06ChatView: View {
                 if !isSystem {
                     L06IconButton(systemName: "person", label: CheinCopy(zh: "查看主页", en: "View profile"), glass: true) { openProfile(model.peer) }
                 }
-                Button { more() } label: {
-                    L06Label(CheinCopy(zh: "更多", en: "More"), style: .subhead, weight: .semibold)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L06PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { more() }
             }
         }
     }
@@ -775,11 +766,12 @@ struct L06ChatView: View {
     func locationCard(_ bubble: L06Bubble) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s) {
-                Image(systemName: "mappin.circle.fill")
+                // Reference: a grey pin on a navy tile (CH.people navy, the prototype's map-tile colour).
+                Image(systemName: "mappin")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(L06ChatInk.muted)
                     .frame(width: 36, height: 36)
-                    .background(CheinColor.accent.opacity(0.18), in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(L06People.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
                 VStack(alignment: .leading, spacing: 2) {
                     L06Label(bubble.text, style: .subhead, weight: .semibold)
                     if let detail = bubble.detail {

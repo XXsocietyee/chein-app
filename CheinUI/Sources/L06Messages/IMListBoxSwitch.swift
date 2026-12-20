@@ -1,10 +1,12 @@
 import SwiftUI
 import CheinDesign
 
-/// 收件箱 / 发件箱 switch (`.seg` in proto/pages/channel/zz-messages.js): a 42 pt capsule on the raised surface with a
-/// white thumb that slides under the selected title (15 pt semibold, black on the thumb, grey elsewhere).
+/// The prototype's segmented control (`ui.seg(…, 'segmented')`, `.seg.cyt-segmented` in
+/// proto/pages/channel/00-r3-kit-1219f.js): a 9 pt rounded track on the system-fill token, 2 pt inset, a raised
+/// 7 pt thumb that slides under the selected title; 14 pt titles, medium, selected semibold, all in primary ink.
+/// Used by 收件箱 / 发件箱 (im-list) and 帖文 / 成就 / 关于 (friend-profile).
 /// Behaves as the system segmented control: one selected value, `.selection` haptic, VoiceOver reads each title as a
-/// selectable button with its selected state. Grows with Dynamic Type (the capsule height is scaled, never fixed text).
+/// selectable button with its selected state. Grows with Dynamic Type (the thumb height is scaled, never fixed text).
 @MainActor
 struct L06BoxSwitch: View {
     /// Space between the large title and the switch.
@@ -14,11 +16,12 @@ struct L06BoxSwitch: View {
     @Binding var selection: Int
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var thumb
-    /// `.seg` 42 pt tall with a 3 pt inset → 36 pt thumb.
-    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 36
-    private let inset: CGFloat = 3
+    /// `.cyt-segmented button { height: 32px }`.
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 32
+    private let inset: CGFloat = 2
 
     var body: some View {
         HStack(spacing: 0) {
@@ -27,7 +30,7 @@ struct L06BoxSwitch: View {
             }
         }
         .padding(inset)
-        .background(CheinColor.surface, in: Capsule())
+        .background(palette.systemFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .cheinHaptic(.selection, trigger: selection)
         .accessibilityElement(children: .contain)
     }
@@ -39,20 +42,21 @@ struct L06BoxSwitch: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.push) { selection = index }
         } label: {
             Text(title.text(lang))
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.subhead, weight: on ? .semibold : .medium))
                 .monospacedDigit()
-                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, CheinRadius.xs)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background {
                     if on {
-                        Capsule()
-                            .fill(CheinColor.primaryFill)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(palette.raised)
+                            .shadow(color: .black.opacity(0.12), radius: 4, y: 3)
                             .matchedGeometryEffect(id: "thumb", in: thumb)
                     }
                 }
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isSelected] : [])
