@@ -62,7 +62,7 @@ struct PostDetailView: View {
                     threadHeader
                     threads.transition(.opacity)
                 }
-                .background { CheinAmbientGround() }
+                .background { CheinPaper.ground.ignoresSafeArea() }
             } else {
                 L06Page(title: CheinCopy(zh: "", en: ""), large: false) {
                     if showsStatus {
@@ -169,9 +169,9 @@ struct PostDetailView: View {
         .background {
             // v36 post-detail navigation fades into the ambient layer below the header.
             LinearGradient(stops: [
-                .init(color: CheinColor.ground.opacity(0.72), location: 0),
-                .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
-                .init(color: CheinColor.ground.opacity(0), location: 1)
+                .init(color: CheinPaper.ground.opacity(0.72), location: 0),
+                .init(color: CheinPaper.ground.opacity(0.5), location: 0.45),
+                .init(color: CheinPaper.ground.opacity(0), location: 1)
             ], startPoint: .top, endPoint: .bottom)
             .padding(.bottom, -56)
             .ignoresSafeArea(edges: .top)
@@ -197,7 +197,7 @@ struct PostDetailView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.6), CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground.opacity(0.6), CheinPaper.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                 .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
                 .frame(maxWidth: .infinity)
                 .allowsHitTesting(false)
@@ -229,10 +229,10 @@ struct PostDetailView: View {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
-                                .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
+                                .foregroundStyle(following ? CheinPaper.ink : CheinColor.primaryText)
                                 .frame(width: CheinRadius.card, height: CheinRadius.card)
                                 .background(following ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
-                                .overlay(Circle().strokeBorder(CheinColor.ground, lineWidth: 2.5))
+                                .overlay(Circle().strokeBorder(CheinPaper.ground, lineWidth: 2.5))
                                 .rotationEffect(.degrees(following ? 360 : 0))
                                 .animation(CheinMotion.pop, value: following)
                                 // Keep the badge on the rim, but move its hit circle clear of the avatar center.
@@ -282,7 +282,7 @@ struct PostDetailView: View {
                 .tracking(lang == .en ? 0.4 : 0)
                 .lineSpacing(CheinRadius.xs / 2)
                 .padding(.top, CheinRadius.xs)
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             if item.images > 0 {
@@ -309,7 +309,7 @@ struct PostDetailView: View {
                     .foregroundStyle(threadMetadata)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(CheinColor.textPrimary)
+            .foregroundStyle(CheinPaper.ink)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -321,7 +321,7 @@ struct PostDetailView: View {
     }
 
     private var hairline: some View {
-        Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5)
+        Rectangle().fill(CheinPaper.line).frame(height: 0.5)
     }
 
     private var sortRow: some View {
@@ -336,7 +336,7 @@ struct PostDetailView: View {
                     L06Label(sortNewest ? CheinCopy(zh: "最新", en: "Newest") : CheinCopy(zh: "最相关", en: "Most relevant"), weight: .semibold)
                     Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
                 }
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
             }
@@ -400,7 +400,7 @@ struct PostDetailView: View {
                 }
                 Text(L06PostRich.text(reply.text.text(lang)))
                     .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 0) {
                     Button { likeReply(reply.id) } label: {
@@ -465,7 +465,7 @@ struct PostDetailView: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             if let target = targetReply {
                 HStack(spacing: CheinRadius.xs) {
-                    L06Label(CheinCopy(zh: "回复 \(target.who.zh)", en: "Replying to \(target.who.en)"), style: .footnote, color: CheinColor.textSecondary)
+                    L06Label(CheinCopy(zh: "回复 \(target.who.zh)", en: "Replying to \(target.who.en)"), style: .footnote, color: CheinPaper.ink2)
                     Spacer(minLength: 0)
                     Button {
                         withAnimation(CheinMotion.glass) { replyTarget = nil }
@@ -473,7 +473,7 @@ struct PostDetailView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .foregroundStyle(CheinPaper.ink2)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
@@ -492,7 +492,7 @@ struct PostDetailView: View {
                         .frame(width: CheinRadius.l, height: CheinRadius.l)
                     TextField(placeholder, text: $draft, prompt: Text(placeholder).foregroundColor(threadMetadata))
                         .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .submitLabel(.send)
                         .focused($writing)
                         .onSubmit(sendReply)
@@ -508,8 +508,8 @@ struct PostDetailView: View {
             .padding(.leading, CheinRadius.xs)
             .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
-            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-            .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinRadius.m, y: CheinRadius.xs)
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.line, lineWidth: 0.5))
+            .shadow(color: CheinPaper.ground.opacity(0.35), radius: CheinRadius.m, y: CheinRadius.xs)
         }
         .padding(.horizontal, CheinRadius.s)
         .padding(.bottom, writing ? 12 : 0)
@@ -599,7 +599,7 @@ struct PostDetailView: View {
     private func tile(_ index: Int, path: String, likes: Bool) -> some View {
         L06PostPhoto(path: path)
             .clipShape(CheinRadius.continuous(CheinRadius.xs))
-            .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+            .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinPaper.line, lineWidth: 0.5))
             .overlay { L06PostHeartBurst(trigger: burstTicks[index, default: 0]) }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
@@ -619,7 +619,7 @@ struct PostDetailView: View {
     private var actionRow: some View {
         HStack(spacing: 0) {
             Button { like(force: false) } label: {
-                actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinColor.textSecondary)
+                actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinPaper.ink2)
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
@@ -627,17 +627,17 @@ struct PostDetailView: View {
                 replyTarget = nil
                 writing = true
             } label: {
-                actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinColor.textSecondary)
+                actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinPaper.ink2)
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
             Button { repost() } label: {
-                actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinColor.textSecondary)
+                actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinPaper.ink2)
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
             Button { stageShare() } label: {
-                actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinColor.textSecondary)
+                actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
@@ -678,7 +678,7 @@ struct PostDetailView: View {
                             .accessibilityLabel(Text(item.name.text(lang)))
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                             L06Label(item.name, weight: .semibold)
-                            L06Label(item.when, style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(item.when, style: .footnote, color: CheinPaper.ink2)
                         }
                         Spacer(minLength: CheinRadius.xs)
                         if !item.mine {
@@ -697,7 +697,7 @@ struct PostDetailView: View {
                     Text(L06PostRich.text(item.text.text(lang)))
                         .font(.chein(.subhead))
                         .lineSpacing(5)
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, legacyIndent)
                     if item.images > 0 {
@@ -712,16 +712,16 @@ struct PostDetailView: View {
                         }
                     }
                     HStack(spacing: 0) {
-                        Button { open("login") } label: { actionLabel(Image(systemName: "heart"), "", tint: CheinColor.textPrimary) }
+                        Button { open("login") } label: { actionLabel(Image(systemName: "heart"), "", tint: CheinPaper.ink) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "点赞，当前 \(item.likes)", en: "Like, currently \(item.likes)").text(lang)))
-                        Button { open("login") } label: { actionLabel(Image(systemName: "bubble.right"), live > 0 ? "\(live)" : "", tint: CheinColor.textPrimary) }
+                        Button { open("login") } label: { actionLabel(Image(systemName: "bubble.right"), live > 0 ? "\(live)" : "", tint: CheinPaper.ink) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "评论，当前 \(live)", en: "Comments, currently \(live)").text(lang)))
-                        Button { open("login") } label: { actionLabel(Image(systemName: "star"), "", tint: CheinColor.textPrimary) }
+                        Button { open("login") } label: { actionLabel(Image(systemName: "star"), "", tint: CheinPaper.ink) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "收藏帖文", en: "Save post").text(lang)))
-                        Button { stageShare() } label: { actionLabel(Image(systemName: "square.and.arrow.up"), "", tint: CheinColor.textPrimary) }
+                        Button { stageShare() } label: { actionLabel(Image(systemName: "square.and.arrow.up"), "", tint: CheinPaper.ink) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "转发帖文", en: "Repost post").text(lang)))
                     }
@@ -731,7 +731,7 @@ struct PostDetailView: View {
                         legacyRow(comment)
                             .transition(.opacity)
                     }
-                    L06Label(CheinCopy(zh: "— 没有更多评论了 —", en: "— No more comments —"), style: .caption, color: CheinColor.textTertiary)
+                    L06Label(CheinCopy(zh: "— 没有更多评论了 —", en: "— No more comments —"), style: .caption, color: CheinPaper.ink3)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, CheinSpace.side)
                 }
@@ -747,7 +747,7 @@ struct PostDetailView: View {
     private func legacyRow(_ comment: L06Comment) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
             if comment.deleted {
-                L06Label(CheinCopy(zh: "该评论已删除", en: "This comment has been deleted"), style: .subhead, color: CheinColor.textTertiary)
+                L06Label(CheinCopy(zh: "该评论已删除", en: "This comment has been deleted"), style: .subhead, color: CheinPaper.ink3)
                     .padding(.leading, CheinHit.minimum + CheinRadius.s)
             } else {
                 ZStack(alignment: .bottomTrailing) {
@@ -760,7 +760,7 @@ struct PostDetailView: View {
                                 .foregroundStyle(CheinColor.primaryText)
                                 .frame(width: CheinRadius.m + 2, height: CheinRadius.m + 2)
                                 .background(CheinColor.primaryFill, in: Circle())
-                                .overlay(Circle().strokeBorder(CheinColor.ground, lineWidth: 2))
+                                .overlay(Circle().strokeBorder(CheinPaper.ground, lineWidth: 2))
                                 .contentShape(Circle().inset(by: -CheinRadius.s))
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())
@@ -772,14 +772,14 @@ struct PostDetailView: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     HStack(spacing: CheinRadius.xs) {
                         L06Label(L06People.name(comment.who), weight: .semibold)
-                        L06Label(comment.time, style: .footnote, color: CheinColor.textTertiary)
+                        L06Label(comment.time, style: .footnote, color: CheinPaper.ink3)
                     }
                     L06Label(comment.text)
                     ForEach(comment.subs) { sub in
-                        L06Label(CheinCopy(zh: "\(sub.name.zh)：\(sub.text.zh)", en: "\(sub.name.en): \(sub.text.en)"), style: .footnote, color: CheinColor.textSecondary)
+                        L06Label(CheinCopy(zh: "\(sub.name.zh)：\(sub.text.zh)", en: "\(sub.name.en): \(sub.text.en)"), style: .footnote, color: CheinPaper.ink2)
                             .padding(CheinRadius.xs)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.xs))
+                            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.xs))
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     HStack(spacing: 0) {
@@ -788,7 +788,7 @@ struct PostDetailView: View {
                                 Image(systemName: comment.liked ? "heart.fill" : "heart")
                                 if comment.likes > 0 { Text("\(comment.likes)").font(.chein(.footnote)).monospacedDigit() }
                             }
-                            .foregroundStyle(comment.liked ? CheinColor.destructive : CheinColor.textSecondary)
+                            .foregroundStyle(comment.liked ? CheinColor.destructive : CheinPaper.ink2)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())
@@ -798,21 +798,21 @@ struct PostDetailView: View {
                             replyID = comment.id
                         } label: {
                             Image(systemName: "bubble.right")
-                                .foregroundStyle(CheinColor.textSecondary)
+                                .foregroundStyle(CheinPaper.ink2)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang)))
                         if comment.who == "me" {
                             Button { deleteComment(comment) } label: {
-                                L06Label(CheinCopy(zh: "删除", en: "Delete"), style: .footnote, color: CheinColor.textSecondary)
+                                L06Label(CheinCopy(zh: "删除", en: "Delete"), style: .footnote, color: CheinPaper.ink2)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
                         } else {
                             Button { session.report() } label: {
-                                L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote, color: CheinColor.textSecondary)
+                                L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote, color: CheinPaper.ink2)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
                             .buttonStyle(L06ChannelViewsPressStyle())
@@ -845,18 +845,18 @@ struct PostDetailView: View {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             if let comment {
-                L06Label(CheinCopy(zh: "回复 \(L06People.name(comment.who).zh)：\(comment.text.zh)", en: "Reply to \(L06People.name(comment.who).en): \(comment.text.en)"), style: .footnote, color: CheinColor.textSecondary)
+                L06Label(CheinCopy(zh: "回复 \(L06People.name(comment.who).zh)：\(comment.text.zh)", en: "Reply to \(L06People.name(comment.who).en): \(comment.text.en)"), style: .footnote, color: CheinPaper.ink2)
             }
             HStack(spacing: CheinRadius.s) {
                 L06Avatar(id: "me")
                 TextField(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), text: $replyDraft)
                     .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .submitLabel(.done)
                     .onSubmit(sendLegacyReply)
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .background(CheinPaper.fill, in: Capsule())
                     .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply").text(lang)))
                 Button(action: sendLegacyReply) {
                     L06Label(CheinCopy(zh: "完成", en: "Done"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
