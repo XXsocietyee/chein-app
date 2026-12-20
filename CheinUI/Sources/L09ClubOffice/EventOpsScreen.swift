@@ -246,7 +246,6 @@ struct EventOpsScreen: View {
             }
         }
         .clubPushSettle(leaving)
-        .clubSwipeBack(confirms: true) { discard = true }
         .clubSheet(item: $sheet, covered: phone != nil) { sheetBody($0) }
         .clubSheet(item: $phone, card: true) { phoneCard($0) }
         .clubPop(isPresented: $discard) {

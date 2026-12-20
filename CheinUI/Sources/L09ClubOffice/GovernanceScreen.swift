@@ -149,7 +149,6 @@ struct GovernanceScreen: View {
                 manageBody
             }
         }
-        .clubSwipeBack { office.back() }
         .clubSheet(item: $pick) { sheetBody($0) }
         .l09GovernanceFormSheet(item: $form) { sheetBody($0) }
         .cheinHaptic(.selection, trigger: pickTick)

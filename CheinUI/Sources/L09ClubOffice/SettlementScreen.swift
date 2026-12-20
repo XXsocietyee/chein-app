@@ -1117,86 +1117,6 @@ struct ClubPopModifier<Dialog: View>: ViewModifier {
     }
 }
 
-struct ClubSwipeBack: ViewModifier {
-    var confirms: Bool
-    let onBack: () -> Void
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var width: CGFloat = 1
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var popTask: Task<Void, Never>?
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: drag)
-            .background {
-                GeometryReader { geo in
-                    CheinColor.ground.opacity(0)
-                        .onAppear { width = max(geo.size.width, 1) }
-                        .onChange(of: geo.size.width) { _, new in width = max(new, 1) }
-                }
-            }
-            .simultaneousGesture(edge)
-            .preference(key: CheinInnerNavigation.self, value: true)
-            .cheinHaptic(.selection, trigger: snapTick)
-    }
-
-    private var edge: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                let starting = dragging == false
-                if starting {
-                    guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.xsSpace else { return }
-                    popTask?.cancel()
-                }
-                dragging = true
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L09Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.width > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard dragging else { return }
-                dragging = false
-                let projected = value.predictedEndTranslation.width
-                if projected > width * 0.5 {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    if confirms {
-                        withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                            drag = 0
-                        }
-                        onBack()
-                    } else {
-                        withAnimation(L09Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
-                            drag = width
-                        }
-                        popTask?.cancel()
-                        popTask = Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 320_000_000)
-                            guard Task.isCancelled == false else { return }
-                            onBack()
-                        }
-                    }
-                } else {
-                    snapArmed = false
-                    withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                        drag = 0
-                    }
-                }
-            }
-    }
-}
-
 struct ClubPushSettle: ViewModifier {
     var leaving: Bool
     @State private var width: CGFloat = 1
@@ -1262,10 +1182,6 @@ extension View {
 
     func clubPop<Dialog: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Dialog) -> some View {
         modifier(ClubPopModifier(isPresented: isPresented, dialog: content))
-    }
-
-    func clubSwipeBack(confirms: Bool = false, onBack: @escaping () -> Void) -> some View {
-        modifier(ClubSwipeBack(confirms: confirms, onBack: onBack))
     }
 
     func clubPushSettle(_ leaving: Bool) -> some View {
