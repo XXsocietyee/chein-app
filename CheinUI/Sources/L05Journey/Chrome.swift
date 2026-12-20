@@ -34,6 +34,8 @@ struct L05Bridge {
     var chooseBadge: (Int) -> Void
     var notice: (CheinCopy) -> Void
     var isRoot: Bool
+    /// A frame this lane pushed onto the navigation stack: the system back pops it, so the lane's own back is not drawn.
+    var pushed = false
     var canGoBack: Bool { !isRoot || CheinRoute.hasExit }
 
     static let inactive = L05Bridge(
@@ -105,14 +107,17 @@ struct L05Text: View {
 struct L05Back: View {
     var overImage: Bool = false
     var action: () -> Void
+    @Environment(\.l05) private var l05
 
     var body: some View {
-        CheinBackButton(action: action)
-            .background {
-                if overImage {
-                    Circle().fill(.ultraThinMaterial)
+        if !l05.pushed {
+            CheinBackButton(action: action)
+                .background {
+                    if overImage {
+                        Circle().fill(.ultraThinMaterial)
+                    }
                 }
-            }
+        }
     }
 }
 
@@ -123,39 +128,43 @@ struct L05Screen<Content: View>: View {
     var hidesNav: Bool = false
     @ViewBuilder var content: () -> Content
     @Environment(\.l05) private var l05
+    @Environment(\.cheinLang) private var lang
 
-    private var showsChrome: Bool {
-        !hidesNav && (l05.canGoBack || (!showsLargeTitle && !overImage))
-    }
+    private var showsTitle: Bool { !hidesNav && (showsLargeTitle || !overImage) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showsChrome {
-                ZStack {
-                    if !showsLargeTitle && !overImage {
-                        L05Text(copy: title, style: .title3, weight: .semibold, align: .center)
-                            .padding(.horizontal, CheinSpace.rowHeight)
-                    }
-                    if l05.canGoBack {
-                        HStack {
-                            L05Back(overImage: overImage) { l05.back() }
-                            Spacer(minLength: 0)
-                        }
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(CheinAmbientGround().ignoresSafeArea())
+            .navigationTitle(showsTitle ? title.text(lang) : "")
+            .l05TitleMode(large: showsLargeTitle)
+            .toolbar {
+                if !hidesNav && l05.canGoBack {
+                    ToolbarItem(placement: .l05Lead) {
+                        L05Back(overImage: overImage) { l05.back() }
                     }
                 }
-                .padding(.horizontal, CheinRadius.xs)
             }
-            if showsLargeTitle {
-                L05Text(copy: title, style: .largeTitle, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.s)
-            }
-            content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinAmbientGround().ignoresSafeArea())
+    }
+}
+
+extension View {
+    func l05TitleMode(large: Bool) -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
+    }
+}
+
+extension ToolbarItemPlacement {
+    static var l05Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
     }
 }
 

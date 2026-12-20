@@ -59,12 +59,6 @@ public struct L05JourneyFlow: View {
     @State private var cityID: String
     @State private var badgeIndex: Int
     @State private var toast: CheinCopy?
-    @State private var drag: CGFloat = 0
-    @State private var swiping = false
-    @State private var finishing = false
-    @State private var popTask: Task<Void, Never>?
-    @State private var snapIn = false
-    @State private var snapTick = 0
 
     public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0) {
         _stack = State(initialValue: [L05Frame(pageID: pageID, state: state)])
@@ -73,45 +67,48 @@ public struct L05JourneyFlow: View {
     }
 
     public var body: some View {
-        GeometryReader { geo in
-            let width = max(geo.size.width, 1)
-            ZStack {
-                ForEach(Array(stack.enumerated()), id: \.element.id) { index, frame in
-                    page(frame.pageID, params: frame.params, state: binding(index, frame), root: index == 0)
-                        .environment(\.l05, bridge(isRoot: index == 0))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .offset(x: travel(index: index, width: width))
-                        .zIndex(Double(index))
-                        .allowsHitTesting(index == stack.count - 1)
-                        .accessibilityHidden(index != stack.count - 1)
-                        .transition(.move(edge: .trailing))
-                }
-            }
-            .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
-            .simultaneousGesture(backSwipe(width: width))
-            .cheinHaptic(.selection, trigger: snapTick)
+        // Each frame above the first is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            if let root = stack.first { framed(root, index: 0) }
+        } destination: { push in
+            L05PushedFrame(push: push, stack: $stack) { index, frame in framed(frame, index: index) }
         }
+        .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
         .l05Toast($toast)
+    }
+
+    /// The frames above the first, as the lane path; a system pop drops those frames.
+    private var pushes: Binding<[L05Push]> {
+        let stack = $stack
+        return Binding(
+            get: { stack.wrappedValue.dropFirst().map { L05Push(id: $0.id) } },
+            set: { next in
+                let kept: Set<UUID> = Set(next.map(\.id))
+                let left: [L05Frame] = stack.wrappedValue.enumerated().filter { $0.offset == 0 || kept.contains($0.element.id) }.map(\.element)
+                if left.count != stack.wrappedValue.count { stack.wrappedValue = left }
+            }
+        )
+    }
+
+    private func framed(_ frame: L05Frame, index: Int) -> some View {
+        page(frame.pageID, params: frame.params, state: binding(index, frame), root: index == 0)
+            .environment(\.l05, bridge(isRoot: index == 0))
     }
 
     private func bridge(isRoot: Bool) -> L05Bridge {
         L05Bridge(
             open: { raw in
                 let link = L05Frame.parse(CheinLink.to(raw))
-                withAnimation(CheinMotion.push) {
-                    stack.append(L05Frame(pageID: link.id, state: "normal", params: link.params))
-                }
+                stack.append(L05Frame(pageID: link.id, state: "normal", params: link.params))
             },
             back: {
-                guard !swiping else { return }
-                popTask?.cancel()
                 guard stack.count > 1 else {
                     if isRoot {
                         if let localBack { localBack() } else { CheinRoute.exitRoute() }
                     }
                     return
                 }
-                withAnimation(CheinMotion.swipeBackFinish) { stack.removeLast() }
+                stack.removeLast()
             },
             swap: { raw in
                 let link = L05Frame.parse(CheinLink.to(raw))
@@ -126,68 +123,9 @@ public struct L05JourneyFlow: View {
             chooseCity: { cityID = $0 },
             chooseBadge: { badgeIndex = $0 },
             notice: { toast = $0 },
-            isRoot: isRoot
+            isRoot: isRoot,
+            pushed: !isRoot
         )
-    }
-
-    private func travel(index: Int, width: CGFloat) -> CGFloat {
-        let last = stack.count - 1
-        if index == last { return drag }
-        if index == last - 1 {
-            let progress = min(1, max(0, drag / width))
-            return -width * 0.3 * (1 - progress)
-        }
-        return -width
-    }
-
-    private func backSwipe(width: CGFloat) -> some Gesture {
-        let limit = max(width, 1)
-        return DragGesture(minimumDistance: 18, coordinateSpace: .local)
-            .onChanged { value in
-                guard stack.count > 1 else { return }
-                if !swiping {
-                    let horizontal = value.translation.width > 12 && abs(value.translation.width) > abs(value.translation.height)
-                    guard value.startLocation.x < CheinSpace.side + CheinRadius.s, horizontal else { return }
-                    swiping = true
-                }
-                popTask?.cancel()
-                finishing = false
-                let inside = value.translation.width > limit * 0.5
-                if inside && !snapIn {
-                    snapIn = true
-                    snapTick += 1
-                } else if !inside {
-                    snapIn = false
-                }
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    drag = L05Feel.resist(value.translation.width, range: 0...limit)
-                }
-            }
-            .onEnded { value in
-                guard swiping else { return }
-                swiping = false
-                snapIn = false
-                let velocity = value.velocity.width
-                if value.predictedEndTranslation.width > limit * 0.5 {
-                    finishing = true
-                    withAnimation(L05Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)) { drag = limit }
-                    popTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 340_000_000)
-                        guard !Task.isCancelled else { return }
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            if stack.count > 1 { stack.removeLast() }
-                            drag = 0
-                            finishing = false
-                        }
-                    }
-                } else {
-                    withAnimation(L05Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)) { drag = 0 }
-                }
-            }
     }
 
     private func binding(_ index: Int, _ frame: L05Frame) -> Binding<String> {
@@ -284,4 +222,21 @@ struct L05ExternalPage: View {
 
 #Preview("Album") {
     L05JourneyFlow(pageID: "p3-badge-wall")
+}
+
+struct L05Push: Hashable {
+    let id: UUID
+}
+
+/// A pushed frame, read live from the lane's stack so a swap or state change re-renders it in place.
+private struct L05PushedFrame<Content: View>: View {
+    let push: L05Push
+    @Binding var stack: [L05Frame]
+    let content: (Int, L05Frame) -> Content
+
+    var body: some View {
+        if let index = stack.firstIndex(where: { $0.id == push.id }) {
+            content(index, stack[index])
+        }
+    }
 }

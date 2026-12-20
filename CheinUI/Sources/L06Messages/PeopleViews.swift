@@ -74,6 +74,7 @@ struct FriendProfileView: View {
             CheinColor.ground.ignoresSafeArea()
             if phase == "missing" || phase == "error" {
                 missingView
+                    .navigationTitle(CheinCopy(zh: "个人主页", en: "Profile").text(lang))
             } else if phase == "loading" {
                 loadingView
             } else {
@@ -560,9 +561,6 @@ struct FriendProfileView: View {
 
     private var missingView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L06Label(CheinCopy(zh: "个人主页", en: "Profile"), style: .largeTitle, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-                .accessibilityAddTraits(.isHeader)
             if phase == "error" {
                 // State gap (account area): the profile request failed; retry reloads the profile.
                 L06PeopleEmpty(
@@ -1033,14 +1031,7 @@ struct SocialPrivacyView: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if session.canGoBack {
-                CheinBackButton { session.back() }
-                    .padding(.leading, CheinRadius.xs)
-            }
-            L06Label(CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy"), style: .largeTitle, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-                .accessibilityAddTraits(.isHeader)
+        L06Page(title: CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L06PeopleGroupTitle(copy: CheinCopy(zh: "谁可以私信我", en: "Who can message me"))
@@ -1085,7 +1076,6 @@ struct SocialPrivacyView: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .background { CheinAmbientGround() }
         .l06EdgeBack()
         .overlay { L06PeoplePopups(sheet: $actions, alert: $alert) }
     }

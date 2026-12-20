@@ -212,7 +212,7 @@ struct JourneyLandingPage: View {
     }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite")) {
+        L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite"), showsLargeTitle: false) {
             if live {
                 ScrollView { liveBody }
                     .safeAreaInset(edge: .bottom, spacing: 0) { claimBar }

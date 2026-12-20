@@ -294,3 +294,83 @@ CI at `d28320930`, after a follow-up commit adding the `import CheinDesign` that
     and `MerchantOpsWp03Gate`. This round touches no deployment, switch or composition code; the earlier play run predates
     the `native/launch-1217` merge `52c8620cd`.
   - `TicketWalletPlayEntryTests` (the new station test) passes.
+
+## Round 7 (dispatch ctx_dcca15e8e6d5): QA-083, QA-084, QA-085 on QA build 4d16d35b4
+
+### QA-083 (P0): tapping a live-run station froze the app (`1bffafcf5`)
+- `PlatformExternalMaps.apps` was a computed property that called `opener.installedApps()`, which runs
+  `UIApplication.canOpenURL` for `iosamap://` and `baidumap://`, on every read. The map review `.confirmationDialog` reads
+  it in its title and labels, so every redraw of the station page (`PlayExperienceNodeView`, which redraws on
+  sensor/location updates) probed twice: about 1,000 calls a second, blocking the main thread.
+- The list is now cached in the model (`@ObservationIgnored installed`). It is probed on first read after `select` or
+  `invalidate`, so once per presentation. It is refreshed when the scene becomes active: `PlatformExternalMapButton`
+  already calls `select` then, and `CityOrientationNavigateRow` now does too. No view body calls `canOpenURL`. The fix
+  covers every dialog site: `PlatformConsumerViews`, `CityOrientationRunView`, `RoamLiveAddressSearch` and
+  `RoamMapHomePlaceCard`.
+- Test: `PlatformConsumerTests.testInstalledMapAppsAreProbedOncePerPresentation` reads `apps` 1,000 times and gets
+  1 probe; `select` and `invalidate` each add 1; a gated model makes 0.
+
+### QA-084 (P2): self-play order from 主页 我的订单 showed 订单暂不可查看 · 网络异常 with no request (`b208d3d5e`)
+- `CheinLane.screen` passed L13 only the `id` of `ticket-detail`, and every other L13 page got `[:]`. The 主页 card's
+  `order-detail?id=<registration>` therefore lost its id, and `L13OrderDetailView` fell back to the sample `orderID`
+  "o1". `Int("o1")` is nil, so `order(id:)` failed before any request.
+- `L13RootParams` now passes `id` for `ticket-detail`, `order-detail` and `refund`.
+- Test: `CheinAppTests.homeOrderCardReachesTheOrderDetail`.
+
+### QA-085 (P3): blank covers on 主页 我的订单 cards (test data, no app change)
+- Registration 992240 (topic 992001) has `img_url` / `img_arr` =
+  `https://www.chengyinhub.com/prod-api/profile/covers/topic-templates/shanghai-solo/old-movie.jpg`, which returns 404 on
+  production. The same path returns 200 on the TEST host. Activity registrations 992239 / 992238 / 992236 have no image
+  at all.
+- The app (`ProfileOrder.coverURL`: topic `imgArr[0]`, then `imgUrl`) and the MP (`cmsActivity || cmsTopic`) read the
+  same fields, so the MP would show the same blank tiles. Fixing it needs reseeded TEST image URLs.
+
+Checks: the contract modules that read the touched files fail the same tests before and after (none new), and
+`check_test_shards.py` reports 0 errors.
+
+## Round 8 (dispatch ctx_8f71f61fd2cc): QA-063, QA-067
+
+### QA-063: a server run in 漫游记录 opened 找不到这次漫游 (`0366bad72`)
+- `L04Entry.resolve("roam-record", hosted: true)` returned `.missingRecord`, and `L04Router` drew the not-found state
+  for it unconditionally. Every row tap (`session.open("roam-record", params: ["ts": run.id])`) therefore failed,
+  whatever the id was.
+- The row id comes from `CheinDataL04PassportLive.l04History`. A server-only run (GET `api/roam/passport/history`) has
+  `server:<sessionId>`, and a local walk has its `ts`. When hosted, `L04Router` now opens the session page
+  `roam-record/<row id>`. `NativeSessionDestination` resolves that page from the same id: `server:<sessionId>` opens
+  `RoamPassportRecordView`, which is the MP `subpackageRoam/session?sessionId=` detail and reads
+  `api/roam/passport/record/<sessionId>`, with the local supplement. A numeric ts opens the local
+  `RoamHistoryDetailView`. The not-found state remains only when the id is missing.
+- Test: `L04PassportTests.l04Host` covers `L04Entry.recordPath`.
+
+### QA-067: club 频道管理 opened nothing (`1b57f04d1`)
+- The manager bar's 频道管理 pushed the frame root `channel`, which has no content in that slot.
+- It now presents `L08ChannelAdminSheet`, a system sheet (`List`, medium/large detents, Close as
+  `.cancellationAction`). Its rows follow the MP club 俱乐部设置 governance, with the same gates as the settings sheet:
+  进入频道, 成员管理 (`club-members` in manage mode: per-member roles, temporary ban and remove), 角色与权限
+  (`club-roles`), 禁言与移出 (`club-governance`), and 退出俱乐部 for anyone who is not the owner, using the existing
+  leave confirmation. A row runs its action after the sheet has dismissed.
+
+### §4 checklist
+- System components only (sheet, `List`, `Button(role:)`, `Label`); no hand-drawn close or back buttons; Close is
+  leading `.cancellationAction`, using `Button(role: .close)` on iOS 26.
+- No fixed font sizes, no GeometryReader, no hidden navigation bars on new pages; CheinDesign tokens; zh + en copy.
+- `check_native_rules.py`: the ratchet regressions are identical before and after; only the adoption count
+  `toolbar_placements` rose, by 1. `check_no_nested_navigation_stack.py` passes; `check_test_shards.py` reports
+  0 errors.
+- The 39 contract modules that read the touched files fail the same set of tests before and after (none new).
+
+Mini-program issues found: none.
+
+### QA-083 follow-up (P0): station 1 still hung on 08e5fe4f6, with about 540 canOpenURL calls a second (`2be33c419`)
+- `1bffafcf5` cached the probe per value, but `select` and `invalidate` cleared the cache and wrote the observed
+  `generation` / `selected` / `state` on every call, even when nothing changed. The hosts call them from `onAppear`,
+  `onChange` and `scenePhase`, and the dialog title and options read `apps` while rendering. So any appear/change churn
+  re-rendered the host and probed again. `PlatformExternalMapHost` and `CityOrientationNavigateRow` also set their model
+  to nil on disappear and built a new one on the next appear.
+- `apps` is now a stored value filled only by `refreshApps()`, which the action that presents the review dialog calls
+  (station button, CityOrientation 导航过去, map-home card, live address search). Rendering never probes.
+  `select` / `invalidate` write only the values that change, and `generation` is `@ObservationIgnored`. Both hosts
+  keep their model for the view's lifetime and only invalidate on disappear.
+- Test: `PlatformConsumerTests.testInstalledMapAppsAreProbedOncePerPresentation`. 1,000 renders plus `select(same)`
+  give 0 probes and 0 observation notifications, `refreshApps` gives 1 probe, a repeated `invalidate` notifies
+  nothing, and a gated model never probes.

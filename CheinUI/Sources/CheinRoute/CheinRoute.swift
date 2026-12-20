@@ -30,7 +30,8 @@ public enum CheinRoute {
         return true
     }
 
-    nonisolated public static func canOpen(_ id: String) -> Bool { owns?(id) ?? false }
+    /// `member-profile` is the app's own page (`CheinSessionPage.memberProfilePath`), open from every lane.
+    nonisolated public static func canOpen(_ id: String) -> Bool { id == "member-profile" || (owns?(id) ?? false) }
 
     public static func view(_ id: String, state: String = "normal", params: [String: String] = [:]) -> AnyView? {
         resolver?(id, state, params)
@@ -47,6 +48,12 @@ public enum CheinSessionPage {
 
     /// Another member's public profile (MP `pages/userinfo/userinfo?userId=`), opened from a live member row.
     public static func memberProfile(id: String) -> String { "member-profile/\(id)" }
+
+    /// `member-profile` with a live member id (`params["id"]`, digits only), from any lane; nil otherwise.
+    public static func memberProfilePath(id: String, params: [String: String]) -> String? {
+        guard id == "member-profile", let raw = params["id"], let member = Int(raw), member > 0, String(member) == raw else { return nil }
+        return memberProfile(id: raw)
+    }
 
     /// Page ids whose native page reads live data (12-17 data wave). While live providers are registered
     /// (signed in), these no longer open an old screen; guests, previews and CheinHost keep the old mapping.
@@ -195,7 +202,9 @@ public struct CheinRoutedPage<Fallback: View>: View {
     }
 
     public var body: some View {
-        if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
+        if let sessionPage, let member = CheinSessionPage.memberProfilePath(id: id, params: params) {
+            sessionPage(member).id(member)
+        } else if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
             sessionPage(path).id(path)
         } else if let routed = CheinRoute.view(id, state: state, params: params) {
             routed

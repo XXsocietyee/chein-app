@@ -73,7 +73,7 @@ struct L08LiveClubEdit: View {
     }
 }
 
-/// A plain state page in the edit form's chrome (back button + large title + state box).
+/// A plain state page in the edit form's chrome (title on the bar + state box).
 struct L08AdminStatePage: View {
     @EnvironmentObject private var session: L08Session
     let title: CheinCopy
@@ -83,20 +83,11 @@ struct L08AdminStatePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                CheinBackButton { session.leaveForm() }
-                Spacer(minLength: CheinSpace.side)
-            }
-            .padding(.horizontal, CheinRadius.xs)
-            .frame(minHeight: CheinHit.minimum)
-            L08Text(copy: title, style: .largeTitle, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
-                .accessibilityAddTraits(.isHeader)
             L08FmStateBox(symbol: symbol, title: heading, detail: detail, primary: L08Strings.back, onPrimary: { session.leaveForm() })
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
+        .l08FormChrome(title, guarded: false) { session.leaveForm() }
     }
 }
 

@@ -8,6 +8,7 @@ import PhotosUI
 enum TopicEditorMode { case publish, edit }
 
 struct TopicEditorScreen: View {
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
     var mode: TopicEditorMode
     var state: String
     @Environment(\.cheinLang) private var lang
@@ -247,7 +248,7 @@ struct TopicEditorScreen: View {
         .animation(CheinMotion.glass, value: drag != nil)
         .animation(CheinMotion.pop, value: undo)
         .animation(CheinMotion.push, value: opened)
-        .l18SwipeBack(enabled: pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil) { leave() }
+        .l18SwipeGuard(pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil)
         .overlay(alignment: .bottom) {
             if let toast {
                 L18Toast(copy: toast)
@@ -385,7 +386,7 @@ struct TopicEditorScreen: View {
 
     private var nav: some View {
         HStack {
-            CheinBackButton { leave() }
+            if !hasSystemBack { CheinBackButton { leave() } }
             Spacer(minLength: CheinSpace.side)
             if live == "step2" && mode == .edit {
                 L18Label(copy: c("故事流", "Story flow"), style: .body, weight: .semibold, align: .center)
@@ -5385,33 +5386,6 @@ struct L18PushCover<Content: View>: View {
             .opacity(shown ? 1 : 0)
             .animation(CheinMotion.push, value: shown)
             .task { shown = true }
-    }
-}
-
-struct L18SwipeBack: ViewModifier {
-    var onBack: () -> Void
-    @State private var dx: CGFloat = 0
-    @State private var tracking = false
-    @State private var finishing = false
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: dx)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8).onChanged { value in
-                    guard value.startLocation.x < 24 || tracking else { return }
-                    tracking = true
-                    let raw = value.translation.width
-                    dx = raw < 0 ? raw / 3 : raw
-                }.onEnded { value in
-                    guard tracking else { return }
-                    tracking = false
-                    finishing = value.predictedEndTranslation.width > 180
-                    dx = finishing ? 390 : 0
-                    if finishing { onBack() }
-                }
-            )
-            .animation(tracking ? nil : (finishing ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel), value: dx)
     }
 }
 

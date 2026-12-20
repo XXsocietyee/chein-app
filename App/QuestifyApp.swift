@@ -542,6 +542,17 @@ extension MPParityRoute {
                     return AnyView(SessionTopicDetailView(id: id, session: session))
                 })
                 .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)
+        case let record where record.hasPrefix("roam-record/"):
+            // QA-063: 漫游记录 rows carry `server:<sessionId>` (api/roam/passport/history) or a local walk's ts.
+            let id = String(record.dropFirst("roam-record/".count))
+            if id.hasPrefix("server:"), RoamPassportHistoryContract.isSessionID(String(id.dropFirst("server:".count))) {
+                RoamPassportRecordView(reader: session.roamPassportHistoryReader, sessionID: String(id.dropFirst("server:".count)),
+                                       localReader: session.roamExperienceReader)
+            } else if let ts = Int64(id), ts > 0 {
+                RoamHistoryDetailView(reader: session.roamExperienceReader, timestamp: ts)
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
         case "subpackageJourney/pages/xmas/index":
             PlayerChristmasRoutes(session: session)
         case "pages/play/circle/index":

@@ -734,11 +734,6 @@ extension View {
     func l03Settle(stagger: Double = 0) -> some View {
         modifier(L03SettleModifier(stagger: stagger))
     }
-
-    /// Edge swipe pops with swipeBackFinish, or returns with swipeBackCancel.
-    func l03EdgeBack(enabled: Bool) -> some View {
-        modifier(L03EdgeBack(enabled: enabled))
-    }
 }
 
 private struct L03SettleModifier: ViewModifier {
@@ -763,80 +758,6 @@ private struct L03MapGlassIn: ViewModifier {
             .scaleEffect(shown ? 1 : 0.92)
             .onAppear { shown = true }
             .animation(CheinMotion.glass, value: shown)
-    }
-}
-
-private struct L03EdgeBack: ViewModifier {
-    var enabled: Bool
-    @EnvironmentObject private var chrome: L03Chrome
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var width: CGFloat = 0
-    @State private var releaseV: CGFloat = 0
-    @State private var snapIn = false
-    @State private var snapTick = 0
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: enabled ? drag : 0)
-            .animation(edgeAnimation, value: drag)
-            .cheinHaptic(.selection, trigger: snapTick)
-            .background(
-                GeometryReader { geo in
-                    Color.clear
-                        .onAppear { width = geo.size.width }
-                        .onChange(of: geo.size.width) { _, next in width = next }
-                        .allowsHitTesting(false)
-                }
-            )
-            .overlay(alignment: .leading) {
-                if enabled {
-                    Color.clear
-                        .frame(width: CheinSpace.titleToContent)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 8)
-                                .onChanged { value in
-                                    let limit = max(width, 1)
-                                    let inside = value.translation.width > limit * 0.5
-                                    if inside && !snapIn {
-                                        snapIn = true
-                                        snapTick += 1
-                                    } else if !inside {
-                                        snapIn = false
-                                    }
-                                    var tx = Transaction()
-                                    tx.disablesAnimations = true
-                                    withTransaction(tx) {
-                                        dragging = true
-                                        drag = L03Feel.resist(value.translation.width, range: 0...limit)
-                                    }
-                                }
-                                .onEnded { value in
-                                    dragging = false
-                                    snapIn = false
-                                    releaseV = value.velocity.width
-                                    let limit = max(width, 1)
-                                    if value.predictedEndTranslation.width > limit * 0.5, width > 0 {
-                                        drag = limit
-                                        chrome.pop()
-                                    } else {
-                                        drag = 0
-                                    }
-                                }
-                        )
-                }
-            }
-    }
-
-    private var edgeAnimation: Animation? {
-        guard enabled, !dragging else { return nil }
-        if releaseV == 0 {
-            return drag > width * 0.5 ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
-        }
-        return drag > width * 0.5
-            ? L03Feel.spring(response: 0.32, dampingFraction: 1, velocity: releaseV)
-            : L03Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: releaseV)
     }
 }
 

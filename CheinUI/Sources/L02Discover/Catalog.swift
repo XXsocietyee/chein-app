@@ -100,98 +100,28 @@ public struct L02DiscoverScreen: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .top) {
-            page
-            if let toast = session.toast {
-                L02ToastBar(text: toast)
-                    .padding(.top, CheinSpace.sectionTop)
-            }
-            if let undo = session.undo {
-                VStack {
-                    Spacer()
-                    L02UndoBar(message: undo.message.text(lang)) {
-                        undo.restore()
-                        session.undo = nil
-                        session.say(L02Copy.undone, lang)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
-                }
-            }
+        // Each frame above the first is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            if let root = session.stack.first { screen(root) }
+        } destination: { push in
+            L02PushedFrame(push: push, session: session) { frame in screen(frame) }
+        } chrome: { content in
+            L02Chrome(session: session, lang: lang) { content }
         }
-        .environmentObject(session)
-        .environment(\.cheinLang, lang)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.stack.count > 1) }
-        // The edge drag below pops this screen's own frames; the system swipe would pop the whole screen.
-        .cheinSystemSwipeBack(session.stack.count > 1 ? false : nil)
-        .task(id: session.toastID) {
-            guard session.toast != nil else { return }
-            try? await Task.sleep(nanoseconds: L02Timing.toast)
-            session.toast = nil
-        }
     }
 
-    @State private var edge: CGFloat = 0
-    @State private var edgeArmed = false
-
-    @ViewBuilder
-    private var page: some View {
-        GeometryReader { geo in
-            ZStack {
-                ForEach(Array(session.stack.enumerated()), id: \.element.token) { index, frame in
-                    let top = index == session.stack.count - 1
-                    let width = max(geo.size.width, 1)
-                    let progress = min(1, max(0, edge) / width)
-                    framed(frame, above: index > 0)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .offset(x: top ? edge : -width * 0.3 * (1 - progress))
-                        .zIndex(Double(index))
-                        .transition(.move(edge: .trailing))
-                        .allowsHitTesting(top && edge == 0)
-                        .accessibilityHidden(!top)
-                }
+    /// The frames above the first, as the lane path; a system pop drops those frames from the session.
+    private var pushes: Binding<[L02Push]> {
+        let session = session
+        return Binding(
+            get: { session.stack.dropFirst().map { L02Push(token: $0.token) } },
+            set: { next in
+                let kept: Set<UUID> = Set(next.map(\.token))
+                let left: [L02Frame] = session.stack.enumerated().filter { $0.offset == 0 || kept.contains($0.element.token) }.map(\.element)
+                if left.count != session.stack.count { session.stack = left }
             }
-            .simultaneousGesture(edgeSwipe(geo.size.width))
-        }
-    }
-
-    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side)
-            .onChanged { value in
-                guard session.stack.count > 1, value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                edgeArmed = true
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) { edge = max(0, value.translation.width) }
-            }
-            .onEnded { value in
-                guard edgeArmed else { return }
-                edgeArmed = false
-                let go = value.translation.width > abs(value.translation.height) && value.predictedEndTranslation.width > width * 0.5
-                if go {
-                    withAnimation(CheinMotion.swipeBackFinish) { edge = width }
-                    let origin = session.stack.last?.token
-                    Task {
-                        defer { edge = 0 }
-                        try? await Task.sleep(nanoseconds: L02Timing.beat)
-                        guard !Task.isCancelled, session.stack.count > 1, session.stack.last?.token == origin else { return }
-                        session.pop(animated: false)
-                    }
-                } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
-                }
-            }
-    }
-
-    /// A frame above the first pops back to the one below it, also from a lane root the frame shows.
-    @ViewBuilder
-    private func framed(_ frame: L02Frame, above: Bool) -> some View {
-        if above {
-            screen(frame).cheinInScreenBack({ [weak session] in session?.pop() })
-        } else {
-            screen(frame)
-        }
+        )
     }
 
     @ViewBuilder
@@ -237,6 +167,59 @@ public struct L02DiscoverScreen: View {
                     actionTitle: nil
                 )
             }
+        }
+    }
+}
+
+struct L02Push: Hashable {
+    let token: UUID
+}
+
+/// A pushed frame, read live from the session so a state change (`replaceState`) re-renders it in place.
+private struct L02PushedFrame<Content: View>: View {
+    let push: L02Push
+    @ObservedObject var session: L02Session
+    let content: (L02Frame) -> Content
+
+    var body: some View {
+        if let frame = session.stack.first(where: { $0.token == push.token }) {
+            content(frame).environment(\.l02Pushed, true)
+        }
+    }
+}
+
+/// The lane's environment, toast and undo bar, on every page it shows.
+private struct L02Chrome<Content: View>: View {
+    @ObservedObject var session: L02Session
+    let lang: CheinLang
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            content
+            if let toast = session.toast {
+                L02ToastBar(text: toast)
+                    .padding(.top, CheinSpace.sectionTop)
+            }
+            if let undo = session.undo {
+                VStack {
+                    Spacer()
+                    L02UndoBar(message: undo.message.text(lang)) {
+                        undo.restore()
+                        session.undo = nil
+                        session.say(L02Copy.undone, lang)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
+                }
+            }
+        }
+        .environmentObject(session)
+        .environment(\.cheinLang, lang)
+        .task(id: session.toastID) {
+            guard session.toast != nil else { return }
+            try? await Task.sleep(nanoseconds: L02Timing.toast)
+            session.toast = nil
         }
     }
 }

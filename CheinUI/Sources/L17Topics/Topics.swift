@@ -161,15 +161,12 @@ struct L17TopicDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var welcomeSize: CGFloat = 40
     @ObservedObject private var reading = L17Reading.shared
     @ObservedObject private var prep = L17PrepStore.shared
     @State private var tab = 0
     @State private var openChapters: Set<String> = []
     @State private var revealed: Set<String> = []
     @State private var reviewPhase = 0
-    @State private var deck = 0
-    @State private var galleryPage: Int?
     @State private var fan = 0
     @State private var character: L17Character?
     @State private var flip: L17TdFlipRequest?
@@ -494,12 +491,11 @@ struct L17TopicDetail: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        cover(viewport: viewport, inset: inset, proxy: proxy)
-                            .id("s1")
-                        gallery
-                            .id("s2")
-                        banner
-                        stats
+                        hero
+                            .padding(.top, inset + CheinHit.minimum + 4)
+                        statusLine
+                        bigStats
+                        stopSeals
                         ZStack(alignment: .bottom) {
                             if showsJourney { journey }
                             if state == "route" {
@@ -521,9 +517,12 @@ struct L17TopicDetail: View {
                                     .padding(.horizontal, L17Metric.inset)
                                     .padding(.top, 4)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(CheinColor.ground)
+                                    .background(CheinPaper.ground)
                             }
                         }
+                        Color.clear
+                            .frame(height: 52 + 30 + outer.safeAreaInsets.bottom)
+                            .accessibilityHidden(true)
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         guard state == "route", !didJump, height > 0 else { return }
@@ -538,7 +537,8 @@ struct L17TopicDetail: View {
                 }
                 .coordinateSpace(.named(L17TdSpace.scroll))
                 .onPreferenceChange(L17TdScrollKey.self) { y in
-                    let next = -y > viewport - CheinHit.minimum + CheinSpace.rowHeight * 5
+                    // The inline title arrives once the serif hero title has scrolled under the bar.
+                    let next = -y > 360
                     if next != solidNav { solidNav = next }
                     let edge = -y > CheinSpace.rowHeight
                     if edge != navEdge { navEdge = edge }
@@ -550,7 +550,9 @@ struct L17TopicDetail: View {
                 }
             }
             .ignoresSafeArea(.container, edges: .vertical)
+            .overlay(alignment: .bottom) { dock(bottom: outer.safeAreaInsets.bottom) }
         }
+        .background(CheinPaper.ground.ignoresSafeArea())
         .coordinateSpace(.named(L17TdSpace.name))
         .overlay { overlays }
     }
@@ -605,221 +607,6 @@ struct L17TopicDetail: View {
         }
     }
 
-    // MARK: cover (welcome)
-
-    private func cover(viewport: CGFloat, inset: CGFloat, proxy: ScrollViewProxy) -> some View {
-        let chapterless = L17Data.liveChapterless
-        let chapter: L17Chapter? = chapterless ? nil : L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
-        let key = chapter.map { L17TdSplit.title($0.title).0 } ?? topic.title
-        return ZStack(alignment: .bottomLeading) {
-            L17TdArt(symbol: chapter?.nodes.first?.symbol ?? topic.symbol, picture: chapter?.cover ?? topic.cover)
-                .modifier(L17KenBurns())
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.05), location: 0.22),
-                    .init(color: CheinColor.ground.opacity(0), location: 0.45),
-                    .init(color: CheinColor.ground.opacity(0.55), location: 0.68),
-                    .init(color: CheinColor.ground.opacity(0.92), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .allowsHitTesting(false)
-            VStack(spacing: 0) {
-                if state == "offline" {
-                    HStack(spacing: L17Metric.tight) {
-                        L17Icon(name: "wifi.slash", style: .footnote, color: CheinColor.destructive)
-                        L17Text(L17Copy("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), style: .footnote)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, L17Metric.stack)
-                    .padding(.vertical, L17Metric.tight)
-                    .background(CheinColor.ground.opacity(0.72), in: CheinRadius.continuous(CheinRadius.s))
-                    .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, inset + CheinHit.minimum + 4)
-                }
-                VStack(spacing: 4) {
-                    Text(topicLine.text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .tracking(1.5)
-                        .foregroundStyle(CheinColor.textSecondary)
-                    Text(key.text(lang))
-                        .font(.chein(.title3, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .contentTransition(.opacity)
-                        .animation(reduceMotion ? nil : CheinMotion.glass, value: deck)
-                }
-                .multilineTextAlignment(.center)
-                .padding(.top, state == "offline" ? L17Metric.stack : max(CheinTopic.welcomeTop, inset + CheinHit.minimum))
-                if !chapterless {
-                    L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
-                        .padding(.top, state == "offline" ? L17Metric.tight : CheinSpace.sectionTop * 2)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            VStack(alignment: .leading, spacing: L17Metric.tight) {
-                Text(topic.type.text(lang))
-                    .font(.chein(.caption))
-                    .tracking(2)
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, L17Metric.stack)
-                    .frame(minHeight: CheinSpace.titleToContent)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 1))
-                Text(topic.title.text(lang))
-                    .font(.system(size: welcomeSize, weight: .bold))
-                    .tracking(-1)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                L17Text(topic.subtitle, style: .subhead, color: CheinColor.textPrimary.opacity(0.78))
-                Button(action: {
-                    withAnimation(reduceMotion ? nil : CheinMotion.push) { proxy.scrollTo("s2", anchor: .top) }
-                }) {
-                    HStack(spacing: L17Metric.tight) {
-                        L17Text(L17Copy("查看详情与报名", "View details and sign up"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
-                        L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.primaryText)
-                    }
-                    .padding(.horizontal, CheinSpace.titleToContent + 2)
-                    .frame(minHeight: CheinSpace.cta - 2)
-                    .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-                }
-                .buttonStyle(L17PressStyle())
-                .padding(.top, L17Metric.stack)
-                .accessibilityLabel(Text(L17Copy("查看详情与报名", "View details and sign up").text(lang)))
-            }
-            .padding(.horizontal, CheinSpace.titleToContent)
-            .padding(.bottom, CheinSpace.rowHeight + CheinSpace.sectionTop + 4)
-        }
-        .frame(height: viewport)
-        .clipped()
-        .padding(.top, -CheinHit.minimum - inset)
-    }
-
-    // MARK: gallery hero
-
-    private var gallery: some View {
-        // The sample gallery shows other themes' photos; a live topic shows only its own cover.
-        let symbols: [String?] = liveMode ? [topic.cover] : L17TdDetailData.gallery.map { Optional($0) }
-        let page = galleryPage ?? 0
-        return ZStack(alignment: .bottomLeading) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 0) {
-                    ForEach(symbols.indices, id: \.self) { index in
-                        L17TdArt(symbol: "photo", picture: symbols[index])
-                            .containerRelativeFrame(.horizontal)
-                            .id(index)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $galleryPage)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(L17Copy("主题图片 \(page + 1)/\(symbols.count)", "Theme photo \(page + 1) of \(symbols.count)").text(lang)))
-            .accessibilityAdjustableAction { direction in
-                let next = direction == .increment ? min(page + 1, symbols.count - 1) : max(page - 1, 0)
-                withAnimation(CheinMotion.push) { galleryPage = next }
-            }
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0.3),
-                    .init(color: CheinColor.ground.opacity(0.65), location: 0.62),
-                    .init(color: CheinColor.ground, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .allowsHitTesting(false)
-            VStack {
-                HStack(spacing: 5) {
-                    ForEach(symbols.indices, id: \.self) { index in
-                        Capsule()
-                            .fill(index == page ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.35))
-                            .frame(width: index == page ? 16 : 6, height: 6)
-                    }
-                }
-                .padding(.top, CheinHit.minimum + CheinSpace.titleToContent)
-                .animation(reduceMotion ? nil : CheinMotion.pop, value: page)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            heroInfo
-        }
-        .frame(height: L17Metric.poster)
-    }
-
-    private var heroInfo: some View {
-        VStack(alignment: .leading, spacing: L17Metric.tight) {
-            Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": liveMode ? topic.author.zh : "城瘾官方"]) }) {
-                HStack(spacing: 6) {
-                    L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
-                        .frame(width: CheinSpace.titleToContent - 2, height: CheinSpace.titleToContent - 2)
-                        .clipShape(Circle())
-                    if lang == .en {
-                        L17Text(L17Copy("Published by", "Published by"), style: .footnote, color: CheinColor.textSecondary)
-                        L17Text(topic.author, style: .footnote, weight: .semibold)
-                    } else {
-                        L17Text(topic.author, style: .footnote, weight: .semibold)
-                        L17Text(L17Copy("发布", "Published"), style: .footnote, color: CheinColor.textSecondary)
-                    }
-                }
-                .frame(minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(L17PressStyle())
-            .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
-            Text(L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)").text(lang))
-                .font(.chein(.caption))
-                .tracking(lang == .en ? 0.3 : 2)
-                .foregroundStyle(CheinColor.textTertiary)
-            L17Text(topic.title, style: .largeTitle, weight: .semibold)
-            if !liveMode {
-                L17Text(L17Copy("沿着城市年轮，找到建筑细节与街区故事。六座老建筑、三章线索，一个下午走完一段上海。", "Follow the city's rings to building details and block stories. Six old buildings, three chapters of clues, one afternoon of Shanghai."), style: .footnote, color: CheinColor.textSecondary)
-            } else if !topic.subtitle.zh.isEmpty {
-                L17Text(topic.subtitle, style: .footnote, color: CheinColor.textSecondary)
-            }
-            HStack(spacing: L17Metric.stack - 2) {
-                Button(action: ctaAction) {
-                    L17Text(ctaTitle, style: .subhead, weight: .semibold, color: ctaOff ? CheinColor.textSecondary : CheinColor.primaryText, alignment: .center)
-                        .padding(.horizontal, CheinSpace.titleToContent + 3)
-                        .frame(minWidth: L17Metric.hero * 0.62, minHeight: CheinSpace.cta)
-                        .background(ctaOff ? CheinColor.textPrimary.opacity(0.2) : CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L17PressStyle())
-                .disabled(ctaOff)
-                Button(action: toggleFav) {
-                    L17Icon(name: saved ? "bookmark.fill" : "bookmark", style: .title3)
-                        .symbolEffect(.bounce, value: favTaps)
-                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
-                        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.3), lineWidth: 0.5))
-                }
-                .buttonStyle(L17PressStyle())
-                .cheinHaptic(.light, trigger: favTaps)
-                .accessibilityLabel(Text(L17Copy("收藏主题", "Save theme").text(lang)))
-                .accessibilityAddTraits(saved ? .isSelected : [])
-                Button(action: openPoster) {
-                    L17Icon(name: "square.and.arrow.up", style: .title3)
-                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
-                        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.3), lineWidth: 0.5))
-                }
-                .buttonStyle(L17PressStyle())
-                .accessibilityLabel(Text(L17Copy("分享主题", "Share theme").text(lang)))
-            }
-            .padding(.top, 6)
-            if let ctaReason {
-                L17Text(ctaReason, style: .caption, color: CheinColor.textSecondary)
-            }
-        }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.bottom, CheinSpace.side + 2)
-    }
-
     private func toggleFav() {
         if signedOut {
             session.go(CheinLink.to("login"))
@@ -865,7 +652,7 @@ struct L17TopicDetail: View {
             if freeSelfPlay { return L17Copy("免费开玩", "Play free") }
             if topic.price == 0 { return L17Copy("立即报名", "Sign up now") }
             if liveMode { return L17Copy("查看场次", "See sessions") }
-            return L17Copy("¥\(topic.price) 立即购买", "¥\(topic.price) Buy now")
+            return L17Copy("¥\(topic.price) · 购买", "¥\(topic.price) · Buy")
         }
     }
 
@@ -894,106 +681,254 @@ struct L17TopicDetail: View {
         }
     }
 
-    @ViewBuilder
-    private var banner: some View {
-        if ["signed-out", "sold-out", "ended", "applied"].contains(state) || liveSignedOut {
-            bannerBody
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.top, L17Metric.stack)
-        }
+    // MARK: hero (Direction A: stamp cover + seal, kicker, serif title, publisher + rating)
+
+    /// proto zzz-r2-1219f-a.js `TOPIC_SEAL`; a live topic stamps the first character of its title.
+    private var topicSeal: String {
+        let sample = ["t1": "年", "t2": "味", "t3": "热", "t4": "影", "t5": "日", "t6": "异"]
+        return sample[topic.id] ?? String(topic.title.zh.prefix(1))
     }
 
-    /// A live signed-out read keeps its live state (normal / route); sold-out / ended still win.
-    private var bannerState: String {
-        if liveSignedOut && !blocked { return "signed-out" }
-        return state
-    }
-
-    @ViewBuilder
-    private var bannerBody: some View {
-        switch bannerState {
-        case "signed-out":
-            L17Banner(symbol: "person", text: liveMode ? L17Copy("登录后可收藏和评价", "Log in to save and review") : L17Copy("登录后可购买、收藏和评价", "Log in to buy, save, and review"), tone: CheinColor.accent, actionTitle: L17Copy("登录", "Log in")) { session.go(CheinLink.to("login")) }
-        case "sold-out":
-            L17Banner(symbol: "ticket", text: L17Copy("本期票已售罄，收藏后加场会第一时间通知你", "Tickets sold out this period. Save it to be the first to know when sessions are added"))
-        case "ended":
-            L17Banner(symbol: "clock", text: L17Copy("主题已截止，不再开放购买", "Theme closed; no longer available to buy"), tone: CheinColor.destructive)
-        default:
-            L17Banner(symbol: "ticket", text: L17Copy("你已购买此主题，通行证在票夹里", "You've bought this theme; the pass is in your tickets wallet"), tone: CheinColor.accent, actionTitle: L17Copy("去票夹", "Go to wallet")) { session.go(CheinLink.to("ticket-wallet")) }
-        }
-    }
-
-    // MARK: stats + journey
-
-    private var stats: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                Button(action: { session.report(L17Copy("通关得勋章「\(topic.title.zh) · 通关」", "Finish to earn the badge “\(topic.title.en) · clear”")) }) {
-                    VStack(spacing: 3) {
-                        L17Text(L17Copy("主题徽章", "Theme badge"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                        L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
-                            .frame(width: CheinSpace.titleToContent + 10, height: CheinSpace.titleToContent + 10)
-                        L17Text(L17Copy("通关可得", "Earn on finish"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+    /// `R2.hero`: 20 pt sides, the stamp 6 pt further in with the 54 pt seal over its lower-right corner.
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinStamp {
+                Color.clear
+                    .aspectRatio(5 / 4, contentMode: .fit)
+                    .overlay { L17TdArt(symbol: topic.symbol, picture: topic.cover) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                CheinSeal(topicSeal, size: 54, angle: -7)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
+                    .offset(x: 6, y: 18)
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 22)
+            Text(L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)").text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .tracking(0.2)
+                .foregroundStyle(CheinPaper.ink2)
+                .padding(.bottom, 6)
+            Text(topic.title.text(lang))
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .tracking(0.5)
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !topic.subtitle.text(lang).isEmpty {
+                Text(topic.subtitle.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+            }
+            HStack(spacing: 16) {
+                Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": topic.author.zh]) }) {
+                    HStack(spacing: 8) {
+                        L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
+                            .frame(width: 24, height: 24)
+                            .clipShape(Circle())
+                        Text(topic.author.text(lang))
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinPaper.ink)
                     }
-                    .frame(width: L17Metric.hero / 2)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
-                .accessibilityLabel(Text(L17Copy("通关勋章", "Finish badge").text(lang)))
-                stat(L17Copy("评价", "Rating"), String(format: "%.1f", topic.rating), stars: topic.rating)
-                stat(L17Copy("预计游玩", "Time"), "\(topic.hours)+", sub: L17Copy("小时", "hr"))
-                if !liveMode {
-                    stat(L17Copy("总里程", "Distance"), "3.2", sub: L17Copy("公里", "km"))
+                .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                if topic.rating > 0 {
+                    HStack(spacing: 6) {
+                        HStack(spacing: 1) {
+                            ForEach(0..<5, id: \.self) { index in
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .opacity(index < Int(topic.rating.rounded()) ? 1 : 0.28)
+                            }
+                        }
+                        Text(String(format: "%.1f", topic.rating))
+                            .font(.chein(.subhead))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(CheinPaper.ink2)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(L17Copy("评分 \(String(format: "%.1f", topic.rating))", "Rated \(String(format: "%.1f", topic.rating))").text(lang)))
                 }
-                stat(L17Copy("游玩关卡", "Stops"), "\(topic.nodes)", sub: L17Copy("站", "stops"))
-                stat(L17Copy("已参加", "Joined"), "\(topic.sold)", sub: L17Copy("人", "people"))
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, L17Metric.tight)
+            .padding(.top, 4)
         }
-        .scrollTargetBehavior(.viewAligned)
-        .padding(.vertical, CheinRadius.s + 2)
-        .mask(
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.04),
-                    .init(color: CheinColor.ground, location: 0.92),
-                    .init(color: CheinColor.ground.opacity(0), location: 1)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        )
-        .overlay(alignment: .top) { hairline }
-        .overlay(alignment: .bottom) { hairline }
-        .padding(.top, L17Metric.stack)
+        .padding(.horizontal, 20)
+    }
+
+    /// `.r2a-status` (dot + word, trailing link) and `.r2a-offline`.
+    @ViewBuilder
+    private var statusLine: some View {
+        if state == "offline" {
+            HStack(spacing: 10) {
+                Image(systemName: "wifi.slash").foregroundStyle(CheinPaper.ink3)
+                Text(L17Copy("网络未连接", "You're offline").text(lang)).foregroundStyle(CheinPaper.ink)
+            }
+            .font(.chein(.subhead, weight: .medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(CheinPaper.card, in: CheinRadius.continuous(16))
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+        } else if let status {
+            HStack(spacing: 10) {
+                Circle().fill(status.tint).frame(width: 8, height: 8)
+                Text(status.word.text(lang)).foregroundStyle(CheinPaper.ink2)
+                Spacer(minLength: 0)
+                if let link = status.link {
+                    Button(link.title.text(lang)) { session.go(CheinLink.to(link.page)) }
+                        .foregroundStyle(CheinColor.accent)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+            }
+            .font(.chein(.subhead, weight: .medium))
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+        }
+    }
+
+    private struct L17TdStatus {
+        let tint: Color
+        let word: CheinCopy
+        var link: (title: CheinCopy, page: String)? = nil
+    }
+
+    private var status: L17TdStatus? {
+        if state == "sold-out" { return L17TdStatus(tint: CheinColor.warning, word: L17Copy("本期已售罄", "Sold out")) }
+        if state == "ended" { return L17TdStatus(tint: CheinPaper.ink3, word: L17Copy("已截止", "Closed")) }
+        if applied {
+            let word = liveMode ? L17Copy("已报名", "Signed up") : L17Copy("已购 · 90 天内可玩", "Bought · playable for 90 days")
+            return L17TdStatus(tint: CheinColor.success, word: word, link: (L17Copy("票夹", "Tickets"), "ticket-wallet"))
+        }
+        if signedOut { return L17TdStatus(tint: CheinPaper.ink3, word: L17Copy("未登录", "Signed out"), link: (L17Copy("登录", "Sign in"), "login")) }
+        return nil
+    }
+
+    /// `R2.stats`: equal columns, 30 pt bold value with a 15 pt unit, 13 pt label. Distance is sample-only.
+    private var bigStats: some View {
+        var items: [(String, CheinCopy, CheinCopy)] = [("\(topic.nodes)", L17Copy("站", ""), L17Copy("站点", "Stops"))]
+        if !liveMode { items.append(("3.2", L17Copy("公里", "km"), L17Copy("全程", "Distance"))) }
+        items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time")))
+        return HStack(alignment: .top, spacing: 12) {
+            ForEach(items.indices, id: \.self) { index in
+                let item = items[index]
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(item.0)
+                            .font(.title.bold())
+                            .monospacedDigit()
+                            .foregroundStyle(CheinPaper.ink)
+                        if !item.1.text(lang).isEmpty {
+                            Text(item.1.text(lang))
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink2)
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    Text(item.2.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 26)
+    }
+
+    /// Every stop of every chapter, in route order.
+    private var stops: [L17Node] { L17Data.chapters.flatMap(\.nodes) }
+
+    /// proto `STOP_SEAL`; a live stop stamps the first character of its name.
+    private func stopSeal(_ node: L17Node) -> String {
+        let sample = ["n1": "思", "n2": "周", "n3": "音", "n4": "世", "n5": "和", "n6": "塔"]
+        return liveMode ? String(node.name.zh.prefix(1)) : (sample[node.id] ?? String(node.name.zh.prefix(1)))
+    }
+
+    /// Stamped stops: the sample `applied` run has two; the live contract carries no progress.
+    private var stampedStops: Int { applied && !liveMode ? 2 : 0 }
+
+    /// 沿途印章: a 40 pt seal per stop (dashed until stamped) over its name; a tap opens the 路线 tab.
+    @ViewBuilder
+    private var stopSeals: some View {
+        let nodes = stops
+        if !nodes.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L17Copy("沿途印章", "Stamps on the route").text(lang))
+                    .font(.system(.title2, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                Text("\(stampedStops)/\(nodes.count)")
+                    .font(.chein(.subhead, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 30)
+            .padding(.bottom, 12)
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
+                    Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { tab = 2 } }) {
+                        VStack(spacing: 8) {
+                            CheinSeal(stopSeal(node), size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: index < stampedStops)
+                            Text(node.name.text(lang))
+                                .font(.caption2)
+                                .foregroundStyle(CheinPaper.ink2)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .accessibilityLabel(Text(node.name.text(lang)))
+                    .accessibilityValue(Text(index < stampedStops ? L17Copy("已盖章", "Stamped").text(lang) : L17Copy("未盖章", "Not stamped").text(lang)))
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    /// `R2.cta`: ♡ glass circle and the primary capsule, docked over a fade into the page ground; `bottom` is the
+    /// home-indicator inset (the scroll view ignores the safe area).
+    private func dock(bottom: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            Button(action: toggleFav) {
+                Image(systemName: saved ? "heart.fill" : "heart")
+                    .font(.title3.weight(.semibold))
+                    .symbolEffect(.bounce, value: favTaps)
+            }
+            .buttonStyle(CheinDockButtonStyle(.glass))
+            .cheinHaptic(.light, trigger: favTaps)
+            .accessibilityLabel(Text(L17Copy("收藏", "Save").text(lang)))
+            .accessibilityAddTraits(saved ? .isSelected : [])
+            Button(action: ctaAction) {
+                Text(ctaTitle.text(lang)).monospacedDigit()
+            }
+            .buttonStyle(CheinDockButtonStyle(.primary))
+            .disabled(ctaOff)
+            .opacity(ctaOff ? 0.4 : 1)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 16 + bottom)
+        .background {
+            LinearGradient(stops: [.init(color: CheinPaper.ground.opacity(0), location: 0), .init(color: CheinPaper.ground, location: 0.36)],
+                           startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
+        }
     }
 
     private var hairline: some View {
-        Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
-    }
-
-    private func stat(_ label: CheinCopy, _ value: String, sub: CheinCopy? = nil, stars: Double? = nil) -> some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(width: 0.5, height: CheinSpace.titleToContent + CheinSpace.side)
-            VStack(spacing: 3) {
-                L17Text(label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                Text(value)
-                    .font(.chein(.title3, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                if let stars {
-                    L17Stars(rating: stars)
-                } else if let sub {
-                    L17Text(sub, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(width: L17Metric.hero / 2)
-        .frame(minHeight: CheinSpace.rowHeight)
-        .accessibilityElement(children: .combine)
+        Rectangle().fill(CheinPaper.line).frame(height: 0.5)
     }
 
     private var journey: some View {
@@ -1028,7 +963,7 @@ struct L17TopicDetail: View {
         .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
         .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
         .padding(.horizontal, L17Metric.inset)
-        .padding(.top, 6)
+        .padding(.top, 28)
         .padding(.bottom, CheinSpace.side + 2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(L17Copy("我的旅程", "My journey").text(lang)))
@@ -2864,7 +2799,6 @@ struct L17TopicTickets: View {
     @State private var retrying = false
     @State private var pulse = false
     @State private var shown = false
-    @State private var compactTitle = false
     @State private var narrow = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
@@ -2910,35 +2844,21 @@ struct L17TopicTickets: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                L17BackButton()
-                Spacer(minLength: L17Metric.tight)
-                L17IconButton(name: "magnifyingglass", label: L17Copy("搜索", "Search")) { session.go(CheinLink.to("topic-list")) }
-                    .background(.ultraThinMaterial, in: Circle())
-            }
-            .overlay {
-                if compactTitle && !largeText {
-                    L17Text(L17Copy("主题", "Themes"), style: .body, weight: .semibold, alignment: .center)
-                        .accessibilityAddTraits(.isHeader)
-                        .allowsHitTesting(false)
-                }
-            }
-            .padding(.leading, L17Metric.tight)
-            .padding(.trailing, L17Metric.inset)
-            .frame(minHeight: CheinHit.minimum)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L17Text(L17Copy("主题", "Themes"), style: .largeTitle, weight: .bold)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityHidden(compactTitle && !largeText)
-                        .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY <= 0 } action: { compactTitle = $0 }
-                        .padding(.horizontal, L17Metric.inset)
-                        .padding(.bottom, L17Metric.block - gap)
                     ticketContent
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle(L17Copy("主题", "Themes").text(lang))
+        .l17LargeTitle()
+        .toolbar {
+            ToolbarItem(placement: .l17Lead) { L17BackButton() }
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "magnifyingglass", label: L17Copy("搜索", "Search")) { session.go(CheinLink.to("topic-list")) }
+            }
+        }
         .l17Chrome($session)
         .task { await load() }
     }
@@ -3356,4 +3276,9 @@ struct L17CharacterCard: View {
     private func close(_ then: (() -> Void)?) {
         if let then { then() } else { onClose() }
     }
+}
+
+#Preview("topic-detail · parity 1220") {
+    L17TopicsScreen(pageID: "topic-detail", state: "normal")
+        .preferredColorScheme(.dark)
 }

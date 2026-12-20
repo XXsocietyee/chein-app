@@ -129,7 +129,6 @@ struct L17PageFrame: View {
             L17TopicsPage(pageID: pageID, params: params, session: $session)
         }
         .environment(\.l17Back, back)
-        .cheinHidesSystemBar()
         .onChange(of: session.destination) { _, next in
             guard let next else { return }
             let params = session.destinationParams
@@ -168,11 +167,14 @@ struct L17BackButton: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @Environment(\.l17Back) private var back
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
-        // At the lane's root (opened from another lane) there is nothing to dismiss: go back there.
-        CheinBackButton {
-            if let back { back() } else if isPresented { dismiss() } else { CheinRoute.exitRoute() }
+        // A pushed page has the system back; at the lane's root (opened from another lane) go back there.
+        if !pushed {
+            CheinBackButton {
+                if let back { back() } else if isPresented { dismiss() } else { CheinRoute.exitRoute() }
+            }
         }
     }
 }

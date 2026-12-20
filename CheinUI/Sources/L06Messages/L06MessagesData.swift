@@ -45,6 +45,7 @@ public struct L06LivePost: Sendable {
     public let verified: Bool
     public let topic: String
     public let body: String
+    /// Server publish time as sent; the page formats it (`CheinPostTime`).
     public let when: String
     public let likes: Int?
     public let comments: Int?

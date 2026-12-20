@@ -131,13 +131,6 @@ struct TopicMerchantInfoScreen: View {
         ZStack(alignment: .top) {
             CheinColor.ground.ignoresSafeArea()
             content
-            L18TpmNav(
-                title: nil,
-                clear: showsChrome,
-                solid: !showsChrome || pastHero,
-                onBack: goBack,
-                onMore: moreAction
-            )
             if let box = ask {
                 L18TpmDialog(
                     title: box.title,
@@ -150,9 +143,10 @@ struct TopicMerchantInfoScreen: View {
                 .zIndex(2)
             }
         }
+        .l18TpmNav(nil, onBack: goBack, onMore: moreAction)
         .l18Stage(item: $sheet, kind: { $0.kind }) { sheetBody($0) }
         .l18TpmToast($toast, bottom: hasBar ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop)
-        .l18SwipeBack(enabled: sheet == nil && ask == nil && pushed == nil) { goBack() }
+        .l18SwipeGuard(sheet == nil && ask == nil && pushed == nil)
         .onChange(of: state) { _, next in withAnimation(CheinMotion.pop) { live = next } }
         .cheinHaptic(.success, trigger: acceptedTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-info")

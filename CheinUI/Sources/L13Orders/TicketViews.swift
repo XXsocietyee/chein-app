@@ -454,11 +454,6 @@ struct L13TicketWalletView: View {
                 if showsDeck {
                     atmosphere
                 }
-                L13Text(copy: L13Copy.tickets, style: .largeTitle, weight: .bold)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 92 + drop)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .zIndex(3)
                 if showsDeck {
                     teamSlot
                         .padding(.top, 146 + drop)
@@ -495,7 +490,7 @@ struct L13TicketWalletView: View {
             }
         }
         .ignoresSafeArea(.container, edges: typeSize.isAccessibilitySize ? [] : [.top, .bottom])
-        .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: nil))
+        .modifier(L13Chrome(title: L13Copy.tickets, clear: true, trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .overlay { L13CoverHost(stack: $covers) }
         .onChange(of: current.locked, initial: true) { _, locked in
@@ -527,10 +522,6 @@ struct L13TicketWalletView: View {
     private func accessibleWallet(width: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                L13Text(copy: L13Copy.tickets, style: .largeTitle, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
                 if showsDeck {
                     if current.team != nil && !flipped { teamSlot }
                     deck(height: L13PresentMetrics.deckHeight, maxWidth: width - 2 * CheinSpace.side)
@@ -2087,81 +2078,12 @@ private struct L13PanelKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// The system swipe pops a pushed page; while one of its covers is up the swipe is off, so it cannot pop the page under it.
 struct L13EdgeBack: ViewModifier {
     var blocked: Bool
-    @EnvironmentObject private var session: L13Session
-    @State private var drag: CGFloat = 0
-    @State private var armed = false
-    @State private var width: CGFloat = 1
-    @State private var edgeZone = false
-    @State private var edgeFelt = false
 
     func body(content: Content) -> some View {
-        content
-            .offset(x: drag)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.preference(key: L13PanelKey.self, value: proxy.size.width)
-                }
-            }
-            .onPreferenceChange(L13PanelKey.self) { width = max($0, 1) }
-            .simultaneousGesture(gesture)
-            .preference(key: CheinInnerNavigation.self, value: !blocked)
-    }
-
-    private var gesture: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                guard !blocked else { return }
-                if !armed {
-                    let fromEdge = value.startLocation.x < 24
-                    let sideways = abs(value.translation.width) > abs(value.translation.height)
-                    armed = fromEdge && sideways && value.translation.width > 0
-                }
-                guard armed else { return }
-                let raw = value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = raw < 0 ? raw / 3 : raw
-                }
-                let inside = raw > width * 0.5
-                if inside {
-                    if edgeZone == false {
-                        edgeZone = true
-                        edgeFelt = true
-                        session.pulse(.light)
-                    }
-                } else {
-                    edgeZone = false
-                }
-            }
-            .onEnded { value in
-                let wasArmed = armed
-                armed = false
-                let velocity = value.velocity.width
-                guard !blocked, wasArmed else {
-                    if drag != 0 {
-                        let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L13Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                        withAnimation(motion) { drag = 0 }
-                    }
-                    edgeZone = false
-                    edgeFelt = false
-                    return
-                }
-                if value.predictedEndTranslation.width > width * 0.5 {
-                    if edgeFelt == false { session.pulse(.light) }
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L13Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { drag = width }
-                    session.back()
-                } else {
-                    if edgeFelt == false { session.pulse(.selection) }
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L13Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { drag = 0 }
-                }
-                edgeZone = false
-                edgeFelt = false
-            }
+        content.cheinSystemSwipeBack(blocked ? false : nil)
     }
 }
 

@@ -29,6 +29,8 @@ extension L01Pictures {
 extension L01Fixtures.FeedCard {
     /// 我的 → 帖文 republishes cards as `me-<id>`; pictures follow the original card.
     var bBaseID: String { id.hasPrefix("me-") ? String(id.dropFirst(3)) : id }
+    /// 帖文详情 and 回复: a live card opens the server post id.
+    var detailParams: [String: String] { ["id": liveID.map(String.init) ?? bBaseID] }
     var bPictures: [String] { L01Pictures.feedPhotos(bBaseID) }
     /// threads.js: your own posts use `P.data.me.avatar`.
     var bFace: String { mine ? L01Pictures.meAvatar : L01Pictures.feedFace(bBaseID) }

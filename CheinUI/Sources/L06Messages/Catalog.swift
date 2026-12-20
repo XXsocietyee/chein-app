@@ -84,8 +84,6 @@ private struct L06RouteStack: View {
     @StateObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
-    /// The top page pops its own pushes (the live chat's message detail): edge-back is its, not this stack's.
-    @State private var topHandlesBack = false
     let presentation: L06Presentation
 
     init(root: L06Route, presentation: L06Presentation) {
@@ -94,28 +92,15 @@ private struct L06RouteStack: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            ZStack {
-                ForEach(Array(session.stack.enumerated()), id: \.element.id) { index, route in
-                    let top = index == session.stack.count - 1
-                    screen(route)
-                        .id(route.id)
-                        .onPreferenceChange(CheinInnerNavigation.self) { active in
-                            if top { topHandlesBack = active }
-                        }
-                        .scaleEffect(pageScale(index))
-                        .offset(x: pageX(index, width: width))
-                        .allowsHitTesting(top && session.edge == 0)
-                        .transition(session.zoom ? AnyTransition.scale.combined(with: .opacity) : .move(edge: .trailing))
-                }
-                L06Chrome()
-            }
-            .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.stack.count)
-            .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.zoom)
-            .animation(session.draggingEdge ? nil : (session.edge == 0 ? CheinMotion.swipeBackCancel : CheinMotion.swipeBackFinish), value: session.edge)
-            .simultaneousGesture(edgeSwipe(width))
-            .onChange(of: session.stack.count) { _, _ in topHandlesBack = false }
+        // Each page above the first is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            if let root = session.stack.first { screen(root) }
+        } destination: { push in
+            L06PushedRoute(push: push, session: session) { screen($0) }
+        } chrome: { page in
+            page
+                .overlay { L06Chrome() }
+                .environmentObject(session)
         }
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
@@ -124,34 +109,16 @@ private struct L06RouteStack: View {
         .onChange(of: lang) { _, new in session.lang = new }
     }
 
-    private func pageScale(_ index: Int) -> CGFloat {
-        let depth = session.stack.count - 1 - index
-        if depth == 1, session.zoom { return 0.94 }
-        return 1
-    }
-
-    private func pageX(_ index: Int, width: CGFloat) -> CGFloat {
-        let depth = session.stack.count - 1 - index
-        if depth == 0 { return session.edge }
-        if depth == 1, !session.zoom {
-            let progress = min(1, session.edge / max(width, 1))
-            return -width * 0.3 * (1 - progress)
-        }
-        return 0
-    }
-
-    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                guard session.stack.count > 1, !topHandlesBack else { return }
-                guard value.startLocation.x < CheinSpace.side else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                session.followEdge(value.translation.width)
+    /// The pages above the first as the lane path; a system pop drops them from the session.
+    private var pushes: Binding<[L06Push]> {
+        let session = session
+        return Binding(
+            get: { session.stack.dropFirst().map { L06Push(id: $0.id) } },
+            set: { next in
+                let kept = Set(next.map(\.id))
+                session.stack = Array(session.stack.prefix(1)) + session.stack.dropFirst().filter { kept.contains($0.id) }
             }
-            .onEnded { value in
-                guard session.draggingEdge else { return }
-                session.endEdge(pastHalf: value.translation.width > width * 0.5, width: width)
-            }
+        )
     }
 
     @ViewBuilder
@@ -193,12 +160,8 @@ private struct L06RouteStack: View {
     private func missingProfile(_ title: CheinCopy) -> some View {
         let back = session.friendProfileBack(local: localBack)
         return VStack(alignment: .leading, spacing: 0) {
-            if let back { CheinBackButton(action: back) }
+            if let back { L06Back(action: back) }
             ScrollView {
-                L06Label(title, style: .largeTitle, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
                 L06PeopleEmpty(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"),
@@ -210,6 +173,8 @@ private struct L06RouteStack: View {
             }
         }
         .cheinGround(.content)
+        .navigationTitle(title.text(lang))
+        .l06TitleMode(large: true)
     }
 
     private func unavailable(_ title: CheinCopy, pageID: String) -> some View {
@@ -241,12 +206,9 @@ private struct L06RouteStack: View {
             if let raw = route.params["conversation"], let conversationID = Int(raw), conversationID > 0,
                let data = L06Live.data {
                 if let chat = data.chatDestination(conversationID: conversationID) {
-                    // This stack has no navigation bar: the hosted chat draws its own back + safety controls.
+                    // Pushed, the chat keeps the system bar and back; at the lane root it draws its own back.
                     // Its message-detail links still need a NavigationStack, or they render disabled (QA-040).
-                    CheinNavigationRoot {
-                        chat.toolbar(.hidden, for: .navigationBar)
-                    }
-                    .environment(\.cheinLocalBack, { chatBack() })
+                    L06LiveChat(chat: chat) { chatBack() }
                 } else {
                     unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
                 }

@@ -145,7 +145,7 @@ struct BadgesPage: View {
     private var lit: Int { all.filter { !$0.locked }.count }
 
     var body: some View {
-        L16Page(title: title, collapses: false, trail: {
+        L16Page(title: title, trail: {
             L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
                 bus.share()
             }

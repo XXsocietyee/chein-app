@@ -27,6 +27,7 @@ extension EnvironmentValues {
 /// movement selects the pin (1.15×, orange) and the card springs in again.
 /// The editor supplies the current chapters. A standalone map starts empty.
 struct PublishMapScreen: View {
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -132,7 +133,7 @@ struct PublishMapScreen: View {
         .background(CheinColor.ground.ignoresSafeArea())
         .overlay(alignment: .bottom) { toastView }
         .animation(CheinMotion.pop, value: toastSeq)
-        .l18SwipeBack(enabled: dragging == nil) { goBack() }
+        .l18SwipeGuard(dragging == nil)
         .cheinHaptic(.medium, trigger: liftTick)
         .cheinHaptic(.light, trigger: dropTick)
         .cheinHaptic(.selection, trigger: pickTick)
@@ -157,7 +158,9 @@ struct PublishMapScreen: View {
 
     private var nav: some View {
         HStack(spacing: CheinSpace.cardGap) {
-            L18MapGlassButton(system: "chevron.left", label: L18Copy.back, haptic: .selection) { goBack() }
+            if !hasSystemBack {
+                L18MapGlassButton(system: "chevron.left", label: L18Copy.back, haptic: .selection) { goBack() }
+            }
             Spacer(minLength: 0)
             L18Label(copy: CheinCopy(zh: "地图模式", en: "Map mode"), style: .body, weight: .semibold, align: .center)
             Spacer(minLength: 0)

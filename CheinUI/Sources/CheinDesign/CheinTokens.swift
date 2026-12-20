@@ -36,10 +36,6 @@ private enum CheinLocalBackKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
 }
 
-private enum CheinInScreenBackKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 private enum CheinSetLangKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable (CheinLang) -> Void)? = nil
 }
@@ -53,12 +49,6 @@ extension EnvironmentValues {
     public var cheinLocalBack: (@MainActor @Sendable () -> Void)? {
         get { self[CheinLocalBackKey.self] }
         set { self[CheinLocalBackKey.self] = newValue }
-    }
-
-    /// `cheinLocalBack` pops a page its container draws in its own in-screen stack (see `cheinInScreenBack`).
-    public var cheinLocalBackIsInScreen: Bool {
-        get { self[CheinInScreenBackKey.self] }
-        set { self[CheinInScreenBackKey.self] = newValue }
     }
 
     /// Only for explicit tab changes. Detail pushes keep their own navigation stack.
@@ -322,14 +312,5 @@ extension View {
         #else
         self
         #endif
-    }
-}
-
-extension View {
-    /// Back for a page a container draws in its own in-screen stack (not a navigation push). A lane root shown there
-    /// uses it, instead of popping the navigation page that holds the whole container.
-    public func cheinInScreenBack(_ back: (@MainActor @Sendable () -> Void)?) -> some View {
-        environment(\.cheinLocalBack, back)
-            .environment(\.cheinLocalBackIsInScreen, back != nil)
     }
 }

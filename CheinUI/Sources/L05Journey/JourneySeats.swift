@@ -45,7 +45,7 @@ struct JourneySeatsPage: View {
     }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby")) {
+        L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby"), showsLargeTitle: false) {
             if showsLobby {
                 VStack(spacing: 0) {
                     ScrollView {

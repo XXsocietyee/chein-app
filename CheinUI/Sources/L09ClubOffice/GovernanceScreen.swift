@@ -150,7 +150,6 @@ struct GovernanceScreen: View {
                 manageBody
             }
         }
-        .clubSwipeBack { office.back() }
         .clubSheet(item: shownSheet, kind: { $0.isForm ? .tall : .medium }) { sheetBody($0) }
         .cheinHaptic(.selection, trigger: pickTick)
         .task(id: liveRun) { await loadLive() }

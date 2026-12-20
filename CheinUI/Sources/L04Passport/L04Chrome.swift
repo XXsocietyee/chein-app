@@ -243,53 +243,20 @@ struct L04Host: View {
     let state: String
     let params: [String: String]
     @StateObject private var session = L04Session()
-    @State private var sealOn = false
-    @State private var edgeX: CGFloat = 0
-    @State private var edgeLive = false
-    @State private var finishTick = 0
-    @State private var cancelTick = 0
-    @State private var popTask: Task<Void, Never>?
-    @State private var goIn = false
-    @State private var goGave = false
-
-    private var topID: String { session.path.last?.pageID ?? pageID }
 
     var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            ZStack {
-                L04Router(pageID: pageID, state: state, params: params)
-                    .offset(x: baseX(width))
-                    .allowsHitTesting(session.path.isEmpty)
-                    .accessibilityHidden(!session.path.isEmpty)
-                ForEach(Array(session.path.enumerated()), id: \.element.id) { index, step in
-                    L04Router(pageID: step.pageID, state: step.state, params: step.params)
-                        .offset(x: layerX(index, width))
-                        .allowsHitTesting(index == session.path.count - 1)
-                        .accessibilityHidden(index != session.path.count - 1)
-                        .zIndex(Double(index + 1))
-                        .transition(.offset(x: width))
-                }
-            }
-            .animation(edgeLive ? nil : CheinMotion.push, value: session.path.count)
-            .overlay(alignment: .leading) {
-                Color.clear
-                    .frame(width: CheinSpace.titleToContent)
-                    .contentShape(Rectangle())
-                    .gesture(edgeSwipe(width))
-                    .allowsHitTesting(session.path.isEmpty == false)
-            }
+        // Each step is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            L04Router(pageID: pageID, state: state, params: params)
+        } destination: { push in
+            L04PushedStep(push: push, session: session)
+        } chrome: { content in
+            L04PageChrome(session: session) { content }
         }
-        .environmentObject(session)
         .cheinHaptic(.success, trigger: session.successTick)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .cheinHaptic(.warning, trigger: session.warningTick)
         .cheinHaptic(.heavy, trigger: session.sealTick)
-        .cheinHaptic(.light, trigger: finishTick)
-        .cheinHaptic(.selection, trigger: cancelTick)
-        .overlay(alignment: .bottom) { toast }
-        .overlay { if sealOn { L04Seal().transition(.opacity) } }
-        .animation(CheinMotion.pop, value: sealOn)
         .overlay { L04ShareLayer(session: session, level: 0) }
         .onChange(of: session.toastTick) { _, tick in
             Task { @MainActor in
@@ -297,14 +264,71 @@ struct L04Host: View {
                 if session.toastTick == tick { session.toast = nil }
             }
         }
-        .onChange(of: session.sealTick) { _, tick in
-            guard tick > 0 else { return }
-            sealOn = true
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(900))
-                if session.sealTick == tick { sealOn = false }
+    }
+
+    /// The steps as the lane path; a system pop drops those steps from the session.
+    private var pushes: Binding<[L04Push]> {
+        let session = session
+        return Binding(
+            get: { session.path.map { L04Push(id: $0.id) } },
+            set: { next in
+                let kept: Set<UUID> = Set(next.map(\.id))
+                let left: [L04Step] = session.path.filter { kept.contains($0.id) }
+                if left.count != session.path.count { session.path = left }
             }
+        )
+    }
+}
+
+struct L04Push: Hashable {
+    let id: UUID
+}
+
+private enum L04PushedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// A step this lane pushed onto the navigation stack: the system bar and back pop it.
+    var l04Pushed: Bool {
+        get { self[L04PushedKey.self] }
+        set { self[L04PushedKey.self] = newValue }
+    }
+}
+
+/// A pushed step, read live from the session.
+private struct L04PushedStep: View {
+    let push: L04Push
+    @ObservedObject var session: L04Session
+
+    var body: some View {
+        if let step = session.path.first(where: { $0.id == push.id }) {
+            L04Router(pageID: step.pageID, state: step.state, params: step.params)
+                .environment(\.l04Pushed, true)
         }
+    }
+}
+
+/// The lane's toast and seal, on every page it shows.
+private struct L04PageChrome<Content: View>: View {
+    @ObservedObject var session: L04Session
+    @ViewBuilder let content: Content
+    @State private var sealOn = false
+
+    var body: some View {
+        content
+            .environmentObject(session)
+            .overlay(alignment: .bottom) { toast }
+            .overlay { if sealOn { L04Seal().transition(.opacity) } }
+            .animation(CheinMotion.pop, value: sealOn)
+            .onChange(of: session.sealTick) { _, tick in
+                guard tick > 0 else { return }
+                sealOn = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(900))
+                    if session.sealTick == tick { sealOn = false }
+                }
+            }
     }
 
     @ViewBuilder private var toast: some View {
@@ -313,73 +337,6 @@ struct L04Host: View {
                 .padding(.bottom, CheinSpace.sectionTop)
                 .padding(.horizontal, CheinSpace.side)
         }
-    }
-
-    private func baseX(_ width: CGFloat) -> CGFloat {
-        guard session.path.count == 1 else { return 0 }
-        let progress = min(1, max(0, edgeX / max(width, 1)))
-        return -width * 0.3 * (1 - progress)
-    }
-
-    private func layerX(_ index: Int, _ width: CGFloat) -> CGFloat {
-        let top = session.path.count - 1
-        if index == top { return edgeX }
-        if index == top - 1 {
-            let progress = min(1, max(0, edgeX / max(width, 1)))
-            return -width * 0.3 * (1 - progress)
-        }
-        return 0
-    }
-
-    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
-        let limit = max(width, 1)
-        return DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { value in
-                guard session.path.isEmpty == false else { return }
-                guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.side else { return }
-                popTask?.cancel()
-                let inside = value.translation.width > limit * 0.5
-                if inside && !goIn {
-                    goIn = true
-                    goGave = true
-                    finishTick += 1
-                } else if !inside {
-                    goIn = false
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    edgeLive = true
-                    edgeX = L04Feel.resist(value.translation.width, range: 0...limit)
-                }
-            }
-            .onEnded { value in
-                guard session.path.isEmpty == false, edgeLive else { return }
-                let go = value.predictedEndTranslation.width > limit * 0.5
-                let velocity = value.velocity.width
-                edgeLive = false
-                goIn = false
-                if go {
-                    if !goGave { finishTick += 1 }
-                    goGave = false
-                    withAnimation(L04Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)) { edgeX = limit }
-                    let token = session.path.last?.id
-                    popTask = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(360))
-                        guard !Task.isCancelled else { return }
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            if session.path.last?.id == token { session.path.removeLast() }
-                            edgeX = 0
-                        }
-                    }
-                } else {
-                    if !goGave { cancelTick += 1 }
-                    goGave = false
-                    withAnimation(L04Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)) { edgeX = 0 }
-                }
-            }
     }
 }
 
@@ -465,6 +422,9 @@ enum L04Entry: Equatable {
         default: return .local
         }
     }
+
+    /// The App's run detail for one 漫游记录 row.
+    static func recordPath(_ id: String) -> String { "roam-record/" + id }
 }
 
 struct L04Router: View {
@@ -485,19 +445,29 @@ struct L04Router: View {
                 CheinBackButton { close() }
             }
         case .missingRecord:
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                    L04Header(title: L04Copy.thisRoam, back: close)
-                    L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                                title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
-                        session.open(CheinLink.to("roam-history"))
-                    }
-                }
+            if let sessionPage, let id = params["ts"], !id.isEmpty {
+                // MP subpackageRoam/session?sessionId=: the history row's own id (server:<sessionId> or a local ts).
+                sessionPage(L04Entry.recordPath(id))
+                    .environment(\.cheinLocalBack, { close() })
+            } else {
+                missingRecord
             }
-            .l04Fill(CheinColor.ground)
         case .local:
             localPage
         }
+    }
+
+    private var missingRecord: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                L04Header(title: L04Copy.thisRoam, back: close)
+                L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                            title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+                    session.open(CheinLink.to("roam-history"))
+                }
+            }
+        }
+        .l04Fill(CheinColor.ground)
     }
 
     private func close() {
@@ -521,7 +491,6 @@ struct L04Router: View {
             default: CheinRoutedPage(id: pageID, params: params) { PassportPage(state: "error") }
             }
         }
-        .cheinHidesSystemBar()
     }
 }
 
@@ -533,41 +502,71 @@ struct L04Header: View {
     var back: (() -> Void)? = nil
     var titleSpacing: CGFloat = CheinSpace.side
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l04HasSystemBack) private var hasSystemBack
     @EnvironmentObject private var session: L04Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: titleSpacing) {
-            HStack(spacing: CheinSpace.side) {
-                if showsBack {
-                    CheinBackButton { if let back { back() } else { session.pop() } }
-                }
-                Spacer(minLength: 0)
-                if showsShare {
-                    L04Hit(haptic: .light) { session.presentShare() } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            // The prototype's nav share control is a dark round button with a hairline rim.
-                            .background(CheinColor.surface.opacity(0.72), in: Circle())
-                            .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
-                            .contentShape(Circle())
-                    }
-                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
-                }
-            }
-            Text(title.text(lang))
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap()
+        Group {
             if let subtitle {
                 Text(subtitle.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
+                    .padding(.horizontal, CheinSpace.side)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .navigationTitle(title.text(lang))
+        .l04LargeTitle()
+        .toolbar {
+            if showsBack && !hasSystemBack {
+                ToolbarItem(placement: .l04Lead) {
+                    CheinBackButton { if let back { back() } else { session.pop() } }
+                }
+            }
+            if showsShare {
+                ToolbarItem(placement: .l04Trail) {
+                    Button { session.presentShare() } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
+                }
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The page sits on a navigation stack above another page, so the system bar already has a back.
+    var l04HasSystemBack: Bool { l04Pushed || cheinPushedPage }
+}
+
+extension ToolbarItemPlacement {
+    static var l04Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l04Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l04LargeTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
     }
 }
 
