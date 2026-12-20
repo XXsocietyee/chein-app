@@ -31,11 +31,10 @@ struct L02MyLikes: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            CheinAmbientGround()
             scroll
             overlays
         }
-        .l02Screen()
+        .l02PaperScreen()
         .l02SNBar(L02SNCopy.saved.text(lang), onBack: { session.pop() })
         .onAppear(perform: openTab)
         .cheinHaptic(.light, trigger: likeTaps)
@@ -53,8 +52,10 @@ struct L02MyLikes: View {
     private var scroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L02SNTabs(titles: tabs, selection: $tab, inactiveInk: CheinColor.textPrimary.opacity(0.72))
-                    .padding(.bottom, showNote ? 0 : CheinRadius.xs)
+                CheinPaperSegmented(tabs, selection: $tab)
+                    .padding(.horizontal, L02A1.side)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, showNote ? 0 : CheinRadius.s)
                 if showNote { noteButton }
                 pane
                     .id(tab)
@@ -73,7 +74,7 @@ struct L02MyLikes: View {
                 Image(systemName: "info.circle")
                     .font(.chein(.caption))
             }
-            .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
+            .foregroundStyle(CheinPaper.ink3)
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
@@ -196,7 +197,7 @@ struct L02MyLikes: View {
             }
             Text(loadedLine.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinPaper.ink3)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.xs)
                 .padding(.bottom, CheinSpace.cardGap)
@@ -208,26 +209,28 @@ struct L02MyLikes: View {
     private func postCard(_ post: L02PostCard) -> some View {
         let on = liked.contains(post.id)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: CheinRadius.s - CheinRadius.xs / 4) {
+            HStack(spacing: 10) {
                 CheinPicture(L02Pic.avatar)
-                    .frame(width: CheinSpace.sectionTop + CheinRadius.xs / 2, height: CheinSpace.sectionTop + CheinRadius.xs / 2)
+                    .frame(width: 34, height: 34)
                     .clipShape(Circle())
                 Text(post.who.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { postMenu = post.id }
             }
             Text(post.text.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink)
                 .lineSpacing(CheinRadius.xs / 2)
                 .l02Wrap()
-                .padding(.vertical, CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 10)
             L02LivePicture(url: post.imageURL, fallback: L02Pic.post(post.id))
                 .frame(maxWidth: .infinity, minHeight: picHeight, maxHeight: picHeight)
-                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .background(CheinPaper.well)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 Button {
                     likeTaps += 1
@@ -235,28 +238,28 @@ struct L02MyLikes: View {
                         if on { _ = liked.remove(post.id) } else { _ = liked.insert(post.id) }
                     }
                 } label: {
-                    lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinColor.sealInk : CheinColor.textSecondary)
+                    lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
                         .scaleEffect(on ? 1.06 : 1)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").text(lang)))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 Button { session.open(CheinLink.to("square"), item: post.id) } label: {
-                    lineLabel("bubble.right", "\(post.comments)", CheinColor.textSecondary)
+                    lineLabel("bubble.right", "\(post.comments)", CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").text(lang)))
                 Spacer(minLength: CheinSpace.side)
                 Button { share = true } label: {
-                    lineLabel("square.and.arrow.up", nil, CheinColor.textSecondary)
+                    lineLabel("square.and.arrow.up", nil, CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(L02Copy.share.text(lang)))
             }
         }
-        .padding(.horizontal, CheinSpace.side - 2)
-        .padding(.vertical, 4)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture { session.open(CheinLink.to("square"), item: post.id) }
         .contextMenu {
@@ -290,16 +293,16 @@ struct L02MyLikes: View {
                 .onTapGesture { openFav(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "打开\(item.name.zh)", en: "Open \(item.name.en)").text(lang)))
                 .accessibilityAddTraits(.isButton)
-            LinearGradient(colors: [.clear, CheinColor.ground.opacity(0.78)], startPoint: .center, endPoint: .bottom)
+            LinearGradient(colors: [.clear, CheinPaper.ground.opacity(0.78)], startPoint: .center, endPoint: .bottom)
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(item.name.text(lang))
                     .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
                 Text(item.type.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
                     .l02Wrap()
             }
             .padding(.leading, CheinSpace.side)
@@ -308,7 +311,7 @@ struct L02MyLikes: View {
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
                 L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { share = true }
-                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinColor.sealInk, haptic: .light, size: L02SNMetric.favAction) { unsave(item.id) }
+                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(item.id) }
             }
             .padding(CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .bottomTrailing)
@@ -326,7 +329,8 @@ struct L02MyLikes: View {
     // MARK: data
 
     private var favHeight: CGFloat { CheinSpace.rowHeight * 3 + CheinRadius.xs + 2 }
-    private var picHeight: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2 }
+    /// `.home-search-post .pic`: 150 pt.
+    private var picHeight: CGFloat { 150 }
 
     private var visiblePosts: [L02PostCard] { (livePosts ?? L02Favs.posts).filter { !session.hiddenFavs.contains($0.id) } }
     private var visibleFavs: [L02Fav] {
@@ -471,6 +475,11 @@ struct L02MyLikes: View {
     }
 }
 
+/// Direction A 朱印 page metrics (prototype `.a1-*` side margin is 20 pt).
+enum L02A1 {
+    static let side: CGFloat = 20
+}
+
 fileprivate enum L02SNMetric {
     /// `.home-search-fav .ac .glass-btn{width:40px;height:40px}`
     static let favAction: CGFloat = CheinHit.minimum - CheinRadius.xs / 2
@@ -508,11 +517,9 @@ struct L02Notifications: View {
             scroll
             overlays
         }
-        .l02Screen()
+        .l02PaperScreen()
         .l02SNBar(L02SNCopy.notifications.text(lang), onBack: { session.pop() }) {
-            L02SNGlassButton(system: "gearshape", label: L02SNCopy.settings) {
-                session.open(CheinLink.to("notify-settings"))
-            }
+            // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
         }
         .cheinHaptic(.success, trigger: successTaps)
@@ -540,11 +547,12 @@ struct L02Notifications: View {
                         L02SNBanner(symbol: "wifi.slash", text: L02Copy.offline.text(lang))
                             .padding(.bottom, CheinRadius.s)
                     }
-                    L02SNTabs(titles: tabs, selection: $tab)
+                    CheinPaperSegmented(tabs, selection: $tab)
+                        .padding(.horizontal, L02A1.side)
                     stateBody
                 }
             }
-            .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
+            .padding(.top, CheinRadius.xs)
             .padding(.bottom, CheinSpace.sectionTop * 2)
             .animation(CheinMotion.push, value: showPushCard)
         }
@@ -594,7 +602,7 @@ struct L02Notifications: View {
                         ) {
                             L02SNNoticeRow(
                                 item: item,
-                                thumb: ["n1", "n2", "n6"].contains(item.id),
+                                thumb: ["n0", "n1", "n2"].contains(item.id),
                                 onOpen: { open(item) },
                                 onMore: { rowMenu = item.id }
                             )
@@ -610,19 +618,16 @@ struct L02Notifications: View {
 
     private var unreadLine: some View {
         let count = session.unread
-        return HStack(spacing: CheinSpace.side) {
-            Text(count > 0 ? CheinCopy(zh: "\(count) 条未读", en: "\(count) unread").text(lang) : CheinCopy(zh: "全部已读", en: "All read").text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .contentTransition(.numericText())
-                .animation(CheinMotion.push, value: count)
-                .l02Wrap()
-            Spacer(minLength: CheinSpace.side)
-            L02SNPill(title: L02SNCopy.markAll.text(lang), kind: .grey, compact: true, haptic: .light) { markAll() }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.xs / 2)
+        // `.a1-gt`: one grey count line under the segmented control (mark-all is in ⋯).
+        return Text(count > 0 ? CheinCopy(zh: "\(count) 条未读", en: "\(count) unread").text(lang) : CheinCopy(zh: "全部已读", en: "All read").text(lang))
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinPaper.ink2)
+            .contentTransition(.numericText())
+            .animation(CheinMotion.push, value: count)
+            .l02Wrap()
+            .padding(.horizontal, L02A1.side + CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs / 2)
     }
 
     private var skeletonRow: some View {
@@ -638,26 +643,27 @@ struct L02Notifications: View {
         }
     }
 
+    /// `.np-card`: seal tile, 打开推送 / one line, cream 打开 capsule on the paper card.
     private var pushCard: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            Image(systemName: "bell.fill")
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "bell")
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
-                .background(CheinColor.accent, in: CheinRadius.continuous(CheinRadius.s))
+                .foregroundStyle(CheinPaper.onSeal)
+                .frame(width: 40, height: 40)
+                .background(CheinPaper.seal, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                Text(CheinCopy(zh: "打开推送，不错过集合时间", en: "Turn on notifications so you never miss a meetup").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(CheinCopy(zh: "打开推送", en: "Turn on notifications").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
-                Text(CheinCopy(zh: "报名成功、活动开始和退款进度会第一时间告诉你", en: "We'll tell you right away about sign-up confirmation, event starts, and refund progress").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                Text(CheinCopy(zh: "集合、开场和退款提醒", en: "Meetup, start and refund reminders").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
                     .l02Wrap()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            L02SNPill(title: CheinCopy(zh: "打开", en: "Open").text(lang), kind: .primary, compact: true) {
+            Button {
                 withAnimation(CheinMotion.push) { session.pushOn = true }
                 if let data = L02SocialLive.data {
                     // Live: the real iOS prompt (or the app's notification settings) instead of the prototype dialog.
@@ -671,15 +677,25 @@ struct L02Notifications: View {
                 } else {
                     askPush = true
                 }
+            } label: {
+                Text(CheinCopy(zh: "打开", en: "Turn on").text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.onPrimary)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 36)
+                    .background(CheinPaper.primary, in: Capsule())
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Capsule())
             }
+            .buttonStyle(L02PressStyle())
             .fixedSize()
         }
-        .padding(CheinSpace.side - CheinRadius.xs / 4)
-        .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
-        .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.accent.opacity(0.3), lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs / 2)
-        .padding(.bottom, CheinRadius.s)
+        .padding(.vertical, 14)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, L02A1.side)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, L02A1.side)
     }
 
     @ViewBuilder
@@ -951,8 +967,8 @@ private struct L02SNNoticeRow: View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
             Image(systemName: glyph)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum - 2, height: CheinHit.minimum - 2)
+                .foregroundStyle(CheinPaper.onSeal)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background { iconFill.clipShape(Circle()) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
@@ -961,17 +977,17 @@ private struct L02SNNoticeRow: View {
                     bodyLine
                 }
                 .padding(.bottom, CheinRadius.s)
-                L02SNSeparator(inset: 0)
+                Rectangle().fill(CheinPaper.line).frame(height: 0.5).accessibilityHidden(true)
             }
             if thumb {
                 CheinPicture(item.id == "n6" ? "home-search/fog.jpg" : "fe-night.jpg")
-                    .frame(width: CheinSpace.fieldHeight - CheinRadius.xs / 2, height: CheinSpace.fieldHeight - CheinRadius.xs / 2)
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    .frame(width: 54, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .background(CheinColor.textPrimary.opacity(pressed ? 0.05 : 0))
+        .padding(.horizontal, L02A1.side)
+        .padding(.top, 14)
+        .background(pressed ? CheinPaper.press : .clear)
         .animation(CheinMotion.press, value: pressed)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
@@ -989,20 +1005,19 @@ private struct L02SNNoticeRow: View {
             HStack(alignment: .center, spacing: CheinRadius.xs - 2) {
                 if item.unread {
                     Circle()
-                        .fill(CheinColor.accent)
+                        .fill(CheinPaper.hot)
                         .frame(width: CheinRadius.xs, height: CheinRadius.xs)
                         .transition(.scale.combined(with: .opacity))
                 }
                 Text(item.title.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(item.when.text(lang))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .lineLimit(1)
+                .foregroundStyle(CheinPaper.ink3)
                 .fixedSize()
         }
     }
@@ -1010,15 +1025,15 @@ private struct L02SNNoticeRow: View {
     private var bodyLine: some View {
         HStack(alignment: .top, spacing: CheinRadius.xs) {
             Text(item.body.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
                 .lineSpacing(CheinRadius.xs / 4)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onMore) {
                 Image(systemName: "ellipsis")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum / 2 + CheinRadius.xs)
                     .contentShape(Rectangle())
             }
@@ -1034,6 +1049,7 @@ private struct L02SNNoticeRow: View {
         case "ticket": return "ticket.fill"
         case "person": return "person.fill"
         case "person.3": return "person.3.fill"
+        case "person.2": return "person.2.fill"
         case "storefront": return "storefront.fill"
         case "megaphone": return "megaphone.fill"
         default: return item.symbol
@@ -1042,9 +1058,9 @@ private struct L02SNNoticeRow: View {
 
     private var tint: Color {
         switch item.symbol {
-        case "heart": return CheinColor.sealInk
-        case "bubble.left": return CheinColor.accent
-        case "ticket": return CheinColor.success
+        case "heart": return CheinPaper.discPink
+        case "bubble.left": return CheinPaper.discBlue
+        case "ticket", "person.2": return CheinPaper.discGreen
         case "person.3": return CheinColor.warning
         default: return CheinColor.secondaryFill
         }
@@ -1054,7 +1070,7 @@ private struct L02SNNoticeRow: View {
     @ViewBuilder
     private var iconFill: some View {
         switch item.symbol {
-        case "person": L02SNFill(kind: .purple)
+        case "person": CheinPaper.discPurple
         case "calendar": L02SNFill(kind: .darkRed)
         case "storefront", "megaphone": L02SNFill(kind: .grey)
         default: tint

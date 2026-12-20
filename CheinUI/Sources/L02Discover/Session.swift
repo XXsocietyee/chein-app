@@ -252,4 +252,10 @@ extension View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .cheinGround(ground)
     }
+
+    /// Direction A 朱印 player page: the warm paper ground (`--r2-paper`) under the whole screen.
+    func l02PaperScreen() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(CheinPaper.ground.ignoresSafeArea())
+    }
 }

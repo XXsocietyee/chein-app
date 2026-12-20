@@ -449,25 +449,32 @@ struct L02ActivityList: View {
         L02TAPage(
             title: CheinCopy(zh: "官方活动", en: "Official events").text(lang),
             onBack: { session.pop() },
-            trailing: { EmptyView() },
+            trailing: { moreMenu },
             content: {
                 VStack(alignment: .leading, spacing: 0) {
                     if showsSearch {
                         searchField
-                            .padding(.bottom, L02TALayout.chipGap)
+                            .padding(.bottom, 14)
                             .transition(.opacity)
                     }
-                    tabRow
+                    CheinPaperSegmented(tabs.map { $0.text(lang) }, selection: Binding(
+                        get: { tab },
+                        set: { index in
+                            guard tab != index else { return }
+                            if index == 3 { searching = false }
+                            withAnimation(CheinMotion.push) { tab = index }
+                        }
+                    ))
+                    .padding(.horizontal, L02TALayout.paperSide)
                     Color.clear
-                        .frame(height: L02TALayout.chipGap)
+                        .frame(height: CheinSpace.titleToContent)
                         .accessibilityHidden(true)
                     content
                 }
             }
         )
         .padding(.top, -CheinRadius.s)
-        .background(CheinAmbientGround().ignoresSafeArea())
-        .l02Screen()
+        .l02PaperScreen()
         .onAppear { if (state == "signed-out" || state == "denied") && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
         .refreshable { await refreshLive() }
@@ -477,43 +484,44 @@ struct L02ActivityList: View {
         }
     }
 
-    /// `.searchf`: 48 pt, 22 pt radius, grey fill, 16 pt glyph, 15 pt text.
+    /// `.a1-searchf`: 40 pt warm field, 12 pt radius, magnifier + 活动名称或城市.
     private var searchField: some View {
-        HStack(spacing: L02TALayout.tagGap) {
+        HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.subhead, weight: .medium))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinPaper.ink3)
                 .accessibilityHidden(true)
-            TextField(CheinCopy(zh: "搜索活动名称或城市", en: "Search event name or city").text(lang), text: $query)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textPrimary)
-                .focused($searching)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .onSubmit { searching = false }
-                .accessibilityLabel(Text(CheinCopy(zh: "搜索活动", en: "Search events").text(lang)))
+            TextField(text: $query, prompt: Text(CheinCopy(zh: "活动名称或城市", en: "Event name or city").text(lang)).foregroundColor(CheinPaper.ink3)) {
+                Text(CheinCopy(zh: "搜索活动", en: "Search events").text(lang))
+            }
+            .font(.chein(.body))
+            .foregroundStyle(CheinPaper.ink)
+            .focused($searching)
+            .submitLabel(.search)
+            .autocorrectionDisabled()
+            .onSubmit { searching = false }
         }
-        .padding(.horizontal, L02TALayout.chipGap)
-        .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
-        .onTapGesture { searching = true }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 40)
+        .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, L02TALayout.paperSide)
     }
 
-    private var tabRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: L02TALayout.chipGap) {
-                ForEach(Array(tabs.enumerated()), id: \.offset) { index, item in
-                    L02ChipButton(title: item.text(lang), isOn: tab == index) {
-                        guard tab != index else { return }
-                        if index == 3 { searching = false }
-                        withAnimation(CheinMotion.push) { tab = index }
-                    }
-                }
+    /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Those pages have no live read yet, so a live list shows no menu.
+    @ViewBuilder
+    private var moreMenu: some View {
+        if L02Live.data == nil {
+            Menu {
+                Button(CheinCopy(zh: "我发布的", en: "Published by me").text(lang)) { session.open("official-mine") }
+                Button(CheinCopy(zh: "邀约", en: "Invitations").text(lang)) { session.open("official-inbox") }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Circle())
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, L02TALayout.chipPad - 4)
+            .accessibilityLabel(Text(L02SNCopy.more.text(lang)))
         }
     }
 
@@ -583,11 +591,8 @@ struct L02ActivityList: View {
 
     /// `evList` manage row: loading and error show 我发布的; the live list, empty, denied and signed-out show both.
     private func manageRow(both: Bool) -> some View {
-        HStack {
-            Spacer(minLength: 0)
-            manageLinks(both: both)
-        }
-        .padding(.horizontal, CheinSpace.side)
+        // A1: 我发布的 / 邀约 moved into the toolbar ⋯ menu.
+        EmptyView()
     }
 
     /// The publisher list, invites and host console have no live read, so a live list links to neither.
@@ -613,19 +618,6 @@ struct L02ActivityList: View {
     private var eventList: some View {
         let items = shown
         return VStack(alignment: .leading, spacing: 0) {
-            // `.sum`: margin 4 16 12, 13 pt tertiary; the row keeps its height when there is nothing to count.
-            HStack(spacing: CheinRadius.s) {
-                Text(items.isEmpty ? " " : summary(items.count))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(L02TATone.ink3)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 19, alignment: .leading)
-                    .accessibilityHidden(items.isEmpty)
-                manageLinks(both: true)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs / 2)
-            .padding(.bottom, CheinRadius.s)
             if items.isEmpty {
                 L02TAStateBox(
                     symbol: tab == 1 ? "clock" : "calendar",
@@ -633,18 +625,20 @@ struct L02ActivityList: View {
                     detail: keyword.isEmpty ? nil : CheinCopy(zh: "换个关键词试试，当前：「\(keyword)」", en: "Try another keyword. Current: “\(keyword)”").text(lang)
                 )
             } else {
-                VStack(spacing: L02TALayout.bodyX) {
+                LazyVStack(spacing: 28) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, event in
                         eventCard(event)
                             .l02TAFly(index: index, step: L02TAStagger.event)
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, L02TALayout.bodyX)
+                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.bottom, CheinSpace.titleToContent)
+                .accessibilityLabel(Text(summary(items.count)))
             }
         }
     }
 
+    /// `.a1-ev`: 180 pt cover (20 pt radius), title + status dot, date · 人参与, 全城点亮 meter.
     private func eventCard(_ event: L02Event) -> some View {
         Button {
             searching = false
@@ -655,19 +649,17 @@ struct L02ActivityList: View {
                 eventBody(event)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+            .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.97))
         .accessibilityIdentifier("activity.card")
         .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(event.title.zh)", en: "View event \(event.title.en)").text(lang)))
+        .accessibilityValue(Text("\(event.status.text(lang))，\(meta(event))"))
     }
 
-    /// `.oe .cv`: 172 pt cover from the event's own `img`; without one, a raised plate with the 40 pt route glyph.
     private func eventCover(_ event: L02Event) -> some View {
         ZStack {
-            CheinColor.secondaryFill
+            CheinPaper.well
             if let url = event.cover {
                 L02LivePicture(url: url, fallback: L02Pic.license)
             } else if event.hasCover, let cover = L02Pic.event(event.id) {
@@ -675,61 +667,54 @@ struct L02ActivityList: View {
             } else {
                 Image(systemName: L02TASymbol.route)
                     .font(.chein(.largeTitle))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityLabel(Text(CheinCopy(zh: "\(event.title.zh) 暂无封面", en: "\(event.title.en), no cover").text(lang)))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: L02TALayout.eventCover, maxHeight: L02TALayout.eventCover)
-        .clipped()
+        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func eventBody(_ event: L02Event) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: CheinSpace.cardGap / 2) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text(event.title.text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.leading)
                     .l02Wrap()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                statusChip(event)
+                CheinPaperDot(event.status.text(lang), tint: toneColor(event) ?? CheinPaper.ink3)
+                    .fixedSize()
             }
-            Text(event.sub.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(L02TATone.ink2)
+            Text(meta(event))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
-                .padding(.top, L02TALayout.subTop * 2)
+                .padding(.top, 4)
             if let gap = event.gap {
                 Text(gap.text(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.warning)
+                    .foregroundStyle(CheinPaper.warn)
                     .l02Wrap()
-                    .padding(.top, L02TALayout.tagGap)
+                    .padding(.top, 4)
             }
-            Text(meta(event))
-                .font(.chein(.caption))
-                .foregroundStyle(L02TATone.ink3)
-                .multilineTextAlignment(.leading)
-                .l02Wrap()
-                .padding(.top, CheinRadius.s)
             if event.pct >= 0 {
-                HStack(spacing: CheinRadius.xs) {
-                    L02TAGrowBar(fraction: CGFloat(event.pct) / 100)
-                    Text(CheinCopy(zh: "全城已点亮 \(event.pct)%", en: "Whole city lit \(event.pct)%").text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(1)
+                HStack(spacing: 10) {
+                    L02A1Meter(fraction: CGFloat(event.pct) / 100)
+                    Text(CheinCopy(zh: "全城点亮 \(event.pct)%", en: "City lit \(event.pct)%").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
                         .fixedSize()
                 }
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, 12)
                 .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, CheinRadius.s)
-        .padding(.horizontal, L02TALayout.bodyX)
-        .padding(.bottom, L02TALayout.bodyX)
+        .padding(.top, 14)
+        .padding(.horizontal, 2)
     }
 
     /// `.chip` / `.chip.green` / `.chip.orange`: 12 pt medium, 3/9 padding, 16 % tint behind the tone colour.
@@ -753,8 +738,8 @@ struct L02ActivityList: View {
     }
 
     private func toneColor(_ event: L02Event) -> Color? {
-        if event.tone == "success" { return CheinColor.success }
-        if event.tone == "warning" { return CheinColor.warning }
+        if event.tone == "success" { return CheinPaper.ok }
+        if event.tone == "warning" { return CheinPaper.warn }
         return nil
     }
 
@@ -778,7 +763,28 @@ struct L02ActivityList: View {
         } else {
             people = lang == .en ? "— joined" : "—参与"
         }
-        return "\(event.time.text(lang)) · \(event.city.text(lang)) · \(people)"
+        // `.a1-ev .s`: dates · 人参与 (the city is in the search, not on the card).
+        return "\(event.time.text(lang)) · \(people)"
+    }
+}
+
+/// `.a1-ev .meter .bar`: 4 pt coral fill on a 12 % ink track.
+fileprivate struct L02A1Meter: View {
+    let fraction: CGFloat
+
+    var body: some View {
+        Capsule()
+            .fill(CheinPaper.ink.opacity(0.12))
+            .frame(height: 4)
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(CheinPaper.hot)
+                    .frame(maxWidth: .infinity)
+                    .scaleEffect(x: max(0, min(1, fraction)), y: 1, anchor: .leading)
+            }
+            .clipShape(Capsule())
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
     }
 }
 
