@@ -50,6 +50,17 @@ private extension CheinColor {
     }
 
     static let widgetTint = widget(0xF2C46D)
+    /// `.wg-ico.chein / .maps / .cam / .wx` home-screen icon art (gradient stops, glyph ink).
+    static let wgCheinTop = widget(0x2A3B66)
+    static let wgCheinBase = widget(0x0B0D14)
+    static let wgMapsTop = widget(0x3A4A3E)
+    static let wgMapsBase = widget(0x1B2420)
+    static let wgMapsInk = widget(0x7EE08A)
+    static let wgCamTop = widget(0x3A3A3E)
+    static let wgCamBase = widget(0x161618)
+    static let wgCamInk = widget(0xD8D8DC)
+    static let wgWxTop = widget(0x2C6FD6)
+    static let wgWxBase = widget(0x0E2A5C)
     static let widgetNoteInk = widget(0xFFF3B0)
     static let widgetNoteBorder = widget(0xFFD60A)
 }
@@ -610,7 +621,8 @@ struct WidgetsGalleryPage: View {
                 picker.fixedSize(horizontal: true, vertical: false)
             }
         } else {
-            picker
+            // a1 `.seg`: the track sits 16 pt inside the caption row (reference shot)
+            picker.padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -621,7 +633,7 @@ struct WidgetsGalleryPage: View {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                     L01Text(CheinCopy(zh: "天色", en: "Sky"))
                     Spacer(minLength: CheinRadius.xs)
-                    L01Text(CheinCopy(zh: "跟随日出日落自动切换", en: "Follows sunrise and sunset"))
+                    L01Text(CheinCopy(zh: "自动", en: "Auto"))
                         .multilineTextAlignment(.trailing)
                 }
                 .font(.chein(.caption, weight: .semibold))
@@ -1261,6 +1273,8 @@ struct WidgetsGalleryPage: View {
             if look.glassy {
                 Rectangle().fill(.ultraThinMaterial)
                 (look.tinted ? CheinColor.widgetTint.opacity(0.12) : CheinColor.textPrimary.opacity(0.08))
+            } else if let art = homeArt(symbol) {
+                art
             } else {
                 LinearGradient(colors: [tint.opacity(0.45), CheinColor.ground], startPoint: .topTrailing, endPoint: .bottomLeading)
             }
@@ -1286,8 +1300,26 @@ struct WidgetsGalleryPage: View {
         .accessibilityHidden(true)
     }
 
+    /// widgets-gallery.js `.wg-ico.*`: the four home-screen icons keep their own art in the default / dark looks.
+    private func homeArt(_ symbol: String) -> AnyView? {
+        switch symbol {
+        case "hexagon.fill":
+            AnyView(RadialGradient(colors: [CheinColor.wgCheinTop, CheinColor.wgCheinBase], center: UnitPoint(x: 0.7, y: 0.2), startRadius: 0, endRadius: 52))
+        case "map.fill":
+            AnyView(LinearGradient(colors: [CheinColor.wgMapsTop, CheinColor.wgMapsBase], startPoint: .top, endPoint: .bottom))
+        case "camera.fill":
+            AnyView(LinearGradient(colors: [CheinColor.wgCamTop, CheinColor.wgCamBase], startPoint: .top, endPoint: .bottom))
+        case "cloud.sun.fill":
+            AnyView(LinearGradient(colors: [CheinColor.wgWxTop, CheinColor.wgWxBase], startPoint: .top, endPoint: .bottom))
+        default:
+            nil
+        }
+    }
+
     private func appInk(_ tint: Color) -> Color {
         if look.glassy { return look.ink }
+        if tint == CheinColor.success { return CheinColor.wgMapsInk }
+        if tint == CheinColor.textSecondary { return CheinColor.wgCamInk }
         if tint == CheinColor.textSecondary { return CheinColor.textPrimary.opacity(0.85) }
         if tint == CheinColor.accent { return CheinColor.textPrimary }
         return tint
