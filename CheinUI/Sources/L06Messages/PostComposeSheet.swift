@@ -94,6 +94,7 @@ struct PostComposeView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.card)
         .interactiveDismissDisabled(dirty || busy)
         .confirmationDialog(
             CheinCopy(zh: "放弃这篇帖文？", en: "Discard this post?").text(lang),
@@ -156,68 +157,154 @@ struct PostComposeView: View {
         }
     }
 
+    /// `th2-cmp` (proto channel/threads.js post-compose): the avatar rail with its thread line, the name, the text,
+    /// picked photos, the tool row; the footer carries 帖子选项, the 公开 visibility pill and the 0/8000 counter.
+    /// Cancel / 发布 stay system toolbar items (NATIVE-RULES R3).
     private var editor: some View {
-        Form {
-            Section {
-                HStack(alignment: .center, spacing: 12) {
-                    identityAvatar
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let status {
+                    Text(status)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.bottom, 12)
+                        .accessibilityIdentifier("post-compose.status")
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(spacing: 6) {
+                        identityAvatar
+                        Capsule()
+                            .fill(CheinPaper.ink.opacity(0.14))
+                            .frame(width: 2)
+                            .frame(minHeight: 40, maxHeight: .infinity)
+                            .accessibilityHidden(true)
+                        identityAvatar
+                            .scaleEffect(0.5)
+                            .frame(width: 18, height: 18)
+                            .opacity(0.45)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(width: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         if let identity {
                             Text(identity)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
                                 .accessibilityIdentifier("post-compose.identity")
                         }
-                        Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        TextField(
+                            "",
+                            text: $text,
+                            prompt: Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang)).foregroundStyle(CheinPaper.ink3),
+                            axis: .vertical
+                        )
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink)
+                        .tint(CheinPaper.accent)
+                        .lineLimit(2...)
+                        .focused($typing)
+                        .disabled(busy)
+                        .accessibilityLabel(Text(CheinCopy(zh: "帖文内容", en: "Post content").text(lang)))
+                        .accessibilityIdentifier("post-compose.body")
+                        if editing {
+                            Text(CheinCopy(zh: "只能修改正文", en: "Only the text can be edited").text(lang))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinPaper.ink3)
+                                .padding(.top, 4)
+                        } else {
+                            photoRow
+                                .padding(.top, photos.isEmpty ? 0 : 8)
+                            HStack(spacing: 4) {
+                                Button {
+                                    photoPickerPresented = true
+                                } label: {
+                                    Image(systemName: "photo")
+                                        .font(.chein(.title3))
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(CheinPaper.ink3)
+                                .disabled(busy || photos.count >= L06PostComposeRules.maxPhotos)
+                                .accessibilityLabel(Text(CheinCopy(zh: "图片", en: "Photos").text(lang)))
+                                .accessibilityIdentifier("post-compose.photos")
+                            }
+                            .padding(.leading, -10)
+                            .padding(.top, 2)
+                        }
                     }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                TextField(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang), text: $text, axis: .vertical)
-                    .font(.body)
-                    .lineLimit(4...)
-                    .focused($typing)
-                    .disabled(busy)
-                    .accessibilityLabel(Text(CheinCopy(zh: "帖文内容", en: "Post content").text(lang)))
-                    .accessibilityIdentifier("post-compose.body")
-                Text("\(text.count)/\(L06PostComposeRules.maxBody)")
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(text.count >= L06PostComposeRules.maxBody ? Color.red : Color.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 40)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background(CheinPaper.card.ignoresSafeArea())
+    }
+
+    /// `.th2-cfoot`: 帖子选项 (opts) · 公开 pill · counter, over a fade into the sheet colour.
+    private var footer: some View {
+        HStack(spacing: 10) {
             if !editing {
-                Section {
-                    photoRow
-                    PhotosPicker(
-                        selection: $pickerItems,
-                        maxSelectionCount: max(1, L06PostComposeRules.remainingPhotoSlots(current: photos.count)),
-                        matching: .images
-                    ) {
-                        Label(CheinCopy(zh: "图片", en: "Photos").text(lang), systemImage: "photo")
-                    }
-                    .disabled(busy || photos.count >= L06PostComposeRules.maxPhotos)
-                    .accessibilityIdentifier("post-compose.photos")
-                }
-                Section {
+                Menu {
                     Picker(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), selection: $visibility) {
                         ForEach(vis.indices, id: \.self) { index in
                             Text(vis[index].text(lang)).tag(index)
                         }
                     }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.chein(.body))
+                        Text(CheinCopy(zh: "帖子选项", en: "Post options").text(lang))
+                            .font(.chein(.footnote))
+                    }
+                    .foregroundStyle(CheinPaper.ink3)
+                    .frame(minHeight: 44)
                 }
-            }
-            if let status {
-                Section {
-                    Text(status)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("post-compose.status")
+                Menu {
+                    Picker(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), selection: $visibility) {
+                        ForEach(vis.indices, id: \.self) { index in
+                            Text(vis[index].text(lang)).tag(index)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: visibility == 2 ? "lock" : "globe")
+                            .font(.chein(.caption))
+                        Text(vis[visibility].text(lang))
+                            .font(.chein(.footnote))
+                    }
+                    .foregroundStyle(CheinPaper.ink2)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .overlay { Capsule().strokeBorder(CheinPaper.ink.opacity(0.2), lineWidth: 0.5) }
+                    .frame(minHeight: 44)
+                    .contentShape(Capsule())
                 }
+                .accessibilityLabel(Text(CheinCopy(zh: "谁可以看：\(vis[visibility].zh)", en: "Who can see: \(vis[visibility].en)").text(lang)))
             }
+            Spacer(minLength: 8)
+            Text("\(text.count)/\(L06PostComposeRules.maxBody)")
+                .font(.chein(.caption))
+                .monospacedDigit()
+                .foregroundStyle(text.count >= L06PostComposeRules.maxBody ? CheinColor.destructive : CheinPaper.ink3)
+                .accessibilityLabel(Text(CheinCopy(zh: "已输入 \(text.count) 字，最多 \(L06PostComposeRules.maxBody)", en: "\(text.count) of \(L06PostComposeRules.maxBody) characters").text(lang)))
         }
-        .scrollDismissesKeyboard(.interactively)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(alignment: .top) {
+            Rectangle().fill(CheinPaper.line).frame(height: 0.5)
+        }
+        .background(CheinPaper.card.opacity(0.95))
     }
 
     @ViewBuilder
@@ -274,7 +361,7 @@ struct PostComposeView: View {
     private var avatarPlaceholder: some View {
         Image(systemName: "person.crop.circle.fill")
             .font(.title)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(CheinPaper.ink3)
             .frame(width: 36, height: 36)
             .accessibilityHidden(true)
     }

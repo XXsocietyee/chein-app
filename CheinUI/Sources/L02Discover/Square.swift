@@ -482,7 +482,7 @@ struct L02Square: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-        .background(CheinAmbientGround().ignoresSafeArea())
+        .background(CheinPaper.ground.ignoresSafeArea())
     }
 
     private var header: some View {
@@ -501,7 +501,7 @@ struct L02Square: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(author.text(lang))
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     Text(when.text(lang))
                         .font(.chein(.caption))
@@ -530,11 +530,11 @@ struct L02Square: View {
         } label: {
             Text(followed ? L02Copy.following.text(lang) : L02Copy.follow.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(followed ? CheinColor.textSecondary : CheinColor.primaryText)
+                .foregroundStyle(followed ? CheinPaper.ink2 : CheinColor.primaryText)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .padding(.horizontal, CheinSpace.side * 7 / 8)
                 .frame(minHeight: L02SQMetric.follow)
-                .background(followed ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
+                .background(followed ? CheinPaper.fill : CheinColor.primaryFill, in: Capsule())
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -548,7 +548,7 @@ struct L02Square: View {
             Text(postText.text(lang))
                 .font(.chein(.subhead))
                 .lineSpacing(CheinRadius.xs * 3 / 4)
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .l02Wrap()
@@ -609,11 +609,11 @@ struct L02Square: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project").text(lang))
                         .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .l02Wrap()
                     Text(CheinCopy(zh: "已完成 · 4 个节点 · 9.4 km", en: "Completed · 4 nodes · 9.4 km").text(lang))
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinPaper.ink2)
                         .l02Wrap()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -627,7 +627,7 @@ struct L02Square: View {
             .padding(.horizontal, CheinSpace.side * 7 / 8)
             .padding(.vertical, CheinRadius.s)
         }
-        .background(CheinColor.surface)
+        .background(CheinPaper.card)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture {
@@ -643,7 +643,7 @@ struct L02Square: View {
             L02SQAct(
                 system: liked ? "heart.fill" : "heart",
                 count: likeCount,
-                tint: liked ? CheinColor.destructive : CheinColor.textPrimary,
+                tint: liked ? CheinColor.destructive : CheinPaper.ink,
                 label: CheinCopy(zh: "点赞，当前 \(likeCount)", en: "Like, currently \(likeCount)").text(lang),
                 isOn: liked,
                 bursts: true,
@@ -664,14 +664,14 @@ struct L02Square: View {
             L02SQAct(
                 system: "bubble.left",
                 count: commentCount,
-                tint: CheinColor.textPrimary,
+                tint: CheinPaper.ink,
                 label: CheinCopy(zh: "评论，当前 \(commentCount)", en: "Comment, currently \(commentCount)").text(lang)
             ) {
                 if !sending { composing = true }
             }
             L02SQAct(
                 system: saved ? "star.fill" : "star",
-                tint: saved ? CheinColor.warning : CheinColor.textPrimary,
+                tint: saved ? CheinColor.warning : CheinPaper.ink,
                 label: saved ? CheinCopy(zh: "取消收藏", en: "Remove from saved").text(lang) : CheinCopy(zh: "收藏帖文", en: "Save post").text(lang),
                 isOn: saved,
                 bursts: true,
@@ -683,7 +683,7 @@ struct L02Square: View {
             }
             L02SQAct(
                 system: "square.and.arrow.up",
-                tint: CheinColor.textPrimary,
+                tint: CheinPaper.ink,
                 label: CheinCopy(zh: "转发帖文", en: "Repost post").text(lang)
             ) {
                 openShare()
@@ -699,7 +699,7 @@ struct L02Square: View {
     private var commentsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle()
-                .fill(CheinColor.secondaryFill)
+                .fill(CheinPaper.line)
                 .frame(height: L02SQMetric.hairline)
             commentList
                 .padding(.top, CheinRadius.xs * 3 / 4)
@@ -755,7 +755,7 @@ struct L02Square: View {
                 layout {
                     Text(item.who.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
                     Text(item.when.text(lang))
@@ -766,7 +766,7 @@ struct L02Square: View {
                 Text(item.text.text(lang))
                     .font(item.removed ? Font.chein(.subhead).italic() : Font.chein(.subhead))
                     .lineSpacing(CheinRadius.xs / 2)
-                    .foregroundStyle(item.removed ? L02SQTone.ink3 : CheinColor.textPrimary)
+                    .foregroundStyle(item.removed ? L02SQTone.ink3 : CheinPaper.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .l02Wrap()
                 if !item.removed {
@@ -817,7 +817,7 @@ struct L02Square: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .frame(width: L02SQMetric.badge, height: L02SQMetric.badge)
                 .background(CheinColor.primaryFill, in: Circle())
-                .overlay(Circle().stroke(CheinColor.ground, lineWidth: 2))
+                .overlay(Circle().stroke(CheinPaper.ground, lineWidth: 2))
                 .offset(x: shift / 2, y: -CheinHit.minimum / 2)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum + badge)
                 // On the photo only the badge follows. Expand into the empty gutter below it.
@@ -903,7 +903,7 @@ struct L02Square: View {
                     text: $draft
                 )
                 .font(.chein(.subhead))
-                .foregroundStyle(sending ? L02SQTone.ink3 : CheinColor.textPrimary)
+                .foregroundStyle(sending ? L02SQTone.ink3 : CheinPaper.ink)
                 .focused($composing)
                 .submitLabel(.send)
                 .onSubmit { send() }
@@ -912,7 +912,7 @@ struct L02Square: View {
                 if sending {
                     Text(CheinCopy(zh: "发送中", en: "Sending").text(lang))
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinPaper.ink2)
                         .lineLimit(1)
                         .padding(.trailing, L02SQMetric.gap)
                         .transition(.opacity)
@@ -925,7 +925,7 @@ struct L02Square: View {
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, sending || !composerReady ? CheinRadius.xs * 3 / 4 : 0)
             .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.surface, in: Capsule())
+            .background(CheinPaper.card, in: Capsule())
             .animation(CheinMotion.pop, value: sending)
             .animation(CheinMotion.pop, value: composerReady)
         }
@@ -935,8 +935,8 @@ struct L02Square: View {
         .background(alignment: .bottom) {
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.3)
+                    .init(color: CheinPaper.ground.opacity(0), location: 0),
+                    .init(color: CheinPaper.ground, location: 0.3)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -951,7 +951,7 @@ struct L02Square: View {
         } label: {
             Image(systemName: "arrow.up")
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: L02SQMetric.send, height: L02SQMetric.send)
                 .background(CheinColor.accent, in: Circle())
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1090,13 +1090,13 @@ struct L02Square: View {
                     reasonRow(item)
                     if offset < reasons.count - 1 {
                         Rectangle()
-                            .fill(CheinColor.secondaryFill)
+                            .fill(CheinPaper.fill)
                             .frame(height: L02SQMetric.hairline / 2)
                             .padding(.leading, CheinSpace.side)
                     }
                 }
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
             L02SQBusyPill(title: CheinCopy(zh: "提交举报", en: "Submit report").text(lang), wide: true, busy: reportBusy) {
                 submitReport()
@@ -1116,7 +1116,7 @@ struct L02Square: View {
             HStack(spacing: CheinSpace.side) {
                 Text(item.text(lang))
                     .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
                 Spacer(minLength: CheinSpace.side)
                 Image(systemName: "checkmark")
@@ -1209,13 +1209,13 @@ struct L02Square: View {
             L02SQAvatar(name: L02SQData.me.text(lang), size: L02SQMetric.small - L02SQMetric.hairline * 2, mine: true)
             TextField(CheinCopy(zh: "回复 \(replyWho)", en: "Reply to \(replyWho)").text(lang), text: $reply)
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .focused($replying)
                 .submitLabel(.send)
                 .onSubmit { submitReply() }
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.surface, in: Capsule())
+                .background(CheinPaper.card, in: Capsule())
                 .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply content").text(lang)))
             L02SQBusyPill(title: L02Copy.done.text(lang), small: true, busy: replyBusy) {
                 submitReply()
@@ -1257,7 +1257,7 @@ struct L02Square: View {
             HStack {
                 Text("\(min(viewerIndex, max(list.count - 1, 0)) + 1) / \(list.count)")
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .monospacedDigit()
                 Spacer(minLength: CheinSpace.side)
                 CheinGlassClose { closeSheet() }
@@ -1274,7 +1274,7 @@ struct L02Square: View {
             }
             .l02sqPaged()
             .frame(height: L02SQMetric.viewer)
-            .background(CheinColor.settingsGround)
+            .background(CheinPaper.ground)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinRadius.xs)
             .onChange(of: viewerIndex) { _, _ in buzz(.selection) }
@@ -1299,15 +1299,15 @@ struct L02Square: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             TextEditor(text: $editText)
                 .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .scrollContentBackground(.hidden)
                 .focused($editing)
                 .padding(CheinRadius.s * 3 / 2)
                 .frame(minHeight: L02SQMetric.editor)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
                 .overlay(
                     CheinRadius.continuous(CheinRadius.card)
-                        .fill(CheinColor.secondaryFill)
+                        .fill(CheinPaper.fill)
                         .opacity(editing ? 0.6 : 0)
                         .allowsHitTesting(false)
                 )
@@ -1537,7 +1537,7 @@ private struct L02SQSheet<Content: View>: View {
                         if let title {
                             Text(title)
                                 .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(CheinPaper.ink)
                                 .multilineTextAlignment(.center)
                                 .l02Wrap()
                                 .padding(.horizontal, CheinSpace.side)
@@ -1591,20 +1591,20 @@ private struct L02SQStateBox: View {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .frame(width: L02SQMetric.stateIcon, height: L02SQMetric.stateIcon)
-                    .background(CheinColor.surface, in: Circle())
+                    .background(CheinPaper.card, in: Circle())
                     .accessibilityHidden(true)
             }
             Text(title)
                 .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .multilineTextAlignment(.center)
                 .l02Wrap()
             if let detail, !detail.isEmpty {
                 Text(detail)
                     .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .multilineTextAlignment(.center)
                     .l02Wrap()
             }
@@ -1618,7 +1618,7 @@ private struct L02SQStateBox: View {
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
         .overlay(
             CheinRadius.continuous(CheinRadius.card)
-                .stroke(CheinColor.secondaryFill, lineWidth: L02SQMetric.hairline)
+                .stroke(CheinPaper.line, lineWidth: L02SQMetric.hairline)
         )
         .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.titleToContent)
         .padding(.vertical, compact ? CheinSpace.side * 5 / 4 : CheinSpace.sectionTop + CheinRadius.s * 5 / 6)
@@ -1658,16 +1658,16 @@ private struct L02SQBusyPill: View {
                 if busy {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .tint(primary ? CheinColor.primaryText : CheinPaper.ink)
                 }
             }
-            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .foregroundStyle(primary ? CheinColor.primaryText : CheinPaper.ink)
             .padding(.horizontal, small ? CheinRadius.m : CheinSpace.side + CheinRadius.xs * 3 / 4)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? CheinSpace.cta : (small ? L02SQMetric.small : CheinHit.minimum))
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(primary ? CheinColor.primaryFill : CheinPaper.fill, in: Capsule())
             .overlay(
                 Capsule()
-                    .stroke(CheinColor.secondaryFill, lineWidth: L02SQMetric.hairline / 2)
+                    .stroke(CheinPaper.line, lineWidth: L02SQMetric.hairline / 2)
                     .opacity(primary ? 0 : 1)
             )
             .frame(minHeight: CheinHit.minimum)
@@ -1738,7 +1738,7 @@ private struct L02SQShimmer: View {
 
     var body: some View {
         (circle ? AnyShape(Circle()) : AnyShape(CheinRadius.continuous(CheinRadius.s)))
-            .fill(CheinColor.surface)
+            .fill(CheinPaper.card)
             .opacity(lit ? 1 : 0.55)
             .animation(CheinMotion.push.repeatForever(autoreverses: true), value: lit)
             .onAppear { lit = true }
@@ -1754,7 +1754,7 @@ private struct L02SQPicView: View {
     /// The post photo itself (`assets/<id>.jpg`); the viewer shows it whole (contain).
     var body: some View {
         ZStack {
-            CheinColor.surface
+            CheinPaper.card
             if let url = pic.url {
                 L02LivePicture(url: url, fallback: "fe-night.jpg")
             } else {
@@ -1787,7 +1787,7 @@ private struct L02SQGlassButton: View {
         Button(action: action) {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Circle())
                 .contentShape(Circle())
@@ -1799,5 +1799,15 @@ private struct L02SQGlassButton: View {
 
 /// Prototype `--ink3` (#A8A8A8 on #F8F8F8 ink): time stamps, comment actions and the muted lines of 帖文.
 fileprivate enum L02SQTone {
-    static let ink3: Color = CheinColor.textPrimary.opacity(168.0 / 248.0)
+    static let ink3: Color = CheinPaper.ink3
+}
+
+#Preview("square · 帖文详情 · parity 1220") {
+    L02DiscoverScreen(pageID: "square")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("square · 长文") {
+    L02DiscoverScreen(pageID: "square", state: "long-value")
+        .preferredColorScheme(.dark)
 }
