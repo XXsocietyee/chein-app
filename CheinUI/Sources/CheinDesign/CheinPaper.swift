@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Direction A 朱印, the approved prototype's player skin (proto `a1-skin-1219f.js` / `00-r2-1219f.js`): warm paper-dark
 /// ground, cream ink, vermilion seals and perforated stamp covers. Merchant pages keep the light set (`CheinColor`).
@@ -464,5 +467,36 @@ public struct CheinPaperChip: View {
         }
         .buttonStyle(CheinPressStyle(.pill))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+extension Font {
+    /// `--sysd` display figures above the text-style range (the 44 pt review score): the system face at `size`,
+    /// scaled with Dynamic Type through `style`'s metrics.
+    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+        #if canImport(UIKit)
+        let metric: UIFont.TextStyle = style == .largeTitle ? .largeTitle : (style == .title ? .title1 : .title2)
+        let scaled = UIFontMetrics(forTextStyle: metric).scaledValue(for: size)
+        #else
+        let scaled = size
+        #endif
+        return .system(size: scaled, weight: weight, design: .default)
+    }
+}
+
+/// `.r2-btn.tinted`: 44 pt capsule, accent at 16 % behind accent text, 15 semibold, 20 pt sides.
+public struct CheinPaperTintedButtonStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinPaper.accent)
+            .lineLimit(1)
+            .padding(.horizontal, 20)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinPaper.accent.opacity(0.16), in: Capsule())
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }

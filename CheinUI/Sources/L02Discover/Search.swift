@@ -1916,3 +1916,14 @@ private struct L02HoldTap: @preconcurrency ViewModifier {
             )
     }
 }
+
+// Previews use the lane's sample data (外滩 / 夜行 history, 8 hot words, 8 categories; 路线 results).
+#Preview("search · parity 1220") {
+    L02DiscoverScreen(pageID: "search")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("search-results · parity 1220") {
+    L02DiscoverScreen(pageID: "search-results")
+        .preferredColorScheme(.dark)
+}
