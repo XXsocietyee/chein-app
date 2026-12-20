@@ -1409,6 +1409,14 @@ enum L18English {
 }
 
 extension ToolbarItemPlacement {
+    static var l18Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
     static var l18Trail: ToolbarItemPlacement {
         #if os(iOS)
         .topBarTrailing
