@@ -8,17 +8,17 @@ enum L13RefundTier: CaseIterable, Identifiable {
 
     var when: CheinCopy {
         switch self {
-        case .full: CheinCopy(zh: "开场前 24 小时以上", en: "More than 24 h before start")
-        case .half: CheinCopy(zh: "开场前 24 小时内", en: "Within 24 h before start")
-        case .none: CheinCopy(zh: "开场后", en: "After start")
+        case .full: CheinCopy(zh: "集合前 24 小时以上", en: "More than 24 hours before meetup")
+        case .half: CheinCopy(zh: "集合前 24 小时内", en: "Within 24 hours before meetup")
+        case .none: CheinCopy(zh: "开始后", en: "After start")
         }
     }
 
     var outcome: CheinCopy {
         switch self {
-        case .full: CheinCopy(zh: "全额退款", en: "Full refund")
+        case .full: CheinCopy(zh: "全额退", en: "Full refund")
         case .half: CheinCopy(zh: "退 50%", en: "50% refund")
-        case .none: CheinCopy(zh: "不可退款", en: "No refund")
+        case .none: CheinCopy(zh: "不退", en: "Non-refundable")
         }
     }
 }
