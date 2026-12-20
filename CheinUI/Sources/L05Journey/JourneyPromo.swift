@@ -175,6 +175,8 @@ struct JourneyPromoPage: View {
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) {
                 l05.open(CheinLink.to("login"))
             }
+        case "unavailable":
+            CheinUnavailable()
         case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "收益暂未加载", en: "Earnings not loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) {
                 retry()

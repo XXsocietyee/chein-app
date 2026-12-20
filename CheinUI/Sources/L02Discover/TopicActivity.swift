@@ -79,9 +79,11 @@ struct L02TopicList: View {
             case .empty:
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
-            case .failed:
+            case .failed(let message):
                 // A failed pull-to-refresh keeps the rows on screen under the offline banner (topic-list `offline`).
-                if reset, let rows = liveTopics, !rows.isEmpty {
+                if message == L02LiveUnavailable {
+                    liveState = "unavailable"
+                } else if reset, let rows = liveTopics, !rows.isEmpty {
                     liveState = "offline"
                 } else if reset || liveTopics == nil {
                     liveState = "error"
@@ -197,6 +199,8 @@ struct L02TopicList: View {
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))
+        } else if current == "unavailable" {
+            CheinUnavailable()
         } else if current == "error" {
             L02TARetryBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load recommended themes")) {
                 if L02Live.data != nil {
@@ -389,8 +393,8 @@ struct L02ActivityList: View {
                 liveEvents = []
                 liveSignedIn = data.l02SignedIn
                 liveState = "normal"
-            case .failed:
-                liveState = "error"
+            case .failed(let message):
+                liveState = message == L02LiveUnavailable ? "unavailable" : "error"
             case .loading:
                 liveState = "loading"
             }
@@ -531,6 +535,8 @@ struct L02ActivityList: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载活动列表", en: "Loading the event list").text(lang)))
             }
+        } else if current == "unavailable" {
+            CheinUnavailable()
         } else if current == "error" || (tab == 3 && liveMineFailed && !mineSignedOut) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 manageRow(both: false)

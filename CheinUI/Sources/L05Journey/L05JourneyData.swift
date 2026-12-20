@@ -15,6 +15,8 @@ import CheinAssets
 public let L05JourneySignedOut = "signed-out"
 /// `CheinLoad.failed(message:)` value meaning "this account may not read it": pages show `no-permission`.
 public let L05JourneyNoPermission = "no-permission"
+/// `CheinLoad.failed(message:)` value meaning "the app has no reader for this here": pages show `CheinUnavailable`.
+public let L05JourneyUnavailable = "unavailable"
 
 @MainActor public protocol L05JourneyData: AnyObject {
     /// A signed-in account is present (guest pages show the prototype's signed-out state).
@@ -276,6 +278,7 @@ enum L05JourneyLive {
     static func failedState(_ message: String) -> String {
         if message == L05JourneySignedOut { return "signed-out" }
         if message == L05JourneyNoPermission { return "no-permission" }
+        if message == L05JourneyUnavailable { return "unavailable" }
         return "error"
     }
 

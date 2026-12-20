@@ -107,6 +107,7 @@ struct ClubRolesPage: View {
         case .failed(let message):
             switch message {
             case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.unavailable: phase = "unavailable"
             case L08LiveFail.offline: phase = "offline"
             case L08LiveFail.gone: phase = "expired"
             default: phase = "error"
@@ -175,6 +176,8 @@ struct ClubRolesPage: View {
             L08OpSkeleton()
         case "expired":
             L08OpStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), primary: L08Strings.back) { session.back() }
+        case "unavailable":
+            CheinUnavailable(actionTitle: L08Strings.back) { session.back() }
         case "no-permission":
             L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理角色", en: "Your current role can't manage roles"), primary: L08Strings.back) { session.back() }
         case "offline":
@@ -1017,6 +1020,7 @@ struct ClubNotifyPage: View {
         case .failed(let message):
             switch message {
             case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.unavailable: phase = "unavailable"
             case L08LiveFail.offline: phase = "offline"
             default: phase = "error"
             }
@@ -1156,6 +1160,8 @@ struct ClubNotifyPage: View {
         switch phase {
         case "loading":
             L08OpSkeleton()
+        case "unavailable":
+            CheinUnavailable(actionTitle: L08Strings.back) { session.back() }
         case "no-permission":
             L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发通知", en: "Your current role can't send notices"), primary: L08Strings.back) { session.back() }
         case "offline":

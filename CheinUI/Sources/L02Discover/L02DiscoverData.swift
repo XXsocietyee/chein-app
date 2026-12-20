@@ -16,6 +16,9 @@ public enum L02LiveKind: String, Sendable, Equatable {
     case activity
 }
 
+/// `CheinLoad.failed(message:)` value meaning "the app has no reader for this here": pages show `CheinUnavailable`.
+public let L02LiveUnavailable = "notConfigured"
+
 /// The three home rails (首页 推荐主题 / 附近活动 / 即将开始).
 public enum L02LiveSection: String, Sendable, Equatable {
     case recommended

@@ -21,7 +21,7 @@ import L02Discover
     // MARK: 首页 rails + stream
 
     func l02HomeSection(_ section: L02LiveSection) async -> CheinLoad<[L02LiveCard]> {
-        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: L02LiveUnavailable) }
         let core: HomeFeedSection
         switch section {
         case .recommended: core = .recommended
@@ -39,7 +39,7 @@ import L02Discover
     }
 
     func l02FeedPage(kind: L02LiveKind, page: Int) async -> CheinLoad<L02LivePage> {
-        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: L02LiveUnavailable) }
         guard page > 0 else { return .empty }
         let query = HomeFeedQuery(kind: kind == .activity ? .activities : .topics)
         do {
@@ -55,7 +55,7 @@ import L02Discover
     // MARK: 官方活动
 
     func l02OfficialEvents() async -> CheinLoad<L02LiveEvents> {
-        guard let reader = session?.officialEventReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        guard let reader = session?.officialEventReader, reader.isConfigured else { return .failed(message: L02LiveUnavailable) }
         let publicRows: [OfficialEvent]
         do {
             publicRows = try await reader.events(city: nil)
@@ -84,7 +84,7 @@ import L02Discover
     // MARK: 搜索
 
     func l02SearchEntry() async -> CheinLoad<L02LiveSearchEntry> {
-        guard let session else { return .failed(message: "notConfigured") }
+        guard let session else { return .failed(message: L02LiveUnavailable) }
         let hot = GlobalSearchRecommendedKeywords.keywords(for: session.operationalMarket)
         let reader = session.searchMapReader
         guard reader.isConfigured else {
@@ -116,7 +116,7 @@ import L02Discover
     }
 
     func l02Search(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveResults> {
-        guard let reader = session?.searchMapReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        guard let reader = session?.searchMapReader, reader.isConfigured else { return .failed(message: L02LiveUnavailable) }
         let core = Self.query(query)
         guard core.canSearch else { return .failed(message: "needsKeyword") }
         do {
@@ -142,9 +142,9 @@ import L02Discover
     // MARK: 地图找活动
 
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap> {
-        guard let session else { return .failed(message: "notConfigured") }
+        guard let session else { return .failed(message: L02LiveUnavailable) }
         let reader = session.searchMapReader
-        guard reader.isConfigured else { return .failed(message: "notConfigured") }
+        guard reader.isConfigured else { return .failed(message: L02LiveUnavailable) }
         // The old map waited for the player to choose an area; without one it shows the area prompt.
         guard let area = session.roamArea else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
         let filter = Self.query(query)

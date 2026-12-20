@@ -90,6 +90,8 @@ struct BadgeWallPage: View {
                     l05.open(CheinLink.to("login"))
                 }
             }
+        case "unavailable":
+            CheinUnavailable()
         case "error":
             ScrollView {
                 L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) {

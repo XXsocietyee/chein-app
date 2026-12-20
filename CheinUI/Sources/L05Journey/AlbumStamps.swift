@@ -129,6 +129,8 @@ struct StampAlbumPage: View {
             ScrollView {
                 L05Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"), boxed: true)
             }
+        case "unavailable":
+            CheinUnavailable()
         case "error":
             ScrollView {
                 L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "集邮册无法打开", en: "Can't open the stamp album"), actionTitle: CheinCopy(zh: "重新载入", en: "Reload"), boxed: true, busy: true) {

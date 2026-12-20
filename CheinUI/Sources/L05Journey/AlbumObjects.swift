@@ -176,6 +176,8 @@ struct ObjectCardsPage: View {
             ScrollView {
                 L05Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"), boxed: true)
             }
+        case "unavailable":
+            CheinUnavailable()
         case "error":
             ScrollView {
                 L05Status(

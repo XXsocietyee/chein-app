@@ -641,6 +641,8 @@ struct L02SearchResults: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap / 4)
             .transition(.identity)
+        } else if live == "unavailable" {
+            CheinUnavailable()
         } else if live == "error" {
             L02SRStateBox(
                 symbol: "exclamationmark.triangle",
@@ -1062,9 +1064,9 @@ struct L02SearchResults: View {
                     case .empty:
                         liveRows = []
                         phase = "empty"
-                    case .failed:
+                    case .failed(let message):
                         liveRows = nil
-                        phase = "error"
+                        phase = message == L02LiveUnavailable ? "unavailable" : "error"
                     case .loading:
                         phase = "loading"
                     }

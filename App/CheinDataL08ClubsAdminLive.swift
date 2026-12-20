@@ -65,7 +65,7 @@ extension L08ClubsLive {
         guard let session else { return .failed(message: "club.gov.unavailable") }
         let access = session.clubGovernanceAccess
         guard session.account != nil, access.identity?.isSignedIn == true else { return .failed(message: L08LiveFail.signedOut) }
-        guard access.isConfigured else { return .failed(message: "club.gov.unavailable") }
+        guard access.isConfigured else { return .failed(message: L08LiveFail.unavailable) }
         let club: Int
         switch await targetClub(clubID) {
         case .success(let id):
@@ -144,7 +144,7 @@ extension L08ClubsLive {
         guard let session else { return .failed(message: "club.gov.unavailable") }
         let access = session.clubGovernanceAccess
         guard session.account != nil, access.identity?.isSignedIn == true else { return .failed(message: L08LiveFail.signedOut) }
-        guard access.isConfigured else { return .failed(message: "club.gov.unavailable") }
+        guard access.isConfigured else { return .failed(message: L08LiveFail.unavailable) }
         let club: Int
         switch await targetClub(clubID) {
         case .success(let id):

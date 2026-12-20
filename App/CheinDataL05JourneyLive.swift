@@ -23,11 +23,11 @@ import L05Journey
     // MARK: journey-promo
 
     func l05Promo() async -> CheinLoad<L05JourneyPromoLive> {
-        guard let session else { return .failed(message: "unavailable") }
+        guard let session else { return .failed(message: L05JourneyUnavailable) }
         guard let token = session.token, AuthRequestBuilder.isValidToken(token) else {
             return .failed(message: L05JourneySignedOut)
         }
-        guard let source = session.composition.playerJourneySource() else { return .failed(message: "unavailable") }
+        guard let source = session.composition.playerJourneySource() else { return .failed(message: L05JourneyUnavailable) }
         let envelope: JourneyEnvelope
         do {
             envelope = try await source.affiliate(token: token)
@@ -62,9 +62,9 @@ import L05Journey
     // MARK: journey-xmas
 
     func l05Xmas() async -> CheinLoad<L05JourneyXmasLive> {
-        guard let session else { return .failed(message: "unavailable") }
+        guard let session else { return .failed(message: L05JourneyUnavailable) }
         // MP xmas/index.js: the city list is the catalogue alone ("不发请求"); a route's topic is read when it opens.
-        guard let catalog = await XmasHuntCatalogSource.load() else { return .failed(message: "unavailable") }
+        guard let catalog = await XmasHuntCatalogSource.load() else { return .failed(message: L05JourneyUnavailable) }
         let account = session.account.map { String($0.id) } ?? ""
         let cards = XmasCardStore(account: account).all()
         let cities: [L05JourneyXmasCity] = catalog.cities.map { city in
@@ -78,10 +78,10 @@ import L05Journey
     // MARK: p3-badge-wall
 
     func l05Badges() async -> CheinLoad<L05JourneyBadgeWallLive> {
-        guard let session else { return .failed(message: "unavailable") }
+        guard let session else { return .failed(message: L05JourneyUnavailable) }
         let reader = session.profileReader
         guard reader.identity != nil else { return .failed(message: L05JourneySignedOut) }
-        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        guard reader.isConfigured else { return .failed(message: L05JourneyUnavailable) }
         let wall: ProfileBadgeWall
         do {
             wall = try await reader.profileBadges()
@@ -116,7 +116,7 @@ import L05Journey
     // MARK: p3-stamp-album
 
     func l05Stamps(page: Int, pageSize: Int) async -> CheinLoad<L05JourneyStampPageLive> {
-        guard let session else { return .failed(message: "unavailable") }
+        guard let session else { return .failed(message: L05JourneyUnavailable) }
         // Same album as the account passport pile: the metadata album when configured, else the roam album.
         let reader: any RoamExperienceReading
         if session.roamAlbumMetadataReader.isConfigured {
@@ -125,7 +125,7 @@ import L05Journey
             reader = session.roamExperienceReader
         }
         guard reader.identity != nil else { return .failed(message: L05JourneySignedOut) }
-        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        guard reader.isConfigured else { return .failed(message: L05JourneyUnavailable) }
         let result: RoamAlbumPage
         do {
             result = try await reader.album(page: max(page, 1), pageSize: max(pageSize, 1))
@@ -164,10 +164,10 @@ import L05Journey
     // MARK: p3-object-cards
 
     func l05Objects(category: String) async -> CheinLoad<L05JourneyObjectsLive> {
-        guard let session else { return .failed(message: "unavailable") }
+        guard let session else { return .failed(message: L05JourneyUnavailable) }
         let reader = session.objectCardReader
         guard reader.isAuthenticated else { return .failed(message: L05JourneySignedOut) }
-        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        guard reader.isConfigured else { return .failed(message: L05JourneyUnavailable) }
         let cards: [ObjectCard]
         do {
             cards = try await reader.list(category: Self.coreCategory(category)).cards
