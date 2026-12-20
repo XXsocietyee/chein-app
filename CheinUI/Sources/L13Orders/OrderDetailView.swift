@@ -57,7 +57,9 @@ struct L13OrderDetailView: View {
         .modifier(L13Chrome(
             title: order.title,
             showsHeading: showTitle && showsOrder,
-            clear: true,
+            // QA-119: the bar is clear only over the hero at rest; once the hero scrolls away (and on the state pages)
+            // the system bar background and scroll-edge effect come back, so content never runs under the status bar.
+            clear: showsOrder && !showTitle,
             glassBack: showsOrder,
             trailing: .orderDetailMenu
         ))

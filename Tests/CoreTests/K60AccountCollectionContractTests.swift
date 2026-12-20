@@ -40,7 +40,7 @@ final class K60AccountCollectionContractTests: XCTestCase {
     }
 
     private func collections(_ t: Recorder) throws -> AccountCollectionService {
-        AccountCollectionService(configuration: try APIConfiguration(baseURL: baseURL), transport: t)
+        AccountCollectionService(configuration: try APIConfiguration(baseURL: baseURL), transport: t, legacyFavoritesList: true)
     }
 
     // MARK: api/coupon/myrecvlist

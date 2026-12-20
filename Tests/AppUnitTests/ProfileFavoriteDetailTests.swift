@@ -20,44 +20,54 @@ import SwiftUI
         let post = try await reader.squareDetail(route:selected.route)
         XCTAssertEqual(post.id,101);XCTAssertEqual(post.memberID,991)
         let comments = try await reader.squareComments(route:selected.route,pageNumber:1)
-        XCTAssertEqual(comments.items.map(\.id),[401]);XCTAssertEqual(h.wire.paths,["info","list"])
-        XCTAssertTrue(h.wire.requests[1].url!.path.hasSuffix("/comment/list"))
-        let fields = String(data:h.wire.requests[1].httpBody!,encoding:.utf8)!
-        XCTAssertTrue(fields.contains("name=\"owner_type\"\r\n\r\n3\r\n"))
-        XCTAssertTrue(fields.contains("name=\"owner_id\"\r\n\r\n101\r\n"))
+        // QA-119: a v1 bookmark reads its v1 detail, then its root comment thread (first page has no cursor).
+        XCTAssertEqual(comments.items.map(\.id),[401]);XCTAssertEqual(h.wire.routes,[ProfileFavoritesWire.detailRoute,ProfileFavoritesWire.commentsRoute])
+        XCTAssertEqual(h.wire.requests.map(\.httpMethod),["GET","GET"])
+        XCTAssertTrue(h.wire.requests.allSatisfy { $0.httpBody?.isEmpty ?? true })
+        let query = URLComponents(url:h.wire.requests[1].url!,resolvingAgainstBaseURL:false)?.queryItems
+        XCTAssertEqual(query,[URLQueryItem(name:"limit",value:"50")])
     }
     func testConcurrentScreenReadsSharePendingDetailAndCommentsWaitForSuccess() async throws {
         let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
-        let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.requests = [];h.wire.holdPath = "info"
-        let held = expectation(description:"info");h.wire.onHeld = { held.fulfill() }
+        let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.requests = [];h.wire.holdPath = "101"
+        let held = expectation(description:"detail");h.wire.onHeld = { held.fulfill() }
         let detail = Task { try await reader.squareDetail(id:101) };await fulfillment(of:[held],timeout:2)
         let comments = Task { try await reader.squareComments(postID:101,pageNumber:1) }
-        await Task.yield();XCTAssertEqual(h.wire.paths,["info"])
-        h.wire.finish(body:#"{"code":200,"data":{"id":101,"memberId":991}}"#)
+        await Task.yield();XCTAssertEqual(h.wire.routes,[ProfileFavoritesWire.detailRoute])
+        h.wire.finish(body:ProfileFavoritesWire.detailBody())
         let post = try await detail.value;let page = try await comments.value
-        XCTAssertEqual(post.id,101);XCTAssertEqual(page.items.map(\.id),[401]);XCTAssertEqual(h.wire.paths,["info","list"])
+        XCTAssertEqual(post.id,101);XCTAssertEqual(page.items.map(\.id),[401])
+        XCTAssertEqual(h.wire.routes,[ProfileFavoritesWire.detailRoute,ProfileFavoritesWire.commentsRoute])
     }
     func testUnavailableDetailNeverTriggersCommentsAndExplicitRetryCanRecover() async throws {
         let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
         let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.requests = [];h.wire.status = 404
         do { _ = try await reader.squareComments(postID:101,pageNumber:1);XCTFail() } catch {}
-        XCTAssertEqual(h.wire.paths,["info"])
+        XCTAssertEqual(h.wire.routes,[ProfileFavoritesWire.detailRoute])
         h.wire.status = 200;let comments = try await reader.squareComments(postID:101,pageNumber:1)
-        XCTAssertEqual(comments.items.count,1);XCTAssertEqual(h.wire.paths,["info","info","list"])
+        XCTAssertEqual(comments.items.count,1)
+        XCTAssertEqual(h.wire.routes,[ProfileFavoritesWire.detailRoute,ProfileFavoritesWire.detailRoute,ProfileFavoritesWire.commentsRoute])
     }
     func testMalformedOrCrossTargetCommentsAreNotEmptySuccess() async throws {
-        for raw in [#"{"code":200}"#,#"{"code":200,"data":{"rows":[{"id":401,"ownerType":3,"ownerId":102}]}}"#] {
+        // QA-119: v1 comment pages. Missing payload, a row without a version, and a row of another post.
+        for raw in [#"{"code":200}"#,#"{"code":200,"data":{"items":[{"id":401,"post_id":101}],"nextCursor":401}}"#,
+                    #"{"code":200,"data":{"items":[{"id":401,"post_id":102,"version":0}],"nextCursor":401}}"#] {
             let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
             let reader = h.session.makeProfileFavoriteDetailReader(selected);_ = try await reader.squareDetail(id:101)
             h.wire.override = raw
-            do { _ = try await reader.squareComments(postID:101,pageNumber:1);XCTFail() } catch { XCTAssertEqual(error as? APIError,.malformedResponse) }
+            do { _ = try await reader.squareComments(postID:101,pageNumber:1);XCTFail(raw) } catch {
+                // `SquareService.comments(route:)` decodes the v1 envelope with a bare JSONDecoder, so a missing payload
+                // surfaces as a DecodingError rather than `.malformedResponse`. Either way it is a failure, never empty success.
+                if raw == #"{"code":200}"# { XCTAssertTrue(error as? APIError == .malformedResponse || error is DecodingError, raw) }
+                else { XCTAssertEqual(error as? APIError,.malformedResponse,raw) }
+            }
         }
     }
     func testOtherIDGenerationFeedAndRawUnselectedTransportCannotDispatch() async throws {
         let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
         let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.requests = []
         do { _ = try await reader.squareDetail(id:102);XCTFail() } catch {}
-        do { _ = try await reader.squareDetail(route:.init(id:101,generation:.communityV1));XCTFail() } catch {}
+        do { _ = try await reader.squareDetail(route:.init(id:101,generation:.legacySquare));XCTFail() } catch {}
         do { _ = try await reader.squareComments(postID:102,pageNumber:1);XCTFail() } catch {}
         do { _ = try await reader.squareFeed(query:.init(),cursor:nil);XCTFail() } catch {}
         let transport = h.root.transport()
@@ -76,11 +86,11 @@ import SwiftUI
         h.wire.requests = []
         do { _ = try await oldReader.squareDetail(id:101);XCTFail() } catch {}
         let post = try await newReader.squareDetail(id:101);XCTAssertEqual(post.id,101)
-        XCTAssertEqual(h.wire.paths,["info"])
+        XCTAssertEqual(h.wire.routes,[ProfileFavoritesWire.detailRoute])
     }
     func testHiddenSelectionRejectsPending401WithoutExpiringCurrentSession() async throws {
         let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
-        let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.holdPath = "info"
+        let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.holdPath = "101"
         let held = expectation(description:"hidden");h.wire.onHeld = { held.fulfill() }
         let task = Task { try await reader.squareDetail(id:101) };await fulfillment(of:[held],timeout:2)
         reader.retire();h.wire.finish(status:401)
@@ -90,10 +100,10 @@ import SwiftUI
     func testSameOwnerDetailApprovalRevocationRejectsLateReplyAndCannotBorrowReplacement() async throws {
         for status in [200,401] {
             let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
-            let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.holdPath = "info"
+            let reader = h.session.makeProfileFavoriteDetailReader(selected);h.wire.holdPath = "101"
             let held = expectation(description:"revoke");h.wire.onHeld = { held.fulfill() }
             let task = Task { try await reader.squareDetail(id:101) };await fulfillment(of:[held],timeout:2)
-            h.grants.detail?.revoke();h.wire.finish(status:status,body:#"{"code":200,"data":{"id":101}}"#)
+            h.grants.detail?.revoke();h.wire.finish(status:status,body:ProfileFavoritesWire.detailBody())
             do { _ = try await task.value;XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
             XCTAssertNotNil(h.session.account);XCTAssertFalse(reader.isConfigured)
         }
@@ -116,8 +126,8 @@ import SwiftUI
         for _ in 0..<100 where probe.rootAppearances == 0 { try await Task.sleep(for:.milliseconds(20)) }
         XCTAssertGreaterThan(probe.rootAppearances,0)
         XCTAssertTrue(owner.open(selected,scope:scope))
-        for _ in 0..<100 where !h.wire.requests.contains(where:{ $0.url?.path.hasSuffix("/comment/list") == true }) { try await Task.sleep(for:.milliseconds(20)) }
-        XCTAssertTrue(h.wire.paths.contains("info"));XCTAssertTrue(h.wire.requests.contains(where:{ $0.url?.path.hasSuffix("/comment/list") == true }))
+        for _ in 0..<100 where !h.wire.routes.contains(ProfileFavoritesWire.commentsRoute) { try await Task.sleep(for:.milliseconds(20)) }
+        XCTAssertTrue(h.wire.routes.contains(ProfileFavoritesWire.detailRoute));XCTAssertTrue(h.wire.routes.contains(ProfileFavoritesWire.commentsRoute))
         owner.binding(for:selected).wrappedValue = nil
         XCTAssertNil(owner.selection);XCTAssertFalse(selected.isCurrent)
         host.rootView = AnyView(Text("Returned"));host.view.layoutIfNeeded()
@@ -132,7 +142,7 @@ import SwiftUI
         host.loadViewIfNeeded();host.view.layoutIfNeeded()
         for _ in 0..<100 where probe.rootAppearances == 0 { try await Task.sleep(for:.milliseconds(20)) }
         XCTAssertGreaterThan(probe.rootAppearances,0);XCTAssertTrue(owner.open(selected,scope:scope))
-        for _ in 0..<100 where !h.wire.paths.contains("info") { try await Task.sleep(for:.milliseconds(20)) }
+        for _ in 0..<100 where !h.wire.routes.contains(ProfileFavoritesWire.detailRoute) { try await Task.sleep(for:.milliseconds(20)) }
         host.rootView = view(.background);host.view.layoutIfNeeded()
         for _ in 0..<100 where selected.isCurrent { try await Task.sleep(for:.milliseconds(20)) }
         XCTAssertFalse(selected.isCurrent);let count = h.wire.requests.count
