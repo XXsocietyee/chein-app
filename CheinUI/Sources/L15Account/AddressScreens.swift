@@ -818,76 +818,9 @@ struct LanePressStyle: ButtonStyle {
 }
 
 struct LaneChrome: ViewModifier {
-    @EnvironmentObject private var deck: LaneDeck
-    @EnvironmentObject private var hub: AccountHub
-    @State private var swipe: CGFloat = 0
-    @State private var swipeOrigin: CGFloat = 0
-    @State private var edge = false
-    @State private var snapArmed = false
-
+    /// Back and edge swipe are the system navigation's (UI-STANDARD §4.1); this only hosts the lane's sheets.
     func body(content: Content) -> some View {
-        let base = content
-            .offset(x: swipe)
-            .overlay { stage }
-        return Group {
-            if deck.layers.isEmpty {
-                base.simultaneousGesture(backSwipe)
-            } else {
-                base
-            }
-        }
-    }
-
-    private var stage: some View {
-        LaneLevel()
-    }
-
-    private var backSwipe: some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .local)
-            .onChanged { value in
-                guard !hub.stack.isEmpty else { return }
-                if !edge {
-                    guard value.startLocation.x < 24, abs(value.translation.width) > abs(value.translation.height) else { return }
-                    edge = true
-                    swipeOrigin = swipe
-                }
-                let raw = swipeOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    swipe = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let width = max(value.startLocation.x + abs(value.translation.width), 1)
-                let inZone = raw > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    hub.pulse(.selection)
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                defer { edge = false }
-                guard edge else { return }
-                let width = max(value.startLocation.x + abs(value.translation.width), 1)
-                let projected = swipeOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    let armed = snapArmed
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) {
-                        swipe = width
-                    } completion: {
-                        swipe = 0
-                        hub.back(haptic: !armed)
-                    }
-                } else {
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { swipe = 0 }
-                }
-            }
+        content.overlay { LaneLevel() }
     }
 }
 

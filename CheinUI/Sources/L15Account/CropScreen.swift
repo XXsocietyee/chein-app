@@ -63,6 +63,8 @@ struct CropScreen: View {
                 Text(hub.text(title))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    // Full-screen editor like the system photo crop: no bar; 取消 / 选取 at the bottom leave it.
+                    .accountBarHidden()
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)

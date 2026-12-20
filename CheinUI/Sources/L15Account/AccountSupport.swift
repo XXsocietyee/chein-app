@@ -632,10 +632,11 @@ struct AccountIconButton: View {
 struct AccountNav: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var scroll: AccountScrollModel
+    @Environment(\.cheinPushedPage) private var pushed
     var showsBack: Bool = true
     var title: CheinCopy? = nil
     var trailing: AnyView? = nil
-    /// Clear bar over a hero: the band and the inline title appear once the hero name scrolls past.
+    /// Clear bar over a hero: the inline title appears once the hero name scrolls past.
     var hero: Bool = false
 
     private var inlineTitle: CheinCopy? { title ?? scroll.title }
@@ -645,68 +646,66 @@ struct AccountNav: View {
         return hero ? scroll.heroPast : scroll.collapse >= 0.92
     }
 
-    private var edge: Bool { hero ? scroll.heroPast : scroll.scrolled }
-
+    /// UI-STANDARD §4.1: the items live in the system navigation bar. A pushed page keeps the system back and its
+    /// edge swipe; only the lane root (nothing below it in this stack) draws the back that leaves the lane.
     var body: some View {
-        ZStack {
-            if let inlineTitle {
-                Text(hub.text(inlineTitle))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinHit.minimum * 2 + CheinSpace.side)
-                    .frame(maxWidth: .infinity)
-                    .opacity(titleShown ? 1 : 0)
-                    .offset(y: titleShown || title != nil ? 0 : AccountMetrics.hair)
-                    .accessibilityHidden(!titleShown)
-            }
-            HStack(spacing: CheinSpace.side) {
-                if showsBack {
-                    CheinBackButton { hub.back() }
-                        .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
-                } else {
-                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        Color.clear
+            .frame(height: 0)
+            .accessibilityHidden(true)
+            .toolbar {
+                if showsBack && !pushed {
+                    ToolbarItem(placement: .l15Lead) {
+                        CheinBackButton { hub.back() }
+                            .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
+                    }
                 }
-                Spacer(minLength: 0)
+                if let inlineTitle {
+                    ToolbarItem(placement: .principal) {
+                        Text(hub.text(inlineTitle))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .opacity(titleShown ? 1 : 0)
+                            .accessibilityHidden(!titleShown)
+                            .animation(CheinMotion.glass, value: titleShown)
+                    }
+                }
                 if let trailing {
-                    trailing
+                    ToolbarItem(placement: .l15Trail) { trailing }
                 }
             }
-        }
-        .padding(.horizontal, AccountMetrics.tight)
-        .frame(minHeight: CheinSpace.rowHeight)
-        .background(alignment: .top) {
-            AccountEdgeBand()
-                .opacity(edge ? 1 : 0)
-        }
-        .zIndex(1)
-        .animation(CheinMotion.glass, value: edge)
-        .animation(CheinMotion.glass, value: titleShown)
+            .modifier(AccountBackVisibility(hidden: !showsBack))
     }
 }
 
-/// proto `.screen.scrolled > .nav::before`: blurred band that fades out 30 pt below the bar.
-struct AccountEdgeBand: View {
-    var body: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.settingsGround, location: 0),
-                        .init(color: CheinColor.settingsGround, location: 0.62),
-                        .init(color: .clear, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .padding(.bottom, -CheinSpace.sectionTop)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+/// A consent step that must be answered hides the system back too.
+private struct AccountBackVisibility: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        if hidden {
+            content.navigationBarBackButtonHidden(true)
+        } else {
+            content
+        }
+    }
+}
+
+extension ToolbarItemPlacement {
+    static var l15Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l15Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
     }
 }
 
@@ -715,11 +714,6 @@ struct AccountScreen<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var scroll = AccountScrollModel()
-    @State private var dragX: CGFloat = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var trackingBack = false
-    @State private var snapArmed = false
-    @State private var width: CGFloat = 1
 
     var body: some View {
         VStack(spacing: 0) {
@@ -728,73 +722,38 @@ struct AccountScreen<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .coordinateSpace(.named(AccountScrollModel.space))
         .environmentObject(scroll)
-        .offset(x: dragX)
         // R5 · direction A (proto member/zzz-r5a-apply.js + bets-passport/00-r5a-kit.js): every account page sits on
         // the 朱印 paper ground (`--paper` #15110D); `ground` is kept for callers.
         .background(CheinPaper.ground.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationBarBackButtonHidden(true)
+        // System bar (UI-STANDARD §4.1/§4.3): transparent over our ground, inline title only; the page draws its
+        // own large title (AccountLargeTitle) and the system back + edge swipe pop the lane stack.
+        .accountInlineBar()
         .tint(CheinColor.textPrimary)
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .onAppear {
-                        width = proxy.size.width
-                        scroll.width = proxy.size.width
-                    }
-                    .onChange(of: proxy.size.width) { _, next in
-                        width = next
-                        scroll.width = next
-                    }
+                    .onAppear { scroll.width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, next in scroll.width = next }
             }
         }
-        .simultaneousGesture(edgeSwipe)
+    }
+}
+
+extension View {
+    /// The crop editor is full screen like the system photo crop: no bar, its own 取消 / 选取 leave it.
+    func accountBarHidden() -> some View {
+        toolbar(.hidden, for: .navigationBar)
     }
 
-    private var edgeSwipe: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                guard !hub.stack.isEmpty, value.startLocation.x < CheinSpace.titleToContent else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                if trackingBack == false {
-                    trackingBack = true
-                    dragOrigin = dragX
-                }
-                let raw = dragOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    dragX = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = raw > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    hub.pulse(.selection)
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard trackingBack else { return }
-                trackingBack = false
-                let projected = dragOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    let armed = snapArmed
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion, completionCriteria: .logicallyComplete) {
-                        dragX = width
-                    } completion: {
-                        dragX = 0
-                        hub.back(haptic: !armed)
-                    }
-                } else {
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { dragX = 0 }
-                }
-            }
+    @ViewBuilder
+    func accountInlineBar() -> some View {
+        #if os(iOS)
+        self
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+        #else
+        self
+        #endif
     }
 }
 
