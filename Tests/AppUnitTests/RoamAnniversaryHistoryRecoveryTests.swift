@@ -190,17 +190,33 @@ import UIKit
     private func push(_ id: String, in window: UIWindow) async throws {
         try await waitFor("Original source must be on screen: " + id) {
             guard let nav = self.navigation(in: window.rootViewController) else { return false }
-            return nav.transitionCoordinator == nil && nav.topViewController?.viewIfLoaded?.window === window
+            return nav.transitionCoordinator == nil && nav.visibleViewController === nav.topViewController &&
+                nav.topViewController?.viewIfLoaded?.window === window
         }
         let nav = try XCTUnwrap(navigation(in: window.rootViewController))
         let source = try XCTUnwrap(nav.topViewController), depth = nav.viewControllers.count
         try await tap(id, in: window)
-        // The destination's AX node can appear while both controllers are still attached.
-        // Wait for a real cover before opening another page or returning from this one.
-        try await waitFor("Original navigation must finish: " + id) {
-            nav.viewControllers.count == depth + 1 && nav.transitionCoordinator == nil &&
-                source.viewIfLoaded?.window == nil && nav.topViewController !== source &&
-                nav.topViewController?.viewIfLoaded?.window === window
+        // The date control can appear while the history page is still attached. Let UIKit finish
+        // the actual push on the main loop. A cold layout can consume a wall-clock deadline before
+        // the next turn, and running a nested run loop here can observe a half-committed stack.
+        func arrived() -> Bool {
+            guard let destination = nav.topViewController else { return false }
+            return nav.viewControllers.count == depth + 1 && nav.viewControllers.dropLast().last === source &&
+                nav.transitionCoordinator == nil && nav.visibleViewController === destination &&
+                source.viewIfLoaded?.window == nil && destination !== source &&
+                destination.viewIfLoaded?.window === window
+        }
+        for _ in 0..<150 {
+            try Task.checkCancellation()
+            if arrived() { return }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        guard arrived() else {
+            XCTFail("Original navigation must finish: \(id) depth=\(nav.viewControllers.count)/\(depth + 1) "
+                    + "transition=\(nav.transitionCoordinator != nil) sourceAttached=\(source.viewIfLoaded?.window != nil) "
+                    + "topVisible=\(nav.visibleViewController === nav.topViewController) "
+                    + "topAttached=\(nav.topViewController?.viewIfLoaded?.window === window) " + hostedDiagnostics())
+            throw APIError.notConfigured
         }
     }
     private func find(_ id: String, in window: UIWindow) -> NSObject? { search(window, id: id) }
