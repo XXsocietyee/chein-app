@@ -412,10 +412,20 @@ struct L18TpmNavBar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // U10d: the merchant page's presentation is light (`cheinMerchantSide()` is a role boundary), so the system
-            // large title, back chevron and status bar draw in the dark ink on the paper; no heading under the bar.
-            .navigationTitle(title?.text(lang) ?? "")
-            .l18TitleMode(large: large)
+            // The large heading is drawn in the page's own ink under the bar (same 34 pt bold position as the large
+            // title; the host stack shows no system large title here); the bar keeps only back / ··· and an empty title.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if large, let title {
+                    L18TpmLabel(copy: title, style: .largeTitle, weight: .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.xs)
+                        .background(L18TpmInk.ground)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            .navigationTitle(large ? "" : (title?.text(lang) ?? ""))
+            .l18TitleMode(large: false)
             .toolbar {
                 if !hasSystemBack {
                     ToolbarItem(placement: .l18Lead) {
