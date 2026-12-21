@@ -190,63 +190,34 @@ struct L08OpStateBox: View {
     var busy: Bool = false
     var action: (() -> Void)?
 
-    private var tile: CGFloat { CheinHit.minimum + CheinSpace.side + 4 }
-
     var body: some View {
-        VStack(alignment: .center, spacing: CheinRadius.xs) {
-            icon
-            L08Text(copy: title, style: .title3, weight: .bold)
-                .multilineTextAlignment(.center)
-            if let detail {
-                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink3)
-                    .multilineTextAlignment(.center)
+        if bare {
+            L08StateTile(title: title, detail: detail) {
+                Image(systemName: symbol)
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .accessibilityHidden(true)
+            } action: {
+                pill
             }
-            if let primary, let action {
-                L08OpPill(title: primary, kind: secondaryStyle ? .secondary : .primary, compact: true, busy: busy, haptic: .light, outlined: secondaryStyle, action: action)
-                    .padding(.top, CheinRadius.s + 2 - CheinRadius.xs)
+            .l08OpRise()
+        } else {
+            L08StateTile(symbol: symbol, title: title, detail: detail) {
+                pill
             }
+            .l08OpRise()
         }
-        .padding(.vertical, CheinRadius.l)
-        .padding(.horizontal, CheinSpace.side + 4)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.l)
-        .accessibilityElement(children: .contain)
-        .l08OpRise()
     }
 
-    @ViewBuilder private var icon: some View {
-        if bare {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(width: tile, height: tile)
-                .background(
-                    LinearGradient(colors: [CheinPaper.raised, CheinPaper.card], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: CheinRadius.continuous(CheinRadius.card)
-                )
-                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.ink.opacity(0.14), lineWidth: 0.5))
-                // `.ico::before` / `::after`: rings 20 and 42 pt outside the tile; drawn behind, outside layout.
-                .background {
-                    ZStack {
-                        Circle()
-                            .stroke(CheinPaper.ink.opacity(0.07), lineWidth: 1)
-                            .frame(width: tile + 40, height: tile + 40)
-                        Circle()
-                            .stroke(CheinPaper.ink.opacity(0.035), lineWidth: 1)
-                            .frame(width: tile + 84, height: tile + 84)
-                    }
-                    .allowsHitTesting(false)
-                }
-                .padding(.bottom, CheinRadius.xs + 2)
-                .padding(.top, CheinRadius.l - 4)
-                .accessibilityHidden(true)
+    /// One action. `secondaryStyle` keeps the grey outlined `btn secondary` where the prototype draws one.
+    @ViewBuilder private var pill: some View {
+        if let primary, let action {
+            if secondaryStyle {
+                L08OpPill(title: primary, kind: .secondary, compact: true, busy: busy, haptic: .light, outlined: true, action: action)
+            } else {
+                L08StatePill(title: primary, busy: busy, action: action)
+            }
         }
     }
 }
@@ -355,31 +326,7 @@ struct L08OpSkeleton: View {
     @State private var dim = false
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<rows, id: \.self) { _ in
-                HStack(spacing: CheinRadius.s) {
-                    bar.frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        bar.frame(height: CheinSpace.side)
-                            .padding(.trailing, CheinSpace.side + CheinRadius.xs)
-                        bar.frame(height: CheinRadius.s)
-                            .padding(.trailing, CheinSpace.rowHeight + CheinSpace.side)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, CheinSpace.side)
-            }
-        }
-        .opacity(dim ? 0.45 : 1)
-        .onAppear {
-            withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
-        }
-        .accessibilityLabel(Text("Loading"))
-    }
-
-    private var bar: some View {
-        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-            .fill(CheinPaper.card)
+        L08ListSkeleton(rows: rows)
     }
 }
 

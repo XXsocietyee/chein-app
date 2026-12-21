@@ -188,37 +188,7 @@ struct L06ChatStateBox: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            Image(systemName: icon)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
-            L06Label(title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L06Label(detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                Button(action: action) {
-                    HStack(spacing: CheinRadius.xs) {
-                        if busy {
-                            ProgressView().tint(CheinColor.primaryText)
-                        }
-                        L06Label(actionTitle, weight: .semibold, color: CheinColor.primaryText)
-                    }
-                    .padding(.horizontal, CheinSpace.sectionTop)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L06PressStyle())
-                .disabled(busy)
-                .padding(.top, CheinRadius.xs)
-            }
-        }
-        .padding(.horizontal, CheinSpace.sectionTop)
-        .padding(.vertical, CheinSpace.sectionTop)
-        .frame(maxWidth: .infinity)
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        L06StateBox(icon: icon, title: title, detail: detail, actionTitle: actionTitle, busy: busy, action: action)
     }
 }
 

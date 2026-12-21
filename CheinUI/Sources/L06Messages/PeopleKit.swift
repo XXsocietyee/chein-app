@@ -314,36 +314,8 @@ struct L06PeopleEmpty: View {
     var action: (() -> Void)?
 
     var body: some View {
-        // `.state-box` after the spacing pass: margin 28 16, padding 32 22, gap 14, radius 22.
-        VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: icon)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
-            L06Label(title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L06Label(detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                Button(action: action) {
-                    L06Label(actionTitle, weight: .semibold, color: CheinColor.primaryText, alignment: .center)
-                        .padding(.horizontal, CheinRadius.card)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L06ChannelViewsPressStyle())
-                .padding(.top, CheinRadius.xs)
-            }
-        }
-        .padding(.horizontal, CheinRadius.card)
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .frame(maxWidth: .infinity)
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary.opacity(0.35), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.l)
-        .accessibilityElement(children: .combine)
+        L06StateBox(icon: icon, title: title, detail: detail, actionTitle: actionTitle, action: action)
+            .accessibilityElement(children: .combine)
     }
 }
 

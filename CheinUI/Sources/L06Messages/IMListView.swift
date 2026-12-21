@@ -12,6 +12,7 @@ import CheinRoute
 struct IMListView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
@@ -175,38 +176,36 @@ struct IMListView: View {
     private var content: some View {
         switch phase {
         case "signed-out":
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                stateIcon("lock")
-                L06Status(title: CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+            // im-list.js signed-out: `ui.empty({ icon: 'lock', title: '登录后查看消息', action: 登录 })`, no 收件箱/发件箱.
+            ScrollView {
+                L06StateBox(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
                     session.go(CheinLink.to("login"))
                 }
-                Spacer(minLength: 0)
-            }
-        case "loading":
-            VStack(alignment: .leading, spacing: 0) {
-                L06Skeleton(rows: 7)
-                Spacer(minLength: 0)
             }
             .transition(.opacity)
-        case "error":
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                stateIcon("exclamationmark.triangle")
-                L06Status(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: CheinCopy(zh: "消息加载失败，请重试", en: "Couldn’t load messages. Please try again."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
-                    reload()
+        case "loading":
+            // im-list.js loading: the tabs, then `ui.skeleton('list')` with 60 pt circles.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !requestsOnly { boxes }
+                    L06ListSkeleton()
                 }
-                Spacer(minLength: 0)
             }
+            .scrollDisabled(true)
+            .transition(.opacity)
+        case "error":
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !requestsOnly { boxes }
+                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: CheinCopy(zh: "消息加载失败，请重试", en: "Couldn’t load messages. Please try again."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                        reload()
+                    }
+                }
+            }
+            .transition(.opacity)
         default:
             list
         }
-    }
-
-    private func stateIcon(_ name: String) -> some View {
-        return Image(systemName: name)
-            .font(.chein(.title2))
-            .foregroundStyle(CheinColor.textSecondary)
-            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
     }
 
     private var visible: [L06IMListItem] {
@@ -259,12 +258,15 @@ struct IMListView: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    merchantStrip
-                    banners
                     if requestsOnly {
+                        merchantStrip
+                        banners
                         L06IMRequests.Caption()
                     } else {
+                        // im-list.js: tabs first, then the banners (`ui.offline()`) and the merchant strip.
                         boxes
+                        banners
+                        merchantStrip
                         if box == 0, !pendingRequests.isEmpty {
                             L06IMRequests.Entry(requests: pendingRequests) {
                                 session.go(CheinLink.to("im-list"), context: ["box": "requests"])
@@ -357,8 +359,7 @@ struct IMListView: View {
     @ViewBuilder
     private var banners: some View {
         if phase == "offline" {
-            L06Banner(text: CheinCopy(zh: "网络未连接，显示的是缓存内容", en: "No connection; showing cached content"))
-                .padding(.bottom, CheinRadius.xs)
+            L06OfflineBanner()
                 .transition(.opacity)
         }
         if phase == "refresh-error" && !refreshing {
@@ -386,19 +387,18 @@ struct IMListView: View {
 
     @ViewBuilder
     private var empty: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        Group {
             if requestsOnly {
-                stateIcon("tray")
-                L06Status(title: CheinCopy(zh: "没有消息请求", en: "No message requests"))
-            } else if box == 1 && phase != "empty" {
-                stateIcon("tray")
-                L06Status(title: CheinCopy(zh: "还没有发出的邀请", en: "No invites sent yet"))
+                L06StateBox(icon: "tray", title: CheinCopy(zh: "没有消息请求", en: "No message requests"))
+            } else if box == 1 {
+                L06StateBox(icon: "tray", title: CheinCopy(zh: "还没有发出的邀请", en: "No invites sent yet"))
             } else {
-                stateIcon("bubble.left.and.bubble.right")
-                L06Status(title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "私信、通知、互动和你发出的邀请都会出现在这里", en: "Direct messages, notifications, activity and invites you send all show up here"))
+                // im-list.js empty: `ui.empty({ icon: 'bubble', title: '还没有消息', action: 去发现找人 → clubs tab })`.
+                L06StateBox(icon: "bubble.left", title: CheinCopy(zh: "还没有消息", en: "No messages yet"), actionTitle: CheinCopy(zh: "去发现找人", en: "Find people")) {
+                    if let rootTab { rootTab("clubs", nil, nil) } else { session.go("clubs") }
+                }
             }
         }
-        .padding(.top, CheinSpace.cardGap)
         .transition(.opacity)
     }
 

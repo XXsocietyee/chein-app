@@ -84,18 +84,16 @@ struct TeamJoinView: View {
         case "denied":
             L10Status(
                 title: CheinCopy(zh: "当前邀请无法查看", en: "This invite can't be viewed"),
-                systemImage: "lock",
+                systemImage: "lock.fill",
                 primary: L10Word.backPrevious,
-                boxed: true,
                 onPrimary: { router.back() }
             )
         case "error":
             L10Status(
                 title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
                 detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
-                systemImage: "exclamationmark.triangle",
+                systemImage: "exclamationmark.triangle.fill",
                 primary: L10Word.reload,
-                boxed: true,
                 busy: reloading,
                 onPrimary: reload
             )
@@ -406,7 +404,6 @@ struct TeamJoinView: View {
             systemImage: symbol,
             primary: L10Word.backPrevious,
             primaryKind: .secondary,
-            boxed: true,
             onPrimary: { router.back() }
         )
     }

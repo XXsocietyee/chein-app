@@ -75,11 +75,6 @@ struct L06ChatView: View {
                     .padding(.horizontal, CheinSpace.side)
             }
             if showsHero { hero }
-            if model.phase == "offline" && !showsHero {
-                L06Banner(text: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
-                    .padding(.bottom, CheinRadius.xs)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
             content
             if showsComposer { composer }
         }
@@ -134,7 +129,8 @@ struct L06ChatView: View {
 
     var isSystem: Bool { kind == .direct && (model.peer == "sys" || route.state == "system") }
 
-    var showsHero: Bool { kind == .direct && !isSystem }
+    /// chat.js signed-out returns `ui.signedOut()` alone: no peer hero, no composer.
+    var showsHero: Bool { kind == .direct && !isSystem && model.phase != "signed-out" }
 
     var showsComposer: Bool { model.phase != "signed-out" }
 
@@ -208,7 +204,7 @@ struct L06ChatView: View {
     }
 
     var statusLine: CheinCopy {
-        if model.phase == "offline" { return CheinCopy(zh: "未连接 · 显示上次缓存的消息", en: "Not connected · Showing cached messages") }
+        if model.phase == "offline" { return CheinCopy(zh: "未连接", en: "Not connected") }
         if model.typing { return CheinCopy(zh: "对方正在输入…", en: "Typing…") }
         if model.phase == "blocked" { return CheinCopy(zh: "已拉黑", en: "Blocked") }
         return CheinCopy(zh: "在线", en: "Online")
@@ -220,7 +216,7 @@ struct L06ChatView: View {
     var content: some View {
         if let box = blockingBox {
             ScrollView {
-                box.padding(.top, CheinSpace.sectionTop)
+                box
             }
             .frame(maxHeight: .infinity)
         } else if model.phase == "loading" {
@@ -252,9 +248,10 @@ struct L06ChatView: View {
         case "missing" where kind == .direct:
             return L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"), detail: CheinCopy(zh: "没有找到要打开的会话", en: "Couldn't find the conversation to open"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
         case "ended" where kind == .direct:
-            return L06ChatStateBox(icon: "flag", title: CheinCopy(zh: "这个组局已结束", en: "This meetup has ended"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
+            return L06ChatStateBox(icon: "flag", title: CheinCopy(zh: "这个组局已结束", en: "This meetup has ended"))
         case "no-permission" where kind == .direct:
-            return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other party has deleted their account or the chat has expired"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
+            // chat.js no-permission: `ui.empty({ icon: 'lock', title, detail })`, no action (system back leaves).
+            return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other party has deleted their account or the chat has expired"))
         case "not-member" where kind == .room:
             return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "加入俱乐部后可查看频道", en: "Join the club to view channels"), detail: CheinCopy(zh: "这个频道只对俱乐部成员开放", en: "This channel is for club members only"), actionTitle: CheinCopy(zh: "去加入俱乐部", en: "Join the club")) {
                 session.go("club-detail", context: ["id": model.club ?? "c1"])
@@ -268,6 +265,12 @@ struct L06ChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: kind == .room ? 0 : CheinRadius.s) {
+                    // chat.js / discord.js offline: `ui.offline()` heads the cached messages inside the scroll.
+                    if model.phase == "offline" {
+                        L06OfflineBanner()
+                            .padding(.top, CheinRadius.xs)
+                            .transition(.opacity)
+                    }
                     streamHead
                     ForEach(model.messages) { bubble in
                         messageRow(bubble)
@@ -350,7 +353,7 @@ struct L06ChatView: View {
         } else {
             if showsHistory { historyControl }
             if model.messages.isEmpty {
-                L06ChatStateBox(icon: "bubble.left.and.bubble.right", title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "打个招呼吧", en: "Say hi!"))
+                L06ChatStateBox(icon: "bubble.left", title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "打个招呼吧", en: "Say hi!"))
             }
         }
     }

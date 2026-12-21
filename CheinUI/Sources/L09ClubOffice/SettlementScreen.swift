@@ -290,7 +290,7 @@ struct SettlementScreen: View {
                 action: { reloading = true }
             )
         case "offline":
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: 0) {
                 // Only the prototype has a cached copy to keep showing.
                 if live == nil {
                     OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
@@ -359,7 +359,6 @@ struct SettlementScreen: View {
                     title: CheinCopy(zh: "还没有平台分润记录", en: "No platform revenue-share records yet"),
                     detail: CheinCopy(zh: "主题有报名并完成结算后，分润会出现在这里", en: "Once a theme has sign-ups and settlement completes, revenue share will appear here")
                 )
-                .padding(.top, CheinSpace.titleToContent)
             } else {
                 profit
             }

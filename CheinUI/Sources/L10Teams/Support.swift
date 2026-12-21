@@ -525,123 +525,203 @@ struct L10InlineError: View {
     }
 }
 
+/// The prototype stateBox (c7-kit-1219e `.state-box`): no card, an icon tile with two ring halos, a bold title,
+/// an optional detail and one auto-width capsule action. Every empty / error / signed-out / no-permission state
+/// of the lane renders through it, so they all share one look.
 struct L10Status: View {
     let title: CheinCopy
     var detail: CheinCopy?
-    var systemImage: String = "tray"
+    var systemImage: String = "tray.fill"
     var primary: CheinCopy?
     var primaryKind: CheinButton.Kind = .primary
+    /// Kept for the lane's few two-action outcomes (e.g. 队伍已创建); a state box itself carries one action.
     var secondary: CheinCopy?
-    /// Prototype `.state-box`: bordered card, hug-content actions.
-    var boxed = false
     var busy = false
     var onPrimary: () -> Void = {}
     var onSecondary: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs) {
+            L10StateTile(systemImage: systemImage)
+                .padding(.bottom, 10)
+            L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+                .accessibilityAddTraits(.isHeader)
+            if let detail, !detail.zh.trimmingCharacters(in: .whitespaces).isEmpty {
+                L10Text(copy: detail, style: .subhead, color: CheinPaper.ink2, alignment: .center)
+                    .frame(maxWidth: L10StateMetrics.detailWidth)
+            }
+            if let primary {
+                L10StateButton(title: primary, kind: primaryKind, busy: busy, action: onPrimary)
+                    .padding(.top, 14)
+            }
+            if let secondary {
+                L10StateButton(title: secondary, kind: .secondary, action: onSecondary)
+            }
+        }
+        .padding(.vertical, L10StateMetrics.inset)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, L10StateMetrics.inset)
+    }
+}
+
+enum L10StateMetrics {
+    /// `.state-box` margin-top and vertical padding.
+    static let inset: CGFloat = 28
+    static let tile: CGFloat = 64
+    static let innerRing: CGFloat = 104
+    static let outerRing: CGFloat = 148
+    /// ~28 CJK characters at 15 pt.
+    static let detailWidth: CGFloat = 300
+}
+
+/// 64 pt tile (radius 20, 160° neutral gradient, 0.5 pt inner hairline, soft drop shadow) inside two ring halos.
+struct L10StateTile: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.chein(.title2, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(width: L10StateMetrics.tile, height: L10StateMetrics.tile)
+            .background {
+                CheinRadius.continuous(20)
+                    .fill(LinearGradient(
+                        colors: [Color(white: 0.173), Color(white: 0.110)],
+                        startPoint: UnitPoint(x: 0.33, y: 0.03),
+                        endPoint: UnitPoint(x: 0.67, y: 0.97)
+                    ))
+                    .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 8)
+            }
+            .overlay {
+                CheinRadius.continuous(20)
+                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+            }
+            .background {
+                Circle()
+                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
+                    .frame(width: L10StateMetrics.innerRing, height: L10StateMetrics.innerRing)
+            }
+            .background {
+                Circle()
+                    .stroke(Color.white.opacity(0.035), lineWidth: 1)
+                    .frame(width: L10StateMetrics.outerRing, height: L10StateMetrics.outerRing)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The state box's one action: a hug-content capsule (cream primary, or the quiet fill), 44 pt high, 22 pt sides.
+struct L10StateButton: View {
+    let title: CheinCopy
+    var kind: CheinButton.Kind = .primary
+    var busy = false
+    var height: CGFloat = CheinHit.minimum
+    let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: boxed ? CheinRadius.s : CheinSpace.side) {
-            Image(systemName: systemImage)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Circle())
-            L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L10Text(copy: detail, style: .subhead, color: CheinPaper.ink2, alignment: .center)
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if busy {
+                    ProgressView()
+                        .tint(foreground)
+                }
             }
-            if let primary {
-                statusButton(primary, kind: primaryKind, showsBusy: busy, action: onPrimary)
-            }
-            if let secondary {
-                statusButton(secondary, kind: .secondary, showsBusy: false, action: onSecondary)
-            }
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 22)
+            .frame(minHeight: height)
+            .background(kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
+            .contentShape(Capsule())
         }
-        .padding(boxed ? CheinSpace.sectionTop : CheinSpace.side)
-        .frame(maxWidth: .infinity)
-        .background {
-            if boxed {
-                CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(CheinPaper.ink3)
-            }
-        }
-        .padding(.horizontal, boxed ? CheinSpace.side + CheinRadius.xs : 0)
-        .padding(.top, boxed ? CheinSpace.sectionTop : 0)
+        .buttonStyle(L10Press())
+        .disabled(busy)
         .cheinHaptic(.light, trigger: taps)
     }
 
-    @ViewBuilder
-    private func statusButton(_ copy: CheinCopy, kind: CheinButton.Kind, showsBusy: Bool, action: @escaping () -> Void) -> some View {
-        if boxed {
-            Button {
-                taps += 1
-                action()
-            } label: {
-                HStack(spacing: CheinRadius.xs) {
-                    Text(copy.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if showsBusy {
-                        ProgressView()
+    private var foreground: Color {
+        kind == .primary ? CheinPaper.onPrimary : CheinPaper.ink
+    }
+}
+
+/// Prototype `ui.skeleton(kind)`: still blocks in the page's own shape (no shimmer, so Reduce Motion needs nothing).
+struct L10Skeleton: View {
+    var rows = 5
+    /// `skeleton('detail')`: a full-bleed 260 pt block, then title, subtitle and two 120 pt cards.
+    var detail = false
+
+    var body: some View {
+        Group {
+            if detail {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    Rectangle()
+                        .fill(CheinPaper.card)
+                        .frame(height: 260)
+                    VStack(alignment: .leading, spacing: CheinRadius.s) {
+                        block(height: 28, fraction: 0.7)
+                        block(height: 16, fraction: 0.5)
+                        block(height: 120, fraction: 1)
+                        block(height: 120, fraction: 1)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
+            } else {
+                // `skeleton('list')`: a 112 × 70 thumb, then an 80 % and a 55 % line.
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        HStack(spacing: CheinRadius.s) {
+                            CheinRadius.continuous(CheinRadius.s)
+                                .fill(CheinPaper.card)
+                                .frame(width: 112, height: 70)
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                block(height: 16, fraction: 0.8)
+                                block(height: 12, fraction: 0.55)
+                            }
+                        }
                     }
                 }
-                .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.ink)
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
-                .frame(minHeight: CheinHit.minimum)
-                .background(kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
+                .padding(.horizontal, CheinSpace.side)
             }
-            .buttonStyle(L10Press())
-            .disabled(showsBusy)
-        } else {
-            CheinButton(copy.text(lang), kind: kind, enabled: !showsBusy, action: action)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
+    }
+
+    private func block(height: CGFloat, fraction: CGFloat) -> some View {
+        L10FractionWidth(fraction: fraction) {
+            CheinRadius.continuous(CheinRadius.s)
+                .fill(CheinPaper.card)
+                .frame(height: height)
         }
     }
 }
 
-struct L10Skeleton: View {
-    var rows = 5
-    /// Prototype `skeleton('detail')`: a full-bleed block, then title, subtitle, and two cards.
-    var detail = false
+/// Lays its content out at `fraction` of the offered width, leading-aligned (a skeleton line's length).
+struct L10FractionWidth: Layout {
+    var fraction: CGFloat
 
-    var body: some View {
-        if detail {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: 0, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    block(height: CheinRadius.l, fraction: 0.7)
-                    block(height: CheinSpace.side, fraction: 0.5)
-                    block(height: CheinSpace.rowHeight + CheinSpace.cta, fraction: 1)
-                    block(height: CheinSpace.rowHeight + CheinSpace.cta, fraction: 1)
-                }
-                .padding(.horizontal, CheinSpace.side)
-            }
-            .accessibilityLabel(Text("Loading"))
-        } else {
-            VStack(spacing: CheinRadius.s) {
-                ForEach(0..<rows, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                        .fill(CheinPaper.card)
-                        .frame(height: CheinSpace.rowHeight)
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityLabel(Text("Loading"))
-        }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let child = ProposedViewSize(width: width * fraction, height: proposal.height)
+        let height = subviews.map { $0.sizeThatFits(child).height }.max() ?? 0
+        return CGSize(width: width, height: height)
     }
 
-    private func block(height: CGFloat, fraction: CGFloat) -> some View {
-        GeometryReader { geo in
-            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                .fill(CheinPaper.card)
-                .frame(width: geo.size.width * fraction, height: height, alignment: .leading)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let child = ProposedViewSize(width: bounds.width * fraction, height: bounds.height)
+        for subview in subviews {
+            subview.place(at: bounds.origin, anchor: .topLeading, proposal: child)
         }
-        .frame(height: height)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

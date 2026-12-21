@@ -46,7 +46,7 @@ struct MyTeamsView: View {
         // Prototype `my-teams` normal: one received invite and no team yet; `teams` is the filled list.
         // invite-open / -joined / -expired / -full / -ticket: the RECEIVED sheet in that status over the list.
         let previewStatus: L10ReceivedInvite.Status? = live == nil ? Self.previewInviteStatus(state) : nil
-        let previewInvites = live == nil && (["invite-open", "normal", "invites", "join-code", "join-code-error"].contains(state) || previewStatus != nil)
+        let previewInvites = live == nil && (["invite-open", "normal", "empty", "invites", "join-code", "join-code-error"].contains(state) || previewStatus != nil)
         var sample = L10ReceivedInvite.sample
         if let previewStatus { sample.status = previewStatus }
         _invites = State(initialValue: previewInvites ? [sample] : [])
@@ -90,7 +90,7 @@ struct MyTeamsView: View {
                     teamStyle: true
                 )
                 .padding(.bottom, 6)
-                if !nearbyTab && !invites.isEmpty && phase != "signed-out" && phase != "loading" {
+                if !nearbyTab && !invites.isEmpty && !["signed-out", "loading", "error"].contains(phase) {
                     receivedInvites
                 }
                 pane
@@ -478,7 +478,7 @@ struct MyTeamsView: View {
     }
 
     private var showStats: Bool {
-        phase != "signed-out" && phase != "loading" && phase != "empty" && groups.contains { !$0.rows.isEmpty }
+        !["signed-out", "loading", "empty", "error"].contains(phase) && groups.contains { !$0.rows.isEmpty }
     }
 
     private var stats: some View {
@@ -521,14 +521,22 @@ struct MyTeamsView: View {
         if nearbyTab {
             nearbyPane
         } else if phase == "signed-out" {
-            L10Status(
-                title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                detail: CheinCopy(zh: "登录后查看你带的队、已加入和申请中的队伍", en: "Sign in to view teams you lead, have joined, or have applied to"),
-                systemImage: "person",
-                primary: L10Word.login,
-                boxed: true,
-                onPrimary: { router.to(CheinLink.to("login")) }
-            )
+            // team.js guest: `.mt-empty` with a bare lock (22), 登录后查看 and one cream 登录 capsule — no tile, no detail.
+            VStack(spacing: CheinSpace.side) {
+                Image(systemName: "lock.fill")
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .accessibilityHidden(true)
+                L10Text(copy: CheinCopy(zh: "登录后查看", en: "Sign in to view"), style: .title3, weight: .bold, alignment: .center)
+                L10StateButton(title: L10Word.login, height: CheinSpace.cta) {
+                    router.to(CheinLink.to("login"))
+                }
+                .padding(.top, 18)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 32)
+            .padding(.top, 48)
+            .padding(.bottom, 24)
         } else if phase == "loading" {
             L10Skeleton()
         } else if phase == "error" {
@@ -574,17 +582,9 @@ struct MyTeamsView: View {
             // `.mt-empty`: 还没有队伍 (19 bold) and one cream 去地图找队伍 capsule, centred — no icon, no card.
             VStack(spacing: 18) {
                 L10Text(copy: CheinCopy(zh: "还没有队伍", en: "No teams yet"), style: .title3, weight: .bold, alignment: .center)
-                Button {
+                L10StateButton(title: CheinCopy(zh: "去地图找队伍", en: "Find teams on the map"), height: CheinSpace.cta) {
                     router.to(CheinLink.to("roam-map"))
-                } label: {
-                    Text(CheinCopy(zh: "去地图找队伍", en: "Find teams on the map").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.onPrimary)
-                        .padding(.horizontal, 22)
-                        .frame(minHeight: CheinSpace.cta)
-                        .background(CheinPaper.primary, in: Capsule())
                 }
-                .buttonStyle(L10Press())
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 32)

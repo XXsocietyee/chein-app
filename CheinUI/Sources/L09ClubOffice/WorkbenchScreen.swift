@@ -84,7 +84,7 @@ struct WorkbenchScreen: View {
                     OfficeStatus(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后管理俱乐部", en: "Sign in to manage your club"),
-                        detail: CheinCopy(zh: "主理人和管理员登录后，从这里进入俱乐部管理", en: "Hosts and admins sign in to open club management here"),
+                        detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your tickets, clubs and city marks"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                         hugAction: true,
                         action: { signingIn = true }
@@ -247,7 +247,7 @@ struct WorkbenchGapBody: View {
             OfficeStatus(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后管理俱乐部", en: "Sign in to manage your club"),
-                detail: CheinCopy(zh: "主理人和管理员登录后，从这里进入俱乐部管理", en: "Hosts and admins sign in to open club management here"),
+                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your tickets, clubs and city marks"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 hugAction: true,
                 action: { office.open(CheinLink.to("login")) }
@@ -256,7 +256,7 @@ struct WorkbenchGapBody: View {
             OfficeStatus(
                 symbol: "lock",
                 title: CheinCopy(zh: "你还没有可管理的俱乐部", en: "You don't manage a club yet"),
-                detail: CheinCopy(zh: "成为主理人，或被主理人任命为管理员后，就能在这里管理俱乐部", en: "Become a host, or be made an admin by a host, to manage a club here"),
+                detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is open to members only"),
                 actionTitle: CheinCopy(zh: "成为主理人", en: "Become a host"),
                 hugAction: true,
                 action: { office.open(CheinLink.to("club-apply")) }
@@ -283,7 +283,6 @@ struct WorkbenchGapBody: View {
             OfficeStatus(
                 symbol: "wifi.slash",
                 title: CheinCopy(zh: "网络未连接", en: "You're offline"),
-                detail: CheinCopy(zh: "进入俱乐部管理需要联网，连上网络后重试", en: "Club management needs a connection. Reconnect and try again"),
                 actionTitle: CheinCopy(zh: "重试进入", en: "Try again"),
                 busy: retrying,
                 hugAction: true,

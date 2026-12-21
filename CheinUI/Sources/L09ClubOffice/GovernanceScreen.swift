@@ -132,16 +132,16 @@ struct GovernanceScreen: View {
             case "missing-param":
                 OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "no-permission":
-                OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理成员", en: "Your current role can't manage members"), detail: CheinCopy(zh: "仅主理人与管理员可进行成员治理", en: "Only the club host and admins can manage members"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
+                OfficeStatus(symbol: "lock", title: CheinCopy(zh: "仅主理人与管理员可用", en: "Hosts and admins only"), detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is open to members only"), actionTitle: CheinCopy(zh: "返回", en: "Back"), action: { office.back() })
             case "error":
                 OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "治理功能暂时不可用", en: "Moderation is temporarily unavailable"), detail: CheinCopy(zh: "治理权限暂时不可用", en: "Moderation permissions are temporarily unavailable"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
             case "offline":
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: 0) {
                     OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
                     OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
                 }
             case "empty":
-                OfficeStatus(symbol: "person.2", title: CheinCopy(zh: "暂无可治理成员", en: "No members to moderate"), detail: CheinCopy(zh: "俱乐部有成员加入后，可以在这里处理封禁与转让", en: "Once members join the club, you can handle bans and transfers here"))
+                OfficeStatus(symbol: "person.2", title: CheinCopy(zh: "暂无可治理成员", en: "No members to moderate"))
             case "report":
                 reportBody
             case "appeal", "appeal-none":

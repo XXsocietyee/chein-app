@@ -388,40 +388,13 @@ struct ClubDetailPage: View {
 
     private var signInCard: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                Image(systemName: "person.fill")
-                    .font(.chein(.title2))
-                    .frame(width: 56, height: 56)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                    .accessibilityHidden(true)
-                Text(CheinCopy(zh: "登录后查看俱乐部", en: "Sign in to view clubs").text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
-                Text(L08Strings.signInDetail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinPaper.ink.opacity(0.8))
-                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 250)
-                Button {
-                    session.open(CheinLink.to("login"))
-                } label: {
-                    Text(CheinCopy(zh: "登录", en: "Sign in").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.onPrimary)
-                        .padding(.horizontal, 22)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinPaper.primary, in: Capsule())
-                }
-                .buttonStyle(L08PressStyle())
-                .padding(.top, 10)
-            }
-            .multilineTextAlignment(.center)
-            .foregroundStyle(CheinPaper.ink)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 32)
-            .frame(maxWidth: .infinity)
-            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, 28)
+            L08DtStateBox(
+                symbol: "person.fill",
+                title: CheinCopy(zh: "登录后查看俱乐部", en: "Sign in to view clubs"),
+                detail: L08Strings.signInDetail,
+                primary: CheinCopy(zh: "登录", en: "Sign in"),
+                onPrimary: { session.open(CheinLink.to("login")) }
+            )
         }
         // Keep the prototype's navigation row even when a root preview has no back destination.
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -440,35 +413,8 @@ struct ClubDetailPage: View {
     /// `ui.skeleton('detail')` pulled up under the clear header: a 260 pt cover block, then a title bar (70 %),
     /// a meta bar (50 %) and two 120 pt cards, all breathing.
     private var loading: some View {
-        GeometryReader { geo in
-            let inner: CGFloat = max(geo.size.width - CheinSpace.side * 2, 0)
-            VStack(alignment: .leading, spacing: 0) {
-                Rectangle()
-                    .fill(CheinPaper.card)
-                    .frame(height: 260)
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    CheinRadius.continuous(CheinRadius.xs)
-                        .fill(CheinPaper.card)
-                        .frame(width: inner * 0.7, height: 28)
-                    CheinRadius.continuous(CheinRadius.xs)
-                        .fill(CheinPaper.card)
-                        .frame(width: inner * 0.5, height: 16)
-                    CheinRadius.continuous(CheinRadius.s)
-                        .fill(CheinPaper.card)
-                        .frame(height: 120)
-                    CheinRadius.continuous(CheinRadius.s)
-                        .fill(CheinPaper.card)
-                        .frame(height: 120)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
-            }
-            .phaseAnimator([1.0, 0.55]) { view, phase in
-                view.opacity(phase)
-            } animation: { _ in
-                CheinMotion.sheet.speed(0.4)
-            }
-        }
+        L08DetailSkeleton()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea(edges: .top)
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))

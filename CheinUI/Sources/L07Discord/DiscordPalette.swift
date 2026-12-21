@@ -38,3 +38,14 @@ enum DiscordPalette {
         }
     }
 }
+
+/// Prototype `.state-box .ico` (proto.js `ui.empty` / c7-kit-1219e.js): 160° gradient #2C2C2E → #1C1C1E,
+/// a 0.5 pt white-14% inner stroke, a black-40% drop shadow and two faint white ring halos.
+enum DiscordStatePalette {
+    static let tileTop = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
+    static let tileBottom = Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255)
+    static let tileStroke = Color.white.opacity(0.14)
+    static let tileShadow = Color.black.opacity(0.4)
+    static let innerRing = Color.white.opacity(0.07)
+    static let outerRing = Color.white.opacity(0.035)
+}

@@ -531,7 +531,11 @@ struct ClubMinePage: View {
             home = L08LiveClubHome(owned: [], joined: [], nearby: [])
             phase = "mine-empty"
         case .failed(let message):
-            phase = message == L08LiveFail.signedOut ? "signed-out" : "error"
+            switch message {
+            case L08LiveFail.signedOut: phase = "signed-out"
+            case L08LiveFail.forbidden: phase = "no-permission"
+            default: phase = "error"
+            }
         case .loading:
             phase = "loading"
         }
@@ -568,12 +572,14 @@ struct ClubMinePage: View {
             L08RsBox(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"),
+                detail: L08Strings.signInDetail,
                 actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
             )
         } else if phase == "no-permission" {
             L08RsBox(
                 symbol: "lock",
                 title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"),
+                detail: L08RsCopy.membersOnly,
                 actions: [L08RsBoxAction(title: L08Strings.back, run: { session.back() })]
             )
         } else if phase == "error" {
@@ -1785,7 +1791,11 @@ struct ClubJoinRequestsPage: View {
             phase = "no-permission"
         case .failed(let message):
             rows = []
-            phase = message == L08LiveFail.forbidden || message == L08LiveFail.signedOut ? "no-permission" : "error"
+            switch message {
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.offline: phase = "offline"
+            default: phase = "error"
+            }
         case .loading:
             phase = "loading"
         }
@@ -1861,6 +1871,7 @@ struct ClubJoinRequestsPage: View {
                 L08RsBox(
                     symbol: "lock",
                     title: CheinCopy(zh: "仅主理人和管理员可审核", en: "Only hosts and admins can review"),
+                    detail: L08RsCopy.membersOnly,
                     actions: [L08RsBoxAction(title: CheinCopy(zh: "返回俱乐部", en: "Back to the club"), run: { session.back() })]
                 )
             } else if phase == "missing-param" {

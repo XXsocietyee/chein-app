@@ -145,13 +145,15 @@ struct PostComposeView: View {
     @ViewBuilder
     private var content: some View {
         if phase == "signed-out" {
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "登录后发帖", en: "Sign in to post").text(lang), systemImage: "person")
-            } description: {
-                Text(CheinCopy(zh: "登录后分享你的城市故事", en: "Sign in to share your city story").text(lang))
-            } actions: {
-                Button(CheinCopy(zh: "登录", en: "Sign in").text(lang)) { session.go("login") }
-                    .buttonStyle(.cheinPrimary)
+            // post.js signed-out: `ui.signedOut({ detail: '登录后分享你的城市故事' })` under the 取消 / 新建帖文 bar.
+            ScrollView {
+                L06StateBox(
+                    icon: "person",
+                    title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                    detail: CheinCopy(zh: "登录后分享你的城市故事", en: "Sign in to share your city story"),
+                    actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                ) { session.go("login") }
+                .accessibilityIdentifier("post-compose.signed-out")
             }
         } else if phase == "success" || phase == "review" {
             done

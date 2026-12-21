@@ -221,7 +221,7 @@ private struct L10MissingLink: View {
                 detail: story
                     ? CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page")
                     : CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
-                systemImage: "exclamationmark.triangle",
+                systemImage: "exclamationmark.triangle.fill",
                 primary: CheinCopy(zh: "返回", en: "Back"),
                 primaryKind: .secondary,
                 onPrimary: { router.back() }
@@ -282,7 +282,7 @@ struct L10ExternalPage: View {
             L10Status(
                 title: CheinCopy(zh: "已打开 \(pageID)", en: "Opened \(pageID)"),
                 detail: CheinCopy(zh: "这一页在别的车道里", en: "This page lives in another lane"),
-                systemImage: "arrow.right.circle"
+                systemImage: "arrow.right.circle.fill"
             )
         }
         .accessibilityLabel(Text(CheinLink.to(pageID)))

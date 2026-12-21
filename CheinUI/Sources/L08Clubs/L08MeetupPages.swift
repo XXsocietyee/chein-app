@@ -634,21 +634,14 @@ struct ClubCalendarPage: View {
                     default:
                         head
                         if upcoming.isEmpty && past.isEmpty {
-                            if subscribed {
-                                CheinPaperUnavailable(
-                                    symbol: "calendar",
-                                    title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet").text(lang),
-                                    detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here").text(lang)
-                                )
-                            } else {
-                                CheinPaperUnavailable(
-                                    symbol: "calendar",
-                                    title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet").text(lang),
-                                    detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here").text(lang),
-                                    actionTitle: CheinCopy(zh: "订阅俱乐部日历", en: "Subscribe to the club calendar").text(lang),
-                                    action: { subShown = true }
-                                )
-                            }
+                            // c7 `ui.empty`: icon tile on rings, one action (订阅俱乐部日历 until subscribed).
+                            L08StateTile(
+                                symbol: "calendar",
+                                title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet"),
+                                detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here"),
+                                primary: subscribed ? nil : CheinCopy(zh: "订阅俱乐部日历", en: "Subscribe to the club calendar"),
+                                onPrimary: { subShown = true }
+                            )
                         } else {
                             if !upcoming.isEmpty {
                                 L08MeetHeader(title: CheinCopy(zh: "接下来", en: "Coming up"),
@@ -879,16 +872,7 @@ extension L08MeetSource {
 struct L08MeetSkeleton: View {
     @Environment(\.cheinLang) private var lang
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            CheinRadius.continuous(CheinRadius.card).fill(CheinPaper.card).frame(height: 84)
-            ForEach(0..<4, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.card).frame(height: 72)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 8)
-        .redacted(reason: .placeholder)
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        L08ListSkeleton()
     }
 }
 

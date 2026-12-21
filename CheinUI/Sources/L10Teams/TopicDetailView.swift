@@ -49,12 +49,12 @@ struct TopicDetailView: View {
                 if phase == "loading" {
                     detailLoading
                 } else if phase == "error" {
-                    outcomeStatus(
+                    L10Status(
                         title: CheinCopy(zh: "活动无法打开", en: "Event can't be opened"),
                         detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                        systemImage: "exclamationmark.triangle",
+                        systemImage: "exclamationmark.triangle.fill",
                         primary: CheinCopy(zh: "重新加载", en: "Reload"),
-                        spinning: reloading
+                        busy: reloading
                     ) {
                         guard !reloading else { return }
                         reloading = true
@@ -67,7 +67,7 @@ struct TopicDetailView: View {
                     L10Status(
                         title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                         detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
-                        systemImage: "exclamationmark.triangle",
+                        systemImage: "exclamationmark.triangle.fill",
                         primary: CheinCopy(zh: "返回", en: "Back"),
                         primaryKind: .secondary
                     ) { router.back() }
@@ -263,32 +263,12 @@ struct TopicDetailView: View {
         .accessibilityLabel(Text(CheinCopy(zh: "活动快捷入口", en: "Event shortcut").text(lang)))
     }
 
+    /// club-topic.js loading: an 8 pt spacer, then `B.loading('正在加载活动详情', 'detail')` (skeleton + centred hint).
     private var detailLoading: some View {
-        VStack(alignment: .leading, spacing: 0) {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Rectangle()
-                .fill(CheinPaper.card)
-                .frame(height: L10Layout.hero)
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(height: CheinSpace.titleToContent)
-                    .padding(.trailing, CheinSpace.sectionTop)
-                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(height: CheinRadius.s)
-                    .padding(.trailing, L10Layout.mark)
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(height: L10Layout.poster)
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .frame(height: L10Layout.poster)
-            }
-            .padding(.horizontal, CheinSpace.side)
-        }
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载活动详情", en: "Loading event details").text(lang)))
-        L10Foot(copy: CheinCopy(zh: "正在加载活动详情", en: "Loading event details"))
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            L10Skeleton(detail: true)
+                .padding(.top, CheinRadius.xs)
+            L10Foot(copy: CheinCopy(zh: "正在加载活动详情", en: "Loading event details"), align: .center)
         }
     }
 
@@ -629,28 +609,6 @@ struct TopicDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
-    }
-
-    private func outcomeStatus(
-        title: CheinCopy,
-        detail: CheinCopy,
-        systemImage: String,
-        primary: CheinCopy,
-        spinning: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: systemImage)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Circle())
-            L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-            L10Text(copy: detail, style: .subhead, color: CheinPaper.ink2, alignment: .center)
-            SpinButton(title: primary.text(lang), spinning: spinning, action: action)
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity)
     }
 
     private func dangerSheet(

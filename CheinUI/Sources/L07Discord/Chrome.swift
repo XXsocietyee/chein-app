@@ -87,20 +87,23 @@ extension View {
         cheinPresentation(full ? .tall : .medium)
     }
 
-    /// Reference `.field input`: 52 pt filled box, 20 pt continuous corners, red wash on `.err`.
+    /// Reference `.field input`: 52 pt filled box, 20 pt continuous corners; `.r3e-sec.err` keeps the fill and adds
+    /// a 1 pt red ring (`inset 0 0 0 1px` red 55%).
     func discordInput(error: Bool = false) -> some View {
         font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: DiscordMeasure.field, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay { DiscordFieldErrorRing(error: error) }
     }
 
     /// Reference `.dcx-prefix`: the #/🔊 prefix sits inside the same 52 pt field box.
     func discordPrefixInput(error: Bool = false) -> some View {
         frame(maxWidth: .infinity, minHeight: DiscordMeasure.field, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay { DiscordFieldErrorRing(error: error) }
             .animation(CheinMotion.press, value: error)
     }
 
@@ -112,7 +115,8 @@ extension View {
             .padding(.vertical, 15)
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: DiscordMeasure.field, alignment: .topLeading)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay { DiscordFieldErrorRing(error: error) }
             .animation(CheinMotion.press, value: error)
     }
 }
@@ -690,6 +694,26 @@ struct DiscordPill: View {
     }
 }
 
+/// Prototype `ui.empty / ui.error` state box (proto.js + c7-kit-1219e.js): no card, a 64 pt gradient icon tile with
+/// two ring halos, a 20 pt bold title, an optional 15 pt detail and at most one auto-width cream capsule action.
+enum DiscordStateBox {
+    static let tile: CGFloat = 64
+    static let tileRadius: CGFloat = 20
+    static let innerRing: CGFloat = 104
+    static let outerRing: CGFloat = 148
+    static let tileGap: CGFloat = 10
+    static let titleGap: CGFloat = 8
+    static let actionGap: CGFloat = 14
+    static let margin: CGFloat = 28
+    static let insetV: CGFloat = 28
+    static let insetH: CGFloat = 20
+    static let detailWidth: CGFloat = 28 * 15
+    static let actionHeight: CGFloat = 44
+    static let actionSide: CGFloat = 22
+    static let shadowRadius: CGFloat = 12
+    static let shadowY: CGFloat = 8
+}
+
 struct DiscordEmpty: View {
     let symbol: String
     let title: CheinCopy
@@ -698,48 +722,193 @@ struct DiscordEmpty: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
+        VStack(spacing: 0) {
+            DiscordStateTile(symbol: symbol)
+                .padding(.bottom, DiscordStateBox.tileGap)
             DiscordText(copy: title, style: .title3, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
             if let detail {
-                DiscordText(copy: detail, style: .body, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
+                DiscordText(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: DiscordStateBox.detailWidth)
+                    .padding(.top, DiscordStateBox.titleGap)
             }
             if let actionTitle, let action {
-                CheinButton(actionTitle.text(lang), action: action)
+                DiscordStateAction(title: actionTitle, action: action)
+                    .padding(.top, DiscordStateBox.actionGap)
             }
         }
-        .padding(CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DiscordStateBox.insetV)
+        .padding(.horizontal, DiscordStateBox.insetH)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, DiscordStateBox.margin)
+        .accessibilityElement(children: .contain)
     }
-
-    @Environment(\.cheinLang) private var lang
 }
 
-struct DiscordSkeleton: View {
-    var rows: Int = 4
-    var height: CGFloat = DiscordMeasure.cover
+struct DiscordStateTile: View {
+    let symbol: String
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ForEach(0..<rows, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.card)
-                    .fill(CheinColor.surface)
-                    .frame(height: height)
+        Image(systemName: symbol)
+            .font(.chein(.title3, weight: .medium))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: DiscordStateBox.tile, height: DiscordStateBox.tile)
+            .background {
+                CheinRadius.continuous(DiscordStateBox.tileRadius)
+                    .fill(
+                        LinearGradient(
+                            colors: [DiscordStatePalette.tileTop, DiscordStatePalette.tileBottom],
+                            startPoint: UnitPoint(x: 0.33, y: 0),
+                            endPoint: UnitPoint(x: 0.67, y: 1)
+                        )
+                    )
+                    .shadow(color: DiscordStatePalette.tileShadow, radius: DiscordStateBox.shadowRadius, y: DiscordStateBox.shadowY)
+            }
+            .overlay {
+                CheinRadius.continuous(DiscordStateBox.tileRadius)
+                    .strokeBorder(DiscordStatePalette.tileStroke, lineWidth: 0.5)
+            }
+            .background {
+                Circle()
+                    .stroke(DiscordStatePalette.innerRing, lineWidth: 1)
+                    .frame(width: DiscordStateBox.innerRing, height: DiscordStateBox.innerRing)
+                Circle()
+                    .stroke(DiscordStatePalette.outerRing, lineWidth: 1)
+                    .frame(width: DiscordStateBox.outerRing, height: DiscordStateBox.outerRing)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The state box's single action: cream capsule, dark label, 44 pt tall, 22 pt sides, sized to its label.
+struct DiscordStateAction: View {
+    let title: CheinCopy
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, DiscordStateBox.actionSide)
+                .frame(minHeight: DiscordStateBox.actionHeight)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(DiscordPress())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+/// Prototype `ui.skeleton(kind)`: flat blocks in the surface fill (no shimmer).
+struct DiscordSkeleton: View {
+    enum Kind { case cards, list }
+
+    var kind: Kind = .cards
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Group {
+            switch kind {
+            case .cards:
+                VStack(spacing: DiscordSkeletonMeasure.gap) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        DiscordSkeletonBlock(radius: CheinRadius.s)
+                            .frame(height: DiscordSkeletonMeasure.card)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            case .list:
+                VStack(spacing: DiscordSkeletonMeasure.gap) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        HStack(spacing: DiscordSkeletonMeasure.gap) {
+                            DiscordSkeletonBlock(radius: CheinRadius.s)
+                                .frame(width: DiscordSkeletonMeasure.thumbWidth, height: DiscordSkeletonMeasure.thumbHeight)
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                DiscordFractionWidth(fraction: 0.8) {
+                                    DiscordSkeletonBlock(radius: CheinRadius.xs)
+                                        .frame(height: DiscordSkeletonMeasure.line)
+                                }
+                                DiscordFractionWidth(fraction: 0.55) {
+                                    DiscordSkeletonBlock(radius: CheinRadius.xs)
+                                        .frame(height: DiscordSkeletonMeasure.lineShort)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, DiscordSkeletonMeasure.listTop)
             }
         }
-        .padding(CheinSpace.side)
-        .accessibilityLabel(Text("Loading"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(CheinCopy(zh: "加载中", en: "Loading").text(lang))
+    }
+}
+
+enum DiscordSkeletonMeasure {
+    static let gap: CGFloat = 12
+    static let card: CGFloat = 180
+    static let thumbWidth: CGFloat = 112
+    static let thumbHeight: CGFloat = 70
+    static let line: CGFloat = 16
+    static let lineShort: CGFloat = 12
+    static let listTop: CGFloat = 10
+}
+
+struct DiscordSkeletonBlock: View {
+    var radius: CGFloat = CheinRadius.s
+
+    var body: some View {
+        CheinRadius.continuous(radius)
+            .fill(CheinColor.surface)
+    }
+}
+
+/// Proposes `fraction` of the offered width to its single child and keeps the full width itself.
+struct DiscordFractionWidth: Layout {
+    let fraction: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let child = subviews.first?.sizeThatFits(ProposedViewSize(width: width * fraction, height: proposal.height))
+        return CGSize(width: width, height: child?.height ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width * fraction, height: bounds.height)
+        )
     }
 }
 
 /// Reference `.field`: a 13 pt label above the box and the helper / counter row below it, both 20 pt inside
 /// the field edge; ~28 pt from the previous block.
+/// `.r3e-sec.err .r3e`: an inset 1 pt ring in red at 55%.
+struct DiscordFieldErrorRing: View {
+    let error: Bool
+
+    var body: some View {
+        CheinRadius.continuous(CheinRadius.card)
+            .strokeBorder(CheinColor.destructive.opacity(error ? 0.55 : 0), lineWidth: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 struct DiscordField<Content: View>: View {
     let label: CheinCopy
     var hint: CheinCopy?
@@ -756,12 +925,8 @@ struct DiscordField<Content: View>: View {
             if error != nil || hint != nil || counter != nil {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                     if let error {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.chein(.footnote, weight: .semibold))
-                            DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
-                        }
-                        .foregroundStyle(CheinColor.destructive)
+                        // `.r3e-sec.err .r3e-msg`: the helper line turns red; no leading glyph.
+                        DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
                     } else if let hint {
                         DiscordText(copy: hint, style: .footnote, color: CheinColor.textTertiary)
                     }

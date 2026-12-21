@@ -678,61 +678,134 @@ enum OfficeSkeleton {
     case list
     case cards
     case profile
+    case detail
+    /// `.cdirect-sk` (club-director): four 68pt raised blocks, radius 20.
+    case panels
 }
 
+/// `ui.skeleton(kind)` (STATE-SPEC): warm shimmering `.sk` blocks (radius 12; Reduce Motion keeps them static) in the page's own layout, then the caption.
+/// `list` — 5 rows of a 112×70 lead block and two lines (16pt at 80%, 12pt at 55%); `cards` — three 180pt
+/// blocks; `profile` — a 74pt circle with two lines, a 52pt and a 140pt block; `detail` — a 260pt hero, then
+/// a 28pt / 16pt line and two 120pt blocks.
 struct OfficeLoading: View {
     let label: CheinCopy
     var kind: OfficeSkeleton = .list
+    /// The prototype's `B.loading(label, kind)` shows the caption; a bare `ui.skeleton()` does not.
+    var showsLabel: Bool = true
     @Environment(\.cheinLang) private var lang
 
+    private let gap: CGFloat = CheinRadius.s
+    private let leadWidth: CGFloat = 112
+    private let leadHeight: CGFloat = 70
+    private let cardHeight: CGFloat = 180
+    private let avatar: CGFloat = 74
+    private let heroHeight: CGFloat = 260
+    private let panelHeight: CGFloat = 68
+
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: gap) {
             switch kind {
             case .list:
                 ForEach(0..<5, id: \.self) { _ in
-                    HStack(alignment: .center, spacing: CheinSpace.side) {
-                        bar(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
-                            .frame(width: CheinSpace.rowHeight + CheinSpace.fieldHeight - CheinRadius.xs)
+                    HStack(alignment: .center, spacing: gap) {
+                        block(width: leadWidth, height: leadHeight)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            bar(minHeight: CheinSpace.side)
-                            bar(minHeight: CheinRadius.s)
+                            line(height: CheinSpace.side, fraction: 0.8)
+                            line(height: CheinRadius.s, fraction: 0.55)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .padding(.horizontal, CheinSpace.side)
                 }
             case .cards:
                 ForEach(0..<3, id: \.self) { _ in
-                    bar(minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight + CheinSpace.sectionTop + CheinSpace.sectionTop)
+                    block(height: cardHeight)
+                        .padding(.horizontal, CheinSpace.side)
                 }
             case .profile:
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    Circle()
-                        .fill(CheinColor.surface)
-                        .frame(width: CheinSpace.fieldHeight + CheinSpace.side, height: CheinSpace.fieldHeight + CheinSpace.side)
+                HStack(alignment: .center, spacing: gap) {
+                    L09CheckinShimmer { Circle().fill(CheinColor.surface) }
+                        .frame(width: avatar, height: avatar)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        bar(minHeight: CheinSpace.side + CheinRadius.xs)
-                            .frame(maxWidth: .infinity)
-                        bar(minHeight: CheinSpace.side)
-                            .frame(maxWidth: .infinity)
+                        line(height: CheinSpace.side + CheinRadius.xs / 2 * 3, fraction: 0.6)
+                        line(height: CheinRadius.s + 2, fraction: 0.4)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                bar(minHeight: CheinSpace.cta)
-                bar(minHeight: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
+                block(height: CheinSpace.cta)
+                    .padding(.horizontal, CheinSpace.side)
+                block(height: cardHeight - CheinRadius.card * 2)
+                    .padding(.horizontal, CheinSpace.side)
+            case .detail:
+                L09CheckinShimmer { Rectangle().fill(CheinColor.surface) }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: heroHeight)
+                VStack(alignment: .leading, spacing: gap) {
+                    line(height: CheinRadius.l, fraction: 0.7)
+                    line(height: CheinSpace.side, fraction: 0.5)
+                    block(height: cardHeight - CheinSpace.sectionTop * 2)
+                    block(height: cardHeight - CheinSpace.sectionTop * 2)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side - gap)
+            case .panels:
+                ForEach(0..<4, id: \.self) { _ in
+                    L09CheckinShimmer { CheinRadius.continuous(CheinRadius.card).fill(CheinColor.raised) }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: panelHeight)
+                        .padding(.horizontal, CheinSpace.side)
+                }
             }
-            OfficeText(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                .frame(maxWidth: .infinity)
+            if showsLabel {
+                OfficeText(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.horizontal, CheinSpace.side)
+            }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label.text(lang)))
     }
 
-    private func bar(minHeight: CGFloat) -> some View {
-        CheinRadius.continuous(CheinRadius.s)
-            .fill(CheinColor.surface)
-            .frame(maxWidth: .infinity, minHeight: minHeight)
+    private func block(width: CGFloat? = nil, height: CGFloat) -> some View {
+        L09CheckinShimmer { CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface) }
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? CGFloat.infinity : nil)
+    }
+
+    private func line(height: CGFloat, fraction: CGFloat) -> some View {
+        OfficeFractionLayout(fraction: fraction) {
+            L09CheckinShimmer { CheinRadius.continuous(height / 2).fill(CheinColor.surface) }
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+/// Fills `fraction` of the proposed width (a skeleton line at 80% / 55% of its column).
+private struct OfficeFractionLayout: Layout {
+    let fraction: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.map { $0.isFinite ? $0 : 0 } ?? 0
+        let height = proposal.height.map { $0.isFinite ? $0 : 0 } ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let size = ProposedViewSize(width: bounds.width * fraction, height: bounds.height)
+        for subview in subviews {
+            subview.place(at: bounds.origin, anchor: .topLeading, proposal: size)
+        }
+    }
+}
+
+/// The prototype's `ui.empty / ui.error / ui.signedOut / ui.noPermission` state box (STATE-SPEC): no card, a
+/// 64pt icon tile with two ring halos, a bold 20pt title, an optional 15pt detail and at most ONE action — an
+/// auto-width 44pt capsule (cream primary, or the muted secondary capsule). `hugAction` is kept for call-site
+/// compatibility; every state-box action hugs its label now.
 struct OfficeStatus: View {
     let symbol: String
     let title: CheinCopy
@@ -740,87 +813,135 @@ struct OfficeStatus: View {
     var actionTitle: CheinCopy?
     var primary: Bool = true
     var busy: Bool = false
-    /// State-box actions hug their label at 44pt. Full-width 52pt stays the default for other office pages.
     var hugAction: Bool = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
 
+    private let tile: CGFloat = 64
+    private let innerRing: CGFloat = 104
+    private let outerRing: CGFloat = 148
+    private let detailWidth: CGFloat = 270
+    private let actionSide: CGFloat = 22
+
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                .background(CheinColor.secondaryFill, in: Circle())
+        VStack(spacing: 0) {
+            icon
+                .padding(.bottom, CheinRadius.xs + 2)
             OfficeText(copy: title, style: .title3, weight: .bold, alignment: .center)
+                .accessibilityAddTraits(.isHeader)
             if let detail {
                 OfficeText(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: detailWidth)
+                    .padding(.top, CheinRadius.xs)
             }
-            if busy {
-                HStack(spacing: CheinSpace.side) {
-                    if hugAction, let actionTitle {
-                        Text(actionTitle.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            if busy, let actionTitle {
+                HStack(spacing: CheinRadius.xs) {
+                    label(actionTitle)
                     ProgressView()
                         .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
                 }
-                .frame(maxWidth: hugAction ? nil : .infinity, minHeight: hugAction ? CheinHit.minimum : CheinSpace.cta)
-                .padding(.horizontal, hugAction ? CheinSpace.titleToContent : 0)
-                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .modifier(OfficeStateCapsule(primary: primary, side: actionSide))
+                .padding(.top, CheinRadius.m - 2)
+                .accessibilityElement(children: .combine)
             } else if let actionTitle, let action {
-                if hugAction {
-                    Button(action: {
-                        taps += 1
-                        action()
-                    }) {
-                        Text(actionTitle.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.titleToContent)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-                    }
-                    .buttonStyle(OfficePressStyle())
-                    .fixedSize(horizontal: true, vertical: true)
-                    .cheinHaptic(.light, trigger: taps)
-                } else if primary {
-                    CheinButton(actionTitle.text(lang), action: action)
-                } else {
-                    CheinButton(actionTitle.text(lang), kind: .secondary, action: action)
+                Button(action: {
+                    taps += 1
+                    action()
+                }) {
+                    label(actionTitle)
+                        .modifier(OfficeStateCapsule(primary: primary, side: actionSide))
                 }
+                .buttonStyle(OfficePressStyle())
+                .fixedSize(horizontal: true, vertical: true)
+                .padding(.top, CheinRadius.m - 2)
+                .cheinHaptic(.light, trigger: taps)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.vertical, CheinRadius.l)
+        .padding(.horizontal, CheinRadius.card)
         .frame(maxWidth: .infinity)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.l)
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol)
+            .font(.chein(.title2, weight: .semibold))
+            .symbolVariant(.fill)
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: tile, height: tile)
+            .background {
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(LinearGradient(colors: [CheinColor.raised, CheinColor.sheet], startPoint: .top, endPoint: .bottom))
+                    .overlay {
+                        CheinRadius.continuous(CheinRadius.card)
+                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+                    }
+                    .shadow(color: Color.black.opacity(0.4), radius: CheinRadius.s, y: CheinRadius.xs)
+            }
+            .background {
+                Circle()
+                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
+                    .frame(width: innerRing, height: innerRing)
+            }
+            .background {
+                Circle()
+                    .stroke(Color.white.opacity(0.035), lineWidth: 1)
+                    .frame(width: outerRing, height: outerRing)
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func label(_ copy: CheinCopy) -> some View {
+        Text(copy.text(lang))
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
+/// The state box's one action: an auto-width 44pt capsule, 22pt sides.
+private struct OfficeStateCapsule: ViewModifier {
+    let primary: Bool
+    let side: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .overlay {
+                if !primary {
+                    Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                }
+            }
+            .contentShape(Capsule())
+    }
+}
+
+/// `ui.offline()` and the other tinted banners: the tint at 14% behind 13pt text in the tint, a 16pt leading
+/// glyph, 12/14 padding, radius 12, 16pt side margin. Content from cache stays below it.
 struct OfficeBanner: View {
     let copy: CheinCopy
     var symbol: String = "wifi.slash"
     var tint: Color = CheinColor.destructive
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
             Image(systemName: symbol)
-                .font(.chein(.body))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            OfficeText(copy: copy, style: .footnote, color: CheinColor.textPrimary)
+                .accessibilityHidden(true)
+            OfficeText(copy: copy, style: .footnote, weight: .medium, color: tint)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, CheinSpace.bannerInset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(tint.opacity(CheinColor.bannerOpacity), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
     }
 }
 

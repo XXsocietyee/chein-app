@@ -347,33 +347,7 @@ struct L08RsSkeleton: View {
     @State private var dim = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            ForEach(0..<rows, id: \.self) { _ in
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    CheinRadius.continuous(CheinRadius.s)
-                        .fill(CheinPaper.card)
-                        .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent * 2, height: CheinSpace.rowHeight + CheinRadius.xs)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        CheinRadius.continuous(CheinRadius.xs / 2)
-                            .fill(CheinPaper.card)
-                            .frame(height: CheinSpace.side)
-                            .padding(.trailing, CheinSpace.side * 2)
-                        CheinRadius.continuous(CheinRadius.xs / 2)
-                            .fill(CheinPaper.card)
-                            .frame(height: CheinRadius.s)
-                            .padding(.trailing, CheinSpace.rowHeight + CheinSpace.side)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .opacity(dim ? 0.55 : 1)
-        .onAppear {
-            withAnimation(CheinMotion.sheet.repeatForever(autoreverses: true)) { dim = true }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(Text("Loading"))
+        L08ListSkeleton(rows: rows)
     }
 }
 
@@ -571,6 +545,8 @@ struct L08RsRosterSearch: View {
 enum L08RsCopy {
     static let hiccup = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
     static let logIn = CheinCopy(zh: "登录", en: "Log in")
+    /// c7 `ui.noPermission` default detail.
+    static let membersOnly = CheinCopy(zh: "这个页面只对成员开放", en: "This page is open to members only")
 }
 
 /// `.clubs-a-mini:active{transform:scale(.94)}` and other small pill presses.
@@ -649,36 +625,13 @@ struct L08RsBox: View {
     @State private var done = 0
     @State private var taps = 0
 
+    /// c7 `.state-box` (L08StateKit). One action: the first of `actions` (the prototype's primary).
     var body: some View {
-        VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                .background(CheinPaper.card, in: Circle())
-                .accessibilityHidden(true)
-            L08Text(copy: title, style: .title3, weight: .bold)
-                .multilineTextAlignment(.center)
-            if let detail {
-                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink2)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: CheinSpace.rowHeight * 4.5)
-            }
-            if !actions.isEmpty {
-                VStack(spacing: CheinRadius.s) {
-                    ForEach(actions) { action in
-                        button(action)
-                    }
-                }
-                .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
+        L08StateTile(symbol: symbol, title: title, detail: detail) {
+            if let action = actions.first {
+                button(action)
             }
         }
-        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs / 4)
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
-        .frame(maxWidth: .infinity)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.titleToContent + CheinRadius.xs / 2)
         .cheinHaptic(.success, trigger: done)
         .cheinHaptic(.selection, trigger: taps)
         .l08RsRise()
@@ -698,13 +651,13 @@ struct L08RsBox: View {
                 if isSpinning {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(action.primary ? CheinPaper.onPrimary : CheinPaper.ink)
+                        .tint(CheinPaper.onPrimary)
                 }
             }
-            .foregroundStyle(action.primary ? CheinPaper.onPrimary : CheinPaper.ink)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
-            .frame(minWidth: CheinSpace.rowHeight * 2, minHeight: CheinHit.minimum)
-            .background(action.primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
+            .foregroundStyle(CheinPaper.onPrimary)
+            .padding(.horizontal, L08StateMetric.pillSide)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinPaper.primary, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(L08RsPress(scale: 0.97))

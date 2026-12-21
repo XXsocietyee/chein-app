@@ -678,20 +678,7 @@ struct L08FmSkeleton: View {
     @State private var dim = false
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                    .fill(CheinPaper.ink.opacity(0.07))
-                    .frame(height: height)
-            }
-        }
-        .opacity(dim ? 0.55 : 1)
-        .padding(.horizontal, CheinSpace.side)
-        .onAppear {
-            withAnimation(CheinMotion.sheet.speed(0.35).repeatForever(autoreverses: true)) { dim = true }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        L08CardsSkeleton(rows: rows, height: height)
     }
 }
 
@@ -701,38 +688,13 @@ struct L08FmDetailSkeleton: View {
     @State private var dim = false
 
     var body: some View {
-        let fill: Color = CheinPaper.ink.opacity(0.07)
-        return VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Rectangle().fill(fill).frame(height: 260)
-                .padding(.bottom, CheinRadius.xs / 2)
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).fill(fill)
-                    .containerRelativeFrame(.horizontal) { width, _ in max(0, width - CheinSpace.side * 2) * 0.7 }
-                    .frame(height: 28)
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).fill(fill)
-                    .containerRelativeFrame(.horizontal) { width, _ in max(0, width - CheinSpace.side * 2) * 0.5 }
-                    .frame(height: 16)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
-            ForEach(0..<2, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).fill(fill)
-                    .frame(height: 120)
-                    .padding(.horizontal, CheinSpace.side)
-            }
-        }
-        .opacity(dim ? 0.55 : 1)
-        .onAppear {
-            withAnimation(CheinMotion.sheet.speed(0.35).repeatForever(autoreverses: true)) { dim = true }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        L08DetailSkeleton()
     }
 }
 
-/// The prototype's `.state-box`: a centered card with a hairline border and 22 pt corners, a 56 pt round glyph
-/// (or a spinner), a 20 pt bold title, a 15 pt secondary line and auto-width 44 pt pills (white primary,
-/// grey secondary). The primary pill can go busy in place (`data-busy`), the way 重新检查 / 重新读取 do.
+/// c7 `.state-box` (L08StateKit): icon tile on rings (or a spinner for 正在确认…), title, detail, ONE pill.
+/// The primary pill can go busy in place (`data-busy`), the way 重新检查 / 重新读取 do; with no primary the
+/// secondary is drawn as the one pill.
 struct L08FmStateBox: View {
     @Environment(\.cheinLang) private var lang
     var symbol: String = ""
@@ -748,41 +710,15 @@ struct L08FmStateBox: View {
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: 14) {
+        L08StateTile(title: title, detail: detail) {
             glyph
-            L08Text(copy: title, style: .title3, weight: .bold)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail {
-                L08Text(copy: detail, style: .subhead, color: CheinPaper.ink2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if primary != nil || secondary != nil {
-                VStack(spacing: CheinRadius.s) {
-                    if let primary {
-                        pill(primary, primary: true, busy: primaryBusy) {
-                            taps += 1
-                            onPrimary?()
-                        }
-                    }
-                    if let secondary {
-                        pill(secondary, primary: false, busy: false) { onSecondary?() }
-                    }
-                }
-                .padding(.top, CheinRadius.s - 2)
+        } action: {
+            if let primary {
+                L08StatePill(title: primary, busy: primaryBusy) { onPrimary?() }
+            } else if let secondary {
+                L08StatePill(title: secondary) { onSecondary?() }
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 22)
-        .overlay(
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinPaper.ink.opacity(0.1), lineWidth: 0.5)
-        )
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, 28)
-        .cheinHaptic(.light, trigger: taps)
     }
 
     @ViewBuilder private var glyph: some View {
@@ -790,42 +726,17 @@ struct L08FmStateBox: View {
             ProgressView()
                 .tint(CheinPaper.ink)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        } else {
+        } else if let tint {
             Image(systemName: symbol)
                 .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(tint ?? CheinPaper.ink)
-                .frame(width: 56, height: 56)
-                .background((tint ?? CheinColor.secondaryFill).opacity(tint == nil ? 1 : 0.16), in: Circle())
+                .foregroundStyle(tint)
+                .frame(width: L08StateMetric.tile, height: L08StateMetric.tile)
+                .background(tint.opacity(0.16), in: CheinRadius.continuous(L08StateMetric.tileRadius))
+                .padding(.bottom, L08StateMetric.tileBottom - L08StateMetric.titleGap)
                 .accessibilityHidden(true)
+        } else {
+            L08StateIcon(symbol: symbol)
         }
-    }
-
-    private func pill(_ title: CheinCopy, primary: Bool, busy: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            guard !busy else { return }
-            action()
-        } label: {
-            ZStack {
-                Text(title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .opacity(busy ? 0 : 1)
-                if busy {
-                    ProgressView().tint(primary ? CheinPaper.onPrimary : CheinPaper.ink)
-                }
-            }
-            .foregroundStyle(primary ? CheinPaper.onPrimary : CheinPaper.ink)
-            .padding(.horizontal, 22)
-            .frame(minHeight: CheinHit.minimum)
-            .background(primary ? CheinPaper.primary : CheinPaper.ink.opacity(0.08), in: Capsule())
-            .overlay(
-                Capsule().strokeBorder(CheinPaper.ink.opacity(primary ? 0 : 0.14), lineWidth: 0.5)
-            )
-            .contentShape(Capsule())
-        }
-        .buttonStyle(L08ClubFormsPressStyle())
-        .animation(CheinMotion.pop, value: busy)
     }
 }
 
@@ -2026,7 +1937,6 @@ struct ClubCreatePage: View {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "创建资格未确认", en: "Creation eligibility not confirmed"),
-                        detail: CheinCopy(zh: "暂时无法确认主理人资格，请重新检查", en: "Couldn't confirm you can create a club. Check again."),
                         primary: CheinCopy(zh: "重新检查", en: "Recheck"),
                         primaryBusy: checking,
                         onPrimary: recheck,
@@ -2048,7 +1958,6 @@ struct ClubCreatePage: View {
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "请先成为俱乐部主理人", en: "Become a club host first"),
-                        detail: CheinCopy(zh: "申请通过后即可创建与管理俱乐部", en: "Once approved, you can create and manage clubs"),
                         primary: CheinCopy(zh: "前往申请", en: "Go to apply"),
                         onPrimary: { session.leaveForm(to: CheinLink.to("club-apply")) },
                         secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
@@ -2802,7 +2711,7 @@ struct ClubEditPage: View {
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "暂无编辑权限", en: "No edit permission"),
-                        detail: CheinCopy(zh: "只有该俱乐部主理人或管理员可以编辑资料，请返回俱乐部页", en: "Only this club's leader or an admin can edit it. Go back to the club."),
+                        detail: L08RsCopy.membersOnly,
                         primary: CheinCopy(zh: "返回俱乐部", en: "Back to club"),
                         onPrimary: { session.leaveForm() }
                     )
@@ -2856,7 +2765,7 @@ struct ClubEditPage: View {
                     .allowsHitTesting(sheet?.id != "dissolve")
             }
         }
-        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), hidesTitle: showsForm, back: goBack)
+        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), hidesTitle: showsForm || (!recovered && state == "loading"), back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
         .onAppear {
