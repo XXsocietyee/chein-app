@@ -37,12 +37,13 @@ final class StudioPublicPanelTests: XCTestCase {
         submissionId: UUID? = nil,
         digest value: String? = nil,
         appliedAt: Int64? = nil,
-        reason: String = ""
+        reason: String = "",
+        appealOf: Int? = nil
     ) -> StudioPublicReview {
         .init(reviewId: status == .none ? 0 : id,
               submissionId: submissionId ?? submission, digest: value ?? digest,
               grantId: status == .none ? 0 : grantId, status: status,
-              reason: reason, appliedAt: status == .none ? nil : (appliedAt ?? applied))
+              reason: reason, appliedAt: status == .none ? nil : (appliedAt ?? applied), appealOf: appealOf)
     }
 
     private func pointer(
@@ -410,6 +411,67 @@ final class StudioPublicPanelTests: XCTestCase {
         }
         write.receipt = .pointer(pointer())
         XCTAssertFalse(write.verified(by: state(review: pending)))
+    }
+
+    func testAppealParentComesFromTheServerAndRemainsBoundToTheReview() throws {
+        let hidden = pointer(visible: false)
+        let prior = state(.rejected, pointer: hidden)
+        var apply = try attempt(.apply, on: prior)
+        let pending = review(.pending, id: 12, appealOf: 11)
+        let active = state(review: pending, pointer: hidden)
+        apply.receipt = .review(pending)
+        XCTAssertTrue(apply.verified(by: active))
+        let wrong = review(.pending, id: 12, appealOf: 10)
+        XCTAssertFalse(apply.verified(by: state(review: wrong, pointer: hidden)))
+        apply.receipt = .review(wrong)
+        XCTAssertFalse(apply.verified(by: state(review: wrong, pointer: hidden)))
+
+        var withdraw = try attempt(.withdraw, on: active)
+        let withdrawn = review(.withdrawn, id: 12, appealOf: 11)
+        withdraw.receipt = .review(withdrawn)
+        let stopped = state(review: withdrawn, pointer: hidden)
+        XCTAssertTrue(withdraw.verified(by: stopped))
+        for original in [nil, 10] as [Int?] {
+            let altered = review(.withdrawn, id: 12, appealOf: original)
+            let changed = state(review: altered, pointer: hidden)
+            withdraw.receipt = .review(altered)
+            XCTAssertFalse(withdraw.verified(by: changed))
+            XCTAssertFalse(changed.matches(release(), after: release(), priorReview: pending))
+        }
+        // Withdrawing a pending appeal is not a new manual decision.
+        var retry = try attempt(.apply, on: stopped)
+        let next = review(.pending, id: 13, appealOf: 11)
+        retry.receipt = .review(next)
+        XCTAssertTrue(retry.verified(by: state(review: next, pointer: hidden)))
+        let rejected = state(review: review(.rejected, id: 13, appealOf: 11), pointer: hidden)
+        XCTAssertEqual(rejected.possibleAppeal, 13)
+        XCTAssertNil(state(.withdrawn).possibleAppeal)
+        XCTAssertNil(state(.rejected, grant: grant(id: 8)).possibleAppeal)
+        var authorRevoke = try attempt(.apply, on: state(.revoked, pointer: hidden))
+        let ordinary = review(.pending, id: 12)
+        authorRevoke.receipt = .review(ordinary)
+        XCTAssertTrue(authorRevoke.verified(by: state(review: ordinary, pointer: hidden)))
+    }
+
+    func testApprovedAppealLeavesOldListingHiddenUntilAuthorUsesTheNewApproval() throws {
+        let approved = review(.approved, id: 12, appealOf: 11)
+        let old = pointer(reviewId: 11, visible: false)
+        let model = state(review: approved, pointer: old)
+        XCTAssertTrue(model.matches(release(), after: nil, priorReview: review(.pending, id: 12, appealOf: 11)))
+        XCTAssertTrue(model.needsRelistingAfterAppeal)
+        XCTAssertFalse(state(review: approved, pointer: pointer(reviewId: 11)).matches(release(), after: nil))
+        XCTAssertFalse(state(listed: false, review: approved, pointer: old).allows(.publish, at: now))
+        XCTAssertFalse(state(grant: grant(id: 8), review: approved, pointer: old).allows(.publish, at: now))
+        var publish = try attempt(.publish, on: model)
+        guard case .change(let request) = publish.route else { return XCTFail("Expected an explicit listing") }
+        XCTAssertEqual(request.reviewId, 12)
+        XCTAssertEqual(request.expectedRevision, old.revision)
+        let visible = pointer(revision: 5, rollout: 1, region: "CN", reviewId: 12, reason: authorized.reason)
+        publish.receipt = .pointer(visible)
+        let confirmed = state(review: approved, pointer: visible)
+        XCTAssertTrue(publish.verified(by: confirmed))
+        XCTAssertFalse(confirmed.needsRelistingAfterAppeal)
+        XCTAssertFalse(publish.verified(by: state(review: review(.approved, id: 12), pointer: visible)))
     }
 
     func testPointerReceiptRejectsConcurrentUpdatesAndWrongParameters() throws {

@@ -41,14 +41,32 @@ struct StudioPublicPanelState {
     }
 
     /// The navigation argument pins the approved source, not its mutable invitation status.
-    func matches(_ source: StudioReleaseInfo, after previous: StudioReleaseInfo?) -> Bool {
+    func matches(_ source: StudioReleaseInfo, after previous: StudioReleaseInfo?,
+                 priorReview: StudioPublicReview? = nil) -> Bool {
         guard valid, info.matches(id: source.submissionId, digest: source.digest, after: source),
+              review.matches(info, after: priorReview),
               info.matches(id: source.submissionId, digest: source.digest, after: previous) else { return false }
         if pointer.visible && pointer.submissionId == info.submissionId {
             return info.listed && review.status == .approved && review.reviewId == pointer.reviewId
                 && grant.status == .active && grant.identityRegistered && grant.grantId == review.grantId
         }
         return true
+    }
+
+    // The status alone cannot distinguish operator revocation from author withdrawal.
+    // A withdrawn appeal may still refer to a previous operator decision.
+    var possibleAppeal: Int? {
+        guard grant.grantId == review.grantId else { return nil }
+        switch review.status {
+        case .rejected, .revoked: return review.reviewId
+        case .withdrawn: return review.appealOf
+        default: return nil
+        }
+    }
+
+    var needsRelistingAfterAppeal: Bool {
+        review.appealOf != nil && review.status == .approved
+            && (!pointer.visible || pointer.submissionId != info.submissionId || pointer.reviewId != review.reviewId)
     }
 
     /// A transport failure, including a gateway 503, cannot tell us whether the write landed.
@@ -161,11 +179,13 @@ struct StudioPublicPanelState {
         }
 
         func verified(by read: StudioPublicPanelState) -> Bool {
-            guard read.valid, read.info == base.info, let receipt else { return false }
+            guard read.valid, read.info == base.info, read.review.matches(read.info, after: base.review),
+                  let receipt else { return false }
             switch (route, receipt) {
             case (.apply(let p), .review(let r)):
                 return r == read.review && r.status == .pending
                     && r.reviewId > p.expectedReviewId && r.grantId == p.grantId
+                    && (r.appealOf == nil || r.appealOf == base.possibleAppeal)
             case (.withdraw(let p), .review(let r)):
                 let expected: StudioPublicReview.Status = p.expectedStatus == .pending ? .withdrawn : .revoked
                 return r == read.review && r.reviewId == p.reviewId && r.status == expected
@@ -220,6 +240,7 @@ struct StudioPublicPanel: View {
     @State private var owner: Scope?
     @State private var data: Model?
     @State private var lastRelease: StudioReleaseInfo?
+    @State private var lastReview: StudioPublicReview?
     @State private var draft = Model.Draft()
     @State private var prompt: Model.Attempt?
     @State private var pending: Model.Attempt?
@@ -324,9 +345,19 @@ struct StudioPublicPanel: View {
             if !model.grant.reason.isEmpty { Text(model.grant.reason) }
             Text("本版再审：\(statuses[model.review.status] ?? "未知")")
             if !model.review.reason.isEmpty { Text(model.review.reason) }
+            if let original = model.review.appealOf {
+                LabeledContent("申诉关联审核单", value: String(original))
+                Text("申诉由其他审核员处理，原举报记录保留。")
+                if model.needsRelistingAfterAppeal {
+                    Text("申诉已通过。请手动重新上架，旧目录记录不会自动恢复。")
+                }
+            }
             Text(model.info.listed ? "本版已开启受邀上架" : "本版未开启受邀上架")
             if pending == nil {
                 if model.allows(.apply, at: now) {
+                    if model.possibleAppeal != nil {
+                        Text("同一资格下，原稿被审核员拒绝或撤销后再次申请，将由其他审核员处理申诉。作者自行撤回或撤销不会产生新的申诉。")
+                    }
                     Toggle("确认已取得全部素材授权", isOn: $draft.materials)
                     Toggle("确认已完成隐私审核", isOn: $draft.privacy)
                     action(.apply, model).disabled(!draft.materials || !draft.privacy)
@@ -375,6 +406,7 @@ struct StudioPublicPanel: View {
         task = nil
         owner = nil
         lastRelease = nil
+        lastReview = nil
         data = nil
         pending = nil
         prompt = nil
@@ -439,8 +471,10 @@ struct StudioPublicPanel: View {
                 let release: StudioReleaseInfo = try await api.send(.releaseInfo(info.submissionId))
                 guard live(expected) else { return }
                 let latest = Model(info: release, grant: grant, review: review, pointer: pointer)
-                guard latest.matches(info, after: lastRelease) else { throw APIError.malformedResponse }
+                guard latest.matches(info, after: lastRelease, priorReview: lastReview)
+                else { throw APIError.malformedResponse }
                 lastRelease = release
+                lastReview = review
                 data = latest
                 draft = .init()
                 if let refusal {

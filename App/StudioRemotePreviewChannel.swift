@@ -4,6 +4,12 @@ import SwiftUI
 extension StudioChannelState {
     var canPollTeam: Bool { !finished && peers?.isEmpty == false }
 
+    // Leave headroom under both 60/min member limits for manual actions and membership checks.
+    var teamPollInterval: Duration? {
+        guard canPollTeam else { return nil }
+        return kind == .partners ? .milliseconds(1500) : .seconds(5)
+    }
+
     /// A passive read can update signals in place. Do not swap the editor out from
     /// underneath the author of an answer. Access changes and site revocation win.
     func defersAdvance(from prior: Self, editing: Bool) -> Bool {
@@ -55,6 +61,12 @@ extension StudioChannelState {
         session === api.session && api.current && session.teamViewIdentity == teamVisit && session.account?.id == identity.accountID &&
             session.messagingReader.isConfigured && session.messagingReader.identity == identity &&
             (crew.map { $0.matches(source) && $0.expiry > Date() } ?? true)
+    }
+
+    private var passiveInterval: Duration? {
+        guard scenePhase == .active, current, operation == nil, retry == nil,
+              checkpoint.pending == nil, !storageFailed else { return nil }
+        return room?.teamPollInterval
     }
 
     var body: some View {
@@ -224,12 +236,13 @@ extension StudioChannelState {
         .task(id: scenePhase) {
             guard scenePhase == .active, current else { return }
             if room == nil && retry == nil && selection == nil { perform(.state(source.teamID)) }
-            // A teammate can advance an ordinary scene or leave without changing the answer revision.
+        }
+        .task(id: passiveInterval) {
+            guard let interval = passiveInterval else { return }
+            // Start the next delay after the previous read. Never race a manual command.
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
-                guard current, scenePhase == .active, !Task.isCancelled else { return }
-                guard operation == nil, retry == nil, checkpoint.pending == nil, !storageFailed,
-                      let previous = room, previous.canPollTeam else { continue }
+                do { try await Task.sleep(for: interval) } catch { return }
+                guard !Task.isCancelled, passiveInterval == interval, let previous = room else { return }
                 await reread(previous: previous, generation: generation, note: nil, passive: true)
             }
         }

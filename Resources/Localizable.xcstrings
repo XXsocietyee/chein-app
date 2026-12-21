@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "申诉关联审核单" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original review"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申诉关联审核单"
+          }
+        }
+      }
+    },
+    "申诉由其他审核员处理，原举报记录保留。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A different reviewer handles the appeal. The original report stays on file."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申诉由其他审核员处理，原举报记录保留。"
+          }
+        }
+      }
+    },
+    "申诉已通过。请手动重新上架，旧目录记录不会自动恢复。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appeal approved. List this edition again to make it public. The previous listing stays inactive."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申诉已通过。请手动重新上架，旧目录记录不会自动恢复。"
+          }
+        }
+      }
+    },
+    "同一资格下，原稿被审核员拒绝或撤销后再次申请，将由其他审核员处理申诉。作者自行撤回或撤销不会产生新的申诉。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If a reviewer rejected or revoked this edition, applying again under the same grant sends an appeal to a different reviewer. An author's withdrawal or revocation doesn't create an appeal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一资格下，原稿被审核员拒绝或撤销后再次申请，将由其他审核员处理申诉。作者自行撤回或撤销不会产生新的申诉。"
+          }
+        }
+      }
+    },
     "举报此公开版本" : {
       "extractionState" : "manual",
       "localizations" : {

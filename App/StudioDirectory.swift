@@ -11,6 +11,8 @@ struct StudioPublicReview: Decodable, Equatable {
     let status: Status
     let reason: String
     let appliedAt: Int64?
+    // Only the server can associate an application with a previous operator decision.
+    var appealOf: Int? = nil
 }
 struct StudioPublicPointer: Decodable, Equatable {
     let workId: UUID?
@@ -146,8 +148,15 @@ private func studioDigest(_ text: String) -> Bool {
 }
 
 extension StudioPublicReview {
-    func matches(_ info: StudioReleaseInfo) -> Bool {
+    func matches(_ info: StudioReleaseInfo, after prior: Self? = nil) -> Bool {
         guard info.matches(id: submissionId, digest: digest), reason.unicodeScalars.count <= 200 else { return false }
+        if let appealOf, appealOf <= 0 || appealOf >= reviewId { return false }
+        if let prior {
+            guard prior.submissionId == submissionId, prior.digest == digest, reviewId >= prior.reviewId else { return false }
+            if reviewId == prior.reviewId {
+                guard appealOf == prior.appealOf, grantId == prior.grantId, appliedAt == prior.appliedAt else { return false }
+            }
+        }
         if status == .none { return reviewId == 0 && grantId == 0 && reason.isEmpty && appliedAt == nil }
         return reviewId > 0 && grantId > 0 && (appliedAt ?? 0) > 0
     }

@@ -146,7 +146,7 @@ struct StudioRecap: Codable, Equatable {
             // Match the script/contact exclusions in StudioPreviewService.unsafe after NFKC.
             let normalized = text.precomposedStringWithCompatibilityMapping
             let active = #"(?i)://|//[a-z0-9]|www[.]|(?:javascript|vbscript|data|file|mailto|tel)\s*:|<\s*/?\s*[a-z]|\b(?:eval|fetch|alert|require|import|function)\s*\(|\b(?:window|document|webkit)\s*\.|=>|\bfunction\s+[a-z_$][a-z0-9_$]*\s*\("#
-            let contact = #"(?i)(?<![0-9])(?:1[3-9][0-9]{9}|[0-9]{17}[0-9x])(?![0-9])|[a-z0-9._+-]@[a-z0-9.-]+\.[a-z]{2,}|(?:微信号|手机号|身份证号|银行卡号|密码|authorization|access_token)\s*[:=]"#
+            let contact = #"(?i)(?:^|[^0-9])(?:1[3-9][0-9]{9}|[0-9]{17}[0-9x])(?![0-9])|[a-z0-9._+-]@[a-z0-9.-]+\.[a-z]{2,}|(?:微信号|手机号|身份证号|银行卡号|密码|authorization|access_token)\s*[:=]"#
             return normalized.range(of: active, options: .regularExpression) == nil &&
                 normalized.range(of: contact, options: .regularExpression) == nil
         }

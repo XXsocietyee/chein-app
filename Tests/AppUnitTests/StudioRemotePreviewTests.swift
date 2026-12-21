@@ -443,7 +443,7 @@ private struct StudioSignedStationFixture {
     var pin: String { key.publicKey.rawRepresentation.base64EncodedString() }
 
     enum Variant {
-        case normal, extraFile, optionalBinding, alternateTrigger, hiddenMetadata, privateKeyInsteadOfNode
+        case normal, extraFile, optionalBinding, alternateTrigger, hiddenMetadata, privateKeyInsteadOfNode, extraDecisionKey, extraRecapKey
     }
 
     private func asset(_ path: String, bytes: Data, required: Bool = true) -> [String: Any] {
@@ -488,7 +488,16 @@ private struct StudioSignedStationFixture {
         if invited { theme.removeValue(forKey: "publication") }
         if let hint { theme["hint"] = hint }
         if let lastRoute { theme["lastRoute"] = lastRoute.rawValue }
-        if let recap { theme["recap"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(recap)) }
+        if let recap {
+            var value = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(recap)) as? [String: Any])
+            if variant == .extraRecapKey { value["extra"] = true }
+            if variant == .extraDecisionKey {
+                var decisions = try XCTUnwrap(value["decisions"] as? [[String: Any]])
+                decisions[0]["extra"] = true
+                value["decisions"] = decisions
+            }
+            theme["recap"] = value
+        }
         if let board { theme["kit"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(board)) }
         let bytes = try JSONSerialization.data(withJSONObject: theme, options: .sortedKeys)
         let binding = Data(edition.uuidString.lowercased().utf8)
@@ -599,6 +608,12 @@ extension StudioRemotePreviewTests {
         XCTAssertTrue(end.valid)
         XCTAssertTrue(end.follows(end, for: .state(15)))
         try await end.checkStation(pin: sample.pin, version: "1.0")
+        for variant in [StudioSignedStationFixture.Variant.extraDecisionKey, .extraRecapKey] {
+            let extra = try sample.state(finished: true, variant: variant, lastRoute: .first, recap: recap())
+            await expectRejection(extra, pin: sample.pin)
+        }
+        let premature = try sample.state(lastRoute: .first, recap: recap())
+        await expectRejection(premature, pin: sample.pin)
         var altered = end
         altered.recap = recap("送到咖啡馆 Cafe\u{301}")
         await expectRejection(altered, pin: sample.pin)
@@ -640,14 +655,26 @@ extension StudioRemotePreviewTests {
 
     func testTeamPollingIncludesOrdinaryBoardsAndDefersOnlyActiveSameRoomEditing() {
         let id = UUID()
-        func board(_ scene: Int, room: UUID? = nil, slot: Int = 1) -> StudioChannelState {
-            StudioChannelState(roomId: room ?? id, revision: scene - 1, scene: scene, game: "quiz",
-                               prompt: "哪一格", options: ["甲", "乙"], clue: "", waiting: false, finished: false,
+        func board(_ scene: Int, room: UUID? = nil, slot: Int = 1, partners: Bool = false,
+                   waiting: Bool = false, done: Bool = false) -> StudioChannelState {
+            StudioChannelState(roomId: room ?? id, revision: scene - 1, scene: done ? 0 : scene,
+                               game: done ? nil : (partners ? "partners" : "quiz"),
+                               prompt: done ? "" : "哪一格", options: done ? [] : ["甲", "乙"],
+                               clue: partners ? "只读本席线索" : "", waiting: waiting, finished: done,
                                feedback: "", field: "", mySlot: slot, peers: [.init(slot: 2, role: "B")], signals: [])
         }
         var current = board(1)
         let later = board(2)
         XCTAssertTrue(current.canPollTeam)
+        XCTAssertEqual(current.teamPollInterval, .seconds(5))
+        for waiting in [false, true] {
+            let pair = board(1, partners: true, waiting: waiting)
+            XCTAssertTrue(pair.valid)
+            XCTAssertEqual(pair.teamPollInterval, .milliseconds(1500))
+        }
+        let completed = board(2, done: true)
+        XCTAssertTrue(completed.valid)
+        XCTAssertNil(completed.teamPollInterval)
         XCTAssertFalse(current.defersAdvance(from: current, editing: true))
         XCTAssertTrue(later.defersAdvance(from: current, editing: true))
         XCTAssertFalse(later.defersAdvance(from: current, editing: false))
@@ -655,6 +682,9 @@ extension StudioRemotePreviewTests {
         XCTAssertFalse(board(2, slot: 3).defersAdvance(from: current, editing: true))
         current.peers = []
         XCTAssertFalse(current.canPollTeam)
+        XCTAssertNil(current.teamPollInterval)
+        current.peers = nil
+        XCTAssertNil(current.teamPollInterval)
     }
 
     @MainActor

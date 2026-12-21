@@ -52,6 +52,30 @@ public struct QuestRuntime {
                 guard case .string(let bytes) = hint, let text = String(data: bytes, encoding: .utf8),
                       text.unicodeScalars.count <= 4096 else { return false }
             }
+            // The channel verifies the decoded values against the signed bytes. Check the wire shape first,
+            // including nested keys that Decodable would otherwise silently ignore.
+            let branch = root.removeValue(forKey: Data("lastRoute".utf8))
+            func studioBranch(_ value: ContentDraftJSON?) -> Bool {
+                value == .string(Data("first".utf8)) || value == .string(Data("second".utf8))
+            }
+            if branch != nil && !studioBranch(branch) { return false }
+            if let recap = root.removeValue(forKey: Data("recap".utf8)) {
+                guard case .object(let end) = recap, end.count == 3,
+                      case .number = end[Data("stages".utf8)],
+                      case .array(let partners) = end[Data("partners".utf8)], partners.count <= 128,
+                      partners.allSatisfy({ if case .number = $0 { return true }; return false }),
+                      case .array(let decisions) = end[Data("decisions".utf8)], decisions.count <= 4
+                else { return false }
+                var last: ContentDraftJSON?
+                for decision in decisions {
+                    guard case .object(let row) = decision, row.count == 3,
+                          case .number = row[Data("scene".utf8)],
+                          case .string = row[Data("text".utf8)],
+                          studioBranch(row[Data("route".utf8)]) else { return false }
+                    last = row[Data("route".utf8)]
+                }
+                guard last == branch else { return false }
+            }
             if let fields = root.removeValue(forKey: Data("fieldAssets".utf8)) {
                 guard case .array(let assets) = fields, assets.count <= 2 else { return false }
             }

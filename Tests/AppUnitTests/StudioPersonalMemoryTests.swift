@@ -12,7 +12,8 @@ final class StudioPersonalMemoryTests: XCTestCase {
         let done = game == nil
         var state = StudioChannelState(roomId: UUID(), revision: 9, scene: done ? 0 : 4,
             game: game, prompt: done ? nil : "只在本局展示", options: done || field != nil ? [] : ["甲", "乙"],
-            clue: field == "site" ? "仅查档\n档案线索" : nil, waiting: false, finished: done,
+            clue: field == "site" ? "仅查档\n档案线索" : (game == "partners" ? "本席的线索" : nil),
+            waiting: false, finished: done,
             feedback: "不上传剧情", field: field)
         state.style = .paper
         state.releaseId = UUID()

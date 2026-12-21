@@ -231,7 +231,8 @@ final class StudioRouteGraphTests: XCTestCase {
         }
         XCTAssertFalse(valid(2, [], [.init(scene: 1, route: .both, text: "错误路线")]))
         for text in ["", "　", "两\n行", "混\u{202e}排", "https://example.invalid", "ｗｗｗ．example.invalid",
-                     "<script>", "微信号：示例", "name@example.invalid", String(repeating: "字", count: 4097)] {
+                     "<script>", "微信号：示例", "name@example.invalid",
+                     "1" + "3" + String(repeating: "0", count: 9), "档案　１３０００００００００", String(repeating: "字", count: 4097)] {
             XCTAssertFalse(valid(2, [], [choice(1, text)]))
         }
         let legacy = Data(#"{"index":1,"route":"both","solved":false}"#.utf8)

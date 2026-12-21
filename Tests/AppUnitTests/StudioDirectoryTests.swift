@@ -99,6 +99,39 @@ final class StudioDirectoryTests: XCTestCase {
         XCTAssertEqual(decoded, final)
     }
 
+    func testAppealIsOptionalOnReadAndNeverAnAuthorSuppliedParameter() throws {
+        let info = StudioReleaseInfo(submissionId: id, digest: digest, revision: 1, listed: true, runs: nil, completed: nil)
+        func decode(_ extra: String) throws -> StudioPublicReview {
+            let bytes = Data("""
+            {"reviewId":12,"submissionId":"\(id)","digest":"\(digest)","grantId":5,"status":"PENDING",
+             "reason":"","appliedAt":1700000000000\(extra)}
+            """.utf8)
+            return try JSONDecoder().decode(StudioPublicReview.self, from: bytes)
+        }
+        let original = try decode("")
+        XCTAssertNil(original.appealOf)
+        XCTAssertEqual(original, try decode(#","appealOf":null"#))
+        XCTAssertTrue(original.matches(info))
+        let appeal = try decode(#","appealOf":11"#)
+        XCTAssertEqual(appeal.appealOf, 11)
+        XCTAssertTrue(appeal.matches(info))
+        for invalid in [-1, 0, 12, 13] {
+            XCTAssertFalse(try decode(",\"appealOf\":\(invalid)").matches(info))
+        }
+        XCTAssertThrowsError(try decode(#","appealOf":"11""#))
+        XCTAssertThrowsError(try decode(#","appealOf":1.5"#))
+
+        let route = StudioDirectoryRoute.apply(.init(submissionId: id, digest: digest, grantId: 5,
+            expectedReviewId: 11, materialsAuthorized: true, privacyAuthorized: true, requestId: nonce))
+        var request = try route.request(baseURL: base, token: "unit")
+        let bytes = try XCTUnwrap(request.httpBody)
+        var body = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        XCTAssertNil(body["appealOf"])
+        body["appealOf"] = 11
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
+        XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+    }
+
     func testReadRoutesAreCanonicalAndTrialCannotAliasOtherStatuses() throws {
         let reads: [(StudioDirectoryRoute, String)] = [
             (.trial(id), "trial/status?submissionId=\(id)"),
