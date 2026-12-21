@@ -1,6 +1,73 @@
 import AVFoundation
 import UIKit
 
+@MainActor protocol NativeVoiceSessionDriver: AnyObject {
+    var category: AVAudioSession.Category { get }
+    var mode: AVAudioSession.Mode { get }
+    var categoryOptions: AVAudioSession.CategoryOptions { get }
+    func setCategory(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
+                     options: AVAudioSession.CategoryOptions) throws
+    func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws
+}
+
+extension AVAudioSession: NativeVoiceSessionDriver {}
+
+/// One voice take or IM playback at a time. The ownership check handles identical
+/// configurations across these clients. Also check the OS configuration for other clients.
+@MainActor final class NativeVoiceSession {
+    private enum Failure: Error { case busy }
+    private struct Configuration: Equatable {
+        let category: AVAudioSession.Category
+        let mode: AVAudioSession.Mode
+        let options: AVAudioSession.CategoryOptions
+
+        @MainActor init(_ session: any NativeVoiceSessionDriver) {
+            category = session.category
+            mode = session.mode
+            options = session.categoryOptions
+        }
+    }
+
+    private static weak var owner: NativeVoiceSession?
+    private let session: any NativeVoiceSessionDriver
+    private let previous: Configuration
+    private let applied: Configuration
+    private var active = false
+
+    init(_ session: any NativeVoiceSessionDriver, recording: Bool) throws {
+        guard Self.owner == nil, session.category != .record, session.category != .playAndRecord
+        else { throw Failure.busy }
+        self.session = session
+        previous = Configuration(session)
+        try session.setCategory(recording ? .playAndRecord : .playback, mode: .spokenAudio,
+                                options: recording ? [.defaultToSpeaker] : [])
+        // AVAudioSession can normalize the mode and options.
+        applied = Configuration(session)
+        Self.owner = self
+        do {
+            try session.setActive(true, options: [])
+            active = true
+        } catch {
+            release()
+            throw error
+        }
+    }
+
+    var ownsConfiguration: Bool { Self.owner === self && applied == Configuration(session) }
+
+    func release() {
+        guard Self.owner === self else { return }
+        defer { Self.owner = nil }
+        guard ownsConfiguration else { return }
+        if active {
+            do { try session.setActive(false, options: .notifyOthersOnDeactivation) }
+            catch { return }
+        }
+        guard ownsConfiguration, previous != applied else { return }
+        try? session.setCategory(previous.category, mode: previous.mode, options: previous.options)
+    }
+}
+
 extension PlatformAudioLifecycleSignal {
     /// Missing or unrecognised keys read as `.unknown`, which the policy treats as stop.
     init(_ notification: Notification) {

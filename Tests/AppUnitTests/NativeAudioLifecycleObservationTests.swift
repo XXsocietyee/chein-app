@@ -15,6 +15,90 @@ import UIKit
         }
     }
     @MainActor private final class Recorder { var signals: [PlatformAudioLifecycleSignal] = [] }
+    @MainActor private final class VoiceDriver: NativeVoiceSessionDriver {
+        var category: AVAudioSession.Category = .playback
+        var mode: AVAudioSession.Mode = .moviePlayback
+        var categoryOptions: AVAudioSession.CategoryOptions = .mixWithOthers
+        var activations: [Bool] = []
+        var configurationWrites = 0
+        var failsActivation = false
+        var onDeactivate: (() -> Void)?
+
+        func setCategory(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
+                         options: AVAudioSession.CategoryOptions) throws {
+            configurationWrites += 1
+            self.category = category
+            self.mode = mode
+            categoryOptions = options
+        }
+
+        func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+            activations.append(active)
+            if active && failsActivation { throw CocoaError(.userCancelled) }
+            if !active {
+                XCTAssertEqual(options, .notifyOthersOnDeactivation)
+                onDeactivate?()
+            }
+        }
+    }
+
+    func testVoiceTakeRestoresPlaybackOnceAndLateCleanupDoesNotStopNextTake() throws {
+        let driver = VoiceDriver()
+        let take = try NativeVoiceSession(driver, recording: true)
+        XCTAssertEqual(driver.category, .playAndRecord)
+        XCTAssertEqual(driver.mode, .spokenAudio)
+        XCTAssertEqual(driver.categoryOptions, .defaultToSpeaker)
+        XCTAssertThrowsError(try NativeVoiceSession(driver, recording: false))
+        take.release()
+        XCTAssertEqual(driver.category, .playback)
+        XCTAssertEqual(driver.mode, .moviePlayback)
+        XCTAssertEqual(driver.categoryOptions, .mixWithOthers)
+        let next = try NativeVoiceSession(driver, recording: true)
+        take.release()
+        XCTAssertTrue(next.ownsConfiguration)
+        XCTAssertEqual(driver.activations, [true, false, true])
+        next.release()
+        XCTAssertEqual(driver.activations, [true, false, true, false])
+    }
+
+    func testVoiceSessionDoesNotStealOrResetAnotherUsersAudioConfiguration() throws {
+        let driver = VoiceDriver()
+        driver.category = .record
+        XCTAssertThrowsError(try NativeVoiceSession(driver, recording: true))
+        XCTAssertEqual(driver.configurationWrites, 0)
+        driver.category = .ambient
+        let take = try NativeVoiceSession(driver, recording: true)
+        driver.mode = .measurement
+        take.release()
+        XCTAssertEqual(driver.activations, [true])
+        XCTAssertEqual(driver.configurationWrites, 1)
+        driver.category = .playback
+        let playback = try NativeVoiceSession(driver, recording: false)
+        driver.categoryOptions = .duckOthers
+        playback.release()
+        XCTAssertEqual(driver.activations, [true, true])
+        XCTAssertEqual(driver.categoryOptions, .duckOthers)
+        let last = try NativeVoiceSession(driver, recording: true)
+        driver.onDeactivate = { [weak driver] in driver?.category = .ambient }
+        last.release()
+        XCTAssertEqual(driver.category, .ambient)
+        XCTAssertEqual(driver.configurationWrites, 3)
+    }
+
+    func testFailedActivationRollsBackCategoryWithoutDeactivatingOtherAudio() throws {
+        let driver = VoiceDriver()
+        driver.failsActivation = true
+        XCTAssertThrowsError(try NativeVoiceSession(driver, recording: true))
+        XCTAssertEqual(driver.activations, [true])
+        XCTAssertEqual(driver.category, .playback)
+        XCTAssertEqual(driver.mode, .moviePlayback)
+        XCTAssertEqual(driver.categoryOptions, .mixWithOthers)
+        driver.failsActivation = false
+        let retry = try NativeVoiceSession(driver, recording: true)
+        retry.release()
+        XCTAssertEqual(driver.activations, [true, true, false])
+    }
+
     private func notice(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) -> Notification {
         Notification(name: name, object: nil, userInfo: info)
     }
