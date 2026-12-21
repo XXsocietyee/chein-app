@@ -185,7 +185,7 @@ struct PublishActivityScreen: View {
         // Prototype r2 nav: the step name on the wizard, no title on the state screens.
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         .l18TitleMode(large: true)
-        .l18EditorCancel(dirty: editing && dirty) { back() }
+        .l18EditorCancel(dirty: editing && dirty, shell: L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
         .onChange(of: coverItem) { _, item in

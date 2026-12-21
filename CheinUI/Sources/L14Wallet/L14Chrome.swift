@@ -664,33 +664,6 @@ struct L14MarkButton: View {
     }
 }
 
-/// Prototype `ticketing-b-dev`: dashed caption control. CheinDesign has no mono face, so this uses caption.
-struct L14DevButton: View {
-    let title: String
-    let action: () -> Void
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Text(title)
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: CheinHit.minimum)
-                .overlay {
-                    Capsule().stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                }
-        }
-        .buttonStyle(L14Press())
-        .cheinHaptic(.selection, trigger: taps)
-    }
-}
-
 struct L14MiniButton: View {
     let title: String
     var danger = false

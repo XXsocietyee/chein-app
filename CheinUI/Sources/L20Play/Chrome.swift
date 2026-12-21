@@ -615,9 +615,17 @@ struct StateBox: View {
     var link: String?
     var linkGo: (() -> Void)?
 
-    /// `go` stays ahead of the link so a trailing closure binds to the pill action.
+    /// Pill only. `go` is the last parameter so a trailing closure binds to the pill action (12-21 parity: with an
+    /// optional `linkGo` after it, Swift 5's backward scan bound trailing closures to `linkGo`, and every
+    /// `StateBox(…, action: "登录") { … }` lost its button).
     init(system: String, title: String, detail: String? = nil, action: String? = nil, busy: Bool = false,
-         go: (() -> Void)? = nil, link: String? = nil, linkGo: (() -> Void)? = nil) {
+         go: (() -> Void)? = nil) {
+        self.init(system: system, title: title, detail: detail, action: action, busy: busy, go: go, link: nil, linkGo: nil)
+    }
+
+    /// Pill plus the plain secondary link under it (both labelled at the call site).
+    init(system: String, title: String, detail: String? = nil, action: String? = nil, busy: Bool = false,
+         go: (() -> Void)?, link: String?, linkGo: (() -> Void)?) {
         self.system = system
         self.title = title
         self.detail = detail
@@ -676,7 +684,9 @@ struct StateTile: View {
     let system: String
 
     @ViewBuilder var body: some View {
+        // The prototype's state icons are solid glyphs (person / triangle / gift filled in ink).
         Image(systemName: system)
+            .symbolVariant(.fill)
             .font(.chein(.title2, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: StateMeasure.tile, height: StateMeasure.tile)

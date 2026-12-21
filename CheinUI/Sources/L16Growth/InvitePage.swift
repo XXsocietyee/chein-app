@@ -116,48 +116,14 @@ struct InvitePage: View {
         }
     }
 
+    private static let title = CheinCopy(zh: "邀请记录", en: "Invite history")
+
+    /// trust.js `invite` state screens (loading / empty / error / signed-out / no-permission) have no share button
+    /// in the bar; only the loaded history offers 邀请好友 (12-21 pairs).
+    private var showsShare: Bool { phase == "normal" || phase == "pending-sync" }
+
     var body: some View {
-        L16Page(title: CheinCopy(zh: "邀请记录", en: "Invite history"), trail: {
-            L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
-                shareCard = true
-            }
-        }) {
-            switch phase {
-            case "signed-out":
-                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
-                    bus.push(CheinLink.to("login"), lang: lang)
-                }
-            case "no-permission":
-                // trust.js `invite` no-permission: `ui.error` (warning tile), no line, 重试.
-                L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "当前身份不能查看邀请记录", en: "This account can’t view invite history"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                    if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
-                }
-            case "loading":
-                // trust.js: four 64 pt blocks.
-                L16ComplSkeleton(kind: .blocks(4, CheinSpace.rowHeight + 2))
-            case "error":
-                L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "邀请记录加载失败", en: "Couldn't load invite history"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                    if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
-                }
-            case "empty":
-                // trust.js `ui.artEmpty`: the two-layer empty illustration and one line, no action. Asset request:
-                // empty_state_bg / empty_state_figure are not in CheinAssets yet, so a symbol tile stands in.
-                L16ComplStateBox(symbol: "person.2.fill", title: CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet"))
-            case "normal", "pending-sync":
-                L16Arrive(index: 0) { summary }
-                ForEach(Array(months.enumerated()), id: \.element.id) { offset, month in
-                    L16Arrive(index: offset + 2) { monthBlock(month) }
-                }
-                if more {
-                    L16ComplEnd()
-                } else {
-                    loadMoreButton
-                }
-                Color.clear.frame(height: CheinSpace.sectionTop)
-            default:
-                EmptyView()
-            }
-        }
+        page
         .task(id: liveTick) { await loadLive() }
         .animation(CheinMotion.push, value: more)
         .animation(CheinMotion.push, value: phase)
@@ -213,6 +179,58 @@ struct InvitePage: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        if showsShare {
+            L16Page(title: Self.title, trail: {
+                L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
+                    shareCard = true
+                }
+            }) { states }
+        } else {
+            L16Page(title: Self.title) { states }
+        }
+    }
+
+    @ViewBuilder
+    private var states: some View {
+        switch phase {
+        case "signed-out":
+            L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+                bus.push(CheinLink.to("login"), lang: lang)
+            }
+        case "no-permission":
+            // trust.js `invite` no-permission: `ui.error` (warning tile), no line, 重试.
+            L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "当前身份不能查看邀请记录", en: "This account can’t view invite history"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
+            }
+        case "loading":
+            // trust.js: four 64 pt blocks.
+            L16ComplSkeleton(kind: .blocks(4, CheinSpace.rowHeight + 2))
+        case "error":
+            L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "邀请记录加载失败", en: "Couldn't load invite history"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
+            }
+        case "empty":
+            // trust.js `ui.artEmpty`: the two-layer empty illustration and one line, no action. Asset request:
+            // empty_state_bg / empty_state_figure are not in CheinAssets yet, so a symbol tile stands in.
+            L16ComplStateBox(symbol: "person.2.fill", title: CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet"))
+        case "normal", "pending-sync":
+            L16Arrive(index: 0) { summary }
+            ForEach(Array(months.enumerated()), id: \.element.id) { offset, month in
+                L16Arrive(index: offset + 2) { monthBlock(month) }
+            }
+            if more {
+                L16ComplEnd()
+            } else {
+                loadMoreButton
+            }
+            Color.clear.frame(height: CheinSpace.sectionTop)
+        default:
+            EmptyView()
         }
     }
 

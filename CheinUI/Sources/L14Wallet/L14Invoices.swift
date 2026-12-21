@@ -227,17 +227,6 @@ struct L14InvoiceApply: View {
                 L14ListFoot(text: session.t(L14Copy.combineFoot))
             }
 
-            // Prototype-only simulation; live data reaches these states from the server.
-            if !session.isLive {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
-                    L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
-                }
-                .disabled(session.invoiceWriteLocked)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
-            }
         }
     }
 
@@ -764,12 +753,6 @@ struct L14InvoiceTitleEdit: View {
                 .padding(.top, CheinSpace.side)
             }
 
-            if !session.isLive {
-                L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
-                    .disabled(session.invoiceWriteLocked)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinSpace.side)
-            }
         }
     }
 

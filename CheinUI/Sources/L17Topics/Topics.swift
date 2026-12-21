@@ -272,7 +272,8 @@ struct L17TopicDetail: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground.ignoresSafeArea())
-        .navigationTitle(topic.title.text(lang))
+        // proto r2 shell states (loading / error / missing-param): no title in the bar (12-21 pairs).
+        .navigationTitle(["loading", "error", "missing-param"].contains(state) ? "" : topic.title.text(lang))
         .l17InlineTitle()
         .toolbar { toolbarItems }
         .l17NavEdge(navEdge)

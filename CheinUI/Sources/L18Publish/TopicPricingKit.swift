@@ -58,7 +58,12 @@ extension View {
 
     @ViewBuilder fileprivate func l18TpmLightBar() -> some View {
         #if os(iOS)
-        toolbarColorScheme(.light, for: .navigationBar)
+        // 12-21 parity: the bar's scheme only takes effect with a visible bar background (the round-1 shots still
+        // had a white large title, white back chevron and white status bar). The bar is painted in the page's own
+        // ground, so it reads as the same paper while the title, back button and status bar switch to dark ink.
+        toolbarBackground(L18TpmInk.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.light, for: .navigationBar)
         #else
         self
         #endif
