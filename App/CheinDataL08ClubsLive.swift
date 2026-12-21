@@ -425,16 +425,32 @@ final class L08ClubsLive: L08ClubsData {
         do {
             let directory: ClubMemberDirectory = try await session.clubMembers(id: id)
             let club: L08LiveClub = Self.liveClub(directory.club)
+            // QA-242: the list's levelId is player_growth.level, while 主页 shows the growth-center level
+            // (member_growth.level_no, e.g. Lv.48). The viewer's own row reads the 主页 source so the two agree.
+            let viewerID: Int? = session.account?.id
+            var viewerLevel: Int?
+            if let viewerID, directory.members.contains(where: { $0.memberId == viewerID }) {
+                viewerLevel = await homeLevel(session)
+            }
             let rows: [L08LiveMember] = directory.members.map { (member: ClubMember) -> L08LiveMember in
                 let role: String = member.isOwner ? "owner" : (member.isAdmin ? "admin" : "member")
+                let level: Int = (member.memberId == viewerID ? viewerLevel : nil) ?? member.displayedLevel ?? 0
                 return L08LiveMember(id: String(member.memberId), name: member.trimmedNickname ?? "—",
-                                     avatarURL: member.avatar ?? "", role: role, level: member.displayedLevel ?? 0,
+                                     avatarURL: member.avatar ?? "", role: role, level: level,
                                      joinTime: member.displayedJoinTime)
             }
             return .loaded(L08LiveMembers(club: club, members: rows, listUnavailable: directory.isReportedListUnavailable))
         } catch {
             return .failed(message: Self.readFailure(error))
         }
+    }
+
+    /// The level 主页 shows (CheinDataL01FrameLive profile: growth center, then play progress). Nil when neither answers.
+    private func homeLevel(_ session: AppSession) async -> Int? {
+        let reader = session.growthCenterReader
+        guard reader.isAuthenticated, let overview = try? await reader.overview() else { return nil }
+        guard let level = overview.center.value?.level ?? overview.progress.value?.level, level > 0 else { return nil }
+        return level
     }
 
     func banMember(clubID: String, memberID: String, days: Int) async -> L08WriteResult {
