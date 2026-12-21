@@ -70,17 +70,25 @@ enum L19Sheet: String, Identifiable {
     case card
     case item
     case freeMenu
+    case broadcast
+    case broadcastOff
+    case teamPos
+    case board
+    case station
 
     var id: String { rawValue }
 
     var prefersLarge: Bool {
         switch self {
-        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare: return true
+        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare, .broadcast, .teamPos, .freeMenu: return true
         default: return false
         }
     }
 
-    var pops: Bool { self == .item || self == .freeMenu }
+    var pops: Bool { self == .item }
+
+    /// Sheets titled like the prototype's `<h4>`: one centred line beside Close instead of the large title under it.
+    var inlineTitle: Bool { self == .board || self == .station || self == .broadcastOff }
 }
 
 struct L19Seal: Identifiable, Equatable {
@@ -97,6 +105,7 @@ enum L19DialogKind {
     case leaveHunt
     case scanLocked
     case dropItem
+    case call
 }
 
 struct L19Dialog: Identifiable {
@@ -233,6 +242,13 @@ final class L19Session: ObservableObject {
     @Published var busy = false
     @Published var itemPrompt: L19Item?
     @Published var ambientOn = true
+    /// play-session play menu (zz-team-broadcast / zzz-1219c-play-menu): broadcasts left, target, draft, last sent.
+    @Published var broadcastLeft = 4
+    @Published var broadcastTo = "team"
+    @Published var broadcastText = ""
+    @Published var broadcastSent: L19BroadcastSent?
+    /// 暂停这一局 is being held (review state `holding` draws it 55 % in).
+    @Published var holdingEnd = false
 
     var theme: L19Theme { L19Content.theme(themeIndex) }
     var city: L19XmasCity? { L19Content.city(xmasCityID) }
@@ -436,6 +452,9 @@ final class L19Session: ObservableObject {
         case .leaveStory:
             self.dialog = nil
             back()
+        case .call:
+            self.dialog = nil
+            report(CheinCopy(zh: "正在呼叫…", en: "Calling…"), haptic: .light)
         case .pauseRound:
             paused.toggle()
             self.dialog = nil
