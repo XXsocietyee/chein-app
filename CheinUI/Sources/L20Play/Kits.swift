@@ -1705,7 +1705,7 @@ struct CompassKit: View {
     @State private var heldSince: Date?
 
     /// 永嘉路 (the kit's station) → 外滩.
-    private static let target = KitBearing.bearing(fromLat: 31.2079, lon: 121.4537, toLat: KitBearing.bund.lat, toLon: KitBearing.bund.lon)
+    private static let target = KitBearing.bearing(fromLat: 31.2079, lon: 121.4537, toLat: KitBearing.bund.lat, lon: KitBearing.bund.lon)
     private var live: Bool { heading.degrees != nil }
     /// Needle angle on screen: where 外滩 is relative to the way the phone points.
     private var needle: Double {
