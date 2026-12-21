@@ -342,7 +342,7 @@ struct L08FmMediaTile: View {
                             VStack(spacing: 6) {
                                 Image(systemName: "plus")
                                     .font(.chein(.title3))
-                                L08Text(copy: title, style: .caption, color: CheinPaper.ink2)
+                                L08Text(copy: title, style: .footnote, color: CheinPaper.ink2)
                                     .multilineTextAlignment(.center)
                             }
                             .foregroundStyle(CheinPaper.ink2)
@@ -353,7 +353,7 @@ struct L08FmMediaTile: View {
                             L08Photo(path: path)
                                 .id(path)
                                 .transition(.opacity)
-                            L08Text(copy: title, style: .caption, weight: .medium, color: CheinPaper.ink)
+                            L08Text(copy: title, style: .footnote, weight: .medium, color: CheinPaper.ink)
                                 .padding(.horizontal, CheinRadius.xs)
                                 .padding(.vertical, 3)
                                 .background(CheinPaper.ground.opacity(0.6), in: Capsule())
@@ -1942,6 +1942,9 @@ struct ClubCreatePage: View {
         }
     }
 
+    /// Step 3 draws as the kit form (forms-1219g club-create): bottom-docked primary, no progress bar or step count.
+    private var kitStep: Bool { mode == "form" && step == 3 }
+
     private var questions: [CheinCopy] {
         [
             CheinCopy(zh: "选择你的俱乐部类型", en: "Choose your club type"),
@@ -2013,13 +2016,11 @@ struct ClubCreatePage: View {
         }
         .l08FormChrome(CheinCopy(zh: "创建俱乐部", en: "Create a club"), guarded: (mode == "form" && step > 1) || (mode != "done" && dirty) || submitting, hidesTitle: true, back: goBack)
         .toolbar {
-            if mode == "form" { L08FmStepCount(step: step) }
+            if mode == "form" && !kitStep { L08FmStepCount(step: step) }
         }
         .l08FmClearBar(mode == "intro")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            if mode == "form" { CheinPaper.ground } else { CheinPaper.ground }
-        }
+        .background(CheinPaper.ground)
         .onAppear {
             localize()
             if state == "f-focused" {
@@ -2088,13 +2089,24 @@ struct ClubCreatePage: View {
                         } else if mode == "done" {
                             done
                         } else {
-                            progress
-                            L08Text(copy: questions[step - 1], style: .title1, weight: .bold)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.bottom, 2)
+                            if kitStep {
+                                // Step 3 资料 is the forms-1219g kit form: large title + "3 / 4 · …" subtitle, no progress.
+                                CheinFormHeader(
+                                    questions[2].text(lang),
+                                    subtitle: CheinCopy(zh: "3 / 4 · 之后可以在「编辑资料」里修改", en: "3 / 4 · You can change this later in Edit profile").text(lang)
+                                )
+                                .padding(.bottom, CheinFormMetrics.titleToFirstField - CheinSpace.side)
                                 .l08FmRise()
                                 .id("q-\(step)")
-                            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                            } else {
+                                progress
+                                L08Text(copy: questions[step - 1], style: .title1, weight: .bold)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.bottom, 2)
+                                    .l08FmRise()
+                                    .id("q-\(step)")
+                            }
+                            VStack(alignment: .leading, spacing: kitStep ? CheinFormMetrics.fieldGap : CheinSpace.side) {
                                 stepBody
                             }
                             .frame(minHeight: 440, alignment: .topLeading)
@@ -2130,7 +2142,7 @@ struct ClubCreatePage: View {
                     .padding(.bottom, mode == "form" ? 0 : CheinSpace.cta + CheinSpace.sectionTop)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { formHeight = $0 }
                 }
-                .frame(maxHeight: mode == "form" ? formHeight : nil)
+                .frame(maxHeight: mode == "form" && !kitStep ? formHeight : nil)
                 .scrollDismissesKeyboard(.interactively)
                 .ignoresSafeArea(.container, edges: mode == "intro" ? Edge.Set.top : Edge.Set())
                 .onChange(of: step) { _, _ in
@@ -2240,9 +2252,6 @@ struct ClubCreatePage: View {
         } else if step == 3 {
             // Live mode hides the cover / logo pickers: their pictures are prototype art and the native page has no
             // reviewed media upload yet (`ClubCreatePageModel.mediaUploadVisible == false`); set them later in 编辑资料.
-            L08Text(copy: CheinCopy(zh: "3 / 4 · 之后可以在「编辑资料」里修改", en: "3 / 4 · You can change this later in Edit profile"), style: .subhead, color: CheinPaper.ink2)
-                .padding(.top, -CheinRadius.xs)
-                .l08FmRise(1)
             if data == nil {
                 HStack(alignment: .top, spacing: CheinFormMetrics.fieldGap) {
                     L08FmMediaTile(title: CheinCopy(zh: "封面 · 16:9", en: "Cover · 16:9"), path: cover, label: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover")) { openSheet("cover") }

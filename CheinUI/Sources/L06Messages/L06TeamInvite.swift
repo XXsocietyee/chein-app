@@ -299,6 +299,8 @@ struct L06InviteSeats: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
                     .monospacedDigit()
+                    .fixedSize()
+                    .layoutPriority(1)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -323,7 +325,10 @@ struct L06TeamInviteSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var detent: PresentationDetent = .medium
+    /// The measured opening height: inviter, quote, the top of the stamp and the two answers (`medium: true` in the
+    /// prototype draws ~62 % of the screen).
+    static let opened = PresentationDetent.fraction(0.62)
+    @State private var detent: PresentationDetent = L06TeamInviteSheet.opened
     @State private var shown = false
 
     private var joined: Bool { invite.status == .joined }
@@ -339,6 +344,8 @@ struct L06TeamInviteSheet: View {
                             .foregroundStyle(CheinPaper.ink)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+                            // `.ivA-quote` wraps at ~250 pt (two lines for 林夏's note).
+                            .frame(maxWidth: 250)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 12)
                             .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
@@ -372,8 +379,10 @@ struct L06TeamInviteSheet: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         }
+        // Close / ⋯ in ink, not the app accent.
+        .tint(CheinPaper.ink)
         .cheinOwnsNavigation()
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents([Self.opened, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
         .onAppear {
@@ -417,7 +426,7 @@ struct L06TeamInviteSheet: View {
                 .opacity(shown ? 1 : 0)
             if let name = invite.inviterName {
                 Text(name)
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
                     .padding(.top, 10)
             }

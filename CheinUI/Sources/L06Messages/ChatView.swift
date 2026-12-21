@@ -2282,6 +2282,8 @@ final class L06ChatBox: ObservableObject {
             return
         }
         messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID) + logLines(session, room: roomID)
+        // zz-invite-1219d.js: 林夏's chat is the whole history (no 加载更早消息).
+        if kind == .direct, peer == "xia" { noMore = true }
         replies = Self.replies(for: kind == .direct ? peer : serverID)
     }
 

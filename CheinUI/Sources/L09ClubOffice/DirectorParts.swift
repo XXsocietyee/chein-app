@@ -41,7 +41,7 @@ struct L09DirKicker: View {
     let copy: CheinCopy
 
     var body: some View {
-        OfficeText(copy: copy, style: .title3, weight: .bold)
+        OfficeText(copy: copy, style: .title2, weight: .bold)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.titleToContent)
@@ -49,16 +49,16 @@ struct L09DirKicker: View {
     }
 }
 
-/// A card of `L09DirLine` rows (hairlines between them).
+/// A card of `L09DirLine` rows (`.cdirect-row`: 52 pt, hairlines between them, no chevron — the value is the action).
 struct L09DirLines: View {
     let lines: [L09DirLine]
     var onTap: ((L09DirLine) -> Void)?
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         OfficeCard {
             ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
-                L09DirRow(title: line.title, subtitle: line.subtitle, value: line.value, tone: line.tone,
-                          action: action(for: line))
+                item(line)
                     .overlay(alignment: .top) {
                         if index > 0 {
                             Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, CheinSpace.side)
@@ -68,9 +68,40 @@ struct L09DirLines: View {
         }
     }
 
-    private func action(for line: L09DirLine) -> (() -> Void)? {
-        guard let onTap else { return nil }
-        return { onTap(line) }
+    @ViewBuilder private func item(_ line: L09DirLine) -> some View {
+        if let onTap {
+            Button { onTap(line) } label: { row(line) }
+                .buttonStyle(OfficePressStyle())
+        } else {
+            row(line)
+        }
+    }
+
+    private func row(_ line: L09DirLine) -> some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.title.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle = line.subtitle {
+                    Text(subtitle.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(line.value.text(lang))
+                .font(.chein(.body, weight: line.tone == .hi ? .semibold : nil))
+                .foregroundStyle(line.tone.color)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

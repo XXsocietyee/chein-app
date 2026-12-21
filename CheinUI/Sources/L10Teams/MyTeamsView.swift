@@ -649,7 +649,8 @@ struct MyTeamsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups) { group in
                 if !group.rows.isEmpty && (statusFilter == nil || statusFilter == group.id) {
-                    L10Text(copy: group.title, style: .title3, weight: .bold)
+                    // `.clubs-b-sec`: 22 pt bold group title.
+                    L10Text(copy: group.title, style: .title2, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, 22)
                         .padding(.bottom, 9)
@@ -661,26 +662,29 @@ struct MyTeamsView: View {
                     }
                 }
             }
-            Button {
-                createTaps += 1
-                router.to(CheinLink.to("team-create"))
-            } label: {
-                HStack(spacing: CheinRadius.xs) {
-                    Image(systemName: "plus")
-                        .font(.chein(.body, weight: .semibold))
-                    Text(CheinCopy(zh: "发起组队", en: "Start a team").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            // A status filter (rows-ok … rows-bad) shows only that group, without the create action.
+            if statusFilter == nil {
+                Button {
+                    createTaps += 1
+                    router.to(CheinLink.to("team-create"))
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "plus")
+                            .font(.chein(.body, weight: .semibold))
+                        Text(CheinCopy(zh: "发起组队", en: "Start a team").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .foregroundStyle(CheinPaper.ink)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                .buttonStyle(L10Press())
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                .cheinHaptic(.light, trigger: createTaps)
             }
-            .buttonStyle(L10Press())
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            .cheinHaptic(.light, trigger: createTaps)
         }
     }
 

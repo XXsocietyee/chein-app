@@ -34,11 +34,7 @@ struct LiveBoardScreen: View {
         if isLive {
             _board = State(initialValue: nil)
         } else {
-            var sample = L09LiveBoardFixture.board
-            if state == "ended" {
-                sample = L09LiveBoard(title: sample.title, running: false, ended: true, stopGlyphs: sample.stopGlyphs,
-                                      teams: sample.teams, checkedIn: sample.checkedIn, expected: sample.expected)
-            }
+            let sample = state == "ended" ? L09LiveBoardFixture.endedBoard : L09LiveBoardFixture.board
             _board = State(initialValue: ["normal", "team", "ended"].contains(state) ? sample : nil)
             // `team`: the prototype opens 二队 (`S.team = 't2'`) over the board.
             _openTeam = State(initialValue: state == "team" ? sample.teams.first : nil)
@@ -203,27 +199,41 @@ struct LiveBoardScreen: View {
         }
     }
 
-    /// `.tsb-head`: ● 进行中 / 已结束 and the session's topic.
+    private func statusText(_ board: L09LiveBoard) -> String {
+        guard board.ended else { return CheinCopy(zh: "进行中", en: "Live").text(lang) }
+        if let at = board.endedAt { return CheinCopy(zh: "已结束 · \(at)", en: "Ended · \(at)").text(lang) }
+        return CheinCopy(zh: "已结束", en: "Ended").text(lang)
+    }
+
+    /// `.tsb-head`: ● 进行中 / 已结束 · time and the session's topic.
     private func head(_ board: L09LiveBoard) -> some View {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(board.ended ? CheinColor.textTertiary : CheinColor.success)
                     .frame(width: 8, height: 8)
-                Text((board.ended ? CheinCopy(zh: "已结束", en: "Ended") : CheinCopy(zh: "进行中", en: "Live")).text(lang))
-                    .font(.chein(.subhead, weight: .medium))
+                Text(statusText(board))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
             if let title = board.title {
-                Text(title)
-                    .font(.chein(.subhead, weight: .medium))
+                // `.tsb-topic` → the topic page.
+                Button { office.open("club-topic-detail") } label: {
+                    HStack(spacing: 3) {
+                        Text(title)
+                            .font(.chein(.subhead, weight: .medium))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.caption, weight: .semibold))
+                    }
                     .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
+                }
+                .buttonStyle(OfficePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 6)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     /// `.c7-stats`: 34 pt bold values; 在路上 (vermilion dot), 已完成 (green dot), 到场 n/m with a meter.
@@ -459,6 +469,13 @@ struct L09LiveBoardTeamDetail: View {
 
     private var total: Int { team.total ?? board?.stopGlyphs.count ?? 0 }
     private var detail: L09LiveBoardFixture.TeamDetail? { sample ? L09LiveBoardFixture.detail[team.id] : nil }
+    private var showsMap: Bool { detail != nil && !ended }
+
+    /// The detail's 用时 is hours:minutes (`hm` in the prototype); the card keeps the seconds.
+    private func shortElapsed(_ text: String) -> String {
+        let parts = text.split(separator: ":")
+        return parts.count == 3 ? parts.prefix(2).joined(separator: ":") : text
+    }
 
     private var tone: (CheinCopy, Color) {
         if ended && team.state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinColor.textTertiary) }
@@ -486,7 +503,7 @@ struct L09LiveBoardTeamDetail: View {
                         .frame(maxWidth: .infinity, minHeight: 120)
                         .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
                         .padding(.bottom, CheinSpace.titleToContent)
-                    } else if detail != nil {
+                    } else if showsMap {
                         mapHero
                             .padding(.horizontal, -CheinSpace.side)
                             .padding(.top, -CheinRadius.s)
@@ -515,7 +532,7 @@ struct L09LiveBoardTeamDetail: View {
                         ring
                         if let elapsed = team.elapsedText {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(elapsed)
+                                Text(shortElapsed(elapsed))
                                     .font(.chein(.largeTitle, weight: .bold))
                                     .monospacedDigit()
                                     .foregroundStyle(CheinColor.textPrimary)
@@ -579,14 +596,29 @@ struct L09LiveBoardTeamDetail: View {
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // The map hero runs under the transparent bar, as the prototype's full-screen cover.
+            .ignoresSafeArea(.container, edges: showsMap ? .top : [])
             .background(CheinColor.ground.ignoresSafeArea())
             .officeTitleMode(large: false)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: {
-                        Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
-                            .font(.chein(.body))
+                        Image(systemName: "xmark")
                             .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                }
+                if showsMap {
+                    // `.tsb-live`: 实时 · 14:32 on the bar, level with Close.
+                    ToolbarItem(placement: .officeTrail) {
+                        HStack(spacing: 6) {
+                            Circle().fill(CheinColor.success).frame(width: 7, height: 7)
+                            Text(CheinCopy(zh: "实时 · 14:32", en: "Live · 14:32").text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        .padding(.horizontal, 12)
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -597,20 +629,8 @@ struct L09LiveBoardTeamDetail: View {
     private var mapHero: some View {
         CheinPicture("gameplay/map-9914601-dark.jpg")
             .frame(maxWidth: .infinity)
-            .frame(height: 300)
+            .frame(height: 360)
             .clipped()
-            .overlay(alignment: .topTrailing) {
-                HStack(spacing: 6) {
-                    Circle().fill(CheinColor.success).frame(width: 7, height: 7)
-                    Text(CheinCopy(zh: "实时 · 14:32", en: "Live · 14:32").text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 30)
-                .background(CheinColor.surface.opacity(0.9), in: Capsule())
-                .padding(CheinSpace.side)
-            }
             .accessibilityElement()
             .accessibilityLabel(Text(CheinCopy(zh: "队伍位置", en: "Team positions").text(lang)))
     }

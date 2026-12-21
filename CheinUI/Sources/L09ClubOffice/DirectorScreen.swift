@@ -195,7 +195,7 @@ struct DirectorScreen: View {
     /// `network` (offline alias): the kit error box with 重新连接.
     private var offlineStatus: some View {
         OfficeStatus(
-            symbol: "wifi.slash",
+            symbol: "exclamationmark.triangle",
             title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"),
             detail: CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
             actionTitle: CheinCopy(zh: "重新连接", en: "Reconnect"),

@@ -44,7 +44,7 @@ struct PostComposeView: View {
     @FocusState private var typing: Bool
 
     private let vis: [CheinCopy] = [
-        CheinCopy(zh: "公开", en: "Public"),
+        CheinCopy(zh: "所有人", en: "Everyone"),
         CheinCopy(zh: "仅关注的人", en: "People you follow only"),
         CheinCopy(zh: "仅自己可见", en: "Only visible to you")
     ]
@@ -158,6 +158,7 @@ struct PostComposeView: View {
                 ) { session.go("login") }
                 .accessibilityIdentifier("post-compose.signed-out")
             }
+            .background(CheinColor.ground.ignoresSafeArea())
         } else if phase == "success" || phase == "review" {
             done
         } else {
@@ -352,6 +353,8 @@ struct PostComposeView: View {
             Button(CheinCopy(zh: "去广场看看", en: "Visit the Plaza").text(lang)) { goFeed() }
                 .buttonStyle(.cheinPrimary)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground.ignoresSafeArea())
     }
 
     private var title: CheinCopy {

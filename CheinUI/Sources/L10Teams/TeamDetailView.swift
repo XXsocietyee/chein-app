@@ -271,7 +271,8 @@ struct TeamDetailView: View {
                 title: CheinCopy(zh: "探索者的队伍", en: "Explorer's team").text(lang),
                 status: statusCopy,
                 live: status < 2,
-                policy: team.publicJoin ? CheinCopy(zh: "公开招募", en: "Open recruitment") : CheinCopy(zh: "仅邀请", en: "Invite only")
+                policy: team.publicJoin ? CheinCopy(zh: "公开招募", en: "Open recruitment") : CheinCopy(zh: "仅邀请", en: "Invite only"),
+                dot: status == 2 ? CheinPaper.accent : nil
             )
             L10TeamTopicCard(
                 cover: "fe-night.jpg",
@@ -308,7 +309,7 @@ struct TeamDetailView: View {
             stats: [
                 L10TeamStat(id: "ticket", value: "\(team.members.count)", label: CheinCopy(zh: "持有效票", en: "Valid tickets")),
                 L10TeamStat(id: "pending", value: "\(team.applicants.count)", label: CheinCopy(zh: "待审申请", en: "Pending requests")),
-                L10TeamStat(id: "open", value: "\(openSeats)", label: CheinCopy(zh: "还可加入", en: "Seats left"), meter: Double(openSeats) / 4)
+                L10TeamStat(id: "open", value: "\(openSeats)", label: CheinCopy(zh: "还可加入", en: "Seats left"), meter: Double(team.members.count) / 4)
             ],
             // Prototype `.tdx-cap`: the expiry caption sits under the seats in every team state.
             caption: CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"),

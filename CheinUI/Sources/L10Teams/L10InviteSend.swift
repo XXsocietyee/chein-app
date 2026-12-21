@@ -266,6 +266,7 @@ struct L10InviteSendSheet: View {
             ToolbarItem(placement: .cancellationAction) {
                 if #available(iOS 26.0, macOS 26.0, *) {
                     Button(role: .close) { dismiss() }
+                        .tint(CheinPaper.ink)
                 } else {
                     Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
                         .foregroundStyle(CheinPaper.ink)
@@ -352,12 +353,11 @@ struct L10InviteSendSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     CheinPaperRadio(isOn: on)
                 }
+                // `.ivA-g` rows: no hairlines, 70 pt pitch.
                 .padding(.vertical, 12)
                 .padding(.trailing, 16)
+                .frame(minHeight: 70)
                 .contentShape(Rectangle())
-                .overlay(alignment: .top) {
-                    if separator { Rectangle().fill(CheinPaper.line).frame(height: 0.5).accessibilityHidden(true) }
-                }
             }
             .buttonStyle(L10Press())
             .disabled(full)
@@ -399,9 +399,7 @@ struct L10InviteSendSheet: View {
             }
             .padding(.vertical, 12)
             .padding(.trailing, 16)
-            .overlay(alignment: .top) {
-                if separator { Rectangle().fill(CheinPaper.line).frame(height: 0.5).accessibilityHidden(true) }
-            }
+            .frame(minHeight: 70)
         }
         .padding(.leading, 16)
     }
