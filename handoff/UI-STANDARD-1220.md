@@ -134,5 +134,7 @@ component to CheinDesign; Design Tokens Format Module 2025.10 (DTCG JSON) for th
 - Keep lane boundaries: never move a shared symbol between files owned by different lanes.
 - See your own pages: every push to ui/pg-*, ui/new-*, ui/u10* or ui/preview-* runs `.github/workflows/host-parity-shots.yml`
   (CheinHost on a macOS runner; shoots the lanes your branch changed; artifact `parity-pairs` = reference | native).
-  Download with `gh run download <run-id> -n parity-pairs -D pairs/`, read the images, fix, push, repeat until they match.
+  Cloud sessions cannot download artifacts (storage host blocked): fetch the pairs from git instead —
+  `git fetch origin parity-pairs/<your-branch> && mkdir pairs && git --work-tree=pairs checkout FETCH_HEAD -- .`
+  (the run pushes them there when it finishes). Read the images, fix, push, repeat until they match.
   Branches cut before 12-20 18:00 UTC must merge origin/ui/preview-1220 first to get the workflow.
