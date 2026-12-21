@@ -48,7 +48,13 @@ private struct MessagingHistoryLoadKey: Hashable {
 @MainActor
 struct MessagingHistoryView: View {
     let conversationID: Int
-    let conversation: MessagingConversation?
+    /// The conversation the opener passed (inbox rows, club chat). Nil when the link carried only the id.
+    let givenConversation: MessagingConversation?
+    /// QA-246 (MP im/chat `_needPeerName`, index.js:183): a link without the conversation (消息 tab, profile 发消息)
+    /// reads it from the conversation list once the first page is in, so the title, avatars and names are the
+    /// counterpart's and a group is known as a group.
+    @State private var listedConversation: MessagingConversation?
+    private var conversation: MessagingConversation? { givenConversation ?? listedConversation }
     let reader: any MessagingReading
     let sender: MessageActionCoordinator?
     let mediaReader: (any SocialMessageMediaReading)?
@@ -110,7 +116,7 @@ struct MessagingHistoryView: View {
     @QuestifyReduceMotion private var reduceMotion
 
     init(conversationID: Int, conversation: MessagingConversation? = nil, reader: any MessagingReading, sender:MessageActionCoordinator?=nil,mediaReader:(any SocialMessageMediaReading)?=nil,expanded:IMExpandedNavigationContext?=nil, admission: ChannelAdmissionRoute? = nil, directory: ChannelDirectoryAdmissionRequest? = nil, onConversationMutationAccepted: @escaping (IMScope) -> Void = { _ in }) {
-        self.conversationID = conversationID; self.conversation = conversation; self.reader = reader;self.sender=sender;self.mediaReader=mediaReader;self.expanded=expanded
+        self.conversationID = conversationID; self.givenConversation = conversation; self.reader = reader;self.sender=sender;self.mediaReader=mediaReader;self.expanded=expanded
         self.admission = admission
         self.directory = directory
         self.onConversationMutationAccepted = onConversationMutationAccepted
@@ -387,7 +393,7 @@ struct MessagingHistoryView: View {
             }
         }
         .themeDomain(.player)
-        .onChange(of: reader.identity) { _, _ in showingPollComposer = false; showingRoutePicker = false; safety = nil; replyingTo = nil; reactions = [:] }
+        .onChange(of: reader.identity) { _, _ in listedConversation = nil; showingPollComposer = false; showingRoutePicker = false; safety = nil; replyingTo = nil; reactions = [:] }
         .refreshable { if issue?.isTerminal != true { await refreshInPlace() } }
         .onAppear { sendFlight.namespace = reduceMotion ? nil : sendFlightSpace }
         .onChange(of: reduceMotion) { _, reduced in sendFlight.namespace = reduced ? nil : sendFlightSpace }
@@ -582,11 +588,19 @@ struct MessagingHistoryView: View {
             loadedIdentity = identity; loadedReaderID = source; visibleMessageID = history.messages.last?.id
             phase = .loaded(())
             markReadAfterFirstPage(request, identity, source: source)
+            await resolveListedConversation(request, identity, source: source)
         } catch is CancellationError {} catch {
             guard isCurrent(request, identity, source: source) else { return }
             sessionPage = IMChatSessionWire.failed(error, conversation: conversation)
             phase = .failed(MessagingLoadIssue(error), retry: nil)
         }
+    }
+    /// QA-246: only when the opener passed no conversation. A failed list read leaves the chat as it is.
+    private func resolveListedConversation(_ request: UInt64, _ identity: MessagingReadIdentity?, source: ObjectIdentifier) async {
+        guard givenConversation == nil, listedConversation?.id != conversationID else { return }
+        guard let rows = try? await reader.messagingConversations(), isCurrent(request, identity, source: source),
+              let match = rows.first(where: { $0.id == conversationID }) else { return }
+        listedConversation = match
     }
     /// Same read and end state as `reload()` (first page, scrolled to the newest), but the transcript stays on screen
     /// while it loads and the new page lands in one animated step: new messages insert in place and a sent message
