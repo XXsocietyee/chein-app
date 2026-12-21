@@ -24,6 +24,23 @@ struct StudioStory: Codable, Equatable {
     }
 
     struct Scene: Identifiable, Codable, Equatable {
+        struct Echo: Codable, Equatable {
+            var source: UUID
+            var first: String
+            var second: String
+
+            fileprivate var valid: Bool {
+                let link = #"(?i)://|//[a-z0-9]|(?:https?|javascript|vbscript|data|file|mailto|tel)\s*:|www[.]|(?:[a-z0-9-]+\.)+[a-z]{2,}\b"#
+                return first.trimmingCharacters(in: .whitespacesAndNewlines) != second.trimmingCharacters(in: .whitespacesAndNewlines)
+                    && [first, second].allSatisfy { text in
+                        !text.studioBlank && text.unicodeScalars.count <= 300 &&
+                            text.rangeOfCharacter(from: .newlines) == nil &&
+                            !text.unicodeScalars.contains { $0.properties.generalCategory == .control || $0.properties.isBidiControl } &&
+                            text.precomposedStringWithCompatibilityMapping.range(of: link, options: .regularExpression) == nil
+                    }
+            }
+        }
+
         var id = UUID()
         var game: Game
         var prompt: String
@@ -33,6 +50,7 @@ struct StudioStory: Codable, Equatable {
         var hint = ""
         var clueA = ""
         var clueB = ""
+        var echo: Echo? = nil
 
         static let directedFork = "studio.directed.v1"
         var capability: String {
@@ -58,11 +76,19 @@ struct StudioStory: Codable, Equatable {
 
         var issue: String? {
             guard !prompt.studioBlank, !payoff.studioBlank else { return "请填写剧情和完成后的回应" }
+            if let echo {
+                guard game != .fork, route == .both else { return "选择回应只能放在共同的非分支场景" }
+                guard echo.valid else { return "请填写两段不同的单行回应，每段最多 300 字，不含链接或控制字符" }
+            }
+            if game == .kit || echo != nil {
+                let kitExtra = game != .kit ? 0 : (["branch", "profile"].contains(items) ? 301 :
+                    (["coinFlip", "diceRoll", "random"].contains(items) ? 81 : 0))
+                let echoExtra = echo.map { 1 + max($0.first.unicodeScalars.count, $0.second.unicodeScalars.count) } ?? 0
+                if payoff.unicodeScalars.count + kitExtra + echoExtra > 4096 { return "请为选择带来的后果预留回应字数" }
+            }
             switch game {
             case .kit:
-                if let issue = StudioKitRules.issue(items, clueA, clueB) { return issue }
-                let extra = ["branch", "profile"].contains(items) ? 301 : (["coinFlip", "diceRoll", "random"].contains(items) ? 81 : 0)
-                return payoff.unicodeScalars.count + extra > 4096 ? "请为选择带来的后果预留回应字数" : nil
+                return StudioKitRules.issue(items, clueA, clueB)
             case .shake: return nil
             case .field:
                 guard StudioField.keys.contains(items) else { return "请选择可用的场景互动" }
@@ -87,6 +113,7 @@ struct StudioStory: Codable, Equatable {
     var title: String
     var style: Style
     var scenes: [Scene]
+    var hasEcho: Bool { scenes.contains { $0.echo != nil } }
 
     var issue: String? {
         guard !title.studioBlank else { return "请填写主题名称" }
@@ -104,8 +131,13 @@ struct StudioStory: Codable, Equatable {
     var routeIssue: String? {
         var segment = 0
         var seen = Set<Route>()
+        var forks = Set<UUID>()
         for (index, scene) in scenes.enumerated() {
             let prefix = "第 \(index + 1) 场 · "
+            if let echo = scene.echo {
+                guard scene.game != .fork, scene.route == .both else { return prefix + "选择回应只能放在共同的非分支场景" }
+                guard forks.contains(echo.source) else { return prefix + "请选择前面共同场景中的分支" }
+            }
             if scene.game == .fork {
                 guard scene.route == .both else { return prefix + "分支选择必须是共同场景" }
                 guard segment < Self.maximumForks else { return prefix + "最多安排四次分支选择" }
@@ -113,6 +145,7 @@ struct StudioStory: Codable, Equatable {
                     return prefix + "请先为第 \(segment) 段的两条路线各安排至少一场独有剧情"
                 }
                 segment += 1
+                forks.insert(scene.id)
                 seen.removeAll()
             } else if scene.route != .both {
                 guard segment > 0 else { return prefix + "要先放置分支选择" }
@@ -236,7 +269,7 @@ struct StudioRun: Codable, Equatable {
             guard selections != nil, checkpoint == fingerprint(in: story) else { return false }
         } else {
             guard selections == nil else { return false }
-            if self != StudioRun(), story.scenes.filter({ $0.game == .fork }).count > 1 { return false }
+            if self != StudioRun(), story.hasEcho || story.scenes.filter({ $0.game == .fork }).count > 1 { return false }
         }
         if index == story.scenes.count { return !solved && kit == nil && consequence == nil }
         let scene = story.scenes[index]
@@ -247,6 +280,16 @@ struct StudioRun: Codable, Equatable {
         if solved && scene.game == .kit && kit == nil { return false }
         if consequence != nil && (!solved || kit == nil) { return false }
         return scene.route == .both || scene.route == route
+    }
+
+    /// Resolve the referenced fork, even if later choices have changed the active route.
+    func echoText(in story: StudioStory) -> String? {
+        guard solved, story.scenes.indices.contains(index), let echo = story.scenes[index].echo,
+              valid(in: story), story.issue == nil else { return nil }
+        let forks = story.scenes.prefix(index).filter { $0.game == .fork }
+        guard let step = forks.firstIndex(where: { $0.id == echo.source }),
+              routeHistory.indices.contains(step) else { return nil }
+        return routeHistory[step] == .first ? echo.first : echo.second
     }
 
     func recap(in story: StudioStory) -> StudioRecap? {
@@ -604,13 +647,35 @@ struct StudioRevisionDiff: Equatable {
 }
 
 extension StudioStory {
+    mutating func reidentify() {
+        var replacements: [UUID: UUID] = [:]
+        for i in scenes.indices {
+            let replacement = UUID()
+            replacements[scenes[i].id] = replacement
+            scenes[i].id = replacement
+        }
+        for i in scenes.indices {
+            if let source = scenes[i].echo?.source {
+                scenes[i].echo?.source = replacements[source] ?? UUID()
+            }
+        }
+    }
+
     /// Retain only the mechanism and branching. The new work has no inherited IDs or answers.
     func emptyAdaptation() -> StudioStory {
-        StudioStory(title: "", style: style, scenes: scenes.map { scene in
-            Scene(game: scene.game, prompt: "",
+        var result = StudioStory(title: "", style: style, scenes: scenes.map { scene in
+            Scene(id: scene.id, game: scene.game, prompt: "",
                   items: scene.game == .field || scene.game == .kit ? scene.items : "", payoff: "", route: scene.route,
-                  clueA: scene.suggestsRoute ? Scene.directedFork : "")
+                  clueA: scene.suggestsRoute ? Scene.directedFork : "",
+                  echo: scene.echo.map { .init(source: $0.source, first: "", second: "") })
         })
+        result.reidentify()
+        return result
+    }
+
+    private func echoSource(at index: Int) -> Int? {
+        guard let source = scenes[index].echo?.source else { return nil }
+        return scenes.firstIndex { $0.id == source } ?? -1
     }
 
     func differentSteps(from reference: StudioStory) -> [Int] {
@@ -618,6 +683,7 @@ extension StudioStory {
             guard scenes.indices.contains(i), reference.scenes.indices.contains(i) else { return i + 1 }
             let a = scenes[i], b = reference.scenes[i]
             return a.route == b.route && a.capability == b.capability && a.suggestsRoute == b.suggestsRoute
+                && echoSource(at: i) == reference.echoSource(at: i)
                 ? nil : i + 1
         }
     }

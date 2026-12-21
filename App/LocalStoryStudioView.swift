@@ -13,6 +13,10 @@ private struct StudioPlay: Identifiable {
 
 /// Device library. TEST transfers use separate explicit actions and never publish a topic.
 @MainActor struct LocalStoryStudioView: View {
+    private struct ReviewTarget: Hashable {
+        let project: UUID
+        let version: Int
+    }
     private let review: StudioReview?
     #if DEBUG
     @Environment(\.studioRemotePreview) private var remotePreview
@@ -31,6 +35,7 @@ private struct StudioPlay: Identifiable {
     @State private var importFailed = false
     @State private var editing: StudioProject?
     @State private var playing: StudioPlay?
+    @State private var reviewing: ReviewTarget?
     @State private var deleting: StudioProject?
     @State private var restoring: StudioProject?
     @State private var failed = false
@@ -84,6 +89,11 @@ private struct StudioPlay: Identifiable {
                 }
             }
             .accessibilityIdentifier("studio.list")
+            .navigationDestination(item: $reviewing) { target in
+                if let review {
+                    ScrollView { review(target.project, target.version, nil).padding() }
+                }
+            }
             .navigationTitle("本机创作")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("关闭") { dismiss() }.accessibilityIdentifier("studio.close") }
@@ -149,19 +159,19 @@ private struct StudioPlay: Identifiable {
 
     @ViewBuilder private func projectSection(_ project: StudioProject) -> some View {
         Section {
-            Button("编辑草稿") { editing = project }.accessibilityIdentifier("studio.edit")
+            Button("编辑草稿") { editing = project }.accessibilityIdentifier("studio.edit.\(project.id)")
             ForEach(project.editions.reversed()) { edition in
                 let current = project.current == edition.id
                 let resume = edition.run != StudioRun() && edition.run.index < edition.story.scenes.count
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: "\(edition.story.title) · v\(edition.id)" + (current ? " · 当前" : ""))
-                        .accessibilityIdentifier("studio.edition.\(edition.id)")
+                        .accessibilityIdentifier("studio.edition.\(edition.id).\(project.id)")
                     if edition.story != project.draft {
                         let delta = StudioRevisionDiff(old: edition.story, new: project.draft)
                         Text(verbatim: "草稿相对本版　新增 \(delta.added)　移除 \(delta.removed)　修改 \(delta.modified)　移动 \(delta.moved)"
                              + (delta.titleChanged ? "　标题已改" : "") + (delta.styleChanged ? "　风格已改" : ""))
                             .font(.footnote)
-                            .accessibilityIdentifier("studio.diff.\(edition.id)")
+                            .accessibilityIdentifier("studio.diff.\(edition.id).\(project.id)")
                     }
                     HStack {
                         Button(resume ? "继续试玩" : "试玩") {
@@ -171,22 +181,24 @@ private struct StudioPlay: Identifiable {
                             playing = StudioPlay(projectID: project.id, version: edition.id, story: edition.story,
                                                  initial: resume ? edition.run : StudioRun())
                         }
-                        .accessibilityIdentifier("studio.play.\(edition.id)")
+                        .accessibilityIdentifier("studio.play.\(edition.id).\(project.id)")
                         if !current || edition.story != project.draft {
                             Button("恢复版本") {
                                 var next = project
                                 next.restore(edition.id)
                                 restoring = next
                             }
-                            .accessibilityIdentifier("studio.restore.\(edition.id)")
+                            .accessibilityIdentifier("studio.restore.\(edition.id).\(project.id)")
                         }
                     }
                     .buttonStyle(.borderless)
-                    if let review {
-                        NavigationLink("查看本版试玩记录") {
-                            ScrollView { review(project.id, edition.id, nil).padding() }
+                    if review != nil {
+                        // A NavigationLink inside this List cell would also intercept the edition's other actions.
+                        Button("查看本版试玩记录") {
+                            reviewing = ReviewTarget(project: project.id, version: edition.id)
                         }
-                        .accessibilityIdentifier("studio.review.\(edition.id)")
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("studio.review.\(edition.id).\(project.id)")
                     }
                     Button("只用玩法和路线新建主题") {
                         let fresh = StudioProject(draft: edition.story.emptyAdaptation())
@@ -194,14 +206,14 @@ private struct StudioPlay: Identifiable {
                         editing = fresh
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityIdentifier("studio.adapt.\(edition.id)")
+                    .accessibilityIdentifier("studio.adapt.\(edition.id).\(project.id)")
                     StudioExportButton(story: edition.story, version: edition.id)
                         .buttonStyle(.borderless)
                     #if DEBUG
                     if remotePreview != nil {
                         Button("TEST 预览") { remoteEdition = edition }
                             .buttonStyle(.borderless)
-                            .accessibilityIdentifier("studio.test.\(edition.id)")
+                            .accessibilityIdentifier("studio.test.\(edition.id).\(project.id)")
                     }
                     #endif
                 }
@@ -219,7 +231,7 @@ private struct StudioPlay: Identifiable {
     private func importDraft(_ story: StudioStory) {
         guard story.issue == nil else { importFailed = true; return }
         var copy = story
-        for i in copy.scenes.indices { copy.scenes[i].id = UUID() }
+        copy.reidentify()
         let project = StudioProject(draft: copy)
         guard store(project) else { failed = true; return }
         editing = project
@@ -306,7 +318,7 @@ private struct StudioDocument: FileDocument {
         NavigationStack {
             Form {
                 Section("草稿") {
-                    TextField("主题名", text: $draft.title).accessibilityIdentifier("studio.title")
+                    TextField("主题名", text: $draft.title).accessibilityIdentifier("studio.title.\(project.id)")
                     Picker("风格", selection: $draft.style) {
                         Text("纸笺").tag(StudioStory.Style.paper)
                         Text("霓虹").tag(StudioStory.Style.cyber)
@@ -317,7 +329,7 @@ private struct StudioDocument: FileDocument {
                 Section("场景") {
                     ForEach($draft.scenes) { $scene in
                         NavigationLink {
-                            StudioSceneEditor(scene: $scene)
+                            StudioSceneEditor(scene: $scene, previous: draft.scenes.prefix { $0.id != scene.id })
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(verbatim: scene.game.label + routeName(scene)).font(.headline)
@@ -437,7 +449,9 @@ private struct StudioDocument: FileDocument {
 @MainActor private struct StudioSceneEditor: View {
     @Binding var scene: StudioStory.Scene
     @Environment(\.dismiss) private var dismiss
+    let previous: ArraySlice<StudioStory.Scene>
     @State private var editor = StudioSceneEditorState()
+    @State private var removingEcho = false
 
     var body: some View {
         Form {
@@ -505,6 +519,7 @@ private struct StudioDocument: FileDocument {
                 TextField("剧情回应", text: $scene.payoff, axis: .vertical)
                 if let issue = scene.issue { Text(verbatim: issue).foregroundStyle(.secondary) }
             }
+            echoEditor
         }
         .navigationTitle("编辑场景")
         .navigationBarBackButtonHidden(editor.hasUnappliedChanges)
@@ -536,6 +551,45 @@ private struct StudioDocument: FileDocument {
             Button("继续编辑", role: .cancel) {}
         } message: { _ in
             Text("如需保留填写内容，请继续编辑并点击“应用玩法设置”。")
+        }
+    }
+
+    @ViewBuilder private var echoEditor: some View {
+        let forks = previous.indices.filter { previous[$0].game == .fork && previous[$0].route == .both }
+        let available = scene.game != .fork && scene.route == .both && !forks.isEmpty
+        if available || scene.echo != nil {
+            Section("回应之前的选择") {
+                if available {
+                    Menu("选择要回应的分支") {
+                        ForEach(forks, id: \.self) { i in
+                            Button {
+                                let id = previous[i].id
+                                if scene.echo == nil { scene.echo = .init(source: id, first: "", second: "") }
+                                else { scene.echo?.source = id }
+                            } label: {
+                                Text("第 \(i + 1) 场 · \(String(previous[i].prompt.prefix(40)))")
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("studio.echo.source")
+                }
+                if let echo = Binding($scene.echo) {
+                    if let i = forks.first(where: { previous[$0].id == echo.wrappedValue.source }) {
+                        Text("第 \(i + 1) 场")
+                        Text(verbatim: previous[i].items)
+                    } else {
+                        Text("请选择前面共同场景中的分支")
+                    }
+                    TextField("选第一项后的回应", text: echo.first)
+                        .accessibilityIdentifier("studio.echo.first")
+                    TextField("选第二项后的回应", text: echo.second)
+                        .accessibilityIdentifier("studio.echo.second")
+                    Button("移除选择回应", role: .destructive) { removingEcho = true }
+                        .confirmationDialog("移除这两段回应？", isPresented: $removingEcho, titleVisibility: .visible) {
+                            Button("移除选择回应", role: .destructive) { scene.echo = nil }
+                        }
+                }
+            }
         }
     }
 
@@ -610,6 +664,9 @@ private struct StudioDocument: FileDocument {
                         if run.solved {
                             if scene.game == .scratch { Text(verbatim: scene.items).font(.headline) }
                             Text(verbatim: scene.payoff).font(.headline)
+                            if let echo = run.echoText(in: play.story) {
+                                Text(verbatim: echo).font(.headline).accessibilityIdentifier("studio.echo.feedback")
+                            }
                             if let extra = run.consequence, !extra.isEmpty { Text(verbatim: extra).font(.headline) }
                             Button("继续") { advance(scene) }
                                 .buttonStyle(.borderedProminent).accessibilityIdentifier("studio.next")

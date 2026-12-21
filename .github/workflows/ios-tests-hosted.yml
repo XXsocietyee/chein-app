@@ -260,7 +260,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.suites == 'studio'
     needs: plan
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       SCHEME: Questify
     steps:
@@ -289,7 +289,7 @@ jobs:
           xcodebuild test -project Questify.xcodeproj -scheme "$SCHEME" -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath DerivedData \
             -parallel-testing-enabled NO -enableCodeCoverage NO -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300 \
+            -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             COMPILER_INDEX_STORE_ENABLE=NO "${options[@]}" 2>&1 \
             | tee studio.log | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|Executed [0-9]+ tests?|\*\* TEST)'

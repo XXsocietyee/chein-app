@@ -41,7 +41,7 @@ struct StudioVaultIndex: Decodable {
                 throw APIError.malformedResponse
             }
             // A download is a new local draft. It must not target any existing scene or bookmark.
-            for i in story.scenes.indices { story.scenes[i].id = UUID() }
+            story.reidentify()
             return StudioProject(draft: story)
         }
     }

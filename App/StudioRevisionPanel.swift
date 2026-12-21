@@ -16,7 +16,7 @@ struct StudioManuscript: Decodable {
         else { throw APIError.malformedResponse }
         var story = try StudioStory.decodeDocument(data)
         guard story.title == item.title else { throw APIError.malformedResponse }
-        for i in story.scenes.indices { story.scenes[i].id = UUID() }
+        story.reidentify()
         return StudioProject(draft: story)
     }
 }

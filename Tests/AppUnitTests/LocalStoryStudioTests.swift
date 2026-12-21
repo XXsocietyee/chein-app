@@ -1,7 +1,183 @@
+import CryptoKit
 import XCTest
 @testable import Questify
 
 final class LocalStoryStudioTests: XCTestCase {
+    private func echoStory() -> StudioStory {
+        var scenes: [StudioStory.Scene] = []
+        for prompt in ["保管信件", "选择路口", "确定归程"] {
+            scenes.append(.init(game: .fork, prompt: prompt, items: "甲\n乙", payoff: "已选"))
+            scenes.append(.init(game: .shake, prompt: "左", payoff: "经过", route: .first))
+            scenes.append(.init(game: .shake, prompt: "右", payoff: "经过", route: .second))
+        }
+        let first = scenes[0].id
+        scenes.append(.init(game: .shake, prompt: "抵达", payoff: "信已送出",
+                            echo: .init(source: first, first: "信封完好", second: "另附一封回信")))
+        return StudioStory(title: "回邮", style: .paper, scenes: scenes)
+    }
+
+    func testEchoUsesTheChosenEarlierForkOnlyAfterSolvingAndSurvivesResume() throws {
+        let story = echoStory()
+        XCTAssertNil(story.issue)
+        let routes = StudioRehearsalPlan(story: story).routes
+        XCTAssertEqual(routes.count, 8)
+        for path in routes {
+            var run = StudioRun()
+            for number in path.numbers {
+                let scene = story.scenes[number - 1]
+                XCTAssertEqual(run.index, number - 1)
+                XCTAssertNil(run.echoText(in: story))
+                let answer: StudioRun.Answer
+                if scene.game == .fork {
+                    answer = .pick(path.id.choices[run.routeHistory.count] == .first ? "甲" : "乙")
+                } else {
+                    XCTAssertFalse(run.submit(.pulses(1), for: scene.id, in: story))
+                    XCTAssertNil(run.echoText(in: story))
+                    answer = .pulses(3)
+                }
+                XCTAssertTrue(run.submit(answer, for: scene.id, in: story))
+                run = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
+                let expected = path.id.choices[0] == .first ? "信封完好" : "另附一封回信"
+                XCTAssertEqual(run.echoText(in: story), number == 10 ? expected : nil)
+                if number == 10 {
+                    var changed = story
+                    changed.scenes[9].echo?.first = "改稿后"
+                    XCTAssertNil(run.echoText(in: changed))
+                    XCTAssertFalse(run.valid(in: changed))
+                }
+                run.advance(from: scene.id, in: story)
+            }
+            XCTAssertEqual(run.index, 10)
+            XCTAssertNil(run.echoText(in: story))
+        }
+    }
+
+    func testEchoRequiresAnEarlierSharedForkAndReservesCombinedFeedbackSpace() throws {
+        let original = echoStory()
+        let echo = try XCTUnwrap(original.scenes[9].echo)
+        var missing = original
+        missing.scenes.removeFirst(3)
+        XCTAssertNotNil(missing.routeIssue)
+        var reordered = original
+        let target = reordered.scenes.removeLast()
+        reordered.scenes.insert(target, at: 0)
+        XCTAssertNotNil(reordered.routeIssue)
+        for index in [1, 2, 3] {
+            var invalid = original
+            invalid.scenes[index].echo = echo
+            XCTAssertNotNil(invalid.issue)
+        }
+        var selfReference = original
+        selfReference.scenes[9].echo?.source = original.scenes[9].id
+        XCTAssertNotNil(selfReference.issue)
+        var scene = original.scenes[9]
+        for text in [" ", " 另附一封回信 ", "甲\n乙", "甲\u{2028}乙", "甲\u{0001}乙",
+                     "https://example.test", "ｗｗｗ.example.test", String(repeating: "风", count: 301)] {
+            scene.echo?.first = text
+            XCTAssertNotNil(scene.issue)
+        }
+        scene.echo?.first = String(repeating: "风", count: 300)
+        scene.payoff = String(repeating: "岸", count: 4096 - 301)
+        XCTAssertNil(scene.issue)
+        scene.payoff += "岸"
+        XCTAssertNotNil(scene.issue)
+        scene.game = .kit
+        scene.items = "branch"
+        scene.clueA = "签收\n代收"
+        scene.clueB = "本人\n家人"
+        scene.payoff = String(repeating: "岸", count: 4096 - 301 - 301)
+        XCTAssertNil(scene.issue)
+        scene.payoff += "岸"
+        XCTAssertNotNil(scene.issue)
+    }
+
+    func testV1CanonicalBytesAndLegacyBookmarkCannotRevealV2Echo() throws {
+        let canonical = #"{"format":"chein.studio/1","story":{"scenes":[{"clueA":"","clueB":"","game":"shake","hint":"","id":"F95C1DF9-4E47-4D86-9F4B-D23C05543BF3","items":"","payoff":"完成","prompt":"摇动","route":"both"}],"style":"paper","title":"旧稿"}}"#
+        let bytes = Data(canonical.utf8)
+        XCTAssertEqual(try StudioStory.decodeDocument(bytes).encodedFile(), bytes)
+        var draft = echoStory()
+        draft.scenes.removeSubrange(3..<9)
+        XCTAssertNil(draft.issue)
+        let raw = Data(#"{"index":3,"route":"second","solved":true}"#.utf8)
+        let legacy = try JSONDecoder().decode(StudioRun.self, from: raw)
+        XCTAssertFalse(legacy.valid(in: draft))
+        XCTAssertNil(legacy.echoText(in: draft))
+        draft.scenes[3].echo = nil
+        XCTAssertTrue(legacy.valid(in: draft))
+    }
+
+    func testEchoDocumentsRejectMixedVersionsNullAndDuplicateOrUnexpectedKeys() throws {
+        let story = echoStory()
+        let bytes = try story.encodedFile()
+        let v2 = String(decoding: bytes, as: UTF8.self)
+        XCTAssertTrue(v2.contains(#""format":"chein.studio/2""#))
+        XCTAssertEqual(try StudioStory.decodeDocument(bytes), story)
+        var plain = story
+        plain.scenes[9].echo = nil
+        let v1 = String(decoding: try plain.encodedFile(), as: UTF8.self)
+        XCTAssertTrue(v1.contains(#""format":"chein.studio/1""#))
+        XCTAssertFalse(v1.contains(#""echo":"#))
+        XCTAssertEqual(try StudioStory.decodeDocument(Data(v1.utf8)), plain)
+        func reject(_ original: String, _ key: String, _ replacement: String) {
+            let invalid = original.replacingOccurrences(of: key, with: replacement)
+            XCTAssertNotEqual(original, invalid)
+            XCTAssertThrowsError(try StudioStory.decodeDocument(Data(invalid.utf8)))
+        }
+        reject(v1, "chein.studio/1", "chein.studio/2")
+        reject(v2, "chein.studio/2", "chein.studio/1")
+        reject(v1, #""game":"#, #""echo":null,"game":"#)
+        reject(v2, #""game":"#, #""unexpected":false,"game":"#)
+        reject(v2, #""first":"#, #""unknown":true,"first":"#)
+        reject(v2, #""first":"#, #""\u0066irst":"重复","first":"#)
+        reject(v2, #""first":"#, #""wrong":"#)
+        reject(v2, #""first":"信封完好""#, #""first":null"#)
+        reject(v2, #""echo":{"#, #""echo":null,"echo":{"#)
+        reject(v2, #""echo":{"#, #""echo":["#)
+    }
+
+    func testEchoImportAndAdaptationRemapReferencesAndCompareOrdinals() throws {
+        let original = echoStory()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let data = try original.encodedFile()
+        try data.write(to: file)
+        var imported = try StudioStory.readFile(file)
+        func check(_ copy: StudioStory) {
+            XCTAssertTrue(Set(copy.scenes.map(\.id)).isDisjoint(with: original.scenes.map(\.id)))
+            XCTAssertEqual(copy.scenes[9].echo?.source, copy.scenes[0].id)
+            XCTAssertTrue(copy.differentSteps(from: original).isEmpty)
+        }
+        check(imported)
+        XCTAssertNil(imported.issue)
+        imported.reidentify()
+        check(imported)
+        XCTAssertEqual(imported.scenes[9].echo?.first, "信封完好")
+        let other = imported.scenes[3].id
+        imported.scenes[9].echo?.source = other
+        XCTAssertNil(imported.issue)
+        XCTAssertEqual(imported.differentSteps(from: original), [10])
+        let template = original.emptyAdaptation()
+        check(template)
+        XCTAssertEqual(template.scenes[9].echo?.first, "")
+        XCTAssertEqual(template.scenes[9].echo?.second, "")
+        XCTAssertNotNil(template.issue)
+        #if DEBUG
+        let document = String(decoding: data, as: UTF8.self)
+        let project = StudioVaultIndex.Project(projectId: UUID(), revision: 1, currentVersion: 1,
+                                               latestVersion: 1, deleted: false, title: original.title)
+        let copy = StudioVaultIndex.Copy(projectId: project.id, version: 1, document: document)
+        check(try copy.localDraft(from: project, version: 1).draft)
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let manuscript = StudioManuscript(submissionId: UUID(), vaultId: UUID(), projectId: project.id,
+                                          version: 1, digest: digest, document: document)
+        let raw: [String: Any] = ["id": 1, "submissionId": manuscript.submissionId.uuidString,
+                                  "vaultId": manuscript.vaultId.uuidString, "projectId": project.id.uuidString,
+                                  "version": 1, "status": "APPROVED", "title": original.title, "digest": digest]
+        let item = try JSONDecoder().decode(StudioReviewHistory.Item.self, from: JSONSerialization.data(withJSONObject: raw))
+        check(try manuscript.recover(item).draft)
+        #endif
+    }
+
     func testDiffUsesStableSceneIDsWithinOneProjectAndIgnoresInsertedOffsets() {
         let old = StudioStory.ferry()
         var next = old
@@ -105,7 +281,16 @@ final class LocalStoryStudioTests: XCTestCase {
                         answer = .field
                     }
                     XCTAssertEqual(run, before)
+                    XCTAssertNil(run.echoText(in: story))
                     guard run.submit(answer, for: scene.id, in: story) else { return XCTFail("Unplayable scene") }
+                    if let echo = scene.echo {
+                        let forks = story.scenes.filter { $0.game == .fork }
+                        let at = try XCTUnwrap(forks.firstIndex { $0.id == echo.source })
+                        let expected = path.id.choices[at] == .first ? echo.first : echo.second
+                        XCTAssertEqual(run.echoText(in: story), expected)
+                        let resumed = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
+                        XCTAssertEqual(resumed.echoText(in: story), expected)
+                    }
                     XCTAssertFalse(run.submit(answer, for: scene.id, in: story))
                     run.advance(from: scene.id, in: story)
                     run = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
@@ -131,9 +316,15 @@ final class LocalStoryStudioTests: XCTestCase {
                     XCTAssertEqual(choices.count, 2)
                     var expected = Array(1...9)
                     expected += first ? [10, 11] : [12, 13]
-                    expected += Array(14...19)
-                    expected += choices.last == .first ? [20, 21] : [22, 23]
-                    expected.append(24)
+                    if story.scenes[16].game == .fork {
+                        expected += Array(14...18)
+                        expected += choices.last == .first ? [19, 20] : [21, 22]
+                        expected += [23, 24]
+                    } else {
+                        expected += Array(14...19)
+                        expected += choices.last == .first ? [20, 21] : [22, 23]
+                        expected.append(24)
+                    }
                     XCTAssertEqual(visited, expected)
                 }
             }
