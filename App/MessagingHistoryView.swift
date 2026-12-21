@@ -92,6 +92,8 @@ struct MessagingHistoryView: View {
     /// an empty first page that still reports `hasMore` is not shown as "no messages".
     @State private var sessionPage: IMChatSessionPage?
     @State private var pageBlockedByMe: Bool?
+    /// QA-244: the group menu's 消息免打扰 once api/im/mute acknowledged it (the list value is older).
+    @State private var mutedOverride: Bool?
     @State private var safety: IMSafetyPresentation?
     /// Set by CheinUI hosts that draw no navigation bar (消息 stack): the chat then shows back + ⋯ in its own top row.
     @Environment(\.cheinLocalBack) private var hostBack
@@ -216,8 +218,13 @@ struct MessagingHistoryView: View {
         let createPoll: (() -> Void)? = canCreatePoll && !showsComposer ? { showingPollComposer = true } : nil
         if currentHistoryReady, !replyPolicy.isSystemNotice,
            let owner = expanded?.safetyCoordinator?(conversationID), owner.isCurrent {
+            let isGroup = conversation?.kind == .group
+            let controls = expanded?.coordinator(conversationID)
             IMChatMoreMenu(owner: owner, conversation: conversation, blockedByMe: pageBlockedByMe,
-                           messages: history.messages, accountID: loadedIdentity?.accountID ?? 0, createPoll: createPoll) { safety = .init(owner: owner) }
+                           messages: history.messages, accountID: loadedIdentity?.accountID ?? 0, createPoll: createPoll,
+                           openInfo: isGroup && controls != nil ? { attachFocus = nil; showingAttachControls = true } : nil,
+                           muted: mutedOverride ?? conversation?.muted,
+                           setMuted: isGroup && controls?.writer.isConfigured == true ? { value in setMuted(value) } : nil) { safety = .init(owner: owner) }
         } else if let createPoll {
             Button("poll.create", systemImage: "chart.bar.xaxis", action: createPoll)
                 .accessibilityIdentifier("poll.createEntry")
@@ -393,7 +400,7 @@ struct MessagingHistoryView: View {
             }
         }
         .themeDomain(.player)
-        .onChange(of: reader.identity) { _, _ in listedConversation = nil; showingPollComposer = false; showingRoutePicker = false; safety = nil; replyingTo = nil; reactions = [:] }
+        .onChange(of: reader.identity) { _, _ in listedConversation = nil; mutedOverride = nil; showingPollComposer = false; showingRoutePicker = false; safety = nil; replyingTo = nil; reactions = [:] }
         .refreshable { if issue?.isTerminal != true { await refreshInPlace() } }
         .onAppear { sendFlight.namespace = reduceMotion ? nil : sendFlightSpace }
         .onChange(of: reduceMotion) { _, reduced in sendFlight.namespace = reduced ? nil : sendFlightSpace }
@@ -593,6 +600,19 @@ struct MessagingHistoryView: View {
             guard isCurrent(request, identity, source: source) else { return }
             sessionPage = IMChatSessionWire.failed(error, conversation: conversation)
             phase = .failed(MessagingLoadIssue(error), retry: nil)
+        }
+    }
+    /// QA-244: the group menu's 通知设置 sends the same reviewed api/im/mute as the 聊天信息 page's toggle.
+    private func setMuted(_ value: Bool) {
+        guard currentHistoryReady, let owner = expanded?.coordinator(conversationID), owner.isCurrent, owner.writer.isConfigured else { return }
+        let mutation = IMMutation.mute(conversationID: conversationID, muted: value)
+        guard replyPolicy.permits(mutation), owner.review(mutation) else { return }
+        let accepted = onConversationMutationAccepted
+        Task {
+            await owner.confirm(stillAuthorized: { currentHistoryReady })
+            guard owner.isCurrent, case .acknowledged(.muted(let applied)) = owner.visibleState else { return }
+            mutedOverride = applied
+            accepted(owner.scope)
         }
     }
     /// QA-246: only when the opener passed no conversation. A failed list read leaves the chat as it is.
@@ -1018,6 +1038,12 @@ private struct MessagingBubble: View {
     /// R8-PC-D9-1: the viewer, so 举报对方 can pick the peer like MP `doReportPeer` (index.js:961-968).
     var accountID: Int = 0
     var createPoll: (() -> Void)? = nil
+    /// QA-244: group chats get the group menu — 频道信息 (members, notifications and send tools page) and 通知设置
+    /// (消息免打扰 over api/im/mute) — plus 举报. Nil hides the row. Direct chats keep the DM menu.
+    var openInfo: (() -> Void)? = nil
+    /// The conversation's mute state as last read or acknowledged; nil is unknown (explicit mute / unmute rows).
+    var muted: Bool? = nil
+    var setMuted: ((Bool) -> Void)? = nil
     let present: () -> Void
     @Environment(\.locale) private var locale
     @State private var pendingSelection: Choice?
@@ -1043,13 +1069,16 @@ private struct MessagingBubble: View {
     }
 
     private var conversationID: Int { owner.scope.conversationID }
+    private var isGroup: Bool { conversation?.kind == .group }
+    private var offersGroupRows: Bool { isGroup && (openInfo != nil || setMuted != nil) }
 
     var body: some View {
         let menu = IMSafetyMenu(conversation: conversation, blockedByMe: blockedByMe)
         let items = menu.items.filter(granted)
-        if !items.isEmpty || createPoll != nil || offersPeerReport {
+        if !items.isEmpty || createPoll != nil || offersPeerReport || offersGroupRows {
             // System toolbar `Menu` (Messages / Mail pattern) instead of a drawn option sheet. A choice runs after the menu closes.
             Menu {
+                if isGroup { groupRows }
                 ForEach(buildOptionItems(from: items)) { item in
                     Button(role: item.isDanger ? .destructive : nil) {
                         pendingSelection = item.id
@@ -1076,6 +1105,40 @@ private struct MessagingBubble: View {
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
+        }
+    }
+
+    /// QA-244: 频道信息 and 通知设置 lead the group menu. 置顶 and 搜索 have no backend route yet (api/im/pin,
+    /// api/im/search are missing on chengyin), so they are not offered rather than shown as dead rows.
+    @ViewBuilder private var groupRows: some View {
+        if let openInfo {
+            Button { openInfo() } label: {
+                Label(appLocalized("im.group.more.info", locale: locale), systemImage: "info.circle")
+            }
+            .accessibilityIdentifier("im.chat.more.info")
+        }
+        if let setMuted {
+            Menu {
+                if let muted {
+                    Toggle(isOn: Binding(get: { muted }, set: { setMuted($0) })) {
+                        Label(appLocalized("d7.chatInfo.mute", locale: locale), systemImage: "bell.slash")
+                    }
+                    .tint(CYDS.Tone.accent)
+                    .accessibilityIdentifier("im.chat.more.mute")
+                } else {
+                    Button { setMuted(true) } label: {
+                        Label(appLocalized("d7.chatInfo.mute", locale: locale), systemImage: "bell.slash")
+                    }
+                    .accessibilityIdentifier("im.chat.more.mute")
+                    Button { setMuted(false) } label: {
+                        Label(appLocalized("d7.chatInfo.unmute", locale: locale), systemImage: "bell")
+                    }
+                    .accessibilityIdentifier("im.chat.more.unmute")
+                }
+            } label: {
+                Label(appLocalized("im.group.more.notify", locale: locale), systemImage: "bell")
+            }
+            .accessibilityIdentifier("im.chat.more.notify")
         }
     }
 

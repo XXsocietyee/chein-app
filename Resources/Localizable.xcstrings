@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "im.group.more.info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel info"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "频道信息"
+          }
+        }
+      }
+    },
+    "im.group.more.notify" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知设置"
+          }
+        }
+      }
+    },
     "scanAR.review.rejectedLabel" : {
       "extractionState" : "manual",
       "localizations" : {
