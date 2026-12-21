@@ -65,6 +65,12 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = CheinOpenRequest(page: "home")
+        } else if case .miniProgramPage(let link) = entry.intent, let page = Self.withdrawalPage(link.page) {
+            // QA-163: MP deleted pages/coop/withdraw*; its 提现 lives on the native withdrawal page (amounts + the
+            // counterpart's WeChat, OD #5/#41), and 提现记录 on the withdrawal history. Neither lands on 首页.
+            session.dismissNativeEntry()
+            landing = nil
+            open = CheinOpenRequest(page: page)
         } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
             // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
             session.dismissNativeEntry()
@@ -72,6 +78,15 @@ import SwiftUI
             open = CheinOpenRequest(page: "journey-xmas")
         } else {
             landing = entry
+        }
+    }
+
+    /// The native withdrawal page id for a legacy coop withdrawal link, nil for any other page.
+    static func withdrawalPage(_ page: String) -> String? {
+        switch page {
+        case "pages/coop/withdraw/index": return "withdraw-apply"
+        case "pages/coop/withdraw/records/index": return "withdraw-history"
+        default: return nil
         }
     }
 }

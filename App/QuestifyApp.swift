@@ -418,6 +418,11 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .environment(\.cheinSetLang) { lang in
                 UserDefaults.standard.set((lang == .en ? AppLanguage.english : AppLanguage.simplifiedChinese).rawValue, forKey: AppLanguage.storageKey)
             }
+            // QA-196: CheinNavigationRoot reuses the shell's own NavigationStack, so a page a session destination pushes
+            // (`navigationDestination`, e.g. 商家工作台 › 更多 › 管理优惠券 / 收款账户) is built in the stack's environment, above
+            // NativeSessionDestination's `.environmentObject(session)`. Injecting the session at the shell root gives every
+            // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
+            .environmentObject(session)
             .modifier(NativeSessionServices(session: session))
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))

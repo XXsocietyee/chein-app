@@ -123,6 +123,13 @@ final class MessageActionServiceTests:XCTestCase {
         writer.error=nil;let retry=await flow.retry(conversationReady:true,expectedIdentity:identity)
         XCTAssertTrue(retry);XCTAssertEqual(writer.intents[0],writer.intents[1])
     }
+    /// QA-190: a send the app's route gate refused never left the device, so it reads as a failure, not 结果未知.
+    func testLocallyRefusedSendIsRejectedNotUnknown() async {
+        let writer=MessageWriter();writer.error=APIError.notConfigured
+        let flow=MessageActionCoordinator(accountID:7,conversationID:9,writer:writer)
+        _=await flow.sendNew("hello",conversationReady:true,expectedIdentity:identity)
+        XCTAssertEqual(flow.visibleState,.rejected)
+    }
     func testStaleReadyIdentityAndUnreadyHistoryCannotSend() async {
         let writer=MessageWriter();let flow=MessageActionCoordinator(accountID:7,conversationID:9,writer:writer)
         writer.identity = .init(accountID:7,epoch:2)

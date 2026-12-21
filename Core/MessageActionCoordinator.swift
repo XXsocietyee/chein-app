@@ -64,6 +64,11 @@ public enum MessageSendState:Equatable {
         } catch {
             sendingIdentity=nil
             if writer.identity != identity || Task.isCancelled { state = .outcomeUnknown }
+            // QA-190: a request the app refused before it left the device (route not configured, invalid request) was
+            // never sent. That is a clear failure, never 发送结果未知.
+            else if let local = error as? APIError, local == .notConfigured || local == .invalidRequest || local == .invalidConfiguration {
+                state = .rejected
+            }
             else if let failure=error as? MessagingReadFailure, failure.httpStatus==nil {
                 if failure.isClosed { state = .closed }
                 else if let code=failure.code,[400,401,403,404].contains(code) { state = .rejected }

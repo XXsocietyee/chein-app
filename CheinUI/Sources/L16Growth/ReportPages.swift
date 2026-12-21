@@ -147,6 +147,10 @@ struct L16MotionStack<Item: Identifiable, Content: View>: View {
 struct L16ShareCover: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
+    /// QA-164: the public link 复制链接 writes to the pasteboard. Live pages pass it (nil hides 复制链接 there, as
+    /// `CheinShareTargets` does without a share base); the prototype preview keeps its banner-only row.
+    var link: String? = nil
+    var live = false
     var onPick: () -> Void
 
     private let items: [(CheinCopy, String, CheinCopy)] = [
@@ -157,12 +161,17 @@ struct L16ShareCover: View {
         (CheinCopy(zh: "保存图片", en: "Save image"), "square.and.arrow.down", CheinCopy(zh: "已保存到相册", en: "Saved to Photos")),
     ]
 
+    private var visibleItems: [(CheinCopy, String, CheinCopy)] {
+        live && link == nil ? items.filter { $0.1 != "link" } : items
+    }
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                ForEach(items.indices, id: \.self) { i in
-                    let item = items[i]
+                ForEach(visibleItems.indices, id: \.self) { i in
+                    let item = visibleItems[i]
                     Button {
+                        if item.1 == "link", let link { CheinShareTargets.copy(link) }
                         onPick()
                         bus.say(item.2, lang: lang)
                     } label: {

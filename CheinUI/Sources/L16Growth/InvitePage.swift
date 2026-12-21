@@ -207,7 +207,7 @@ struct InvitePage: View {
             }
             .l16Sheet(isPresented: $shareOpen) {
                 L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
-                    L16ShareCover {
+                    L16ShareCover(link: L16Live.data?.inviteLink, live: L16Live.data != nil) {
                         shareOpen = false
                         shareCard = false
                     }

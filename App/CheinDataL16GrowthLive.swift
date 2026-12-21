@@ -1,4 +1,5 @@
 import Foundation
+import CheinDesign
 import CheinRoute
 import L16Growth
 
@@ -152,6 +153,12 @@ import L16Growth
 
     // MARK: invite
 
+    /// QA-164: MP subpackageMember/myinvite/myinvite.js shares `/pages/index/index?inviter=<userId>`.
+    var inviteLink: String? {
+        guard let id = session?.account?.id, id > 0 else { return nil }
+        return CheinShareLink.link("pages/index/index?inviter=\(id)")
+    }
+
     func invites(page: Int) async -> CheinLoad<L16LiveInvitePage> {
         guard let session else { return .failed(message: "") }
         let reader = session.profileInviteHistoryReader
@@ -296,6 +303,8 @@ import L16Growth
         switch issue {
         case .signIn: return "signed-out"
         case .denied: return "no-permission"
+        // QA-192: the app refused the read before it was sent (route not configured). Say so; it is not a network fault.
+        case .unavailable: return "unavailable"
         default: return message ?? ""
         }
     }

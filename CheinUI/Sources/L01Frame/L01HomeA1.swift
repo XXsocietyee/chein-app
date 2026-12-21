@@ -566,11 +566,21 @@ final class L01HomeModel {
             return
         }
         if content == .empty { phase = "loading" }
+        // QA-197: on a signed-in cold launch the first reads can run before the session is ready (the provider answers
+        // `.loading`) or be cancelled by it. Wait for readiness instead of showing the error box until 重试.
+        var waits = 0
+        while !data.l01HomeReady, waits < 40 {
+            if Task.isCancelled { return }
+            waits += 1
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        if Task.isCancelled { return }
         async let reco = data.l01HomeSection(.recommended)
         async let near = data.l01HomeSection(.nearby)
         async let month = data.l01Month()
         async let counts = data.l01HomeCounts()
         let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
+        if Task.isCancelled { return }
         var next = L01HomeContent.empty
         if case .loaded(let rows) = recoLoad { next.reco = rows }
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
@@ -578,6 +588,7 @@ final class L01HomeModel {
         next.tickets = countValue.tickets
         next.pass = L01HomeContent.pass(month: monthLoad, city: city, nearby: next.nearby, lang: lang)
         content = next
+        // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
         let failed: Bool = {
             if case .failed = recoLoad, case .failed = nearLoad { return true }
             return false

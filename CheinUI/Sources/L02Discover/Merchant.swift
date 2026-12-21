@@ -45,6 +45,12 @@ struct L02MerchantIntro: View {
     @Environment(\.l02MerchantAccess) private var access
 
     var body: some View {
+        page
+            // QA-193: 成为商家 is merchant side (light): the status bar and bar items must be dark.
+            .cheinPageColorScheme(.light)
+    }
+
+    @ViewBuilder private var page: some View {
         if let previewState = access.previewState(state) {
             // Owner decision 3: the intro links to the mini-program (G1CMerchantIntro); the in-app form is gone.
             G1CMerchantIntro(state: previewState)

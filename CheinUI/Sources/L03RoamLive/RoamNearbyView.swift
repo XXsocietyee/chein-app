@@ -43,6 +43,8 @@ struct RoamNearbyPage: View {
     @State private var dockGave = false
     /// Live teams around the search point (nil = sample data: previews, CheinHost, tests).
     @State private var live: L03LiveNearby?
+    /// QA-194: why the live read failed, shown inside the error box (a toast there covered the error text).
+    @State private var failureReason: String?
     @State private var liveSeq = 0
     @State private var liveStarted = false
 
@@ -88,6 +90,13 @@ struct RoamNearbyPage: View {
                     onTeam: { sheet = .team($0.id) }
                 )
                 .ignoresSafeArea()
+                // QA-194: the street map is light; a short scrim under the status bar keeps the (player-dark) status bar
+                // and the back control legible over it.
+                LinearGradient(colors: [CheinColor.ground.opacity(0.72), CheinColor.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: geo.safeAreaInsets.top + CheinHit.minimum + CheinSpace.cardGap)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 VStack(spacing: CheinSpace.cardGap) {
                     // R4 reference: the filter row sits directly under the back control.
                     Color.clear.frame(height: CheinHit.minimum - CheinSpace.cardGap)
@@ -171,6 +180,7 @@ struct RoamNearbyPage: View {
         }
         liveSeq += 1
         let seq = liveSeq
+        failureReason = nil
         mode = "loading"
         let radius = Self.radii[min(max(range, 0), Self.radii.count - 1)]
         let result: CheinLoad<L03LiveNearby> = await data.nearbyTeams(radiusMeters: radius)
@@ -186,9 +196,10 @@ struct RoamNearbyPage: View {
             live = nil
             mode = "empty"
         case .failed(let message):
-            mode = "error"
             // QA-172: the reason the read did not run or failed (sign-in, account, availability), never a silent failure.
-            if !message.isEmpty { chrome.say(message) }
+            // QA-194: it is the error box's detail line, not a toast laid over the box.
+            failureReason = message.isEmpty ? nil : message
+            mode = "error"
         }
     }
 
@@ -220,7 +231,11 @@ struct RoamNearbyPage: View {
     /// `.xcxn-back`: the map page has no title bar, only the back control (top-leading).
     private var navBar: some View {
         HStack {
-            if !isRoot || chrome.canExit { CheinBackButton { chrome.pop() } }
+            if !isRoot || chrome.canExit {
+                // QA-194: the back control sits on glass so it stays visible over the bright map.
+                CheinBackButton { chrome.pop() }
+                    .background(.regularMaterial, in: Circle())
+            }
             Spacer()
         }
         .padding(.horizontal, CheinSpace.side)
@@ -544,7 +559,7 @@ struct RoamNearbyPage: View {
                 chrome.go(CheinLink.to("team-create"))
             }
         case "error":
-            L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.nearbyFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
+            L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.nearbyFail.text(lang), detail: failureReason, actionTitle: L03Text.retry.text(lang)) {
                 if isLive {
                     Task { await loadLive() }
                 } else {

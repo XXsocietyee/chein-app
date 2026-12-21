@@ -265,6 +265,8 @@ public protocol L01FrameData: AnyObject {
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
     /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
     func l01HomeCounts() async -> L01LiveHomeCounts
+    /// QA-197: false until the host session has restored (reads are not authorised yet); the home waits instead of failing.
+    var l01HomeReady: Bool { get }
 }
 
 public extension L01FrameData {
@@ -273,6 +275,7 @@ public extension L01FrameData {
     func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
     func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
+    var l01HomeReady: Bool { true }
 }
 
 /// 首页 rails read through the same home-feed reader as the old home (`HomeFeedSection`).

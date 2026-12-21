@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -337,6 +338,9 @@ private struct CYPushedChromeModifier: ViewModifier {
                 // verify-r2 N-01: the navigation bar belongs to the NavigationStack, which inherits the shell's scheme.
                 // While this page is on top, the bar (and its back button) takes the page's scheme.
                 .toolbarColorScheme(effectiveScheme, for: .navigationBar)
+                // QA-193: the shell's root scheme replaces a page's own preferredColorScheme; ask the shell instead, so
+                // the status bar and bar items are dark on the light merchant side.
+                .cheinPageColorScheme(effectiveScheme)
         } else {
             base
         }

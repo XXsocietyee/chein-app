@@ -114,6 +114,20 @@ public enum TestHostOnlyRouteAdmission {
         "POST /api/external-game/submissions/{}/resubmit",
         "GET /api/external-game/catalog",
         "GET /api/external-game/signing-key",
+        // QA-190 DM send (ApiImController @RequestMapping("/api/im") @PostMapping("/send") and @PostMapping("/send-receipt");
+        // MP pages/im/chat sendText → im/send, then send-receipt for the same client_message_id).
+        "POST /api/im/send",
+        "POST /api/im/send-receipt",
+        // QA-191 club 进入频道 (ApiClubController @RequestMapping("/api/club") @PostMapping("/chat"), JSON {"id"}; MP club detail
+        // enterChat). Members only; the server creates the group on first entry.
+        "POST /api/club/chat",
+        // QA-165 member / activity report (ApiCommunityTrustController @RequestMapping("/api/community-trust")
+        // @PostMapping("/reports/submit"); MP report sheet). The taxonomy read stays where it is.
+        "POST /api/community-trust/reports/submit",
+        // QA-192 设置 › 投诉建议 reads (ApiCoopController @RequestMapping("/api/coop") @PostMapping("/complaint/topics") and
+        // @PostMapping("/complaint/mine"); MP subpackageMember/complaint). The report write keeps its WP-06 approval.
+        "POST /api/coop/complaint/topics",
+        "POST /api/coop/complaint/mine",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
