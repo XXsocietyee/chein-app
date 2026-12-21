@@ -58,6 +58,50 @@ final class QuestPackageTests: XCTestCase {
         XCTAssertThrowsError(try step(release, 3, 1))
     }
 
+    func testStudioSiteAcceptsOnlyArchiveOrCompletePublicVisitFields() throws {
+        let room = UUID(), release = UUID()
+        let source = Data(release.uuidString.lowercased().utf8)
+        let binding: [String: Any] = ["path":"release.txt", "size":source.count, "tier":"base", "required":true,
+            "sha256":SHA256.hash(data: source).map { String(format: "%02x", $0) }.joined()]
+        func verifySite(_ details: [String: Any], task: String = "game.studiofieldsite@1") throws {
+            let station: [String: Any] = ["nodeId":3, "task":task, "before":"观察", "after":"继续",
+                "trigger":["triggerMode":"manual", "nonSequential":false] as [String: Any]]
+            var root: [String: Any] = ["topicId":23, "contentVersion":"s4", "style":"PAPER",
+                "chapters":[["id":1, "stations":[station]] as [String: Any]]]
+            root.merge(details) { _, new in new }
+            theme = try JSONSerialization.data(withJSONObject: root)
+            let pack = try envelope(manifest(["id":"studio." + room.uuidString.lowercased(), "semver":"1.0.3",
+                "signer":"studio.test.v1", "capabilities":["theme.runtime@1", task], "assets":[asset(), binding]]))
+            _ = try QuestRuntime.studioStation(envelope: pack, theme: theme, pin: key.publicKey.rawRepresentation,
+                appVersion: "2.0", room: room, release: release, revision: 3, scene: 3, task: task)
+        }
+        let archive = ["siteClue":"仅查档\n查阅旧图"]
+        try verifySite(archive)
+        XCTAssertThrowsError(try verifySite([:]))
+        XCTAssertThrowsError(try verifySite(archive, task: "game.studiofielddial@1"))
+        var visit: [String: Any] = ["landmark":"拱廊", "address":"广场", "observation":"看牌", "alternative":"读图", "revision":1]
+        func withVisit() throws { try verifySite(["siteClue":"拱廊\n看牌", "visit":visit]) }
+        try withVisit()
+        visit["openUntil"] = 1_900_000_000_000
+        try withVisit()
+        visit["safetyNotice"] = "请留在室内"
+        XCTAssertThrowsError(try withVisit())
+        visit["indoorAlternative"] = "查阅旧图"
+        visit["verifiedUntil"] = 1_900_000_000_000
+        XCTAssertThrowsError(try withVisit())
+        visit["openUntil"] = NSNull()
+        XCTAssertThrowsError(try withVisit())
+        visit.removeValue(forKey: "openUntil")
+        try withVisit()
+        visit["reviewer"] = "不应下发"
+        XCTAssertThrowsError(try withVisit())
+        visit.removeValue(forKey: "reviewer")
+        visit["verifiedUntil"] = NSNull()
+        XCTAssertThrowsError(try withVisit())
+        visit["verifiedUntil"] = true
+        XCTAssertThrowsError(try withVisit())
+    }
+
     func testSignatureBindsExactBytesAndUsesExternalTrust() throws {
         let bytes = try manifest(), wire = try envelope(bytes)
         let pack = try verify(wire)

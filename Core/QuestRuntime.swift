@@ -47,7 +47,14 @@ public struct QuestRuntime {
     // Decodable skips unknown fields and treats null as absent. In v1 that could silently drop a trigger limit.
     private static func validShape(_ raw: ContentDraftJSON, studio: Bool) -> Bool {
         guard case .object(var root) = raw else { return false }
+        let siteClue = studio ? root.removeValue(forKey: Data("siteClue".utf8)) : nil
         if studio {
+            if let siteClue {
+                guard case .string(let text) = siteClue, !text.isEmpty else { return false }
+            }
+            if let visit = root.removeValue(forKey: Data("visit".utf8)) {
+                guard siteClue != nil, validPublicVisit(visit) else { return false }
+            }
             if let hint = root.removeValue(forKey: Data("hint".utf8)) {
                 guard case .string(let bytes) = hint, let text = String(data: bytes, encoding: .utf8),
                       text.unicodeScalars.count <= 4096 else { return false }
@@ -100,6 +107,7 @@ public struct QuestRuntime {
                 guard case .object(let row) = station, row.count == 5,
                       case .object(let trigger) = row[Data("trigger".utf8)],
                       !studio || trigger.count == 2,
+                      !studio || (siteClue != nil) == (row[Data("task".utf8)] == .string(Data("game.studiofieldsite@1".utf8))),
                       trigger.allSatisfy({ triggerFields.contains($0.key) && $0.value != .null }) else { return false }
                 if let geo = trigger[Data("geo".utf8)] {
                     guard case .object(let point) = geo, point.count == 4 else { return false }
@@ -107,6 +115,26 @@ public struct QuestRuntime {
             }
         }
         return true
+    }
+
+    // PublicVisit has three wire shapes: legacy, opening hours, or a complete site survey.
+    // The channel also compares every displayed value against these signed bytes.
+    private static func validPublicVisit(_ raw: ContentDraftJSON) -> Bool {
+        guard case .object(var fields) = raw else { return false }
+        func takeText(_ name: String) -> Bool {
+            guard case .string(let text) = fields.removeValue(forKey: Data(name.utf8)) else { return false }
+            return !text.isEmpty
+        }
+        guard case .number = fields.removeValue(forKey: Data("revision".utf8)),
+              ["landmark", "address", "observation", "alternative"].allSatisfy(takeText) else { return false }
+        if fields.isEmpty { return true }
+        if let until = fields.removeValue(forKey: Data("openUntil".utf8)) {
+            guard case .number = until else { return false }
+            return fields.isEmpty
+        }
+        guard takeText("safetyNotice"), takeText("indoorAlternative"),
+              case .number = fields.removeValue(forKey: Data("verifiedUntil".utf8)) else { return false }
+        return fields.isEmpty
     }
 
     /// Pass the server's pinned package identity and preview authorization for the current player.
