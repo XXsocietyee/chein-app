@@ -84,7 +84,10 @@ struct L19XmasCity: Identifiable {
 }
 
 enum L19Content {
-    static let themes: [L19Theme] = [
+    /// The fixture world's themes when one is installed (Debug: CheinHost, `--fixture-world`), else the built-in samples.
+    static var themes: [L19Theme] { L19FixtureWorld.themes ?? builtInThemes }
+
+    static let builtInThemes: [L19Theme] = [
         L19Theme(
             id: "9914601",
             name: CheinCopy(zh: "一猫三主", en: "One cat, three owners"),

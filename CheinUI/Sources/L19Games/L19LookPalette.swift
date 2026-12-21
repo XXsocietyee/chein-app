@@ -1,4 +1,5 @@
 import CheinDesign
+import CoreText
 import SwiftUI
 
 /// A theme look's own palette (gameplay `_common.js` `T`: bg, card, ink, ink2, accent, buttonBg, buttonInk).
@@ -101,4 +102,95 @@ enum L19XmasInk {
 /// nav-turn.js turn-by-turn map colours.
 enum L19NavInk {
     static let casing = L19LookColor.rgb(8, 49, 92)       // route casing #08315c
+}
+
+/// One gameplay look, the prototype's `GP.lookStyle` as a value: family × palette (`GP.tokens`) × font (`GP.FONTS`)
+/// × background (`GP.BGS`) × body size. Shared by every gameplay page that draws a theme in its look.
+public struct L19GameLook: Equatable {
+    public let family: String
+    public let palette: String
+    public let font: String
+    public let background: String
+    public let size: Int
+
+    public init(family: String, palette: String, font: String, background: String = "auto", size: Int = 17) {
+        self.family = family
+        self.palette = palette
+        self.font = font
+        self.background = background
+        self.size = size
+    }
+
+    init(_ look: L19Look) {
+        self.init(family: look.family, palette: look.palette, font: look.font, background: look.background, size: look.size)
+    }
+
+    var tokens: L19LookTokens { L19LookPalette.tokens(family: family, palette: palette) }
+    public var bg: Color { tokens.bg }
+    public var card: Color { tokens.card }
+    public var ink: Color { tokens.ink }
+    public var ink2: Color { tokens.ink2 }
+    public var accent: Color { tokens.accent }
+    public var button: Color { tokens.button }
+    public var buttonInk: Color { tokens.buttonInk }
+    /// `.gameplay-fam-survival / -cyber .btn.primary{border-radius:4px}`.
+    public var squareButtons: Bool { family == "survival" || family == "cyber" }
+
+    /// `--gp-font` at `size` pt, scaled with Dynamic Type like body text. English copy keeps the system face.
+    public func font(size: CGFloat? = nil, weight: Font.Weight = .regular, english: Bool = false) -> Font {
+        let pt = size ?? CGFloat(self.size)
+        return L19LookFont.font(english ? "hei" : font, size: pt, weight: weight)
+    }
+}
+
+/// `GP.FONTS`: 手写 / 楷体 `'Kaiti SC','STKaiti','KaiTi',serif`, 宋体 `'Songti SC','STSong','SimSun',serif`, 黑体 `var(--sys)`,
+/// 等宽 `var(--mono)`. iOS ships no Kaiti / Songti, so the Kai faces use the bundled CY WenKai (LXGW WenKai subset, OFL —
+/// the face the prototype's theme world loads for its handwriting, `assets/fonts/wenkai-sub.woff2`) and 宋体 the bundled
+/// Noto Serif SC Regular (OFL). Both are app fonts (`UIAppFonts`); CheinHost bundles the same files and registers them
+/// here. When a face cannot be found the system serif design stands in.
+enum L19LookFont {
+    static let kai = "CYWenKai-Regular"
+    static let song = "NotoSerifSC-Regular"
+    static let songBold = "NotoSerifSC-Bold"
+
+    /// The iOS CJK system faces behind `var(--sys)` / `var(--mono)`; a name iOS lacks falls back to the system face.
+    static let hei = "PingFangSC-Regular"
+    static let mono = "Menlo-Regular"
+
+    static func font(_ id: String, size: CGFloat, weight: Font.Weight) -> Font {
+        let name: String
+        switch id {
+        // WenKai has one weight; bold titles get the synthetic emphasis the browser gives `font-weight:700`.
+        case "hand", "kai": name = available(kai) ? kai : song
+        case "song":
+            let bold = weight == .bold || weight == .semibold || weight == .heavy || weight == .black
+            name = bold && available(songBold) ? songBold : song
+            _ = available(name)
+        case "mono": name = mono
+        default: name = hei
+        }
+        return .custom(name, size: size, relativeTo: .body).weight(weight)
+    }
+
+    nonisolated(unsafe) private static var checked: [String: Bool] = [:]
+
+    static func available(_ name: String) -> Bool {
+        if let hit = checked[name] { return hit }
+        var ok = installed(name)
+        if !ok {
+            for ext in ["ttf", "otf"] {
+                if let url = Bundle.main.url(forResource: name, withExtension: ext) {
+                    _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+                }
+            }
+            ok = installed(name)
+        }
+        checked[name] = ok
+        return ok
+    }
+
+    private static func installed(_ name: String) -> Bool {
+        let font = CTFontCreateWithName(name as CFString, 12, nil)
+        return (CTFontCopyPostScriptName(font) as String) == name
+    }
 }

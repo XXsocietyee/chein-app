@@ -407,9 +407,14 @@ struct L19OutcomeBanner: View {
 struct L19DialogCard: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    /// Drawn inside a sheet: a dialog raised from an open sheet presents from that sheet, never from the page under it
+    /// (two system presentations at once dismiss the sheet).
+    var inSheet = false
+
+    private var fromSheet: Bool { model.dialog?.kind == .call && model.sheet != nil }
 
     var body: some View {
-        if let dialog = model.dialog {
+        if let dialog = model.dialog, fromSheet == inSheet {
             let hasCancel = !dialog.cancel.zh.isEmpty || !dialog.cancel.en.isEmpty
             CheinAlertHost(
                 dialog.title.text(lang),
