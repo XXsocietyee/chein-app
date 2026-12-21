@@ -130,7 +130,19 @@ import FoundationNetworking
     private struct CommandBody: Encodable { let requestId: String; let id: String }
     private struct IDBody: Encodable { let id: Int64 }
     private struct EmptyReceipt: Decodable {}
-    private struct Header: Decodable { let code: Int; let errorCode: String? }
+    /// AjaxResult header. MP base.js reads `Number(res.code)`, so a numeric-text code is the same code.
+    private struct Header: Decodable {
+        let code: Int; let errorCode: String?
+        private enum CodingKeys: String, CodingKey { case code, errorCode }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            if let number = try? c.decode(Int.self, forKey: .code) { code = number }
+            else if let text = try? c.decode(String.self, forKey: .code),
+                    let number = Int(text.trimmingCharacters(in: .whitespaces)) { code = number }
+            else { throw InvoiceLaunchIssue.malformed }
+            errorCode = InvoiceLaunchWire.text(c, .errorCode)
+        }
+    }
     private struct Envelope<T: Decodable>: Decodable { let data: T? }
     private func read<T: Decodable>(_ route: InvoiceLaunchRoute, body: Data = Data("{}".utf8)) async throws -> T {
         try check()
@@ -173,7 +185,10 @@ import FoundationNetworking
         guard data.count <= 1_048_576 else { throw InvoiceLaunchIssue.malformed }
         if status == 401 { unauthorized(); throw InvoiceLaunchIssue.unauthorized }
         guard status == 200 else { throw InvoiceLaunchIssue.unavailable }
-        let header = try JSONDecoder().decode(Header.self, from: data)
+        // QA-180: a 200 whose body cannot be read is a malformed reply, never the transport bucket
+        // (`read` turns any non-InvoiceLaunchIssue error into `.unavailable`, the network failure).
+        let header: Header
+        do { header = try JSONDecoder().decode(Header.self, from: data) } catch { throw InvoiceLaunchIssue.malformed }
         if header.code == 401 { unauthorized(); throw InvoiceLaunchIssue.unauthorized }
         if header.code != 200 {
             // FIN-11-4 / B-20: a not-found on the original application or the title save
@@ -196,7 +211,9 @@ import FoundationNetworking
                   object["data"] == nil || object["data"] is NSNull else { throw InvoiceLaunchIssue.malformed }
             return empty
         }
-        guard let result = try JSONDecoder().decode(Envelope<T>.self, from: data).data else { throw InvoiceLaunchIssue.malformed }
+        let envelope: Envelope<T>
+        do { envelope = try JSONDecoder().decode(Envelope<T>.self, from: data) } catch { throw InvoiceLaunchIssue.malformed }
+        guard let result = envelope.data else { throw InvoiceLaunchIssue.malformed }
         return result
     }
     // Frozen UserInvoiceException codes whose transaction is rolled back. REQUEST_REUSED

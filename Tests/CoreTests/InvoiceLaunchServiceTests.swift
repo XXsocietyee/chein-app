@@ -224,3 +224,79 @@ import FoundationNetworking
     }
 
 }
+
+/// QA-180: 发票详情 showed the network-style 发票申请加载失败 although `POST api/invoice/detail` answered 200.
+/// The reply is `UserInvoiceServiceImpl.applicationView` (+ order lines from `selectOrderLines`), read in the
+/// mini-program by `subpackageMember/utils/user-invoice.js` `application()` / `order()`, which accepts a decimal-text
+/// amount, a null or missing title snapshot and an unreadable issuer id. Those failed the native decode, and the
+/// decode error left `read` as `.unavailable` (the transport bucket).
+@MainActor final class InvoiceLaunchDetailLiveShapeTests: XCTestCase {
+    private typealias S = InvoiceLaunchTestSupport
+    private func reply(_ body: String) -> (Data, Int) { (Data(body.utf8), 200) }
+    /// One live-shaped detail: string ids, Jackson ISO dates, amounts as the MP-accepted decimal text, no title
+    /// snapshot, a blank issuer id, an order without a title, and fields the snapshot server does not send yet.
+    private let liveDetail = #"""
+    {"code":200,"msg":"操作成功","data":{"id":"880051","requestId":"E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
+    "applicationNo":"INV20261220000051","status":"SUBMITTED","titleType":null,"titleName":null,"taxNoMasked":null,
+    "totalAmount":"0.01","orderCount":1,"provider":"MANUAL","invoiceNo":null,"rejectReason":null,"issuedAt":null,
+    "createTime":"2026-12-20T10:31:05.000+08:00","orders":[{"orderSource":"registration","orderId":"7300117",
+    "amount":"0.01","orderTitle":null,"ticketName":"个人票","paymentTime":"2026-12-20T10:30:00.000+08:00","issuerId":""}],
+    "issuerName":"开票单位一"}}
+    """#
+
+    func testLiveShapedDetailReplyDecodesInsteadOfFailingAsNetwork() async throws {
+        let h = try S.Harness(); h.wire.responses = [reply(liveDetail)]
+        let detail = try await h.service.detail(id: 880_051)
+        let body = try JSONSerialization.jsonObject(with: XCTUnwrap(h.wire.requests.first?.httpBody)) as? [String: Any]
+        XCTAssertEqual(h.wire.requests.first?.url?.path, "/native/api/invoice/detail")
+        XCTAssertEqual(body?["id"] as? Int, 880_051)
+        XCTAssertEqual(detail.id, 880_051)
+        XCTAssertEqual(detail.status, .submitted)
+        XCTAssertEqual(detail.totalAmount, Decimal(string: "0.01"))
+        XCTAssertEqual(detail.titleType, ""); XCTAssertEqual(detail.titleName, "")
+        XCTAssertEqual(detail.createTime, .text("2026-12-20T10:31:05.000+08:00"))
+        XCTAssertEqual(detail.issuerName, "开票单位一")
+        let order = try XCTUnwrap(detail.orders.first)
+        XCTAssertEqual(order.orderId, 7_300_117)
+        XCTAssertEqual(order.amount, Decimal(string: "0.01"))
+        XCTAssertNil(order.orderTitle); XCTAssertEqual(order.ticketName, "个人票")
+        XCTAssertNil(order.issuerId)
+    }
+
+    func testEachMiniProgramToleratedFieldAloneNoLongerFailsTheDetail() async throws {
+        let variants: [(String, (inout [String: Any]) -> Void)] = [
+            ("text total", { $0["totalAmount"] = "14.25" }),
+            ("text line amount", { $0["orders"] = [["orderId": "21", "orderSource": "registration", "amount": "7.12"],
+                                                    ["orderId": "22", "orderSource": "registration", "amount": "7.13"]] }),
+            ("null title snapshot", { $0["titleType"] = NSNull(); $0["titleName"] = NSNull() }),
+            ("missing title snapshot", { $0.removeValue(forKey: "titleType"); $0.removeValue(forKey: "titleName") }),
+            ("numeric invoice number", { $0["invoiceNo"] = 25_330_000_000_012 }),
+            ("epoch double time", { $0["issuedAt"] = 1_795_000_000_000.0 }),
+            ("blank issuer id", { $0["orders"] = [["orderId": 21, "amount": 7, "issuerId": ""], ["orderId": 22, "amount": 7.25, "issuerId": 0]] }),
+            ("text code", { _ in }),
+        ]
+        for (name, change) in variants {
+            var app = S.application(); change(&app)
+            let code: Any = name == "text code" ? "200" : 200
+            let h = try S.Harness(); h.wire.responses = [(try S.data(["code": code, "data": app]), 200)]
+            do { let detail = try await h.service.detail(id: 51); XCTAssertEqual(detail.id, 51, name) }
+            catch { XCTFail("\(name): \(error)") }
+        }
+    }
+
+    func testUnreadableReplyIsMalformedNotNetworkAndUnknownAmountsStillFail() async throws {
+        let h = try S.Harness()
+        h.wire.responses = [reply("<html>gateway</html>")]
+        await S.expect(.malformed) { _ = try await h.service.detail(id: 51) }
+        for bad: Any in [NSNull(), "", "UNKNOWN", "1e3", "7.125"] {
+            var app = S.application(); app["totalAmount"] = bad
+            h.wire.responses = [try S.success(app)]
+            await S.expect(.malformed) { _ = try await h.service.detail(id: 51) }
+        }
+        var app = S.application(); app["orders"] = [["orderId": 21, "amount": NSNull()], ["orderId": 22, "amount": 7]]
+        h.wire.responses = [try S.success(app)]
+        await S.expect(.malformed) { _ = try await h.service.detail(id: 51) }
+        h.wire.failNext = true
+        await S.expect(.unavailable) { _ = try await h.service.detail(id: 51) }
+    }
+}
