@@ -285,7 +285,7 @@ final class L19Session: ObservableObject {
     var localScoring: Bool { !liveRegistered || themePreview }
     /// The embedded local game may run: a theme's 本地试玩, or previews / CheinHost (Debug without a live session).
     /// Release and the signed-in TEST app never run it for a real play.
-    var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed }
+    var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed || L19FixtureWorld.active }
     /// play-session shows the server-driven run instead of the embedded local game.
     var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
@@ -297,9 +297,14 @@ final class L19Session: ObservableObject {
         self.pageID = id
         self.state = L19Session.known(id, state)
         self.routeParams = params
-        let author = L19Look.author(for: L19Content.theme(0))
-        self.look = author
+        // CheinHost / DEBUG `--look`: theme N in its own look (`themeN`) or an explicit one (`fam.pal.font.tN`).
+        let launch = L19LaunchLook.current
+        let index = min(max(0, launch?.themeIndex ?? 0), L19Content.themes.count - 1)
+        let author = L19Look.author(for: L19Content.theme(index))
+        self.look = launch?.look ?? author
         self.authorLook = author
+        self.themeIndex = index
+        self.selectedTheme = index
         self.chat = []
         if id == "xmas-hunt", let cityID, L19Content.city(cityID) != nil { xmasCityID = cityID }
         gatePlaySession()

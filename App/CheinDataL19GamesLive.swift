@@ -282,6 +282,12 @@ import QuestifyCore
 
 @MainActor enum L19GamesLiveRegistration {
     static func register(_ session: AppSession) {
+        #if DEBUG
+        // DEBUG `--fixture-world`: the gameplay fixture (bundled in Debug only) is the L19 data source, so testers can
+        // play every theme without server fixtures; `--look themeN` / `fam.pal.font.tN` opens a theme in a look.
+        L19LaunchLook.installFromArguments()
+        if L19FixtureWorld.launchRequested, L19FixtureWorld.installFromBundle(.main) { return }
+        #endif
         CheinData.register(L19GamesData.self, L19GamesLive(session: session))
     }
 }
