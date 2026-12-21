@@ -229,7 +229,7 @@ struct L19MenuCell: View {
             Image(systemName: icon)
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(Color.white)
-                .frame(width: 30, height: 30)
+                .frame(minWidth: 30, minHeight: 30)
                 .background(tint, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -648,7 +648,7 @@ struct L19TeamPosSheet: View {
                     Text("\(index + 1)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(index <= 2 ? Color.black : Color.white)
-                        .frame(width: 16, height: 16)
+                        .frame(minWidth: 16, minHeight: 16)
                         .background(index <= 2 ? L19LookColor.rgb(242, 230, 207) : L19LookColor.rgb(30, 30, 34, 0.92), in: Circle())
                         .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.2))
                 }
@@ -658,7 +658,7 @@ struct L19TeamPosSheet: View {
                     Text(String(mate.name.text(lang).prefix(1)))
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(Color.white)
-                        .frame(width: 18, height: 18)
+                        .frame(minWidth: 18, minHeight: 18)
                         .background(mate.color, in: Circle())
                         .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
                 }
@@ -674,7 +674,7 @@ struct L19TeamPosSheet: View {
             Text(String(mate.name.text(lang).prefix(1)))
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(Color.white)
-                .frame(width: 30, height: 30)
+                .frame(minWidth: 30, minHeight: 30)
                 .background(mate.color, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
