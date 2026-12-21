@@ -118,6 +118,9 @@ public enum TestHostOnlyRouteAdmission {
         // MP pages/im/chat sendText → im/send, then send-receipt for the same client_message_id).
         "POST /api/im/send",
         "POST /api/im/send-receipt",
+        // QA-191 club 进入频道 (ApiClubController @RequestMapping("/api/club") @PostMapping("/chat"), JSON {"id"}; MP club detail
+        // enterChat). Members only; the server creates the group on first entry.
+        "POST /api/club/chat",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
