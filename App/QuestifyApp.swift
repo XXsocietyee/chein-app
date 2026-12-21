@@ -426,6 +426,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(NativeSessionServices(session: session))
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
+            // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
+            .onChange(of: session.account == nil) { _, signedOut in
+                if signedOut { open = nil }
+            }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
             .onChange(of: phase) { _, next in
