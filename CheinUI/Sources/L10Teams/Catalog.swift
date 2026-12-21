@@ -7,12 +7,14 @@ public enum L10Teams {
         CheinPageSpec(
             id: "team-create",
             title: "发起组队",
-            states: ["normal", "started", "submitting", "success", "error", "no-ticket", "signed-out"]
+            states: ["normal", "started", "submitting", "success", "error", "no-ticket", "signed-out",
+                     "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "team-detail",
             title: "队伍详情",
-            states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param", "removed", "disbanded", "stale", "board-empty"]
+            states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param", "removed", "disbanded", "stale", "board-empty",
+                     "running-member", "invite-send", "invite-send-2", "invite-profile", "invite-sent"]
         ),
         CheinPageSpec(
             id: "team-join",
@@ -22,7 +24,9 @@ public enum L10Teams {
         CheinPageSpec(
             id: "my-teams",
             title: "我的队伍",
-            states: ["normal", "teams", "rows", "open", "nearby-rows", "invites", "invite-open", "invite-joined", "invite-expired", "invite-full", "invite-ticket", "join-code", "join-code-error", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty"]
+            states: ["normal", "teams", "rows", "open", "nearby-rows", "invites", "invite-open", "invite-joined", "invite-expired", "invite-full", "invite-ticket", "join-code", "join-code-error", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty",
+                     "rows-ok", "rows-wait", "rows-lead", "rows-bad", "session-empty",
+                     "recruit", "recruit-loading", "recruit-error", "recruit-empty", "recruit-guest"]
         ),
         CheinPageSpec(
             id: "club-topic-detail",
@@ -189,7 +193,8 @@ public struct L10TeamsRoot: View {
             // The prototype retired team-join as a destination: its states land on 我的队伍 with the sheet up.
             MyTeamsView(state: L10Teams.joinRedirect(state))
         case "my-teams":
-            MyTeamsView(state: state)
+            // topic-detail「查看本场全部队伍」pushes tab=recruit: the second tab is 本场招募.
+            MyTeamsView(state: state, lobby: params["tab"] == "recruit")
         case "club-topic-detail":
             TopicDetailView(state: state)
         case "club-topic-story":
@@ -328,3 +333,25 @@ struct L10StateBrowser: View {
     L10TeamsRoot(pageID: "club-topic-story", state: "play")
         .environment(\.cheinLang, .en)
 }
+
+// Prototype states added 12-21 (forms kit, the SENT invitation flow, running member, 我的队伍 filters and lobby).
+#Preview("team-create f-empty") { L10TeamsRoot(pageID: "team-create", state: "f-empty") }
+#Preview("team-create f-focused") { L10TeamsRoot(pageID: "team-create", state: "f-focused") }
+#Preview("team-create f-filled") { L10TeamsRoot(pageID: "team-create", state: "f-filled") }
+#Preview("team-create f-error") { L10TeamsRoot(pageID: "team-create", state: "f-error") }
+#Preview("team-create f-loading") { L10TeamsRoot(pageID: "team-create", state: "f-loading") }
+#Preview("team-detail running-member") { L10TeamsRoot(pageID: "team-detail", state: "running-member") }
+#Preview("team-detail invite-send") { L10TeamsRoot(pageID: "team-detail", state: "invite-send") }
+#Preview("team-detail invite-send-2") { L10TeamsRoot(pageID: "team-detail", state: "invite-send-2") }
+#Preview("team-detail invite-profile") { L10TeamsRoot(pageID: "team-detail", state: "invite-profile") }
+#Preview("team-detail invite-sent") { L10TeamsRoot(pageID: "team-detail", state: "invite-sent") }
+#Preview("my-teams rows-ok") { L10TeamsRoot(pageID: "my-teams", state: "rows-ok") }
+#Preview("my-teams rows-wait") { L10TeamsRoot(pageID: "my-teams", state: "rows-wait") }
+#Preview("my-teams rows-lead") { L10TeamsRoot(pageID: "my-teams", state: "rows-lead") }
+#Preview("my-teams rows-bad") { L10TeamsRoot(pageID: "my-teams", state: "rows-bad") }
+#Preview("my-teams session-empty") { L10TeamsRoot(pageID: "my-teams", state: "session-empty") }
+#Preview("my-teams recruit") { L10TeamsRoot(pageID: "my-teams", state: "recruit") }
+#Preview("my-teams recruit-loading") { L10TeamsRoot(pageID: "my-teams", state: "recruit-loading") }
+#Preview("my-teams recruit-error") { L10TeamsRoot(pageID: "my-teams", state: "recruit-error") }
+#Preview("my-teams recruit-empty") { L10TeamsRoot(pageID: "my-teams", state: "recruit-empty") }
+#Preview("my-teams recruit-guest") { L10TeamsRoot(pageID: "my-teams", state: "recruit-guest") }

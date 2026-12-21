@@ -104,3 +104,44 @@ enum L09LiveBoardFixture {
         expected: 18
     )
 }
+
+extension L09LiveBoardFixture {
+    struct Member {
+        let name: CheinCopy
+        let leader: Bool
+        /// Minutes since the last position; negative = location sharing off.
+        let ago: Int
+        let face: String
+    }
+
+    struct TeamDetail {
+        /// 邮政大楼附近 — where the members are reported.
+        let place: CheinCopy
+        let correct: Int
+        let members: [Member]
+    }
+
+    private static func member(_ zh: String, _ en: String, leader: Bool = false, ago: Int, face: Int) -> Member {
+        Member(name: CheinCopy(zh: zh, en: en), leader: leader, ago: ago, face: faces[face % faces.count])
+    }
+
+    /// Preview only — `teamCover` in club-live-board.js (members, 答对 count, `avOf` faces).
+    static let detail: [String: TeamDetail] = [
+        "t2": TeamDetail(place: CheinCopy(zh: "邮政大楼附近", en: "near Post Office"), correct: 8, members: [
+            member("阿柚", "Ayou", leader: true, ago: 1, face: 0), member("Kiki", "Kiki", ago: 2, face: 1),
+            member("小满", "Xiaoman", ago: 1, face: 2), member("Momo", "Momo", ago: 3, face: 3)
+        ]),
+        "t3": TeamDetail(place: CheinCopy(zh: "上海大厦附近", en: "near Broadway Mansions"), correct: 8, members: [
+            member("老周", "Lao Zhou", leader: true, ago: 1, face: 3), member("林小满", "Lin Xiaoman", ago: 1, face: 4),
+            member("阿KEN", "A-Ken", ago: -1, face: 5), member("小鹿", "Xiaolu", ago: 2, face: 6), member("Leo", "Leo", ago: 1, face: 7)
+        ]),
+        "t1": TeamDetail(place: CheinCopy(zh: "天后宫附近", en: "near Tianhou Temple"), correct: 16, members: [
+            member("林夏", "Lin Xia", leader: true, ago: 4, face: 6), member("周屿", "Zhou Yu", ago: 4, face: 7),
+            member("许棠", "Xu Tang", ago: 5, face: 8)
+        ]),
+        "t4": TeamDetail(place: CheinCopy(zh: "集合点", en: "meeting point"), correct: 0, members: [
+            member("豆豆", "Doudou", leader: true, ago: 6, face: 9), member("夜猫子", "Night Owl", ago: 6, face: 10),
+            member("周一一", "Zhou Yiyi", ago: 7, face: 11), member("阿哲", "A-Zhe", ago: 8, face: 12)
+        ])
+    ]
+}

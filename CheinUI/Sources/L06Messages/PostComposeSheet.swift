@@ -2,14 +2,16 @@ import SwiftUI
 import PhotosUI
 import CheinDesign
 import CheinRoute
+import CheinAssets
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
 import AppKit
 #endif
 
-/// System compose sheet for 新建帖文 (QA-066 / QA-028). Cancel leading, 发布 trailing,
+/// System compose sheet for 新建帖文 (QA-066 / QA-028) on the forms-1219g kit. Cancel leading, 发布 docked,
 /// PhotosPicker for pictures, dirty-guard on cancel, live create through L06MessagesData.
+/// Kit states: f-empty · f-focused · f-filled (= draft) · f-error · f-loading (= submitting); samples only in previews.
 @MainActor
 struct PostComposeView: View {
     @Environment(\.dismiss) private var dismiss
@@ -35,6 +37,10 @@ struct PostComposeView: View {
     @State private var photoPickerPresented = false
     /// V17: pictures are uploading (the only stage 取消 may stop; the publish write itself is never interrupted).
     @State private var uploading = false
+    @State private var picker: L06ComposePicker?
+    /// The body was emptied after typing (or the f-error fixture): show 写点什么再发布 under it.
+    @State private var emptyError = false
+    @State private var bodyTouched = false
     @FocusState private var typing: Bool
 
     private let vis: [CheinCopy] = [
@@ -55,20 +61,15 @@ struct PostComposeView: View {
     private var dirty: Bool { L06PostComposeRules.isDirty(text: text, photoCount: photos.count) }
     private var canPublish: Bool { L06PostComposeRules.canSubmit(text: text, photoCount: photos.count, editing: editing) }
     private var busy: Bool { phase == "submitting" }
-    private var identity: String? {
-        L06PostComposeRules.identityName(
-            liveRegistered: liveRegistered,
-            signedIn: signedIn,
-            viewerName: liveData?.viewerName,
-            accountName: me?.nickname,
-            preview: presentation == .preview
-        )
-    }
+    /// The prototype's kit states seed the form with its sample copy, only in the preview presentation.
+    private var samples: Bool { presentation == .preview && !liveRegistered }
+    private static let kitStates: Set<String> = ["f-empty", "f-focused", "f-filled", "f-error", "f-loading", "draft", "submitting"]
 
     var body: some View {
         CheinNavigationRoot {
             content
-                .navigationTitle(title.text(lang))
+                // The editor draws the kit's large title in its content; the bar keeps Cancel only.
+                .navigationTitle(showsEditor ? "" : title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -77,7 +78,7 @@ struct PostComposeView: View {
                             .disabled(busy && !uploading)
                             .accessibilityIdentifier("post-compose.cancel")
                     }
-                    // 发布 / 保存 is the footer pill (`.th2-cfoot .channel-pub`), docked above the keyboard.
+                    // 发布 / 保存 is the kit dock pill under the form, docked above the keyboard.
                     if phase == "success" || phase == "review" {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(CheinCopy(zh: "完成", en: "Done").text(lang)) { closeComposer() }
@@ -88,7 +89,7 @@ struct PostComposeView: View {
         .cheinOwnsNavigation()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(CheinPaper.card)
+        .presentationBackground(CheinColor.ground)
         .interactiveDismissDisabled(dirty || busy)
         .confirmationDialog(
             CheinCopy(zh: "放弃这篇帖文？", en: "Discard this post?").text(lang),
@@ -142,6 +143,8 @@ struct PostComposeView: View {
         }
     }
 
+    private var showsEditor: Bool { !["signed-out", "success", "review"].contains(phase) }
+
     @ViewBuilder
     private var content: some View {
         if phase == "signed-out" {
@@ -162,241 +165,176 @@ struct PostComposeView: View {
         }
     }
 
-    /// `th2-cmp` (proto channel/threads.js post-compose): the avatar rail with its thread line, the name, the text,
-    /// picked photos, the tool row; the footer carries 帖子选项, the 公开 visibility pill and the 0/8000 counter.
-    /// Cancel / 发布 stay system toolbar items (NATIVE-RULES R3).
+    /// forms-1219g `post-compose` (FORMS-REVOLUT kit): large title + subtitle, 发布到 picker, the body area with
+    /// counter and inline error, three equal media tiles, 谁可以看 picker; 发布 (white, spinner while publishing) and
+    /// 存草稿 docked above the keyboard. Cancel stays the system leading toolbar item.
     private var editor: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let status {
-                    Text(status)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .padding(.bottom, 12)
-                        .accessibilityIdentifier("post-compose.status")
-                }
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(spacing: 6) {
-                        identityAvatar
-                        Capsule()
-                            .fill(CheinPaper.ink.opacity(0.14))
-                            .frame(width: 2)
-                            .frame(minHeight: 40, maxHeight: .infinity)
-                            .accessibilityHidden(true)
-                        identityAvatar
-                            .scaleEffect(0.5)
-                            .frame(width: 18, height: 18)
-                            .opacity(0.45)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let identity {
-                            Text(identity)
-                                .font(.chein(.subhead, weight: .semibold))
-                                .foregroundStyle(CheinPaper.ink)
-                                .accessibilityIdentifier("post-compose.identity")
-                        }
-                        TextField(
-                            "",
-                            text: $text,
-                            prompt: Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang)).foregroundStyle(CheinPaper.ink3),
-                            axis: .vertical
-                        )
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink)
-                        .tint(CheinPaper.accent)
-                        .lineLimit(2...)
-                        .focused($typing)
-                        .disabled(busy)
-                        .accessibilityLabel(Text(CheinCopy(zh: "帖文内容", en: "Post content").text(lang)))
-                        .accessibilityIdentifier("post-compose.body")
-                        if editing {
-                            Text(CheinCopy(zh: "只能修改正文", en: "Only the text can be edited").text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinPaper.ink3)
-                                .padding(.top, 4)
-                        } else {
-                            photoRow
-                                .padding(.top, photos.isEmpty ? 0 : 8)
-                            HStack(spacing: 4) {
-                                Button {
-                                    photoPickerPresented = true
-                                } label: {
-                                    Image(systemName: "photo")
-                                        .font(.chein(.title3))
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(CheinPaper.ink3)
-                                .disabled(busy || photos.count >= L06PostComposeRules.maxPhotos)
-                                .accessibilityLabel(Text(CheinCopy(zh: "图片", en: "Photos").text(lang)))
-                                .accessibilityIdentifier("post-compose.photos")
-                            }
-                            .padding(.leading, -10)
-                            .padding(.top, 2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        CheinFormPage(title.text(lang), subtitle: editing ? nil : CheinCopy(zh: "发到俱乐部、话题或你的主页", en: "To a club, a topic or your profile").text(lang)) {
+            if let status {
+                CheinFormNote(status)
+                    .accessibilityIdentifier("post-compose.status")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 40)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .background(CheinPaper.card.ignoresSafeArea())
-    }
-
-    /// `.th2-cfoot`: 帖子选项 (opts) · 公开 pill · counter, over a fade into the sheet colour.
-    private var footer: some View {
-        HStack(spacing: 10) {
             if !editing {
-                Menu {
-                    Picker(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), selection: $visibility) {
-                        ForEach(vis.indices, id: \.self) { index in
-                            Text(vis[index].text(lang)).tag(index)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.chein(.body))
-                        Text(CheinCopy(zh: "帖子选项", en: "Post options").text(lang))
-                            .font(.chein(.footnote))
-                    }
-                    .foregroundStyle(CheinPaper.ink3)
-                    .frame(minHeight: 44)
-                }
-                Menu {
-                    Picker(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), selection: $visibility) {
-                        ForEach(vis.indices, id: \.self) { index in
-                            Text(vis[index].text(lang)).tag(index)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: visibility == 2 ? "lock" : "globe")
-                            .font(.chein(.caption))
-                        Text(vis[visibility].text(lang))
-                            .font(.chein(.footnote))
-                    }
-                    .foregroundStyle(CheinPaper.ink2)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 32)
-                    .overlay { Capsule().strokeBorder(CheinPaper.ink.opacity(0.2), lineWidth: 0.5) }
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
-                }
-                .accessibilityLabel(Text(CheinCopy(zh: "谁可以看：\(vis[visibility].zh)", en: "Who can see: \(vis[visibility].en)").text(lang)))
+                CheinPickerField(CheinCopy(zh: "发布到", en: "Post to").text(lang), value: destinationTitle) { picker = .destination }
+                    .disabled(busy)
+                    .accessibilityIdentifier("post-compose.destination")
             }
-            Spacer(minLength: 8)
-            Text("\(text.count)/\(L06PostComposeRules.maxBody)")
-                .font(.chein(.caption))
-                .monospacedDigit()
-                .foregroundStyle(text.count >= L06PostComposeRules.maxBody ? CheinColor.destructive : CheinPaper.ink3)
-                .accessibilityLabel(Text(CheinCopy(zh: "已输入 \(text.count) 字，最多 \(L06PostComposeRules.maxBody)", en: "\(text.count) of \(L06PostComposeRules.maxBody) characters").text(lang)))
-            publishPill
+            CheinTextField(
+                CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang),
+                text: $text,
+                helper: editing ? CheinCopy(zh: "只能修改正文", en: "Only the text can be edited").text(lang) : nil,
+                limit: L06PostComposeRules.maxBody,
+                error: bodyError,
+                multiline: true,
+                submitLabel: .return,
+                focus: $typing
+            )
+            .disabled(busy)
+            .accessibilityIdentifier("post-compose.body")
+            if !editing {
+                mediaTiles
+                CheinPickerField(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), value: vis[visibility].text(lang)) { picker = .visibility }
+                    .disabled(busy)
+                    .accessibilityIdentifier("post-compose.visibility")
+            }
+        } dock: {
+            CheinCapsuleButton((editing ? CheinCopy(zh: "保存", en: "Save") : CheinCopy(zh: "发布", en: "Publish")).text(lang), isLoading: busy, haptic: .success) { publish() }
+                .disabled(!canPublish)
+                .accessibilityIdentifier("post-compose.publish")
+            if !editing {
+                CheinCapsuleButton(CheinCopy(zh: "存草稿", en: "Save draft").text(lang), kind: .secondary, haptic: .light) { saveDraft() }
+                    .accessibilityIdentifier("post-compose.save-draft")
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .background(alignment: .top) {
-            Rectangle().fill(CheinPaper.line).frame(height: 0.5)
+        .sheet(item: $picker) { item in
+            pickerSheet(item)
         }
-        .background(CheinPaper.card.opacity(0.95))
+        .onChange(of: typing) { _, focused in
+            // Inline validation after the first blur (FORMS-REVOLUT §3): an emptied body shows 写点什么再发布.
+            if !focused, bodyTouched, L06PostComposeRules.trimmed(text).isEmpty { emptyError = true }
+        }
+        .onChange(of: text) { _, value in
+            if !value.isEmpty { bodyTouched = true }
+            if !L06PostComposeRules.trimmed(value).isEmpty { emptyError = false }
+        }
     }
 
-    /// `.channel-pub`: the 发布 / 保存 pill at the end of the footer — ink when it can publish, raised and dim when
-    /// it can't (`.off`), a spinner in place of the label while publishing (no second tap).
-    private var publishPill: some View {
-        let label = (editing ? CheinCopy(zh: "保存", en: "Save") : CheinCopy(zh: "发布", en: "Publish")).text(lang)
-        return Button { publish() } label: {
-            ZStack {
-                Text(label)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(canPublish ? CheinPaper.onPrimary : CheinPaper.ink3)
-                    .opacity(busy ? 0 : 1)
-                if busy {
-                    ProgressView().tint(CheinPaper.onPrimary)
-                }
-            }
-            .padding(.horizontal, 18)
-            .frame(minWidth: 66, minHeight: 36)
-            .background(canPublish || busy ? CheinPaper.primary : CheinPaper.raised, in: Capsule())
-            .frame(minHeight: 44)
-            .contentShape(Capsule())
+    /// Inline body error: empty after the first blur (or the f-error fixture), or over the limit.
+    private var bodyError: String? {
+        if emptyError, L06PostComposeRules.trimmed(text).isEmpty {
+            return CheinCopy(zh: "写点什么再发布", en: "Write something before posting").text(lang)
         }
-        .buttonStyle(L06PressStyle())
-        .disabled(!canPublish || busy)
-        .animation(CheinMotion.press, value: canPublish)
-        .accessibilityLabel(Text(label))
-        .accessibilityIdentifier("post-compose.publish")
+        return nil
     }
+
+    private var destinationTitle: String { CheinCopy(zh: "我的主页", en: "My profile").text(lang) }
 
     @ViewBuilder
-    private var photoRow: some View {
-        if !photos.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(photos) { photo in
-                        photoThumb(photo)
-                    }
-                }
+    private func pickerSheet(_ item: L06ComposePicker) -> some View {
+        switch item {
+        case .destination:
+            CheinSearchSheet(
+                title: CheinCopy(zh: "发布到", en: "Post to").text(lang),
+                options: [CheinPickerOption(id: "me", title: destinationTitle)],
+                selectedID: "me",
+                searchable: false
+            ) { _ in }
+        case .visibility:
+            CheinSearchSheet(
+                title: CheinCopy(zh: "谁可以看", en: "Who can see").text(lang),
+                options: vis.indices.map { CheinPickerOption(id: String($0), title: vis[$0].text(lang)) },
+                selectedID: String(visibility),
+                searchable: false
+            ) { option in
+                visibility = Int(option.id) ?? 0
             }
         }
     }
 
-    private func photoThumb(_ photo: L06ComposePickedPhoto) -> some View {
-        photo.image
-            .resizable()
-            .scaledToFill()
-            .frame(width: 72, height: 72)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    /// `FK.media`: three equal square tiles — picked photos first, then 照片 / GIF add tiles (all open the library).
+    private var mediaTiles: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: CheinFormMetrics.fieldGap), count: 3)
+        let slots = L06PostComposeRules.remainingPhotoSlots(current: photos.count)
+        let adds = slots == 0 ? 0 : min(slots, max(1, 3 - photos.count))
+        return LazyVGrid(columns: columns, spacing: CheinFormMetrics.fieldGap) {
+            ForEach(photos) { photo in
+                photoTile(photo)
+            }
+            ForEach(0..<adds, id: \.self) { index in
+                addTile(gif: adds >= 2 && index == adds - 1)
+            }
+        }
+    }
+
+    private func addTile(gif: Bool) -> some View {
+        let label = gif ? "GIF" : CheinCopy(zh: "照片", en: "Photo").text(lang)
+        return Button {
+            photoPickerPresented = true
+        } label: {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 8) {
+                        Image(systemName: "plus")
+                            .font(.chein(.title3))
+                            .foregroundStyle(CheinColor.textSecondary)
+                        Text(label)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .contentShape(CheinRadius.continuous(CheinRadius.card))
+        }
+        .buttonStyle(L06PressStyle())
+        .disabled(busy)
+        .accessibilityLabel(Text(CheinCopy(zh: "添加\(label)", en: "Add \(label)").text(lang)))
+        .accessibilityIdentifier("post-compose.photos")
+    }
+
+    private func photoTile(_ photo: L06ComposePickedPhoto) -> some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                photo.image
+                    .resizable()
+                    .scaledToFill()
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text(CheinCopy(zh: "照片", en: "Photo").text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                    .padding(.leading, 10)
+                    .padding(.bottom, 8)
+                    .accessibilityHidden(true)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
             .overlay(alignment: .topTrailing) {
                 Button {
                     photos.removeAll { $0.id == photo.id }
                 } label: {
-                    Image(systemName: "minus.circle.fill")
+                    Image(systemName: "xmark.circle.fill")
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, .black.opacity(0.55))
                         .frame(width: 44, height: 44)
                 }
+                .buttonStyle(.plain)
+                .disabled(busy)
                 .accessibilityLabel(Text(CheinCopy(zh: "删除这张图片", en: "Delete this image").text(lang)))
             }
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(CheinCopy(zh: "已选图片", en: "Selected photo").text(lang)))
     }
 
-    @ViewBuilder
-    private var identityAvatar: some View {
-        #if canImport(UIKit)
-        if let data = me?.avatarData, let image = UIImage(data: data) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 36, height: 36)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-        } else {
-            avatarPlaceholder
+    private func saveDraft() {
+        guard !busy else { return }
+        guard dirty else {
+            session.bump(.warning)
+            return
         }
-        #else
-        avatarPlaceholder
-        #endif
-    }
-
-    private var avatarPlaceholder: some View {
-        Image(systemName: "person.crop.circle.fill")
-            .font(.title)
-            .foregroundStyle(CheinPaper.ink3)
-            .frame(width: 36, height: 36)
-            .accessibilityHidden(true)
+        L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload))
+        session.toast("已存草稿", "Draft saved")
     }
 
     private var done: some View {
@@ -453,6 +391,11 @@ struct PostComposeView: View {
             phase = "signed-out"
             return
         }
+        // The prototype maps draft → f-filled and submitting → f-loading; those two only seed samples in previews.
+        if Self.kitStates.contains(route.state), route.state.hasPrefix("f-") || samples {
+            seedKitState(route.state)
+            return
+        }
         // V17: a saved draft comes back in a fresh composer (never into an edit).
         if !editing, phase == "normal", text.isEmpty, photos.isEmpty, let draft = L06PostComposeDraftStore.load() {
             text = draft.text
@@ -464,6 +407,31 @@ struct PostComposeView: View {
         }
         if phase == "normal" {
             typing = true
+        }
+    }
+
+    /// forms-1219g post-compose spec: f-focused = "今晚老码头" with the keyboard up; f-filled / draft = the full body and
+    /// one photo; f-error = the empty body with its inline error; f-loading / submitting = filled, 发布 spinning.
+    private func seedKitState(_ state: String) {
+        let filled = ["f-filled", "draft", "f-loading", "submitting"].contains(state)
+        if samples {
+            if state == "f-focused" {
+                text = CheinCopy(zh: "今晚老码头", en: "Tonight at the Old Dock").text(lang)
+            } else if filled {
+                text = CheinCopy(zh: "今晚老码头的灯谜终于解开了，第 3 站的提示藏在路灯编号里。", en: "Finally cracked tonight's lantern riddle at the Old Dock: the stop 3 hint hides in the lamp-post numbers.").text(lang)
+                if let sample = L06ComposePickedPhoto.sample("fe-night.jpg") { photos = [sample] }
+            }
+            if state == "f-loading" || state == "submitting" { phase = "submitting" }
+        }
+        if state == "f-error" {
+            text = ""
+            emptyError = true
+        }
+        if state == "f-focused" {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                typing = true
+            }
         }
     }
 
@@ -532,7 +500,8 @@ struct PostComposeView: View {
     private func publish() {
         guard !busy else { return }
         guard canPublish else {
-            status = CheinCopy(zh: "写点什么再发布", en: "Write something before posting").text(lang)
+            if L06PostComposeRules.trimmed(text).isEmpty { emptyError = true }
+            session.bump(.warning)
             return
         }
         if liveRegistered {
@@ -644,9 +613,24 @@ struct PostComposeView: View {
     }
 }
 
+private enum L06ComposePicker: String, Identifiable {
+    case destination, visibility
+    var id: String { rawValue }
+}
+
 private struct L06ComposePickedPhoto: Identifiable {
     let id = UUID()
     let upload: L06PostComposeImage
+
+    /// A bundled prototype picture as a picked photo (preview fixtures only).
+    static func sample(_ path: String) -> L06ComposePickedPhoto? {
+        #if canImport(UIKit)
+        guard let image = CheinAssets.uiImage(path), let data = image.jpegData(compressionQuality: 0.8) else { return nil }
+        return L06ComposePickedPhoto(upload: L06PostComposeImage(data: data, mimeType: "image/jpeg"))
+        #else
+        return nil
+        #endif
+    }
 
     var image: Image {
         #if canImport(UIKit)

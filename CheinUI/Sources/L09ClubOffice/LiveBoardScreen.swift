@@ -8,7 +8,8 @@ import SwiftUI
 /// team: name + status pill, ⌖ where + elapsed, the stop seals n/N, faces + 人数 · 更新时间.
 /// Live: `L09LiveBoardData` for the `activityId` the director opened; refreshes every 15 s while the session runs.
 struct LiveBoardScreen: View {
-    static let states = ["normal", "ended", "empty", "loading", "error", "no-permission", "missing-param"]
+    /// The prototype's states (`team` = the board with 二队's full-screen detail open) plus the live `missing-param`.
+    static let states = ["normal", "team", "ended", "loading", "empty", "error", "no-permission", "missing-param"]
 
     let state: String
     let activityID: Int?
@@ -38,7 +39,9 @@ struct LiveBoardScreen: View {
                 sample = L09LiveBoard(title: sample.title, running: false, ended: true, stopGlyphs: sample.stopGlyphs,
                                       teams: sample.teams, checkedIn: sample.checkedIn, expected: sample.expected)
             }
-            _board = State(initialValue: ["normal", "ended"].contains(state) ? sample : nil)
+            _board = State(initialValue: ["normal", "team", "ended"].contains(state) ? sample : nil)
+            // `team`: the prototype opens 二队 (`S.team = 't2'`) over the board.
+            _openTeam = State(initialValue: state == "team" ? sample.teams.first : nil)
         }
     }
 
@@ -76,7 +79,7 @@ struct LiveBoardScreen: View {
         .cheinHaptic(.light, trigger: refreshTick)
         .cheinHaptic(.selection, trigger: openTeam?.id)
         .l09TeamCover(item: $openTeam) { team in
-            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false)
+            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false, sample: live == nil)
         }
         .task {
             guard live != nil else { return }
@@ -449,10 +452,13 @@ struct L09LiveBoardTeamDetail: View {
     let team: L09BoardTeam
     let board: L09LiveBoard?
     let ended: Bool
+    /// CheinHost / previews only: the prototype's map hero, 答对 and member rows (the live projection has none yet).
+    var sample: Bool = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
 
     private var total: Int { team.total ?? board?.stopGlyphs.count ?? 0 }
+    private var detail: L09LiveBoardFixture.TeamDetail? { sample ? L09LiveBoardFixture.detail[team.id] : nil }
 
     private var tone: (CheinCopy, Color) {
         if ended && team.state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinColor.textTertiary) }
@@ -480,6 +486,11 @@ struct L09LiveBoardTeamDetail: View {
                         .frame(maxWidth: .infinity, minHeight: 120)
                         .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
                         .padding(.bottom, CheinSpace.titleToContent)
+                    } else if detail != nil {
+                        mapHero
+                            .padding(.horizontal, -CheinSpace.side)
+                            .padding(.top, -CheinRadius.s)
+                            .padding(.bottom, CheinSpace.titleToContent)
                     }
                     Text(team.name)
                         .font(.chein(.title1, weight: .bold))
@@ -514,10 +525,24 @@ struct L09LiveBoardTeamDetail: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
+                        if let correct = detail?.correct {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(correct)")
+                                    .font(.chein(.largeTitle, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                Text(CheinCopy(zh: "答对", en: "Correct").text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                         Spacer(minLength: 0)
                     }
                     .padding(.top, CheinSpace.titleToContent)
-                    if let count = team.memberCount {
+                    if let detail {
+                        memberList(detail)
+                    } else if let count = team.memberCount {
                         Text(CheinCopy(zh: "成员", en: "Members").text(lang))
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -568,6 +593,88 @@ struct L09LiveBoardTeamDetail: View {
         }
     }
 
+    /// `.tsb-hero`: the dark route map with the 实时 chip (fixture only; the live projection carries no positions).
+    private var mapHero: some View {
+        CheinPicture("gameplay/map-9914601-dark.jpg")
+            .frame(maxWidth: .infinity)
+            .frame(height: 300)
+            .clipped()
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 6) {
+                    Circle().fill(CheinColor.success).frame(width: 7, height: 7)
+                    Text(CheinCopy(zh: "实时 · 14:32", en: "Live · 14:32").text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 30)
+                .background(CheinColor.surface.opacity(0.9), in: Capsule())
+                .padding(CheinSpace.side)
+            }
+            .accessibilityElement()
+            .accessibilityLabel(Text(CheinCopy(zh: "队伍位置", en: "Team positions").text(lang)))
+    }
+
+    /// `.tsb-group`: one row per member — face, name (+ 队长), minutes since the last position · near the stop.
+    private func memberList(_ detail: L09LiveBoardFixture.TeamDetail) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(CheinCopy(zh: "成员", en: "Members").text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.top, CheinSpace.sectionTop)
+                .padding(.bottom, CheinRadius.s)
+            VStack(spacing: 0) {
+                ForEach(Array(detail.members.enumerated()), id: \.offset) { index, member in
+                    memberRow(member, place: detail.place, first: index == 0)
+                }
+            }
+            .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+        }
+    }
+
+    private func memberRow(_ member: L09LiveBoardFixture.Member, place: CheinCopy, first: Bool) -> some View {
+        HStack(spacing: 12) {
+            OfficeMark(name: member.name.zh, diameter: 44, avatar: member.face)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(member.name.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    if member.leader {
+                        Text(CheinCopy(zh: "队长", en: "Leader").text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinPaper.onSeal)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(CheinPaper.seal, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
+                }
+                Text(memberLine(member, place: place).text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(member.ago < 0 && !ended ? CheinColor.warning : CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: 68)
+        .overlay(alignment: .top) {
+            if !first {
+                Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, 72)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func memberLine(_ member: L09LiveBoardFixture.Member, place: CheinCopy) -> CheinCopy {
+        if ended { return CheinCopy(zh: "本场已结束", en: "Session ended") }
+        if member.ago < 0 { return CheinCopy(zh: "未共享位置", en: "Location off") }
+        return CheinCopy(zh: "\(member.ago) 分钟前 · \(place.zh)", en: "\(member.ago) min ago · \(place.en)")
+    }
+
     /// `P.c7.ring`: done / total on a 30 pt-radius arc, green when finished, vermilion otherwise.
     private var ring: some View {
         let progress = total > 0 ? Double(team.done) / Double(total) : 0
@@ -595,6 +702,10 @@ struct L09LiveBoardTeamDetail: View {
 
 #Preview("club-live-board") {
     NavigationStack { LiveBoardScreen(state: "normal") }
+}
+
+#Preview("club-live-board · team") {
+    NavigationStack { LiveBoardScreen(state: "team") }
 }
 
 #Preview("club-live-board · ended") {
