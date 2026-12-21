@@ -11,6 +11,8 @@ struct L10TeamTitleBlock: View {
     let status: CheinCopy
     var live = true
     var policy: CheinCopy?
+    /// `.clubs-b-badge` tone override (running = lead accent); nil keeps green / grey from `live`.
+    var dot: Color?
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -23,7 +25,7 @@ struct L10TeamTitleBlock: View {
             HStack(spacing: 12) {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(live ? CheinPaper.green : CheinPaper.ink3)
+                        .fill(dot ?? (live ? CheinPaper.green : CheinPaper.ink3))
                         .frame(width: 7, height: 7)
                         .accessibilityHidden(true)
                     Text(status.text(lang))
