@@ -96,13 +96,87 @@ import XCTest
         press("radio.close")
     }
 
+    private let stationTitle = "半张票的早晨 · 公开教学（室内虚构档案）"
+
+    // Shelf ordering changes when an author adds a file. Match a real example button, not a saved draft.
+    private func example(named title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                                         "studio.example.", title)).firstMatch
+    }
+
+    private func firstUnfinishedPrompt() -> XCUIElement {
+        let next = app.descendants(matching: .any)["studio.nextUnfinished"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        let heading = "继续填写第 1 场"
+        XCTAssertTrue(next.label.contains(heading) || next.staticTexts[heading].exists)
+        tap(next, "studio.nextUnfinished")
+        // SwiftUI exposes a vertical TextField as a text view on some simulator versions.
+        let field = app.descendants(matching: .any)["studio.prompt"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        return field
+    }
+
+    private func backToManuscript(_ project: String) throws {
+        let back = app.navigationBars["编辑场景"].buttons.firstMatch
+        tap(back, "编辑场景 · 返回")
+        XCTAssertEqual(try editedProject(), project)
+    }
+
+    func testDawnAdaptationSavesFirstPromptWithoutChangingFrozenSource() throws {
+        continueAfterFailure = false
+        openStudio()
+        let title = "把早晨倒着送"
+        tap(example(named: title), title)
+        let source = try editedProject()
+        XCTAssertEqual(editorTitle.value as? String, title)
+        save("studio.freeze")
+        // The title may already be offscreen at the foot of a long manuscript.
+        XCTAssertTrue(app.buttons["studio.save"].waitForNonExistence(timeout: 8))
+
+        press("studio.play.1." + source)
+        let opening = app.staticTexts["studio.play.prompt"].firstMatch
+        XCTAssertTrue(opening.waitForExistence(timeout: 8))
+        let original = opening.label
+        XCTAssertFalse(original.isEmpty)
+        press("studio.play.close")
+        XCTAssertTrue(opening.waitForNonExistence(timeout: 8))
+
+        press("studio.adapt.1." + source)
+        let copy = try editedProject()
+        XCTAssertNotEqual(copy, source)
+        let field = firstUnfinishedPrompt()
+        let initial = field.value as? String ?? ""
+        XCTAssertTrue(initial.isEmpty || initial == field.placeholderValue)
+        let line = "Read card 17"
+        field.tap()
+        field.typeText(line)
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", line), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed)
+        try backToManuscript(copy)
+        save("studio.save")
+        app.terminate()
+
+        openStudio()
+        press("studio.edit." + copy)
+        XCTAssertEqual(try editedProject(), copy)
+        // No payoff has been written, so the same scene must still be the first incomplete one.
+        XCTAssertEqual(firstUnfinishedPrompt().value as? String, line)
+        try backToManuscript(copy)
+        save("studio.save")
+        press("studio.play.1." + source)
+        XCTAssertTrue(opening.waitForExistence(timeout: 8))
+        XCTAssertEqual(opening.label, original)
+        XCTAssertNotEqual(opening.label, line)
+        press("studio.play.close")
+    }
+
     func testStationLessonBothEndingsFromHome() throws {
         continueAfterFailure = false
         for leave in [true, false] {
             openStudio()
-            press("studio.example.0")
+            let title = stationTitle
+            tap(example(named: title), title)
             let project = try editedProject()
-            let title = "半张票的早晨 · 公开教学（室内虚构档案）"
             XCTAssertEqual(editorTitle.value as? String, title)
             save("studio.freeze")
             press("studio.play.1." + project)
@@ -182,10 +256,10 @@ import XCTest
     func testBundledStoryOpensAsEditableCopyThenPlaysLockedEdition() throws {
         continueAfterFailure = false
         openStudio()
-        let sample = app.buttons["studio.example.0"].firstMatch
+        let sample = example(named: stationTitle)
         XCTAssertTrue(sample.waitForExistence(timeout: 8))
         let title = sample.label
-        press("studio.example.0")
+        tap(sample, title)
         let project = try editedProject()
         XCTAssertEqual(editorTitle.value as? String, title)
         save("studio.freeze")
