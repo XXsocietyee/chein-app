@@ -313,9 +313,14 @@ final class L14Session: ObservableObject {
     /// A read-only copy one page down the stack, drawn under the edge swipe (proto.js paints the previous
     /// screen at −30% sliding to 0 and brightening as the finger moves).
     func peek() -> L14Session? {
-        guard routes.count > 1 else { return nil }
+        peek(keeping: routes.count - 1)
+    }
+
+    /// The same read-only copy cut after the first `count` pages (QA-111: the page under a system push).
+    func peek(keeping count: Int) -> L14Session? {
+        guard count > 0, routes.count > count else { return nil }
         let copy = L14Session(pageID: route.pageID, state: route.state, lang: lang)
-        copy.routes = Array(routes.dropLast())
+        copy.routes = Array(routes.prefix(count))
         copy.titles = titles
         copy.invoices = invoices
         copy.applyGroups = applyGroups
@@ -390,6 +395,18 @@ final class L14Session: ObservableObject {
         } else {
             apply()
         }
+    }
+
+    /// QA-111: the host stack's system back or edge swipe popped wallet pages (`L14SystemStack`); `count` stay.
+    /// The same clean-up as `back()`, without its slide (the system push animates).
+    func popSystem(toCount count: Int) {
+        guard count > 0, routes.count > count else { return }
+        if route.pageID != "invoice-title-edit" || routes.count - count > 1 { newTitleDraft = nil }
+        pushing = false
+        sheet = nil
+        sheetBehind.removeAll()
+        dialog = nil
+        routes = Array(routes.prefix(count))
     }
 
     func setState(_ state: String) {
