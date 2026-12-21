@@ -944,7 +944,7 @@ struct RoamNearbyPage: View {
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            CheinButton(L03Text.done.text(lang)) { sheet = nil }
+            // QA-240: Done is the header's system `.confirmationAction` only; no second 完成 under the options.
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
