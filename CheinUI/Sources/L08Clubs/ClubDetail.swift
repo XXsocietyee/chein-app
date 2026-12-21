@@ -251,6 +251,8 @@ struct ClubDetailPage: View {
     @State private var memberShift = 0
     @State private var tabTaps = 0
     @State private var boardToken = 0
+    /// QA-243: the live 本团贡献榜 (`api/club/leaderboard`); nil until the first read for this club and sort.
+    @State private var liveBoard: CheinLoad<[L08LiveBoardRow]>?
     @State private var scrollTarget: String?
     @State private var posterSaving = false
     @State private var pushed: L08DtPush?
@@ -1634,10 +1636,9 @@ struct ClubDetailPage: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "切换榜单排序", en: "Change leaderboard sorting").text(lang)))
                 }
             }
+            .task(id: "\(live?.clubID ?? "")|\(sortIndex)|\(role.joined)|\(boardToken)") { await loadLiveBoard() }
             if role.joined && sortedBoard.isEmpty {
-                L08Text(copy: CheinCopy(zh: "贡献榜暂未开放", en: "Leaderboard not available yet"), style: .footnote, color: CheinPaper.ink3)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                    .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+                boardStatus
             } else if role.joined {
                 VStack(spacing: 0) {
                     ForEach(sortedBoard) { row in
@@ -1645,7 +1646,13 @@ struct ClubDetailPage: View {
                             L08Text(copy: row.detail, style: .footnote, color: CheinPaper.ink3)
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         } else {
-                            Button { profile(row.name.zh == "你" ? CheinCopy(zh: "探索者", en: "Explorer") : row.name) } label: {
+                            Button {
+                                if live != nil {
+                                    profile(of: L08Person(id: row.id, name: row.name, role: "member", level: 0, joined: CheinCopy(zh: "", en: "")))
+                                } else {
+                                    profile(row.name.zh == "你" ? CheinCopy(zh: "探索者", en: "Explorer") : row.name)
+                                }
+                            } label: {
                                 HStack {
                                     L08Text(copy: CheinCopy(zh: "\(row.rank)", en: "\(row.rank)"), style: .body, weight: .bold, color: row.rank <= 3 ? CheinColor.warning : CheinPaper.ink3)
                                         .frame(minWidth: CheinSpace.titleToContent)
@@ -1715,8 +1722,64 @@ struct ClubDetailPage: View {
     }
 
     /// The prototype's 榜单排序 only relabels the header and replays the board's rise (`.clubs-a-insert`);
-    /// the rows keep their order.
-    private var sortedBoard: [L08BoardRow] { live == nil ? L08Data.board : [] }
+    /// the rows keep their order. Live (QA-243): the server's board for the chosen sort, folded like the MP.
+    private var sortedBoard: [L08BoardRow] {
+        guard live != nil else { return L08Data.board }
+        guard case .loaded(let rows)? = liveBoard else { return [] }
+        return rows.map { row in
+            let name = row.name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: row.name, en: row.name)
+            if let hidden = row.hidden {
+                return L08BoardRow(id: row.id, rank: 0, name: CheinCopy(zh: "", en: ""),
+                                   detail: CheinCopy(zh: "⋯ 中间 \(hidden) 人", en: "⋯ \(hidden) people in between"),
+                                   points: "", me: false, gap: true, hidden: hidden)
+            }
+            // Live rows keep the member id, so a tap opens that member (`profile(of:)`).
+            return L08BoardRow(id: String(row.memberID), rank: row.rank,
+                               name: row.me ? CheinCopy(zh: "你", en: "You") : name,
+                               detail: CheinCopy(zh: row.detailZH, en: row.detailEN),
+                               points: lang == .en ? row.pointsEN : row.pointsZH,
+                               me: row.me, gap: false, hidden: 0, avatar: row.avatarURL)
+        }
+    }
+
+    /// QA-243: the board's own state instead of a dead 「贡献榜暂未开放」 (MP E-09: a failure is not 「还没有人」).
+    @ViewBuilder private var boardStatus: some View {
+        if live != nil, case .failed? = liveBoard {
+            Button { liveBoard = nil; boardToken += 1 } label: {
+                L08Text(copy: CheinCopy(zh: "榜单加载失败，轻点重试", en: "Couldn't load the leaderboard. Tap to retry"), style: .footnote, color: CheinPaper.ink3)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                    .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L08PressStyle())
+        } else if live != nil, case .empty? = liveBoard {
+            L08Text(copy: boardEmptyCopy, style: .footnote, color: CheinPaper.ink3)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+        } else if live != nil {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载榜单", en: "Loading leaderboard").text(lang)))
+        }
+    }
+
+    /// MP detail js `leaderboardEmptyTitle(sortBy)`.
+    private var boardEmptyCopy: CheinCopy {
+        switch sortIndex {
+        case 1: return CheinCopy(zh: "本周还没有人跑出里程", en: "No one has logged distance this week")
+        case 2: return CheinCopy(zh: "本周还没有人跑出用时", en: "No one has logged a time this week")
+        default: return CheinCopy(zh: "本周还没有人产生贡献", en: "No contributions this week yet")
+        }
+    }
+
+    /// QA-243: one read per club, sort and retry (`boardToken`), only for members (the board is behind membership).
+    private func loadLiveBoard() async {
+        guard let liveData, let live, role.joined else { return }
+        let result: CheinLoad<[L08LiveBoardRow]> = await liveData.clubBoard(clubID: live.clubID, sort: sortIndex)
+        if Task.isCancelled { return }
+        liveBoard = result
+    }
 
     /// One inline meta item: bold value with its label before or after it ("6/20 已报名", "路线 3.2km").
     private func eventStat(_ value: String, before: CheinCopy?, after: CheinCopy?) -> some View {

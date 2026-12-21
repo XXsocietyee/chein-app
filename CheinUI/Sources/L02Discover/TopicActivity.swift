@@ -189,20 +189,25 @@ struct L02TopicList: View {
     @ViewBuilder
     private var content: some View {
         if current == "loading" {
-            // `A1.skel('rows', 5)`: stamp-sized block + two text lines per row.
+            // Reference topic-list@loading (`A1.skel('rows', 5)` inside the `.a1-list` card): block + two lines per row.
             VStack(spacing: 0) {
-                ForEach(0..<5, id: \.self) { _ in
-                    HStack(spacing: 16) {
-                        G1CSkeletonBlock(height: 92, radius: 4, width: 76)
+                ForEach(0..<5, id: \.self) { i in
+                    HStack(spacing: 14) {
+                        G1CSkeletonBlock(height: 52, radius: 8, width: 52)
                         VStack(alignment: .leading, spacing: 8) {
-                            G1CSkeletonBlock(height: 16, radius: 4, width: 140)
-                            G1CSkeletonBlock(height: 13, radius: 4, width: 100)
+                            G1CSkeletonBlock(height: 14, radius: 4, width: 150)
+                            G1CSkeletonBlock(height: 11, radius: 4, width: 100)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 11)
+                    .overlay(alignment: .bottom) {
+                        if i < 4 { Rectangle().fill(CheinColor.separator).frame(height: 0.5).padding(.leading, 66) }
+                    }
                 }
             }
+            .padding(.horizontal, 12)
+            .background(CheinColor.surface.opacity(0.5), in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, L02TALayout.paperSide)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))

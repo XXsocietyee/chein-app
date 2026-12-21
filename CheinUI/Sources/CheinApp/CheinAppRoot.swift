@@ -170,9 +170,10 @@ public enum CheinApp {
             guard let lane = CheinLane.owner[id] else { return nil }
             // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
             if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
-                return lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang)
+                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary())
             }
-            return lane.screen(id, state: state, params: params, lang: lang)
+            // U10d: every routed page is a role boundary; while it is on screen its role sets the presentation's scheme.
+            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
         }
     }
 }
@@ -190,8 +191,6 @@ public struct CheinAppRoot: View {
     private let account: CheinCurrentAccount?
     private let destination: (@MainActor (String) -> AnyView)?
     private let open: CheinOpenRequest?
-    /// QA-193: the scheme the page on top declares (`cheinPageColorScheme`); nil keeps the player side dark.
-    @State private var pageScheme: ColorScheme?
 
     public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh,
                 account: CheinCurrentAccount?, open: CheinOpenRequest? = nil,
@@ -239,8 +238,9 @@ public struct CheinAppRoot: View {
         L01FrameShell(page: page, state: state)
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
-            .onPreferenceChange(CheinPageColorSchemeKey.self) { pageScheme = $0 }
-            .preferredColorScheme(pageScheme ?? .dark)
+            // U10d (QA-193 / QA-182): the window's scheme follows the role of the page on screen (player dark, merchant
+            // light, never the system appearance); sheets and covers apply theirs at `cheinOwnsNavigation()`.
+            .cheinRolePresentation(default: .dark)
             .cheinAccentTint()
     }
 }
@@ -263,6 +263,7 @@ private struct CheinSessionDestination: View {
             content.environment(\.cheinLocalBack, nil)
         }
         .cheinContentOwnsSystemBar(pushed)
+        .cheinRoleBoundary()
     }
 }
 

@@ -178,8 +178,9 @@ struct ObjectCardsPage: View {
             }
         case "error":
             ScrollView {
+                // `.fill` keeps the halo tile: the p3-object-cards@error reference shows it above the going-back line.
                 L05Status(
-                    symbol: "exclamationmark.triangle",
+                    symbol: "exclamationmark.triangle.fill",
                     title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"),
                     detail: CheinCopy(zh: "正在返回…", en: "Going back…"),
                     boxed: true

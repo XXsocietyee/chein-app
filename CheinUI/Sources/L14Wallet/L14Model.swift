@@ -861,10 +861,17 @@ final class L14Session: ObservableObject {
     }
 
     func pointGroups() -> [L14PointGroup] {
+        // QA-150: live rows are filtered first and then windowed, so 获得 / 使用 show their first 20 matches and
+        // 加载更多 reveals more of them; windowing first could leave a filtered window empty while matches remain.
+        if let livePoints { return livePointWindow(filteredPoints(livePoints)) }
         var groups = L14Fixture.recentPoints
         if showOlderPoints { groups.append(L14Fixture.olderPoints) }
-        if let livePoints { groups = livePointWindow(livePoints) }
-        return groups.compactMap { group in
+        return filteredPoints(groups)
+    }
+
+    /// The 全部 / 获得 / 使用 segment applied to month groups; a group with no matching row is dropped.
+    func filteredPoints(_ groups: [L14PointGroup]) -> [L14PointGroup] {
+        groups.compactMap { group in
             let rows = group.rows.filter { row in
                 switch pointFilter {
                 case 1: return row.delta > 0

@@ -89,10 +89,11 @@ struct L05AlbArt: View {
                 .accessibilityAddTraits(.isHeader)
             if let actionTitle, let action {
                 Group {
+                    // References p3-badge-wall@error / @signed-out, p3-stamp-album@error: one full-width white button.
                     if busy {
-                        L05BusyButton(title: actionTitle, compact: true, action: action)
+                        L05BusyButton(title: actionTitle, action: action)
                     } else {
-                        L05AlbPillButton(title: actionTitle, compact: true, action: action)
+                        L05AlbPillButton(title: actionTitle, action: action)
                     }
                 }
                 .padding(.top, CheinRadius.s + 2)

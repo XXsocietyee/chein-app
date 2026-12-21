@@ -150,7 +150,11 @@ import QuestifyCore
 
     private func result(_ owner: RoamLiveSessionController) -> L03WalkResult? {
         guard owner.phase == .finished, let fact = owner.settlement, fact.hasCompleteSettlement, let settlement = fact.result else { return nil }
-        let recordID: String = owner.completedHistory.map { String($0.timestamp) } ?? ""
+        // QA-260: 查看本次记录 opens the settled server session (`roam-record/server:<id>`, api/roam/passport/record),
+        // the same source the 漫游记录 row reads, not a device-history lookup that a just-finished walk may not be in yet.
+        let recordID: String = owner.completedHistory.map { reference in
+            reference.serverSessionID > 0 ? "server:" + String(reference.serverSessionID) : String(reference.timestamp)
+        } ?? ""
         return L03WalkResult(
             recordID: recordID,
             distanceKm: max(0, lastDistanceMeters) / 1000,

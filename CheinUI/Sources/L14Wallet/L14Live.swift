@@ -110,7 +110,7 @@ extension L14Session {
                 let groups = l14PointGroups(rows)
                 livePoints = groups
                 pointLimit = 20
-                showOlderPoints = rows.count <= pointLimit
+                showOlderPoints = filteredPointTotal(groups) <= pointLimit
                 l14Settle(rows.isEmpty ? "empty" : "normal")
             case .empty:
                 livePoints = []
@@ -562,10 +562,22 @@ extension L14Session {
     }
 
     func revealMorePoints(_ groups: [L14PointGroup]) {
-        let total = groups.reduce(0) { $0 + $1.rows.count }
         pointLimit += 20
-        showOlderPoints = pointLimit >= total
+        showOlderPoints = pointLimit >= filteredPointTotal(groups)
         chime(.selection)
+    }
+
+    /// Rows the current segment can show (QA-150: the window and the end note count the filtered list).
+    func filteredPointTotal(_ groups: [L14PointGroup]) -> Int {
+        filteredPoints(groups).reduce(0) { $0 + $1.rows.count }
+    }
+
+    /// QA-150: a new segment starts again at the first 20 of its own rows, and ends where they end.
+    func choosePointFilter(_ filter: Int) {
+        pointFilter = filter
+        guard let livePoints else { return }
+        pointLimit = 20
+        showOlderPoints = pointLimit >= filteredPointTotal(livePoints)
     }
 
     func pointDeltaText(_ row: L14Point) -> String {

@@ -1593,12 +1593,7 @@ private struct L02SQStateBox: View {
     var body: some View {
         VStack(spacing: L02SQMetric.gap) {
             if let symbol {
-                Image(systemName: symbol)
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinPaper.ink2)
-                    .frame(width: L02SQMetric.stateIcon, height: L02SQMetric.stateIcon)
-                    .background(CheinPaper.card, in: Circle())
-                    .accessibilityHidden(true)
+                L02HaloTile(symbol: symbol)
             }
             Text(title)
                 .font(.chein(.title3, weight: .bold))
@@ -1620,10 +1615,6 @@ private struct L02SQStateBox: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs * 3 / 4)
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-        .overlay(
-            CheinRadius.continuous(CheinRadius.card)
-                .stroke(CheinPaper.line, lineWidth: L02SQMetric.hairline)
-        )
         .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.titleToContent)
         .padding(.vertical, compact ? CheinSpace.side * 5 / 4 : CheinSpace.sectionTop + CheinRadius.s * 5 / 6)
         .l02Rise()

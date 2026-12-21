@@ -741,15 +741,22 @@ struct L03StateBox: View {
     var actionTitle: String?
     var enabled = true
     var disabledReason: String?
+    /// The 12-20 error references (poi-detail, official-routes, official-route) show no icon above the title.
+    var icon = true
+    /// An auto-width capsule (`.state-box .btn{width:auto}`) instead of the full-width button.
+    var pill = false
     var action: (() -> Void)?
 
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
+            if icon {
+                Image(systemName: symbol)
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .background(CheinColor.surface, in: Circle())
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -763,27 +770,96 @@ struct L03StateBox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let actionTitle, let action {
-                CheinButton(actionTitle, enabled: enabled, disabledReason: disabledReason, action: action)
+                if pill {
+                    Button(action: action) {
+                        Text(actionTitle)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, CheinSpace.side + 6)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(L03PressStyle())
+                    .disabled(!enabled)
+                } else {
+                    CheinButton(actionTitle, enabled: enabled, disabledReason: disabledReason, action: action)
+                }
             }
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity)
+        // RJ.error sits in the upper third of the page in the references, not under the title.
+        .padding(.top, icon ? 0 : CheinSpace.rowHeight * 1.8)
     }
 }
 
 struct L03Skeleton: View {
+    /// `rows`: plain bars. `routeCards`: the official-route card (170 pt cover, three lines, two chips) the 12-20
+    /// loading references show. `detail`: proto.js `ui.skeleton('detail')` (260 pt hero, two lines, two blocks).
+    enum Kind { case rows, routeCards, detail }
     var rows = 4
+    var kind: Kind = .rows
     @Environment(\.cheinLang) private var lang
 
+    private func bar(_ height: CGFloat, share: CGFloat = 1, radius: CGFloat = CheinRadius.xs) -> some View {
+        GeometryReader { geo in
+            CheinRadius.continuous(radius)
+                .fill(CheinColor.surface)
+                .frame(width: geo.size.width * share, height: height)
+        }
+        .frame(height: height)
+    }
+
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ForEach(0..<rows, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.m)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.fieldHeight)
+        Group {
+            switch kind {
+            case .rows:
+                VStack(spacing: CheinSpace.cardGap) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        CheinRadius.continuous(CheinRadius.m)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.fieldHeight)
+                    }
+                }
+                .padding(CheinSpace.side)
+            case .routeCards:
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: CheinRadius.s) {
+                            Rectangle().fill(CheinColor.surface.opacity(0.7)).frame(height: CheinSpace.rowHeight * 2.75)
+                            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                                bar(CheinRadius.s + 2, share: 0.55)
+                                bar(CheinRadius.s + 2)
+                                bar(CheinRadius.s + 2, share: 0.85)
+                                HStack(spacing: CheinRadius.xs) {
+                                    Capsule().fill(CheinColor.surface).frame(width: 60, height: 22)
+                                    Capsule().fill(CheinColor.surface).frame(width: 40, height: 22)
+                                }
+                            }
+                            .padding(.horizontal, CheinRadius.l)
+                            .padding(.bottom, CheinRadius.l)
+                        }
+                        .background(CheinColor.surface.opacity(0.35))
+                        .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    }
+                }
+                .padding(CheinSpace.side)
+            case .detail:
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    Rectangle().fill(CheinColor.surface.opacity(0.7)).frame(height: 260)
+                    VStack(alignment: .leading, spacing: CheinRadius.s) {
+                        bar(28, share: 0.7, radius: CheinRadius.s)
+                        bar(16, share: 0.5)
+                        CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: 120)
+                        CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: 120)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side - CheinRadius.s)
+                }
             }
         }
-        .padding(CheinSpace.side)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(L03Text.loading.text(lang))
     }
 }
@@ -1008,10 +1084,11 @@ struct L03IconButton: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(filled ? CheinColor.primaryText : CheinColor.textPrimary)
+                // Disabled reads as the grey `.btn[disabled]` (roam-start@no-permission reference), not a cream fill.
+                .foregroundStyle(!enabled ? CheinColor.textSecondary : filled ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .padding(.horizontal, CheinSpace.side)
-                .background(filled ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .background(filled && enabled ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(L03PressStyle())
             .disabled(!enabled)
@@ -1164,5 +1241,38 @@ struct L03FlowRow: Layout {
             x += size.width + spacing
             line = max(line, size.height)
         }
+    }
+}
+
+/// The proto.js state icon: a 64 pt raised tile with a hairline edge and a drop shadow, inside two faint rings.
+struct L03HaloTile: View {
+    let symbol: String
+    private static let tile: CGFloat = 64
+    private static let inner: CGFloat = 104
+    private static let outer: CGFloat = 148
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolVariant(.fill)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: Self.tile, height: Self.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.sheet], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.4), radius: 12, y: 8)
+            .background {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.07), lineWidth: 1)
+                        .frame(width: Self.inner, height: Self.inner)
+                    Circle().stroke(Color.white.opacity(0.035), lineWidth: 1)
+                        .frame(width: Self.outer, height: Self.outer)
+                }
+                .allowsHitTesting(false)
+            }
+            .padding(.bottom, CheinRadius.xs)
+            .accessibilityHidden(true)
     }
 }

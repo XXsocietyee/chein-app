@@ -412,13 +412,16 @@ struct L04Hexagon: Shape {
 }
 
 enum L04Entry: Equatable {
-    case local, session(String), missingRecord
+    case local, session(String), missingRecord, officialEvent
 
     static func resolve(_ id: String, hosted: Bool) -> Self {
         guard hosted else { return .local }
         // roam-passport and roam-history read live data through `L04PassportData` now.
         switch id {
         case "roam-record": return .missingRecord
+        // QA-259 (owner 12-19 #1): the 官方活动 tile opens the live official event (MP onPassportPlayTap('event')),
+        // never the checkout lane's id-less unavailable page.
+        case "official-detail": return .officialEvent
         default: return .local
         }
     }
@@ -443,6 +446,13 @@ struct L04Router: View {
                     .environment(\.cheinLocalBack, { close() })
             } else {
                 CheinBackButton { close() }
+            }
+        case .officialEvent:
+            if let sessionPage {
+                sessionPage(CheinSessionPage.roamOfficialEvent)
+                    .environment(\.cheinLocalBack, { close() })
+            } else {
+                localPage
             }
         case .missingRecord:
             if let sessionPage, let id = params["ts"], !id.isEmpty {
@@ -583,15 +593,61 @@ extension View {
 }
 
 struct L04StateBox: View {
+    /// `card`: the lane's filled card. `halo`: the 12-20 reference box (64 pt tile in two rings, no card, auto-width
+    /// pill). `plain`: RJ.error as referenced (no glyph, no card, auto-width pill).
+    enum Style { case card, halo, plain }
     let symbol: String
     let title: CheinCopy
     var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var primary: Bool = true
+    var style: Style = .card
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        if style == .card {
+            cardBody
+        } else {
+            VStack(spacing: 0) {
+                if style == .halo {
+                    L04HaloTile(symbol: symbol)
+                        .padding(.bottom, CheinRadius.card - 2)
+                }
+                Text(title.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap(.center)
+                if let detail {
+                    Text(detail.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap(.center)
+                        .frame(maxWidth: 260)
+                        .padding(.top, CheinRadius.xs)
+                }
+                if let actionTitle, let action {
+                    L04Hit(haptic: .medium, action: action) {
+                        Text(actionTitle.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .l04Wrap(.center)
+                            .padding(.horizontal, CheinSpace.side + 6)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .padding(.top, CheinRadius.card + 2)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.sectionTop)
+            // RJ.error (plain) sits in the upper third of the page in the references.
+            .padding(.top, style == .plain ? CheinSpace.rowHeight * 1.6 : 0)
+        }
+    }
+
+    private var cardBody: some View {
         VStack(spacing: CheinSpace.side) {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
@@ -616,6 +672,38 @@ struct L04StateBox: View {
         .frame(maxWidth: .infinity)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// The proto.js state icon: a 64 pt raised tile with a hairline edge and a drop shadow, inside two faint rings.
+struct L04HaloTile: View {
+    let symbol: String
+    private static let tile: CGFloat = 64
+    private static let inner: CGFloat = 104
+    private static let outer: CGFloat = 148
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolVariant(.fill)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: Self.tile, height: Self.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.sheet], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.4), radius: 12, y: 8)
+            .background {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.07), lineWidth: 1)
+                        .frame(width: Self.inner, height: Self.inner)
+                    Circle().stroke(Color.white.opacity(0.035), lineWidth: 1)
+                        .frame(width: Self.outer, height: Self.outer)
+                }
+                .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
     }
 }
 

@@ -6,7 +6,7 @@ public enum L20Play {
     /// Titles and states are the prototype page registrations. Do not invent ids.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "play-kit", title: "玩法", states: PlayKits.order),
-        CheinPageSpec(id: "play-arrive", title: "到达核验", states: ["approaching", "in-range", "too-far", "weak-gps", "guard", "appeal", "appeal-sent", "pending", "passed", "offline"]),
+        CheinPageSpec(id: "play-arrive", title: "到达核验", states: ["approaching", "in-range", "too-far", "weak-gps", "guard", "blocked", "appeal", "appeal-sent", "reverify", "rejected", "pending", "passed", "offline", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
         CheinPageSpec(id: "play-scan", title: "扫码到达", states: ["normal", "torch", "manual", "success", "invalid", "denied"]),
         CheinPageSpec(id: "play-proof", title: "拍照证明", states: ["consent", "capture", "scoring", "pass", "fail", "pending"]),
         CheinPageSpec(id: "play-lead", title: "领队台", states: ["leader", "not-started", "member", "broadcast", "verify", "settle", "settled"]),

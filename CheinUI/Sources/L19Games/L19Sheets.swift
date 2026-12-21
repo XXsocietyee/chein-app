@@ -11,16 +11,25 @@ struct L19SheetHost: View {
             ScrollView {
                 // proto play-session sheets on the 朱印 skin: Close circle leading, the title large under it, then rows.
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
-                        model.sheet = nil
-                        model.report(CheinCopy(zh: "先收起", en: "Put that away"))
+                    if sheet.inlineTitle {
+                        // `<h4>`: Close leading, one centred title line on the same row.
+                        ZStack {
+                            Text(title)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                                .padding(.horizontal, CheinHit.minimum + 8)
+                                .accessibilityAddTraits(.isHeader)
+                            close.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(minHeight: CheinHit.minimum)
+                    } else {
+                        close.frame(minHeight: CheinHit.minimum)
+                        Text(title)
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
                     }
-                    .frame(minHeight: CheinHit.minimum)
-                    Text(title)
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
                     content
                 }
                 .padding(.horizontal, 20)
@@ -28,6 +37,15 @@ struct L19SheetHost: View {
             }
             .background(CheinPaper.card)
             if model.sheet != nil { L19OutcomeBanner() }
+            // 联系主办 / 联系商家 confirm over the tools sheet that opened it (the page's own dialog sits under the sheet).
+            L19DialogCard(inSheet: true)
+        }
+    }
+
+    private var close: some View {
+        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
+            model.sheet = nil
+            model.report(CheinCopy(zh: "先收起", en: "Put that away"))
         }
     }
 
@@ -51,7 +69,13 @@ struct L19SheetHost: View {
         case .mappop: return L19Copy.mapWord.text(lang)
         case .card: return L19Copy.card.text(lang)
         case .item: return model.itemPrompt?.name.text(lang) ?? L19Copy.items.text(lang)
-        case .freeMenu: return L19Copy.tools.text(lang)
+        case .freeMenu: return L19PlayMenuCopy.freeTitle.text(lang)
+        case .broadcast, .broadcastOff: return L19PlayMenuCopy.teamBroadcast.text(lang)
+        case .teamPos: return L19PlayMenuCopy.teamPos.text(lang)
+        case .board: return L19PlayMenuCopy.board.text(lang)
+        case .station:
+            let stop = model.theme.orderedStops.first { model.doneStops.contains($0.id) } ?? model.theme.orderedStops.first
+            return L19PlayMenuCopy.stationDone(stop?.number ?? 1).text(lang)
         }
     }
 
@@ -78,6 +102,11 @@ struct L19SheetHost: View {
         case .card: card
         case .item: item
         case .freeMenu: freeMenu
+        case .broadcast: L19BroadcastSheet()
+        case .broadcastOff: L19BroadcastOffSheet()
+        case .teamPos: L19TeamPosSheet()
+        case .board: L19BoardSheet()
+        case .station: L19StationSheet()
         }
     }
 
@@ -110,63 +139,78 @@ struct L19SheetHost: View {
         }
     }
 
+    /// play-session.js `tools` (owner-1219c v4 align): 队伍广播, 联系主办 + dial note; 同路的人 · 第 2 名, 暂停这一局 (tap pause,
+    /// hold 3 s end), 队伍位置 3/4, 切换章节, 旅程手记, 我的权益 · 入场码; then cast / hints / clues / rewards / score / scan;
+    /// then the toggles and 外观与配色; opt-play-arrive.js adds 到达与核验.
     private var tools: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            tool(L19Copy.samePath.text(lang), L19Copy.samePathDetail.text(lang)) { model.sheet = .peers }
-            tool(model.paused ? L19Copy.resumeRound.text(lang) : L19Copy.pauseRound.text(lang), model.paused ? (lang == .en ? "The clock continues from where it stopped" : "计时从暂停处接着走") : (lang == .en ? "The clock stops. Progress stays." : "计时停下，进度保留")) {
-                model.ask(
-                    .pauseRound,
-                    title: model.paused ? L19Copy.resumeAsk : L19Copy.pauseAsk,
-                    message: CheinCopy(
-                        zh: model.paused ? "计时从暂停处接着走" : "计时停下，进度保留",
-                        en: model.paused ? "The clock continues from where it stopped" : "The clock stops. Progress stays."
-                    ),
-                    confirm: model.paused ? L19Copy.resume : L19Copy.pause,
-                    cancel: L19Copy.cancel
-                )
+        VStack(alignment: .leading, spacing: 12) {
+            L19MenuHead(free: false)
+            L19MenuGroup {
+                menuRow("person.fill", L19PlayMenuCopy.samePath.text(lang), L19PlayMenuCopy.samePathSub.text(lang), value: L19PlayMenuCopy.rankTwo.text(lang)) { model.sheet = .board }
+                L19HoldRow()
+                menuRow("person.2.fill", L19PlayMenuCopy.teamPos.text(lang), L19PlayMenuCopy.teamPosRowSub.text(lang), value: "3/4") { model.sheet = .teamPos }
+                menuRow("arrow.triangle.swap", L19Copy.switchChapter.text(lang), "\(L19ChapterWords.title(model.chapterIndex, lang: lang)) · \(lang == .en ? "\(model.playable.count) chapters" : "共 \(model.playable.count) 章")") {
+                    model.sheet = .chapters
+                }
+                menuRow("book.fill", L19Copy.journal.text(lang), lang == .en ? "Photos, notes, and the stops you passed" : "照片、留言和路过的站") { openJournal() }
+                menuRow("ticket.fill", L19PlayMenuCopy.ticket.text(lang), L19PlayMenuCopy.ticketSub.text(lang)) { model.sheet = .qr }
             }
-            tool(L19Copy.switchChapter.text(lang), "\(L19ChapterWords.title(model.chapterIndex, lang: lang)) · \(lang == .en ? "\(model.playable.count) chapters" : "共 \(model.playable.count) 章")") {
-                model.sheet = .chapters
+            L19MenuGroup {
+                menuRow("person.3.fill", L19Copy.cast.text(lang), L19Copy.castDetail.text(lang)) { model.sheet = .cast }
+                menuRow("lightbulb.fill", L19Copy.hint.text(lang), model.currentStop?.name.text(lang) ?? L19Copy.noStop.text(lang)) { model.sheet = .hints }
+                menuRow("magnifyingglass", L19Copy.clues.text(lang), L19Copy.cluesDetail.text(lang)) { model.sheet = .clues }
+                menuRow("gift.fill", L19Copy.rewards.text(lang), L19Copy.bagAndTasks.text(lang)) { model.sheet = .bag }
+                menuRow("star.fill", L19Copy.roundTime.text(lang), lang == .en ? "0:42 · \(model.points) \(L19Copy.pointsWord.en)" : "0:42 · \(model.points) \(L19Copy.pointsWord.zh)") { model.go("orient-score") }
+                menuRow("qrcode", L19Copy.scanArrive.text(lang), L19Copy.scanOnSite.text(lang)) { model.scanArrive() }
             }
-            tool(L19Copy.journal.text(lang), lang == .en ? "Photos, notes, and the stops you passed" : "照片、留言和路过的站") {
-                model.sheet = nil
-                model.show("journal")
-                model.report(CheinCopy(zh: "手记翻开了", en: "The notes are open"))
+            L19MenuGroup {
+                menuToggle("mappin", L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
+                menuToggle("bell.fill", L19Copy.reminder.text(lang), L19Copy.reminderDetail.text(lang), model.reminderOn) { model.toggleReminder() }
+                menuToggle("music.note", L19Copy.music.text(lang), L19Copy.musicDetail.text(lang), model.musicOn) { model.toggleMusic() }
+                menuToggle("bubble.left.fill", L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.toggleNarration() }
+                menuToggle("sparkles", L19Copy.motion.text(lang), L19Copy.motionDetail.text(lang), model.motionOn) { model.toggleMotion() }
+                menuRow("paintpalette.fill", L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {
+                    model.go("theme-editor")
+                }
             }
-            tool(L19Copy.benefits.text(lang), L19Copy.benefitsDetail.text(lang)) { model.sheet = .qr }
-            tool(L19Copy.cast.text(lang), L19Copy.castDetail.text(lang)) { model.sheet = .cast }
-            tool(L19Copy.hint.text(lang), model.currentStop?.name.text(lang) ?? L19Copy.noStop.text(lang)) { model.sheet = .hints }
-            tool(L19Copy.clues.text(lang), L19Copy.cluesDetail.text(lang)) { model.sheet = .clues }
-            tool(L19Copy.rewards.text(lang), L19Copy.bagAndTasks.text(lang)) { model.sheet = .bag }
-            tool(L19Copy.roundTime.text(lang), lang == .en ? "0:42 · \(model.points) \(L19Copy.pointsWord.en)" : "0:42 · \(model.points) \(L19Copy.pointsWord.zh)") {
-                model.go("orient-score")
+            arrival
+        }
+    }
+
+    /// opt-play-arrive.js wraps the tools sheet with a 到达与核验 group of five pushes.
+    private var arrival: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            L19SectionTitle(text: L19ToolsArrivalCopy.section.text(lang)).padding(.top, 12)
+            L19MenuGroup {
+                menuRow("location.fill", L19ToolsArrivalCopy.arrive.text(lang), L19ToolsArrivalCopy.arriveDetail.text(lang)) { model.go("play-arrive", state: "approaching") }
+                menuRow("qrcode.viewfinder", L19ToolsArrivalCopy.scan.text(lang), L19ToolsArrivalCopy.scanDetail.text(lang)) { model.go("play-scan") }
+                menuRow("camera.fill", L19ToolsArrivalCopy.proof.text(lang), L19ToolsArrivalCopy.proofDetail.text(lang)) { model.go("play-proof", state: "consent") }
+                menuRow("flag.fill", L19ToolsArrivalCopy.lead.text(lang), L19ToolsArrivalCopy.leadDetail.text(lang)) { model.go("play-lead") }
+                menuRow("sensor.fill", L19ToolsArrivalCopy.sensor.text(lang), L19ToolsArrivalCopy.sensorDetail.text(lang)) { model.go("play-sensor") }
             }
-            tool(L19Copy.scanArrive.text(lang), L19Copy.scanOnSite.text(lang)) { model.scanArrive() }
-            toggleRow(L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
-            toggleRow(L19Copy.reminder.text(lang), L19Copy.reminderDetail.text(lang), model.reminderOn) { model.toggleReminder() }
-            toggleRow(L19Copy.music.text(lang), L19Copy.musicDetail.text(lang), model.musicOn) { model.toggleMusic() }
-            toggleRow(L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.toggleNarration() }
-            toggleRow(L19Copy.motion.text(lang), L19Copy.motionDetail.text(lang), model.motionOn) { model.toggleMotion() }
-            tool(L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {
-                model.go("theme-editor")
-            }
-            // opt-play-arrive.js wraps the tools sheet with a 到达与核验 group of five pushes.
-            L19SectionTitle(text: L19ToolsArrivalCopy.section.text(lang))
-            tool(L19ToolsArrivalCopy.arrive.text(lang), L19ToolsArrivalCopy.arriveDetail.text(lang)) {
-                model.go("play-arrive", state: "approaching")
-            }
-            tool(L19ToolsArrivalCopy.scan.text(lang), L19ToolsArrivalCopy.scanDetail.text(lang)) {
-                model.go("play-scan")
-            }
-            tool(L19ToolsArrivalCopy.proof.text(lang), L19ToolsArrivalCopy.proofDetail.text(lang)) {
-                model.go("play-proof", state: "consent")
-            }
-            tool(L19ToolsArrivalCopy.lead.text(lang), L19ToolsArrivalCopy.leadDetail.text(lang)) {
-                model.go("play-lead")
-            }
-            tool(L19ToolsArrivalCopy.sensor.text(lang), L19ToolsArrivalCopy.sensorDetail.text(lang)) {
-                model.go("play-sensor")
-            }
+        }
+    }
+
+    private func openJournal() {
+        model.sheet = nil
+        model.show("journal")
+        model.report(CheinCopy(zh: "手记翻开了", en: "The notes are open"))
+    }
+
+    private func menuRow(_ icon: String, _ title: String, _ sub: String, value: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            L19MenuCell(icon: icon, tint: CheinColor.secondaryFill, title: title, sub: sub, value: value)
+        }
+        .buttonStyle(L19PressStyle())
+    }
+
+    private func menuToggle(_ icon: String, _ title: String, _ sub: String, _ isOn: Bool, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            L19MenuCell(icon: icon, tint: CheinColor.secondaryFill, title: title, sub: sub, chevron: false)
+            Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
+                .labelsHidden()
+                .tint(CheinColor.success)
+                .padding(.trailing, 16)
         }
     }
 
@@ -473,31 +517,18 @@ struct L19SheetHost: View {
         }
     }
 
+    /// Free explore keeps 联系商家, 入场码, 旅程手记, 自动记录足迹, 到点提醒, then 到达与核验.
     private var freeMenu: some View {
-        VStack(spacing: CheinSpace.side) {
-            CheinButton(L19Copy.myPerks.text(lang), kind: .secondary) {
-                model.go("free-explore")
+        VStack(alignment: .leading, spacing: 12) {
+            L19MenuHead(free: true)
+            L19MenuGroup {
+                menuRow("ticket.fill", L19PlayMenuCopy.ticketFree.text(lang), L19PlayMenuCopy.ticketSub.text(lang)) { model.sheet = .qr }
+                menuRow("book.fill", L19Copy.journal.text(lang), lang == .en ? "Photos, notes, and the stops you passed" : "照片、留言和路过的站") { openJournal() }
+                menuToggle("mappin", L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
+                menuToggle("bell.fill", L19Copy.reminder.text(lang), L19Copy.reminderDetail.text(lang), model.reminderOn) { model.toggleReminder() }
             }
-            CheinButton(L19Copy.entryCode.text(lang), kind: .secondary) { model.sheet = .qr }
-            CheinButton(L19Copy.journal.text(lang), kind: .secondary) {
-                model.sheet = nil
-                model.show("journal")
-                model.report(CheinCopy(zh: "手记翻开了", en: "The notes are open"))
-            }
+            arrival
         }
-    }
-
-    private func tool(_ title: String, _ detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: title, style: .body, weight: .semibold)
-                if !detail.isEmpty { L19Text(text: detail, style: .footnote, color: CheinPaper.ink2) }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
-        }
-        .buttonStyle(L19PressStyle())
     }
 
     private func toggleRow(_ title: String, _ detail: String, _ isOn: Bool, action: @escaping () -> Void) -> some View {

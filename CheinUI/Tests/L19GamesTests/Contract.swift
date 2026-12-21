@@ -62,3 +62,37 @@ enum L19GamesContract {
         #expect(text.range(of: #"\p{Han}"#, options: .regularExpression) == nil)
     }
 }
+
+/// The gameplay fixture world (Resources/DebugFixtures/gameplay-fixture-1220.json) decodes into the five themes with
+/// their own looks, chapters and stations.
+@Test func fixtureWorldDecodesEveryThemeInItsOwnLook() throws {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Resources/DebugFixtures/gameplay-fixture-1220.json")
+    try L19FixtureWorld.install(json: Data(contentsOf: url))
+    defer { L19FixtureWorld.reset() }
+    let themes = L19Content.themes
+    #expect(themes.map(\.id) == ["9914601", "9913301", "9913601", "9914001", "9914301"])
+    #expect(themes.map(\.family) == ["stardust", "paper", "paper", "survival", "cyber"])
+    #expect(themes.map(\.palette) == ["default", "yellow", "blue", "blue", "default"])
+    #expect(themes.map(\.font) == ["hand", "song", "hand", "kai", "hei"])
+    for theme in themes {
+        #expect(!theme.chapters.isEmpty)
+        #expect(!theme.stops.isEmpty)
+        #expect(theme.orderedStops.first?.number == 1)
+    }
+    #expect(L19FixtureWorld.kits.count == 25)
+    #expect(L19FixtureWorld.tickets.count == 3)
+}
+
+@Test func launchLookParsesThemeAndExplicitForms() throws {
+    #expect(L19LaunchLook.parse("theme3")?.themeIndex == 3)
+    #expect(L19LaunchLook.parse("theme3")?.look == nil)
+    let explicit = try #require(L19LaunchLook.parse("cyber.red.mono.t2"))
+    #expect(explicit.themeIndex == 2)
+    #expect(explicit.look?.family == "cyber")
+    #expect(explicit.look?.palette == "red")
+    #expect(explicit.look?.font == "mono")
+    #expect(L19LaunchLook.parse("paper.xmas.hand.t0") == nil)
+    #expect(L19LaunchLook.parse("nonsense") == nil)
+}

@@ -127,6 +127,10 @@ struct L19GameShell: View {
                 L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
                     .frame(maxWidth: .infinity)
             }
+            if model.pageID == "play-session", reviewPhase == nil, !L19AuditOverlay.applies(model.state) {
+                // zz-team-broadcast.js: the glass 广播 pill (and a pinned broadcast) over the game, outside the nav states.
+                L19PlayMenuOverlay()
+            }
             if showsPlayHUD {
                 // the reference draws the glass 更多 pill over play-session only; orienteering keeps just 开始导航
                 L19GamePlayHUD(showsTools: model.pageID == "play-session", onStartNav: resumeNav)
@@ -145,6 +149,8 @@ struct L19GameShell: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
         .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost))
+        // zzz-1219c-play-menu.js: menu / contact / holding / team-pos / board / station open their sheet on arrival.
+        .task(id: model.state) { model.openPlayMenuState() }
     }
 
     private func endNav() {

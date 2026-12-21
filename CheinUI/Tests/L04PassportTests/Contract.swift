@@ -49,6 +49,8 @@ enum L04PassportContract {
         #expect(L04Entry.resolve(id, hosted: true) == .local)
     }
     #expect(L04Entry.resolve("roam-record", hosted: true) == .missingRecord)
+    // QA-259: the 官方活动 tile is the live official event, not the checkout lane's unavailable page.
+    #expect(L04Entry.resolve("official-detail", hosted: true) == .officialEvent)
     #expect(L04Entry.recordPath("server:9001") == "roam-record/server:9001")
     #expect(L04Entry.recordPath("1700000000000") == "roam-record/1700000000000")
     for id in L04PassportContract.ids {

@@ -550,6 +550,7 @@
         "RoamNearbyPlayersReadAccessTests",
         "RoamNearbyVisibilityViewTests",
         "RoamOfficialTasksLifetimeTests",
+        "RoamPassportHistoryRowSourceTests",
         "RoamPassportHomeScopeRecoveryTests",
         "RoamPassportServerHistoryHostTests",
         "RoamPassportToolsGrantScopeHostTests",

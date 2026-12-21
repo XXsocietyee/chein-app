@@ -263,6 +263,57 @@ import FoundationNetworking
         XCTAssertNil(order.issuerId)
     }
 
+    /// QA-180 (round 15): the reply exactly as `ApiUserInvoiceController.detail` → `UserInvoiceServiceImpl
+    /// .memberApplicationView` writes it: string ids (`toString()`), BigDecimal amounts as JSON numbers, Jackson
+    /// dates in Asia/Shanghai, no application `titleId` / `issuerName` and no per-line `issuerId` / `issuerName`
+    /// (applicationView does not put them), a masked company tax number and the member reconciliation status.
+    private let capturedDetail = #"""
+    {"msg":"操作成功","code":200,"data":{"id":"2009","requestId":"inv-req-1734660000-7f3a","applicationNo":"UI20261220103105AB12",
+    "status":"ISSUED","titleType":"COMPANY","titleName":"上海城瘾文化有限公司","taxNoMasked":"91******5X0Q",
+    "totalAmount":168.00,"orderCount":2,"provider":"MANUAL","invoiceNo":"25312000000123456789","rejectReason":null,
+    "issuedAt":"2026-12-20T14:02:11.000+08:00","createTime":"2026-12-20T10:31:05.000+08:00",
+    "orders":[{"orderSource":"registration","orderId":"7300117","amount":88.00,"orderTitle":"外滩夜行","ticketName":"双人票",
+    "paymentTime":"2026-12-19T21:10:00.000+08:00"},{"orderSource":"registration","orderId":"7300121","amount":80,
+    "orderTitle":null,"ticketName":null,"paymentTime":null}],"reconciliationStatus":"REQUIRED"}}
+    """#
+
+    func testCapturedBackendDetailShapeDecodes() async throws {
+        let h = try S.Harness(); h.wire.responses = [reply(capturedDetail)]
+        let detail = try await h.service.detail(id: 2009)
+        XCTAssertEqual(detail.id, 2009)
+        XCTAssertEqual(detail.status, .issued)
+        XCTAssertEqual(detail.status.playerState, .issued)
+        XCTAssertEqual(detail.totalAmount, Decimal(string: "168"))
+        XCTAssertEqual(detail.orderCount, 2)
+        XCTAssertEqual(detail.titleType, "COMPANY"); XCTAssertEqual(detail.titleName, "上海城瘾文化有限公司")
+        XCTAssertEqual(detail.taxNoMasked, "91******5X0Q")
+        XCTAssertNil(detail.titleId); XCTAssertNil(detail.issuerName)
+        XCTAssertEqual(detail.invoiceNo, "25312000000123456789")
+        XCTAssertEqual(detail.issuedAt, .text("2026-12-20T14:02:11.000+08:00"))
+        XCTAssertEqual(detail.reconciliationStatus, "REQUIRED")
+        XCTAssertEqual(detail.orders.map(\.orderId), [7_300_117, 7_300_121])
+        XCTAssertEqual(detail.orders.map(\.amount), [Decimal(string: "88"), Decimal(string: "80")].compactMap { $0 })
+        XCTAssertEqual(detail.orders[0].ticketName, "双人票")
+        XCTAssertNil(detail.orders[1].orderTitle); XCTAssertNil(detail.orders[1].paymentTime)
+        XCTAssertNil(detail.orders[0].issuerId); XCTAssertNil(detail.orders[0].issuerName)
+    }
+
+    func testCapturedShapeWithEpochDatesAndPersonalTitleDecodes() async throws {
+        // Jackson with WRITE_DATES_AS_TIMESTAMPS writes epoch milliseconds; a personal title has no tax number.
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(capturedDetail.utf8)) as? [String: Any])
+        var data = try XCTUnwrap(object["data"] as? [String: Any])
+        data["status"] = "SUBMITTED"; data["titleType"] = "PERSONAL"; data["titleName"] = "张三"; data["taxNoMasked"] = NSNull()
+        data["issuedAt"] = NSNull(); data["invoiceNo"] = NSNull(); data["createTime"] = 1_766_197_865_000
+        data.removeValue(forKey: "reconciliationStatus")
+        object["data"] = data
+        let h = try S.Harness(); h.wire.responses = [(try JSONSerialization.data(withJSONObject: object), 200)]
+        let detail = try await h.service.detail(id: 2009)
+        XCTAssertEqual(detail.status, .submitted)
+        XCTAssertNil(detail.taxNoMasked); XCTAssertNil(detail.invoiceNo); XCTAssertNil(detail.issuedAt)
+        XCTAssertEqual(detail.createTime, .epochMilliseconds(1_766_197_865_000))
+        XCTAssertNil(detail.reconciliationStatus)
+    }
+
     func testEachMiniProgramToleratedFieldAloneNoLongerFailsTheDetail() async throws {
         let variants: [(String, (inout [String: Any]) -> Void)] = [
             ("text total", { $0["totalAmount"] = "14.25" }),

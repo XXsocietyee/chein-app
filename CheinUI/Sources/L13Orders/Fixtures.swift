@@ -1,4 +1,5 @@
 import CheinDesign
+import Foundation
 
 public enum L13Tone: Sendable {
     case ok
@@ -363,5 +364,15 @@ enum L13Fixtures {
         let points = order.qty == 0 ? 0 : Int((Double(order.points) * Double(qty) / Double(order.qty)).rounded())
         let pointYuan = order.qty == 0 ? 0 : (order.pointYuan * Double(qty) / Double(order.qty) * 100).rounded() / 100
         return (gross, points, gross - pointYuan)
+    }
+}
+
+extension L13Order {
+    /// QA-245 (MP scene-member-order-detail wxml:72 `wx:if="{{info.ticketName}}"`): the 票种 line only when the order
+    /// names its ticket type; an unnamed one hides the row instead of showing 「— × 1」.
+    func ticketTypeLine(_ lang: CheinLang) -> String? {
+        let name = ticket.text(lang).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != "—" else { return nil }
+        return L13Copy.times(qty, name).text(lang)
     }
 }

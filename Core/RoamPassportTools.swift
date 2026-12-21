@@ -7,6 +7,8 @@ import FoundationNetworking
 /// Read-only private memories: no writes, rewards, AI or location. Times are Asia/Shanghai wall clock.
 public enum RoamShanghaiCalendar {
     public static let offsetSeconds = 8 * 3600
+    /// QA-260: the zone China roam dates are shown in (list, detail, 开始漫游), never the phone's.
+    public static let timeZone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: offsetSeconds)!
     public struct Day: Equatable { public let year: Int; public let month: Int; public let day: Int }
     public static func day(atMilliseconds ms: Int64) -> Day {
         var calendar = Calendar(identifier: .gregorian)

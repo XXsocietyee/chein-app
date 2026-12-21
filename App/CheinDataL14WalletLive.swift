@@ -52,11 +52,18 @@ final class L14WalletLive: L14WalletData {
         guard l14SignedIn else { return .failed(message: L14WalletFailure.signedOut) }
         guard let number = Int64(id), number > 0 else { return .empty }
         guard let model = invoiceModel() else { return .failed(message: L14WalletFailure.unavailable) }
-        await model.loadDetail(number)
-        if let detail = model.detail, detail.id == number {
-            return .loaded(invoiceValue(detail))
+        // QA-180: `loadDetail` also returns without a detail and without an issue when its read was overtaken (a
+        // newer detail intent, an overview still holding the presentation) or its view task was cancelled. That is
+        // not a failed read: the 200 reply was never looked at. It used to map to "loadFailed", the page's generic
+        // 发票详情没有加载出来. Read again once; a cancelled task leaves the page loading for its next appearance.
+        for _ in 0..<2 {
+            await model.loadDetail(number)
+            if let detail = model.detail, detail.id == number {
+                return .loaded(invoiceValue(detail))
+            }
+            if let issue = model.issue { return .failed(message: failure(issue)) }
+            if Task.isCancelled { return .loading }
         }
-        if let issue = model.issue { return .failed(message: failure(issue)) }
         return .failed(message: "loadFailed")
     }
 

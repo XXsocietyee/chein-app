@@ -245,7 +245,8 @@ struct EventOpsScreen: View {
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
-            onCancel: { if showsEditor { discard = true } else { office.back() } }
+            // 取消 only guards an open editor; every other state keeps the system back (club-event-ops state references).
+            onCancel: showsEditor ? ({ discard = true } as () -> Void) : nil
         ) {
             switch mode {
             case "loading":

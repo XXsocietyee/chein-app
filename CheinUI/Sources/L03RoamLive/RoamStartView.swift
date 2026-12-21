@@ -367,11 +367,13 @@ enum L03StartLive {
         )
     }
 
-    static func today(_ lang: CheinLang) -> String {
+    /// QA-260: China roam content keeps the China calendar day (Asia/Shanghai), never the phone's zone.
+    static func today(_ lang: CheinLang, now: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)
         formatter.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "MMMd")
-        let date = formatter.string(from: Date())
+        let date = formatter.string(from: now)
         return lang == .en ? "Today " + date : "今天 " + date
     }
 }
@@ -421,11 +423,16 @@ struct RoamStatusPanel: View {
     var body: some View {
         let locked = onPermission != nil
         VStack(spacing: 14) {
-            Image(systemName: locked ? "lock.fill" : "person.fill")
-                .font(.chein(.title2, weight: .semibold))
-                .frame(width: 56, height: 56)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
+            if locked {
+                Image(systemName: "lock.fill")
+                    .font(.chein(.title2, weight: .semibold))
+                    .frame(width: 56, height: 56)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .accessibilityHidden(true)
+            } else {
+                // Reference roam-start@signed-out: the proto.js halo tile, no card.
+                L03HaloTile(symbol: "person")
+            }
             Text((locked ? L03Text.locationOff : L03Text.signInTitle).text(lang))
                 .font(.chein(.title3, weight: .bold))
             Text((locked ? L03Text.locationFollow : L03Text.signInDetail).text(lang))
@@ -454,7 +461,7 @@ struct RoamStatusPanel: View {
         .padding(.horizontal, CheinRadius.card)
         .padding(.vertical, 32)
         .background(CheinColor.settingsGround.opacity(locked ? 0.75 : 0), in: CheinRadius.continuous(CheinRadius.card))
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(locked ? 0.1 : 0), lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
     }
 }

@@ -1591,7 +1591,9 @@ struct L13TicketDetailView: View {
                     .foregroundStyle(CheinPaper.ink2)
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                     GridRow {
-                        ticketFact(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
+                        if let ticketLine = order.ticketTypeLine(lang) {
+                            ticketFact(L13Copy.ticketType, ticketLine)
+                        }
                         ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
                     }
                 }

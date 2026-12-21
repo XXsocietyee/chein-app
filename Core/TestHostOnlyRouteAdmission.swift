@@ -121,6 +121,9 @@ public enum TestHostOnlyRouteAdmission {
         // QA-191 club 进入频道 (ApiClubController @RequestMapping("/api/club") @PostMapping("/chat"), JSON {"id"}; MP club detail
         // enterChat). Members only; the server creates the group on first entry.
         "POST /api/club/chat",
+        // QA-260 finished-walk tile archive (ApiRoamController @RequestMapping("/api/roam") @PostMapping("/session/records"),
+        // form sessionId / clientSessionKey / records; MP pages/roam/index _archiveFinishedRecords). Refused before with notConfigured.
+        "POST /api/roam/session/records",
         // QA-165 member / activity report (ApiCommunityTrustController @RequestMapping("/api/community-trust")
         // @PostMapping("/reports/submit"); MP report sheet). The taxonomy read stays where it is.
         "POST /api/community-trust/reports/submit",
