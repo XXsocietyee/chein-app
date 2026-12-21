@@ -651,13 +651,13 @@ extension StudioRemotePreviewTests {
         XCTAssertFalse(try sample.state(lastRoute: .both).valid)
     }
 
-    // Only synthetic public outputs of StudioVaultRedisIT in backend run 50708452203.
+    // Only synthetic public outputs of StudioVaultRedisIT in backend run 50719145542.
     // The station bytes must come from Java. Re-encoding the inner payload would invalidate the signatures.
     @MainActor
     func testJavaSignedPublicRoomBindsEveryNodeFromPlayKitThroughMediaAndCompletion() async throws {
         struct Vector: Decodable {
             let publicPin, proof: String
-            let views: [StudioChannelState]
+            let views, branchViews: [StudioChannelState]
         }
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/studio-public-interop.json")
@@ -692,6 +692,39 @@ extension StudioRemotePreviewTests {
             }
             previous = view
         }
+
+        let fork = try XCTUnwrap(vector.branchViews.first)
+        XCTAssertNotEqual(fork.roomId, first.roomId)
+        XCTAssertNotEqual(fork.releaseId, first.releaseId)
+        XCTAssertEqual(vector.branchViews.map(\.scene), [1, 3, 0])
+        XCTAssertEqual(vector.branchViews.map(\.revision), [0, 1, 2])
+        XCTAssertEqual(vector.branchViews.map(\.kind), [.fork, .shake, nil])
+        XCTAssertEqual(vector.branchViews.map(\.lastRoute), [nil, .second, .second])
+        XCTAssertEqual(vector.branchViews.map { $0.publication?.nodeId }, [141, 147, nil])
+        XCTAssertEqual(vector.branchViews.map(\.feedback), ["", "灯位已确认", "远灯照亮航道"])
+        previous = nil
+        for view in vector.branchViews {
+            XCTAssertTrue(view.follows(previous, for: .state(9)))
+            XCTAssertEqual(view.roomId, fork.roomId)
+            XCTAssertEqual(view.releaseId, fork.releaseId)
+            XCTAssertEqual(view.publication?.workId, work)
+            XCTAssertEqual(view.publication?.topicId, 861)
+            XCTAssertEqual(view.publication?.activityId, 736)
+            try await view.checkStation(pin: vector.publicPin, version: "1.0")
+            if view.lastRoute != nil {
+                var changed = view
+                changed.lastRoute = .first
+                await expectRejection(changed, pin: vector.publicPin)
+            }
+            previous = view
+        }
+        var end = try XCTUnwrap(previous)
+        XCTAssertTrue(end.finished)
+        XCTAssertEqual(end.recap, StudioRecap(stages: 2, partners: [], decisions: [
+            .init(scene: 1, route: .second, text: "点亮远灯")
+        ]))
+        end.recap = StudioRecap(stages: 2, partners: [], decisions: [.init(scene: 1, route: .second, text: "守住近灯")])
+        await expectRejection(end, pin: vector.publicPin)
     }
 
     @MainActor
