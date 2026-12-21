@@ -17,16 +17,19 @@ import UIKit
                 defer { close(window) }
                 try await openHistory(entry, in: window)
                 XCTAssertTrue(r.wire.requests.isEmpty)
-                try await tap(tool, in: window)
+                try await push(tool, in: window)
                 try await reveal("roam.tools.anniversary.row", in: window)
-                try await tap("roam.tools.anniversary.openRoute", in: window)
+                try await push("roam.tools.anniversary.openRoute", in: window)
                 try await reveal("anniversary.history.topic", in: window)
                 XCTAssertFalse(r.topics.isEmpty)
                 XCTAssertTrue(r.topics.allSatisfy { $0 == "7100" }, "Use topic ID 7100, not memory ID 100")
-                try pop(in: window)
+                XCTAssertEqual(r.wire.requests.count, 1, "Opening the topic must not refresh the archive")
+                try await pop(in: window)
                 try await waitFor("Original return refreshes once") {
-                    r.wire.requests.count == 2 && self.find("roam.tools.anniversary.row", in: window) != nil
+                    r.wire.requests.count == 2 && self.archiveReady(in: window)
                 }
+                XCTAssertEqual(r.wire.cursors, [nil, nil])
+                XCTAssertEqual(r.wire.days, ["server-today", r.wire.confirmedDay])
                 XCTAssertNil(find("anniversary.history.topic", in: window))
                 XCTAssertEqual(r.storage.writes, 0)
             }
@@ -36,7 +39,7 @@ import UIKit
     func testHistoryWithoutInjectedDestinationKeepsExistingUnavailableState() async throws {
         let r = try AnniversaryHistoryRig(hasRecord: false), window = mount(r, entry: .hub, includeDestination: false)
         defer { close(window) }
-        try await openHistory(.hub, in: window); try await tap(tool, in: window)
+        try await openHistory(.hub, in: window); try await push(tool, in: window)
         try await reveal("roam.tools.anniversary.routeUnavailable", in: window)
         XCTAssertNotNil(find("roam.tools.anniversary.row", in: window))
         XCTAssertNil(find("roam.tools.anniversary.openRoute", in: window))
@@ -57,7 +60,7 @@ import UIKit
         defer { close(window) }
         try await openHistory(.hub, in: window)
         r.access.revoke(); XCTAssertFalse(r.tools.isConfigured)
-        try await tap(tool, in: window)
+        try await push(tool, in: window)
         try await reveal("roam.tools.anniversary.error", in: window)
         XCTAssertTrue(r.wire.requests.isEmpty); XCTAssertTrue(r.topics.isEmpty)
         XCTAssertNil(find("roam.tools.anniversary.row", in: window))
@@ -68,13 +71,18 @@ import UIKit
     func testTwoPageReturnFailureKeepsOldRowsThenRetriesSameDayAndLoadedDepthAtomically() async throws {
         let r = try AnniversaryHistoryRig(hasRecord: false); r.wire.twoPages = true
         let window = mount(r, entry: .hub); defer { close(window) }
-        try await openHistory(.hub, in: window); try await tap(tool, in: window)
+        try await openHistory(.hub, in: window); try await push(tool, in: window)
         try await tap("roam.tools.anniversary.more", in: window)
-        try await waitFor("Two confirmed pages") { r.wire.requests.count == 2 }
-        try await tap("roam.tools.anniversary.openRoute", in: window)
+        // The transport records a request before SwiftUI has accepted and rendered its page.
+        try await waitFor("Two confirmed pages") {
+            r.wire.requests.count == 2 && self.find("roam.tools.anniversary.more", in: window) == nil &&
+                self.archiveReady(in: window)
+        }
+        try await push("roam.tools.anniversary.openRoute", in: window)
         try await reveal("anniversary.history.topic", in: window)
+        XCTAssertEqual(r.wire.cursors, [nil, "page_a"])
         r.wire.version = "Fresh"; r.wire.failContinuation = true
-        try pop(in: window)
+        try await pop(in: window)
         try await reveal("roam.experience.retry", in: window)
         XCTAssertEqual(r.wire.cursors, [nil, "page_a", nil, "page_a"])
         XCTAssertTrue(r.wire.days.dropFirst().allSatisfy { $0 == r.wire.confirmedDay })
@@ -83,7 +91,8 @@ import UIKit
         r.wire.failContinuation = false
         try await tap("roam.experience.retry", in: window)
         try await waitFor("Both refresh pages succeed") {
-            r.wire.requests.count == 6 && self.find("roam.experience.retry", in: window) == nil
+            r.wire.requests.count == 6 && self.find("roam.experience.retry", in: window) == nil &&
+                self.archiveReady(in: window)
         }
         XCTAssertEqual(r.wire.cursors, [nil, "page_a", nil, "page_a", nil, "page_a"])
         XCTAssertTrue(r.wire.days.dropFirst().allSatisfy { $0 == r.wire.confirmedDay })
@@ -94,8 +103,8 @@ import UIKit
     func testRevocationWhileTopicIsOpenRetiresOriginalRouteAndPrivateRowsWithoutNewRead() async throws {
         let r = try AnniversaryHistoryRig(hasRecord: false), window = mount(r, entry: .passport)
         defer { close(window) }
-        try await openHistory(.passport, in: window); try await tap(tool, in: window)
-        try await tap("roam.tools.anniversary.openRoute", in: window)
+        try await openHistory(.passport, in: window); try await push(tool, in: window)
+        try await push("roam.tools.anniversary.openRoute", in: window)
         try await reveal("anniversary.history.topic", in: window)
         let reads = r.wire.requests.count
         r.access.revoke()
@@ -114,7 +123,8 @@ import UIKit
             return AnyView(Text("Original topic: " + topic).accessibilityIdentifier("anniversary.history.topic"))
         } : nil
         let tools: (any RoamPassportToolsReading)? = includeTools ? r.tools : nil
-        let host = UIHostingController(rootView: NavigationStack {
+        let window = hostedSceneWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 1100))
+        hostedMount(window, root: NavigationStack {
             switch entry {
             case .hub:
                 RoamExperienceHubView(reader: r.history, toolsReader: tools, anniversaryRouteDestination: route)
@@ -122,28 +132,24 @@ import UIKit
                 RoamHomePassportView(reader: r.history, toolsReader: tools, anniversaryRouteDestination: route)
             }
         }.environment(\.locale, Locale(identifier: "en_US")).environment(\.scenePhase, .active))
-        let window = hostedSceneWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 1100))
-        window.rootViewController = host; window.makeKeyAndVisible()
-        host.loadViewIfNeeded(); host.view.layoutIfNeeded(); return window
+        return window
     }
     private func close(_ window: UIWindow) { window.isHidden = true; window.rootViewController = nil }
     private func openHistory(_ entry: Entry, in window: UIWindow) async throws {
-        try await tap(entry == .hub ? "roam.experience.history.open" : "roam.home.passport.tile.history", in: window)
+        try await push(entry == .hub ? "roam.experience.history.open" : "roam.home.passport.tile.history", in: window)
         try await reveal("roam.experience.history", in: window)
     }
     private func waitFor(_ message: String, _ condition: () -> Bool) async throws {
-        for _ in 0..<150 {
-            if condition() { return }
-            try await Task.sleep(nanoseconds: 20_000_000)
-        }
-        XCTFail(message); throw APIError.notConfigured
+        await hostedWait(timeout: 3, condition)
+        try Task.checkCancellation()
+        guard condition() else { XCTFail(message + " " + hostedDiagnostics()); throw APIError.notConfigured }
     }
     private func reveal(_ id: String, in window: UIWindow) async throws {
-        for _ in 0..<35 {
-            if find(id, in: window) != nil { return }
-            scroll(window); try await Task.sleep(nanoseconds: 40_000_000)
+        try await waitFor("Original control not found: " + id) {
+            if self.find(id, in: window) != nil { return true }
+            if self.find("roam.tools.anniversary.loading", in: window) == nil { self.scroll(window) }
+            return false
         }
-        XCTFail("Original control not found: " + id + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
     private func scroll(_ view: UIView) {
         if let scroll = view as? UIScrollView {
@@ -157,11 +163,45 @@ import UIKit
         }
         for child in view.subviews { scroll(child) }
     }
+    private func enabled(_ id: String, in window: UIWindow) -> NSObject? {
+        guard let node = find(id, in: window), !node.accessibilityTraits.contains(.notEnabled),
+              (node as? UIControl)?.isEnabled != false else { return nil }
+        return node
+    }
+    private func archiveReady(in window: UIWindow) -> Bool {
+        find("roam.tools.anniversary.loading", in: window) == nil &&
+        find("roam.tools.anniversary.row", in: window) != nil &&
+        enabled("roam.tools.anniversary.openRoute", in: window) != nil
+    }
     private func tap(_ id: String, in window: UIWindow) async throws {
         try await reveal(id, in: window)
-        let control = try XCTUnwrap(find(id, in: window))
-        if let control = control as? UIControl { control.sendActions(for: .touchUpInside) }
-        else { XCTAssertTrue(control.accessibilityActivate(), "Original control must activate") }
+        try await waitFor("Original control must be enabled: " + id) { self.enabled(id, in: window) != nil }
+        let target = try XCTUnwrap(enabled(id, in: window))
+        if let control = target as? UIControl, control.allControlEvents.contains(.primaryActionTriggered) {
+            control.sendActions(for: .primaryActionTriggered)
+        } else if let control = target as? UIControl, control.allControlEvents.contains(.touchUpInside) {
+            control.sendActions(for: .touchUpInside)
+        } else {
+            guard target.accessibilityActivate() else {
+                XCTFail("Original control must activate: " + id); throw APIError.notConfigured
+            }
+        }
+    }
+    private func push(_ id: String, in window: UIWindow) async throws {
+        try await waitFor("Original source must be on screen: " + id) {
+            guard let nav = self.navigation(in: window.rootViewController) else { return false }
+            return nav.transitionCoordinator == nil && nav.topViewController?.viewIfLoaded?.window === window
+        }
+        let nav = try XCTUnwrap(navigation(in: window.rootViewController))
+        let source = try XCTUnwrap(nav.topViewController), depth = nav.viewControllers.count
+        try await tap(id, in: window)
+        // The destination's AX node can appear while both controllers are still attached.
+        // Wait for a real cover before opening another page or returning from this one.
+        try await waitFor("Original navigation must finish: " + id) {
+            nav.viewControllers.count == depth + 1 && nav.transitionCoordinator == nil &&
+                source.viewIfLoaded?.window == nil && nav.topViewController !== source &&
+                nav.topViewController?.viewIfLoaded?.window === window
+        }
     }
     private func find(_ id: String, in window: UIWindow) -> NSObject? { search(window, id: id) }
     private func findLabel(_ text: String, in window: UIWindow) -> NSObject? { search(window, text: text) }
@@ -193,9 +233,16 @@ import UIKit
         for child in controller.children { if let value = navigation(in: child) { return value } }
         return nil
     }
-    private func pop(in window: UIWindow) throws {
-        let navigation = try XCTUnwrap(navigation(in: window.rootViewController))
-        XCTAssertNotNil(navigation.popViewController(animated: false))
+    private func pop(in window: UIWindow) async throws {
+        let nav = try XCTUnwrap(navigation(in: window.rootViewController))
+        let topic = try XCTUnwrap(nav.topViewController)
+        let archive = try XCTUnwrap(nav.viewControllers.dropLast().last)
+        let popped = try XCTUnwrap(nav.popViewController(animated: false))
+        XCTAssertTrue(popped === topic)
+        try await waitFor("Return to the same anniversary list") {
+            nav.transitionCoordinator == nil && nav.topViewController === archive &&
+                archive.viewIfLoaded?.window === window && topic.viewIfLoaded?.window == nil
+        }
     }
 }
 

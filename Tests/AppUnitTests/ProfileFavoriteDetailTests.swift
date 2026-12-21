@@ -168,28 +168,74 @@ import SwiftUI
         XCTAssertEqual(owner.selection?.id,b.id);XCTAssertTrue(b.isCurrent);XCTAssertFalse(a.isCurrent)
     }
     func testRealAuthorAndCommentAuthorChildNavigationReturnsToSameDetailReader() async throws {
+        func navigationController(in controller: UIViewController) -> UINavigationController? {
+            if let nav = controller as? UINavigationController { return nav }
+            for child in controller.children {
+                if let nav = navigationController(in: child) { return nav }
+            }
+            return nil
+        }
+
         for author in [991,992] {
             let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
             let reader = h.session.makeProfileFavoriteDetailReader(selected), owner = ProfileFavoriteNavigationOwner(), probe = CoverProbe()
             probe.author = author;let scope = h.session.profileFavoritesReader.scope
-            let host = UIHostingController(rootView:AnyView(RouteFixture(owner:owner,scope:scope,reader:reader,account:h.session.socialAccountReader,probe:probe).environment(\.scenePhase,.active)))
-            let sceneWindow = try HostedNavigationSceneWindow(), window = sceneWindow.window;window.rootViewController = host;window.makeKeyAndVisible()
+            let sceneWindow = try HostedNavigationSceneWindow(), window = sceneWindow.window
             defer { sceneWindow.retire() }
-            host.loadViewIfNeeded();host.view.layoutIfNeeded()
-        for _ in 0..<100 where probe.rootAppearances == 0 { try await Task.sleep(for:.milliseconds(20)) }
-        XCTAssertGreaterThan(probe.rootAppearances,0);XCTAssertTrue(owner.open(selected,scope:scope))
-            for _ in 0..<100 where probe.detailAppearances == 0 { try await Task.sleep(for:.milliseconds(20)) }
-            XCTAssertEqual(probe.readerCreations,1);probe.covered = true
-            for _ in 0..<100 where probe.childAppearances == 0 { try await Task.sleep(for:.milliseconds(20)) }
-            XCTAssertGreaterThan(probe.childAppearances,0);XCTAssertGreaterThan(probe.detailDisappearances,0)
+            let host = hostedMount(window, root: RouteFixture(owner: owner, scope: scope, reader: reader,
+                account: h.session.socialAccountReader, probe: probe).environment(\.scenePhase, .active))
+            await hostedWait { probe.rootAppearances > 0 && navigationController(in: host) != nil }
+            XCTAssertGreaterThan(probe.rootAppearances, 0)
+            let nav = try XCTUnwrap(navigationController(in: host))
+            let rootDepth = nav.viewControllers.count
+            h.wire.requests = []
+            XCTAssertTrue(owner.open(selected, scope: scope))
+            await hostedWait {
+                probe.detailAppearances > 0 && nav.viewControllers.count == rootDepth + 1 &&
+                    nav.transitionCoordinator == nil && reader.confirmsCurrentDetail &&
+                    h.wire.requests.contains { $0.url?.path.hasSuffix("/comment/list") == true }
+            }
+            XCTAssertGreaterThan(probe.detailAppearances, 0)
+            XCTAssertEqual(probe.readerCreations, 1)
+            XCTAssertTrue(reader.confirmsCurrentDetail)
+            XCTAssertTrue(h.wire.requests.contains { $0.url?.path.hasSuffix("/comment/list") == true })
+            XCTAssertEqual(nav.viewControllers.count, rootDepth + 1)
+            let detail = try XCTUnwrap(nav.topViewController)
+            let disappearances = probe.detailDisappearances
+
+            // SwiftUI can deliver the child's onAppear before UIKit finishes covering the detail.
+            // Wait for both lifecycle edges before requesting the return transition.
+            probe.covered = true
+            await hostedWait {
+                probe.childAppearances > 0 && probe.detailDisappearances > disappearances &&
+                    nav.viewControllers.count == rootDepth + 2 && nav.transitionCoordinator == nil
+            }
+            XCTAssertGreaterThan(probe.childAppearances, 0, "Author \(author)")
+            XCTAssertGreaterThan(probe.detailDisappearances, disappearances, "Author \(author)")
+            XCTAssertEqual(nav.viewControllers.count, rootDepth + 2)
+            XCTAssertNil(nav.transitionCoordinator)
             XCTAssertTrue(selected.isCurrent);XCTAssertEqual(owner.selection?.id,selected.id)
-            probe.covered = false
-            for _ in 0..<100 where probe.detailAppearances < 2 { try await Task.sleep(for:.milliseconds(20)) }
-            XCTAssertGreaterThanOrEqual(probe.detailAppearances,2);XCTAssertEqual(probe.readerCreations,1)
+            let appearances = probe.detailAppearances
+            XCTAssertNotNil(nav.popViewController(animated: false))
+            await hostedWait {
+                nav.topViewController === detail && nav.transitionCoordinator == nil &&
+                    probe.detailAppearances > appearances && !probe.covered
+            }
+            XCTAssertTrue(nav.topViewController === detail)
+            XCTAssertEqual(nav.viewControllers.count, rootDepth + 1)
+            XCTAssertFalse(probe.covered)
+            XCTAssertGreaterThan(probe.detailAppearances, appearances)
+            XCTAssertGreaterThanOrEqual(probe.detailAppearances, 2)
+            XCTAssertEqual(probe.readerCreations, 1)
+            XCTAssertEqual(owner.selection?.id, selected.id)
             XCTAssertTrue(selected.isCurrent);XCTAssertTrue(reader.isConfigured)
             let value = try await reader.squareDetail(id:101);XCTAssertEqual(value.id,101)
+            let comments = try await reader.squareComments(route: selected.route, pageNumber: 1)
+            let comment = try XCTUnwrap(comments.items.first { $0.id == 401 })
+            XCTAssertEqual(value.memberID, 991)
+            XCTAssertEqual(comment.memberID, 992)
             host.rootView = AnyView(Text("Root left"));host.view.layoutIfNeeded()
-            for _ in 0..<100 where selected.isCurrent { try await Task.sleep(for:.milliseconds(20)) }
+            await hostedWait { !selected.isCurrent && owner.selection == nil }
             XCTAssertFalse(selected.isCurrent);XCTAssertNil(owner.selection)
         }
     }

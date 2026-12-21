@@ -10,15 +10,27 @@ private actor BlurImageFixture: ObjectCardImageLoading {
 }
 private actor DelayedBlurImageFixture: ObjectCardImageLoading {
     let started: XCTestExpectation
-    var continuation: CheckedContinuation<Data, Error>?
+    private var continuation: CheckedContinuation<Data, Never>?
+    private var released: Data?
+    var suspended: Bool { continuation != nil }
     private(set) var observedCancellation = false
     init(started: XCTestExpectation) { self.started = started }
     func image(url: String) async throws -> Data {
-        let data: Data = try await withCheckedThrowingContinuation { continuation in self.continuation = continuation; started.fulfill() }
+        let data: Data = await withCheckedContinuation { continuation in
+            // If timeout cleanup ran before this actor, never strand a late read.
+            if let released { continuation.resume(returning: released); return }
+            self.continuation = continuation
+            started.fulfill()
+        }
         observedCancellation = Task.isCancelled
         return data
     }
-    func finish(_ data: Data) { continuation?.resume(returning: data); continuation = nil }
+    func finish(_ data: Data) {
+        released = data
+        let pending = continuation
+        continuation = nil
+        pending?.resume(returning: data)
+    }
 }
 
 @MainActor final class QuestifyProgressiveBlurArtworkTests: XCTestCase {
@@ -81,24 +93,36 @@ private actor DelayedBlurImageFixture: ObjectCardImageLoading {
     }
     func testPageRetirementAndMemoryPressureDiscardLateImageResult() async throws {
         for memory in [false, true] {
-            let started = expectation(description: "owned image read started"), model = ProgressiveArtworkModel()
-            let reader = DelayedBlurImageFixture(started: started), value = try request(), bytes = try source()
-            let task = Task { await model.load(value, reader: reader) }
-            await fulfillment(of: [started], timeout: 2)
-            model.retire(memoryPressure: memory)
-            await reader.finish(bytes); await task.value
-            let cancelled = await reader.observedCancellation
-            XCTAssertTrue(cancelled)
-            XCTAssertNil(model.image); XCTAssertNil(model.loaded)
+            try await assertLateReadDiscarded { model, _ in model.retire(memoryPressure: memory) }
         }
     }
     func testSwiftUITaskCancellationReachesOwnedWorkerAndCannotPublishPixels() async throws {
-        let started = expectation(description: "owned worker started"), model = ProgressiveArtworkModel()
+        try await assertLateReadDiscarded { _, task in task.cancel() }
+    }
+
+    private func assertLateReadDiscarded(
+        cancel: (ProgressiveArtworkModel, Task<Void, Never>) -> Void
+    ) async throws {
+        let started = XCTestExpectation(description: "owned image read started")
+        let finished = XCTestExpectation(description: "retired worker finished after late data")
+        let model = ProgressiveArtworkModel()
         let reader = DelayedBlurImageFixture(started: started), value = try request(), bytes = try source()
-        let task = Task { await model.load(value, reader: reader) }
-        await fulfillment(of: [started], timeout: 2)
-        task.cancel()
-        await reader.finish(bytes); await task.value
+        let task = Task {
+            await model.load(value, reader: reader)
+            finished.fulfill()
+        }
+        defer { task.cancel() }
+        // Startup includes scheduling the owned worker and clearing the Core Image cache.
+        // Retirement before registration would test cancellation before a read, not a late result.
+        let status = await XCTWaiter.fulfillment(of: [started], timeout: 8)
+        guard status == .completed, await reader.suspended else {
+            task.cancel()
+            await reader.finish(bytes)
+            return XCTFail("Owned image read did not suspend before the startup deadline")
+        }
+        cancel(model, task)
+        await reader.finish(bytes)
+        await fulfillment(of: [finished], timeout: 2)
         let cancelled = await reader.observedCancellation
         XCTAssertTrue(cancelled); XCTAssertNil(model.image); XCTAssertNil(model.loaded)
     }
