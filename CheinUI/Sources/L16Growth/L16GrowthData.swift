@@ -271,6 +271,13 @@ public struct L16LiveBounties: Sendable, Equatable {
     func submitBounty(campaignKey: String, topicID: String, platform: String, url: String, group: String) async -> L16LiveWrite
     /// Appeal a refused entry with the player's note (required, at most 140 characters).
     func appealBounty(id: String, note: String) async -> L16LiveWrite
+    /// QA-164: the signed-in player's public invite link (MP myinvite shares `/pages/index/index?inviter=<userId>`);
+    /// nil while signed out or without a share base, which hides 复制链接.
+    var inviteLink: String? { get }
+}
+
+extension L16GrowthData {
+    public var inviteLink: String? { nil }
 }
 
 @MainActor enum L16Live {
