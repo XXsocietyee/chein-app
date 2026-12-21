@@ -114,6 +114,10 @@ public enum TestHostOnlyRouteAdmission {
         "POST /api/external-game/submissions/{}/resubmit",
         "GET /api/external-game/catalog",
         "GET /api/external-game/signing-key",
+        // QA-190 DM send (ApiImController @RequestMapping("/api/im") @PostMapping("/send") and @PostMapping("/send-receipt");
+        // MP pages/im/chat sendText → im/send, then send-receipt for the same client_message_id).
+        "POST /api/im/send",
+        "POST /api/im/send-receipt",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
