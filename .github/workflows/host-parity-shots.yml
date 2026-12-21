@@ -6,7 +6,7 @@ name: Host parity shots
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
 on:
   push:
-    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**', 'ui/st-**']
+    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**', 'ui/st-**', 'ui/gp-**']
     paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml']
   workflow_dispatch:
     inputs:
@@ -18,6 +18,10 @@ on:
         description: 'yes = shoot the key non-normal states that have a reference (handoff/parity-ref-1220/states)'
         required: false
         default: 'no'
+      set:
+        description: 'gameplay = shoot every gameplay reference in handoff/parity-ref-1220/gameplay (states + theme x look matrix) for the chosen lanes'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -53,7 +57,13 @@ jobs:
             for l in $lanes; do [ -f "CheinUI/Sources/$l/pages.txt" ] && ids="$ids $(tr '\n' ' ' < CheinUI/Sources/$l/pages.txt)"; done
           fi
           ids=$(echo $ids | xargs)
-          if [ "${{ github.event.inputs.states }}" = "yes" ] || [[ "${{ github.ref_name }}" == ui/st-* ]]; then
+          if [ "${{ github.event.inputs.set }}" = "gameplay" ] || [[ "${{ github.ref_name }}" == ui/gp-* ]]; then
+            git fetch --no-tags --depth=1 origin native/launch-1217
+            avail=$(git ls-tree --name-only FETCH_HEAD handoff/parity-ref-1220/gameplay/ | sed 's#.*/##' | grep '\.jpg$' | sed 's#\.jpg$##')
+            specs=""
+            for id in $ids; do specs="$specs $(echo "$avail" | grep -E "^$id@" | tr '\n' ' ')"; done
+            ids=$(echo $specs | xargs)
+          elif [ "${{ github.event.inputs.states }}" = "yes" ] || [[ "${{ github.ref_name }}" == ui/st-* ]]; then
             git fetch --no-tags --depth=1 origin native/launch-1217
             avail=$(git ls-tree --name-only FETCH_HEAD handoff/parity-ref-1220/states/ | sed 's#.*/##; s#\.jpg$##')
             specs=""
@@ -108,9 +118,14 @@ jobs:
           xcrun simctl launch "$udid" "$bid" --page home --state normal >/dev/null 2>&1 || true
           sleep 8
           for spec in ${{ steps.pick.outputs.ids }}; do
-            id=${spec%%@*}; st=normal; [[ "$spec" == *@* ]] && st=${spec#*@}
+            look=""; base=$spec; [[ "$spec" == *~* ]] && { look=${spec#*~}; base=${spec%%~*}; }
+            id=${base%%@*}; st=normal; [[ "$base" == *@* ]] && st=${base#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
-            xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+            if [ -n "$look" ]; then
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+            else
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+            fi
             sleep 3
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
           done
@@ -122,7 +137,8 @@ jobs:
           mkdir -p refs pairs
           for f in native/*.png; do
             id=$(basename "$f" .png)
-            if [[ "$id" == *@* ]]; then rp="handoff/parity-ref-1220/states/$id.jpg"; else rp="handoff/parity-ref-1220/all/$id.jpg"; fi
+            if git cat-file -e "FETCH_HEAD:handoff/parity-ref-1220/gameplay/$id.jpg" 2>/dev/null; then rp="handoff/parity-ref-1220/gameplay/$id.jpg"
+            elif [[ "$id" == *@* ]]; then rp="handoff/parity-ref-1220/states/$id.jpg"; else rp="handoff/parity-ref-1220/all/$id.jpg"; fi
             git show "FETCH_HEAD:$rp" > "refs/$id.jpg" 2>/dev/null || rm -f "refs/$id.jpg"
           done
           python3 - <<'EOF'
