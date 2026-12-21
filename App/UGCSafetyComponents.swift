@@ -580,8 +580,10 @@ struct UGCReportSheet: View {
             reasons: UGCReportReasonOption.fallbackTaxonomy
         )
         capabilities = loaded
-        if selectedReason == nil {
-            selectedReason = loaded.reasons.first
+        // QA-165: no reason is chosen for the reporter (the first one is 现实人身危险或违法行为); a choice that is
+        // no longer offered after a reload is cleared, and 提交举报 stays disabled until one is picked.
+        if let picked = selectedReason, !loaded.reasons.contains(picked) {
+            selectedReason = nil
         }
     }
 
