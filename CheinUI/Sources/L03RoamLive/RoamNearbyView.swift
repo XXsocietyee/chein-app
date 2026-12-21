@@ -1084,8 +1084,10 @@ struct L03NearbyMap: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, .light)
+        // QA-184 (OD #12, player side always dark): the street map draws in its dark, muted appearance, not the bright
+        // day map, so the player-dark status bar and the back control stay legible over it.
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, .dark)
         .onAppear { position = .region(region) }
         .onChange(of: radiusMeters) { _, _ in position = .region(region) }
         .onChange(of: area.latitude) { _, _ in position = .region(region) }
