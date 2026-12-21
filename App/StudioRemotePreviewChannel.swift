@@ -172,6 +172,15 @@ struct StudioClipStage: Hashable {
                         }
                         .id("\(room.roomId).\(api.revision).report")
                     }
+                    if room.finished, let edition = room.publication, room.stationPack != nil {
+                        StudioSeasonPanel(api: api, team: source.teamID, room: room) {
+                            current && self.room?.roomId == room.roomId && self.room?.revision == room.revision &&
+                                self.room?.finished == true && self.room?.publication == edition &&
+                                self.room?.stationPack != nil && checkpoint.pending == nil && !storageFailed
+                        }
+                        .id("\(source.teamID).\(room.roomId).\(room.revision).\(api.revision).season")
+                    }
+
                     if room.publication != nil, room.stationPack != nil,
                        room.finished || room.kind == .partners || room.kind == .fork || (room.kind == .field && room.field == "site") {
                         StudioPersonalMemoryPanel(api: api, team: source.teamID, room: room) {

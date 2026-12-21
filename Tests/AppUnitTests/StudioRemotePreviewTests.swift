@@ -734,6 +734,90 @@ private struct StudioSignedStationFixture {
 }
 
 extension StudioRemotePreviewTests {
+    func testSeasonUsesBeijingWeeksAndOnlyTheSameRoomSceneAndOriginalOrder() throws {
+        let start: Int64 = 316_800_000 + 2_900 * StudioSeason.week
+        let end = start + StudioSeason.week
+        func instant(_ timestamp: Int64) -> Date { Date(timeIntervalSince1970: Double(timestamp) / 1000) }
+        XCTAssertTrue(StudioSeason.current(start: start, end: end, now: instant(start)))
+        XCTAssertTrue(StudioSeason.current(start: start, end: end, now: instant(end - 1)))
+        XCTAssertFalse(StudioSeason.current(start: start, end: end, now: instant(start - 1)))
+        XCTAssertFalse(StudioSeason.current(start: start, end: end, now: instant(end)))
+        XCTAssertFalse(StudioSeason.current(start: start + 1, end: end + 1, now: instant(end - 1)))
+        XCTAssertFalse(StudioSeason.current(start: .max, end: .max))
+        let room = UUID(), scene = UUID(), request = UUID(), claim = UUID()
+        func receipt(_ status: StudioSeason.Receipt.Appeal? = nil, _ reason: StudioSeason.Reason? = nil,
+                     won: Bool = false) -> StudioSeason.Receipt {
+            .init(claimId: claim, requestId: request, roomId: room, sceneId: scene, seasonStart: start,
+                  expiresAt: end, won: won, appealStatus: status, reason: reason)
+        }
+        func site(_ value: StudioSeason.Receipt?, id: UUID? = nil, binding: Int = 1,
+                  label: String = "桥") -> StudioSeason.Site {
+            .init(scene: 1, sceneId: id ?? scene, bindingRevision: binding, label: label, receipt: value)
+        }
+        func season(_ sites: [StudioSeason.Site]) -> StudioSeason {
+            StudioSeason(seasonStart: start, expiresAt: end, sites: sites)
+        }
+        let now = instant(start + 1)
+        let pending = receipt(.pending, .order)
+        XCTAssertTrue(season([]).valid(room: room, now: now))
+        XCTAssertTrue(season([site(pending)]).valid(room: room, now: now))
+        XCTAssertFalse(season([site(pending)]).valid(room: UUID(), now: now))
+        for invalid in [[site(pending, id: UUID())], [site(receipt(.pending))], [site(receipt(nil, .order))],
+                        [site(nil, binding: 0)], [site(nil, label: "换\n行")], [site(nil), site(nil)]] {
+            XCTAssertFalse(season(invalid).valid(room: room, now: now))
+        }
+        XCTAssertTrue(pending.follows(receipt()))
+        XCTAssertTrue(receipt(.upheld, .order).follows(pending))
+        XCTAssertFalse(receipt(.upheld, .order, won: true).follows(pending))
+        XCTAssertFalse(receipt(.dismissed, .eligibility).follows(pending))
+        XCTAssertFalse(pending.follows(receipt(.upheld, .order)))
+        XCTAssertFalse(pending.matches(room: room, site: scene, start: start, request: UUID(), now: now))
+    }
+
+    @MainActor func testSeasonWritesBindTheSignedPublicEndingAndUseDifferentRequestIDs() async throws {
+        let fixture = StudioSignedStationFixture()
+        let room = try fixture.state(finished: true)
+        try await room.checkStation(pin: fixture.pin, version: "1.0")
+        let start: Int64 = 316_800_000 + 2_900 * StudioSeason.week
+        let now = Date(timeIntervalSince1970: Double(start) / 1000)
+        let requestId = UUID(), appealId = UUID()
+        let site = StudioSeason.Site(scene: 2, sceneId: UUID(), bindingRevision: 4, label: "桥", receipt: nil)
+        let original = StudioSeason.Receipt(claimId: UUID(), requestId: requestId, roomId: room.roomId, sceneId: site.id,
+            seasonStart: start, expiresAt: start + StudioSeason.week, won: true, appealStatus: nil, reason: nil)
+        let scope: [String: Any] = ["teamId": 7, "roomId": room.roomId.uuidString, "revision": room.revision]
+        let claim: [String: Any] = ["sceneId": site.id.uuidString, "bindingRevision": 4,
+                                    "seasonStart": start, "requestId": requestId.uuidString]
+        let routes: [(StudioSeasonRoute.Action, String, [String: Any])] = [
+            (.status, "status", scope),
+            (.claim(site, start: start, request: requestId), "claim", scope.merging(claim) { _, new in new }),
+            (.receipt(requestId), "receipt", ["requestId": requestId.uuidString]),
+            (.appeal(original, .eligibility, request: appealId), "appeal",
+             ["claimId": original.claimId.uuidString, "reason": "ELIGIBILITY", "requestId": appealId.uuidString])
+        ]
+        for (action, name, body) in routes {
+            let route = StudioSeasonRoute(team: 7, room: room, action: action)
+            let request = try route.request(baseURL: base, token: "unit", now: now)
+            XCTAssertEqual(request.url, base.appendingPathComponent("api/studio/season/" + name))
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.httpBody, try JSONSerialization.data(withJSONObject: body, options: .sortedKeys))
+            XCTAssertFalse(request.httpShouldHandleCookies)
+            XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+            XCTAssertEqual(request.httpBody, try route.request(baseURL: base, token: "unit", now: now).httpBody)
+        }
+        for invalid in [try fixture.state(), try fixture.state(finished: true, invited: true)] {
+            XCTAssertThrowsError(try StudioSeasonRoute(team: 7, room: invalid, action: .status)
+                .request(baseURL: base, token: "unit", now: now))
+        }
+        XCTAssertThrowsError(try StudioSeasonRoute(team: 7, room: room, action: .appeal(original, .order, request: requestId))
+            .request(baseURL: base, token: "unit", now: now))
+        XCTAssertThrowsError(try StudioSeasonRoute(team: 7, room: room, action: .claim(site, start: .max, request: requestId))
+            .request(baseURL: base, token: "unit", now: now))
+        var altered = room
+        altered.stationPack = nil
+        XCTAssertThrowsError(try StudioSeasonRoute(team: 7, room: altered, action: .receipt(requestId))
+            .request(baseURL: base, token: "unit"))
+    }
+
     private func expectRejection(_ state: StudioChannelState, pin: String?,
                                  file: StaticString = #filePath, line: UInt = #line) async {
         do {

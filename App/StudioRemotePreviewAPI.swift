@@ -672,6 +672,9 @@ enum StudioRemoteRoute {
         if group == "memory" {
             return StudioMemoryRoute.accepts(request, baseURL: baseURL)
         }
+        if group == "season" {
+            return StudioSeasonRoute.accepts(request, baseURL: baseURL)
+        }
         if ["status", "apply", "withdraw"].contains(url.lastPathComponent),
            url.deletingLastPathComponent().lastPathComponent == "publisher" {
             return StudioPublisherGrantRoute.accepts(request, baseURL: baseURL)
@@ -1276,6 +1279,16 @@ struct StudioChannelState: Decodable {
     func personalMemory(_ route: StudioMemoryRoute) async throws -> StudioPersonalMemory {
         guard current else { throw CancellationError() }
         let result = try await route.perform(baseURL: context.baseURL, token: context.session.token) { request in
+            guard current, !Task.isCancelled else { throw CancellationError() }
+            return try await dispatch(request)
+        }
+        guard current, !Task.isCancelled else { throw CancellationError() }
+        return result
+    }
+
+    func season<T: Decodable>(_ route: StudioSeasonRoute) async throws -> T {
+        guard current else { throw CancellationError() }
+        let result: T = try await route.perform(baseURL: context.baseURL, token: context.session.token) { request in
             guard current, !Task.isCancelled else { throw CancellationError() }
             return try await dispatch(request)
         }

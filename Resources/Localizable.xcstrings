@@ -1,6 +1,397 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "按服务器收到申请的顺序记录，每周一北京时间零点更新。仅为虚拟挑战，不证明到场，不产生奖励或经营权益。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server order resets at midnight Monday in Beijing. This virtual challenge grants no rewards or business rights and does not verify attendance."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按服务器收到申请的顺序记录，每周一北京时间零点更新。仅为虚拟挑战，不证明到场，不产生奖励或经营权益。"
+          }
+        }
+      }
+    },
+    "本局暂无符合本周条件的地点。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No site in this game qualifies this week."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本局暂无符合本周条件的地点。"
+          }
+        }
+      }
+    },
+    "原始结果 · 本周优先" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First this week · Original result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始结果 · 本周优先"
+          }
+        }
+      }
+    },
+    "原始结果 · 未取得本周优先" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later this week · Original result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始结果 · 未取得本周优先"
+          }
+        }
+      }
+    },
+    "异议原因 · 先后次序" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review reason · Order"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "异议原因 · 先后次序"
+          }
+        }
+      }
+    },
+    "异议原因 · 参与资格" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review reason · Eligibility"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "异议原因 · 参与资格"
+          }
+        }
+      }
+    },
+    "异议待人工复核" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Awaiting manual review"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "异议待人工复核"
+          }
+        }
+      }
+    },
+    "异议成立，原始次序不变" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appeal upheld. Original order retained."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "异议成立，原始次序不变"
+          }
+        }
+      }
+    },
+    "异议未成立" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appeal dismissed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "异议未成立"
+          }
+        }
+      }
+    },
+    "对本次记录提出异议" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appeal this result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对本次记录提出异议"
+          }
+        }
+      }
+    },
+    "先后次序" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先后次序"
+          }
+        }
+      }
+    },
+    "参与资格" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eligibility"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "参与资格"
+          }
+        }
+      }
+    },
+    "申请本周虚拟挑战" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join this week’s virtual challenge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申请本周虚拟挑战"
+          }
+        }
+      }
+    },
+    "核对并重试原请求" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check and retry the same request"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核对并重试原请求"
+          }
+        }
+      }
+    },
+    "查询本周地点与本人记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check this week’s sites and my results"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查询本周地点与本人记录"
+          }
+        }
+      }
+    },
+    "本周地点挑战 · 功能测试 · 待 UI 设计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly sites · Test UI pending design"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本周地点挑战 · 功能测试 · 待 UI 设计"
+          }
+        }
+      }
+    },
+    "确认提交本周记录？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit this week’s entry?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认提交本周记录？"
+          }
+        }
+      }
+    },
+    "%@ · 本人本周只能在此地点申请一次。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · You can apply once at this site this week."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 本人本周只能在此地点申请一次。"
+          }
+        }
+      }
+    },
+    "%@ · %@。每条记录只能提出一次异议，人工复核不会改变原始次序。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@. You may appeal once per result. Review preserves the original order."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@。每条记录只能提出一次异议，人工复核不会改变原始次序。"
+          }
+        }
+      }
+    },
+    "已独立核对本人的本周记录。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week’s results verified separately."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已独立核对本人的本周记录。"
+          }
+        }
+      }
+    },
+    "地点、资格或本周记录有变化，请重新查询。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site, eligibility or results changed. Check again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地点、资格或本周记录有变化，请重新查询。"
+          }
+        }
+      }
+    },
+    "查询失败，请稍后再试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lookup failed. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查询失败，请稍后再试。"
+          }
+        }
+      }
+    },
+    "结果未确认，可用原请求核对并重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result unconfirmed. Check and retry the same request."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结果未确认，可用原请求核对并重试。"
+          }
+        }
+      }
+    },
     "我倾向此项" : {
       "extractionState" : "manual",
       "localizations" : {
