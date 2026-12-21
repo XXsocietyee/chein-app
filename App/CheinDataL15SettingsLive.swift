@@ -358,8 +358,11 @@ import UIKit
         if coordinator.state.step == .notice {
             await model.entryPrecheckOnContract()
             if !model.entryBlockers.isEmpty { return .blocked(reasons: model.entryBlockers) }
-            // QA-158: 须知 condition 4 — a club owner or admin must transfer or step down first. The server precheck
-            // does not report club identity, so read it here (api/club/home: owned + joined with viewer roles).
+        }
+        // QA-158: 须知 condition 4 — a club owner or admin must transfer or step down first. The server precheck
+        // only reports clubs the account created, so read the managed clubs here. Every step that shows the form
+        // (须知 / 验证 / 确认) checks it, not only the first one.
+        if [ComplianceStep.notice, .verify, .review].contains(coordinator.state.step) {
             let clubs = await clubIdentityBlockers()
             if !clubs.isEmpty { return .blocked(reasons: clubs) }
         }
@@ -370,14 +373,28 @@ import UIKit
     /// (the server still re-checks every condition on submit and at the end of the cooling-off period).
     private func clubIdentityBlockers() async -> [String] {
         guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else { return [] }
-        guard let home = try? await ClubService(configuration: configuration, transport: session.runtimeHTTPTransport).home(token: token) else {
+        let service = ClubService(configuration: configuration, transport: session.runtimeHTTPTransport)
+        guard let home = try? await service.home(token: token) else {
             return []
+        }
+        // QA-158: api/club/home marks owned clubs (isOwner) but never sets viewerIsAdmin on joined ones — only
+        // api/club/detail carries the viewer's admin role (club_member.role). Read the detail of each joined club
+        // that is not owned, so an admin of 7001 / 7003 is told to step down first as the 须知 requires.
+        let ownedIDs = Set(home.owned.map(\.id))
+        var adminIDs = Set<Int>()
+        for club in home.joined where !ownedIDs.contains(club.id) && !club.isOwner {
+            if club.viewerIsAdmin || club.viewerCanGovern == true {
+                adminIDs.insert(club.id)
+                continue
+            }
+            guard let detail = try? await service.detail(id: club.id, token: token) else { continue }
+            if detail.isOwner || detail.viewerIsAdmin || detail.viewerCanGovern == true { adminIDs.insert(club.id) }
         }
         var seen = Set<Int>()
         var reasons: [String] = []
         for club in home.owned + home.joined where seen.insert(club.id).inserted {
-            let owner = club.isOwner || home.owned.contains(where: { $0.id == club.id })
-            guard owner || club.viewerIsAdmin else { continue }
+            let owner = club.isOwner || ownedIDs.contains(club.id)
+            guard owner || adminIDs.contains(club.id) else { continue }
             let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let shown = name.isEmpty ? "俱乐部" : "俱乐部「\(name)」"
             reasons.append(owner
