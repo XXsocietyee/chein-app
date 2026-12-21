@@ -471,7 +471,8 @@ extension MerchantBusinessListModelTests {
         let presentation = MerchantCustomerFilterDisclosure()
         presentation.viewAppeared(sceneIsActive: true)
         let binding = presentation.binding { true }
-        XCTAssertTrue(binding.wrappedValue)
+        XCTAssertFalse(binding.wrappedValue) // QA-163: 客户 opens with the filter sheet closed
+        binding.wrappedValue = true; XCTAssertTrue(presentation.isExpanded)
         binding.wrappedValue = false; XCTAssertFalse(presentation.isExpanded)
         binding.wrappedValue = true; XCTAssertTrue(presentation.isExpanded)
         XCTAssertEqual(unapplied, originalInput)
@@ -483,6 +484,7 @@ extension MerchantBusinessListModelTests {
         let presentation = MerchantCustomerFilterDisclosure()
         presentation.viewAppeared(sceneIsActive: true)
         let old = presentation.binding { true }
+        old.wrappedValue = true
         presentation.viewDisappeared()
         presentation.sceneChanged(isActive: false); presentation.sceneChanged(isActive: true)
         XCTAssertFalse(old.wrappedValue)
@@ -500,6 +502,7 @@ extension MerchantBusinessListModelTests {
         presentation.viewAppeared(sceneIsActive: true)
         var currentOwner = UUID(); let capturedOwner = currentOwner
         let old = presentation.binding { currentOwner == capturedOwner }
+        old.wrappedValue = true
         currentOwner = UUID()
         old.wrappedValue = false; XCTAssertTrue(presentation.isExpanded)
         XCTAssertFalse(old.wrappedValue)
@@ -512,9 +515,10 @@ extension MerchantBusinessListModelTests {
         let presentation = MerchantCustomerFilterDisclosure()
         presentation.viewAppeared(sceneIsActive: false)
         let inactive = presentation.binding { true }
-        inactive.wrappedValue = false; XCTAssertTrue(presentation.isExpanded)
+        inactive.wrappedValue = true; XCTAssertFalse(presentation.isExpanded)
         presentation.sceneChanged(isActive: true)
         let active = presentation.binding { true }
+        active.wrappedValue = true; XCTAssertTrue(presentation.isExpanded)
         active.wrappedValue = false; XCTAssertFalse(presentation.isExpanded)
         presentation.sceneChanged(isActive: false); presentation.sceneChanged(isActive: true)
         active.wrappedValue = true; XCTAssertFalse(presentation.isExpanded)
@@ -522,7 +526,7 @@ extension MerchantBusinessListModelTests {
         refreshed.wrappedValue = true; XCTAssertTrue(presentation.isExpanded)
         presentation.viewDisappeared(); presentation.ownerChanged()
         let hidden = presentation.binding { true }
-        hidden.wrappedValue = false; XCTAssertTrue(presentation.isExpanded)
+        hidden.wrappedValue = true; XCTAssertFalse(presentation.isExpanded)
     }
 }
 

@@ -1571,7 +1571,8 @@ import SwiftUI
 }
 
 @MainActor final class MerchantCustomerFilterDisclosure: ObservableObject {
-    @Published private(set) var isExpanded = true
+    /// QA-163: the disclosure now drives the 筛选客户 sheet (MC7-14-1), so it starts closed; 客户 must not open into it.
+    @Published private(set) var isExpanded = false
     private var generation = UUID()
     @Published private var visible = false
     @Published private var sceneActive = false
@@ -1584,7 +1585,7 @@ import SwiftUI
         if sceneActive != isActive { generation = UUID() }
         sceneActive = isActive
     }
-    func ownerChanged() { generation = UUID(); isExpanded = true }
+    func ownerChanged() { generation = UUID(); isExpanded = false }
     func binding(isCurrent: @escaping () -> Bool) -> Binding<Bool> {
         let captured = generation
         return .init(get: { [weak self] in
