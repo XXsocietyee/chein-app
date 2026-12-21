@@ -130,6 +130,57 @@ private extension String {
     var studioBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
+/// Only public fork choices and original scene ordinals. No story or private-role payload.
+struct StudioRecap: Codable, Equatable {
+    struct Decision: Codable, Equatable {
+        let scene: Int
+        let route: StudioStory.Route
+        let text: String
+
+        fileprivate var valid: Bool {
+            guard (1...128).contains(scene), route != .both, !text.studioBlank,
+                  text.unicodeScalars.count <= 4096, text.rangeOfCharacter(from: .newlines) == nil,
+                  !text.unicodeScalars.contains(where: {
+                      $0.properties.generalCategory == .control || $0.properties.isBidiControl
+                  }) else { return false }
+            // Match the script/contact exclusions in StudioPreviewService.unsafe after NFKC.
+            let normalized = text.precomposedStringWithCompatibilityMapping
+            let active = #"(?i)://|//[a-z0-9]|www[.]|(?:javascript|vbscript|data|file|mailto|tel)\s*:|<\s*/?\s*[a-z]|\b(?:eval|fetch|alert|require|import|function)\s*\(|\b(?:window|document|webkit)\s*\.|=>|\bfunction\s+[a-z_$][a-z0-9_$]*\s*\("#
+            let contact = #"(?i)(?<![0-9])(?:1[3-9][0-9]{9}|[0-9]{17}[0-9x])(?![0-9])|[a-z0-9._+-]@[a-z0-9.-]+\.[a-z]{2,}|(?:微信号|手机号|身份证号|银行卡号|密码|authorization|access_token)\s*[:=]"#
+            return normalized.range(of: active, options: .regularExpression) == nil &&
+                normalized.range(of: contact, options: .regularExpression) == nil
+        }
+    }
+
+    let stages: Int
+    let partners: [Int]
+    let decisions: [Decision]
+    var lastRoute: StudioStory.Route? { decisions.last?.route }
+
+    var valid: Bool {
+        guard (1...128).contains(stages), decisions.count <= StudioStory.maximumForks,
+              stages + decisions.count <= 128, partners.count + decisions.count <= stages,
+              partners.allSatisfy({ (1...128).contains($0) }),
+              zip(partners, partners.dropFirst()).allSatisfy({ $0.0 < $0.1 }),
+              decisions.allSatisfy({ $0.valid && !partners.contains($0.scene) }) else { return false }
+        guard let first = decisions.first else { return (partners.last ?? 0) <= stages }
+        // Before the first fork every stage is played. Each segment needs one visited
+        // exclusive scene and space for at least one unvisited scene on the other route.
+        var minimum = first.scene - 1
+        for (index, decision) in decisions.enumerated() {
+            let end = index + 1 < decisions.count ? decisions[index + 1].scene : 129
+            let played = max(1, partners.filter { $0 > decision.scene && $0 < end }.count)
+            guard end - decision.scene >= played + 2 else { return false }
+            minimum += 1 + played
+        }
+        return stages >= minimum
+    }
+
+    var shareSummary: String {
+        String(localized: "TEST · 我们走完了 \(stages) 场，做了 \(decisions.count) 次分路选择，共同解开了 \(partners.count) 道合作题。")
+    }
+}
+
 struct StudioRun: Codable, Equatable {
     enum Answer {
         case kit(UUID, [String]), pick(String), order([String]), reveal, pulses(Int), field, partners(String, read: Set<Int>)
@@ -196,6 +247,25 @@ struct StudioRun: Codable, Equatable {
         if solved && scene.game == .kit && kit == nil { return false }
         if consequence != nil && (!solved || kit == nil) { return false }
         return scene.route == .both || scene.route == route
+    }
+
+    func recap(in story: StudioStory) -> StudioRecap? {
+        guard index == story.scenes.count, (1...128).contains(index),
+              valid(in: story), story.issue == nil,
+              let path = StudioRehearsalPlan(story: story).routes.first(where: { $0.id.choices == routeHistory })
+        else { return nil }
+        var decisions: [StudioRecap.Decision] = []
+        var partners: [Int] = []
+        for number in path.numbers {
+            let scene = story.scenes[number - 1]
+            if scene.game == .partners { partners.append(number) }
+            if scene.game == .fork {
+                let selected = path.id.choices[decisions.count]
+                decisions.append(.init(scene: number, route: selected, text: scene.choices[selected == .first ? 0 : 1]))
+            }
+        }
+        let recap = StudioRecap(stages: path.numbers.count, partners: partners, decisions: decisions)
+        return recap.valid ? recap : nil
     }
 
     /// Stale view callbacks cannot solve a later scene. Failed guesses change no state.

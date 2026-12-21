@@ -628,6 +628,9 @@ private struct StudioDocument: FileDocument {
                         }
                     } else {
                         Text("故事结束").font(.headline).accessibilityIdentifier("studio.finished")
+                        if let recap = run.recap(in: play.story) {
+                            StudioRecapView(recap: recap, remote: false)
+                        }
                         Button("完成") { dismiss() }
                     }
                 }
@@ -693,6 +696,42 @@ private struct StudioDocument: FileDocument {
         run = next
         if let version = play.version, next.index == play.story.scenes.count {
             PlayReviewEvent.note(storyID: play.projectID, version: version, sceneID: scene.id, action: .finish)
+        }
+    }
+}
+
+struct StudioRecapView: View {
+    let recap: StudioRecap
+    let remote: Bool
+
+    var body: some View {
+        if recap.valid {
+            VStack(alignment: .leading, spacing: 10) {
+                if remote {
+                    Text("本队回顾").font(.headline)
+                } else {
+                    Text("本机独自试演回顾").font(.headline)
+                }
+                Text("走完 \(recap.stages) 场 · 分路 \(recap.decisions.count) 次 · 双席合作 \(recap.partners.count) 场")
+                ForEach(recap.decisions, id: \.scene) { decision in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("第 \(decision.scene) 场").font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: decision.text)
+                    }
+                }
+                if !recap.partners.isEmpty {
+                    Text("双席合作场次").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: recap.partners.map(String.init).joined(separator: "、"))
+                }
+                if remote {
+                    ShareLink(item: recap.shareSummary) {
+                        Label("分享无剧透统计", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("studio.recap.share")
+                }
+            }
+            .privacySensitive()
+            .accessibilityIdentifier("studio.recap")
         }
     }
 }

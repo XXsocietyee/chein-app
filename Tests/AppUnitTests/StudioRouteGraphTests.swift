@@ -150,10 +150,95 @@ final class StudioRouteGraphTests: XCTestCase {
             XCTAssertEqual(run.routeHistory, steps)
             XCTAssertEqual(run.index, draft.scenes.count)
             XCTAssertEqual(visited, expected)
+            let recap = try XCTUnwrap(run.recap(in: draft))
+            XCTAssertEqual(recap.stages, 13)
+            XCTAssertEqual(recap.decisions.map(\.scene), [2, 6, 10, 14])
+            XCTAssertEqual(recap.decisions.map(\.route), steps)
+            XCTAssertEqual(recap.lastRoute, steps.last)
+            XCTAssertEqual(recap.decisions.map(\.text), steps.enumerated().map {
+                ($0.element == .first ? "东" : "西") + String($0.offset + 1)
+            })
             XCTAssertTrue(completed.insert(visited).inserted)
             XCTAssertEqual(path.numbers, visited)
         }
         XCTAssertEqual(completed.count, 16)
+    }
+
+    func testRecapIncludesOnlyVisitedPartnerOrdinalsAndSharingExcludesAllStoryText() throws {
+        let draft = StudioStory(title: "秘密标题", style: .paper, scenes: [
+            .init(game: .fork, prompt: "隐藏题面", items: "去渡口\n进车站", payoff: "隐藏反馈"),
+            .init(game: .partners, prompt: "左", items: "甲答案\n错误", payoff: "成功",
+                  route: .first, clueA: "甲私证", clueB: "乙私证"),
+            .init(game: .field, prompt: "同屏", items: "duet", payoff: "成功"),
+            .init(game: .partners, prompt: "右", items: "乙答案\n错误", payoff: "成功",
+                  route: .second, clueA: "丙私证", clueB: "丁私证")
+        ])
+        var shares = Set<String>()
+        for (choice, partner) in [("去渡口", 2), ("进车站", 4)] {
+            var run = StudioRun()
+            for number in (partner == 2 ? [1, 2, 3] : [1, 3, 4]) {
+                let scene = draft.scenes[number - 1]
+                let answer: StudioRun.Answer
+                switch scene.game {
+                case .fork: answer = .pick(choice)
+                case .partners: answer = .partners(scene.choices[0], read: [1, 2])
+                default: answer = .field
+                }
+                XCTAssertTrue(run.submit(answer, for: scene.id, in: draft))
+                XCTAssertNil(run.recap(in: draft))
+                run.advance(from: scene.id, in: draft)
+            }
+            let recap = try XCTUnwrap(restored(run).recap(in: draft))
+            XCTAssertEqual(recap, StudioRecap(stages: 3, partners: [partner], decisions: [
+                .init(scene: 1, route: partner == 2 ? .first : .second, text: choice)
+            ]))
+            let bytes = try JSONEncoder().encode(recap)
+            XCTAssertEqual(try JSONDecoder().decode(StudioRecap.self, from: bytes), recap)
+            let payload = String(decoding: bytes, as: UTF8.self)
+            for text in ["秘密标题", "隐藏题面", "隐藏反馈", "私证", "答案", partner == 2 ? "进车站" : "去渡口"] {
+                XCTAssertFalse(payload.contains(text))
+            }
+            let share = recap.shareSummary
+            XCTAssertTrue(share.contains("TEST"))
+            XCTAssertFalse(share.contains(choice))
+            shares.insert(share)
+            var edited = draft
+            edited.scenes[0].items = "新路线\n另一条"
+            XCTAssertNil(run.recap(in: edited))
+        }
+        XCTAssertEqual(shares.count, 1)
+    }
+
+    func testRecapRejectsImpossibleOrdinalsCountsAndUnsafeChoices() throws {
+        typealias Choice = StudioRecap.Decision
+        func choice(_ scene: Int, _ text: String = "再等一班") -> Choice {
+            .init(scene: scene, route: .second, text: text)
+        }
+        func valid(_ count: Int, _ partners: [Int], _ decisions: [Choice]) -> Bool {
+            StudioRecap(stages: count, partners: partners, decisions: decisions).valid
+        }
+        XCTAssertTrue(valid(128, [1, 128], []))
+        XCTAssertTrue(valid(2, [128], [choice(1)]))
+        XCTAssertTrue(valid(127, [128], [choice(126)]))
+        XCTAssertFalse(valid(128, [], [choice(1)]))
+        XCTAssertFalse(valid(1, [], [choice(1)]))
+        for count in [Int.min, 0, 129, Int.max] { XCTAssertFalse(valid(count, [], [])) }
+        for partners in [[0], [129], [3, 2], [2, 2], [7]] { XCTAssertFalse(valid(6, partners, [])) }
+        XCTAssertFalse(valid(6, [2], [choice(2)]))
+        XCTAssertFalse(valid(6, [2, 3], [choice(1), choice(4)]))
+        for scenes in [[0], [127], [129], [2, 2], [5, 1], [1, 3], [1, 4, 7, 10, 13]] {
+            XCTAssertFalse(valid(15, [], scenes.map { choice($0) }))
+        }
+        XCTAssertFalse(valid(2, [], [.init(scene: 1, route: .both, text: "错误路线")]))
+        for text in ["", "　", "两\n行", "混\u{202e}排", "https://example.invalid", "ｗｗｗ．example.invalid",
+                     "<script>", "微信号：示例", "name@example.invalid", String(repeating: "字", count: 4097)] {
+            XCTAssertFalse(valid(2, [], [choice(1, text)]))
+        }
+        let legacy = Data(#"{"index":1,"route":"both","solved":false}"#.utf8)
+        let run = try JSONDecoder().decode(StudioRun.self, from: legacy)
+        let recap = try XCTUnwrap(run.recap(in: story(0)))
+        XCTAssertNil(recap.lastRoute)
+        XCTAssertEqual(recap, StudioRecap(stages: 1, partners: [], decisions: []))
     }
 
     func testLegacySelectionSurvivesAndCannotInferAdditionalChoices() throws {

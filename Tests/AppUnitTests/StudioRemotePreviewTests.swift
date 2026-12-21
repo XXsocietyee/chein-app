@@ -453,7 +453,8 @@ private struct StudioSignedStationFixture {
 
     func state(field: String = "dial", board: StudioKitBoard? = nil, finished: Bool = false,
                variant: Variant = .normal, style: StudioStory.Style = .paper, invited: Bool = false,
-               hint: String? = nil, lastRoute: StudioStory.Route? = nil) throws -> StudioChannelState {
+               hint: String? = nil, lastRoute: StudioStory.Route? = nil,
+               recap: StudioRecap? = nil) throws -> StudioChannelState {
         let game = finished ? "" : (board == nil ? "field" : "kit")
         let adapter = game == "field" ? field : ""
         let type = finished ? "end" : game + (board?.kind.lowercased() ?? adapter)
@@ -476,7 +477,7 @@ private struct StudioSignedStationFixture {
             resources = [record]
         }
         let station: [String: Any] = [
-            "nodeId": finished ? 3 : 2, "task": task, "before": prompt, "after": "信号恢复",
+            "nodeId": finished ? (recap == nil ? 3 : 5) : 2, "task": task, "before": prompt, "after": "信号恢复",
             "trigger": ["triggerMode": "manual", "nonSequential": variant == .alternateTrigger] as [String: Any]
         ]
         var theme: [String: Any] = [
@@ -487,6 +488,7 @@ private struct StudioSignedStationFixture {
         if invited { theme.removeValue(forKey: "publication") }
         if let hint { theme["hint"] = hint }
         if let lastRoute { theme["lastRoute"] = lastRoute.rawValue }
+        if let recap { theme["recap"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(recap)) }
         if let board { theme["kit"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(board)) }
         let bytes = try JSONSerialization.data(withJSONObject: theme, options: .sortedKeys)
         let binding = Data(edition.uuidString.lowercased().utf8)
@@ -512,6 +514,7 @@ private struct StudioSignedStationFixture {
         result.kit = board
         result.hint = hint
         result.lastRoute = lastRoute
+        result.recap = recap
         result.stationPack = .init(envelope: envelope, theme: bytes)
         return result
     }
@@ -541,6 +544,76 @@ extension StudioRemotePreviewTests {
         before.lastRoute = .first
         await expectRejection(before, pin: sample.pin)
         XCTAssertFalse(try sample.state(lastRoute: .both).valid)
+    }
+
+    // Only synthetic public outputs of StudioVaultRedisIT in backend run 50708452203.
+    // The station bytes must come from Java. Re-encoding the inner payload would invalidate the signatures.
+    @MainActor
+    func testJavaSignedPublicRoomBindsEveryNodeFromPlayKitThroughMediaAndCompletion() async throws {
+        struct Vector: Decodable {
+            let publicPin, proof: String
+            let views: [StudioChannelState]
+        }
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/studio-public-interop.json")
+        let bytes = try Data(contentsOf: file)
+        let vector: Vector = try StudioRemoteAPI.decode((Data(#"{"code":200,"data":"#.utf8) + bytes + Data("}".utf8), 200))
+        let ready = StudioSigningReadiness(proof: vector.proof)
+        XCTAssertTrue(ready.accepts(pin: vector.publicPin, publicLaunch: true))
+        XCTAssertFalse(ready.accepts(pin: nil, publicLaunch: true))
+        XCTAssertEqual(vector.views.map(\.revision), [0, 1, 2, 3])
+        XCTAssertEqual(vector.views.map(\.scene), [1, 2, 3, 0])
+        XCTAssertEqual(vector.views.map(\.finished), [false, false, false, true])
+        XCTAssertEqual(vector.views.map(\.field), ["", "dial", "tape", ""])
+        XCTAssertEqual(vector.views.map(\.feedback), ["", "航线已复原", "指针回正", "船已抵达"])
+        XCTAssertEqual(vector.views.map { $0.publication?.nodeId }, [307, 280, 605, nil])
+        let first = try XCTUnwrap(vector.views.first)
+        XCTAssertEqual(first.kit?.kind, "typeIn")
+        let edition = try XCTUnwrap(first.releaseId)
+        let work = try XCTUnwrap(first.publication?.workId)
+        var previous: StudioChannelState?
+        for view in vector.views {
+            XCTAssertTrue(view.follows(previous, for: .state(9)))
+            XCTAssertEqual(view.roomId, first.roomId)
+            XCTAssertEqual(view.releaseId, edition)
+            XCTAssertEqual(view.publication?.workId, work)
+            XCTAssertEqual(view.publication?.topicId, 991)
+            XCTAssertEqual(view.publication?.activityId, 437)
+            try await view.checkStation(pin: vector.publicPin, version: "1.0")
+            if let previous {
+                var swapped = view
+                swapped.stationPack = previous.stationPack
+                await expectRejection(swapped, pin: vector.publicPin)
+            }
+            previous = view
+        }
+    }
+
+    @MainActor
+    func testOnlyTheCompletedTeamCanReopenItsUnchangedSignedRecap() async throws {
+        let sample = StudioSignedStationFixture()
+        func recap(_ text: String = "送到咖啡馆 Café") -> StudioRecap {
+            .init(stages: 3, partners: [1], decisions: [.init(scene: 2, route: .first, text: text)])
+        }
+        let end = try sample.state(finished: true, lastRoute: .first, recap: recap())
+        XCTAssertTrue(end.valid)
+        XCTAssertTrue(end.follows(end, for: .state(15)))
+        try await end.checkStation(pin: sample.pin, version: "1.0")
+        var altered = end
+        altered.recap = recap("送到咖啡馆 Cafe\u{301}")
+        await expectRejection(altered, pin: sample.pin)
+        altered.recap = recap("由我保管")
+        XCTAssertFalse(altered.follows(end, for: .state(15)))
+        await expectRejection(altered, pin: sample.pin)
+        altered.recap = nil
+        XCTAssertFalse(altered.follows(end, for: .state(15)))
+        await expectRejection(altered, pin: sample.pin)
+        XCTAssertFalse(try sample.state(lastRoute: .first, recap: recap()).valid)
+        XCTAssertFalse(try sample.state(finished: true, lastRoute: .second, recap: recap()).valid)
+        XCTAssertFalse(try sample.state(finished: true, recap: .init(stages: 4, partners: [2], decisions: [])).valid)
+        let old = try sample.state(finished: true)
+        try await old.checkStation(pin: sample.pin, version: "1.0")
+        XCTAssertFalse(try sample.state().follows(old, for: .state(15)))
     }
 
     func testSignedHintsAreBoundByteForByteAndNeverCarriedIntoTheEnding() async throws {

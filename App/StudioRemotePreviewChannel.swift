@@ -92,6 +92,9 @@ extension StudioChannelState {
                         if let feedback = room.feedback, !feedback.isEmpty {
                             Text(feedback).cyThemeLook(look).listRowBackground(look?.colors.bg.swiftUIColor)
                         }
+                        if let recap = room.recap, room.finished {
+                            StudioRecapView(recap: recap, remote: true)
+                        }
                         if !room.finished {
                             play(room).id("\(room.roomId).\(room.scene).\(room.mySlot ?? 0)")
                                 .onPreferenceChange(StudioKitInputKey.self) { editingWords = $0 }

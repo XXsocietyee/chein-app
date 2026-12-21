@@ -1,6 +1,125 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "本队回顾" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team recap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本队回顾"
+          }
+        }
+      }
+    },
+    "本机独自试演回顾" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo rehearsal recap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机独自试演回顾"
+          }
+        }
+      }
+    },
+    "走完 %lld 场 · 分路 %lld 次 · 双席合作 %lld 场" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld scenes · %lld choices · %lld team puzzles"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走完 %lld 场 · 分路 %lld 次 · 双席合作 %lld 场"
+          }
+        }
+      }
+    },
+    "第 %lld 场" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scene %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 场"
+          }
+        }
+      }
+    },
+    "双席合作场次" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team puzzle scenes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双席合作场次"
+          }
+        }
+      }
+    },
+    "分享无剧透统计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share spoiler-free stats"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享无剧透统计"
+          }
+        }
+      }
+    },
+    "TEST · 我们走完了 %lld 场，做了 %lld 次分路选择，共同解开了 %lld 道合作题。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST · We finished %lld scenes, chose %lld paths and solved %lld puzzles together."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST · 我们走完了 %lld 场，做了 %lld 次分路选择，共同解开了 %lld 道合作题。"
+          }
+        }
+      }
+    },
     "工作室作品 · 按开局房间统计" : {
       "extractionState" : "manual",
       "localizations" : {

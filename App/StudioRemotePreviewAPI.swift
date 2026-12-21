@@ -923,6 +923,7 @@ struct StudioChannelState: Decodable {
     var style: StudioStory.Style? = nil
     var hint: String? = nil
     var lastRoute: StudioStory.Route? = nil
+    var recap: StudioRecap? = nil
 
     func checkStation(pin: String?, version: String) async throws {
         guard let releaseId else {
@@ -939,7 +940,7 @@ struct StudioChannelState: Decodable {
         let fields = Set([field].compactMap { $0 })
         let board = kit, reference = publication, expectedStyle = style?.rawValue.uppercased()
         let publicHint = hint ?? ""
-        let confirmed = lastRoute
+        let confirmed = lastRoute, ending = recap
         try await Task.detached(priority: .userInitiated) {
             let station = try QuestRuntime.studioStation(envelope: pack.envelope, theme: pack.theme, pin: key,
                 appVersion: version, room: room, release: releaseId, revision: rev, scene: number, task: task)
@@ -947,14 +948,23 @@ struct StudioChannelState: Decodable {
                 let style: String
                 let hint: String?
                 let lastRoute: StudioStory.Route?
+                let recap: StudioRecap?
                 let kit: StudioKitBoard?
                 let publication: Publication?
             }
             let signed = try JSONDecoder().decode(SignedBoard.self, from: pack.theme)
+            if let ending {
+                guard ending.stages + ending.decisions.count < station.nodeId,
+                      (ending.partners.last ?? 0) < station.nodeId,
+                      (ending.decisions.last?.scene ?? 0) < station.nodeId
+                else { throw APIError.malformedResponse }
+            }
             guard expectedStyle.map({ $0 == signed.style }) ?? (reference == nil),
                   (signed.hint ?? "").utf8.elementsEqual(publicHint.utf8),
                   StudioFieldAsset.validate(theme: pack.theme, fields: fields),
                   signed.kit == board, signed.publication == reference, signed.lastRoute == confirmed,
+                  signed.recap == ending,
+                  zip(signed.recap?.decisions ?? [], ending?.decisions ?? []).allSatisfy({ $0.0.text.utf8.elementsEqual($0.1.text.utf8) }),
                   zip(signed.kit?.cards ?? [], board?.cards ?? []).allSatisfy({ $0.0.utf8.elementsEqual($0.1.utf8) }),
                   station.before.utf8.elementsEqual(before.utf8), station.after.utf8.elementsEqual(after.utf8)
             else { throw APIError.malformedResponse }
@@ -1025,6 +1035,11 @@ struct StudioChannelState: Decodable {
                   publication.activityId > 0, finished ? publication.nodeId == nil : (publication.nodeId ?? 0) > 0
             else { return false }
         }
+        // A departing partner's partial turn can add a revision without advancing a scene.
+        if let recap {
+            guard finished, recap.valid, recap.lastRoute == lastRoute,
+                  recap.stages + recap.partners.count <= revision else { return false }
+        }
         if (kind == .kit) != (kit != nil) { return false }
         if kind != .field && !(field ?? "").isEmpty { return false }
         if field != "director" && (!(directorA ?? "").isEmpty || !(directorB ?? "").isEmpty) { return false }
@@ -1063,7 +1078,10 @@ struct StudioChannelState: Decodable {
            (previous.style != nil && previous.style != style) ||
            previous.publication?.workId != publication?.workId || previous.publication?.revision != publication?.revision ||
            previous.publication?.topicId != publication?.topicId || previous.publication?.activityId != publication?.activityId ||
-           (previous.revision == revision && (previous.kit != kit || previous.publication != publication)) { return false }
+           (previous.finished && (!finished || previous.revision != revision)) ||
+           (previous.recap != nil && previous.recap != recap) ||
+           (previous.revision == revision && (previous.kit != kit || previous.publication != publication ||
+               (previous.lastRoute != nil && previous.lastRoute != lastRoute))) { return false }
         if let previous, roomId == previous.roomId, let priorMute = previous.muteRevision {
             guard let muteRevision, muteRevision >= priorMute, mySlot == previous.mySlot else { return false }
             if priorMute == muteRevision {
