@@ -397,6 +397,102 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertTrue(done.valid)
     }
 
+    func testAdviceFollowsVerifiedRoutesAndOriginalSceneNumbers() {
+        var fork = story
+        fork.scenes = [
+            .init(game: .fork, prompt: "选路线", items: "东\n西", payoff: "走"),
+            .init(game: .shake, prompt: "东", payoff: "到了", route: .first),
+            .init(game: .shake, prompt: "西", payoff: "到了", route: .second)
+        ]
+        let paths: [StudioRemoteReport.Path] = [
+            .init(route: .first, scenes: [1, 2]), .init(route: .second, scenes: [1, 3])
+        ]
+        let tips = [0, 1, 3, 2, 4].map { StudioRemoteReport.Issue(scene: $0, code: "FLOW", message: "建议") }
+        let report = StudioRemoteReport(playable: true, issues: [], paths: paths, suggestions: tips)
+        let rows = report.adviceRows(for: fork)
+        XCTAssertEqual(rows.map { $0.tip.scene }, [0, 1, 3, 2])
+        XCTAssertEqual(rows.map { $0.routes }, [[.first, .second], [.first, .second], [.second], [.first]])
+        let mismatched = StudioRemoteReport(playable: true, issues: [], paths: [paths[1], paths[0]], suggestions: tips)
+        XCTAssertTrue(mismatched.adviceRows(for: fork).isEmpty)
+    }
+
+    @MainActor private final class AdviceStorage: ProjectEditDataStorage {
+        var values: [String: Data] = [:]
+        var active = true
+        var discard = false
+        func read(_ key: String) throws -> Data? { values[key] }
+        func write(_ data: Data, key: String) throws { if !discard { values[key] = data } }
+        func remove(_ key: String) throws { if !discard { values[key] = nil } }
+
+        func open(_ story: StudioStory, account: Int = 7, service: String = "test-service",
+                  host: String = "test-host") throws -> StudioAdviceMarks {
+            try StudioAdviceMarks(namespace: service, host: host, account: account, story: story,
+                                  storage: self) { self.active }
+        }
+    }
+
+    @MainActor func testAdviceMarksBindExactRuleAndFrozenCopyToPrivateScope() throws {
+        let store = AdviceStorage()
+        let tip = StudioRemoteReport.Issue(scene: 1, code: "CLUE", message: "需要提示")
+        let original = try story.encodedFile()
+        var marks = try store.open(story)
+        try marks.set(.adjust, for: tip)
+        var reread = try store.open(story)
+        XCTAssertEqual(reread.mark(for: tip), .adjust)
+        XCTAssertNil(try store.open(story, account: 8).mark(for: tip))
+        XCTAssertNil(try store.open(story, service: "another-service").mark(for: tip))
+        XCTAssertNil(try store.open(story, host: "another-host").mark(for: tip))
+        var edited = story
+        edited.scenes[0].prompt += "一次"
+        XCTAssertNil(try store.open(edited).mark(for: tip))
+        XCTAssertNil(reread.mark(for: .init(scene: 0, code: tip.code, message: tip.message)))
+        XCTAssertNil(reread.mark(for: .init(scene: 1, code: "FLOW", message: tip.message)))
+        XCTAssertNil(reread.mark(for: .init(scene: 1, code: tip.code, message: "更新提示")))
+
+        let slot = try XCTUnwrap(store.values.keys.first)
+        XCTAssertFalse(slot.contains("test-service"))
+        XCTAssertFalse(slot.contains("test-host"))
+        let data = try XCTUnwrap(store.values[slot])
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        XCTAssertEqual(rows.count, 1)
+        let entry = try XCTUnwrap(rows.first)
+        XCTAssertEqual(Set(entry.keys), ["id", "mark"])
+        let digest = try XCTUnwrap(entry["id"] as? String)
+        XCTAssertEqual(Data(base64Encoded: digest)?.count, 32)
+        XCTAssertEqual(entry["mark"] as? Int, 1)
+        try reread.set(.falsePositive, for: tip)
+        XCTAssertEqual(try store.open(story).mark(for: tip), .falsePositive)
+        XCTAssertThrowsError(try marks.set(nil, for: tip))
+        try reread.set(nil, for: tip)
+        XCTAssertTrue(store.values.isEmpty)
+        XCTAssertNil(try store.open(story).mark(for: tip))
+        XCTAssertEqual(try story.encodedFile(), original)
+    }
+
+    @MainActor func testAdviceMarksEvictOldestAndRejectStaleOrUnconfirmedWrites() throws {
+        let store = AdviceStorage()
+        var marks = try store.open(story)
+        let tips = (0...64).map { StudioRemoteReport.Issue(scene: 1, code: "FLOW", message: "版本 \($0)") }
+        for tip in tips { try marks.set(.adjust, for: tip) }
+        var reread = try store.open(story)
+        XCTAssertNil(reread.mark(for: tips[0]))
+        XCTAssertEqual(tips.compactMap { reread.mark(for: $0) }.count, 64)
+        store.discard = true
+        XCTAssertThrowsError(try reread.set(.falsePositive, for: tips[1]))
+        XCTAssertEqual(reread.mark(for: tips[1]), .adjust)
+        store.discard = false
+        store.active = false
+        XCTAssertNil(reread.mark(for: tips[1]))
+        XCTAssertThrowsError(try reread.set(nil, for: tips[1]))
+        XCTAssertThrowsError(try store.open(story))
+        store.active = true
+        XCTAssertEqual(try store.open(story).mark(for: tips[1]), .adjust)
+        let slot = try XCTUnwrap(store.values.keys.first)
+        store.values[slot] = Data(#"[{"id":"AA==","mark":1}]"#.utf8)
+        XCTAssertThrowsError(try store.open(story))
+        XCTAssertThrowsError(try reread.set(.adjust, for: tips[0]))
+    }
+
     func testAdviceIsOptionalBoundedAndNeverChangesVerdict() throws {
         let decoder = JSONDecoder()
         let old = Data(#"{"playable":true,"issues":[],"paths":[{"route":"both","scenes":[1]}]}"#.utf8)

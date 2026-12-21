@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import Questify
 
@@ -82,6 +83,69 @@ final class StudioSiteTests: XCTestCase {
         XCTAssertNil(read(.weatherKit, -1))
         XCTAssertEqual(read(.weatherKit, 10, kind: .storm), true)
         XCTAssertEqual(read(.environment, 20, kind: .clear), false)
+    }
+
+    func testWeatherSuggestionRequiresCurrentAuthorizedFixAndMatchingCell() throws {
+        let now = Date(timeIntervalSince1970: 12_000)
+        func weather(_ cell: String) throws -> WeatherContext {
+            try XCTUnwrap(WeatherContext.compose(map: ("rain", 0.5),
+                mapOrigin: .init(cell: cell, fetchedAt: now, observedAt: now), now: now))
+        }
+        let local = try weather("20:40")
+        let remote = try weather("21:40")
+        var reads = 0
+        func check(_ shown: WeatherContext, current: WeatherContext? = nil, active: Bool = true,
+                   status: CLAuthorizationStatus = .authorizedWhenInUse, latitude: Double = 1.025,
+                   accuracy: Double = 10, age: TimeInterval = 1, attribution: Bool = false) -> Bool? {
+            func cached() -> CLLocation {
+                reads += 1
+                return CLLocation(coordinate: .init(latitude: latitude, longitude: 2.025), altitude: 0,
+                                  horizontalAccuracy: accuracy, verticalAccuracy: -1,
+                                  timestamp: now.addingTimeInterval(-age))
+            }
+            return StudioWeatherChoice.suggestion(shown, current: current ?? shown, active: active, status: status,
+                                                  location: cached(), hasAttribution: attribution, now: now)
+        }
+        for status in [CLAuthorizationStatus.notDetermined, .denied, .restricted] {
+            XCTAssertNil(check(local, status: status))
+        }
+        XCTAssertNil(check(local, active: false))
+        XCTAssertNil(check(local, current: remote))
+        XCTAssertEqual(reads, 0)
+        XCTAssertEqual(check(local), true)
+        XCTAssertEqual(check(local, status: .authorizedAlways), true)
+        XCTAssertNil(check(remote))
+        XCTAssertNil(check(local, latitude: 1.075))
+        XCTAssertNil(check(local, latitude: 1.04999))
+        XCTAssertNil(check(local, age: 31))
+        XCTAssertNil(check(local, age: -1))
+        XCTAssertNil(check(local, accuracy: -1))
+        XCTAssertNil(check(local, accuracy: 101))
+        XCTAssertNil(StudioWeatherChoice.suggestion(local, current: local, active: true, status: .authorizedAlways,
+                                                    location: nil, hasAttribution: false, now: now))
+        let apple = try XCTUnwrap(WeatherContext.compose(device: .init(kind: .clear, temperatureCelsius: 21,
+            isDaylight: true, origin: .init(cell: "20:40", fetchedAt: now, observedAt: now)), now: now))
+        XCTAssertNil(check(apple))
+        XCTAssertEqual(check(apple, attribution: true), false)
+    }
+
+    func testWeatherServerCellUsesProjectedDeviceCoordinate() throws {
+        let now = Date(timeIntervalSince1970: 12_000)
+        let fix = CLLocation(coordinate: .init(latitude: 31.225, longitude: 121.499), altitude: 0,
+                             horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: now)
+        let point = try XCTUnwrap(RoamCoordinate(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude))
+        let gcj = try RuntimeLocationProjection.gcj02MapCenter(.init(coordinate: point, datum: .wgs84)).coordinate
+        let cell = try XCTUnwrap(MapSearchPlayerService.cell(latitude: gcj.latitude, longitude: gcj.longitude))
+        let raw = try XCTUnwrap(MapSearchPlayerService.cell(latitude: point.latitude, longitude: point.longitude))
+        XCTAssertNotEqual(cell.1, raw.1)
+        func choice(_ key: (Int, Int)) throws -> Bool? {
+            let origin = WeatherReadingOrigin(cell: "\(key.0):\(key.1)", fetchedAt: now, observedAt: now)
+            let context = try XCTUnwrap(WeatherContext.compose(map: ("fog", 0.8), mapOrigin: origin, now: now))
+            return StudioWeatherChoice.suggestion(context, current: context, active: true, status: .authorizedWhenInUse,
+                                                  location: fix, hasAttribution: false, now: now)
+        }
+        XCTAssertEqual(try choice(cell), false)
+        XCTAssertNil(try choice(raw))
     }
 
     private func sample() -> StudioStory.Scene {

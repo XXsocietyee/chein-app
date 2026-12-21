@@ -146,6 +146,24 @@ public enum SolarLight {
     }
 }
 
+/// In-memory origin of a coarse weather request. Never included in guide facts or stored as a device fix.
+public struct WeatherReadingOrigin: Equatable, Sendable {
+    public let cell: String
+    public let fetchedAt: Date
+    public let observedAt: Date
+
+    public init(cell: String, fetchedAt: Date, observedAt: Date) {
+        self.cell = cell
+        self.fetchedAt = fetchedAt
+        self.observedAt = observedAt
+    }
+
+    func isFresh(at now: Date) -> Bool {
+        let window = 0..<WeatherContext.mapFreshFor
+        return window.contains(now.timeIntervalSince(fetchedAt)) && window.contains(now.timeIntervalSince(observedAt))
+    }
+}
+
 /// Device reading from WeatherKit, already reduced to plain values (the App target owns the WeatherKit import).
 public struct DeviceWeatherReading: Equatable, Sendable {
     public let kind: WeatherSceneKind
@@ -153,7 +171,11 @@ public struct DeviceWeatherReading: Equatable, Sendable {
     public let temperatureCelsius: Double?
     public let isDaylight: Bool?
 
-    public init(kind: WeatherSceneKind, intensity: Double? = nil, temperatureCelsius: Double?, isDaylight: Bool?) {
+    public let origin: WeatherReadingOrigin?
+
+    public init(kind: WeatherSceneKind, intensity: Double? = nil, temperatureCelsius: Double?, isDaylight: Bool?,
+                origin: WeatherReadingOrigin? = nil) {
+        self.origin = origin
         self.kind = kind
         self.intensity = intensity.map { max(0, min(1, $0)) } ?? kind.defaultIntensity
         self.temperatureCelsius = temperatureCelsius.flatMap { $0.isFinite ? $0 : nil }
@@ -188,10 +210,25 @@ public struct WeatherContext: Equatable, Sendable {
     /// True when any value on screen came from Apple Weather: the Apple Weather mark and legal link must show.
     public let usesAppleWeather: Bool
     public let observedAt: Date
+    private let mapOrigin: WeatherReadingOrigin?
+    private let appleOrigin: WeatherReadingOrigin?
+
+    /// A topic's city and an inferred day/night scene do not identify the player's local weather.
+    public func recentWeatherCell(at now: Date) -> String? {
+        guard source == .mapAmbience || source == .weatherKit,
+              let primary = source == .weatherKit ? appleOrigin : mapOrigin,
+              !primary.cell.isEmpty, primary.isFresh(at: now) else { return nil }
+        if usesAppleWeather {
+            guard let appleOrigin, appleOrigin.cell == primary.cell, appleOrigin.isFresh(at: now) else { return nil }
+        }
+        return primary.cell
+    }
 
     public init(kind: WeatherSceneKind, intensity: Double? = nil, temperatureCelsius: Double? = nil, isDaylight: Bool? = nil,
                 solarPhase: SolarLight.Phase? = nil, daypart: WeatherDaypart, source: Source, usesAppleWeather: Bool = false,
-                observedAt: Date) {
+                observedAt: Date, mapOrigin: WeatherReadingOrigin? = nil, appleOrigin: WeatherReadingOrigin? = nil) {
+        self.mapOrigin = mapOrigin
+        self.appleOrigin = appleOrigin
         self.kind = kind
         self.intensity = max(0, min(1, intensity ?? kind.defaultIntensity))
         self.temperatureCelsius = temperatureCelsius
@@ -206,6 +243,7 @@ public struct WeatherContext: Equatable, Sendable {
     /// Merges the readings (see the type comment for precedence). Nil when there is nothing true to say.
     public static func compose(environmentWeather: String? = nil, environmentDaypart: String? = nil,
                                map: (kind: String, intensity: Double)? = nil, device: DeviceWeatherReading? = nil,
+                               mapOrigin: WeatherReadingOrigin? = nil,
                                latitude: Double? = nil, longitude: Double? = nil,
                                now: Date = Date(), timeZone: TimeZone = WeatherDaypart.serverZone) -> WeatherContext? {
         let solar: SolarLight.Phase? = {
@@ -228,16 +266,17 @@ public struct WeatherContext: Equatable, Sendable {
         if let map, let kind = WeatherSceneKind.server(map.kind), kind != .clear {
             return WeatherContext(kind: kind, intensity: max(0.15, min(1, map.intensity)), temperatureCelsius: temperature,
                                   isDaylight: daylight, solarPhase: solar, daypart: daypart, source: .mapAmbience,
-                                  usesAppleWeather: appleShown && (temperature != nil || device?.isDaylight != nil), observedAt: now)
+                                  usesAppleWeather: appleShown && (temperature != nil || device?.isDaylight != nil),
+                                  observedAt: mapOrigin?.observedAt ?? now, mapOrigin: mapOrigin, appleOrigin: device?.origin)
         }
         if let device {
             return WeatherContext(kind: device.kind, intensity: device.intensity, temperatureCelsius: temperature,
                                   isDaylight: daylight, solarPhase: solar, daypart: daypart, source: .weatherKit,
-                                  usesAppleWeather: true, observedAt: now)
+                                  usesAppleWeather: true, observedAt: device.origin?.observedAt ?? now, appleOrigin: device.origin)
         }
         if let map, WeatherSceneKind.server(map.kind) == .clear {
             return WeatherContext(kind: .clear, intensity: 0, isDaylight: daylight, solarPhase: solar, daypart: daypart,
-                                  source: .mapAmbience, observedAt: now)
+                                  source: .mapAmbience, observedAt: mapOrigin?.observedAt ?? now, mapOrigin: mapOrigin)
         }
         if let solar {
             return WeatherContext(kind: .clear, intensity: 0, isDaylight: solar == .day, solarPhase: solar, daypart: daypart,

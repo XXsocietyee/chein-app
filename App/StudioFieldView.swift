@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 #if DEBUG
 import AVFoundation
 #endif
@@ -13,22 +14,63 @@ enum StudioWeatherChoice {
             return context.kind == .rain || context.kind == .storm
         }
     }
+
+    static func suggestion(_ shown: WeatherContext, current: WeatherContext?, active: Bool,
+                           status: CLAuthorizationStatus, location: @autoclosure () -> CLLocation?,
+                           hasAttribution: Bool, now: Date) -> Bool? {
+        guard active, shown == current, let cell = shown.recentWeatherCell(at: now),
+              !shown.usesAppleWeather || hasAttribution,
+              let rain = rain(shown, now: now),
+              status == .authorizedAlways || status == .authorizedWhenInUse,
+              let fix = location(), fix.timestamp <= now,
+              let raw = RoamCoordinate(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
+              let device = try? RoamDeviceFix(coordinate: raw, accuracyMeters: fix.horizontalAccuracy,
+                                              measuredAt: fix.timestamp, datum: .wgs84),
+              let projected = try? RuntimeLocationProjection.gcj02(device, now: now) else { return nil }
+
+        // The server uses GCJ-02. WeatherKit queries the numeric cell centre as WGS-84.
+        // Near a boundary require the entire accuracy range to remain inside the relevant grid.
+        func inside(_ point: RoamCoordinate) -> Bool {
+            let dy = device.accuracyMeters / 110_000
+            let limit = abs(point.latitude) + dy
+            guard limit < 90 else { return false }
+            let dx = dy / cos(limit * .pi / 180)
+            for sign in [-1.0, 0.0, 1.0] {
+                guard let grid = MapSearchPlayerService.cell(latitude: point.latitude + sign * dy,
+                                                             longitude: point.longitude + sign * dx),
+                      "\(grid.0):\(grid.1)" == cell else { return false }
+            }
+            return true
+        }
+        guard inside(projected.coordinate), !shown.usesAppleWeather || inside(raw) else { return nil }
+        return rain
+    }
 }
 
 @MainActor private struct StudioWeatherSuggestion: View {
+    // Only inspect an already authorized cached fix. Never start updates or ask for permission here.
+    private static let manager = CLLocationManager()
+    @Environment(\.scenePhase) private var phase
     @ObservedObject private var board = WeatherContextBoard.shared
     @Binding var raining: Bool
+
+    private func suggestion(_ context: WeatherContext) -> Bool? {
+        StudioWeatherChoice.suggestion(context, current: board.current, active: phase == .active,
+                                       status: Self.manager.authorizationStatus, location: Self.manager.location,
+                                       hasAttribution: WeatherKitReader.shared.attribution != nil, now: Date())
+    }
+
     var body: some View {
-        if let context = board.current, StudioWeatherChoice.rain(context, now: Date()) != nil {
-            let attribution = WeatherKitReader.shared.attribution
-            if !context.usesAppleWeather || attribution != nil {
-                CYWeatherChip(context: context, attribution: attribution) {
-                    guard let wet = StudioWeatherChoice.rain(board.current, now: Date()),
-                          board.current == context else { return }
-                    raining = wet
+        if phase == .active, let context = board.current, context.recentWeatherCell(at: Date()) != nil {
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
+                if suggestion(context) != nil {
+                    CYWeatherChip(context: context, attribution: WeatherKitReader.shared.attribution) {
+                        guard let wet = suggestion(context) else { return }
+                        raining = wet
+                    }
+                    .accessibilityHint("按当前位置的近期天气设置雨天选项")
+                    .accessibilityIdentifier("studio.weather.useMap")
                 }
-                .accessibilityHint("按最近查看的地图天气设置雨天选项")
-                .accessibilityIdentifier("studio.weather.useMap")
             }
         }
     }
