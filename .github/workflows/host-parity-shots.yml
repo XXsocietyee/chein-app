@@ -104,6 +104,9 @@ jobs:
           bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$udid" "$app"
           mkdir -p native
+          # Warm-up: the first cold launch renders blank/dimmed, so launch once and discard it.
+          xcrun simctl launch "$udid" "$bid" --page home --state normal >/dev/null 2>&1 || true
+          sleep 8
           for spec in ${{ steps.pick.outputs.ids }}; do
             id=${spec%%@*}; st=normal; [[ "$spec" == *@* ]] && st=${spec#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
