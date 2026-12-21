@@ -74,6 +74,8 @@ struct HomePage: View {
                 .environment(\.cheinLang, lang)
         }
         .onAppear { if isSample && state == "privacy" { privacySheet = true } }
+        // `invite-banner`: 林夏's push banner over home (fixture only — L01 has no live invite source).
+        .l01InviteBanner(isActive: isSample && state == "invite-banner")
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: retries)
         .task { if !isSample { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) } }

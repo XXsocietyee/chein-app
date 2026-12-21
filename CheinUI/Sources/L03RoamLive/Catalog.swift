@@ -15,8 +15,8 @@ public enum L03RoamLive {
                 "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"
             ]
         ),
-        CheinPageSpec(id: "roam-map", title: "城市地图", states: ["normal", "loading", "no-permission", "offline", "empty", "zoomed-out"]),
-        CheinPageSpec(id: "roam-nearby", title: "附近的局", states: ["normal", "list", "loading", "empty", "error", "denied", "no-permission", "leader", "leader-empty"]),
+        CheinPageSpec(id: "roam-map", title: "城市地图", states: ["normal", "loading", "no-permission", "offline", "empty", "zoomed-out", "team-invite", "team-invite-open"]),
+        CheinPageSpec(id: "roam-nearby", title: "附近的局", states: ["normal", "list", "teams", "wide", "loading", "empty", "list-empty", "error", "denied", "no-permission", "team", "team-ticket", "team-joined", "team-pending", "team-rejected", "leader", "leader-empty", "filter", "filter-shop", "poi", "poi-back", "poi-expand", "poi-game", "poi-hint", "poi-src", "fail", "cam", "cam-full"]),
         CheinPageSpec(
             id: "poi-detail",
             title: "据点详情",

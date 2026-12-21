@@ -74,7 +74,7 @@ public enum L02Discover {
         CheinPageSpec(
             id: "notifications",
             title: "通知",
-            states: ["normal", "loading", "empty", "error", "signed-out", "offline"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "offline", "invite"]
         ),
         CheinPageSpec(
             id: "notify-settings",
