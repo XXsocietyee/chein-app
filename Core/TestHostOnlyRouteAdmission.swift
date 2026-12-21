@@ -121,6 +121,9 @@ public enum TestHostOnlyRouteAdmission {
         // QA-191 club 进入频道 (ApiClubController @RequestMapping("/api/club") @PostMapping("/chat"), JSON {"id"}; MP club detail
         // enterChat). Members only; the server creates the group on first entry.
         "POST /api/club/chat",
+        // QA-165 member / activity report (ApiCommunityTrustController @RequestMapping("/api/community-trust")
+        // @PostMapping("/reports/submit"); MP report sheet). The taxonomy read stays where it is.
+        "POST /api/community-trust/reports/submit",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
