@@ -12,7 +12,7 @@ import UIKit
 // while that page is on screen, asks its presentation's `CheinRoleArbiter` for the page's scheme. The presentation root
 // (`cheinRolePresentation(default:)`, set by CheinAppRoot and by each sheet / cover) applies the winner with
 // `.preferredColorScheme`, so the status bar, bar titles, glass buttons, menus, alerts and keyboard all take the page's
-// scheme, and each boundary pins its own navigation bar to the role (`toolbarColorScheme` / `toolbarBackground`).
+// scheme, and a merchant page root pins its own navigation bar to the paper ground and the light scheme.
 //
 // A preference alone could not do this: `.preferredColorScheme` set by a parent replaces a child's, and a preference
 // does not reliably cross a NavigationStack destination or a sheet. The arbiter is reached through the environment
@@ -81,17 +81,17 @@ extension View {
     /// A presentation boundary (navigation destination, pushed frame page, sheet or cover root): the page inside sets
     /// the presentation's scheme while it is on screen, and its navigation bar takes the page's role.
     public func cheinRoleBoundary() -> some View {
-        modifier(CheinRoleBoundary(fixed: nil, bar: true))
+        modifier(CheinRoleBoundary(fixed: nil))
     }
 
     /// A page root of a fixed role (`cheinMerchantSide()`): a boundary that does not wait for the page to declare it,
     /// and pins its bar to the role (paper ground, dark ink, dark status bar on the merchant side).
     public func cheinRoleBoundary(fixed scheme: ColorScheme) -> some View {
-        modifier(CheinRoleBoundary(fixed: scheme, bar: true))
+        modifier(CheinRoleBoundary(fixed: scheme))
     }
 
     /// The root of a presentation (the window, a sheet, a cover): applies the scheme of the page on top, `fallback`
-    /// while none has asked (nil: the role of the page that presents it, `cheinPalette`). Also a boundary for its content.
+    /// while none has asked (nil: the role of the page that presents it, `cheinPalette`).
     public func cheinRolePresentation(default fallback: ColorScheme? = nil) -> some View {
         modifier(CheinRolePresentation(fallback: fallback))
     }
@@ -110,9 +110,9 @@ private struct CheinRolePresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         let scheme = arbiter.scheme ?? fallback ?? palette.colorScheme
+        // No boundary over the whole presentation: each page boundary inside registers its own role, and with none on
+        // screen the default applies (the shell itself never re-renders for a page's declaration).
         content
-            // The root boundary leaves the bars alone: a change there must never touch the whole shell's structure.
-            .modifier(CheinRoleBoundary(fixed: nil, bar: false))
             .environment(\.cheinRoleArbiter, arbiter)
             .environment(\.cheinRoleCovered, false)
             .environment(\.cheinRoleDepth, 0)
@@ -122,7 +122,6 @@ private struct CheinRolePresentation: ViewModifier {
 
 private struct CheinRoleBoundary: ViewModifier {
     let fixed: ColorScheme?
-    let bar: Bool
     @State private var declared: ColorScheme?
     @Environment(\.cheinRoleArbiter) private var arbiter
     @Environment(\.cheinRoleCovered) private var covered
@@ -137,7 +136,7 @@ private struct CheinRoleBoundary: ViewModifier {
             }
             // The bar's view structure depends only on `fixed` (never on a declared value arriving later), so a role
             // arriving through the preference never rebuilds the page it wraps.
-            .modifier(CheinRoleBar(scheme: scheme, paper: bar && fixed == .light, applies: bar))
+            .modifier(CheinRoleBar(paper: fixed == .light))
             .background {
                 #if canImport(UIKit)
                 if let arbiter, !covered {
@@ -151,11 +150,10 @@ private struct CheinRoleBoundary: ViewModifier {
 }
 
 /// The page's navigation bar in its role. A merchant page root (`paper`) gives the bar the paper ground and the light
-/// scheme; other boundaries only set the bar's scheme. Every page keeps its own bar background visibility.
+/// scheme; a player page's bar is left exactly as it was (the presentation is dark). Every page keeps its own bar
+/// background visibility.
 private struct CheinRoleBar: ViewModifier {
-    let scheme: ColorScheme
     let paper: Bool
-    let applies: Bool
 
     func body(content: Content) -> some View {
         #if os(iOS)
@@ -165,8 +163,6 @@ private struct CheinRoleBar: ViewModifier {
             content
                 .toolbarBackground(CheinPalette.merchant.ground, for: .navigationBar)
                 .toolbarColorScheme(.light, for: .navigationBar)
-        } else if applies {
-            content.toolbarColorScheme(scheme, for: .navigationBar)
         } else {
             content
         }

@@ -59,7 +59,8 @@ extension View {
     /// System sheets and covers start a new presentation: lanes inside them own their stack again, and the presentation
     /// takes the role of the page it shows (`cheinRolePresentation`; the presenting page's role until one asks).
     public func cheinOwnsNavigation() -> some View {
-        cheinRolePresentation()
+        cheinRoleBoundary()
+            .cheinRolePresentation()
             .environment(\.cheinStackHost, nil)
             .environment(\.cheinPushedPage, false)
     }
