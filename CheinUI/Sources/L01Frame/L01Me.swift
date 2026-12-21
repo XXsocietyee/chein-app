@@ -52,7 +52,7 @@ struct MeRoot: View {
                     .padding(.top, 40)
                 } else if state == "error" {
                     CheinPaperUnavailable(
-                        symbol: "exclamationmark.triangle",
+                        symbol: "wifi.slash",
                         title: t("主页没有加载出来", "Profile didn’t load"),
                         detail: t("检查网络后重试", "Check your connection and retry"),
                         actionTitle: t("重试", "Retry")
