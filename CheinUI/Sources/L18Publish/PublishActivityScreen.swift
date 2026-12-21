@@ -187,7 +187,7 @@ struct PublishActivityScreen: View {
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         // The state screens have no title, so no empty large-title band above them (12-21 pairs: ~30 pt low).
         .l18TitleMode(large: wizardStates.contains(live))
-        .l18EditorCancel(dirty: editing && dirty, shell: L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
         .onChange(of: coverItem) { _, item in

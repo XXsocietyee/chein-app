@@ -1005,7 +1005,8 @@ struct L11SealSteps: View {
                         CheinPaperSeal(item.glyph, size: size, angle: Self.angles[index % 6], stamped: index < done)
                     }
                     Text(item.label)
-                        .font(.chein(.caption, weight: index == current ? .semibold : .regular))
+                        // `.r2ta-steps span`: 13 pt 500, the current stop 600.
+                        .font(current == nil ? Font.chein(.caption) : Font.chein(.footnote, weight: index == current ? .semibold : .medium))
                         .foregroundStyle(labelColor(index))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

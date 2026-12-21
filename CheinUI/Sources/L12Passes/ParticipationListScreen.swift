@@ -398,11 +398,11 @@ private struct L12RecordSheet: View {
                     .padding(.horizontal, L12Paper.side)
                     L12PaperList {
                         if record.voucher {
-                            CheinPaperA1Row(lead: .well("ticket"), title: L12Copy.receipt.text(lang), action: {
+                            CheinPaperA1Row(lead: .well("ticket.fill"), title: L12Copy.receipt.text(lang), action: {
                                 open("ticket-detail", ["id": receiptID])
                             })
                         }
-                        CheinPaperA1Row(lead: .well("doc.text"), title: L12Copy.fullDetails.text(lang), divider: record.voucher, action: {
+                        CheinPaperA1Row(lead: .well("doc.text.fill"), title: L12Copy.fullDetails.text(lang), divider: record.voucher, action: {
                             open("participation-detail", ["id": record.id])
                         })
                         CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang), divider: true, action: {

@@ -30,4 +30,18 @@ extension L13Copy {
     static let invoiceIssuing = CheinCopy(zh: "开具中", en: "Issuing")
     static let invoiceBlocked = CheinCopy(zh: "暂不可申请", en: "Not available")
     static let invoiceBlockedNote = CheinCopy(zh: "开票单位开通后可申请", en: "Opens once the issuer is set up")
+    // `odSteps` step titles.
+    static let stepClosed = CheinCopy(zh: "订单已关闭", en: "Order closed")
+    static let stepSignedUp = CheinCopy(zh: "报名成功", en: "Signed up")
+    static let stepFirstScan = CheinCopy(zh: "首次扫码", en: "First check-in")
+    static let stepRefundAsked = CheinCopy(zh: "申请退款", en: "Refund requested")
+    static let stepUnderReview = CheinCopy(zh: "平台审核中", en: "Under review")
+    static let stepReviewDays = CheinCopy(zh: "1–3 个工作日", en: "1–3 business days")
+    static let stepBackToWeChat = CheinCopy(zh: "原路退回", en: "Refunded to WeChat")
+    static let stepBackedToWeChat = CheinCopy(zh: "已原路退回", en: "Refunded to WeChat")
+    static let stepMessageLater = CheinCopy(zh: "结果会发到站内消息", en: "You’ll get a message")
+    static let stepAllChecked = CheinCopy(zh: "全部核销", en: "All stops checked")
+    static let stepCompleted = CheinCopy(zh: "已完成", en: "Completed")
+    static let stepPlaying = CheinCopy(zh: "游玩中 · 已核销 1/3", en: "Playing · 1/3 checked")
+    static let stepMeetUp = CheinCopy(zh: "到集合点开场", en: "Start at the meeting point")
 }

@@ -794,7 +794,7 @@ struct L17TopicDetail: View {
             .padding(.vertical, 12)
             .background(CheinPaper.card, in: CheinRadius.continuous(16))
             .padding(.horizontal, 20)
-            .padding(.top, 14)
+            .padding(.top, hasPublisher || topic.rating > 0 ? 6 : 14)
         } else if let status {
             HStack(spacing: 10) {
                 Circle().fill(status.tint).frame(width: 8, height: 8)
@@ -808,7 +808,8 @@ struct L17TopicDetail: View {
             }
             .font(.chein(.subhead, weight: .medium))
             .padding(.horizontal, 20)
-            .padding(.top, 18)
+            // `.r2a-status` sits 18 pt under the hero text; the publisher row already holds a 44 pt hit height.
+            .padding(.top, hasPublisher || topic.rating > 0 ? 0 : 18)
         }
     }
 
@@ -3290,15 +3291,17 @@ struct L17TicketCard: Identifiable {
             [(minutes, L17Copy("分钟", "min")), (km, L17Copy("公里", "km")), (chapters, L17Copy("章", "ch")), (look.zh, L17Copy("外观", "look"))]
         }
         let none = L17Copy("", "")
+        // Captured covers missing from the bundle fall back to a bundled cover of the same story, never a blank card.
+        func cover(_ path: String, else fallback: String) -> String { L17Pic.usable(path) ?? fallback }
         return [
-            L17TicketCard(id: "ttk-0", title: L17Copy("末日寒冬", "Deep Winter"), city: city, place: stardust, cover: "gameplay/cover-9915101.jpg", symbol: "snowflake",
+            L17TicketCard(id: "ttk-0", title: L17Copy("末日寒冬", "Deep Winter"), city: city, place: stardust, cover: cover("gameplay/cover-9915101.jpg", else: L17Pic.cover("topic-apocalypse-broadcast")), symbol: "snowflake",
                           desc: L17Copy("2043 极寒应急电台：零下 28°C 静安热网红警，05:40 维护窗口倒计时", "2043 deep-freeze emergency radio: −28°C, the Jing'an heat grid on red alert, counting down to the 05:40 maintenance window"),
                           stats: stats("120", "1.53", "12"), topicID: nil),
             L17TicketCard(id: "ttk-1", title: L17Copy("一猫三主", "One Cat, Three Owners"), city: city, place: stardust, cover: "gameplay/cover-9914601.jpg", symbol: "cat",
                           desc: L17Copy("借一只在三条街干饭的胖猫，慢逛徐汇梧桐区的红砖洋房与老弄堂", "Follow a chubby cat that eats on three streets through Xuhui's red-brick villas and old lanes"),
                           stats: stats("85", "1.38", "6"), topicID: nil),
-            L17TicketCard(id: "ttk-2", title: L17Copy("冒牌货", "The Impostor"), city: city, place: stardust, cover: "gameplay/cover-9914501.jpg", symbol: "theatermasks", desc: none, stats: [], topicID: nil),
-            L17TicketCard(id: "ttk-3", title: L17Copy("陌生同学", "Strange Classmates"), city: city, place: stardust, cover: "gameplay/cover-9914401.jpg", symbol: "person.2", desc: none, stats: [], topicID: nil),
+            L17TicketCard(id: "ttk-2", title: L17Copy("冒牌货", "The Impostor"), city: city, place: stardust, cover: cover("gameplay/cover-9914501.jpg", else: L17Pic.cover("topic-fe-friends")), symbol: "theatermasks", desc: none, stats: [], topicID: nil),
+            L17TicketCard(id: "ttk-3", title: L17Copy("陌生同学", "Strange Classmates"), city: city, place: stardust, cover: cover("gameplay/cover-9914401.jpg", else: L17Pic.cover("topic-shanghai-slice")), symbol: "person.2", desc: none, stats: [], topicID: nil),
             L17TicketCard(id: "ttk-4", title: L17Copy("旧物罢工", "Old Things on Strike"), city: city, place: L17Copy("上海 · 城市", "Shanghai · City"), cover: "gameplay/cover-9914301.jpg", symbol: "shippingbox", desc: none, stats: [], topicID: nil)
         ]
     }()

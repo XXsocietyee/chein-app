@@ -64,6 +64,8 @@ struct TemplateEditorScreen: View {
 
     private var guardedBack: Bool { !["review", "signed-out", "loading", "error", "load-access", "load-op", "load-invalid"].contains(live) }
     private var kitForm: Bool { live.hasPrefix("f-") }
+    /// Untitled gate pages (R.error / R.signedOut / load-*): system back, no large-title band above the message.
+    private var gateState: Bool { ["error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) }
 
     var body: some View {
         ZStack {
@@ -101,7 +103,7 @@ struct TemplateEditorScreen: View {
                     })
                 case "load-invalid":
                     gateBox(L18Cuv(
-                        icon: "exclamationmark.triangle",
+                        icon: "exclamationmark.triangle.fill",
                         title: CheinCopy(zh: "找不到这个玩法", en: "Game not found"),
                         detail: CheinCopy(zh: "编号无效", en: "Invalid link"),
                         button: CheinCopy(zh: "返回", en: "Go back")
@@ -161,9 +163,10 @@ struct TemplateEditorScreen: View {
         }
         .accessibilityIdentifier(opened ?? "template-editor")
         .navigationTitle(kitForm || ["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
-        .l18TitleMode(large: true)
+        // The kit form draws its own large title (CheinFormHeader); the bar stays inline above it.
+        .l18TitleMode(large: !kitForm && !gateState)
         .toolbar { toolbarItems }
-        .l18EditorCancel(dirty: guardedBack && dirty, shell: kitForm || L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: guardedBack && dirty, shell: kitForm || gateState || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
     }
 
@@ -3699,10 +3702,12 @@ struct TemplateBasicsForm: View {
                 values.kind = option.id
             }
         }
-        .onAppear {
+        .task {
+            // f-focused: the first field takes focus once the page has settled (retried while the bar animates).
             guard state == "f-focused" else { return }
-            Task { @MainActor in
+            for _ in 0..<3 where !nameFocused {
                 try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled else { return }
                 nameFocused = true
             }
         }

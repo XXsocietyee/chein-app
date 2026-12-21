@@ -1034,14 +1034,14 @@ struct TopicBasicsForm: View {
         } dock: {
             CheinCapsuleButton(CheinCopy(zh: "下一步", en: "Next").text(lang), isLoading: loading) { next() }
                 .disabled(!valid)
+            // The reference keeps 存草稿 at full strength while 下一步 spins; it waits for the hand-off.
             CheinCapsuleButton(CheinCopy(zh: "存草稿", en: "Save draft").text(lang), kind: .secondary, isLoading: savingDraft, haptic: .light) {
-                onDraft(values)
+                if !loading { onDraft(values) }
             }
-            .disabled(loading)
         }
         .toolbar {
             ToolbarItem(placement: .l18Trail) {
-                L18IconButton(system: "questionmark", label: CheinCopy(zh: "帮助", en: "Help")) { helpOpen = true }
+                L18IconButton(system: "questionmark.circle", label: CheinCopy(zh: "帮助", en: "Help")) { helpOpen = true }
             }
         }
         .sheet(isPresented: $cityPicking) {

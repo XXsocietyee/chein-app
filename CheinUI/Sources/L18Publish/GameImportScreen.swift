@@ -565,7 +565,8 @@ struct GameImportScreen: View {
             HStack {
                 CheinBackButton { leave() }
                 Spacer(minLength: 0)
-                CheinHelpButton { openHelp() }
+                // The signed-out gate has no form to explain (prototype nav: back only).
+                if phase != "signed-out" { CheinHelpButton { openHelp() } }
             }
             .padding(.horizontal, CheinRadius.xs)
             .frame(height: CheinHit.minimum)
@@ -624,8 +625,10 @@ struct GameImportScreen: View {
                     CheinCapsuleButton(GameImportCopy.title.text(lang), isLoading: phase == "f-loading") { submit() }
                         .disabled(!(canImport || canSubmit))
                     if (draft.upload == nil || typingLink) && !busy {
-                        CheinCapsuleButton(GameImportCopy.scanQR.text(lang), kind: .secondary, haptic: .light) { scanCode() }
-                            .disabled(phase == "f-loading")
+                        CheinCapsuleButton(GameImportCopy.scanQR.text(lang), kind: .secondary, haptic: .light) {
+                            // The reference keeps 扫描二维码 at full strength while the read runs; it waits for it.
+                            if phase != "f-loading" { scanCode() }
+                        }
                             .transition(.opacity)
                     }
                 }

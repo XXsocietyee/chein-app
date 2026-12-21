@@ -431,6 +431,8 @@ struct AddressEditScreen: View {
             title: C("参与人信息", "Participant info"),
             message: C("姓名和手机号只用于活动当天联系和核验，主办方在活动结束 30 天后看不到。", "Name and phone are only used to reach and verify you on event day. Organisers can’t see them 30 days after the event.")
         )
+        // proto: the ? help belongs to the form only (loading / error / offline show just the back).
+        guard showsForm else { return editing ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil }
         guard editing else { return AnyView(help) }
         return AnyView(HStack(spacing: AccountMetrics.tight) {
             AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)

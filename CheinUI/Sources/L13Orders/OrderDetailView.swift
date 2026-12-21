@@ -280,7 +280,7 @@ struct L13OrderDetailView: View {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 L13Thumb(path: L13Pictures.order(order.id), width: 84, height: 84, radius: CheinRadius.m, url: order.coverURL)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(kicker)
+                    kickerText
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -314,6 +314,13 @@ struct L13OrderDetailView: View {
             L13StatRow(items: statItems)
                 .padding(.top, 22)
         }
+    }
+
+    /// `.tb2-kick`: mode · organiser, the organiser underlined as in the prototype.
+    private var kickerText: Text {
+        let org = order.org.text(lang)
+        guard !org.isEmpty else { return Text(order.mode.text(lang)) }
+        return Text(order.mode.text(lang) + " · ") + Text(org).underline()
     }
 
     /// The header's time line: the order time, or `可玩至 …` once the pass has left the wallet.
@@ -544,7 +551,15 @@ struct L13OrderDetailView: View {
                         case .blocked: return L13Copy.invoiceBlocked
                         }
                     }()
-                    kv(L13Copy.invoiceStatus, label.text(lang), first: true)
+                    // `IV` tones: idle grey, issuing / on hold warning, issued ok.
+                    let tone: Color = {
+                        switch mode {
+                        case .issuing, .paused: return CheinColor.warning
+                        case .issued: return CheinColor.success
+                        case .can, .blocked: return CheinColor.textTertiary
+                        }
+                    }()
+                    kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
                     switch mode {
                     case .issued:
                         kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
@@ -763,7 +778,7 @@ struct L13OrderDetailView: View {
             L13TimelineStep(id: "created", title: L13Copy.created, time: time(facts?.signupDate), phase: .done)
         ]
         if paid || facts?.paidAt != nil {
-            steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.freeJoined : L13Copy.paidOk, time: time(facts?.paidAt), phase: .done))
+            steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.stepSignedUp : L13Copy.paidOk, time: time(facts?.paidAt), phase: .done))
         }
         switch status {
         case .pendingPayment:
@@ -779,53 +794,60 @@ struct L13OrderDetailView: View {
         case .manualRefund:
             steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current))
         case .inProgress, .completed:
-            steps.append(L13TimelineStep(id: "scan", title: L13Copy.firstScan, time: time(facts?.redeemedAt), phase: .done))
-            steps.append(L13TimelineStep(id: "done", title: L13Copy.finishRoute, time: nil, phase: status == .completed ? .done : .todo))
+            steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: time(facts?.redeemedAt), phase: .done))
+            steps.append(L13TimelineStep(id: "done", title: status == .completed ? L13Copy.stepCompleted : L13Copy.stepPlaying, time: nil, phase: status == .completed ? .done : .current))
         case .notStarted, .nonRefundable:
-            steps.append(L13TimelineStep(id: "show", title: L13Copy.showAtStart, time: nil, phase: .todo))
+            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: nil, phase: .todo))
         }
         return steps
     }
 
+    /// Samples: `odSteps` (zzz-r2-1219f.js order-detail) — times from the order number (`createdOf`), the meeting
+    /// day from the order time, the fixed prototype moments for refunds and completion.
     private var timeline: [L13TimelineStep] {
+        let created = L13Fixtures.createdOf(order)
         var steps: [L13TimelineStep] = [
-            L13TimelineStep(id: "created", title: L13Copy.created, time: L13Copy.dec10_1900, phase: .done)
+            L13TimelineStep(id: "created", title: L13Copy.created, time: created, phase: .done)
         ]
         if !paid {
             if status == .cancelled {
-                steps.append(L13TimelineStep(id: "cancelled", title: L13Copy.orderCancelled, time: L13Copy.dec10_1912, phase: .done))
-            } else if isPaying {
-                steps.append(L13TimelineStep(id: "wait", title: L13Copy.payConfirming, time: nil, phase: .current, sub: L13Copy.payInMiniProgram))
+                steps.append(L13TimelineStep(id: "closed", title: L13Copy.stepClosed, time: L13Fixtures.createdOf(order, plus: 15), phase: .done))
             } else {
-                steps.append(L13TimelineStep(id: "wait", title: L13Copy.waitingPay, time: L13Copy.timeLeft, phase: .current))
+                steps.append(L13TimelineStep(id: "wait", title: isPaying ? L13Copy.payConfirming : L13Copy.waitingPay, time: nil, phase: .current, sub: L13Copy.payInMiniProgram))
             }
             return steps
         }
-        steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.freeJoined : L13Copy.paidOk, time: L13Copy.dec10_1901, phase: .done))
-        if status == .inProgress || status == .completed {
-            steps.append(L13TimelineStep(id: "scan", title: L13Copy.firstScan, time: L13Copy.dec12_1931, phase: .done))
+        steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.stepSignedUp : L13Copy.paidOk, time: L13Fixtures.createdOf(order, plus: 1), phase: .done))
+        let start = order.when.zh.components(separatedBy: " – ").first ?? ""
+        let startsWithDigit = start.first?.isNumber == true
+        if live == "in-progress" || live == "done" || walletExpired {
+            let scanned = startsWithDigit ? CheinCopy(zh: start, en: start) : CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
+            steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: scanned, phase: .done))
         }
-        if status == .refunding || status == .refunded {
-            steps.append(L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.dec11_0920, phase: .done))
-            steps.append(L13TimelineStep(
-                id: "back",
-                title: status == .refunded ? L13Copy.refunded : L13Copy.refundingNow,
-                time: status == .refunded ? L13Copy.dec11_1502 : L13Copy.etaDays,
-                phase: status == .refunded ? .done : .current
-            ))
-            return steps
-        }
-        if status == .manualRefund {
-            steps.append(L13TimelineStep(id: "manual", title: L13Copy.requestManual, time: L13Copy.nov29, phase: .done))
-            steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current))
-            return steps
-        }
-        if status == .completed {
-            steps.append(L13TimelineStep(id: "done", title: L13Copy.finishRoute, time: L13Copy.dec12_2118, phase: .done))
-        } else if status == .inProgress {
-            steps.append(L13TimelineStep(id: "todo", title: L13Copy.finishRoute, time: nil, phase: .todo))
-        } else {
-            steps.append(L13TimelineStep(id: "show", title: L13Copy.showAtStart, time: L13Copy.dec12_1930, phase: .todo))
+        switch status {
+        case .refunding:
+            steps.append(L13TimelineStep(id: "ask", title: L13Copy.stepRefundAsked, time: L13Copy.dec11_0920, phase: .done))
+            steps.append(L13TimelineStep(id: "review", title: L13Copy.stepUnderReview, time: nil, phase: .current, sub: L13Copy.stepReviewDays))
+            steps.append(L13TimelineStep(id: "back", title: L13Copy.stepBackToWeChat, time: nil, phase: .todo))
+        case .refunded:
+            steps.append(L13TimelineStep(id: "ask", title: L13Copy.stepRefundAsked, time: CheinCopy(zh: "11月19日 10:02", en: "Nov 19, 10:02"), phase: .done))
+            steps.append(L13TimelineStep(id: "back", title: L13Copy.stepBackedToWeChat, time: CheinCopy(zh: "11月20日 15:02", en: "Nov 20, 15:02"), phase: .done))
+        case .manualRefund:
+            steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current, sub: L13Copy.stepMessageLater))
+        case .completed:
+            if live == "done" {
+                let end = order.when.zh.components(separatedBy: " – ")
+                let day = (end.first ?? "").components(separatedBy: " ").first ?? ""
+                let stamp = startsWithDigit ? "\(day) \(end.count > 1 ? end[1] : "")" : "12月12日 21:02"
+                steps.append(L13TimelineStep(id: "all", title: L13Copy.stepAllChecked, time: CheinCopy(zh: stamp, en: stamp), phase: .done))
+            } else {
+                steps.append(L13TimelineStep(id: "done", title: L13Copy.stepCompleted, time: CheinCopy(zh: "12月17日 23:40", en: "Dec 17, 23:40"), phase: .done))
+            }
+        case .inProgress:
+            steps.append(L13TimelineStep(id: "play", title: L13Copy.stepPlaying, time: nil, phase: .current))
+        default:
+            let day = order.when.zh.components(separatedBy: " ").first ?? ""
+            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: day.isEmpty ? nil : CheinCopy(zh: day, en: day), phase: .todo))
         }
         return steps
     }
@@ -848,6 +870,7 @@ struct L13OrderDetailView: View {
         tail: String? = nil,
         chevron: Bool = false,
         first: Bool = false,
+        dot: Color? = nil,
         action: (() -> Void)? = nil
     ) -> some View {
         // `R.kv`: rows with an action carry the chevron.
@@ -859,6 +882,7 @@ struct L13OrderDetailView: View {
             tail: tail,
             chevron: chevron || action != nil,
             first: first,
+            dot: dot,
             action: action
         )
     }

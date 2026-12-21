@@ -110,6 +110,8 @@ struct L13ODRow: View {
     var tail: String?
     var chevron = false
     var first = false
+    /// `R.dot(colour, label)`: a 7 pt status dot before the value.
+    var dot: Color?
     var action: (() -> Void)?
 
     var body: some View {
@@ -128,6 +130,13 @@ struct L13ODRow: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinRadius.s)
+            if let dot {
+                Circle()
+                    .fill(dot)
+                    .frame(width: 7, height: 7)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                    .accessibilityHidden(true)
+            }
             trailing
             if chevron {
                 Image(systemName: "chevron.right")
@@ -179,7 +188,7 @@ struct L13ODTimeline: View {
                     mark(step.phase)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(step.title.text(lang))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.body, weight: step.phase == .todo ? .medium : .semibold))
                             .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         if let sub = step.sub {
@@ -199,15 +208,17 @@ struct L13ODTimeline: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(minHeight: 30)
-                .padding(.bottom, last ? 0 : 30)
+                .frame(minHeight: 32)
+                .padding(.bottom, last ? 0 : 28)
                 .background(alignment: .topLeading) {
                     if !last {
+                        // `.c7-ts.done:not(.nx-todo)::before`: green only between done steps that lead on.
+                        let leadsOn = step.phase == .done && steps[index + 1].phase != .todo
                         Rectangle()
-                            .fill(step.phase == .done ? CheinColor.success : CheinColor.textPrimary.opacity(0.14))
+                            .fill(leadsOn ? CheinColor.success : CheinColor.textPrimary.opacity(0.14))
                             .frame(width: 2)
-                            .padding(.leading, 14)
-                            .padding(.top, 34)
+                            .padding(.leading, 15)
+                            .padding(.top, 36)
                             .padding(.bottom, 4)
                             .accessibilityHidden(true)
                     }
@@ -230,13 +241,39 @@ struct L13ODTimeline: View {
                     .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.primaryText)
             case .current:
-                Circle().strokeBorder(CheinColor.warning, lineWidth: 2)
-                Circle().fill(CheinColor.warning).frame(width: 10, height: 10)
+                // `.c7-tn.run`: a filled mark with a 12 pt spinner ring. The prototype's fill is system blue (#0A84FF),
+                // which the standard bans (§2.1); the in-progress tone is the warning token, as the status dot.
+                Circle().fill(CheinColor.warning)
+                L13ODSpinner()
             case .todo:
-                Circle().strokeBorder(CheinColor.textPrimary.opacity(0.28), lineWidth: 1.5)
+                // `.c7-tn`: the raised fill, no ring.
+                Circle().fill(CheinColor.raised)
             }
         }
-        .frame(width: 30, height: 30)
+        .frame(width: 32, height: 32)
+        .accessibilityHidden(true)
+    }
+}
+
+/// `.c7-tn.run::after`: 12 pt, 2 pt ring at 35 % with a solid top arc, spinning every 0.9 s (still under Reduce Motion).
+private struct L13ODSpinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spin = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 2)
+            Circle()
+                .trim(from: 0, to: 0.25)
+                .stroke(CheinColor.textPrimary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(spin ? 360 : 0))
+        }
+        .frame(width: 12, height: 12)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(Animation.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
+        }
         .accessibilityHidden(true)
     }
 }

@@ -288,7 +288,7 @@ struct OrientScorePage: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(.bottom, i < steps.count - 1 ? CheinSpace.side + CheinRadius.xs / 2 : 0)
+                            .padding(.bottom, i < steps.count - 1 ? CheinSpace.side + CheinRadius.xs * 5 / 4 : 0)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
