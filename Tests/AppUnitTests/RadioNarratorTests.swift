@@ -16,6 +16,7 @@ final class RadioNarratorTests: XCTestCase {
         XCTAssertEqual(sun.branch, .voice)
         XCTAssertEqual(sun.speaker, "小满")
         XCTAssertEqual(revisit.branch, .voice)
+        XCTAssertFalse(revisit.usedModel)
         XCTAssertTrue(revisit.line.contains("先桥再雨最后灯"))
         XCTAssertLessThan(sun.line.count, revisit.line.count)
         XCTAssertEqual(unknown.branch, .repair)
@@ -120,8 +121,17 @@ final class RadioNarratorTests: XCTestCase {
         if #available(iOS 26.0, macOS 26.0, *),
            case .available = SystemLanguageModel.default.availability,
            SystemLanguageModel.default.supportsLocale(Locale(identifier: "zh-Hans")) {
+            #if targetEnvironment(simulator)
+            // A hosted runtime may advertise support without an installed model asset.
+            do {
+                _ = try await LanguageModelSession().respond(to: "请回答数字一。")
+            } catch LanguageModelSession.GenerationError.assetsUnavailable(_) {
+                throw XCTSkip("Simulator advertised a model but has no model assets")
+            }
+            #endif
             let cue = await RadioNarrator.narrate(raining: true, minutes: 35, evidenceCount: 1)
             XCTAssertTrue(cue.usedModel, "Rules fallback does not verify live model selection")
+            XCTAssertEqual(cue.sourceLabel, "端上 AI 选线 · 剧本对白")
             XCTAssertTrue(cue.line.contains("先桥再雨最后灯"))
             return
         }

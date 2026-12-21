@@ -156,17 +156,18 @@ final class DesignSystemTokenMappingTests: XCTestCase {
         assertColor(merchant.actionDangerFg, matchesHex: 0xFFFFFF, scheme: .light, "merchant.actionDangerFg")
         assertColor(merchant.cardShadowColor, matchesHex: 0x000000, alpha: 0.05, scheme: .light, "merchant.cardShadowColor")
 
-        // Player dark palette exact values
+        // The dark player palette follows the generated MP tokens. Light surfaces stay semantic.
         assertColor(player.bgPage, matchesHex: 0x000000, scheme: .dark, "player.bgPage")
-        assertColor(player.bgSurface, matchesHex: 0x1C1C1E, scheme: .dark, "player.bgSurface")
-        assertSameColor(player.bgSurface, Color(uiColor: .secondarySystemGroupedBackground), scheme: .dark, "player.bgSurface")
+        assertColor(player.bgSurface, matchesHex: 0x0A0A0B, scheme: .dark, "player.bgSurface")
+        assertSameColor(player.bgSurface, CYMP.Color.colorBgSurface.swiftUIColor, scheme: .dark, "player.bgSurface")
         // G11: the player primary action is the white pill with a near-black label.
         assertColor(player.actionPrimaryBg, matchesHex: 0xF8F8F8, scheme: .dark, "player.actionPrimaryBg")
         assertColor(player.actionPrimaryFg, matchesHex: 0x0A0A0A, scheme: .dark, "player.actionPrimaryFg")
-        // Native restyle: text follows the system label colours (label / quaternaryLabel) in the domain appearance.
-        assertSameColor(player.textPrimary, Color(uiColor: .label), scheme: .dark, "player.textPrimary")
-        assertColor(player.textPrimary, matchesHex: 0xFFFFFF, scheme: .dark, "player.textPrimary")
-        assertSameColor(player.textDisabled, Color(uiColor: .quaternaryLabel), scheme: .dark, "player.textDisabled")
+        assertSameColor(player.textPrimary, CYMP.Color.colorTextPrimary.swiftUIColor, scheme: .dark, "player.textPrimary")
+        assertColor(player.textPrimary, matchesHex: 0xF8F8F8, scheme: .dark, "player.textPrimary")
+        assertSameColor(player.textDisabled, CYMP.Color.colorTextDisabled.swiftUIColor, scheme: .dark, "player.textDisabled")
+        assertColor(player.textDisabled, matchesHex: 0xFFFFFF, alpha: 0.40, scheme: .dark, "player.textDisabled")
+        assertSameColor(player.textDisabled, Color(uiColor: .quaternaryLabel), scheme: .light, "player.textDisabled.light")
         assertColor(player.actionDangerBg, matchesHex: 0xD0323B, scheme: .dark, "player.actionDangerBg")
         assertColor(player.actionDangerFg, matchesHex: 0xFFFFFF, scheme: .dark, "player.actionDangerFg")
     }
@@ -177,8 +178,7 @@ final class DesignSystemTokenMappingTests: XCTestCase {
         for domain in [ThemeDomain.player, ThemeDomain.merchant] {
             let palette = CYDomainPalette(domain)
             let scheme = domain.colorScheme
-            // Native restyle (native-ios-r1 §2.2): text-disabled is the system quaternaryLabel in the domain appearance.
-            let systemDisabled = Color(uiColor: .quaternaryLabel)
+            let expectedDisabled = scheme == .dark ? CYMP.Color.colorTextDisabled.swiftUIColor : Color(uiColor: .quaternaryLabel)
 
             // CYListRow disabled (both standard and danger become textDisabled and suppress pressed highlight)
             let disabledRow = CYListRowTokens.resolve(tone: .standard, isDisabled: true, isPressed: true, in: palette)
@@ -188,7 +188,7 @@ final class DesignSystemTokenMappingTests: XCTestCase {
             assertSameColor(disabledRow.chevron, palette.textDisabled, scheme: scheme, "row disabled chevron")
             assertSameColor(disabledRow.background, Color.clear, scheme: scheme, "row disabled suppresses press fill")
             XCTAssertEqual(disabledRow.leadingOpacity, 0.4, accuracy: 0.001)
-            assertSameColor(disabledRow.title, systemDisabled, scheme: scheme, "row disabled title == text-disabled")
+            assertSameColor(disabledRow.title, expectedDisabled, scheme: scheme, "row disabled title == text-disabled")
 
             let disabledDangerRow = CYListRowTokens.resolve(tone: .danger, isDisabled: true, isPressed: false, in: palette)
             assertSameColor(disabledDangerRow.title, palette.textDisabled, scheme: scheme, "disabled danger row uses textDisabled")
@@ -197,7 +197,7 @@ final class DesignSystemTokenMappingTests: XCTestCase {
             let fieldDisabled = CYField.tokens(for: .disabled, hasText: true, colorScheme: scheme, in: palette)
             assertSameColor(fieldDisabled.background, palette.inputDisabledBg, scheme: scheme, "field disabled bg")
             assertSameColor(fieldDisabled.textForeground, palette.textDisabled, scheme: scheme, "field disabled text")
-            assertSameColor(fieldDisabled.textForeground, systemDisabled, scheme: scheme, "field disabled == text-disabled")
+            assertSameColor(fieldDisabled.textForeground, expectedDisabled, scheme: scheme, "field disabled == text-disabled")
             XCTAssertFalse(fieldDisabled.showsSuccessIcon)
 
             // CYRouteNodeRow locked / disabled
@@ -213,12 +213,12 @@ final class DesignSystemTokenMappingTests: XCTestCase {
                 in: palette
             )
             assertSameColor(taskLocked.iconColor, palette.textDisabled, scheme: scheme, "task locked iconColor")
-            assertSameColor(taskLocked.iconColor, systemDisabled, scheme: scheme, "task locked == text-disabled")
+            assertSameColor(taskLocked.iconColor, expectedDisabled, scheme: scheme, "task locked == text-disabled")
             XCTAssertEqual(taskLocked.badgeTone, .neutral)
 
             // CYAvatarView offline indicator uses textDisabled
             if let offlineDot = CYAvatarView.onlineDotColor(isOnline: false) {
-                assertSameColor(offlineDot, systemDisabled, scheme: scheme, "avatar offline dot == text-disabled")
+                assertSameColor(offlineDot, expectedDisabled, scheme: scheme, "avatar offline dot == text-disabled")
             } else {
                 XCTFail("Expected non-nil offline dot color")
             }

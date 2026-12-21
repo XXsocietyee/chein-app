@@ -33,11 +33,12 @@ import UIKit
 @MainActor private final class SavedMediaHostFixture {
     let root: AppCompositionRoot, defaults: UserDefaults, suite = "saved-media-host-" + UUID().uuidString
     let vault = SavedMediaHostVault(), wire = SavedMediaHostLogin(), read = SavedMediaHostWire()
-    init() throws {
+    init(allowProfileRead: Bool) throws {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let d = try ReviewedAppDeployment(market: .china, baseURL: "https://saved-host.example.test/native",
             approvedBaseURLs: [.china: ["https://saved-host.example.test/native"]], verifiedCapabilities: [.domesticChinaPhone],
-            bundleIdentifier: "test.saved." + UUID().uuidString.lowercased(), realm: "synthetic")
+            bundleIdentifier: "test.saved." + UUID().uuidString.lowercased(), realm: "synthetic",
+            productionGatesEnabled: allowProfileRead, playerWritesEnabled: allowProfileRead)
         let wire = wire, vault = vault
         root = .init(deployment: .reviewed(d), storage: .init(defaults: defaults, tokenStore: { _ in vault }), makeTransport: { wire })
     }
@@ -58,8 +59,8 @@ import UIKit
     func save(_ payload: ProfileEditPayload, token: String) async throws { writes += 1; throw ProfileEditWriteError.outcomeUnknown }
 }
 @MainActor final class ProfileSavedMediaLifetimeTests: XCTestCase {
-    private func host() throws -> SavedMediaHostFixture {
-        let f = try SavedMediaHostFixture(); addTeardownBlock { @MainActor in f.cleanup() }; return f
+    private func host(allowProfileRead: Bool = false) throws -> SavedMediaHostFixture {
+        let f = try SavedMediaHostFixture(allowProfileRead: allowProfileRead); addTeardownBlock { @MainActor in f.cleanup() }; return f
     }
     func testDefaultCompositionHasNoPurposeReaderOrRequest() async throws {
         let f = try host(), s = await f.boot()
@@ -108,8 +109,19 @@ import UIKit
         _ = try await reader.image(snapshot: snapshot, key: key, currentSnapshot: { snapshot })
         XCTAssertEqual(f.read.requests.count, 1); XCTAssertNil(f.read.requests[0].value(forHTTPHeaderField: "Authorization")); XCTAssertTrue(f.wire.requests.isEmpty)
     }
-    func testNativeRootAvatarNeedsCurrentLeaseAndVisibleOwner() async throws {
+    func testAvatarLeaseAloneCannotReadTheAccountProfile() async throws {
         let f = try host(), s = await f.boot(), visibility = ProfileSavedMediaVisibility()
+        visibility.appear(active: true)
+        _ = try f.grant(s, kind: .avatar)
+        let scope = try XCTUnwrap(NativeSessionAvatar.scope(s, visibility))
+        let reader = try XCTUnwrap(ProfileCurrentAvatarReader(reader: XCTUnwrap(s.makeProfileSavedMediaReader(.avatar, transport: f.read))))
+        f.wire.profile = true
+        let result = await NativeSessionAvatar.load(scope, session: s, visibility: visibility, reader: reader)
+        XCTAssertNil(result)
+        XCTAssertTrue(f.wire.requests.isEmpty && f.read.requests.isEmpty)
+    }
+    func testNativeRootAvatarNeedsCurrentLeaseAndVisibleOwner() async throws {
+        let f = try host(allowProfileRead: true), s = await f.boot(), visibility = ProfileSavedMediaVisibility()
         visibility.appear(active: true)
         XCTAssertNil(NativeSessionAvatar.scope(s, visibility))
         _ = try f.grant(s)
@@ -121,6 +133,7 @@ import UIKit
         f.wire.profile = true
         f.read.bytes = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).pngData { _ in }
         let result = await NativeSessionAvatar.load(scope, session: s, visibility: visibility, reader: reader)
+        XCTAssertEqual(f.wire.requests.compactMap { $0.url?.path }, ["/native/api/user/info"])
         let avatar = try XCTUnwrap(result)
         let jpeg = try XCTUnwrap(avatar.data(for: scope, session: s))
         XCTAssertNotNil(UIImage(data: jpeg))
@@ -144,7 +157,7 @@ import UIKit
     }
 
     func testNativeRootDropsLateAvatarAfterOwnerDisappears() async throws {
-        let f = try host(), s = await f.boot(), visibility = ProfileSavedMediaVisibility()
+        let f = try host(allowProfileRead: true), s = await f.boot(), visibility = ProfileSavedMediaVisibility()
         visibility.appear(active: true)
         _ = try f.grant(s, kind: .avatar)
         let scope = try XCTUnwrap(NativeSessionAvatar.scope(s, visibility))

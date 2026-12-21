@@ -24,17 +24,22 @@ import XCTest
     private func file(_ name: String, _ data: Data) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + name)
         try data.write(to: url)
+        addTeardownBlock { try FileManager.default.removeItem(at: url) }
         return url
     }
 
     func testGLBIsConvertedToAUSDZThatRealityKitOpens() async throws {
-        let candidate = try await TemplateScanModelPipeline.prepare(try file("cat.glb", triangle()), draftID: draft)
+        let original = try triangle()
+        let source = try file("cat.glb", original)
+        let candidate = try await TemplateScanModelPipeline.prepare(source, draftID: draft)
         XCTAssertTrue(candidate.converted)
         XCTAssertEqual(candidate.localFile.pathExtension, "usdz")
         XCTAssertTrue(FileManager.default.fileExists(atPath: candidate.localFile.path))
         XCTAssertEqual(candidate.measure.faces, 1)
         XCTAssertEqual(candidate.verdict, .fine)
-        XCTAssertEqual(candidate.upload?.name, "cat.glb", "the server stores GLB today, so the original goes up")
+        let upload = try XCTUnwrap(candidate.upload)
+        XCTAssertEqual(upload.name, source.lastPathComponent)
+        XCTAssertTrue(upload.data == original, "The original GLB, not the USDZ preview, goes to the server.")
         XCTAssertNotNil(TemplateScanModelStore(draftID: draft).existing("usdz"))
     }
 
