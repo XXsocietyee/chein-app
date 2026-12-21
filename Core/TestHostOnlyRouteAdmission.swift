@@ -31,7 +31,7 @@ public enum TestHostOnlyRouteAdmission {
             "api/studio/directory/signing", "api/studio/directory/list", "api/studio/directory/status", "api/studio/directory/history",
             "api/studio/publisher/status", "api/studio/publisher/topics", "api/studio/publisher/metrics", "api/studio/retest/plan",
             "api/studio/releases/default", "api/studio/releases/mine", "api/studio/releases/journey", "api/studio/releases/info", "api/studio/sites/status",
-            "api/studio/sites/landmarks", "api/studio/submissions/history", "api/studio/submissions/compare"
+            "api/studio/sites/photos", "api/studio/sites/landmarks", "api/studio/submissions/history", "api/studio/submissions/compare"
         ] :
             ["api/studio/public-review/apply", "api/studio/public-review/withdraw", "api/studio/companion/act",
             "api/studio/season/history", "api/studio/season/status", "api/studio/season/claim", "api/studio/season/appeal", "api/studio/season/receipt",

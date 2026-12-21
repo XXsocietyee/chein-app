@@ -722,6 +722,7 @@ struct StudioClipStage: Hashable {
 
     private func verifyVisit(_ sourceRoom: StudioChannelState, then action: (() -> Void)?) {
         guard operation == nil, current, scenePhase == .active, let site = sourceRoom.site,
+              sourceRoom.visit?.expired(at: .now) != true,
               sourceRoom.roomId == room?.roomId, sourceRoom.revision == room?.revision else { return }
         let stamp = UUID()
         generation = stamp
@@ -731,7 +732,7 @@ struct StudioClipStage: Hashable {
             guard current, generation == stamp, !Task.isCancelled, scenePhase == .active,
                   let latest = room, latest.roomId == sourceRoom.roomId, latest.scene == sourceRoom.scene,
                   latest.revision == sourceRoom.revision, latest.visit == sourceRoom.visit,
-                  latest.site?.landmark == site.landmark,
+                  latest.site?.landmark == site.landmark, latest.visit?.expired(at: .now) != true,
                   StudioSitePuzzle.allowsVisit(site.landmark) else { return }
             siteRoute = .field
             action?()
@@ -838,18 +839,34 @@ struct StudioClipStage: Hashable {
     let submit: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: landmark).font(.headline)
+        TimelineView(.explicit([Date.distantPast, visit?.expiry].compactMap { $0 })) { _ in
+            let expired = visit?.expired(at: .now) == true
+            panel(expired: expired)
+                .onChange(of: expired, initial: true) { _, stale in
+                    if stale { route = .archive }
+                }
+        }
+    }
+
+    private func panel(expired: Bool) -> some View {
+        let canVisit = !expired && StudioSitePuzzle.allowsVisit(landmark)
+        return VStack(alignment: .leading, spacing: 12) {
+            if expired {
+                Text("地点复核已过期，请查档继续。").font(.headline)
+            } else {
+                Text(verbatim: landmark).font(.headline)
+            }
             HStack {
-                if StudioSitePuzzle.allowsVisit(landmark) {
+                if canVisit {
                     Button("现场观察") { verifyVisit(nil) }
                 }
                 Button("闭场或室内查档") { route = .archive }
             }.buttonStyle(.bordered)
             if let route {
-                if route == .field && StudioSitePuzzle.allowsVisit(landmark) {
+                if route == .field && canVisit {
                     Text("确认开放情况，在安全的公共区域停稳后观察。看不清可切换查档。")
                     if let visit {
+                        if let notice = visit.safetyNotice { Text(verbatim: notice).font(.headline) }
                         Text(verbatim: visit.address)
                         Text(verbatim: visit.observation)
                         StudioDirectorObservation(landmark: landmark, verify: { verifyVisit($0) })
@@ -858,7 +875,10 @@ struct StudioClipStage: Hashable {
                     StudioSiteSearch(landmark: landmark, reviewedAddress: visit?.address, authorize: { verifyVisit($0) })
                         .id(visit?.revision).buttonStyle(.borderless)
                 } else {
-                    if let visit { Text(verbatim: visit.alternative) }
+                    if let visit, !expired {
+                        if let indoor = visit.indoorAlternative { Text(verbatim: indoor) }
+                        Text(verbatim: visit.alternative)
+                    }
                     Text(verbatim: evidence).accessibilityIdentifier("studio.channel.evidence")
                 }
                 TextField("输入答案", text: $entry).textFieldStyle(.roundedBorder)

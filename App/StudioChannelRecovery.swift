@@ -46,6 +46,11 @@ import Foundation
                             visit?.landmark, visit?.address, visit?.observation, visit?.alternative,
                             visit.map { String($0.revision) }, state.waiting ? "waiting" : "playing"]
             var fields = identity.map { $0 ?? "" } + (state.options ?? [])
+            if let visit, let until = visit.verifiedUntil {
+                fields += ["survey.v1", visit.safetyNotice ?? "", visit.indoorAlternative ?? "", String(until)]
+            } else if let until = visit?.openUntil {
+                fields += ["opening.v1", String(until)]
+            }
             // Existing non-kit saves retain their exact digest. A reshuffled or replaced
             // board must never receive the previous selection or an old pending request.
             if let board = state.kit {

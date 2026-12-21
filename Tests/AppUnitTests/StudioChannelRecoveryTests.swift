@@ -101,6 +101,13 @@ import XCTest
         XCTAssertEqual(try journal().recover(site, now: time).progress, original)
         site.visit = .init(landmark: "河畔", address: "测试地址", observation: "看线索", alternative: "查档", revision: 2)
         XCTAssertEqual(try journal().recover(site, now: time).progress, .init())
+        site.visit?.verifiedUntil = 1_900_000_000_000
+        site.visit?.safetyNotice = "远离车道"
+        site.visit?.indoorAlternative = "室内查档"
+        _ = try journal().save(original, pending: nil, for: site, replacing: nil, now: time)
+        XCTAssertEqual(try journal().recover(site, now: time).progress, original)
+        site.visit?.verifiedUntil = 1_900_000_001_000
+        XCTAssertEqual(try journal().recover(site, now: time).progress, .init())
     }
 
     func testGestureCheckpointsCannotCompleteOrSubstituteAnotherPuzzle() async throws {

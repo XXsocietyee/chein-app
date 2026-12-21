@@ -688,7 +688,8 @@ enum StudioRemoteRoute {
         let route: Self
         let query = parts.queryItems ?? []
         switch url.lastPathComponent {
-        case "search" where url.path.hasSuffix("/sites/search"),
+        case "photos" where url.path.hasSuffix("/sites/photos"),
+             "search" where url.path.hasSuffix("/sites/search"),
              "landmarks" where url.path.hasSuffix("/sites/landmarks"),
              "bind" where url.path.hasSuffix("/sites/bind"), "status" where url.path.hasSuffix("/sites/status"):
             guard let binding = StudioSiteBindingRoute.parse(request) else { return false }
@@ -935,9 +936,36 @@ struct StudioChannelState: Decodable {
     var publication: Publication? = nil
     struct Pack: Decodable { let envelope: Data, theme: Data }
     var stationPack: Pack? = nil
-    struct Visit: Decodable, Equatable {
+    struct Visit: Codable, Equatable {
         let landmark, address, observation, alternative: String
         let revision: Int
+        var safetyNotice: String? = nil
+        var indoorAlternative: String? = nil
+        var verifiedUntil: Int64? = nil
+        var openUntil: Int64? = nil
+
+        var coherent: Bool {
+            if safetyNotice == nil && indoorAlternative == nil && verifiedUntil == nil { return (openUntil ?? 1) > 0 }
+            guard openUntil == nil else { return false }
+            guard let safetyNotice, let indoorAlternative, let verifiedUntil, verifiedUntil > 0 else { return false }
+            return StudioSiteBindingRoute.Search.visible(safetyNotice, limit: 200) &&
+                StudioSiteBindingRoute.Search.visible(indoorAlternative, limit: 300)
+        }
+
+        var expiry: Date? { (verifiedUntil ?? openUntil).map { Date(timeIntervalSince1970: Double($0) / 1000) } }
+        func expired(at now: Date) -> Bool { expiry.map { now >= $0 } ?? false }
+
+        static func == (a: Self, b: Self) -> Bool {
+            // Canonically equivalent Unicode strings can have different signed bytes.
+            func same(_ lhs: String?, _ rhs: String?) -> Bool {
+                guard let lhs, let rhs else { return lhs == nil && rhs == nil }
+                return lhs.utf8.elementsEqual(rhs.utf8)
+            }
+            return a.revision == b.revision && a.verifiedUntil == b.verifiedUntil && a.openUntil == b.openUntil &&
+            a.landmark.utf8.elementsEqual(b.landmark.utf8) && a.address.utf8.elementsEqual(b.address.utf8) &&
+            a.observation.utf8.elementsEqual(b.observation.utf8) && a.alternative.utf8.elementsEqual(b.alternative.utf8) &&
+            same(a.safetyNotice, b.safetyNotice) && same(a.indoorAlternative, b.indoorAlternative)
+        }
     }
     var visit: Visit? = nil
     var style: StudioStory.Style? = nil
@@ -952,7 +980,10 @@ struct StudioChannelState: Decodable {
             return
         }
         // Unsigned TEST rehearsals are allowed only when neither side has enabled signing.
-        if publication == nil && pin == nil && stationPack == nil { return }
+        if publication == nil && pin == nil && stationPack == nil {
+            guard visit?.verifiedUntil == nil, visit?.openUntil == nil else { throw APIError.malformedResponse }
+            return
+        }
         guard valid, let key = StudioDirectoryRoute.signingKey(pin), let pack = stationPack
         else { throw APIError.malformedResponse }
         let suffix = kit?.kind.lowercased() ?? field ?? ""
@@ -961,7 +992,8 @@ struct StudioChannelState: Decodable {
         let fields = Set([field].compactMap { $0 })
         let board = kit, reference = publication, expectedStyle = style?.rawValue.uppercased()
         let publicHint = hint ?? ""
-        let confirmed = lastRoute, ending = recap
+        let confirmed = lastRoute, ending = recap, displayedVisit = visit
+        let siteClue = field == "site" ? clue : nil
         try await Task.detached(priority: .userInitiated) {
             let station = try QuestRuntime.studioStation(envelope: pack.envelope, theme: pack.theme, pin: key,
                 appVersion: version, room: room, release: releaseId, revision: rev, scene: number, task: task)
@@ -972,6 +1004,8 @@ struct StudioChannelState: Decodable {
                 let recap: StudioRecap?
                 let kit: StudioKitBoard?
                 let publication: Publication?
+                let visit: Visit?
+                let siteClue: String?
             }
             let signed = try JSONDecoder().decode(SignedBoard.self, from: pack.theme)
             if let ending {
@@ -984,7 +1018,8 @@ struct StudioChannelState: Decodable {
                   (signed.hint ?? "").utf8.elementsEqual(publicHint.utf8),
                   StudioFieldAsset.validate(theme: pack.theme, fields: fields),
                   signed.kit == board, signed.publication == reference, signed.lastRoute == confirmed,
-                  signed.recap == ending,
+                  signed.recap == ending, signed.visit == displayedVisit,
+                  signed.siteClue == siteClue, (signed.siteClue ?? "").utf8.elementsEqual((siteClue ?? "").utf8),
                   zip(signed.recap?.decisions ?? [], ending?.decisions ?? []).allSatisfy({ $0.0.text.utf8.elementsEqual($0.1.text.utf8) }),
                   zip(signed.kit?.cards ?? [], board?.cards ?? []).allSatisfy({ $0.0.utf8.elementsEqual($0.1.utf8) }),
                   station.before.utf8.elementsEqual(before.utf8), station.after.utf8.elementsEqual(after.utf8)
@@ -1067,7 +1102,7 @@ struct StudioChannelState: Decodable {
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard lines.count > 1, !lines.dropFirst().contains(where: { $0.hasPrefix("答案") }) else { return nil }
         if let visit {
-            guard releaseId != nil, visit.revision > 0, lines[0] == visit.landmark,
+            guard releaseId != nil, visit.coherent, visit.revision > 0, lines[0].utf8.elementsEqual(visit.landmark.utf8),
                   !visit.observation.isEmpty, !visit.alternative.isEmpty, !visit.address.isEmpty
             else { return nil }
         } else if releaseId != nil && lines[0] != "仅查档" { return nil }

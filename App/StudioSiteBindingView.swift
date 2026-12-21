@@ -93,6 +93,7 @@ enum StudioSiteBindingRoute {
         let opensAt: String?
         let closesAt: String?
         var closedDates: [String]? = nil
+        var survey: StudioSiteSurvey? = nil
 
         static func validDates(_ dates: [String], limit: Int) -> Bool {
             guard dates.count <= limit, Set(dates).count == dates.count else { return false }
@@ -111,22 +112,21 @@ enum StudioSiteBindingRoute {
             guard (1...Int(Int32.max)).contains(version), (0..<Int(Int32.max)).contains(expectedRevision) else { return false }
             guard Self.validDates(closedDates ?? [], limit: 64) else { return false }
             if mode == "archiveOnly" || mode == "closures" {
-                guard placeId == nil, observation == nil, accessibleAlternative == nil,
+                guard survey == nil, placeId == nil, observation == nil, accessibleAlternative == nil,
                       opensAt == nil, closesAt == nil else { return false }
                 return mode == "archiveOnly" ? closedDates == nil : expectedRevision > 0 && closedDates?.isEmpty == false
             }
-            guard mode == "candidate", let placeId, placeId > 0, let observation, let accessibleAlternative,
+            guard mode == "candidate", survey?.valid != false, let placeId, placeId > 0, let observation, let accessibleAlternative,
                   let opensAt, let closesAt, opensAt != closesAt else { return false }
-            return [observation, accessibleAlternative].allSatisfy {
-                !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.unicodeScalars.count <= 300 &&
-                $0.rangeOfCharacter(from: .controlCharacters) == nil
-            } && [opensAt, closesAt].allSatisfy {
+            return [observation, accessibleAlternative].allSatisfy { StudioSiteSurvey.safe($0, limit: 300) } &&
+            [opensAt, closesAt].allSatisfy {
                 $0.utf8.count == 5 && $0.range(of: #"^([01][0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression) != nil
             }
         }
     }
 
     case landmarks(UUID)
+    case photos(beforeId: Int?)
     case status(UUID, UUID, Int, UUID)
     case search(Search)
     case bind(Command)
@@ -135,6 +135,10 @@ enum StudioSiteBindingRoute {
         guard AuthRequestBuilder.isValidToken(token), baseURL.scheme == "https" else { throw APIError.invalidRequest }
         let path: String, data: Data?
         switch self {
+        case .photos(let before):
+            guard (before ?? 1) > 0 else { throw APIError.invalidRequest }
+            path = "photos" + (before.map { "?beforeId=\($0)" } ?? "")
+            data = nil
         case let .landmarks(submission):
             path = "landmarks?submissionId=\(submission)"
             data = nil
@@ -154,6 +158,7 @@ enum StudioSiteBindingRoute {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             data = try encoder.encode(command)
+            guard (data?.count ?? 0) <= 12 * 1024 else { throw APIError.invalidRequest }
         }
         guard let url = URL(string: baseURL.appendingPathComponent("api/studio/sites/").absoluteString + path)
         else { throw APIError.invalidRequest }
@@ -172,6 +177,13 @@ enum StudioSiteBindingRoute {
         guard let url = request.url, !request.httpShouldHandleCookies, request.httpBodyStream == nil,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.scheme == "https",
               parts.fragment == nil else { return nil }
+        if parts.path.hasSuffix("/api/studio/sites/photos") {
+            guard request.httpMethod == "GET", request.httpBody == nil else { return nil }
+            if parts.query == nil { return .photos(beforeId: nil) }
+            guard let q = parts.queryItems, q.map(\.name) == ["beforeId"],
+                  let id = Int(q[0].value ?? ""), id > 0, parts.percentEncodedQuery == "beforeId=\(id)" else { return nil }
+            return .photos(beforeId: id)
+        }
         if parts.path.hasSuffix("/api/studio/sites/landmarks") {
             guard request.httpMethod == "GET", request.httpBody == nil, let q = parts.queryItems,
                   q.map(\.name) == ["submissionId"], let id = UUID(uuidString: q[0].value ?? "") else { return nil }
@@ -192,7 +204,7 @@ enum StudioSiteBindingRoute {
             return .search(input)
         }
         guard parts.path.hasSuffix("/api/studio/sites/bind"), parts.query == nil, request.httpMethod == "POST",
-              let data = request.httpBody, data.count <= 4096,
+              let data = request.httpBody, data.count <= 12 * 1024,
               let command = try? JSONDecoder().decode(Command.self, from: data), command.valid else { return nil }
         return .bind(command)
     }
@@ -216,9 +228,32 @@ struct StudioSiteBindingStatus: Decodable {
     let validUntil: Int64?
     let feedback: String?
     var closedDates: [String]? = nil
+    var survey: StudioSiteSurvey? = nil
+    var surveyState: StudioSiteSurvey.State? = nil
+    var checkedAt: Int64? = nil
+    var photoAvailable: Bool? = nil
+
+    var consistentSurvey: Bool {
+        guard let survey else {
+            return (surveyState == nil || surveyState == StudioSiteSurvey.State.none) && checkedAt == nil && photoAvailable != true
+        }
+        guard survey.valid, let surveyState, (placeId ?? 0) > 0 else { return false }
+        switch surveyState {
+        case .none: return false
+        case .pending:
+            return mode == .candidate && !canVisit && photoAvailable == true && checkedAt == nil && validUntil == nil
+        case .verified:
+            guard mode == .reviewed, photoAvailable == true, let checkedAt, let validUntil else { return false }
+            return checkedAt >= survey.photo.observedAt && checkedAt < validUntil &&
+                validUntil <= survey.photo.observedAt + StudioSiteSurvey.Photo.lifetime
+        case .recheck:
+            return !canVisit && mode != .reviewed && (mode == .archiveOnly || checkedAt == nil) &&
+                (mode != .candidate || photoAvailable == false)
+        }
+    }
 
     func confirms(_ submitted: StudioSiteBindingRoute.Command, after previous: Self?) -> Bool {
-        guard submitted.valid, submissionId == submitted.submissionId, projectId == submitted.projectId,
+        guard submitted.valid, consistentSurvey, submissionId == submitted.submissionId, projectId == submitted.projectId,
               version == submitted.version, sceneId == submitted.sceneId,
               bindingRevision == submitted.expectedRevision + 1 else { return false }
         let requested = Set(submitted.closedDates ?? [])
@@ -226,16 +261,20 @@ struct StudioSiteBindingStatus: Decodable {
             guard let previous, previous.mode == .reviewed, previous.bindingId == bindingId,
                   previous.bindingRevision == submitted.expectedRevision else { return false }
             return (mode == .reviewed || mode == .archiveOnly) && previous.placeId == placeId &&
+                survey == previous.survey && observation == previous.observation &&
+                accessibleAlternative == previous.accessibleAlternative && feedback == previous.feedback &&
                 previous.opensAt == opensAt && previous.closesAt == closesAt && validUntil == previous.validUntil &&
                 Set(closedDates ?? []) == requested.union(previous.closedDates ?? [])
         }
         return mode.rawValue == submitted.mode && placeId == submitted.placeId &&
+            survey == submitted.survey && observation == submitted.observation &&
+            accessibleAlternative == submitted.accessibleAlternative &&
             opensAt == submitted.opensAt && closesAt == submitted.closesAt && Set(closedDates ?? []) == requested
     }
 
     func matches(_ receipt: StudioReviewReceipt, scene: UUID, after previous: Self?) -> Bool {
         guard receipt.status == .approved, submissionId == receipt.submissionId, projectId == receipt.projectId,
-              version == receipt.version, sceneId == scene, bindingRevision >= 0,
+              version == receipt.version, sceneId == scene, (0...Int(Int32.max)).contains(bindingRevision), consistentSurvey,
               StudioSiteBindingRoute.Command.validDates(closedDates ?? [], limit: 366),
               (bindingRevision == 0) == (bindingId == nil), !canVisit || mode == .reviewed,
               mode != .reviewed || ((validUntil ?? 0) > 0 && (placeId ?? 0) > 0),
@@ -350,24 +389,28 @@ struct StudioReleaseSiteSource {
     @State private var closedDates = ""
     @State private var operation: Task<Void, Never>?
     @State private var pending: StudioSiteBindingRoute.Command?
+    @State private var confirming: StudioSiteBindingRoute.Command?
+    @State private var surveying = false
+    @State private var survey = StudioSiteSurvey.Draft()
+    @Environment(\.scenePhase) private var phase
     @State private var message = ""
 
     var body: some View {
-        Section("TEST 站点核验") {
-            if api.current && receipt.status == .approved {
+        Section("TEST 站点核验 · 功能测试 · 待 UI 设计") {
+            if active {
                 Button("读取本版现场站点") { load() }
                     .accessibilityIdentifier("studio.site.load")
                 ForEach(sites) { site in
                     if site.eligible {
                         Button(site.label) { select(site) }
                     } else {
-                        Text(verbatim: "\(site.label) · 仅查档")
+                        Text("\(site.label) · 仅查档")
                     }
                 }
                 if let selected {
                     Text(verbatim: selected.label).bold()
                     Button("刷新站点状态") { select(selected) }
-                    if let status { editor(selected, status) }
+                    if let status { editor(selected, status).disabled(pending != nil) }
                 }
                 if operation != nil { ProgressView() }
                 if let pending {
@@ -378,15 +421,31 @@ struct StudioReleaseSiteSource {
         }
         .disabled(operation != nil)
         .privacySensitive()
-        .onChange(of: api.current) { _, active in if !active { clear() } }
+        .confirmationDialog("确认提交站点资料？", isPresented: Binding(
+            get: { active && confirming != nil }, set: { if !$0 { confirming = nil } }
+        ), titleVisibility: .visible, presenting: confirming) { command in
+            Button("确认提交") { submit(command) }
+            Button("取消", role: .cancel) {}
+        } message: { command in
+            if command.survey != nil {
+                Text("将引用本人已审图片供获授权的审核员核对。提交后先仅查档，审核通过前没有勘验资格。")
+            } else {
+                Text("操作后将清除原勘验资料和资格。基础核验不提供勘验推荐资格。")
+            }
+        }
+        .onChange(of: active) { _, active in if !active { clear() } }
         .onChange(of: receipt.submissionId) { _, _ in clear() }
         .onDisappear { clear() }
+    }
+
+    private var active: Bool {
+        phase == .active && session === api.session && api.current && receipt.status == .approved
     }
 
     @ViewBuilder private func editor(_ site: Site, _ value: StudioSiteBindingStatus) -> some View {
         switch value.mode {
         case .archiveOnly: Text("仅查档")
-        case .candidate: Text("待实地核验，仅查档")
+        case .candidate: Text("候选地点待核验，仅查档")
         case .suspended: Text("已停用，仅查档")
         case .reviewed:
             if let expires = value.validUntil {
@@ -401,18 +460,35 @@ struct StudioReleaseSiteSource {
                 }
             }
         }
-        if let feedback = value.feedback { Text(verbatim: feedback) }
+        switch value.surveyState ?? .none {
+        case .none: Text("未提交实地勘验，没有勘验推荐资格。")
+        case .pending: Text("实地勘验待复核。")
+        case .recheck: Text("需重新核验。请核对图片有效期、站点变化和审核反馈。")
+        case .verified:
+            if let checked = value.checkedAt {
+                Text("上次刷新时实地勘验通过 · \(Date(timeIntervalSince1970: Double(checked) / 1000), format: .dateTime)")
+            }
+        }
+        if let evidence = value.survey {
+            Text("上次提交 · 素材 \(evidence.photo.assetId) · 版本 \(evidence.photo.version) · \(evidence.photo.date, format: .dateTime)")
+            if value.photoAvailable != true { Text("图片已失效，请重新选择合规素材。") }
+            LabeledContent("许可依据", value: evidence.permissionBasis)
+            LabeledContent("室内替代", value: evidence.indoorAlternative)
+            LabeledContent("风险说明", value: evidence.safetyNotice)
+            LabeledContent("住宅距离（米）", value: String(evidence.residentialDistanceM))
+            LabeledContent("距离依据", value: evidence.residentialBasis)
+        }
+        if let feedback = value.feedback { LabeledContent("审核反馈", value: feedback) }
         picker(site, value).disabled(pending != nil)
         TextField("公共观察点与安全站位", text: $observation)
         TextField("无障碍或室内替代方式", text: $alternative)
         TextField("每日开放时间（北京时间 HH:mm）", text: $opensAt)
         TextField("每日关闭时间（北京时间 HH:mm）", text: $closesAt)
         if let dates = value.closedDates, !dates.isEmpty {
-            Text(verbatim: "已闭场日期 · " + dates.joined(separator: "、"))
+            let closed = dates.joined(separator: "、")
+            Text("已闭场日期 · \(closed)")
         }
         TextField("闭场日 YYYY-MM-DD，多个用逗号分隔", text: $closedDates)
-            .onChange(of: value.bindingRevision, initial: true) { _, _ in closedDates = "" }
-            .onDisappear { closedDates = "" }
         if value.mode == .reviewed {
             Button("追加临时闭场日") { prepare(site, value, archive: false, closures: true) }
                 .disabled(closedDates.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -420,7 +496,20 @@ struct StudioReleaseSiteSource {
         }
         Text("关闭早于开放即跨夜。闭场日全天关闭，跨夜场次也不会延至次日。追加闭场日立即生效。重新提交候选会替换全部日期，需重新核验。")
         Text("请勿填写个人位置、联系方式或答案。")
-        Button("提交候选地点核验") { prepare(site, value, archive: false) }
+        if let place {
+            Toggle("同时申请实地勘验", isOn: $surveying)
+                .onChange(of: surveying) { _, enabled in if !enabled { survey = .init() } }
+            if surveying {
+                StudioSiteSurveyForm(draft: $survey, city: city) { before in
+                    guard active, selected?.id == site.id, self.place?.id == place.id else { throw CancellationError() }
+                    return try await api.send(.site(.photos(beforeId: before)))
+                }
+                .id(place.id)
+            } else {
+                Text("只申请基础核验，不获得实地勘验推荐资格。")
+            }
+        }
+        Button(surveying ? LocalizedStringKey("提交候选与勘验资料") : LocalizedStringKey("提交候选地点核验")) { prepare(site, value, archive: false) }
             .disabled(place == nil || pending != nil)
             .accessibilityIdentifier("studio.site.bind")
         if value.bindingId != nil && value.mode != .archiveOnly {
@@ -455,6 +544,7 @@ struct StudioReleaseSiteSource {
             if results.items.isEmpty { Text("本页没有可选地点") }
             ForEach(results.items) { item in
                 Button {
+                    resetSurvey()
                     place = item
                     self.results = nil
                     message = ""
@@ -476,9 +566,16 @@ struct StudioReleaseSiteSource {
     }
 
     private func resetResults() {
+        resetSurvey()
         results = nil
         place = nil
         message = ""
+    }
+
+    private func resetSurvey() {
+        surveying = false
+        survey = .init()
+        confirming = nil
     }
 
     private func search(_ input: StudioSiteBindingRoute.Search) {
@@ -496,7 +593,7 @@ struct StudioReleaseSiteSource {
             } catch {
                 guard api.current, !Task.isCancelled, selected?.id == input.sceneId else { return }
                 results = nil
-                message = "未能核对地点，请确认本版站点和地名。"
+                message = String(localized: "未能核对地点，请确认本版站点和地名。")
             }
         }
     }
@@ -514,10 +611,10 @@ struct StudioReleaseSiteSource {
                     Site(id: site.sceneId, label: "第 \(site.number) 场 · \(site.landmark)",
                          eligible: StudioSitePuzzle.allowsVisit(site.landmark))
                 }
-                if sites.isEmpty { message = "本版没有现场观察场景。" }
+                if sites.isEmpty { message = String(localized: "本版没有现场观察场景。") }
             } catch {
                 guard api.current, !Task.isCancelled else { return }
-                message = "无法核对已审版本的站点，请刷新审核状态。"
+                message = String(localized: "无法核对已审版本的站点，请刷新审核状态。")
             }
         }
     }
@@ -525,6 +622,7 @@ struct StudioReleaseSiteSource {
     private func select(_ site: Site) {
         guard operation == nil, site.eligible, api.current else { return }
         resetResults()
+        closedDates = ""
         keyword = ""
         selected = site
         pending = nil
@@ -538,24 +636,32 @@ struct StudioReleaseSiteSource {
         let dates = raw.replacingOccurrences(of: "，", with: ",").components(separatedBy: ",")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let candidate = !archive && !closures
-        let command = StudioSiteBindingRoute.Command(
+        var command = StudioSiteBindingRoute.Command(
             submissionId: receipt.submissionId, projectId: receipt.projectId, version: receipt.version, sceneId: site.id,
             requestId: UUID(), expectedRevision: value.bindingRevision,
             mode: archive ? "archiveOnly" : (closures ? "closures" : "candidate"),
             placeId: candidate ? place?.placeId : nil, observation: candidate ? observation : nil,
             accessibleAlternative: candidate ? alternative : nil, opensAt: candidate ? opensAt : nil,
             closesAt: candidate ? closesAt : nil, closedDates: archive || raw.isEmpty ? nil : dates)
+        if candidate && surveying {
+            guard let evidence = survey.value(city: city) else {
+                message = String(localized: "请选择 30 天内有效的本人已审图片，如实填全勘验资料和两项确认。距离限 1 至 100000 米。")
+                return
+            }
+            command.survey = evidence
+        }
         guard command.valid else {
             message = closures || (!raw.isEmpty && !StudioSiteBindingRoute.Command.validDates(dates, limit: 64))
-                ? "请填写有效闭场日，例如 2026-12-31。单次最多 64 天，日期不可重复。"
-                : "请选择地点并填写两项说明和开放时段，例如 22:00 到 02:00。"
+                ? String(localized: "请填写有效闭场日，例如 2026-12-31。单次最多 64 天，日期不可重复。")
+                : String(localized: "请选择地点并填写两项说明和开放时段，例如 22:00 到 02:00。")
             return
         }
-        submit(command)
+        if command.survey != nil || (!closures && value.survey != nil) { confirming = command }
+        else { submit(command) }
     }
 
     private func submit(_ command: StudioSiteBindingRoute.Command) {
-        guard operation == nil, api.current, command.submissionId == receipt.submissionId,
+        guard operation == nil, active, command.submissionId == receipt.submissionId,
               command.sceneId == selected?.id, selected?.eligible == true,
               command.expectedRevision == status?.bindingRevision else { return }
         pending = command
@@ -567,14 +673,23 @@ struct StudioReleaseSiteSource {
         operation = Task {
             defer { if !Task.isCancelled { operation = nil } }
             do {
-                let result: StudioSiteBindingStatus = try await api.send(.site(route))
+                var result: StudioSiteBindingStatus = try await api.send(.site(route))
                 guard api.current, !Task.isCancelled, selected?.id == scene else { return }
                 guard result.matches(receipt, scene: scene, after: previous) else { throw APIError.malformedResponse }
                 if case .bind(let submitted) = route {
-                    guard result.confirms(submitted, after: previous)
-                    else { throw APIError.malformedResponse }
+                    guard result.confirms(submitted, after: previous) else { throw APIError.malformedResponse }
+                    let read: StudioSiteBindingStatus = try await api.send(.site(.status(
+                        receipt.submissionId, receipt.projectId, receipt.version, scene)))
+                    guard active, !Task.isCancelled, selected?.id == scene else { return }
+                    guard read.matches(receipt, scene: scene, after: result), read.confirms(submitted, after: previous),
+                          result.surveyState == read.surveyState, result.checkedAt == read.checkedAt,
+                          result.photoAvailable == read.photoAvailable else { throw APIError.malformedResponse }
+                    result = read
+                    message = String(localized: "已独立回读确认站点状态。")
                 }
                 pending = nil
+                resetSurvey()
+                closedDates = ""
                 status = result
                 results = nil
                 if result.placeId != place?.placeId { place = nil }
@@ -588,22 +703,24 @@ struct StudioReleaseSiteSource {
                 case APIError.businessCode(409):
                     pending = nil
                     status = nil
-                    message = "站点版本有变，请先刷新。"
+                    message = String(localized: "站点版本有变，请先刷新。")
                 case APIError.businessCode(400), APIError.businessCode(422):
                     pending = nil
-                    message = "请核对所选地点、站位和开放时段。"
+                    message = String(localized: "请核对所选地点、站位和开放时段。")
                 case APIError.businessCode(404):
                     pending = nil
                     status = nil
-                    message = "本版现场站点不可用。"
+                    message = String(localized: "本版现场站点不可用。")
                 default:
-                    message = "未能确认站点状态，请重试或刷新。"
+                    message = String(localized: "未能确认站点状态，请重试或刷新。")
                 }
             }
         }
     }
 
     private func clear() {
+        resetSurvey()
+        closedDates = ""
         operation?.cancel()
         operation = nil
         sites = []

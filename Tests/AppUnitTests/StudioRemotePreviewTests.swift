@@ -658,7 +658,8 @@ private struct StudioSignedStationFixture {
     func state(field: String = "dial", board: StudioKitBoard? = nil, finished: Bool = false,
                variant: Variant = .normal, style: StudioStory.Style = .paper, invited: Bool = false,
                hint: String? = nil, lastRoute: StudioStory.Route? = nil,
-               recap: StudioRecap? = nil) throws -> StudioChannelState {
+               recap: StudioRecap? = nil, visit: StudioChannelState.Visit? = nil,
+               evidence: String = "查档线索", signedEvidence: String? = nil) throws -> StudioChannelState {
         let game = finished ? "" : (board == nil ? "field" : "kit")
         let adapter = game == "field" ? field : ""
         let type = finished ? "end" : game + (board?.kind.lowercased() ?? adapter)
@@ -690,6 +691,11 @@ private struct StudioSignedStationFixture {
             "publication": publication, "fieldAssets": resources
         ]
         if invited { theme.removeValue(forKey: "publication") }
+        let landmark = visit?.landmark ?? "仅查档"
+        if adapter == "site" {
+            theme["siteClue"] = landmark + "\n" + (signedEvidence ?? evidence)
+            if let visit { theme["visit"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(visit)) }
+        }
         if let hint { theme["hint"] = hint }
         if let lastRoute { theme["lastRoute"] = lastRoute.rawValue }
         if let recap {
@@ -719,9 +725,11 @@ private struct StudioSignedStationFixture {
             "manifest": raw.base64EncodedString(), "signature": signature.base64EncodedString()
         ])
         var result = StudioChannelState(roomId: room, revision: 4, scene: finished ? 0 : 2, game: game,
-                                        prompt: prompt, options: [], clue: "", waiting: false, finished: finished,
+                                        prompt: prompt, options: [], clue: adapter == "site" ? landmark + "\n" + evidence : "",
+                                        waiting: false, finished: finished,
                                         feedback: "信号恢复", field: adapter)
         result.releaseId = edition
+        result.visit = visit
         result.style = style
         result.publication = invited ? nil : reference
         result.kit = board
@@ -879,6 +887,49 @@ extension StudioRemotePreviewTests {
         } catch {}
     }
 
+    func testSignedVisitsBindEveryPublicFieldAndExpireWithoutBreakingArchivePlay() async throws {
+        let fixture = StudioSignedStationFixture()
+        let expiry = Date(timeIntervalSince1970: 1_900_000_000)
+        let visit = StudioChannelState.Visit(landmark: "钟楼", address: "广场", observation: "看牌",
+            alternative: "读档", revision: 2, safetyNotice: "远离车道", indoorAlternative: "在室内读档",
+            verifiedUntil: 1_900_000_000_000)
+        XCTAssertFalse(visit.expired(at: expiry.addingTimeInterval(-0.001)))
+        XCTAssertTrue(visit.expired(at: expiry))
+        var basic = StudioChannelState.Visit(landmark: "钟楼", address: "广场", observation: "看牌",
+            alternative: "读档", revision: 1, openUntil: 1_900_000_000_000)
+        let basicRoom = try fixture.state(field: "site", visit: basic)
+        try await basicRoom.checkStation(pin: fixture.pin, version: "1.0")
+        XCTAssertTrue(basic.expired(at: expiry))
+        basic.openUntil = 0
+        XCTAssertFalse(basic.coherent)
+        var mixed = visit
+        mixed.openUntil = 1_900_000_000_000
+        XCTAssertFalse(mixed.coherent)
+        let room = try fixture.state(field: "site", visit: visit)
+        try await room.checkStation(pin: fixture.pin, version: "1.0")
+        let archive = try fixture.state(field: "site")
+        try await archive.checkStation(pin: fixture.pin, version: "1.0")
+        XCTAssertEqual(archive.site?.landmark, "仅查档")
+        await expectRejection(try fixture.state(field: "site", visit: visit, signedEvidence: "替换的线索"), pin: fixture.pin)
+        var changed = room
+        changed.visit?.verifiedUntil = 1_900_000_000_001
+        await expectRejection(changed, pin: fixture.pin)
+        changed = room
+        changed.visit?.safetyNotice = "靠近车道"
+        await expectRejection(changed, pin: fixture.pin)
+        changed = room
+        changed.visit?.indoorAlternative = nil
+        XCTAssertNil(changed.site)
+        await expectRejection(changed, pin: fixture.pin)
+        changed = room
+        changed.visit = .init(landmark: visit.landmark, address: "后门", observation: visit.observation,
+                              alternative: visit.alternative, revision: 2)
+        await expectRejection(changed, pin: fixture.pin)
+        var unsigned = try fixture.state(field: "site", invited: true, visit: visit)
+        unsigned.stationPack = nil
+        await expectRejection(unsigned, pin: nil)
+    }
+
     @MainActor
     func testClipRequiresPublicSignedRoomAndIsBoundToTheSession() async throws {
         let fixture = StudioSignedStationFixture()
@@ -913,13 +964,14 @@ extension StudioRemotePreviewTests {
         XCTAssertFalse(try sample.state(lastRoute: .both).valid)
     }
 
-    // Only synthetic public outputs of StudioVaultRedisIT in backend run 50719145542.
+    // Only synthetic public outputs of StudioVaultRedisIT in backend run 50731226618.
     // The station bytes must come from Java. Re-encoding the inner payload would invalidate the signatures.
     @MainActor
     func testJavaSignedPublicRoomBindsEveryNodeFromPlayKitThroughMediaAndCompletion() async throws {
         struct Vector: Decodable {
             let publicPin, proof: String
             let views, branchViews: [StudioChannelState]
+            let clipView: StudioChannelState
         }
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/studio-public-interop.json")
@@ -954,6 +1006,26 @@ extension StudioRemotePreviewTests {
             }
             previous = view
         }
+
+        var clip = vector.clipView
+        XCTAssertTrue(clip.follows(nil, for: .state(9)))
+        XCTAssertEqual(clip.publication?.workId, work)
+        XCTAssertEqual(clip.publication?.revision, 2)
+        XCTAssertNotEqual(clip.releaseId, edition)
+        XCTAssertEqual(clip.publication?.nodeId, 420)
+        XCTAssertEqual(clip.field, "clip")
+        XCTAssertEqual(clip.prompt, "听辨汽笛\n一声长鸣，随后两声短鸣")
+        try await clip.checkStation(pin: vector.publicPin, version: "1.0")
+        let stage = try XCTUnwrap(StudioClipStage(verified: clip, team: 9,
+            identity: MessagingReadIdentity(accountID: 1, epoch: 1), viewer: 1))
+        guard case let .clip(team, room, revision, scene, offset) = stage.route(offset: 0) else {
+            return XCTFail("Unexpected media route")
+        }
+        XCTAssertEqual(team, 9)
+        XCTAssertEqual(room, clip.roomId)
+        XCTAssertEqual([revision, scene, offset], [0, 1, 0])
+        clip.stationPack = first.stationPack
+        await expectRejection(clip, pin: vector.publicPin)
 
         let fork = try XCTUnwrap(vector.branchViews.first)
         XCTAssertNotEqual(fork.roomId, first.roomId)

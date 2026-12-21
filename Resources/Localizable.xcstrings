@@ -1,6 +1,822 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "仅可引用本人已审原创图片。观察时间取自素材来源声明，需在 30 天内。不上传照片或读取定位。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose one of your approved original photos. Its declared observation date must be within the last 30 days. No photo is uploaded and your location is never accessed here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅可引用本人已审原创图片。观察时间取自素材来源声明，需在 30 天内。不上传照片或读取定位。"
+          }
+        }
+      }
+    },
+    "读取本人可用图片" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load my eligible photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取本人可用图片"
+          }
+        }
+      }
+    },
+    "未能核对图片，请重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t verify the photos. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能核对图片，请重试。"
+          }
+        }
+      }
+    },
+    "本页没有可用图片。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No eligible photos on this page."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本页没有可用图片。"
+          }
+        }
+      }
+    },
+    "选择素材 %lld · 版本 %lld · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose asset %lld · Version %lld · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择素材 %lld · 版本 %lld · %@"
+          }
+        }
+      }
+    },
+    "下一页图片" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next page of photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一页图片"
+          }
+        }
+      }
+    },
+    "已选素材 %lld · 版本 %lld · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected asset %lld · Version %lld · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选素材 %lld · 版本 %lld · %@"
+          }
+        }
+      }
+    },
+    "取消引用图片" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove photo reference"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消引用图片"
+          }
+        }
+      }
+    },
+    "目录坐标系" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catalog coordinate system"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目录坐标系"
+          }
+        }
+      }
+    },
+    "请核实所选公共地点和图片确实相符。只写已查证的公开事实，不填个人信息、经纬度或答案。无法核实时请选择仅查档。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the photo matches the selected public place. Enter only verified public facts. Omit personal information, coordinates and answers. Choose archive only if you can’t verify the site."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请核实所选公共地点和图片确实相符。只写已查证的公开事实，不填个人信息、经纬度或答案。无法核实时请选择仅查档。"
+          }
+        }
+      }
+    },
+    "场地使用许可依据（200 字内）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basis for site use permission (up to 200 characters)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "场地使用许可依据（200 字内）"
+          }
+        }
+      }
+    },
+    "室内替代方案（300 字内）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indoor alternative (up to 300 characters)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "室内替代方案（300 字内）"
+          }
+        }
+      }
+    },
+    "风险与避险说明（200 字内）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazards and precautions (up to 200 characters)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "风险与避险说明（200 字内）"
+          }
+        }
+      }
+    },
+    "距最近住宅的米数（正整数）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meters to the nearest residence (positive whole number)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距最近住宅的米数（正整数）"
+          }
+        }
+      }
+    },
+    "住宅距离核实依据（200 字内）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How you verified the distance (up to 200 characters)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住宅距离核实依据（200 字内）"
+          }
+        }
+      }
+    },
+    "我已确认此处对公众开放" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’ve confirmed this site is open to the public"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已确认此处对公众开放"
+          }
+        }
+      }
+    },
+    "我已确认观察对象长期固定" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’ve confirmed the observation point is a permanent feature"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已确认观察对象长期固定"
+          }
+        }
+      }
+    },
+    "TEST 站点核验 · 功能测试 · 待 UI 设计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST site review · Functional test · UI pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 站点核验 · 功能测试 · 待 UI 设计"
+          }
+        }
+      }
+    },
+    "%@ · 仅查档" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Archive only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 仅查档"
+          }
+        }
+      }
+    },
+    "确认提交站点资料？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit site details?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认提交站点资料？"
+          }
+        }
+      }
+    },
+    "将引用本人已审图片供获授权的审核员核对。提交后先仅查档，审核通过前没有勘验资格。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authorized reviewers can check the approved photo you reference. The site will remain archive only until the survey is approved."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将引用本人已审图片供获授权的审核员核对。提交后先仅查档，审核通过前没有勘验资格。"
+          }
+        }
+      }
+    },
+    "操作后将清除原勘验资料和资格。基础核验不提供勘验推荐资格。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This clears the previous survey evidence and eligibility. A basic review alone does not qualify the site for survey-based recommendations."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作后将清除原勘验资料和资格。基础核验不提供勘验推荐资格。"
+          }
+        }
+      }
+    },
+    "候选地点待核验，仅查档" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidate pending review · Archive only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候选地点待核验，仅查档"
+          }
+        }
+      }
+    },
+    "未提交实地勘验，没有勘验推荐资格。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No site survey was submitted. This site is ineligible for survey-based recommendations."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未提交实地勘验，没有勘验推荐资格。"
+          }
+        }
+      }
+    },
+    "实地勘验待复核。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site survey pending review."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实地勘验待复核。"
+          }
+        }
+      }
+    },
+    "需重新核验。请核对图片有效期、站点变化和审核反馈。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new review is needed. Check the photo expiry, site changes and reviewer feedback."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需重新核验。请核对图片有效期、站点变化和审核反馈。"
+          }
+        }
+      }
+    },
+    "上次刷新时实地勘验通过 · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site survey approved as of last refresh · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次刷新时实地勘验通过 · %@"
+          }
+        }
+      }
+    },
+    "上次提交 · 素材 %lld · 版本 %lld · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last submission · Asset %lld · Version %lld · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次提交 · 素材 %lld · 版本 %lld · %@"
+          }
+        }
+      }
+    },
+    "图片已失效，请重新选择合规素材。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo is no longer eligible. Choose another approved asset."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片已失效，请重新选择合规素材。"
+          }
+        }
+      }
+    },
+    "许可依据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permission basis"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "许可依据"
+          }
+        }
+      }
+    },
+    "室内替代" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indoor alternative"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "室内替代"
+          }
+        }
+      }
+    },
+    "风险说明" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safety notice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "风险说明"
+          }
+        }
+      }
+    },
+    "住宅距离（米）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance to nearest residence (m)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住宅距离（米）"
+          }
+        }
+      }
+    },
+    "距离依据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance verification"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离依据"
+          }
+        }
+      }
+    },
+    "审核反馈" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewer feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "审核反馈"
+          }
+        }
+      }
+    },
+    "已闭场日期 · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closure dates · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已闭场日期 · %@"
+          }
+        }
+      }
+    },
+    "同时申请实地勘验" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include a site survey for review"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时申请实地勘验"
+          }
+        }
+      }
+    },
+    "只申请基础核验，不获得实地勘验推荐资格。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basic review only. The site won’t qualify for survey-based recommendations."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只申请基础核验，不获得实地勘验推荐资格。"
+          }
+        }
+      }
+    },
+    "提交候选与勘验资料" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit candidate and survey"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交候选与勘验资料"
+          }
+        }
+      }
+    },
+    "本版没有现场观察场景。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version has no on-site observation scenes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本版没有现场观察场景。"
+          }
+        }
+      }
+    },
+    "无法核对已审版本的站点，请刷新审核状态。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t verify this version’s sites. Refresh the review status."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法核对已审版本的站点，请刷新审核状态。"
+          }
+        }
+      }
+    },
+    "请选择 30 天内有效的本人已审图片，如实填全勘验资料和两项确认。距离限 1 至 100000 米。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an approved photo of your own from the past 30 days. Complete all survey fields and both confirmations accurately. Distance must be 1 to 100,000 meters."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择 30 天内有效的本人已审图片，如实填全勘验资料和两项确认。距离限 1 至 100000 米。"
+          }
+        }
+      }
+    },
+    "请填写有效闭场日，例如 2026-12-31。单次最多 64 天，日期不可重复。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter valid closure dates such as 2026-12-31. Include up to 64 distinct dates at a time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写有效闭场日，例如 2026-12-31。单次最多 64 天，日期不可重复。"
+          }
+        }
+      }
+    },
+    "已独立回读确认站点状态。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site status confirmed in a separate server check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已独立回读确认站点状态。"
+          }
+        }
+      }
+    },
+    "站点版本有变，请先刷新。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The site details have changed. Refresh first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "站点版本有变，请先刷新。"
+          }
+        }
+      }
+    },
+    "本版现场站点不可用。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The on-site location is unavailable for this version."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本版现场站点不可用。"
+          }
+        }
+      }
+    },
+    "未能确认站点状态，请重试或刷新。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t confirm the site status. Retry or refresh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能确认站点状态，请重试或刷新。"
+          }
+        }
+      }
+    },
+    "地点复核已过期，请查档继续。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The site review has expired. Continue using the archive."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地点复核已过期，请查档继续。"
+          }
+        }
+      }
+    },
     "只核对格式和玩法清单，不上传草稿。格式一致仍需服务端预检、素材授权和发布审核。" : {
       "extractionState" : "manual",
       "localizations" : {

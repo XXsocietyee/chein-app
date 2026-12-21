@@ -97,6 +97,105 @@ final class StudioSiteBindingHoursTests: XCTestCase {
     private typealias Command = StudioSiteBindingRoute.Command
     private let submission = UUID(), project = UUID(), scene = UUID(), binding = UUID()
 
+    @MainActor func testSurveyPhotoReadsUseOnlyCurrentAuthorAndOpaquePagingCursor() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let original = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = original }
+        for before in [nil, 31] as [Int?] {
+            let request = try StudioRemoteRoute.site(.photos(beforeId: before)).request(baseURL: base, token: "unit")
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.url?.query, before.map { "beforeId=\($0)" })
+            XCTAssertNil(request.httpBody)
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+            TestHostOnlyRouteAdmission.testHostActive = false
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+            TestHostOnlyRouteAdmission.testHostActive = true
+            try TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
+                try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
+            }
+            var changed = request
+            for q in ["beforeId=0", "beforeId=031", "beforeId=31&beforeId=1", "owner=11", "beforeId=31#extra"] {
+                changed.url = URL(string: base.appendingPathComponent("api/studio/sites/photos").absoluteString + "?" + q)
+                XCTAssertFalse(StudioRemoteRoute.accepts(changed, baseURL: base))
+            }
+        }
+        XCTAssertThrowsError(try StudioSiteBindingRoute.photos(beforeId: -1).request(baseURL: base, token: "unit"))
+        let time = Date(timeIntervalSince1970: 1_800_000_000)
+        let photo = StudioSiteSurvey.Photo(assetId: 22, version: 0, receipt: String(repeating: "a", count: 64),
+                                           observedAt: 1_800_000_000_000)
+        typealias Page = StudioSiteSurvey.Page
+        XCTAssertTrue(Page(items: [], nextBeforeId: "20").valid(before: 30, now: time))
+        XCTAssertTrue(Page(items: [photo], nextBeforeId: "20").valid(before: 30, now: time))
+        XCTAssertFalse(Page(items: [photo], nextBeforeId: "23").valid(before: 30, now: time))
+        XCTAssertFalse(Page(items: [], nextBeforeId: "30").valid(before: 30, now: time))
+        XCTAssertFalse(Page(items: [photo, photo], nextBeforeId: nil).valid(before: nil, now: time))
+        XCTAssertFalse(photo.fresh(at: time.addingTimeInterval(-1)))
+        XCTAssertFalse(photo.fresh(at: time.addingTimeInterval(30 * 86400)))
+        XCTAssertFalse(StudioSiteSurvey.Photo(assetId: 22, version: 0, receipt: photo.receipt.uppercased(),
+                                             observedAt: photo.observedAt).valid)
+    }
+
+    func testSurveyIsOptionalButMustMatchCandidateAndIndependentlyReadSnapshot() throws {
+        let time = Date(timeIntervalSince1970: 1_800_000_000)
+        let photo = StudioSiteSurvey.Photo(assetId: 22, version: 1, receipt: String(repeating: "a", count: 64),
+                                           observedAt: 1_800_000_000_000)
+        var draft = StudioSiteSurvey.Draft(photo: photo, permission: "测试许可说明", indoor: "测试替代说明",
+            safety: "测试避险说明", distance: "80", residential: "测试距离依据")
+        XCTAssertNil(draft.value(city: "SH", now: time))
+        draft.isPublic = true
+        draft.permanent = true
+        let survey = try XCTUnwrap(draft.value(city: "SH", now: time))
+        XCTAssertEqual(survey.coordinateSystem, "GCJ-02")
+        XCTAssertEqual(draft.value(city: "HK", now: time)?.coordinateSystem, "WGS84")
+        XCTAssertNil(draft.value(city: "XX", now: time))
+        draft.distance = "0"
+        XCTAssertNil(draft.value(city: "SH", now: time))
+        draft.distance = "80"
+        for unsafe in ["31.1234,121.1234", "https://example.invalid", String(repeating: "甲", count: 201)] {
+            draft.permission = unsafe
+            XCTAssertNil(draft.value(city: "SH", now: time))
+        }
+        var input = candidate()
+        XCTAssertTrue(input.valid)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(input), as: UTF8.self).contains("survey"))
+        input.survey = survey
+        XCTAssertTrue(input.valid)
+        let data = try JSONEncoder().encode(input)
+        XCTAssertEqual(try JSONDecoder().decode(Command.self, from: data).survey, survey)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json["bindingId"] = binding.uuidString
+        json["bindingRevision"] = 1
+        json["canVisit"] = false
+        json["surveyState"] = "PENDING"
+        json["photoAvailable"] = true
+        func read() throws -> StudioSiteBindingStatus {
+            try JSONDecoder().decode(StudioSiteBindingStatus.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertTrue(try read().confirms(input, after: nil))
+        XCTAssertFalse(try read().confirms(candidate(), after: nil))
+        json["photoAvailable"] = false
+        XCTAssertFalse(try read().consistentSurvey)
+        json["surveyState"] = "RECHECK"
+        XCTAssertTrue(try read().consistentSurvey)
+        json["mode"] = "reviewed"
+        json["surveyState"] = "VERIFIED"
+        json["checkedAt"] = photo.observedAt + 1
+        json["validUntil"] = photo.observedAt + StudioSiteSurvey.Photo.lifetime
+        XCTAssertFalse(try read().consistentSurvey)
+        json["photoAvailable"] = true
+        XCTAssertTrue(try read().consistentSurvey)
+        json["validUntil"] = photo.observedAt + StudioSiteSurvey.Photo.lifetime + 1
+        XCTAssertFalse(try read().consistentSurvey)
+        for mode in ["archiveOnly", "closures"] {
+            var change = Command(submissionId: submission, projectId: project, version: 1, sceneId: scene,
+                requestId: UUID(), expectedRevision: 1, mode: mode, placeId: nil, observation: nil,
+                accessibleAlternative: nil, opensAt: nil, closesAt: nil, closedDates: mode == "closures" ? ["2028-02-29"] : nil)
+            XCTAssertTrue(change.valid)
+            change.survey = survey
+            XCTAssertFalse(change.valid)
+        }
+    }
+
     func testApprovedSiteAccessRequiresSameOwnerCopyAndFreshStatusEvenBeyondVaultLimit() throws {
         let story = StudioStory.ferry()
         let data = try story.encodedFile()
