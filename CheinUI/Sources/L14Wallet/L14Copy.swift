@@ -253,7 +253,6 @@ enum L14Copy {
     static let receiveEmailHint = CheinCopy(zh: "电子发票会发到这里", en: "E-invoices are sent here")
     static let titleHelpTitle = CheinCopy(zh: "抬头怎么填", en: "Filling in a title")
     static let titleHelpBody = CheinCopy(zh: "单位抬头需要名称和税号（统一社会信用代码），与营业执照一致；个人抬头只填姓名。", en: "A company title needs its name and tax ID (unified social credit code), as on the business licence; a personal title needs only your name.")
-    static let gotIt = CheinCopy(zh: "知道了", en: "Got it")
     static let help = CheinCopy(zh: "帮助", en: "Help")
     static let progress = CheinCopy(zh: "进度", en: "Progress")
     static let invoiceSection = CheinCopy(zh: "发票", en: "Invoice")
