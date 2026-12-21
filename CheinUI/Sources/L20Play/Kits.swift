@@ -703,7 +703,8 @@ struct ClassifyKit: View {
     private let clues = ["扇骨磨得发亮的折扇", "钴蓝色水彩痕", "毛笔字启事"]
     private let people = ["周伯", "林眠", "小苏"]
     private let answers = [0, 1, 0]
-    @State private var picks = [-1, -1, -1]
+    /// `P.ui.chips` selects the first chip of each row.
+    @State private var picks = [0, 0, 0]
     @State private var verdict: (Bool, String, String)?
 
     @ViewBuilder var body: some View {
@@ -901,7 +902,7 @@ struct RandomKit: View {
             .font(.chein(.title1, weight: .heavy))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CheinColor.accent, in: CheinRadius.continuous(CheinRadius.card))
+            .background(KitPaint.cardFace, in: CheinRadius.continuous(CheinRadius.card))
     }
 
     private var back: some View {
@@ -914,7 +915,7 @@ struct RandomKit: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(card.2.color, in: CheinRadius.continuous(CheinRadius.card))
+        .background(KitPaint.cardBacks[max(shown, 0) % KitPaint.cardBacks.count], in: CheinRadius.continuous(CheinRadius.card))
     }
 
     /// `rand-go`: un-flip, swap the card, flip again (0.52 s ease), two draws, then the verdict.
@@ -971,7 +972,7 @@ struct BingoKit: View {
                 }
             }
             .animation(CheinMotion.glass, value: on)
-            Txt("演示：点一格 = 走到那里", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
+            Txt("点一格走过去", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
             if won {
                 KitVerdict(ok: true, title: "连成一线", bodyText: "凭这一屏去柜台换奖", item: "获得 城市徽章", onContinue: onContinue)
             }
@@ -1182,9 +1183,9 @@ struct CoopKit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "多人协作 · 第 2 / 3 轮", title: "三个人各拿一块碎片")
-            KV(key: "我 · 侦察员", value: "已完成本轮")
-            KV(key: "林野 · 记录员", value: "已完成本轮")
-            KV(key: "阿青 · 解码员", value: waiting ? "等待中…" : "已完成本轮")
+            KitKV(name: "我", role: "侦察员", value: "已完成本轮")
+            KitKV(name: "林野", role: "记录员", value: "已完成本轮")
+            KitKV(name: "阿青", role: "解码员", value: waiting ? "等待中…" : "已完成本轮")
                 .animation(CheinMotion.glass, value: waiting)
             if waiting {
                 FidABusyButton(title: "提醒阿青", busy: pinging) {
@@ -1208,9 +1209,9 @@ struct BoardKit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "本局榜单", title: "同行者榜")
-            KV(key: "1 · 第一队", value: "320 分", valueEn: "320 pts")
-            KV(key: "2 · 河岸队", value: "280 分", valueEn: "280 pts")
-            KV(key: "3 · 我们", value: "240 分", valueEn: "240 pts")
+            KitKV(name: "1 · 第一队", value: "320 分", valueEn: "320 pts")
+            KitKV(name: "2 · 河岸队", value: "280 分", valueEn: "280 pts")
+            KitKV(name: "3 · 我们", value: "240 分", valueEn: "240 pts")
             Txt("当前得分 240 · 再答对一站就能超过河岸队", style: .footnote, role: .secondary)
             PButton("知道了", kind: .secondary, action: onContinue)
         }
@@ -1276,7 +1277,7 @@ struct PhotoKit: View {
             }
             .frame(height: PlayMeasure.tile + CheinSpace.side + CheinRadius.xs / 2)
             .animation(CheinMotion.glass, value: shots)
-            HStack(spacing: CheinSpace.cardGap / 2) {
+            VStack(spacing: CheinSpace.cardGap / 2) {
                 FidABusyButton(title: shots > 0 ? "重新拍摄" : "拍照上传", kind: .secondary, busy: taking, enabled: !sending && verdict?.0 != true) { take() }
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
@@ -1604,7 +1605,7 @@ struct CountdownKit: View {
                     .contentTransition(.numericText(countsDown: true))
                     .animation(CheinMotion.glass, value: value)
             }
-            HStack(alignment: .top, spacing: CheinSpace.cardGap / 2) {
+            VStack(spacing: CheinSpace.cardGap / 2) {
                 PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary, enabled: verdict == nil, haptic: .light) {
                     found += 1
                     if found >= 3 { finish(ok: true) }
@@ -1662,7 +1663,7 @@ struct WalkKit: View {
                 .contentTransition(.numericText(countsDown: true))
                 .animation(CheinMotion.push, value: left)
                 .shadow(color: CheinColor.warning.opacity(0.8), radius: CheinSpace.cardGap * 0.75)
-                .background(CheinColor.warning.opacity(0.1), in: CheinRadius.continuous(CheinRadius.m))
+                .background(KitPaint.stepsGround, in: CheinRadius.continuous(CheinRadius.m))
             Txt("目标是商家配的，玩家改不得 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
@@ -2080,6 +2081,33 @@ struct CoinKit: View {
             flipping = false
             landed += 1
         }
+    }
+}
+
+/// `.gameplay-kv`: bold name (with ` · role` in ink2), the value small in ink2 on the right, a hairline under each row.
+struct KitKV: View {
+    let name: String
+    var role: String?
+    let value: String
+    var valueEn: String?
+    var last = false
+
+    @ViewBuilder var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Txt(name, style: .footnote, weight: .bold)
+                if let role {
+                    Txt(" · \(role)", en: " · \(L20Copy.s(role).en)", style: .footnote, role: .secondary)
+                }
+            }
+            Spacer(minLength: CheinSpace.side)
+            Txt(value, en: valueEn, style: .footnote, role: .secondary, align: .trailing)
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .overlay(alignment: .bottom) {
+            if !last { Rectangle().fill(CheinColor.separator).frame(height: 0.5) }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -43,3 +43,17 @@ extension EnvironmentValues {
         set { self[KitLookKey.self] = newValue }
     }
 }
+
+/// Fixed game paint the kits draw as content (not controls): the 城市随机卡 face and backs from `K.random`.
+enum KitPaint {
+    /// `.face` `#0A84FF`.
+    static let cardFace = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+    /// `CARDS[i][2]`: `#FFD60A`, `#FF453A`, `#0A84FF`.
+    static let cardBacks: [Color] = [
+        Color(red: 255 / 255, green: 214 / 255, blue: 10 / 255),
+        Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255),
+        Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+    ]
+    /// `.gameplay-steps`: `background:#1a1200`.
+    static let stepsGround = Color(red: 26 / 255, green: 18 / 255, blue: 0)
+}
