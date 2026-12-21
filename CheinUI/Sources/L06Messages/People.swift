@@ -13,6 +13,7 @@ enum L06People {
         case "bei": CheinCopy(zh: "小北", en: "Xiao Bei")
         case "host": CheinCopy(zh: "群主·老陈", en: "Lao Chen")
         case "mo": CheinCopy(zh: "墨墨", en: "Mo Mo")
+        case "xia": CheinCopy(zh: "林夏", en: "Lin Xia")
         case "hub": CheinCopy(zh: "城瘾Hub", en: "Chein Hub")
         case "sys": CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
         default: CheinCopy(zh: id, en: id)
@@ -24,6 +25,8 @@ enum L06People {
         switch id {
         case "me": "avatar.jpg"
         case "hub": "channel/d_profile.jpg"
+        // zz-invite-1219d.js CH.people.xia (the team invitation fixture).
+        case "xia": "clubs-b/memoji-1.webp"
         default: nil
         }
     }
@@ -36,6 +39,7 @@ enum L06People {
         case "bei": "北"
         case "host": "陈"
         case "mo": "墨"
+        case "xia": "夏"
         case "hub": "城"
         case "sys": "助"
         case "c1": "夜"
