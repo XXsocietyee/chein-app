@@ -139,6 +139,9 @@ final class StudioDirectoryTests: XCTestCase {
             (.pointer(id), "directory/status?submissionId=\(id)"),
             (.catalog, "catalog"),
             (.signing, "directory/signing"),
+            (.myClips, "directory/my-clips"),
+            (.clip(teamId: 90, roomId: id, revision: 0, scene: 1, offset: 0),
+             "directory/clip?teamId=90&roomId=\(id)&revision=0&scene=1&offset=0"),
             (.browse("CN", nil), "directory/list?region=CN"),
             (.browse("CN-310000", 78), "directory/list?region=CN-310000&beforeId=78"),
             (.history(id, nil), "directory/history?submissionId=\(id)"),
@@ -167,6 +170,60 @@ final class StudioDirectoryTests: XCTestCase {
                     .browse("CN-１２３４５６", nil), .browse("CN&owner=1", nil)] {
             XCTAssertThrowsError(try bad.request(baseURL: base, token: "unit"))
         }
+    }
+
+    @MainActor func testClipReadsOnlyAdmitTheExactTestStageAndAlignedBlock() throws {
+        let prior = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = prior }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        func clip(_ offset: Int, team: Int = 90, revision: Int = 4, scene: Int = 128) -> StudioDirectoryRoute {
+            .clip(teamId: team, roomId: id, revision: revision, scene: scene, offset: offset)
+        }
+        let block = 256 * 1024, limit = 10 * 1024 * 1024
+        for route in [StudioDirectoryRoute.myClips, clip(0), clip(block), clip(limit - block)] {
+            let request = try route.request(baseURL: base, token: "unit")
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+            try TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
+                try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
+                var other = request
+                other.url = try XCTUnwrap(request.url).appending(queryItems: [.init(name: "offset", value: "0")])
+                XCTAssertFalse(StudioRemoteRoute.accepts(other, baseURL: base))
+                XCTAssertFalse(TestHostOnlyRouteAdmission.admitsStudioRequest(other))
+                other = request
+                other.httpBody = Data("{}".utf8)
+                XCTAssertFalse(StudioRemoteRoute.accepts(other, baseURL: base))
+            }
+        }
+        for bad in [clip(-block), clip(1), clip(block + 1), clip(limit), clip(Int.max),
+                    clip(0, team: 0), clip(0, revision: -1), clip(0, revision: Int.max),
+                    clip(0, scene: 0), clip(0, scene: 129)] {
+            XCTAssertThrowsError(try bad.request(baseURL: base, token: "unit"))
+        }
+        var request = try clip(block).request(baseURL: base, token: "unit")
+        let canonical = try XCTUnwrap(request.url).absoluteString
+        for (field, replacement) in [("teamId=90", "owner=90"), ("roomId=", "releaseId="),
+                                     ("revision=4&scene=128", "scene=128&revision=4"),
+                                     ("offset=262144", "offset=0262144"), ("offset=262144", "offset=1"),
+                                     ("&offset=262144", ""), ("&scene=128", "&scene=128&owner=1")] {
+            request.url = URL(string: canonical.replacingOccurrences(of: field, with: replacement))
+            XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base), replacement)
+        }
+    }
+
+    func testClipStageExcludesUnpublishedOrUnsignedRoomsButKeepsTextInteraction() throws {
+        var state = StudioChannelState(roomId: id, revision: 0, scene: 1, game: "field", prompt: "可阅读的同等线索",
+            options: [], clue: nil, waiting: false, finished: false, feedback: nil, field: "clip", style: .paper)
+        let identity = MessagingReadIdentity(accountID: 8, epoch: 3)
+        XCTAssertTrue(state.valid)
+        XCTAssertEqual(state.interaction?.items, "clip")
+        XCTAssertNil(StudioClipStage(verified: state, team: 90, identity: identity, viewer: 2))
+        state.releaseId = nonce
+        XCTAssertNil(StudioClipStage(verified: state, team: 90, identity: identity, viewer: 2))
+        state.publication = .init(workId: work, revision: 7, topicId: 1, activityId: 2, nodeId: 3)
+        XCTAssertNil(StudioClipStage(verified: state, team: 90, identity: identity, viewer: 2))
+        state.stationPack = .init(envelope: Data(), theme: Data())
+        XCTAssertNil(StudioClipStage(verified: state, team: 90, identity: identity, viewer: 2))
     }
 
     func testSignerPreflightAllowsUnsignedInvitesOnlyWhenNeitherSideConfigured() throws {
@@ -237,10 +294,13 @@ final class StudioDirectoryTests: XCTestCase {
 
     func testCapabilitiesAndOwnerConsentsCannotBeInvented() {
         let supported = StudioDirectoryRoute.supported
-        XCTAssertEqual(supported.count, 58)
+        XCTAssertEqual(supported.count, 59)
+        XCTAssertTrue(supported.contains("field.clip@1"))
+        XCTAssertEqual(supported.filter { $0.hasPrefix("kit.") }.count, 42)
         XCTAssertEqual(supported, Set(supported).sorted())
         let bad: [StudioDirectoryRoute] = [
             .launch(launch(Array(supported.reversed()))), .launch(launch([])),
+            .launch(launch(supported.filter { $0 != "field.clip@1" })),
             .launch(launch(supported + ["remote.script@1"])), .launch(launch(revision: Int.max)),
             .launch(launch(team: 0)), .launch(launch(revision: 0)),
             .apply(.init(submissionId: id, digest: digest, grantId: 5, expectedReviewId: 0,

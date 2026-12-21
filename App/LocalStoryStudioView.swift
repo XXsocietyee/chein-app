@@ -452,6 +452,10 @@ private struct StudioDocument: FileDocument {
     let previous: ArraySlice<StudioStory.Scene>
     @State private var editor = StudioSceneEditorState()
     @State private var removingEcho = false
+    @State private var changingClip: StudioStory.Scene?
+    #if DEBUG
+    @Environment(\.studioVault) private var clipAPI
+    #endif
 
     var body: some View {
         Form {
@@ -484,11 +488,27 @@ private struct StudioDocument: FileDocument {
             if scene.game == .kit {
                 StudioKitEditor(scene: $scene, working: $editor.working)
             } else if scene.game == .field {
-                Picker("场景互动", selection: $scene.items) {
+                Picker("场景互动", selection: Binding(
+                    get: { scene.items },
+                    set: { changeInteraction(scene.replacingInteraction(with: .field, field: $0)) }
+                )) {
                     if !StudioField.keys.contains(scene.items) { Text("请选择").tag(scene.items) }
-                    ForEach(StudioField.keys, id: \.self) { Text(verbatim: fieldLabel($0)).tag($0) }
+                    ForEach(availableFields, id: \.self) { Text(verbatim: fieldLabel($0)).tag($0) }
                 }
-                if scene.items == "site" {
+                if scene.usesClip {
+                    #if DEBUG
+                    if let api = clipAPI, api.current {
+                        StudioClipPicker(current: { api.current },
+                            fetch: { try await api.directory(.myClips) }, key: $scene.clueA)
+                            .id(api.revision)
+                    } else {
+                        Text("仅登录 TEST 后可选取本人的已审音视频")
+                    }
+                    #else
+                    Text("此版本仅显示等价文字")
+                    #endif
+                    TextField("无法播放时也能独立使用的文字线索", text: $scene.clueB, axis: .vertical)
+                } else if scene.items == "site" {
                     TextField("城市和可搜索的地点", text: $scene.clueA, axis: .vertical)
                     Text("地名以“仅查档”或“虚构”开头时不提供导航。").font(.caption)
                     TextField("档案证据，最后一行写答案", text: $scene.clueB, axis: .vertical)
@@ -524,6 +544,12 @@ private struct StudioDocument: FileDocument {
         .navigationTitle("编辑场景")
         .navigationBarBackButtonHidden(editor.hasUnappliedChanges)
         .interactiveDismissDisabled(editor.hasUnappliedChanges)
+        .confirmationDialog("切换会清除本场原有的线索设置", isPresented: Binding(
+            get: { changingClip != nil }, set: { if !$0 { changingClip = nil } }
+        ), titleVisibility: .visible, presenting: changingClip) { proposed in
+            Button("确认切换", role: .destructive) { scene = proposed }
+            Button("取消", role: .cancel) {}
+        }
         .toolbar {
             if editor.hasUnappliedChanges {
                 ToolbarItem(placement: .topBarLeading) {
@@ -606,16 +632,28 @@ private struct StudioDocument: FileDocument {
         case .back:
             dismiss()
         case .game(let game):
-            var updated = scene
-            updated.game = game
-            if game == .fork { updated.route = .both }
-            scene = updated
+            changeInteraction(scene.replacingInteraction(with: game))
         }
+    }
+
+    private func changeInteraction(_ proposed: StudioStory.Scene) {
+        if proposed.usesClip != scene.usesClip && (!scene.clueA.isEmpty || !scene.clueB.isEmpty) {
+            changingClip = proposed
+        } else {
+            scene = proposed
+        }
+    }
+
+    private var availableFields: [String] {
+        #if DEBUG
+        if clipAPI?.current == true { return StudioField.keys }
+        #endif
+        return StudioField.keys.filter { $0 != "clip" || scene.usesClip }
     }
 
     private func fieldLabel(_ key: String) -> String {
         ["beacon": "空间信标", "dial": "旋钮调频", "walk": "行走观察", "filter": "滤波调试",
-         "tape": "录像线索", "duet": "双人联机", "site": "地点证据", "director": "意图与天气",
+         "tape": "录像线索", "clip": "本人已审音视频", "duet": "双人联机", "site": "地点证据", "director": "意图与天气",
          "sound": "17 秒声音"][key] ?? key
     }
 

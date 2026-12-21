@@ -635,6 +635,23 @@ extension StudioRemotePreviewTests {
     }
 
     @MainActor
+    func testClipRequiresPublicSignedRoomAndIsBoundToTheSession() async throws {
+        let fixture = StudioSignedStationFixture()
+        let user = MessagingReadIdentity(accountID: 1, epoch: 1)
+        var room = try fixture.state(field: "clip")
+        try await room.checkStation(pin: fixture.pin, version: "1.0")
+        let stage = try XCTUnwrap(StudioClipStage(verified: room, team: 12, identity: user, viewer: 1))
+        XCTAssertNotEqual(stage, StudioClipStage(verified: room, team: 12, identity: user, viewer: 2))
+        XCTAssertNotEqual(stage, StudioClipStage(verified: room, team: 13, identity: user, viewer: 1))
+        XCTAssertNil(StudioClipStage(verified: room, team: 0, identity: user, viewer: 1))
+        let invited = try fixture.state(field: "clip", invited: true)
+        try await invited.checkStation(pin: fixture.pin, version: "1.0")
+        XCTAssertNil(StudioClipStage(verified: invited, team: 12, identity: user, viewer: 1))
+        room.stationPack = try fixture.state(field: "dial").stationPack
+        await expectRejection(room, pin: fixture.pin)
+    }
+
+    @MainActor
     func testOnlyTheSignedTeamDecisionCanBeQuotedAfterRejoining() async throws {
         let sample = StudioSignedStationFixture()
         for choice in [StudioStory.Route.first, .second] {

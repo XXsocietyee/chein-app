@@ -25,6 +25,37 @@ extension StudioChannelState {
     }
 }
 
+/// Only created from a channel state that passed StudioRemoteAPI's checkStation.
+/// The envelope may rotate during polling. Bind playback to the signed edition and stage.
+struct StudioClipStage: Hashable {
+    private let identity: MessagingReadIdentity
+    private let viewer: UInt64
+    private let team, revision, scene, edition, node: Int
+    private let room, release, work: UUID
+    private let slot: Int?
+
+    init?(verified state: StudioChannelState, team: Int, identity: MessagingReadIdentity, viewer: UInt64) {
+        guard team > 0, state.kind == .field, state.field == "clip", !state.finished, !state.waiting,
+              let release = state.releaseId, let publication = state.publication, let node = publication.nodeId,
+              let pack = state.stationPack, !pack.envelope.isEmpty, !pack.theme.isEmpty, state.valid else { return nil }
+        self.team = team
+        self.identity = identity
+        self.viewer = viewer
+        self.release = release
+        self.node = node
+        room = state.roomId
+        revision = state.revision
+        scene = state.scene
+        slot = state.mySlot
+        work = publication.workId
+        edition = publication.revision
+    }
+
+    func route(offset: Int) -> StudioDirectoryRoute {
+        .clip(teamId: team, roomId: room, revision: revision, scene: scene, offset: offset)
+    }
+}
+
 /// Internal TEST controls. Final player UI is a separate design pass.
 @MainActor struct StudioChannelPreviewView: View {
     @ObservedObject var session: AppSession
@@ -67,6 +98,12 @@ extension StudioChannelState {
         guard scenePhase == .active, current, operation == nil, retry == nil,
               checkpoint.pending == nil, !storageFailed else { return nil }
         return room?.teamPollInterval
+    }
+
+    private var activeClip: StudioClipStage? {
+        guard current, scenePhase == .active, checkpoint.pending == nil, !storageFailed,
+              let room else { return nil }
+        return StudioClipStage(verified: room, team: source.teamID, identity: identity, viewer: api.revision)
     }
 
     var body: some View {
@@ -315,6 +352,13 @@ extension StudioChannelState {
                 .id(site.landmark)
         } else if let scene = room.interaction {
             VStack(alignment: .leading, spacing: 12) {
+                if scene.items == "clip", let stage = activeClip {
+                    StudioClipPlayer(current: { activeClip == stage }) { offset in
+                        guard activeClip == stage, !Task.isCancelled else { throw CancellationError() }
+                        return try await api.directory(stage.route(offset: offset))
+                    }
+                    .id(stage)
+                }
                 StudioFieldView(scene: scene) { submit("field:" + scene.items, room) }
             }.buttonStyle(.borderless)
         } else if room.kind == .shake || room.kind == .scratch {

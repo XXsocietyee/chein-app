@@ -1,8 +1,8 @@
 import Foundation
 import CryptoKit
 
-/// Local rehearsals are device-private fiction. These types carry no server IDs, author
-/// rights, capabilities, signed packages, live gameplay commands or rewards.
+/// A local manuscript can name a reviewed clip, but conveys no rights, login credentials,
+/// signed player packages, live gameplay commands or rewards.
 struct StudioStory: Codable, Equatable {
     enum Style: String, Codable, CaseIterable { case paper, cyber, stardust, survival }
     enum Route: String, Codable, CaseIterable { case both, first, second }
@@ -53,6 +53,21 @@ struct StudioStory: Codable, Equatable {
         var echo: Echo? = nil
 
         static let directedFork = "studio.directed.v1"
+        var usesClip: Bool { game == .field && items == "clip" }
+
+        // Never repurpose a private asset receipt as a partner clue, puzzle answer or director cue.
+        func replacingInteraction(with next: Game, field: String? = nil) -> Self {
+            var value = self
+            value.game = next
+            if let field { value.items = field }
+            if usesClip && next != .field { value.items = "" }
+            if usesClip != value.usesClip {
+                value.clueA = ""
+                value.clueB = ""
+            }
+            if next == .fork { value.route = .both }
+            return value
+        }
         var capability: String {
             game == .field || game == .kit ? game.rawValue + "." + items : game.rawValue
         }
@@ -92,6 +107,11 @@ struct StudioStory: Codable, Equatable {
             case .shake: return nil
             case .field:
                 guard StudioField.keys.contains(items) else { return "请选择可用的场景互动" }
+                if usesClip {
+                    guard StudioClipReference(key: clueA) != nil else { return "请重新选择本人已审音视频" }
+                    guard !clueB.studioBlank, prompt.unicodeScalars.count + 1 + clueB.unicodeScalars.count <= 4096
+                        else { return "请写出可独立完成的文字线索，连同剧情不超过 4096 字" }
+                }
                 if items == "site" { return StudioSitePuzzle.issue(for: self) }
                 if items == "director" && (clueA.studioBlank || clueB.studioBlank) {
                     return "请分别填写人物线和物证线提示"

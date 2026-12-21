@@ -103,6 +103,10 @@ enum StudioWeatherChoice {
             Toggle("下雨或不便出门", isOn: $raining)
             RadioWalk(raining: raining, brief: false, studio: true) { _ in done() }
         case "dial": StudioFieldDial(done: done).id(scene.prompt)
+        case "clip":
+            // Signed rooms include the equivalent text in the prompt. Local drafts keep it in clueB.
+            if !scene.clueB.isEmpty { Text(verbatim: scene.clueB) }
+            Button("我已读完线索", action: done).accessibilityIdentifier("studio.field.continue")
         case "tape": StudioFieldTape(prompt: scene.prompt, done: done).id(scene.prompt)
         default: Text("当前版本不支持这项互动。")
         }

@@ -1,7 +1,7 @@
 import Foundation
 
 enum StudioField {
-    static let keys = ["site", "director", "sound", "beacon", "dial", "walk", "filter", "tape", "duet"]
+    static let keys = ["site", "director", "sound", "beacon", "dial", "walk", "filter", "tape", "clip", "duet"]
 }
 
 extension StudioStory {

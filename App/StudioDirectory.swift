@@ -148,6 +148,7 @@ enum StudioDirectoryRoute {
         let requestId: UUID
     }
     case trial(UUID), catalog, signing, browse(String, Int?), history(UUID, Int?), launch(Launch)
+    case myClips, clip(teamId: Int, roomId: UUID, revision: Int, scene: Int, offset: Int)
 
     struct Launch: Codable, Equatable {
         let workId: UUID
@@ -268,6 +269,15 @@ extension StudioDirectoryRoute {
         case .signing:
             path = "directory/signing"
             body = nil
+        case .myClips:
+            path = "directory/my-clips"
+            body = nil
+        case .clip(let team, let room, let revision, let scene, let offset):
+            guard team > 0, (0...Int(Int32.max)).contains(revision), (1...128).contains(scene),
+                  (0..<StudioClipAssembly.limit).contains(offset), offset.isMultiple(of: StudioClipAssembly.block)
+            else { throw APIError.invalidRequest }
+            path = "directory/clip?teamId=\(team)&roomId=\(room)&revision=\(revision)&scene=\(scene)&offset=\(offset)"
+            body = nil
         case .catalog:
             path = "catalog"
             body = nil
@@ -352,6 +362,12 @@ extension StudioDirectoryRoute {
             switch url.lastPathComponent {
             case "catalog": route = .catalog
             case "signing": route = .signing
+            case "my-clips": route = .myClips
+            case "clip":
+                guard values.count == 5, let team = Int(values[0]), let room = UUID(uuidString: values[1]),
+                      let revision = Int(values[2]), let scene = Int(values[3]), let offset = Int(values[4])
+                else { return false }
+                route = .clip(teamId: team, roomId: room, revision: revision, scene: scene, offset: offset)
             case "status":
                 guard let id else { return false }
                 switch url.deletingLastPathComponent().lastPathComponent {

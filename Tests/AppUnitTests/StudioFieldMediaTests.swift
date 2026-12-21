@@ -2,6 +2,84 @@ import XCTest
 @testable import Questify
 
 final class StudioFieldMediaTests: XCTestCase {
+    #if DEBUG
+    private func clip(_ data: Data, offset: Int = 0, total: Int? = nil, suffix: String = "mp4",
+                      type: String = "VIDEO", tag: String = String(repeating: "a", count: 64),
+                      credit: String = "") -> StudioClipChunk {
+        StudioClipChunk(mediaType: type, extension: suffix, offset: offset, total: total ?? data.count,
+                        fingerprint: tag, data: data.base64EncodedString(), attribution: credit)
+    }
+
+    func testClipKeepsExactObjectIdentityAndRejectsSkippedRepeatedOrOverlongBlocks() throws {
+        let size = StudioClipAssembly.block
+        let data = Data(repeating: 7, count: size)
+        let first = clip(data, total: size + 1)
+        var download = StudioClipAssembly()
+        XCTAssertThrowsError(try download.append(clip(data, total: StudioClipAssembly.limit + 1)))
+        XCTAssertThrowsError(try download.append(clip(data, total: Int.min)))
+        XCTAssertThrowsError(try download.append(clip(Data([0]), total: size + 1)))
+        try download.append(first)
+        XCTAssertEqual(download.offset, size)
+        XCTAssertThrowsError(try download.checked())
+        for wrong in [
+            first, clip(Data([1]), offset: size - 1, total: size + 1),
+            clip(Data([1,2]), offset: size, total: size + 2),
+            clip(Data([1]), offset: size, total: size + 1, suffix: "m4a", type: "AUDIO"),
+            clip(Data([1]), offset: size, total: size + 1, tag: String(repeating: "f", count: 64)),
+            clip(Data([1]), offset: size, total: size + 1, credit: "他人")
+        ] { XCTAssertThrowsError(try download.append(wrong)) }
+        let last = clip(Data([9]), offset: size, total: size + 1)
+        try download.append(last)
+        XCTAssertTrue(download.complete)
+        XCTAssertEqual(download.bytes, data + Data([9]))
+        XCTAssertThrowsError(try download.append(last))
+        XCTAssertThrowsError(try download.checked())
+    }
+
+    func testClipRefusesUntrustedMetadataPlaylistsAndNoncanonicalBytes() throws {
+        let bytes = Data("#EXTM3U\n#EXTINF:1\npart.ts".utf8)
+        let malformed = StudioClipChunk(mediaType: "AUDIO", extension: "aac", offset: 0, total: 1,
+                                       fingerprint: String(repeating: "1", count: 64), data: "AB==", attribution: "")
+        for wrong in [
+            malformed, clip(bytes, suffix: "../mp4"), clip(bytes, type: "AUDIO"),
+            clip(bytes, tag: String(repeating: "A", count: 64)), clip(bytes, credit: "作者\n借用"),
+            clip(bytes, credit: String(repeating: "字", count: 301)), clip(bytes, credit: "https://example.invalid")
+        ] {
+            var download = StudioClipAssembly()
+            XCTAssertThrowsError(try download.append(wrong))
+        }
+        for suffix in ["mp4", "m4a", "mp3", "wav", "aac"] {
+            var download = StudioClipAssembly()
+            try download.append(clip(bytes, suffix: suffix, type: suffix == "mp4" ? "VIDEO" : "AUDIO"))
+            XCTAssertThrowsError(try download.checked())
+        }
+        for seconds in [-1.0, 0, .nan, .infinity, 30.01] { XCTAssertFalse(StudioClipAssembly.allowed(seconds: seconds)) }
+        XCTAssertTrue(StudioClipAssembly.allowed(seconds: 30))
+    }
+
+    func testClipBundledMovieAcceptsSelfContainedMediaOnly() throws {
+        let bytes = try Data(contentsOf: XCTUnwrap(StudioFieldAsset.tape.verifiedURL()))
+        var source = StudioClipAssembly()
+        let response = try JSONSerialization.data(withJSONObject: [
+            "mediaType": "VIDEO", "extension": "mp4", "total": bytes.count, "offset": 0,
+            "data": bytes.base64EncodedString(), "fingerprint": String(repeating: "f", count: 64), "attribution": "原创"
+        ])
+        try source.append(JSONDecoder().decode(StudioClipChunk.self, from: response))
+        XCTAssertEqual(try source.checked().bytes, bytes)
+        XCTAssertEqual(try source.checked().credit, "原创")
+        let url = try XCTUnwrap(bytes.range(of: Data("url ".utf8)))
+        var external = bytes
+        external[url.upperBound + 3] = 0
+        var alias = bytes
+        alias.replaceSubrange(url, with: "alis".utf8)
+        for rejected in [external, alias, bytes + bytes, Data(bytes.dropLast())] {
+            var download = StudioClipAssembly()
+            try download.append(clip(rejected))
+            XCTAssertThrowsError(try download.checked())
+        }
+    }
+    #endif
+
     func testEmbeddedResourcesAreIntactAndDoNotDependOnRadioFolder() throws {
         for asset in StudioFieldAsset.allCases {
             let file = try XCTUnwrap(asset.verifiedURL())
