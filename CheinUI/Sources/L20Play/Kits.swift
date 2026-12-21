@@ -1738,7 +1738,7 @@ struct CompassKit: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, CheinSpace.cardGap / 2)
             .accessibilityElement()
-            .accessibilityLabel(Text(live ? "外滩在 \(Int(needle.rounded())) 度方向" : "罗盘"))
+            .accessibilityLabel(Text(verbatim: live ? "外滩在 \(Int(needle.rounded())) 度方向" : "罗盘"))
             Txt("转动手机 · 注意脚下和车辆", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
             PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !done && !(started && live), haptic: .rigid) { tap() }
             if done {
