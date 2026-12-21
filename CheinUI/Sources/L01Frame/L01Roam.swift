@@ -114,6 +114,21 @@ struct RoamPage: View {
                         title: CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now")
                     )
                 } else {
+                    if shown == "offline" {
+                        // Reference roam@offline: the walk keeps going; a dark capsule says the track stays on this phone.
+                        HStack(spacing: CheinRadius.xs) {
+                            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                            L01Text(CheinCopy(zh: "网络不稳定，足迹先记在这台手机上", en: "Weak connection. Your track is saved on this phone"))
+                        }
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight * 0.6)
+                        .background(CheinColor.sheet, in: Capsule())
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinRadius.xs)
+                        .accessibilityElement(children: .combine)
+                    }
                     if shown == "recover" {
                         recoverBanner
                             .padding(.horizontal, CheinSpace.side)
@@ -123,7 +138,8 @@ struct RoamPage: View {
                     CheinPaperSegmented(
                         [CheinCopy(zh: "开始漫游", en: "Start roaming").text(lang), CheinCopy(zh: "漫游护照", en: "Roam Passport").text(lang)],
                         index: Binding(
-                            get: { session.roamTab },
+                            // Reference roam@signed-out: the gate is the 漫游护照 pane, so that segment reads selected.
+                            get: { signedOut ? 1 : session.roamTab },
                             set: { next in withAnimation(CheinMotion.glass) { session.roamTab = next } }
                         )
                     )
@@ -171,8 +187,9 @@ struct RoamPage: View {
             // `.screen[data-page="roam"].pp-on{background:#000}`: 漫游护照 sits on plain black; the map fades out (.25 s).
             ZStack {
                 CheinColor.settingsGround
+                // Reference roam@signed-out: the passport gate sits on the plain ground too.
                 L01RoamMap()
-                    .opacity(passportOn ? 0 : 1)
+                    .opacity(passportOn || signedOut ? 0 : 1)
             }
             .animation(CheinMotion.sheet, value: passportOn)
             .ignoresSafeArea()
@@ -996,47 +1013,11 @@ private struct L01RoamStateBox: View {
     var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
-    @Environment(\.cheinLang) private var lang
 
+    /// Reference roam@signed-out: the proto.js halo box, no card.
     var body: some View {
-        VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 56, height: 56)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
-            L01Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            if let detail {
-                L01Text(detail)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: CheinSpace.rowHeight * 4)
-            }
-            if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinRadius.card)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L01PressStyle())
-                .padding(.top, CheinRadius.xs + 2)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .padding(.horizontal, CheinRadius.card)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.side * 1.75)
-        .accessibilityElement(children: .contain)
+        L01ClubsStateBox(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, halo: true, action: action)
+            .accessibilityElement(children: .contain)
     }
 }
 

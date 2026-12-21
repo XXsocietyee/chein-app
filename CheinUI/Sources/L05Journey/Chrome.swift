@@ -316,36 +316,83 @@ struct L05Status: View {
     var boxed: Bool = false
     var busy: Bool = false
     @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    /// The 12-20 references: RJ.error with a detail line has no glyph; every other state shows the halo tile.
+    private var showsIcon: Bool { !(symbol == "exclamationmark.triangle" && detail != nil) }
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            L05Symbol(name: symbol)
+        VStack(spacing: 0) {
+            if showsIcon {
+                L05HaloTile(symbol: symbol)
+                    .padding(.bottom, CheinRadius.card - 2)
+            }
             L05Text(copy: title, style: .title3, weight: .bold, align: .center)
             if let detail {
                 L05Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+                    .frame(maxWidth: 260)
+                    .padding(.top, CheinRadius.xs)
             }
             if let actionTitle, let action {
                 Group {
                     if busy {
-                        L05BusyButton(title: actionTitle, action: action)
+                        L05BusyButton(title: actionTitle, compact: true, action: action)
                     } else {
-                        CheinButton(actionTitle.text(lang), action: action)
+                        Button {
+                            taps += 1
+                            action()
+                        } label: {
+                            L05Text(copy: actionTitle, style: .body, weight: .semibold, color: CheinColor.primaryText, align: .center)
+                                .padding(.horizontal, CheinSpace.cta / 2)
+                                .frame(minHeight: CheinSpace.hit)
+                                .background(CheinColor.primaryFill, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(L05PressStyle())
+                        .cheinHaptic(.medium, trigger: taps)
                     }
                 }
-                .frame(maxWidth: CheinSpace.rowHeight * 4)
+                .fixedSize()
+                .padding(.top, CheinRadius.card + 2)
             }
         }
-        .padding(CheinSpace.side + CheinRadius.xs)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
         .frame(maxWidth: .infinity)
-        .background {
-            if boxed {
-                CheinRadius.continuous(CheinRadius.card)
-                    .stroke(CheinColor.textTertiary.opacity(0.45), lineWidth: 0.5)
-            }
-        }
-        .padding(.horizontal, boxed ? CheinSpace.side : 0)
-        .padding(.top, boxed ? CheinSpace.sectionTop : 0)
+        // No card: the references draw the box straight on the ground; RJ.error (no glyph) sits lower.
+        .padding(.top, boxed ? CheinSpace.sectionTop + CheinSpace.side + (showsIcon ? 0 : CheinSpace.rowHeight * 1.3) : 0)
         .frame(minHeight: boxed ? 0 : CheinSpace.rowHeight * 8)
+    }
+}
+
+/// The proto.js state icon: a 64 pt raised tile with a hairline edge and a drop shadow, inside two faint rings.
+struct L05HaloTile: View {
+    let symbol: String
+    private static let tile: CGFloat = 64
+    private static let inner: CGFloat = 104
+    private static let outer: CGFloat = 148
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolVariant(.fill)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: Self.tile, height: Self.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.sheet], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.4), radius: 12, y: 8)
+            .background {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.07), lineWidth: 1)
+                        .frame(width: Self.inner, height: Self.inner)
+                    Circle().stroke(Color.white.opacity(0.035), lineWidth: 1)
+                        .frame(width: Self.outer, height: Self.outer)
+                }
+                .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
     }
 }
 

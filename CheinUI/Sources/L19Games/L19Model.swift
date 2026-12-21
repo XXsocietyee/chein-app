@@ -70,17 +70,25 @@ enum L19Sheet: String, Identifiable {
     case card
     case item
     case freeMenu
+    case broadcast
+    case broadcastOff
+    case teamPos
+    case board
+    case station
 
     var id: String { rawValue }
 
     var prefersLarge: Bool {
         switch self {
-        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare: return true
+        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare, .broadcast, .teamPos, .freeMenu: return true
         default: return false
         }
     }
 
-    var pops: Bool { self == .item || self == .freeMenu }
+    var pops: Bool { self == .item }
+
+    /// Sheets titled like the prototype's `<h4>`: one centred line beside Close instead of the large title under it.
+    var inlineTitle: Bool { self == .board || self == .station || self == .broadcastOff }
 }
 
 struct L19Seal: Identifiable, Equatable {
@@ -97,6 +105,7 @@ enum L19DialogKind {
     case leaveHunt
     case scanLocked
     case dropItem
+    case call
 }
 
 struct L19Dialog: Identifiable {
@@ -233,6 +242,13 @@ final class L19Session: ObservableObject {
     @Published var busy = false
     @Published var itemPrompt: L19Item?
     @Published var ambientOn = true
+    /// play-session play menu (zz-team-broadcast / zzz-1219c-play-menu): broadcasts left, target, draft, last sent.
+    @Published var broadcastLeft = 4
+    @Published var broadcastTo = "team"
+    @Published var broadcastText = ""
+    @Published var broadcastSent: L19BroadcastSent?
+    /// 暂停这一局 is being held (review state `holding` draws it 55 % in).
+    @Published var holdingEnd = false
 
     var theme: L19Theme { L19Content.theme(themeIndex) }
     var city: L19XmasCity? { L19Content.city(xmasCityID) }
@@ -285,7 +301,7 @@ final class L19Session: ObservableObject {
     var localScoring: Bool { !liveRegistered || themePreview }
     /// The embedded local game may run: a theme's 本地试玩, or previews / CheinHost (Debug without a live session).
     /// Release and the signed-in TEST app never run it for a real play.
-    var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed }
+    var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed || L19FixtureWorld.active }
     /// play-session shows the server-driven run instead of the embedded local game.
     var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
@@ -297,9 +313,14 @@ final class L19Session: ObservableObject {
         self.pageID = id
         self.state = L19Session.known(id, state)
         self.routeParams = params
-        let author = L19Look.author(for: L19Content.theme(0))
-        self.look = author
+        // CheinHost / DEBUG `--look`: theme N in its own look (`themeN`) or an explicit one (`fam.pal.font.tN`).
+        let launch = L19LaunchLook.current
+        let index = min(max(0, launch?.themeIndex ?? 0), L19Content.themes.count - 1)
+        let author = L19Look.author(for: L19Content.theme(index))
+        self.look = launch?.look ?? author
         self.authorLook = author
+        self.themeIndex = index
+        self.selectedTheme = index
         self.chat = []
         if id == "xmas-hunt", let cityID, L19Content.city(cityID) != nil { xmasCityID = cityID }
         gatePlaySession()
@@ -431,6 +452,9 @@ final class L19Session: ObservableObject {
         case .leaveStory:
             self.dialog = nil
             back()
+        case .call:
+            self.dialog = nil
+            report(CheinCopy(zh: "正在呼叫…", en: "Calling…"), haptic: .light)
         case .pauseRound:
             paused.toggle()
             self.dialog = nil

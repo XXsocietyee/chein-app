@@ -1249,9 +1249,8 @@ struct ClubApplyPage: View {
         }
         .l08FmClearBar(mode == "intro")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            if mode == "form" { CheinPaper.ground } else { CheinPaper.ground }
-        }
+        // The ground runs under the bars: without it the safe areas showed black bands (club-apply/create states).
+        .background { CheinPaper.ground.ignoresSafeArea() }
         .onAppear {
             localize()
             if state == "submitting", !seededSubmit, data == nil {
@@ -2020,7 +2019,8 @@ struct ClubCreatePage: View {
         }
         .l08FmClearBar(mode == "intro")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinPaper.ground)
+        // The ground runs under the bars: without it the safe areas showed black bands (club-apply/create states).
+        .background { CheinPaper.ground.ignoresSafeArea() }
         .onAppear {
             localize()
             if state == "f-focused" {
@@ -2794,6 +2794,14 @@ struct ClubEditPage: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+        if !showsForm {
+            // Reference club-edit@loading / @error / @no-permission / @offline: the large 编辑资料 title stays.
+            L08Text(copy: CheinCopy(zh: "编辑资料", en: "Edit profile"), style: .largeTitle, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.s)
+                .accessibilityAddTraits(.isHeader)
+        }
         Group {
             if !recovered && state == "loading" {
                 VStack(alignment: .leading, spacing: 0) {
@@ -2858,7 +2866,8 @@ struct ClubEditPage: View {
                     .allowsHitTesting(sheet?.id != "dissolve")
             }
         }
-        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), hidesTitle: showsForm || (!recovered && state == "loading"), back: goBack)
+        }
+        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), hidesTitle: true, back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
         .onAppear {

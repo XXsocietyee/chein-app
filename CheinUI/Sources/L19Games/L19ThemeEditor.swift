@@ -128,23 +128,21 @@ struct L19ThemeEditor: View {
     /// look's own tokens — kicker ink2, 24 pt title, body at the chosen size (line-height 1.7), a `.gameplay-card` in the
     /// family's card shape, and the look's primary button. Background/ink cross-fade (`transition: background .35s`).
     private var preview: some View {
-        let design: Font.Design = lang == .en ? .default : L19EditorFont.design(model.look.font)
+        let gameLook = L19GameLook(model.look)
         return VStack(alignment: .leading, spacing: 0) {
             Text(chapterKicker)
                 .font(.chein(.caption, weight: .semibold))
                 .tracking(0.7)
                 .foregroundStyle(tokens.ink2)
             Text(theme.name.text(lang))
-                .font(.system(size: previewTitle, weight: .bold))
-                .fontDesign(design)
+                .font(gameLook.font(size: previewTitle, weight: .bold, english: lang == .en))
                 .tracking(0.5)
                 .foregroundStyle(ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, CheinSpace.side * 3 / 8)
                 .padding(.bottom, CheinSpace.side / 2)
             Text(sampleText)
-                .font(.system(size: CGFloat(model.look.size)))
-                .fontDesign(design)
+                .font(gameLook.font(english: lang == .en))
                 .foregroundStyle(ink)
                 // Native line boxes already take about 1.2 em of the prototype's 1.7 em.
                 .lineSpacing(CGFloat(model.look.size) * 0.5)
@@ -368,8 +366,7 @@ struct L19ThemeEditor: View {
                         action(id)
                     } label: {
                         Text(title)
-                            .font(.chein(.subhead, weight: on ? .semibold : .medium))
-                            .fontDesign(fonts ? L19EditorFont.design(id) : .default)
+                            .font(fonts && lang != .en ? L19LookFont.font(id, size: L19EditorMetric.chipFont, weight: on ? .semibold : .medium) : .chein(.subhead, weight: on ? .semibold : .medium))
                             .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: L19EditorMetric.chip)
@@ -666,20 +663,11 @@ Evening 六点半， Phone 在 Pocket 里震了一下。
     ]
 }
 
-/// `GP.FONTS` faces mapped to system designs: 手写 / 楷体 / 宋体 are the serif CJK faces, 黑体 the system sans, 等宽 mono.
-fileprivate enum L19EditorFont {
-    static func design(_ id: String) -> Font.Design {
-        switch id {
-        case "hand", "kai", "song": return .serif
-        case "mono": return .monospaced
-        default: return .default
-        }
-    }
-}
-
 fileprivate enum L19EditorMetric {
     static let preview: CGFloat = 360
     static let chip: CGFloat = 36
+    /// `.chein(.subhead)`: chip labels, drawn in each chip's own face.
+    static let chipFont: CGFloat = 15
     static let segThumb: CGFloat = 30
     /// r4 `--r4-thumb` (kit request K-G8-2: a segmented-thumb token).
     static let segThumbFill = Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)

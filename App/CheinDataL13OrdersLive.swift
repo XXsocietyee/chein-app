@@ -419,7 +419,11 @@ enum L13LiveMap {
         }
         let endDay = row.endTime.map { String($0.prefix(10)) }
         let date = endDay.map { CheinCopy(zh: "有效期至 \($0)", en: "Valid until \($0)") } ?? text(nil)
-        let used: CheinCopy? = row.usedTime.map { CheinCopy(zh: "\($0) 已核销", en: "Redeemed \($0)") }
+        // QA-255: the redeemed time to the minute (the source is `yyyy-MM-dd HH:mm:ss`), never seconds.
+        let used: CheinCopy? = row.usedTime.map { raw in
+            let minute = raw.count == 19 && raw.dropFirst(16).first == ":" ? String(raw.prefix(16)) : raw
+            return CheinCopy(zh: "\(minute) 已核销", en: "Redeemed \(minute)")
+        }
         return L13Coupon(
             id: String(row.id),
             name: text(row.name),

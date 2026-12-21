@@ -120,13 +120,22 @@ import L04Passport
                    duration: nil, seconds: nil, medals: [], stamps: 0, syncing: true)
     }
 
-    private static func run(_ fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRun {
+    /// QA-260: a server-listed walk opens the server record (`roam-record/server:<id>`, the same
+    /// `api/roam/passport/record` fact the detail reads), dated by its start like the detail page, and its duration
+    /// is the detail's h:mm, so the row and the detail never disagree. The device record only adds zone, medals, stamps.
+    static func run(_ fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRun {
         let seconds: Int? = fact.durationSeconds.map { clamp($0) }
         let medals: [String] = local.map { run($0).medals } ?? []
-        return L04LiveRun(id: local.map { String($0.ts) } ?? fact.id, zone: local?.meaningfulZone, recordedAtMs: local?.ts ?? fact.timestamp,
+        let started: Int64? = fact.startedAt.flatMap { $0 > 0 ? $0 : nil }
+        return L04LiveRun(id: fact.id, zone: local?.meaningfulZone, recordedAtMs: started ?? fact.timestamp,
                           kilometers: fact.distanceKM, shops: fact.shops.map { clamp($0) },
-                          duration: seconds.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) },
+                          duration: seconds.map(Self.clockText),
                           seconds: seconds, medals: medals, stamps: local?.photos.count ?? 0)
+    }
+
+    /// The record page's 用时 (`passportDuration`, zh): h:mm.
+    static func clockText(_ seconds: Int) -> String {
+        "\(seconds / 3600):" + String(format: "%02d", seconds % 3600 / 60)
     }
 
     // MARK: 月度回顾

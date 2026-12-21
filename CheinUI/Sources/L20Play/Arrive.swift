@@ -1,6 +1,7 @@
 import CheinAssets
 import CheinDesign
 import CheinRoute
+import PhotosUI
 import SwiftUI
 
 private struct VerificationCard<Content: View>: View {
@@ -18,14 +19,28 @@ private struct VerificationCard<Content: View>: View {
 struct PlayArrivePage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @State private var reverifyAsk = false
 
     @ViewBuilder var body: some View {
+        if session.state.hasPrefix("f-") {
+            ArriveAppealForm()
+        } else {
+            map
+        }
+    }
+
+    @ViewBuilder private var map: some View {
         PlayScreen(navTitle: "到达核验", trailing: .scan, clear: true) {
             if session.state == "offline" {
                 offline
-            } else if let fix = Arrivals.all[session.state] {
+            } else if let fix = Arrivals.all[session.state] ?? ArriveAppeal.fixes[session.state] {
                 FidBArrivalMap(fix: fix)
                     .padding(.top, PlayMeasure.visitTop)
+                if let step = ArriveAppeal.step[session.state] {
+                    ArriveAppealSteps(current: step, tone: ArriveAppeal.tone[session.state] ?? .warning)
+                        .padding(.horizontal, CheinSpace.side)
+                        .id(session.state)
+                }
                 if let step = stepIndex {
                     HStack(spacing: 6) {
                         ForEach(0..<3, id: \.self) { index in
@@ -90,6 +105,25 @@ struct PlayArrivePage: View {
         }
         .animation(CheinMotion.push, value: session.state)
         .task(id: session.state) { await countdown() }
+        // reverify `data-dialog`: 重新现场核验 → passed + toast 已到达.
+        .alert(L20Copy.both("重新现场核验", "Re-check on site").text(lang), isPresented: $reverifyAsk) {
+            Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
+            Button(L20Copy.both("确定", "OK").text(lang)) {
+                session.setState("passed")
+                session.report(L20Copy.both("已到达", "Arrived"), haptic: .success)
+            }
+        } message: {
+            Text(L20Copy.both("仅本次获取当前位置；仍执行原现场条件和速度距离守卫，不补发奖励。", "Your location is read once; the same on-site, speed and distance checks apply, and no rewards are re-issued.").text(lang))
+        }
+    }
+
+    /// 查看我的申诉 (`data-push="appeal"`).
+    private func myAppeals() {
+        if CheinRoute.canOpen("appeal") {
+            session.open("appeal")
+        } else {
+            session.report(L20Copy.both("申诉结果会出现在通知里", "Appeal results arrive in Notifications"))
+        }
     }
 
     /// Prototype `tn-open` with tn=station: play-nav belongs to L19; a build that cannot open it reports instead.
@@ -131,10 +165,21 @@ struct PlayArrivePage: View {
                 PButton("现场扫码") { session.open("play-scan") }
                 PButton("申诉", kind: .secondary) { session.setState("appeal") }
             case "appeal":
-                PButton("填写申诉") { session.sheet = .appeal }
+                PButton("填写申诉") { session.setState("f-empty") }
                 PButton("先不申诉", kind: .secondary) { session.back() }
             case "appeal-sent":
                 PButton("继续下一站") { session.open("play-session", state: "leg", outcome: "已继续下一站") }
+                PButton("查看我的申诉", en: "My appeals", kind: .secondary) { myAppeals() }
+            case "blocked":
+                PButton("申诉", en: "Appeal") { session.setState("f-empty") }
+                PButton("扫码到达", en: "Scan to arrive", kind: .secondary) { session.open("play-scan") }
+                PButton("先去下一站", en: "Go to the next stop", kind: .secondary) { session.open("play-session", state: "leg", outcome: "已继续下一站") }
+            case "reverify":
+                PButton("我已到达此站", en: "I am at this stop") { reverifyAsk = true }
+                PButton("查看我的申诉", en: "My appeals", kind: .secondary) { myAppeals() }
+            case "rejected":
+                PButton("扫码到达", en: "Scan to arrive") { session.open("play-scan") }
+                PButton("查看我的申诉", en: "My appeals", kind: .secondary) { myAppeals() }
             case "pending":
                 PButton("稍后再看", kind: .secondary) { session.back() }
             case "passed":
@@ -900,5 +945,240 @@ private struct ArriveRow: View {
         }
         .padding(.vertical, CheinRadius.xs)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Appeal flow (12-19 v4: 被拦下 → 申诉 → 复核 → 原局重验; forms-1219g `W('play-arrive')`)
+
+enum ArriveAppeal {
+    static let fixes: [String: ArrivalFix] = [
+        "blocked": ArrivalFix(meters: 36, accuracy: 10, x: 0.49, y: 0.52, tone: .destructive, tag: "本次到达未记录", highlight: false, title: "移动速度异常，本次到达未记录", body: "如有误判可申诉。此结果不是作弊判定；已到过的站和本局进度都还在。"),
+        "reverify": ArrivalFix(meters: 22, accuracy: 8, x: 0.50, y: 0.50, tone: .success, tag: "申诉已通过", highlight: true, title: "申诉已通过，请在本节点重新确认到达", body: "原局重验 · 只取一次当前位置"),
+        "rejected": ArrivalFix(meters: 36, accuracy: 10, x: 0.49, y: 0.52, tone: .destructive, tag: "申诉未通过", highlight: false, title: "申诉未通过", body: "40 秒移动 1.2 公里，不像步行 · 可扫码到达")
+    ]
+    /// `{ blocked: 0, 'appeal-sent': 2, reverify: 3, rejected: 2 }`.
+    static let step: [String: Int] = ["blocked": 0, "appeal-sent": 2, "reverify": 3, "rejected": 2]
+    static let tone: [String: Ink] = ["blocked": .destructive, "appeal-sent": .warning, "reverify": .success, "rejected": .destructive]
+    static let labels = ["被拦下", "申诉", "复核", "原局重验"]
+}
+
+/// `P.c7.steps` (bencho progress tracker): done steps are green checks joined by green lines, the current step a
+/// larger dot in the state's tone with a soft ring, the rest small grey dots; labels under each, current in bold.
+struct ArriveAppealSteps: View {
+    @Environment(\.cheinLang) private var lang
+    let current: Int
+    let tone: Ink
+
+    @ViewBuilder var body: some View {
+        let labels = ArriveAppeal.labels
+        VStack(spacing: CheinRadius.xs) {
+            HStack(spacing: 0) {
+                ForEach(labels.indices, id: \.self) { index in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(index <= current ? CheinColor.success : CheinColor.secondaryFill)
+                            .frame(height: 2)
+                    }
+                    node(index)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+            HStack(spacing: 0) {
+                ForEach(labels.indices, id: \.self) { index in
+                    Txt(labels[index], style: .caption, weight: index == current ? .bold : .regular, role: index == current ? .primary : .tertiary, align: .center)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L20Copy.both("申诉进度：\(labels[current])", "Appeal progress: \(L20Copy.s(labels[current]).en)").text(lang)))
+    }
+
+    @ViewBuilder private func node(_ index: Int) -> some View {
+        let dot = CheinSpace.side + CheinRadius.xs / 2
+        ZStack {
+            if index < current {
+                Circle().fill(CheinColor.success)
+                Image(systemName: "checkmark")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            } else if index == current {
+                Circle().fill(tone.color.opacity(0.25)).frame(width: dot * 1.5, height: dot * 1.5)
+                Circle().fill(tone.color).frame(width: dot * 1.1, height: dot * 1.1)
+            } else {
+                Circle().fill(CheinColor.secondaryFill).frame(width: dot * 0.9, height: dot * 0.9)
+            }
+        }
+        .frame(width: dot, height: dot)
+        .frame(width: CheinSpace.side * 2)
+    }
+}
+
+/// The 填写申诉 form (play-arrive f-empty / f-focused / f-filled / f-error / f-loading): reason picker, 说明 (6–200),
+/// two optional photo tiles, 提交申诉 docked above the keyboard, 先不申诉 back to the map.
+struct ArriveAppealForm: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+    @State private var reason: String?
+    @State private var note = ""
+    @State private var sitePhoto: Image?
+    @State private var siteFixture = false
+    @State private var mapShot: Image?
+    @State private var siteItem: PhotosPickerItem?
+    @State private var mapItem: PhotosPickerItem?
+    @State private var picking = false
+    @State private var help = false
+    @State private var sending = false
+    /// The f-error fixture's inline error; any edit clears it (the kit rule then validates as you type).
+    @State private var errorShown = false
+    @FocusState private var noteFocus: Bool
+
+    private var state: String { session.state }
+    private func t(_ zh: String, _ en: String) -> String { L20Copy.both(zh, en).text(lang) }
+    private static let reasons: [(String, String)] = [("定位漂移", "GPS drift"), ("站点位置不准", "The stop is in the wrong place"), ("现场施工，需要绕行", "Construction, had to detour"), ("其他", "Other")]
+    private var valid: Bool { reason != nil && note.trimmingCharacters(in: .whitespacesAndNewlines).count >= 6 && !errorShown }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                CheinBackButton { session.back() }
+                Spacer(minLength: 0)
+                CheinHelpButton { help = true }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            CheinFormPage(t("填写申诉", "Appeal"), subtitle: t("老码头 · 第 3 站 · 距离 41 m · 精度 ±11 m", "Old Pier · stop 3 · 41 m away · accuracy ±11 m")) {
+                CheinPickerField(t("申诉理由", "Reason"), value: reason.map { r in t(r, Self.reasons.first { $0.0 == r }?.1 ?? r) }) { picking = true }
+                CheinTextField(
+                    t("说明", "Details"),
+                    text: $note,
+                    limit: 200,
+                    rule: CheinFieldRule(minLength: 6, message: CheinCopy(zh: "至少 6 个字，说清楚当时的情况", en: "At least 6 characters — say what happened")),
+                    error: errorShown ? t("至少 6 个字，说清楚当时的情况", "At least 6 characters — say what happened") : nil,
+                    multiline: true,
+                    focus: $noteFocus
+                )
+                CheinFormGroupTitle(t("照片（选填）", "Photos (optional)"))
+                CheinSplitFields {
+                    PhotosPicker(selection: $siteItem, matching: .images) {
+                        ArriveMediaTile(title: t("现场照片", "Photo on site"), image: sitePhoto, fixture: siteFixture ? "fe-night.jpg" : nil)
+                    }
+                    .buttonStyle(PlayPressStyle())
+                    PhotosPicker(selection: $mapItem, matching: .images) {
+                        ArriveMediaTile(title: t("定位截图", "Location screenshot"), image: mapShot, fixture: nil)
+                    }
+                    .buttonStyle(PlayPressStyle())
+                }
+            } dock: {
+                VStack(spacing: CheinFormMetrics.buttonGap) {
+                    CheinCapsuleButton(t("提交申诉", "Submit appeal"), isLoading: sending || state == "f-loading") { submit() }
+                        .disabled(!valid && !(sending || state == "f-loading"))
+                    CheinCapsuleButton(t("先不申诉", "Not now"), kind: .secondary, haptic: .light) { session.setState("too-far") }
+                }
+            }
+        }
+        .background(CheinColor.ground.ignoresSafeArea())
+        .task(id: state) { seed() }
+        .onChange(of: note) { _, next in
+            if errorShown, next != "到了" { errorShown = false }
+        }
+        .onChange(of: siteItem) { _, item in load(item) { sitePhoto = $0; siteFixture = false } }
+        .onChange(of: mapItem) { _, item in load(item) { mapShot = $0 } }
+        .sheet(isPresented: $picking) {
+            CheinSearchSheet(
+                title: t("申诉理由", "Reason"),
+                options: Self.reasons.map { CheinPickerOption(id: $0.0, title: t($0.0, $0.1)) },
+                selectedID: reason,
+                searchable: false
+            ) { option in
+                reason = option.id
+                picking = false
+            }
+        }
+        .alert(t("申诉怎么处理", "How appeals work"), isPresented: $help) {
+            Button(t("知道了", "OK"), role: .cancel) {}
+        } message: {
+            Text(t("主办方会对照你的定位轨迹和照片，24 小时内给出结果；通过后这一站记为已到达。", "The organiser checks your location trail and photos and decides within 24 hours; if accepted, this stop counts as arrived."))
+        }
+    }
+
+    /// Fixture values per state (forms-1219g `st.v(filled, focused)`).
+    private func seed() {
+        guard CheinData.samplesAllowed else { return }
+        errorShown = state == "f-error"
+        switch state {
+        case "f-empty":
+            reason = nil; note = ""; siteFixture = false
+        case "f-focused":
+            reason = nil; note = "我就站在"; siteFixture = false
+            Task { try? await Task.sleep(nanoseconds: 350_000_000); noteFocus = true }
+        case "f-error":
+            reason = "定位漂移"; note = "到了"; siteFixture = true
+        case "f-filled", "f-loading":
+            reason = "定位漂移"; note = "我就站在老码头门口，定位一直跳到江对面。"; siteFixture = true
+        default:
+            break
+        }
+    }
+
+    private func submit() {
+        guard valid, !sending else { return }
+        noteFocus = false
+        sending = true
+        Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            sending = false
+            session.setState("appeal-sent")
+            session.report(L20Copy.both("申诉已提交，等待处理", "Appeal submitted"), haptic: .success)
+        }
+    }
+
+    private func load(_ item: PhotosPickerItem?, into apply: @escaping (Image) -> Void) {
+        guard let item else { return }
+        Task {
+            guard let data = try? await item.loadTransferable(type: Data.self), let image = PhotoKit.image(data) else { return }
+            withAnimation(CheinMotion.pop) { apply(image) }
+        }
+    }
+}
+
+/// `P.fk.media` tile at 1.12 : 1 on the card fill: ＋ and the caption, or the picture with the caption pill.
+private struct ArriveMediaTile: View {
+    let title: String
+    let image: Image?
+    let fixture: String?
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1.12, contentMode: .fit)
+            .overlay {
+                ZStack(alignment: .bottomLeading) {
+                    CheinColor.surface
+                    if let image {
+                        image.resizable().scaledToFill()
+                    } else if let fixture {
+                        CheinPicture(fixture)
+                    }
+                    if image == nil && fixture == nil {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus").font(.chein(.title3))
+                            Text(title).font(.chein(.caption))
+                        }
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        Text(title)
+                            .font(.chein(.caption, weight: .medium))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .padding(.vertical, 3)
+                            .background(CheinColor.ground.opacity(0.6), in: Capsule())
+                            .padding(10)
+                    }
+                }
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
+            .accessibilityLabel(Text(title))
     }
 }

@@ -170,8 +170,7 @@ struct TemplateRoot: View {
     @ViewBuilder
     private var content: some View {
         if shown == "loading" {
-            L01TplSkeleton(kind: .cards)
-                .padding(.top, CheinSpace.side)
+            L01ClubsSkeleton(kind: .template)
         } else if shown == "error" {
             failed
         } else if shown == "empty" {
@@ -726,53 +725,16 @@ struct L01TplStateBox: View {
     var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
 
+    /// Reference template@empty / @error: the quiet page box (grey glyph, no card); failures show wifi.slash.
     var body: some View {
-        VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.cta + 4, height: CheinSpace.cta + 4)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
-            L01Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            if let detail {
-                L01Text(detail)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            if let actionTitle, let action {
-                Button {
-                    taps += 1
-                    action()
-                } label: {
-                    Text(actionTitle.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side + 6)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L01PressStyle())
-                .padding(.top, CheinRadius.xs / 2)
-                .cheinHaptic(.medium, trigger: taps)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .padding(.horizontal, CheinSpace.side + 6)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.titleToContent)
+        L01ClubsStateBox(
+            symbol: symbol.hasPrefix("wifi") || symbol.hasPrefix("exclamationmark") ? "wifi.slash" : symbol,
+            title: title,
+            detail: detail,
+            actionTitle: actionTitle,
+            action: action
+        )
         .l01TplRise(0)
     }
 }

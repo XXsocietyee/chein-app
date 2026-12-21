@@ -81,6 +81,7 @@ struct RoamNearbyPage: View {
                     // The empty strip (prototype `normal`) leaves the map empty around the viewer.
                     pins: isLive || (usesStrip && stripTeams.isEmpty) ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
                     showDot: shown != "no-permission" && shown != "signed-out",
+                    systemDot: isLive,
                     teams: usesStrip ? stripTeams : (showTeams ? teams : []),
                     liveCoordinate: { id in
                         guard let team = liveTeam(id), let lat = team.latitude, let lng = team.longitude else { return nil }
@@ -114,11 +115,50 @@ struct RoamNearbyPage: View {
                             }
                         }
                     }
+                    if shown == "error" {
+                        // Reference roam-nearby@error: one dark card under the filters, the map stays clear below.
+                        VStack(spacing: CheinSpace.cardGap) {
+                            Text(L03Text.nearbyFail.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .l03Fit()
+                            CheinButton(L03Text.retry.text(lang)) {
+                                if isLive {
+                                    Task { await loadLive() }
+                                } else {
+                                    mode = "loading"
+                                }
+                            }
+                        }
+                        .padding(CheinSpace.side)
+                        .frame(maxWidth: .infinity)
+                        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                        .padding(.horizontal, CheinSpace.side)
+                    }
                     Spacer(minLength: 0)
-                    if usesStrip {
+                    if shown == "loading" || shown == "error" {
+                        // Reference roam-nearby@loading / @error: no dock, only the 附近 corner pill over the map.
+                        corners
+                            .task(id: mode) {
+                                // Live reads leave `loading` themselves.
+                                guard mode == "loading", !isLive else { return }
+                                try? await Task.sleep(for: .milliseconds(700))
+                                guard !Task.isCancelled, mode == "loading" else { return }
+                                mode = "normal"
+                            }
+                    } else if usesStrip {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip
+                    } else if usesStatusCard {
+                        // QA-194: a status box (重试 / 登录 / 返回) is sized to its content, so its pill is never cut off
+                        // by the 40 % dock once the failure reason adds a line; it scrolls only if it can't fit at all.
+                        ViewThatFits(in: .vertical) {
+                            statusCard
+                            ScrollView { statusCard }
+                                .scrollBounceBehavior(.basedOnSize)
+                        }
                     } else {
                         panel
                             .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
@@ -452,6 +492,20 @@ struct RoamNearbyPage: View {
             }
             .clipShape(CheinRadius.continuous(14))
             .contentShape(CheinRadius.continuous(14))
+    }
+
+    /// QA-194: the status states have nothing to drag between; they get a content-sized card instead of the dock.
+    private var usesStatusCard: Bool {
+        ["error", "signed-out", "denied"].contains(shown)
+    }
+
+    private var statusCard: some View {
+        panelBody
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.bottom, CheinSpace.side)
     }
 
     private var panel: some View {
@@ -943,7 +997,7 @@ struct RoamNearbyPage: View {
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            CheinButton(L03Text.done.text(lang)) { sheet = nil }
+            // QA-240: Done is the header's system `.confirmationAction` only; no second 完成 under the options.
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1044,6 +1098,11 @@ struct L03NearbyMap: View {
     let radiusMeters: Double
     var pins: [L03POI] = []
     var showDot = true
+    /// QA-241: live maps show the viewer with the system user location. MapKit draws it in the map's own datum
+    /// (GCJ-02 inside mainland China), the datum the server's team and place coordinates are already in, so every point
+    /// on this map lines up. The drawn dot sat on `area`, the search centre (a GCJ-02 fix, a picked area or the
+    /// fallback point), which is not where the viewer is. Previews keep the drawn dot at the sample centre.
+    var systemDot = false
     var teams: [L03Team] = []
     /// A live team's own coordinate; teams without one are placed from their drawing position.
     var liveCoordinate: (String) -> CLLocationCoordinate2D? = { _ in nil }
@@ -1090,7 +1149,10 @@ struct L03NearbyMap: View {
                 }
                 .annotationTitles(.hidden)
             }
-            ForEach(showDot ? [0] : [], id: \.self) { _ in
+            if showDot && systemDot {
+                UserAnnotation()
+            }
+            ForEach(showDot && !systemDot ? [0] : [], id: \.self) { _ in
                 Annotation(L03NearbyCopy.nearby.text(lang), coordinate: area, anchor: .center) {
                     L03MapDot(scale: 1)
                         .allowsHitTesting(false)

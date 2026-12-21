@@ -313,6 +313,39 @@ public struct L08LiveMember: Sendable, Equatable, Identifiable {
     }
 }
 
+/// One 本团贡献榜 row (`api/club/leaderboard`), already ranked and folded the mini-program way (top 3, 「⋯ 中间 N 人」,
+/// then the rows around 我). Copy is bilingual; values are as the server wrote them.
+public struct L08LiveBoardRow: Sendable, Equatable, Identifiable {
+    public let id: String
+    /// 0 for the fold row.
+    public let memberID: Int
+    public let rank: Int
+    public let name: String
+    public let avatarURL: String
+    public let detailZH: String
+    public let detailEN: String
+    public let pointsZH: String
+    public let pointsEN: String
+    public let me: Bool
+    /// Members folded into the 「⋯ 中间 N 人」 row; nil for a member row.
+    public let hidden: Int?
+
+    public init(id: String, memberID: Int, rank: Int, name: String, avatarURL: String, detailZH: String, detailEN: String,
+                pointsZH: String, pointsEN: String, me: Bool, hidden: Int?) {
+        self.id = id
+        self.memberID = memberID
+        self.rank = rank
+        self.name = name
+        self.avatarURL = avatarURL
+        self.detailZH = detailZH
+        self.detailEN = detailEN
+        self.pointsZH = pointsZH
+        self.pointsEN = pointsEN
+        self.me = me
+        self.hidden = hidden
+    }
+}
+
 public struct L08LiveMembers: Sendable, Equatable {
     public let club: L08LiveClub
     public let members: [L08LiveMember]
@@ -649,6 +682,9 @@ public protocol L08ClubsData: AnyObject {
     // club-members
     /// `.failed(L08LiveFail.forbidden)` when the viewer may not see the list.
     func clubMembers(clubID: String) async -> CheinLoad<L08LiveMembers>
+    /// 本团贡献榜 · 本周 (`api/club/leaderboard`, MP detail loadLeaderboard). `sort`: 0 综合, 1 里程, 2 完成用时.
+    /// `.empty` = nobody on the board this week; `.failed` = not read (never shown as empty).
+    func clubBoard(clubID: String, sort: Int) async -> CheinLoad<[L08LiveBoardRow]>
     /// Temporary ban (`api/club/governance/ban`) through the governance coordinator.
     func banMember(clubID: String, memberID: String, days: Int) async -> L08WriteResult
     /// Report a member (`api/club/governance/cases/report`, target MEMBER) with the reporter's written reason.

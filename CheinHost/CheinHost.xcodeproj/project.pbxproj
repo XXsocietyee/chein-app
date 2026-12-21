@@ -5,6 +5,45 @@
 	};
 	"objectVersion" = "56";
 	"objects" = {
+		"C1F19A0000000000000000C1" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "E0CE1A7F3F76D7BFDA0FFDAE";
+			"productName" = "L19Games";
+		};
+		"C1F19A0000000000000000C2" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "C1F19A0000000000000000C1";
+		};
+		"A1F19A0000000000000000A1" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.json";
+			"path" = "../Resources/DebugFixtures/gameplay-fixture-1220.json";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B1F19A0000000000000000B1" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A1F19A0000000000000000A1";
+		};
+		"A1F19A0000000000000000A2" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "file";
+			"path" = "../Resources/Fonts/CYWenKai-Regular.ttf";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B1F19A0000000000000000B2" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A1F19A0000000000000000A2";
+		};
+		"A1F19A0000000000000000A3" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "file";
+			"path" = "../Resources/Fonts/NotoSerifSC-Regular.otf";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B1F19A0000000000000000B3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A1F19A0000000000000000A3";
+		};
 		"25A6634263C1B1F6FC4697A0" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -41,6 +80,9 @@
 			"buildActionMask" = "2147483647";
 			"files" = (
 				"50F4137169CA62BF90AC415B",
+				"B1F19A0000000000000000B1",
+				"B1F19A0000000000000000B2",
+				"B1F19A0000000000000000B3",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};
@@ -48,6 +90,9 @@
 			"isa" = "PBXGroup";
 			"children" = (
 				"DC2D6E0CD94FC6305D010ABE",
+				"A1F19A0000000000000000A1",
+				"A1F19A0000000000000000A2",
+				"A1F19A0000000000000000A3",
 				"25A6634263C1B1F6FC4697A0",
 				"D80DC0A202C84E8FA4DCB302",
 			);
@@ -83,6 +128,7 @@
 			"buildActionMask" = "2147483647";
 			"files" = (
 				"5F3731B52AD0FB2F820B9149",
+				"C1F19A0000000000000000C2",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};
@@ -125,6 +171,7 @@
 				"DEBUG_INFORMATION_FORMAT" = "dwarf";
 				"CODE_SIGN_STYLE" = "Manual";
 				"CODE_SIGNING_ALLOWED" = "NO";
+				"EXCLUDED_SOURCE_FILE_NAMES" = "$(inherited) gameplay-fixture-1220.json";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
 			};
 		};
@@ -152,6 +199,7 @@
 			"name" = "CheinHost";
 			"packageProductDependencies" = (
 				"8D1A978E876CE55710D5C4BC",
+				"C1F19A0000000000000000C1",
 			);
 			"productName" = "CheinHost";
 			"productReference" = "6754AF9632A2745E85C293E5";

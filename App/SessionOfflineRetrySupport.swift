@@ -499,7 +499,8 @@ struct SessionOfflineBannerModifier: ViewModifier {
                             CYStatusOfflineBanner(
                                 messageKey: "cy.state.offline.banner.title",
                                 detailKey: syncModel.queuedCount > 0 ? nil : nil,
-                                cachedAt: reachability.lastConnectedAt,
+                                // QA-247: no cache time over pages that may show no cached content (see offlineCapsule).
+                                cachedAt: nil,
                                 stillOffline: reachability.stillOfflineAfterRecheck,
                                 serious: false,
                                 actionTitleKey: "cy.state.offline.banner.retry",

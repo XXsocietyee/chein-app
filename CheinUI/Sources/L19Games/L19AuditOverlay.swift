@@ -20,7 +20,7 @@ struct L19AuditOverlay: View {
                 ritual
             case "chapter-video":
                 film
-            case "board-empty", "clues-empty", "team-consent":
+            case "clues-empty", "team-consent":
                 auditSheet
             default:
                 EmptyView()
@@ -32,7 +32,7 @@ struct L19AuditOverlay: View {
         switch state {
         case "lead-ended", "lead", "lead-follow", "lead-retry", "coupon",
              "face-down", "face-down-on", "face-down-done", "chapter-video",
-             "board-empty", "clues-empty", "team-consent":
+             "clues-empty", "team-consent":
             return true
         default:
             return false

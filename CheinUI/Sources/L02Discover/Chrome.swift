@@ -576,3 +576,37 @@ struct L02AddressPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// The 12-20 state references' icon (proto.js `ui.*` box): a 64 pt raised tile with a hairline edge and a drop
+/// shadow inside two faint rings. State boxes using it draw no card.
+struct L02HaloTile: View {
+    let symbol: String
+    private static let tile: CGFloat = 64
+    private static let inner: CGFloat = 104
+    private static let outer: CGFloat = 148
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolVariant(.fill)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: Self.tile, height: Self.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.sheet], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.4), radius: 12, y: 8)
+            .background {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.07), lineWidth: 1)
+                        .frame(width: Self.inner, height: Self.inner)
+                    Circle().stroke(Color.white.opacity(0.035), lineWidth: 1)
+                        .frame(width: Self.outer, height: Self.outer)
+                }
+                .allowsHitTesting(false)
+            }
+            .padding(.bottom, CheinRadius.xs)
+            .accessibilityHidden(true)
+    }
+}

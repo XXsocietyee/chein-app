@@ -330,12 +330,7 @@ struct L02SNStateBox: View {
     // `.state-box{margin:28px 16px;padding:32px 22px;border-radius:22px;gap:14px}`, `.ico` 56 pt
     var body: some View {
         VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
+            L02HaloTile(symbol: symbol)
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -356,7 +351,6 @@ struct L02SNStateBox: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CheinSpace.sectionTop + 2)
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.sectionTop - 2)
         .transition(.opacity.combined(with: .scale(scale: 0.96)))

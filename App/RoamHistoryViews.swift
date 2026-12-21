@@ -483,6 +483,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                                 if let date = record.recordedAt {
                                     // MP scene-roam-session wxml:14 `dateFull` (M月D日 周X, no year).
                                     Text(date, format: .dateTime.month().day().weekday(.abbreviated))
+                                        .environment(\.timeZone, RoamShanghaiCalendar.timeZone)
                                         .cyText(.caption)
                                         .foregroundStyle(CYDS.Tone.text2)
                                 }
@@ -673,9 +674,11 @@ struct RoamHexagon: Shape {
         .task { await prepare() }
     }
 
+    /// QA-261: the QR is drawn only for the share link the publish request created; no link, no QR (the MP canvas
+    /// `_drawShareCard` draws none).
     private func prepare() async {
-        var scan = PlayerShareScanLink.https("/pages/roam/index")
-        if let publisher = makePublisher?() {
+        var scan: URL? = nil
+        if let publisher = makePublisher?(), record.serverSessionID != nil {
             let reason = await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone)
             if case .ready(let token) = reason,
                let link = RoamShareSnapshotPublisher.link(token: token), PlayerShareScanLink.accepts(link) {
@@ -711,7 +714,9 @@ struct RoamHexagon: Shape {
             artSymbol: "figure.walk",
             caption: appLocalized("playerShare.session.complete", locale: locale),
             brand: appLocalized("roamSub.w208.share.brand.session", locale: locale),
-            mpRouteArt: record.track.isEmpty,
+            // QA-261: only the walk's real track is drawn (`silhouette`); a walk without one gets no route illustration.
+            debugArt: false,
+            mpRouteArt: false,
             scanURL: scan
         )
     }
