@@ -922,6 +922,7 @@ struct StudioChannelState: Decodable {
     var visit: Visit? = nil
     var style: StudioStory.Style? = nil
     var hint: String? = nil
+    var lastRoute: StudioStory.Route? = nil
 
     func checkStation(pin: String?, version: String) async throws {
         guard let releaseId else {
@@ -938,12 +939,14 @@ struct StudioChannelState: Decodable {
         let fields = Set([field].compactMap { $0 })
         let board = kit, reference = publication, expectedStyle = style?.rawValue.uppercased()
         let publicHint = hint ?? ""
+        let confirmed = lastRoute
         try await Task.detached(priority: .userInitiated) {
             let station = try QuestRuntime.studioStation(envelope: pack.envelope, theme: pack.theme, pin: key,
                 appVersion: version, room: room, release: releaseId, revision: rev, scene: number, task: task)
             struct SignedBoard: Decodable {
                 let style: String
                 let hint: String?
+                let lastRoute: StudioStory.Route?
                 let kit: StudioKitBoard?
                 let publication: Publication?
             }
@@ -951,7 +954,7 @@ struct StudioChannelState: Decodable {
             guard expectedStyle.map({ $0 == signed.style }) ?? (reference == nil),
                   (signed.hint ?? "").utf8.elementsEqual(publicHint.utf8),
                   StudioFieldAsset.validate(theme: pack.theme, fields: fields),
-                  signed.kit == board, signed.publication == reference,
+                  signed.kit == board, signed.publication == reference, signed.lastRoute == confirmed,
                   zip(signed.kit?.cards ?? [], board?.cards ?? []).allSatisfy({ $0.0.utf8.elementsEqual($0.1.utf8) }),
                   station.before.utf8.elementsEqual(before.utf8), station.after.utf8.elementsEqual(after.utf8)
             else { throw APIError.malformedResponse }
@@ -1013,7 +1016,7 @@ struct StudioChannelState: Decodable {
 
     var kind: StudioStory.Game? { game.flatMap(StudioStory.Game.init(rawValue:)) }
     var valid: Bool {
-        guard revision >= 0, validSignals, visit == nil || field == "site",
+        guard revision >= 0, validSignals, visit == nil || field == "site", lastRoute != .both,
               (hint ?? "").unicodeScalars.count <= 4096, !finished || (hint ?? "").isEmpty,
               stationPack == nil || releaseId != nil else { return false }
         if let publication {

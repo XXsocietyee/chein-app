@@ -99,7 +99,7 @@ extension StudioChannelState {
                                 .listRowBackground(look?.colors.bg.swiftUIColor)
                                 .environment(\.studioDirector, StudioDirector.Visit(
                                     scope: .init(room: room.roomId, slot: room.mySlot), scene: room.scene,
-                                    confirmed: nil, memory: $directorMemory
+                                    confirmed: room.lastRoute, memory: $directorMemory
                                 ))
                                 .disabled(checkpoint.pending != nil || storageFailed)
                         }

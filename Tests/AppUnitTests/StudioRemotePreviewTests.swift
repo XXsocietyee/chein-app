@@ -453,7 +453,7 @@ private struct StudioSignedStationFixture {
 
     func state(field: String = "dial", board: StudioKitBoard? = nil, finished: Bool = false,
                variant: Variant = .normal, style: StudioStory.Style = .paper, invited: Bool = false,
-               hint: String? = nil) throws -> StudioChannelState {
+               hint: String? = nil, lastRoute: StudioStory.Route? = nil) throws -> StudioChannelState {
         let game = finished ? "" : (board == nil ? "field" : "kit")
         let adapter = game == "field" ? field : ""
         let type = finished ? "end" : game + (board?.kind.lowercased() ?? adapter)
@@ -486,6 +486,7 @@ private struct StudioSignedStationFixture {
         ]
         if invited { theme.removeValue(forKey: "publication") }
         if let hint { theme["hint"] = hint }
+        if let lastRoute { theme["lastRoute"] = lastRoute.rawValue }
         if let board { theme["kit"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(board)) }
         let bytes = try JSONSerialization.data(withJSONObject: theme, options: .sortedKeys)
         let binding = Data(edition.uuidString.lowercased().utf8)
@@ -510,6 +511,7 @@ private struct StudioSignedStationFixture {
         result.publication = invited ? nil : reference
         result.kit = board
         result.hint = hint
+        result.lastRoute = lastRoute
         result.stationPack = .init(envelope: envelope, theme: bytes)
         return result
     }
@@ -525,6 +527,22 @@ extension StudioRemotePreviewTests {
     }
 
     @MainActor
+    func testOnlyTheSignedTeamDecisionCanBeQuotedAfterRejoining() async throws {
+        let sample = StudioSignedStationFixture()
+        for choice in [StudioStory.Route.first, .second] {
+            var room = try sample.state(lastRoute: choice)
+            try await room.checkStation(pin: sample.pin, version: "1.0")
+            room.lastRoute = choice == .second ? .first : .second
+            await expectRejection(room, pin: sample.pin)
+            room.lastRoute = nil
+            await expectRejection(room, pin: sample.pin)
+        }
+        var before = try sample.state()
+        before.lastRoute = .first
+        await expectRejection(before, pin: sample.pin)
+        XCTAssertFalse(try sample.state(lastRoute: .both).valid)
+    }
+
     func testSignedHintsAreBoundByteForByteAndNeverCarriedIntoTheEnding() async throws {
         let sample = StudioSignedStationFixture()
         for text: String? in [nil, "", "轻提示：找三角形\n重提示：检查边缘", String(repeating: "🌙", count: 4096)] {

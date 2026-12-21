@@ -252,7 +252,8 @@ final class StudioDirectorTests: XCTestCase {
         XCTAssertFalse(suggested.text.contains("你选了"))
         let confirmed = StudioDirector.advice(.init(), person: person, evidence: evidence,
                                               recommending: true, cue: nil, previous: .voice, confirmed: .second)
-        XCTAssertTrue(confirmed.text.contains("你选了第二条"))
+        XCTAssertTrue(confirmed.text.contains("本局走了第二条"))
+        XCTAssertFalse(confirmed.text.contains("你选了"))
         XCTAssertFalse(confirmed.text.contains("上回我提到了人物线"))
         XCTAssertFalse(confirmed.text.contains("先桥再雨"))
     }

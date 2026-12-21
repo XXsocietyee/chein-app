@@ -94,7 +94,7 @@ enum StudioDirector {
             line += "十分钟，先抓重点。"
         } else {
             if settings.role == .guide, let confirmed, confirmed != .both {
-                line += confirmed == .first ? "上次分岔，你选了第一条。" : "上次分岔，你选了第二条。"
+                line += confirmed == .first ? "上次分岔，本局走了第一条。" : "上次分岔，本局走了第二条。"
             } else if let previous, settings.role == .guide || settings.role.focus == previous {
                 line += previous == .voice ? "上回我提到了人物线。" : "上回我提到了物证线。"
             }
