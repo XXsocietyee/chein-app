@@ -34,11 +34,14 @@ struct GameImportGroup {
 struct GameImportCategory: Equatable {
     var group: Int
     var item: Int
+    /// forms-1219g kit sample: only the group is named (`解谜`).
+    var groupOnly = false
 
     var groupTitle: CheinCopy { GameImportFixture.categories[group].title }
 
     var label: CheinCopy {
         let g = GameImportFixture.categories[group]
+        if groupOnly { return g.title }
         let n = g.items[item].name
         return CheinCopy(zh: "\(g.title.zh) · \(n.zh)", en: "\(g.title.en) · \(n.en)")
     }
@@ -130,9 +133,33 @@ enum GameImportFixture {
         )
     }
 
+    /// forms-1219g `W('game-import')` filled values: link, cover, 霓虹夜行 · 解谜 · its intro.
+    static let kitLink = "https://game.example.cn/neon-walk"
+
+    static func kitSample(_ lang: CheinLang) -> GameImportDraft {
+        GameImportDraft(
+            name: CheinCopy(zh: "霓虹夜行", en: "Neon Night Walk").text(lang),
+            category: GameImportCategory(group: 0, item: 0, groupOnly: true),
+            desc: CheinCopy(
+                zh: "怎么玩：沿外滩找 8 个霓虹招牌，拍下就算过关。适合 2–4 人，约 40 分钟。",
+                en: "How to play: find 8 neon signs along the Bund and photograph each one to clear it. For 2–4 people, about 40 minutes."
+            ).text(lang),
+            cover: cover,
+            upload: GameImportUpload(kind: .link, source: .typed, value: kitLink)
+        )
+    }
+
     /// The prototype's per-state seed.
     static func seed(_ state: String, _ lang: CheinLang) -> GameImportDraft {
         switch state {
+        case "f-filled", "f-loading":
+            return kitSample(lang)
+        case "f-error":
+            var d = kitSample(lang)
+            d.upload?.value = "neon-walk"
+            return d
+        case "f-focused":
+            return GameImportDraft(upload: GameImportUpload(kind: .link, source: .typed, value: "https://game"))
         case "filled", "done":
             return sample(lang)
         case "reading", "checking", "ready", "confirm":
@@ -264,11 +291,15 @@ struct GameImportScreen: View {
     @State private var opened: String?
     @FocusState private var focus: GameImportField?
     @FocusState private var linkFocused: Bool
+    /// The link is checked after its first blur (forms-1219g validation), or at once for the f-error sample.
+    @State private var linkTouched: Bool
+    @State private var submitted = false
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
         _draft = State(initialValue: GameImportFixture.seed(state, .zh))
+        _linkTouched = State(initialValue: state == "f-error")
     }
 
     private var busy: Bool { phase == "reading" || phase == "checking" }
@@ -279,6 +310,13 @@ struct GameImportScreen: View {
         return up.kind == .link && up.source == .typed && !busy && !checked
     }
     private var overlayShown: Bool { phase == "confirm" || phase == "failed" }
+    /// The form before any check: the page's own normal / filled and the kit f-* states.
+    private var formPhase: Bool { phase == "normal" || phase == "filled" || phase.hasPrefix("f-") }
+    private var linkText: String { (draft.upload?.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var linkError: CheinCopy? { CheinFieldRule(pattern: .url).error(for: linkText) }
+    private var shownLinkError: String? { linkTouched && typingLink ? linkError?.text(lang) : nil }
+    /// 导入游戏 on the typed-link form: valid link and every required field → 读取 (spinner) → 安全检查.
+    private var canSubmit: Bool { formPhase && typingLink && linkError == nil && draft.filled }
     private var motion: Animation? { reduceMotion ? nil : CheinMotion.push }
 
     var body: some View {
@@ -362,11 +400,18 @@ struct GameImportScreen: View {
         .l18SwipeGuard(sheet == nil && !overlayShown)
         .onAppear {
             if !touched { draft = GameImportFixture.seed(phase, lang) }
+            if phase == "f-focused" { focusLink() }
         }
         .onChange(of: state) { _, new in
             phase = new
             touched = false
+            linkTouched = new == "f-error"
+            submitted = false
             draft = GameImportFixture.seed(new, lang)
+            if new == "f-focused" { focusLink() }
+        }
+        .onChange(of: linkFocused) { _, now in
+            if !now, !linkText.isEmpty { linkTouched = true }
         }
         .onChange(of: draft.name) { _, value in
             if value.count > GameImportFixture.nameLimit { draft.name = String(value.prefix(GameImportFixture.nameLimit)) }
@@ -399,13 +444,16 @@ struct GameImportScreen: View {
     private func advance() async {
         let wait: UInt64
         switch phase {
-        case "reading": wait = reduceMotion ? 300_000_000 : 1_200_000_000
+        case "f-loading" where !submitted:
+            // The seeded f-loading only shows the spinner; 导入游戏 on a valid form runs the read.
+            return
+        case "reading", "f-loading": wait = reduceMotion ? 300_000_000 : 1_200_000_000
         case "checking": wait = reduceMotion ? 300_000_000 : 1_400_000_000
         default: return
         }
         try? await Task.sleep(nanoseconds: wait)
         guard !Task.isCancelled else { return }
-        if phase == "reading" {
+        if phase == "reading" || phase == "f-loading" {
             let broken = draft.upload?.value.contains("broken") == true
             if broken { failures += 1 }
             go(broken ? "failed" : "checking")
@@ -417,6 +465,27 @@ struct GameImportScreen: View {
 
     private func go(_ next: String) {
         withAnimation(motion) { phase = next }
+    }
+
+    private func focusLink() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            linkFocused = true
+        }
+    }
+
+    /// 导入游戏: after the checks it confirms; on the form it reads the typed link (f-loading) once everything is valid.
+    private func submit() {
+        if canImport {
+            go("confirm")
+            return
+        }
+        linkTouched = true
+        guard canSubmit else { return }
+        focus = nil
+        linkFocused = false
+        submitted = true
+        go("f-loading")
     }
 
     private func say(_ copy: CheinCopy) {
@@ -552,11 +621,11 @@ struct GameImportScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GameImportDock {
                 VStack(spacing: CheinFormMetrics.buttonGap) {
-                    GameImportPill(title: GameImportCopy.title, primary: true, enabled: canImport, haptic: .medium) {
-                        if canImport { go("confirm") }
-                    }
+                    CheinCapsuleButton(GameImportCopy.title.text(lang), isLoading: phase == "f-loading") { submit() }
+                        .disabled(!(canImport || canSubmit))
                     if (draft.upload == nil || typingLink) && !busy {
-                        GameImportPill(title: GameImportCopy.scanQR, primary: false, enabled: true, haptic: .light) { scanCode() }
+                        CheinCapsuleButton(GameImportCopy.scanQR.text(lang), kind: .secondary, haptic: .light) { scanCode() }
+                            .disabled(phase == "f-loading")
                             .transition(.opacity)
                     }
                 }
@@ -633,19 +702,25 @@ struct GameImportScreen: View {
             CheinTextField(
                 GameImportCopy.linkLabel.text(lang),
                 text: link,
+                error: shownLinkError,
                 keyboard: .url,
                 submitLabel: .go,
                 focus: $linkFocused,
                 onSubmit: {
-                    if ready {
+                    linkTouched = true
+                    if ready, linkError == nil {
                         linkFocused = false
                         go("reading")
                     }
                 }
             ) {
-                CheinFieldAction(GameImportCopy.paste.text(lang)) { pasteLink() }
+                // forms-1219g: 粘贴 sits in the empty or focused field; a filled field keeps only its value.
+                if !ready || linkFocused {
+                    CheinFieldAction(GameImportCopy.paste.text(lang)) { pasteLink() }
+                }
             }
-            .disabled(busy)
+            .disabled(busy || phase == "f-loading")
+            if shownLinkError == nil {
             Menu {
                 Button { scanCode() } label: { Label(GameImportCopy.scanQR.text(lang), systemImage: "qrcode") }
                 Button { chooseFile() } label: { Label(GameImportCopy.fromFiles.text(lang), systemImage: "doc") }
@@ -661,6 +736,7 @@ struct GameImportScreen: View {
             .menuIndicator(.hidden)
             .tint(CheinColor.textPrimary)
             .accessibilityHint(GameImportCopy.changeSource.text(lang))
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -1109,14 +1185,16 @@ struct GameImportAddTile: View {
             ZStack(alignment: .bottomLeading) {
                 CheinColor.surface
                 if let path {
+                    // forms-1219g `.fk-media .has span`: the tile's own label on a dark chip, bottom left.
                     CheinPicture(path)
-                    Label(GameImportCopy.change.text(lang), systemImage: "camera")
-                        .font(.chein(.caption, weight: .medium))
+                    Text(title.text(lang))
+                        .font(.chein(.footnote, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinRadius.s - 2)
-                        .padding(.vertical, 5)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
-                        .padding(CheinRadius.s)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, 2)
+                        .background(CheinColor.ground.opacity(0.45), in: Capsule())
+                        .padding(.leading, CheinRadius.s - 2)
+                        .padding(.bottom, CheinRadius.xs)
                 } else {
                     VStack(spacing: 6) {
                         Image(systemName: "plus").font(.chein(.title2))
@@ -1435,4 +1513,29 @@ private struct GameImportCategorySheet: View {
             .id(tab)
         }
     }
+}
+
+#Preview("game-import · f-empty") {
+    NavigationStack { GameImportScreen(state: "f-empty") }
+        .preferredColorScheme(.dark)
+}
+
+#Preview("game-import · f-focused") {
+    NavigationStack { GameImportScreen(state: "f-focused") }
+        .preferredColorScheme(.dark)
+}
+
+#Preview("game-import · f-filled") {
+    NavigationStack { GameImportScreen(state: "f-filled") }
+        .preferredColorScheme(.dark)
+}
+
+#Preview("game-import · f-error") {
+    NavigationStack { GameImportScreen(state: "f-error") }
+        .preferredColorScheme(.dark)
+}
+
+#Preview("game-import · f-loading") {
+    NavigationStack { GameImportScreen(state: "f-loading") }
+        .preferredColorScheme(.dark)
 }

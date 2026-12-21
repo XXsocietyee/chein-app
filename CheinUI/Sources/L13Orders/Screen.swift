@@ -88,7 +88,7 @@ struct L13Page: View {
         case CheinLink.to("refund"):
             L13RefundView(state: state, ref: ref)
         case CheinLink.to("ticket-wallet"):
-            L13TicketWalletView(state: state)
+            L13TicketWalletView(state: state, focus: params["focusId"])
         case CheinLink.to("ticket-detail"):
             if session.data != nil && session.liveTickets == nil {
                 // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).

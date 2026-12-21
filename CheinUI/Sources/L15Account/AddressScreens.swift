@@ -271,11 +271,29 @@ struct AddressEditScreen: View {
     @State private var formNote: String?
     @State private var reloadTick = 0
     @State private var liveFailure: CheinCopy?
+    @State private var relation = ""
+    @State private var isDefault = false
+    @State private var relationSheet = false
+    /// Shows the phone error before the first blur (proto f-error / invalid, or a 保存 tap on a bad number).
+    @State private var phoneFlag = false
+    /// proto f-loading: the primary shows its spinner without a save running (fixture only).
+    @State private var held: Bool
+    @FocusState private var nameFocus: Bool
 
     init(state: String, params: [String: String]) {
         self.state = state
         self.params = params
         _phase = State(initialValue: state)
+        _held = State(initialValue: state == "f-loading")
+    }
+
+    /// proto forms-1219g address-edit 与我的关系 items.
+    static let relations: [(zh: String, en: String)] = [("本人", "Myself"), ("家人", "Family"), ("朋友", "Friend"), ("同事", "Colleague")]
+
+    /// The form's states: the page's own (normal → f-empty, edit → f-filled, invalid → f-error, submitting →
+    /// f-loading in the kit map) and the kit's f-* states.
+    private var showsForm: Bool {
+        ["normal", "edit", "invalid", "submitting", "success", "failed", "bound-phone"].contains(phase) || phase.hasPrefix("f-")
     }
 
     private var editing: Bool { params["id"] != nil || state == "edit" || phase == "edit" }
@@ -285,7 +303,7 @@ struct AddressEditScreen: View {
         return hub.addresses.first { $0.id == id }
     }
 
-    private var nameOK: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var nameOK: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 }
     private var phoneOK: Bool { AccountSample.validMobile(phone) }
     private var complete: Bool { nameOK && phoneOK }
 
@@ -298,7 +316,7 @@ struct AddressEditScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: editing && phase != "missing-param" && phase != "signed-out" ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil)
+            AccountNav(trailing: navTrailing)
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if phase == "loading" {
                 AccountLargeTitle(title: heading)
@@ -349,59 +367,17 @@ struct AddressEditScreen: View {
                     detail: C("登录后管理常用参与人信息", "Sign in to manage frequent participant info"),
                     actionTitle: C("登录", "Sign in")
                 ) { hub.go(CheinLink.to("login")) }
-            } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" || phase == "bound-phone" {
+            } else if showsForm {
                 ScrollView {
-                    AccountLargeTitle(title: heading)
-                    ParticipantField(
-                        title: C("姓名", "Name"),
-                        placeholder: C("输入姓名", "Enter your name"),
-                        text: $name,
-                        hint: phase == "invalid" && !nameOK ? C("请输入姓名", "Enter a name") : C("", ""),
-                        error: nameError,
-                        limit: 20,
-                        focusEmptyHint: C("请输入姓名", "Enter a name")
-                    )
-                    ParticipantField(
-                        title: C("手机号", "Phone number"),
-                        placeholder: C("输入手机号", "Enter a phone number"),
-                        text: $phone,
-                        hint: phoneHint,
-                        error: phoneError,
-                        limit: 11,
-                        phone: true,
-                        locked: boundPhone,
-                        deviceAction: nil
-                    )
-                    // proto address-edit: a `使用本机号码` cell under the phone field (the sample device number only
-                    // exists outside the live app, so the live app has no row).
-                    if L15ALive.data == nil && !boundPhone {
-                        AccountGroup {
-                            AccountRow(
-                                title: C("使用本机号码", "Use this phone's number"),
-                                subtitle: C(AccountAddressList.masked(AccountSample.devicePhone, compact: true), AccountAddressList.masked(AccountSample.devicePhone, compact: true)),
-                                systemImage: "iphone",
-                                action: useDevice
-                            )
+                    VStack(alignment: .leading, spacing: 0) {
+                        // proto forms-1219g address-edit: 参与人信息 / 报名时选用，仅主办方可见.
+                        AccountLargeTitle(title: C("参与人信息", "Participant info"), subtitle: C("报名时选用，仅主办方可见", "Picked at sign-up, only the organiser sees it"))
+                        VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                            formFields
                         }
-                        .padding(.top, AccountMetrics.stackGap)
+                        .padding(.horizontal, CheinSpace.side)
                     }
-                    Group {
-                        if phase == "submitting" {
-                            AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
-                        } else if phase == "success" {
-                            AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
-                        } else if phase == "failed" {
-                            AccountBanner(
-                                tone: .failure,
-                                text: C("参与人信息没有保存", "Attendee info wasn't saved"),
-                                detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
-                                actionTitle: C("重试保存", "Retry saving")
-                            ) {
-                                save()
-                            }
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .cheinFormDock { saveBar }
@@ -436,11 +412,11 @@ struct AddressEditScreen: View {
 
     /// proto `P.fk.dock`: one white primary, disabled (muted) until the form is valid, spinner while saving.
     @ViewBuilder private var saveBar: some View {
-        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving) {
+        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving || held) {
             formNote = nil
             save()
         }
-        .disabled(!complete)
+        .disabled(!complete && !held && phase != "submitting")
         .accessibilityHint(Text(complete ? "" : hub.text(missing)))
     }
 
@@ -449,41 +425,146 @@ struct AddressEditScreen: View {
         editing ? C("编辑参与人", "Edit participant") : C("新增参与人", "Add participant")
     }
 
-    private var nameError: Bool {
-        if phase == "invalid" && !nameOK { return true }
-        return name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !name.isEmpty
+    private var navTrailing: AnyView? {
+        guard phase != "missing-param", phase != "signed-out" else { return nil }
+        let help = MinorHelpButton(
+            title: C("参与人信息", "Participant info"),
+            message: C("姓名和手机号只用于活动当天联系和核验，主办方在活动结束 30 天后看不到。", "Name and phone are only used to reach and verify you on event day. Organisers can’t see them 30 days after the event.")
+        )
+        guard editing else { return AnyView(help) }
+        return AnyView(HStack(spacing: AccountMetrics.tight) {
+            AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)
+            help
+        })
     }
 
-    private var phoneError: Bool {
-        if boundPhone { return false }
+    /// proto `P.fk` fields: 姓名 (2–20, counter), 手机号 (+86, 本机号码), 与我的关系 picker, 设为默认参与人 toggle.
+    @ViewBuilder private var formFields: some View {
+        CheinTextField(
+            hub.text(C("姓名", "Name")),
+            text: Binding(get: { name }, set: { name = String($0.prefix(20)) }),
+            limit: 20,
+            rule: CheinFieldRule(minLength: 2, maxLength: 20),
+            error: nameErrorText.map(hub.text),
+            keyboard: .name,
+            focus: $nameFocus
+        )
+        CheinTextField(
+            hub.text(C("手机号", "Phone number")),
+            text: Binding(get: { phone }, set: { value in
+                phone = String(value.filter { $0.isNumber || $0 == " " }.prefix(13))
+                phoneFlag = false
+            }),
+            helper: hub.text(phoneHint),
+            rule: CheinFieldRule(required: false, pattern: .mobile),
+            error: phoneErrorText.map(hub.text),
+            prefix: "+86",
+            keyboard: .phone,
+            trailing: {
+                // The sample device number only exists outside the live app (iOS never hands an app its own number).
+                if L15ALive.data == nil, !boundPhone, phone.isEmpty, phase != "f-filled" {
+                    CheinFieldAction(hub.text(C("本机号码", "This phone")), action: useDevice)
+                }
+            }
+        )
+        .disabled(boundPhone)
+        CheinPickerField(hub.text(C("与我的关系", "Relationship")), value: relationText) {
+            nameFocus = false
+            relationSheet = true
+        }
+        .cheinSheet(isPresented: $relationSheet, kind: .tall) {
+            CheinSearchSheet(
+                title: hub.text(C("与我的关系", "Relationship")),
+                options: Self.relations.map { CheinPickerOption(id: $0.zh, title: hub.text(C($0.zh, $0.en))) },
+                selectedID: relation.isEmpty ? nil : relation,
+                searchable: false
+            ) { option in
+                relation = option.id
+                relationSheet = false
+            }
+        }
+        CheinToggleField(hub.text(C("设为默认参与人", "Default participant")), subtitle: hub.text(C("报名时自动选中", "Picked automatically at sign-up")), isOn: $isDefault)
+        Group {
+            if phase == "submitting" {
+                AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
+            } else if phase == "success" {
+                AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
+            } else if phase == "failed" {
+                AccountBanner(
+                    tone: .failure,
+                    text: C("参与人信息没有保存", "Attendee info wasn't saved"),
+                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
+                    actionTitle: C("重试保存", "Retry saving")
+                ) {
+                    save()
+                }
+            }
+        }
+    }
+
+    private var relationText: String? {
+        guard !relation.isEmpty else { return nil }
+        let en = Self.relations.first { $0.zh == relation }?.en ?? relation
+        return hub.text(C(relation, en))
+    }
+
+    private var nameErrorText: CheinCopy? {
+        phase == "invalid" && !nameOK ? C("请输入姓名", "Enter a name") : nil
+    }
+
+    private var phoneErrorText: CheinCopy? {
+        if boundPhone || phoneOK { return nil }
         let count = phone.filter(\.isNumber).count
-        if count >= 11 && !phoneOK { return true }
-        return phase == "invalid" && !phoneOK
+        guard phoneFlag || count >= 11 else { return nil }
+        return C("请输入 11 位手机号", "Enter an 11-digit mobile number")
     }
 
     private var phoneHint: CheinCopy {
         if boundPhone {
             return C("使用微信绑定的手机号", "Use the phone number linked to WeChat")
         }
-        let count = phone.filter(\.isNumber).count
-        if (count >= 11 && !phoneOK) || (phase == "invalid" && !phoneOK) {
-            return C("请输入正确的手机号", "Enter a valid phone number")
-        }
-        return C("仅用于活动当天联系", "Used only to contact you on the event day")
+        return C("仅用于活动当天联系", "Used only to contact you on event day")
+    }
+
+    /// 13800008001 → 138 0000 8001 (the kit shows the number in 3-4-4 groups).
+    static func spaced(_ raw: String) -> String {
+        let digits = raw.filter(\.isNumber)
+        guard digits.count == 11 else { return raw }
+        return "\(digits.prefix(3)) \(digits.dropFirst(3).prefix(4)) \(digits.suffix(4))"
     }
 
     private func seed() {
         guard !seeded else { return }
         seeded = true
-        if phase == "invalid" {
+        let sample = L15ALive.data == nil && CheinData.showsSample("address-edit")
+        if phase.hasPrefix("f-") {
+            guard sample else { return }
+            // proto st.v(filled, focused): f-focused types 林 into 姓名; f-filled / f-error / f-loading are filled.
+            if phase == "f-focused" {
+                name = "林"
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.35))
+                    nameFocus = true
+                }
+            } else if phase != "f-empty" {
+                name = "林野"
+                phone = phase == "f-error" ? "138 0000 80" : "138 0000 8001"
+                relation = "本人"
+                isDefault = true
+                phoneFlag = phase == "f-error"
+            }
+        } else if phase == "invalid" {
             name = ""
             phone = "1380000"
+            phoneFlag = true
         } else if boundPhone {
             name = existing?.name ?? ""
-            phone = AccountSample.devicePhone
+            phone = Self.spaced(AccountSample.devicePhone)
         } else if let existing {
             name = existing.name
-            phone = existing.phone
+            phone = Self.spaced(existing.phone)
+            relation = existing.relation
+            isDefault = existing.isDefault
         }
     }
 
@@ -502,7 +583,11 @@ struct AddressEditScreen: View {
         switch result {
         case .loaded(let row):
             name = row.name
-            phone = row.phone
+            phone = Self.spaced(row.phone)
+            if let saved = hub.addresses.first(where: { $0.id == id }) {
+                relation = saved.relation
+                isDefault = saved.isDefault
+            }
             phase = "edit"
         case .loading:
             phase = "loading"
@@ -523,9 +608,12 @@ struct AddressEditScreen: View {
         let result: L15AWriteResult = await data.saveParticipant(id: id, name: trimmed, phone: digits)
         saving = false
         if result == .done {
+            if isDefault { for index in hub.addresses.indices { hub.addresses[index].isDefault = false } }
             if let id, let index = hub.addresses.firstIndex(where: { $0.id == id }) {
                 hub.addresses[index].name = trimmed
                 hub.addresses[index].phone = digits
+                hub.addresses[index].relation = relation
+                hub.addresses[index].isDefault = isDefault
             }
             hub.say(C("参与人信息已保存", "Attendee info saved"))
             hub.back()
@@ -537,12 +625,13 @@ struct AddressEditScreen: View {
     }
 
     private func useDevice() {
-        phone = AccountSample.devicePhone
+        phone = Self.spaced(AccountSample.devicePhone)
         hub.say(C("已填入本机号码", "Filled in this device's number"), haptic: .selection)
     }
 
     private func save() {
         guard complete else {
+            phoneFlag = true
             phase = "invalid"
             return
         }
@@ -553,13 +642,16 @@ struct AddressEditScreen: View {
     private func commitSave() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let digits = phone.filter(\.isNumber)
+        if isDefault { for index in hub.addresses.indices { hub.addresses[index].isDefault = false } }
         if let id = existing?.id {
             if let index = hub.addresses.firstIndex(where: { $0.id == id }) {
                 hub.addresses[index].name = trimmed
                 hub.addresses[index].phone = digits
+                hub.addresses[index].relation = relation
+                hub.addresses[index].isDefault = isDefault
             }
         } else {
-            hub.addresses.append(AccountAddress(id: UUID().uuidString, name: trimmed, phone: digits))
+            hub.addresses.append(AccountAddress(id: UUID().uuidString, name: trimmed, phone: digits, relation: relation, isDefault: isDefault))
         }
         hub.say(C("参与人信息已保存", "Attendee info saved"))
         hub.back()
@@ -596,51 +688,6 @@ struct AddressEditScreen: View {
             hub.say(C("已删除", "Deleted"))
             hub.back()
         }
-    }
-}
-
-private struct ParticipantField: View {
-    @EnvironmentObject private var hub: AccountHub
-    let title: CheinCopy
-    let placeholder: CheinCopy
-    @Binding var text: String
-    let hint: CheinCopy
-    let error: Bool
-    let limit: Int
-    var phone = false
-    var locked = false
-    var focusEmptyHint: CheinCopy?
-    var deviceAction: (() -> Void)?
-    @FocusState private var focused: Bool
-
-    private var shownHint: CheinCopy {
-        if let focusEmptyHint, focused, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return focusEmptyHint
-        }
-        return hint
-    }
-
-    /// The shared kit field (`P.fk.field`): capsule, floating label, ⓧ clear, helper + counter, inline red error.
-    var body: some View {
-        CheinTextField(
-            hub.text(title),
-            text: Binding(get: { text }, set: { text = String($0.prefix(limit)) }),
-            helper: error ? nil : hub.text(shownHint),
-            // proto address-edit shows no counter (maxlength only).
-            limit: nil,
-            error: error ? hub.text(shownHint) : nil,
-            prefix: phone ? "+86" : nil,
-            keyboard: phone ? .phone : .name,
-            focus: $focused,
-            trailing: {
-                if let deviceAction, text.isEmpty {
-                    CheinFieldAction(hub.text(C("本机号码", "This phone")), action: deviceAction)
-                }
-            }
-        )
-        .disabled(locked)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinFormMetrics.fieldGap)
     }
 }
 

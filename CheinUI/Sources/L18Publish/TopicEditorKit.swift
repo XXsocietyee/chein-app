@@ -921,3 +921,168 @@ struct L18TopicEdWave: View {
         }
     }
 }
+
+// MARK: - 主题信息 (forms-1219g kit)
+
+/// forms-1219g `W('publish-topic')`: 主题信息 — name, one-line intro, city, duration, price — on the form kit
+/// (f-empty · f-focused · f-filled · f-error · f-loading). Each field checks itself after its first blur; 下一步 stays
+/// disabled until the form is valid, then spins while the basics move into the editor's 故事流 step.
+struct TopicBasicsForm: View {
+    struct Values: Equatable {
+        var name = ""
+        var intro = ""
+        var city: String?
+        var hours = ""
+        var minutes = ""
+        var price = ""
+    }
+
+    var state: String
+    var savingDraft: Bool
+    var onNext: (Values) async -> Void
+    var onDraft: (Values) -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var values: Values
+    @State private var loading: Bool
+    @State private var nextTick = 0
+    @State private var cityPicking = false
+    @State private var helpOpen = false
+    @State private var priceTouched: Bool
+    @FocusState private var nameFocused: Bool
+    @FocusState private var priceFocused: Bool
+
+    static let cities: [(CheinCopy, String)] = [
+        (CheinCopy(zh: "上海", en: "Shanghai"), "沪"), (CheinCopy(zh: "北京", en: "Beijing"), "京"),
+        (CheinCopy(zh: "杭州", en: "Hangzhou"), "浙"), (CheinCopy(zh: "苏州", en: "Suzhou"), "苏"),
+        (CheinCopy(zh: "成都", en: "Chengdu"), "川"), (CheinCopy(zh: "广州", en: "Guangzhou"), "粤"),
+        (CheinCopy(zh: "深圳", en: "Shenzhen"), "粤"), (CheinCopy(zh: "南京", en: "Nanjing"), "苏"),
+        (CheinCopy(zh: "武汉", en: "Wuhan"), "鄂"), (CheinCopy(zh: "西安", en: "Xi’an"), "陕"),
+        (CheinCopy(zh: "重庆", en: "Chongqing"), "渝"), (CheinCopy(zh: "厦门", en: "Xiamen"), "闽")
+    ]
+
+    static let nameRule = CheinFieldRule(minLength: 2, maxLength: 30)
+    static let introRule = CheinFieldRule(maxLength: 120)
+    static let digitsRule = CheinFieldRule(required: false, pattern: .digits)
+
+    /// The prototype's per-state values (`st.v(filled, focused)`); f-error types a three-decimal price.
+    static func seed(_ state: String) -> Values {
+        switch state {
+        case "f-focused":
+            return Values(name: "外滩夜行")
+        case "f-filled", "f-error", "f-loading":
+            return Values(name: "外滩夜行 · 霓虹拾光", intro: "从外滩源走到苏河湾，8 站夜行解谜", city: "上海", hours: "2", minutes: "30", price: state == "f-error" ? "12.345" : "68")
+        default:
+            return Values()
+        }
+    }
+
+    /// 票价: required, digits with at most two decimals (`re: 'amount'`).
+    static func priceError(_ raw: String) -> CheinCopy? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return CheinCopy(zh: "必填", en: "Required") }
+        if value.range(of: "^\\d+(\\.\\d{1,2})?$", options: .regularExpression) != nil { return nil }
+        if value.range(of: "^\\d+\\.\\d{3,}$", options: .regularExpression) != nil {
+            return CheinCopy(zh: "最多两位小数", en: "Up to two decimal places")
+        }
+        return CheinCopy(zh: "金额格式不对", en: "Check the amount")
+    }
+
+    init(state: String, savingDraft: Bool, onNext: @escaping (Values) async -> Void, onDraft: @escaping (Values) -> Void) {
+        self.state = state
+        self.savingDraft = savingDraft
+        self.onNext = onNext
+        self.onDraft = onDraft
+        _values = State(initialValue: Self.seed(state))
+        _loading = State(initialValue: state == "f-loading")
+        _priceTouched = State(initialValue: state == "f-error")
+    }
+
+    private var valid: Bool {
+        Self.nameRule.isValid(values.name) && Self.introRule.isValid(values.intro) && values.city != nil
+            && Self.digitsRule.isValid(values.hours) && Self.digitsRule.isValid(values.minutes) && Self.priceError(values.price) == nil
+    }
+
+    private var shownPriceError: String? {
+        priceTouched ? Self.priceError(values.price)?.text(lang) : nil
+    }
+
+    private var cityLabel: String? {
+        guard let city = values.city else { return nil }
+        return Self.cities.first { $0.0.zh == city }?.0.text(lang) ?? city
+    }
+
+    var body: some View {
+        CheinFormPage(CheinCopy(zh: "主题信息", en: "Theme details").text(lang), subtitle: CheinCopy(zh: "玩家在主题页看到的内容", en: "What players see on the theme page").text(lang)) {
+            CheinTextField(CheinCopy(zh: "主题名称", en: "Theme name").text(lang), text: $values.name, limit: 30, rule: Self.nameRule, focus: $nameFocused)
+            CheinTextField(CheinCopy(zh: "一句话介绍", en: "One-line intro").text(lang), text: $values.intro, limit: 120, rule: Self.introRule, multiline: true, submitLabel: .return)
+            CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: cityLabel) { cityPicking = true }
+            CheinFormGroupTitle(CheinCopy(zh: "时长", en: "Duration").text(lang))
+            CheinSplitFields {
+                CheinTextField(CheinCopy(zh: "小时", en: "Hours").text(lang), text: $values.hours, rule: Self.digitsRule, keyboard: .number, compact: true)
+                CheinTextField(CheinCopy(zh: "分钟", en: "Minutes").text(lang), text: $values.minutes, rule: Self.digitsRule, keyboard: .number, compact: true)
+            }
+            CheinTextField(
+                CheinCopy(zh: "票价", en: "Price").text(lang),
+                text: $values.price,
+                helper: CheinCopy(zh: "填 0 为免费", en: "Enter 0 for free").text(lang),
+                error: shownPriceError,
+                prefix: "¥",
+                keyboard: .decimal,
+                submitLabel: .done,
+                focus: $priceFocused
+            )
+        } dock: {
+            CheinCapsuleButton(CheinCopy(zh: "下一步", en: "Next").text(lang), isLoading: loading) { next() }
+                .disabled(!valid)
+            CheinCapsuleButton(CheinCopy(zh: "存草稿", en: "Save draft").text(lang), kind: .secondary, isLoading: savingDraft, haptic: .light) {
+                onDraft(values)
+            }
+            .disabled(loading)
+        }
+        .toolbar {
+            ToolbarItem(placement: .l18Trail) {
+                L18IconButton(system: "questionmark", label: CheinCopy(zh: "帮助", en: "Help")) { helpOpen = true }
+            }
+        }
+        .sheet(isPresented: $cityPicking) {
+            CheinSearchSheet(
+                title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
+                options: Self.cities.map { CheinPickerOption(id: $0.0.zh, title: $0.0.text(lang), code: $0.1) },
+                selectedID: values.city
+            ) { option in
+                values.city = option.id
+            }
+        }
+        .cheinInfoSheet(
+            isPresented: $helpOpen,
+            title: CheinCopy(zh: "发布须知", en: "Before you publish").text(lang),
+            message: CheinCopy(zh: "主题提交后 24 小时内审核；票价为 0 时玩家可以直接报名。", en: "Themes are reviewed within 24 hours of submission. With a price of 0, players can sign up directly.").text(lang),
+            button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
+        )
+        .onChange(of: priceFocused) { _, now in
+            if !now, !values.price.isEmpty { priceTouched = true }
+        }
+        .onAppear {
+            guard state == "f-focused" else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                nameFocused = true
+            }
+        }
+        .task(id: nextTick) {
+            // The seeded f-loading only shows the spinner; a tap on 下一步 runs the hand-off.
+            guard nextTick > 0, loading else { return }
+            await onNext(values)
+            loading = false
+        }
+    }
+
+    private func next() {
+        priceTouched = true
+        guard valid, !loading else { return }
+        nameFocused = false
+        priceFocused = false
+        loading = true
+        nextTick += 1
+    }
+}

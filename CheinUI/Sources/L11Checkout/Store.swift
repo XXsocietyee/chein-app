@@ -92,6 +92,19 @@ final class L11Store {
 
     var activityState = "normal"
     var officialState = "normal"
+    /// The signed-up user's check-in for the official event: window, meeting time and the record once checked in.
+    /// The page derives 18:30 开放 / 可签到 / 已签到 / 已截止 from it and the clock (`checkInNow`).
+    var checkIn: L11CheckIn?
+    /// The review host's clock offset, so a seeded state lands in its phase of the fixed fixture window.
+    var clockShift: TimeInterval = 0
+    /// 我的签到码 sheet (system sheet, full brightness while open).
+    var showsCheckInCode = false
+    /// 拨打「城瘾官方」的电话？ — the contact-the-host confirmation.
+    var callingHost = false
+    /// The host was contacted once: the 活动流程 strip moves on to 联系主办.
+    var contactedHost = false
+    /// Bumped by 更换签到码 and every 30 s auto-refresh; part of the QR payload.
+    var checkInSeed = 0
     var participantState = "normal"
     var successState = "normal"
     var checkoutState = "normal"
@@ -180,6 +193,7 @@ final class L11Store {
             applyActivity(state, id: params["id"] ?? "a1")
         case "official-detail":
             officialState = state
+            seedCheckIn(state)
         case "checkout":
             // A topic SKU or session isn't an activity ticket. Never quote the default activity for it.
             guard params["topic"] == nil else { applyCheckout("missing-param"); return }

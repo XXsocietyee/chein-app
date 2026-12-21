@@ -350,6 +350,7 @@ extension L14Session {
                 }
             case .rejected(let code):
                 self.l14ForceState(settled)
+                if code == "INVOICE_TAX_NO_INVALID", company { self.titleTaxRejected = true }
                 self.say(self.l14TitleRejectCopy(code), .error)
             case .tooMany:
                 self.l14ForceState(settled)

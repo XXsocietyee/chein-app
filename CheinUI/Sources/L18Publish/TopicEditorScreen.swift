@@ -165,6 +165,14 @@ struct TopicEditorScreen: View {
                             }
                             storySheetLike
                         }
+                    } else if kitForm {
+                        // forms-1219g: 主题信息 on the form kit; 下一步 carries the basics into 故事流.
+                        TopicBasicsForm(state: live, savingDraft: busy == "draft", onNext: { values in
+                            await applyBasics(values, next: true)
+                        }, onDraft: { values in
+                            Task { @MainActor in await applyBasics(values, next: false) }
+                        })
+                        .id(live)
                     } else if live == "step3" || live == "failed" {
                         ticketsPage
                             // The nested .lt uses -10 pt, only when no status banner precedes it.
@@ -345,7 +353,7 @@ struct TopicEditorScreen: View {
         .navigationTitle(live == "step2" && mode == .edit ? c("故事流", "Story flow").text(lang) : "")
         .l18TitleMode(large: false)
         .toolbar { editorToolbar }
-        .l18EditorCancel(dirty: edited, shell: L18EditorShell.states.contains(live)) { cancelEditing() }
+        .l18EditorCancel(dirty: edited, shell: kitForm || L18EditorShell.states.contains(live)) { cancelEditing() }
         .l18Push($pushed)
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
@@ -373,7 +381,25 @@ struct TopicEditorScreen: View {
     }
 
     private var showsBar: Bool {
-        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+        !kitForm && !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+    }
+
+    /// The forms-1219g kit states (publish only): 主题信息 with its own docked 下一步 / 存草稿.
+    private var kitForm: Bool { mode == .publish && live.hasPrefix("f-") }
+
+    /// 主题信息 → the editor draft. 下一步 moves on to 故事流; 存草稿 saves through the editor's draft path.
+    private func applyBasics(_ values: TopicBasicsForm.Values, next: Bool) async {
+        if next {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+        }
+        form.name = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        form.desc = values.intro.trimmingCharacters(in: .whitespacesAndNewlines)
+        if next {
+            go("step2")
+        } else {
+            saveDraft()
+        }
     }
 
     private var isLocked: Bool {
@@ -387,7 +413,7 @@ struct TopicEditorScreen: View {
     private var edited: Bool { form != baseline && !["review", "published", "submitting"].contains(live) }
 
     private var showsTools: Bool {
-        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
+        !kitForm && !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
     }
 
     @ToolbarContentBuilder
@@ -407,7 +433,7 @@ struct TopicEditorScreen: View {
                 L18IconButton(system: "ellipsis", label: L18Copy.more) { menu = .more }
             }
         }
-        if !L18EditorShell.states.contains(live) {
+        if !kitForm && !L18EditorShell.states.contains(live) {
         ToolbarItem(placement: .confirmationAction) {
             if busy == "draft" {
                 ProgressView()
@@ -3766,7 +3792,8 @@ struct TopicEditorScreen: View {
             form.saved = "saved"
             baseline = form
             if thenLeave { return leave() }
-            go("draft")
+            // 主题信息 (kit) stays on its form; the editor shows its draft banner.
+            if !origin.hasPrefix("f-") { go("draft") }
             report(c("已保存草稿", "Draft saved"))
         }
     }
@@ -5474,4 +5501,24 @@ struct L18MotionSheet<Layer, Front: View>: View {
 
 #Preview("publish-topic") {
     TopicEditorScreen(mode: .publish, state: "normal")
+}
+
+#Preview("publish-topic · f-empty") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-empty") }
+}
+
+#Preview("publish-topic · f-focused") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-focused") }
+}
+
+#Preview("publish-topic · f-filled") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-filled") }
+}
+
+#Preview("publish-topic · f-error") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-error") }
+}
+
+#Preview("publish-topic · f-loading") {
+    NavigationStack { TopicEditorScreen(mode: .publish, state: "f-loading") }
 }

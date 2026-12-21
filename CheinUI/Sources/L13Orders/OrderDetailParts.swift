@@ -177,10 +177,18 @@ struct L13ODTimeline: View {
                 let last = index == steps.count - 1
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     mark(step.phase)
-                    Text(step.title.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(step.title.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let sub = step.sub {
+                            Text(sub.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Spacer(minLength: CheinRadius.s)
                     if let time = step.time {
                         Text(time.text(lang))

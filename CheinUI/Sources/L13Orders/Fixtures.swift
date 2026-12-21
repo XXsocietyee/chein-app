@@ -80,6 +80,16 @@ public enum L13OrderStatus: String, Sendable {
     }
 }
 
+/// 发票 on the order detail (`zzz-r2-1219f.js` order-detail `inv`): 未申请 / 开具中 / 已开具 / 退款核对中 / 暂不可申请.
+public enum L13InvoiceStatus: String, Sendable {
+    case can
+    case issuing
+    case issued
+    case paused
+    /// The organiser has no invoicing entity yet (开票单位开通后可申请).
+    case blocked
+}
+
 public struct L13Order: Identifiable, Sendable {
     public let id: String
     let title: CheinCopy
@@ -108,17 +118,19 @@ public struct L13Order: Identifiable, Sendable {
     var paymentLabel: String?
     /// Live only: the activity / topic cover (https). Nil in samples, which keep the bundled picture.
     var coverURL: String?
+    /// Live only: the server's invoice status for this order. Nil derives it from the order status.
+    var invoice: L13InvoiceStatus?
 
     public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
                 status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
                 ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
                 transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil,
-                paymentLabel: String? = nil, coverURL: String? = nil) {
+                paymentLabel: String? = nil, coverURL: String? = nil, invoice: L13InvoiceStatus? = nil) {
         self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
         self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
         self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
         self.free = free; self.reason = reason; self.transactionID = transactionID; self.canRefund = canRefund
-        self.facts = facts; self.paymentLabel = paymentLabel; self.coverURL = coverURL
+        self.facts = facts; self.paymentLabel = paymentLabel; self.coverURL = coverURL; self.invoice = invoice
     }
 
     var gross: Double { price * Double(qty) }
@@ -305,15 +317,26 @@ enum L13Fixtures {
 
     static func status(for state: String, order: L13Order) -> L13OrderStatus {
         switch state {
-        case "pending": return .pendingPayment
+        case "pending", "paying": return .pendingPayment
         case "in-progress": return .inProgress
-        case "done", "expired": return .completed
+        case "done", "expired", "wallet-expired": return .completed
         case "refunding": return .refunding
         case "refunded": return .refunded
         case "closed": return .cancelled
         case "non-refundable": return .nonRefundable
         case "manual": return .manualRefund
         default: return order.status
+        }
+    }
+
+    /// `STATE_ORDER` (zzz-r2-1219f.js order-detail): the sample order a state opens on when no order is pushed.
+    /// Only the states added with their own sample; the older states keep the current sample.
+    static func sampleOrderID(for state: String) -> String? {
+        switch state {
+        case "paying": return "o2"
+        case "free": return "o7"
+        case "wallet-expired": return "o5"
+        default: return nil
         }
     }
 

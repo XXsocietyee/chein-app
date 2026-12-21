@@ -64,6 +64,8 @@ struct OrientScorePage: View {
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
+        // growth.js: public / disputed / final are past settlement (`S.osSettled`), and stay so after other runs.
+        _settledOnce = State(initialValue: L16OrientStatus(phase: state) != .settling)
     }
 
     private var title: CheinCopy { CheinCopy(zh: "本局计分", en: "This round's scoring") }
@@ -164,13 +166,17 @@ struct OrientScorePage: View {
 
     // MARK: score body (direction A: hero → 成绩流程 → 结算 → 本场榜单 → 计分明细 → 申诉与争议)
 
-    /// 12-19 v4 results chain: 结算 → 公示 → 争议 → 最终名次.
-    private var chainStep: Int {
-        if phase == "final" { return 3 }
-        if phase == "disputed" || dispute != nil { return 2 }
-        if phase == "public" || settled { return 1 }
-        return 0
+    /// 12-19 v4 results chain: 结算 → 公示 → 争议 → 最终名次, from the score's status (settling / under public
+    /// notice / under dispute / final). Settling this run moves it to public notice, a submitted dispute to disputed.
+    private var status: L16OrientStatus {
+        let seeded = L16OrientStatus(phase: phase)
+        if seeded == .final { return .final }
+        if seeded == .disputed || dispute != nil { return .disputed }
+        if seeded == .published || settled { return .published }
+        return .settling
     }
+
+    private var chainStep: Int { status.rawValue }
 
     private var scoreBody: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -225,6 +231,8 @@ struct OrientScorePage: View {
 
     /// `R.tl` results chain: 22 pt square nodes (done ✓, current accent, to-do outline) joined by a dotted rule.
     private var chain: some View {
+        let glyphs = ["算", "示", "议", "终"]
+        let states: [L16ChainNode.Step] = (0..<4).map { i in (i < chainStep || chainStep == 3) ? .done : (i == chainStep ? .current : .todo) }
         let steps: [(CheinCopy, CheinCopy?, String?)] = [
             (CheinCopy(zh: "结算", en: "Settle"), chainStep == 0 ? CheinCopy(zh: "还有 1 项任务在审核", en: "1 task still in review") : nil, settled ? "12-10 21:05" : nil),
             (CheinCopy(zh: "公示", en: "Public notice"), chainStep == 1 ? CheinCopy(zh: "暂列第 2 名", en: "Provisional rank 2") : nil, CheinCopy(zh: "截止 12-13 21:05", en: "until 12-13 21:05").text(lang)),
@@ -239,16 +247,25 @@ struct OrientScorePage: View {
             L16ListCard {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(steps.indices, id: \.self) { i in
-                        let state: L16ChainNode.Step = (i < chainStep || chainStep == 3) ? .done : (i == chainStep ? .current : .todo)
+                        let state = states[i]
                         HStack(alignment: .top, spacing: CheinSpace.side - CheinRadius.xs / 4) {
                             VStack(spacing: 0) {
-                                L16ChainNode(state: state)
+                                L16ChainNode(state: state, glyph: glyphs[i])
                                 if i < steps.count - 1 {
-                                    L16DottedRule()
-                                        .stroke(CheinColor.textPrimary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                                        .frame(width: 1)
-                                        .frame(maxHeight: .infinity)
-                                        .padding(.vertical, CheinRadius.xs / 4)
+                                    // `R.tl`: a solid seal rule into a reached step, dotted into one still to come.
+                                    if states[i + 1] == .todo {
+                                        L16DottedRule()
+                                            .stroke(CheinColor.textPrimary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                                            .frame(width: 1)
+                                            .frame(maxHeight: .infinity)
+                                            .padding(.vertical, CheinRadius.xs / 4)
+                                    } else {
+                                        Rectangle()
+                                            .fill(CheinColor.sealInk.opacity(0.8))
+                                            .frame(width: 1)
+                                            .frame(maxHeight: .infinity)
+                                            .padding(.vertical, CheinRadius.xs / 4)
+                                    }
                                 }
                             }
                             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -469,8 +486,9 @@ struct OrientScorePage: View {
         } else if !settled {
             reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
                       sub: CheinCopy(zh: "公示期内可提出", en: "During public notice").text(lang), status: nil, action: nil)
-        } else if let dispute {
-            reviewRow(symbol: "flag", tint: L16Ink.gold, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang), sub: dispute,
+        } else if status == .disputed {
+            reviewRow(symbol: "flag", tint: L16Ink.gold, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
+                      sub: dispute ?? CheinCopy(zh: "第 3 站照片任务未计分", en: "Stop 3 photo not scored").text(lang),
                       status: (CheinCopy(zh: "处理中", en: "In review").text(lang), CheinColor.warning)) { bus.push(CheinLink.to("appeal"), lang: lang) }
         } else {
             reviewRow(symbol: "flag", tint: CheinColor.sealInk.opacity(0.8), title: CheinCopy(zh: "提出成绩争议", en: "Dispute the result").text(lang),
@@ -646,6 +664,8 @@ struct OrientScorePage: View {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) {
                         if item.dispute {
                             dispute = saved
+                            // growth.js `osCommit`: a submitted dispute puts the score under dispute.
+                            phase = "disputed"
                         } else {
                             appealed.append(item.index ?? 99)
                         }
@@ -723,6 +743,8 @@ struct OrientScorePage: View {
 private struct L16ChainNode: View {
     enum Step { case done, current, todo }
     let state: Step
+    /// `g`: the step's seal glyph (算 / 示 / 议 / 终), stamped once the step is reached.
+    var glyph = ""
 
     var body: some View {
         let side = CheinSpace.side + CheinRadius.xs * 3 / 4
@@ -730,10 +752,14 @@ private struct L16ChainNode: View {
         ZStack {
             switch state {
             case .done:
-                shape.fill(CheinColor.success.opacity(0.2))
-                Image(systemName: "checkmark")
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.success)
+                if glyph.isEmpty {
+                    shape.fill(CheinColor.success.opacity(0.2))
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.success)
+                } else {
+                    L16SealTile(glyph: glyph, size: side)
+                }
             case .current:
                 shape.strokeBorder(CheinColor.accent, lineWidth: 1.5)
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
@@ -792,6 +818,21 @@ private struct L16OrientBoardLoader: View {
     }
 }
 
+/// The score's place in the results chain (growth.js `chainState`: settle → public → disputed → final).
+enum L16OrientStatus: Int {
+    case settling = 0, published, disputed, final
+
+    /// The page state that carries a status (`public` / `disputed` / `final`); `settled` is published once settled.
+    init(phase: String) {
+        switch phase {
+        case "final": self = .final
+        case "disputed": self = .disputed
+        case "public": self = .published
+        default: self = .settling
+        }
+    }
+}
+
 /// The chain's vertical dotted connector.
 private struct L16DottedRule: Shape {
     func path(in rect: CGRect) -> Path {
@@ -800,4 +841,19 @@ private struct L16DottedRule: Shape {
         path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
         return path
     }
+}
+
+#Preview("orient-score · public") {
+    L16Screen(pageID: "orient-score", state: "public")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("orient-score · disputed") {
+    L16Screen(pageID: "orient-score", state: "disputed")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("orient-score · final") {
+    L16Screen(pageID: "orient-score", state: "final")
+        .preferredColorScheme(.dark)
 }

@@ -7,6 +7,8 @@ struct L13TimelineStep: Identifiable {
     let title: CheinCopy
     let time: CheinCopy?
     let phase: Phase
+    /// `c7.timeline` `sub`: a second line under the title (支付确认中 · 在小程序内完成支付).
+    var sub: CheinCopy? = nil
     enum Phase { case done, current, todo }
 }
 
@@ -16,6 +18,11 @@ struct L13OrderDetailView: View {
     @Environment(\.cheinLang) private var lang
     @State private var live: String
     @State private var retrying = false
+    /// `cancelling`: the cancel request is running (取消报名 confirmed).
+    @State private var cancelling = false
+    /// `paying`: back from paying in the mini-program, the order is re-read until the server confirms it.
+    @State private var confirmingPay = false
+    @Environment(\.scenePhase) private var scenePhase
 
     /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
     let ref: String?
@@ -26,10 +33,22 @@ struct L13OrderDetailView: View {
         _live = State(initialValue: state)
     }
 
-    private var order: L13Order { session.order(id: ref) }
+    private var order: L13Order {
+        session.order(id: ref ?? (session.data == nil ? L13Fixtures.sampleOrderID(for: state) : nil))
+    }
     private var status: L13OrderStatus { L13Fixtures.status(for: live, order: order) }
     private var paid: Bool { status != .pendingPayment && status != .cancelled }
     private var showsOrder: Bool { !["loading", "error", "signed-out", "missing-param", "denied", "failed"].contains(live) }
+    /// `paying`: an unpaid order whose payment result is being confirmed.
+    private var isPaying: Bool { status == .pendingPayment && (live == "paying" || confirmingPay) }
+    private var isCancelling: Bool { live == "cancelling" || cancelling }
+    /// `wallet-expired`: a finished order whose ticket the wallet no longer holds (`已过期，票夹不再显示`).
+    private var walletExpired: Bool {
+        guard status == .completed else { return false }
+        if live == "wallet-expired" { return true }
+        guard session.data != nil, session.liveTickets != nil else { return false }
+        return entryTicket == nil
+    }
 
     var body: some View {
         Group {
@@ -73,6 +92,31 @@ struct L13OrderDetailView: View {
             inline: true
         ))
         .task { await reloadLive() }
+        .onAppear {
+            // `consent-failed` seeds the failed save (CheinHost / previews); live it comes from the save result.
+            if state == "consent-failed" { session.consent = .failed }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from the mini-program's payment: confirm it with a fresh read.
+            guard phase == .active, status == .pendingPayment, live == "normal" else { return }
+            confirmPayment()
+        }
+    }
+
+    /// Live: re-reads an unpaid order while `支付确认中` shows; a paid result gets the 支付成功 toast.
+    private func confirmPayment() {
+        guard let data = session.data, confirmingPay == false else { return }
+        let id = order.id
+        confirmingPay = true
+        Task {
+            let next = await session.l13LoadOrder(data, id: id)
+            confirmingPay = false
+            if next == "signed-out" || next == "missing-param" {
+                live = next
+            } else if next == "normal", session.order(id: id).status != .pendingPayment {
+                session.toast(L13Copy.paymentReceived, haptic: .success)
+            }
+        }
     }
 
     /// Live: the server's text, nil when missing (the row is hidden). Samples: the prototype line, or nil when the
@@ -141,7 +185,10 @@ struct L13OrderDetailView: View {
                         session.copyOutcome(order.number, L13Copy.orderCopied)
                     }
                     kv(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
-                    kv(L13ParityCopy.time, order.when.text(lang))
+                    // A pass that has left the wallet shows its 可玩至 in the header instead (`m.pass`).
+                    if !walletExpired {
+                        kv(L13ParityCopy.time, order.when.text(lang))
+                    }
                     if let address = order.address {
                         kv(L13Copy.meeting, address.text(lang)) {
                             session.openMap(address)
@@ -242,7 +289,7 @@ struct L13OrderDetailView: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(order.when.text(lang))
+                    Text(headerWhen)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -269,10 +316,25 @@ struct L13OrderDetailView: View {
         }
     }
 
+    /// The header's time line: the order time, or `可玩至 …` once the pass has left the wallet.
+    private var headerWhen: String {
+        guard walletExpired else { return order.when.text(lang) }
+        let until: CheinCopy
+        if session.data == nil {
+            until = L13Copy.untilDec26
+        } else if let value = order.facts?.validUntil?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+            until = CheinCopy(zh: value, en: value)
+        } else {
+            return order.when.text(lang)
+        }
+        return CheinCopy(zh: "\(L13Copy.playUntil.zh) \(until.zh)", en: "\(L13Copy.playUntil.en)\(until.en)").text(lang)
+    }
+
     /// The prototype's one-line status (`line` in zzz-r2-1219f.js order-detail).
     private var statusLine: CheinCopy? {
         switch status {
         case .pendingPayment:
+            if isPaying { return L13Copy.payConfirmingLine }
             return CheinCopy(zh: "请在小程序内完成支付", en: "Pay in the mini-program")
         case .notStarted:
             if order.free { return CheinCopy(zh: "免费报名 · 开场前可取消", en: "Free · cancel before the start") }
@@ -282,6 +344,7 @@ struct L13OrderDetailView: View {
         case .inProgress:
             return CheinCopy(zh: "已首次扫码", en: "First check-in done")
         case .completed:
+            if walletExpired { return L13Copy.expiredWallet }
             return CheinCopy(zh: "本次路线已结束", en: "This route has ended")
         case .refunding:
             return CheinCopy(zh: "退款审核中 · 1–3 个工作日", en: "Refund under review · 1–3 days")
@@ -322,7 +385,7 @@ struct L13OrderDetailView: View {
     }
 
     private var showsEntryRow: Bool {
-        entryTicket != nil && (status == .notStarted || status == .inProgress || status == .nonRefundable || status == .completed)
+        entryTicket != nil && !walletExpired && (status == .notStarted || status == .inProgress || status == .nonRefundable || status == .completed)
     }
 
     private func openEntry() {
@@ -386,82 +449,132 @@ struct L13OrderDetailView: View {
         }
     }
 
+    /// `R.sec(消息)`: one toggle row 接收活动消息 · organiser, then `foot()` — 正在保存… / 已开启，可在设置里退订, or
+    /// `consent-failed`'s red 没有保存成功 with 重试. Paid orders that still run (not refunding, refunded or closed).
     @ViewBuilder
     private var consentBlock: some View {
-        if status == .completed || status == .inProgress {
-            section(L13Copy.merchantMessages) {
-                Button(action: session.toggleConsent) {
-                    HStack(alignment: .top, spacing: CheinSpace.side) {
-                        let on = session.consent != .idle
-                        ZStack {
-                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                                .fill(on ? CheinColor.success : Color.clear)
-                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                                .strokeBorder(on ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5)
-                            if on {
-                                Image(systemName: "checkmark")
-                                    .font(.chein(.footnote, weight: .bold))
-                                    .foregroundStyle(CheinColor.primaryText)
-                                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+        if paid && status != .refunding && status != .refunded && status != .cancelled {
+            VStack(alignment: .leading, spacing: 0) {
+                L13ODSectionTitle(copy: L13Copy.messagesSection)
+                L13ODCard {
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            L13Text(copy: L13Copy.eventMessages, style: .body, weight: .semibold)
+                            if order.org.text(lang).isEmpty == false {
+                                L13Text(copy: order.org, style: .footnote, color: CheinColor.textSecondary)
                             }
                         }
-                        .frame(width: 22, height: 22)
-                        .animation(CheinMotion.pop, value: on)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        L13Text(copy: L13Copy.merchantOptIn(order.org.text(lang)), style: .footnote, color: CheinColor.textSecondary)
-                            .padding(.top, CheinRadius.s)
                         Spacer(minLength: 0)
+                        Toggle("", isOn: Binding(
+                            get: { session.consent != .idle },
+                            set: { _ in session.toggleConsent(orderID: order.id) }
+                        ))
+                        .labelsHidden()
+                        .tint(CheinColor.success)
+                        .disabled(session.consent == .saving)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .accessibilityLabel(Text(L13Copy.eventMessages.text(lang)))
                     }
+                    .padding(.vertical, 10)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(L13RowPressStyle())
-                .accessibilityAddTraits(session.consent == .saved ? .isSelected : [])
-                if session.consent == .saving {
-                    L13Text(copy: L13Copy.saving, style: .footnote, color: CheinColor.textSecondary)
-                        .padding(.bottom, CheinSpace.side)
-                } else if session.consent == .saved {
-                    HStack {
-                        L13Text(copy: L13Copy.consentSaved, style: .footnote, color: CheinColor.success)
-                        Spacer()
-                        Button { session.go("settings") } label: {
-                            L13Text(copy: L13Copy.settings, style: .footnote, weight: .semibold)
-                                .frame(minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                                    }
+                consentFoot
             }
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 
     @ViewBuilder
+    private var consentFoot: some View {
+        switch session.consent {
+        case .saving:
+            foot(L13Copy.saving)
+        case .saved:
+            foot(L13Copy.consentOn)
+        case .failed:
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                L13Text(copy: L13Copy.consentNotSaved, style: .footnote, color: CheinColor.destructive)
+                Button { session.saveConsent(orderID: order.id) } label: {
+                    L13Text(copy: L13Copy.retry, style: .footnote, weight: .semibold, color: CheinColor.accent)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L13PressButtonStyle())
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CheinSpace.side / 2)
+            .padding(.top, -CheinRadius.s)
+        case .idle:
+            EmptyView()
+        }
+    }
+
+    /// `.tb2-foot`: 13 pt ink3, 8 pt under the card, 8 pt further in than the card.
+    private func foot(_ copy: CheinCopy) -> some View {
+        L13Text(copy: copy, style: .footnote, color: CheinColor.textTertiary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side / 2)
+            .padding(.top, -4)
+            .padding(.bottom, CheinRadius.s)
+    }
+
+    /// The invoice status (`inv`): the seeded state, then the server's own status, then the order status.
+    private var invoiceMode: L13InvoiceStatus? {
+        if status == .refunded || status == .cancelled || status == .pendingPayment || order.free { return nil }
+        if live == "invoice-ing" { return .issuing }
+        if live == "invoice-blocked" { return .blocked }
+        if let server = order.invoice { return server }
+        if status == .refunding { return .paused }
+        if status == .completed { return .issued }
+        return .can
+    }
+
+    @ViewBuilder
     private var invoiceBlock: some View {
-        let mode: String? = {
-            if status == .refunded || status == .cancelled || status == .pendingPayment || order.free { return nil }
-            if status == .refunding { return "paused" }
-            if status == .completed { return "issued" }
-            return "can"
-        }()
-        if let mode {
-            section(L13Copy.invoice) {
-                let label = mode == "issued" ? L13Copy.issued : mode == "paused" ? L13Copy.verifying : L13Copy.notRequested
-                kv(L13Copy.invoiceStatus, label.text(lang))
-                if mode == "issued" {
-                    kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
-                        session.copyOutcome(L13Copy.invoiceSample.zh, L13Copy.invoiceCopied)
+        if let mode = invoiceMode {
+            VStack(alignment: .leading, spacing: 0) {
+                L13ODSectionTitle(copy: L13Copy.invoice)
+                L13ODCard {
+                    let label: CheinCopy = {
+                        switch mode {
+                        case .can: return L13Copy.notRequested
+                        case .issuing: return L13Copy.invoiceIssuing
+                        case .issued: return L13Copy.issued
+                        case .paused: return L13Copy.verifying
+                        case .blocked: return L13Copy.invoiceBlocked
+                        }
+                    }()
+                    kv(L13Copy.invoiceStatus, label.text(lang), first: true)
+                    switch mode {
+                    case .issued:
+                        kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
+                            session.copyOutcome(L13Copy.invoiceSample.zh, L13Copy.invoiceCopied)
+                        }
+                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                            session.go("invoice-detail", params: ["id": "i2"])
+                        }
+                    case .can:
+                        kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
+                            session.orderID = order.id
+                            session.go("invoice-apply", params: ["order": order.id])
+                        }
+                    case .issuing:
+                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                            session.go("invoice-detail", params: ["id": "i1"])
+                        }
+                    case .paused:
+                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                            session.go("invoice-detail", params: ["id": "i5"])
+                        }
+                    case .blocked:
+                        EmptyView()
                     }
                 }
-                if mode == "can" {
-                    kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
-                        session.orderID = order.id
-                        session.go("invoice-apply", params: ["order": order.id])
-                    }
-                } else {
-                    kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                        session.go("invoice-detail", params: ["id": mode == "issued" ? "i2" : "i5"])
-                    }
+                if mode == .blocked {
+                    foot(L13Copy.invoiceBlockedNote)
                 }
             }
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -477,7 +590,7 @@ struct L13OrderDetailView: View {
                 }
                 kv(order.explore ? L13Copy.playUntil : L13Copy.benefitUntil, fact(order.facts?.validUntil, order.explore ? L13Copy.untilDec26 : L13Copy.untilDec12))
                 if status == .completed {
-                    let tickets = live == "expired" ? L13Copy.expiredWallet : L13Copy.walletRecord
+                    let tickets = live == "expired" || walletExpired ? L13Copy.expiredWallet : L13Copy.walletRecord
                     kv(L13Copy.tickets, tickets.text(lang))
                 }
             }
@@ -588,23 +701,28 @@ struct L13OrderDetailView: View {
     private var footer: some View {
         switch status {
         case .notStarted:
+            // `R.cta(entry, glass)`: the glass 申请退款 / 取消报名 hugs its label on the leading side, 入场码 fills.
             bar {
                 HStack(spacing: CheinRadius.s) {
-                    entryButton
-                    if order.free {
-                        CheinButton(L13ParityCopy.cancelSignup.text(lang), kind: .secondary) { cancelFree() }
+                    if isCancelling {
+                        L13Pill(title: (order.free ? L13Copy.processingShort : L13Copy.refundProcessing).text(lang), role: .secondary, dimmed: true, fills: false) {}
+                            .disabled(true)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    } else if order.free {
+                        L13Pill(title: L13ParityCopy.cancelSignup.text(lang), role: .secondary, fills: false) { cancelFree() }
                     } else if order.canRefund != false {
-                        CheinButton(L13ParityCopy.requestRefund.text(lang), kind: .secondary) {
+                        L13Pill(title: L13ParityCopy.requestRefund.text(lang), role: .secondary, fills: false) {
                             session.orderID = order.id
                             session.go("refund", params: ["id": order.id])
                         }
                     }
+                    entryButton
                 }
             }
         case .inProgress, .nonRefundable:
             bar { entryButton }
         case .completed:
-            if live != "wallet-expired" {
+            if !walletExpired {
                 bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history", params: ["order": order.id]) } }
             }
         case .manualRefund:
@@ -621,7 +739,7 @@ struct L13OrderDetailView: View {
     private var hasFooter: Bool {
         switch status {
         case .notStarted, .inProgress, .nonRefundable, .manualRefund: true
-        case .completed: live != "wallet-expired"
+        case .completed: !walletExpired
         default: false
         }
     }
@@ -649,7 +767,9 @@ struct L13OrderDetailView: View {
         }
         switch status {
         case .pendingPayment:
-            steps.append(L13TimelineStep(id: "wait", title: L13Copy.waitingPay, time: nil, phase: .current))
+            steps.append(isPaying
+                ? L13TimelineStep(id: "wait", title: L13Copy.payConfirming, time: nil, phase: .current, sub: L13Copy.payInMiniProgram)
+                : L13TimelineStep(id: "wait", title: L13Copy.waitingPay, time: nil, phase: .current))
         case .cancelled:
             steps.append(L13TimelineStep(id: "cancelled", title: L13Copy.orderCancelled, time: nil, phase: .done))
         case .refunding:
@@ -674,6 +794,8 @@ struct L13OrderDetailView: View {
         if !paid {
             if status == .cancelled {
                 steps.append(L13TimelineStep(id: "cancelled", title: L13Copy.orderCancelled, time: L13Copy.dec10_1912, phase: .done))
+            } else if isPaying {
+                steps.append(L13TimelineStep(id: "wait", title: L13Copy.payConfirming, time: nil, phase: .current, sub: L13Copy.payInMiniProgram))
             } else {
                 steps.append(L13TimelineStep(id: "wait", title: L13Copy.waitingPay, time: L13Copy.timeLeft, phase: .current))
             }
@@ -749,13 +871,22 @@ struct L13OrderDetailView: View {
             cancel: L13Copy.notNow,
             destructive: true,
             onConfirm: {
+                // `cancelling` while the request runs: the glass button dims to 处理中.
+                let id = order.id
+                cancelling = true
                 if let data = session.data {
-                    let id = order.id
-                    Task { _ = await session.l13Finish(await data.refundOrder(id: id), orderID: id, success: L13Copy.signupCancelled, data: data) }
+                    Task {
+                        _ = await session.l13Finish(await data.refundOrder(id: id), orderID: id, success: L13Copy.signupCancelled, data: data)
+                        cancelling = false
+                    }
                     return
                 }
-                session.updateOrder(order.id) { $0.status = .cancelled }
-                session.toast(L13Copy.signupCancelled, haptic: .success)
+                Task {
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    cancelling = false
+                    session.updateOrder(id) { $0.status = .cancelled }
+                    session.toast(L13Copy.signupCancelled, haptic: .success)
+                }
             }
         ))
     }
@@ -840,4 +971,32 @@ private struct L13TimelineDot: View {
         case .todo: CheinColor.textTertiary
         }
     }
+}
+
+#Preview("order-detail · paying") {
+    L13OrdersRoot(pageID: "order-detail", state: "paying")
+}
+
+#Preview("order-detail · free") {
+    L13OrdersRoot(pageID: "order-detail", state: "free")
+}
+
+#Preview("order-detail · wallet-expired") {
+    L13OrdersRoot(pageID: "order-detail", state: "wallet-expired")
+}
+
+#Preview("order-detail · cancelling") {
+    L13OrdersRoot(pageID: "order-detail", state: "cancelling")
+}
+
+#Preview("order-detail · invoice-ing") {
+    L13OrdersRoot(pageID: "order-detail", state: "invoice-ing")
+}
+
+#Preview("order-detail · invoice-blocked") {
+    L13OrdersRoot(pageID: "order-detail", state: "invoice-blocked")
+}
+
+#Preview("order-detail · consent-failed") {
+    L13OrdersRoot(pageID: "order-detail", state: "consent-failed")
 }

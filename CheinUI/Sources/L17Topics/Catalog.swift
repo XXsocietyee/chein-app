@@ -15,8 +15,8 @@ public enum L17Topics {
         CheinPageSpec(id: "topic-preview", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"]),
-        CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline"]),
-        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "loading", "error", "empty"]),
+        CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline", "prep-done", "prep-night", "prep-loading", "prep-error", "prep-refused", "club-session", "club-ended"]),
+        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "open", "loading", "error", "empty"]),
         CheinPageSpec(id: "my-templates", title: "我的模板", states: ["normal", "favorites", "imported", "empty", "loading", "error", "signed-out"])
     ]
 }

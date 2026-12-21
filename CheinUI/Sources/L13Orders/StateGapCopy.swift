@@ -14,3 +14,20 @@ extension L13Copy {
     static let ticketSignedOutTitle = CheinCopy(zh: "入场码暂不可出示", en: "Entry code unavailable")
     static let ticketSignedOutDetail = CheinCopy(zh: "登录购票的账号后出示入场码", en: "Log in with the account that bought this ticket to show the entry code")
 }
+
+/// Copy for the order-detail states paying, cancelling, consent-failed and invoice-* (`zzz-r2-1219f.js` order-detail).
+extension L13Copy {
+    static let payConfirmingLine = CheinCopy(zh: "支付结果确认中", en: "Confirming payment")
+    static let payConfirming = CheinCopy(zh: "支付确认中", en: "Confirming payment")
+    static let payInMiniProgram = CheinCopy(zh: "在小程序内完成支付", en: "Pay in the mini-program")
+    static let paymentReceived = CheinCopy(zh: "支付成功", en: "Payment received")
+    static let refundProcessing = CheinCopy(zh: "退款处理中", en: "Processing")
+    static let processingShort = CheinCopy(zh: "处理中", en: "Processing")
+    static let messagesSection = CheinCopy(zh: "消息", en: "Messages")
+    static let eventMessages = CheinCopy(zh: "接收活动消息", en: "Event messages")
+    static let consentNotSaved = CheinCopy(zh: "没有保存成功", en: "Not saved")
+    static let consentOn = CheinCopy(zh: "已开启，可在设置里退订", en: "On. Turn off in Settings")
+    static let invoiceIssuing = CheinCopy(zh: "开具中", en: "Issuing")
+    static let invoiceBlocked = CheinCopy(zh: "暂不可申请", en: "Not available")
+    static let invoiceBlockedNote = CheinCopy(zh: "开票单位开通后可申请", en: "Opens once the issuer is set up")
+}

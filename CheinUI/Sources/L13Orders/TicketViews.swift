@@ -391,9 +391,13 @@ struct L13TicketWalletView: View {
     /// Live: the server-issued entry code for the flipped ticket (memory only) and its lifetime.
     @State private var liveCode: String?
     @State private var liveCodeSeconds = 0
+    /// The ticket to open on (`params.focusId`, MP `registrationId` from 参与记录 · 报名凭证); nil opens the deck.
+    let focus: String?
 
-    init(state: String) {
+    init(state: String, focus: String? = nil) {
         self.state = state
+        let focus = focus?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.focus = (focus?.isEmpty ?? true) ? nil : focus
         _live = State(initialValue: state)
         let tickets = L13Fixtures.tickets
         var startIndex = 0
@@ -420,7 +424,7 @@ struct L13TicketWalletView: View {
     private var showsDeck: Bool {
         switch live {
         case "normal", "flipped", "qr-error", "locked": true
-        case "loading", "empty", "error", "signed-out", "focus-missing": false
+        case "loading", "focus-loading", "empty", "error", "signed-out", "focus-missing": false
         default: false
         }
     }
@@ -482,10 +486,31 @@ struct L13TicketWalletView: View {
 
     /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state.
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
-        live = "loading"
+        guard state == "normal" else { return }
+        guard let data = session.data else {
+            // Samples: a focused open still lands on its ticket (or the focus-missing block).
+            if focus != nil { settleFocus() }
+            return
+        }
+        // `focus-loading`: opened for one ticket, the skeleton says it is being found.
+        live = focus == nil ? "loading" : "focus-loading"
         live = await session.l13LoadTickets(data)
-        index = min(index, max(tickets.count - 1, 0))
+        if live == "normal", focus != nil {
+            settleFocus()
+        } else {
+            index = min(index, max(tickets.count - 1, 0))
+        }
+    }
+
+    /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
+    private func settleFocus() {
+        guard let focus else { return }
+        if let found = tickets.firstIndex(where: { $0.id == focus || $0.orderID == focus }) {
+            index = found
+            live = "normal"
+        } else {
+            live = "focus-missing"
+        }
     }
 
     private func retryLive() {
@@ -545,6 +570,23 @@ struct L13TicketWalletView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(L13Copy.loadingTickets.text(lang)))
+        case "focus-loading":
+            // `.tb2-wsk` with its caption: the same skeleton card, 正在找到这张票 12 pt under it.
+            VStack(spacing: 12) {
+                L13Bone(radius: 24)
+                    .aspectRatio(L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight, contentMode: .fit)
+                    .frame(maxWidth: L13PresentMetrics.deckWidth)
+                Text(L13StateCopy.findingTicket.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L13StateCopy.findingTicket.text(lang)))
         case "error":
             L13BusyStatus(title: L13StateCopy.walletError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 retryLive()
@@ -2293,4 +2335,8 @@ struct L13CoverItem: Identifiable {
 
 #Preview("入场码") {
     L13OrdersRoot(pageID: "ticket-detail", state: "normal")
+}
+
+#Preview("ticket-wallet · focus-loading") {
+    L13OrdersRoot(pageID: "ticket-wallet", state: "focus-loading")
 }
