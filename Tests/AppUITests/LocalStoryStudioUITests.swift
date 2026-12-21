@@ -24,6 +24,25 @@ import XCTest
     }
 
     #if targetEnvironment(simulator)
+    func testStudioCanReopenWithoutFinishingOrErasingABroadcast() {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.radio"].waitForExistence(timeout: 24))
+        press("home.radio")
+        if app.buttons["radio.start"].waitForExistence(timeout: 5) { press("radio.start") }
+        if app.buttons["radio.answer.1"].waitForExistence(timeout: 3) { press("radio.answer.1") }
+        XCTAssertTrue(app.textFields["radio.question"].waitForExistence(timeout: 8))
+        press("radio.close")
+        app.terminate()
+        openStudio()
+        XCTAssertTrue(app.buttons["studio.close"].waitForExistence(timeout: 8))
+        press("studio.close")
+        XCTAssertTrue(app.textFields["radio.question"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["radio.start"].exists)
+        press("radio.close")
+    }
+
     func testStationLessonBothEndingsFromHome() {
         continueAfterFailure = false
         for leave in [true, false] {

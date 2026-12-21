@@ -50,6 +50,14 @@ import SwiftUI
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { if run.ending == nil { note(.exit, scene: run.scene) }; dismiss() }.accessibilityIdentifier("radio.close")
                 }
+                if failed || (run.scene > 0 && run.epilogue == nil) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { studio = true } label: {
+                            Label("创作与试玩 · 待 UI 设计", systemImage: "square.and.pencil")
+                        }
+                        .accessibilityIdentifier("radio.studio")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if run.scene > 0 {
                         Button("重来") { reset = true }.accessibilityIdentifier("radio.reset")

@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "设置 2～15 秒的保持时间。无障碍模式点按即可计时，无需持续按住或保持手机静止。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a duration of 2–15 seconds. In accessibility mode, tap once to start. You don’t need to keep pressing or hold the phone still."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置 2～15 秒的保持时间。无障碍模式点按即可计时，无需持续按住或保持手机静止。"
+          }
+        }
+      }
+    },
     "上次队伍完成过合作题。试着对读这一场，先把自己的线索读一遍。哪部分更值得核对？" : {
       "extractionState" : "manual",
       "localizations" : {

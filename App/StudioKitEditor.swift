@@ -285,7 +285,7 @@ enum StudioKitEditorKind: String, CaseIterable, Identifiable {
         case .quietHold:
             return make(
                 "静止保持", .number(2...15, "秒"), 0...0,
-                "设置 2～15 秒的最低保持时间。支持按住替代操作。",
+                "设置 2～15 秒的保持时间。无障碍模式点按即可计时，无需持续按住或保持手机静止。",
                 "", "5"
             )
         case .countdown:
