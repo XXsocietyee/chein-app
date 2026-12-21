@@ -190,7 +190,7 @@ private extension StudioIdeaStudioPlan {
 
     var original: Scene {
         let object = theme == .harbor ? "母带盒" : "育种册"
-        let result = theme == .harbor ? "原盒底藏着雾铃塔的分轨索引。" : "原册夹着云芽塔的冠室索引。"
+        let result = theme == .harbor ? "原盒底藏着雾湾铃塔的分轨索引。" : "原册夹着云芽浮塔的冠室索引。"
         switch role {
         case .detective:
             return scene(.quiz, "侦探笔记：副页是\(object)封面的左右镜像。副页右上有孔、左下有折痕。原件呢？",

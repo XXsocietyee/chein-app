@@ -4,6 +4,94 @@ import XCTest
 final class StudioIdeaStudioTests: XCTestCase {
     private typealias Plan = StudioIdeaStudioPlan
 
+    // Authored briefs and expected choices, independent of the preset combination sweep.
+    // No FoundationModels availability, server verdict or player outcome is assumed here.
+    @MainActor func testTwentyBriefsThroughRulesPreviewAndNewDraft() async throws {
+        typealias Brief = (String, Plan.Role, Plan.Theme, StudioStory.Style, Plan.Focus, Plan.Motive)
+        let briefs: [Brief] = [
+            ("侦探找到错署名的电台母带，靠声音找出真正的合唱者", .detective, .harbor, .paper, .evidence, .credit),
+            ("请让馆员从树叶标本追查失传工序，给下一代留档", .archivist, .garden, .paper, .evidence, .legacy),
+            ("新闻人在雾港采访因一首歌决裂的老朋友，澄清误会", .reporter, .harbor, .paper, .relationship, .credit),
+            ("温室里两代人的亲情故事，让孩子明白一张老照片", .detective, .garden, .paper, .relationship, .legacy),
+            ("记者靠一批花朵的旧标签替被遗忘的助手正名", .reporter, .garden, .paper, .evidence, .credit),
+
+            ("像素海港停播了，管理员复原录音的先后，保存原始版本", .archivist, .harbor, .cyber, .evidence, .legacy),
+            ("霓虹花房的师徒失去信任，玩家是调查旧账的记者", .reporter, .garden, .cyber, .relationship, .credit),
+            ("用赛博风表现电台搭档的友谊，纪念最后一次值班", .detective, .harbor, .cyber, .relationship, .legacy),
+            ("修复师整理电子植物图鉴，为无名的采集者补署名", .archivist, .garden, .cyber, .evidence, .credit),
+            ("A CYBER reporter reconstructs the harbor broadcast for a legacy exhibit", .reporter, .harbor, .cyber, .evidence, .legacy),
+
+            ("星尘花园里做档案员，帮师徒和解并把花谱传承下去", .archivist, .garden, .stardust, .relationship, .legacy),
+            ("星际合唱团有一段没被承认的录音，我想让采访者当主角", .reporter, .harbor, .stardust, .evidence, .credit),
+            ("侦探查星光下的生态谜案，替后人复原消失的花期", .detective, .garden, .stardust, .evidence, .legacy),
+            ("档案员借星空潮汐表解开两位歌手的误会", .archivist, .harbor, .stardust, .relationship, .credit),
+            ("A reporter traces a family relationship and its legacy in the Stardust Garden", .reporter, .garden, .stardust, .relationship, .legacy),
+
+            ("末世求生，侦探要为一位被冤枉的种子保管人找证据", .detective, .garden, .survival, .evidence, .credit),
+            ("电台是末日最后的避难所，记者想为孩子讲述两人的友情", .reporter, .harbor, .survival, .relationship, .legacy),
+            ("废土中馆员从广播底稿拼出失落声部，为歌者正名", .archivist, .harbor, .survival, .evidence, .credit),
+            ("余烬里的温室还开着花，档案员追查园丁和学徒的关系", .archivist, .garden, .survival, .relationship, .credit),
+            ("末日以后还想保留一份能重建家园的图册，让记者来查档", .reporter, .garden, .survival, .evidence, .legacy)
+        ]
+        XCTAssertEqual(Set(briefs.map { $0.0 }).count, 20)
+        var ids = Set<UUID>()
+        var signatures = Set<String>()
+        for (brief, role, theme, style, focus, motive) in briefs {
+            let session = StudioIdeaStudioSession { _ in nil }
+            let marker = "未公开笔名青柠"
+            session.suggest("\(marker)，\(brief)")
+            await session.worker?.value
+            XCTAssertNil(session.problem, brief)
+            XCTAssertEqual(session.source, .unavailable, brief)
+            XCTAssertEqual(session.plan, Plan(role: role, theme: theme, style: style,
+                                              focus: focus, motive: motive), brief)
+            session.buildPreview()
+            let preview = try XCTUnwrap(session.preview, brief)
+            var created: [StudioStory] = []
+            session.adopt { created.append($0) }
+            XCTAssertEqual(created, [preview], brief)
+            let story = try XCTUnwrap(created.first, brief)
+            XCTAssertEqual(story.style, style, brief)
+            XCTAssertTrue(story.title.hasSuffix(theme.rawValue), brief)
+            XCTAssertNil(story.issue, brief)
+            try verifyRoutes(story)
+            for scene in story.scenes {
+                XCTAssertTrue(ids.insert(scene.id).inserted, brief)
+                try verifyScene(scene)
+            }
+            let prompts = story.scenes.map(\.prompt).joined()
+            XCTAssertTrue(signatures.insert(prompts).inserted, brief)
+            let opening = try XCTUnwrap(story.scenes.first)
+            XCTAssertTrue(opening.prompt.contains(role.rawValue) && opening.prompt.contains(motive.rawValue), brief)
+            let tower = theme == .harbor ? "雾湾铃塔" : "云芽浮塔"
+            XCTAssertTrue(try XCTUnwrap(story.scenes.dropFirst().first).payoff.contains(tower), brief)
+            XCTAssertEqual(story.scenes.first { $0.game == .field }?.clueA, "仅查档·" + tower, brief)
+            let paths = StudioRehearsalPlan(story: story).routes
+            XCTAssertEqual(paths.map(\.numbers), [[1,2,3,4,5,6,9,10], [1,2,3,4,7,8,9,10]], brief)
+            XCTAssertEqual(paths.map(\.archiveOnly), [[3,5], [3,7]], brief)
+            XCTAssertTrue(paths.allSatisfy { $0.fieldCandidates.isEmpty }, brief)
+            // The selected focus and motive must change the actual solution, not just the opening.
+            let harbor = theme == .harbor
+            let proof = harbor ? "两项都不满足" : "中间有一次遮光"
+            let people = harbor ? "把阿汀的署名还给他" : "师父承认小满补全了方法"
+            let credit = harbor ? "阿汀、阿澜合唱" : "师父绘图，小满补法"
+            let legacy = harbor ? "双轨原卷与时序表" : "亮、暗、亮的连续三帧"
+            XCTAssertEqual(story.scenes.dropLast().last?.choices.first, focus == .evidence ? proof : people, brief)
+            XCTAssertEqual(story.scenes.last?.choices.first, motive == .credit ? credit : legacy, brief)
+            let file = try story.encodedFile()
+            XCTAssertEqual(try StudioStory.decodeDocument(file), story, brief)
+            XCTAssertNil(file.range(of: Data(marker.utf8)), brief)
+            XCTAssertNil(file.range(of: Data(brief.utf8)), brief)
+            #if DEBUG
+            // Validate only the actual local request shape. Nothing is dispatched.
+            let base = try XCTUnwrap(URL(string: "https://preview.invalid/"))
+            let request = try StudioRemoteRoute.preview(story).request(baseURL: base, token: "unit")
+            XCTAssertEqual(request.httpBody, file, brief)
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base), brief)
+            #endif
+        }
+    }
+
     func testAllApprovedCombinationsProduceDistinctPlayableStories() throws {
         var signatures = Set<String>()
         var count = 0

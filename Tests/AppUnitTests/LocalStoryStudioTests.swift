@@ -46,11 +46,15 @@ final class LocalStoryStudioTests: XCTestCase {
         }
         let files = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "StudioStories") ?? []
         XCTAssertEqual(StudioStory.examples.count, files.count)
+        XCTAssertGreaterThanOrEqual(StudioStory.examples.filter { $0.scenes.count == 24 }.count, 2)
+        XCTAssertTrue(StudioStory.examples.contains { $0.scenes.count == 14 })
+        var completedOriginals = 0
         for story in [ferry, greenhouse] + StudioStory.examples {
             XCTAssertEqual(try StudioStory.decodeDocument(story.encodedFile()), story)
             XCTAssertNil(story.issue)
             let paths = StudioRehearsalPlan(story: story).routes
             XCTAssertEqual(paths.count, 1 << story.scenes.filter { $0.game == .fork }.count)
+            var completed = Set<[Int]>()
             for path in paths {
                 var run = StudioRun()
                 var visited: [Int] = []
@@ -58,37 +62,85 @@ final class LocalStoryStudioTests: XCTestCase {
                     let scene = story.scenes[run.index]
                     guard !visited.contains(run.index + 1) else { return XCTFail("Unexpected loop") }
                     visited.append(run.index + 1)
+                    run.prepareKit(in: story)
                     let before = run
                     run.advance(from: scene.id, in: story)
                     XCTAssertEqual(before, run)
                     let answer: StudioRun.Answer
                     switch scene.game {
                     case .scratch: answer = .reveal
-                    case .quiz, .find: answer = .pick(scene.choices[0])
-                    case .partners: answer = .partners(scene.choices[0], read: [1, 2])
-                    case .order: answer = .order(scene.choices)
+                    case .quiz, .find:
+                        XCTAssertFalse(run.submit(.pick(scene.choices[1]), for: scene.id, in: story))
+                        answer = .pick(scene.choices[0])
+                    case .partners:
+                        XCTAssertFalse(run.submit(.partners(scene.choices[0], read: [1]), for: scene.id, in: story))
+                        answer = .partners(scene.choices[0], read: [1, 2])
+                    case .order:
+                        XCTAssertFalse(run.submit(.order(Array(scene.choices.reversed())), for: scene.id, in: story))
+                        answer = .order(scene.choices)
                     case .fork:
                         guard path.id.choices.indices.contains(run.routeHistory.count) else { return XCTFail("Unexpected fork") }
+                        XCTAssertFalse(run.submit(.pick(""), for: scene.id, in: story))
                         let route = path.id.choices[run.routeHistory.count]
                         answer = .pick(scene.choices[route == .first ? 0 : 1])
                     case .kit:
-                        run.prepareKit(in: story)
                         let board = try XCTUnwrap(run.kit)
                         answer = try studioFixtureAnswer(scene, board)
+                        if board.kind == "trueFalse", case let .kit(id, values) = answer {
+                            let wrong = values == ["0"] ? ["1"] : ["0"]
+                            XCTAssertFalse(run.submit(.kit(id, wrong), for: scene.id, in: story))
+                        }
                     case .shake: answer = .pulses(3)
-                    case .field: answer = .field
+                    case .field:
+                        if scene.items == "site" {
+                            // The host receives .field only after the actual archive gate accepts the answer.
+                            let puzzle = try XCTUnwrap(StudioSitePuzzle(scene: scene))
+                            let key = try XCTUnwrap(scene.clueB.split(whereSeparator: \.isNewline).last)
+                            let alias = try XCTUnwrap(key.split { "：:|｜".contains($0) }.dropFirst().first)
+                            XCTAssertFalse(puzzle.accepts("", via: .archive))
+                            guard puzzle.accepts(String(alias), via: .archive) else {
+                                return XCTFail("Archive route blocked at scene \(run.index + 1)")
+                            }
+                        }
+                        answer = .field
                     }
+                    XCTAssertEqual(run, before)
                     guard run.submit(answer, for: scene.id, in: story) else { return XCTFail("Unplayable scene") }
                     XCTAssertFalse(run.submit(answer, for: scene.id, in: story))
                     run.advance(from: scene.id, in: story)
                     run = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
                     XCTAssertTrue(run.valid(in: story))
                 }
+                XCTAssertEqual(run.index, story.scenes.count)
+                XCTAssertFalse(run.solved)
+                XCTAssertTrue(completed.insert(visited).inserted)
                 XCTAssertEqual(visited, path.numbers)
                 XCTAssertEqual(run.routeHistory, path.id.choices)
                 XCTAssertEqual(run.route, path.id.choices.last ?? .both)
+                // These original itineraries must still visit the authored scenes even if both
+                // the planner and the run accidentally start interpreting the graph identically.
+                let choices = path.id.choices
+                let first = choices.first == .first
+                if story == ferry {
+                    XCTAssertEqual(visited, [1, 2, 3, first ? 4 : 5, 6])
+                } else if story == greenhouse {
+                    XCTAssertEqual(visited, [1, 2, first ? 3 : 4, 5])
+                } else if story.scenes.count == 14 {
+                    XCTAssertEqual(visited, Array(1...10) + (first ? [11, 12] : [13, 14]))
+                } else if story.scenes.count == 24 {
+                    XCTAssertEqual(choices.count, 2)
+                    var expected = Array(1...9)
+                    expected += first ? [10, 11] : [12, 13]
+                    expected += Array(14...19)
+                    expected += choices.last == .first ? [20, 21] : [22, 23]
+                    expected.append(24)
+                    XCTAssertEqual(visited, expected)
+                }
             }
+            XCTAssertEqual(completed.count, paths.count)
+            completedOriginals += completed.count
         }
+        XCTAssertGreaterThanOrEqual(completedOriginals, 14)
     }
 
     func testChangingLookPreservesTheCompleteSceneGraph() throws {

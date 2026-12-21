@@ -90,30 +90,70 @@ final class StudioRouteGraphTests: XCTestCase {
         let draft = story(4)
         let routes = StudioRehearsalPlan(story: draft).routes
         XCTAssertEqual(routes.count, 16)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("library.json")
+        var completed = Set<[Int]>()
         for (i, path) in routes.enumerated() {
             let steps: [StudioStory.Route] = (0..<4).map { i & (8 >> $0) == 0 ? .first : .second }
             XCTAssertEqual(path.id.rawValue, steps.map(\.rawValue).joined(separator: "/"))
+            // Fixture ordinals, independent of both the planner and the scene route flags.
+            var expected = [1]
+            expected += steps[0] == .first ? [2, 3, 4] : [2, 4, 5]
+            expected += steps[1] == .first ? [6, 7, 8] : [6, 8, 9]
+            expected += steps[2] == .first ? [10, 11, 12] : [10, 12, 13]
+            expected += steps[3] == .first ? [14, 15, 16] : [14, 16, 17]
+            var project = StudioProject(draft: draft)
+            try project.freeze()
             var run = StudioRun()
             var visited: [Int] = []
-            for (index, scene) in draft.scenes.enumerated() {
-                let segment = (index - 1) / 4
-                if scene.route != .both && scene.route != steps[segment] { continue }
-                visited.append(index + 1)
-                XCTAssertEqual(run.index, index)
-                let answer: StudioRun.Answer = scene.game == .fork
-                    ? .pick(scene.choices[steps[segment] == .first ? 0 : 1]) : .pulses(3)
-                XCTAssertTrue(run.submit(answer, for: scene.id, in: draft))
+            for number in expected {
+                guard run.index == number - 1, draft.scenes.indices.contains(run.index) else {
+                    return XCTFail("Unexpected stop before scene \(number) on \(path.id.rawValue)")
+                }
+                let scene = draft.scenes[run.index]
+                let before = run
+                let wrong: StudioRun.Answer = scene.game == .fork ? .pick("北") : .pulses(2)
+                XCTAssertFalse(run.submit(wrong, for: scene.id, in: draft))
+                run.advance(from: scene.id, in: draft)
+                XCTAssertEqual(run, before)
+                let answer: StudioRun.Answer
+                if scene.game == .fork {
+                    let segment = (number - 2) / 4
+                    let side = steps[segment] == .first ? "东" : "西"
+                    answer = .pick("\(side)\(segment + 1)")
+                } else {
+                    answer = .pulses(3)
+                }
+                guard run.submit(answer, for: scene.id, in: draft) else {
+                    return XCTFail("Blocked at scene \(number) on \(path.id.rawValue)")
+                }
+                visited.append(run.index + 1)
                 run = try restored(run)
                 XCTAssertTrue(run.valid(in: draft))
                 XCTAssertFalse(run.submit(answer, for: scene.id, in: draft))
                 run.advance(from: scene.id, in: draft)
-                run = try restored(run)
+                if number == 6 {
+                    // Restart on the first playable scene following the second fork.
+                    try project.bookmark(run, version: 1)
+                    try StudioArchive(projects: [project]).save(to: file)
+                    let loaded = try XCTUnwrap(StudioArchive.read(from: file).projects.first?.editions.first)
+                    XCTAssertEqual(loaded.story, draft)
+                    XCTAssertEqual(loaded.run, run)
+                    run = loaded.run
+                    XCTAssertEqual(run.routeHistory, Array(steps.prefix(2)))
+                } else {
+                    run = try restored(run)
+                }
                 XCTAssertTrue(run.valid(in: draft))
             }
             XCTAssertEqual(run.routeHistory, steps)
             XCTAssertEqual(run.index, draft.scenes.count)
+            XCTAssertEqual(visited, expected)
+            XCTAssertTrue(completed.insert(visited).inserted)
             XCTAssertEqual(path.numbers, visited)
         }
+        XCTAssertEqual(completed.count, 16)
     }
 
     func testLegacySelectionSurvivesAndCannotInferAdditionalChoices() throws {
