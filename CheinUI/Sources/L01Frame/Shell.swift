@@ -20,7 +20,9 @@ struct L01ShellBody: View {
     @State private var innerNavigation = false
     /// A chat pushed inside a root's own stack (im-list → chat, club → 群聊): the dock steps aside like it does
     /// for shell pushes, so the composer docks to the bottom / keyboard instead of sitting under it (QA-168).
-    @State private var chatOnScreen = false
+    /// QA-181: held only while a chat is on screen (appear/disappear), never a sticky preference, so popping the
+    /// chat brings the dock back.
+    @StateObject private var dockHiders = CheinDockHiders()
     @State private var postActions = false
 
     var body: some View {
@@ -115,6 +117,8 @@ struct L01ShellBody: View {
         }
     }
 
+    private var chatOnScreen: Bool { dockHiders.hidesDock }
+
     private var hidesDock: Bool { session.hidesDock || chatOnScreen }
 
     private var underID: String {
@@ -141,7 +145,7 @@ struct L01ShellBody: View {
                         innerNavigation = active
                         if active { backX = 0 }
                     }
-                    .onPreferenceChange(CheinHidesDock.self) { chatOnScreen = $0 }
+                    .environment(\.cheinDockHiders, dockHiders)
                     .environment(\.cheinPosts, session.posts)
                     .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
                         guard let target, target.currentID == origin else { return }
