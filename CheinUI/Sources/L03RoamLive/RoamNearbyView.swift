@@ -119,6 +119,14 @@ struct RoamNearbyPage: View {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip
+                    } else if usesStatusCard {
+                        // QA-194: a status box (重试 / 登录 / 返回) is sized to its content, so its pill is never cut off
+                        // by the 40 % dock once the failure reason adds a line; it scrolls only if it can't fit at all.
+                        ViewThatFits(in: .vertical) {
+                            statusCard
+                            ScrollView { statusCard }
+                                .scrollBounceBehavior(.basedOnSize)
+                        }
                     } else {
                         panel
                             .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
@@ -452,6 +460,20 @@ struct RoamNearbyPage: View {
             }
             .clipShape(CheinRadius.continuous(14))
             .contentShape(CheinRadius.continuous(14))
+    }
+
+    /// QA-194: the status states have nothing to drag between; they get a content-sized card instead of the dock.
+    private var usesStatusCard: Bool {
+        ["error", "signed-out", "denied"].contains(shown)
+    }
+
+    private var statusCard: some View {
+        panelBody
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.bottom, CheinSpace.side)
     }
 
     private var panel: some View {
