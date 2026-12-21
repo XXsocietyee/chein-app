@@ -124,6 +124,10 @@ public enum TestHostOnlyRouteAdmission {
         // QA-165 member / activity report (ApiCommunityTrustController @RequestMapping("/api/community-trust")
         // @PostMapping("/reports/submit"); MP report sheet). The taxonomy read stays where it is.
         "POST /api/community-trust/reports/submit",
+        // QA-192 设置 › 投诉建议 reads (ApiCoopController @RequestMapping("/api/coop") @PostMapping("/complaint/topics") and
+        // @PostMapping("/complaint/mine"); MP subpackageMember/complaint). The report write keeps its WP-06 approval.
+        "POST /api/coop/complaint/topics",
+        "POST /api/coop/complaint/mine",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
