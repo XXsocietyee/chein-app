@@ -86,6 +86,9 @@ struct L21MakePage: View {
         .environment(\.cheinPalette, palette)
         .tint(palette.accent)
         .preferredColorScheme(palette.colorScheme)
+        // U10d: the cover's role root decides the presentation's scheme; declare this page's role to it (merchant light,
+        // camera states dark).
+        .cheinPageColorScheme(palette.colorScheme)
         .cheinHaptic(.success, trigger: submitTick)
         .cheinActions(t("导入已有模型", "Import a model"), isPresented: $importOpen, actions: [
             CheinPopupAction(t("从「文件」导入", "From Files")) { state = "import" },

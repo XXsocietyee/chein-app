@@ -150,9 +150,8 @@ private struct CheinRoleBoundary: ViewModifier {
     }
 }
 
-/// The page's navigation bar in its role. A merchant page root (`paper`) paints the bar in the paper ground, visible, so
-/// its light scheme applies (dark title, items and status bar); other boundaries only set the bar's scheme, and a player
-/// page keeps its own background and visibility.
+/// The page's navigation bar in its role. A merchant page root (`paper`) gives the bar the paper ground and the light
+/// scheme; other boundaries only set the bar's scheme. Every page keeps its own bar background visibility.
 private struct CheinRoleBar: ViewModifier {
     let scheme: ColorScheme
     let paper: Bool
@@ -161,9 +160,10 @@ private struct CheinRoleBar: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         if paper {
+            // The colour only shows where the bar draws a background (scrolled content); a page that runs its hero under
+            // a clear bar keeps it. Dark ink and status bar come from the presentation's light scheme.
             content
                 .toolbarBackground(CheinPalette.merchant.ground, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
                 .toolbarColorScheme(.light, for: .navigationBar)
         } else if applies {
             content.toolbarColorScheme(scheme, for: .navigationBar)
