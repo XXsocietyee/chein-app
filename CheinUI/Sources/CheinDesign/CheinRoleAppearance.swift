@@ -81,7 +81,13 @@ extension View {
     /// A presentation boundary (navigation destination, pushed frame page, sheet or cover root): the page inside sets
     /// the presentation's scheme while it is on screen, and its navigation bar takes the page's role.
     public func cheinRoleBoundary() -> some View {
-        modifier(CheinRoleBoundary())
+        modifier(CheinRoleBoundary(fixed: nil, bar: true))
+    }
+
+    /// A page root of a fixed role (`cheinMerchantSide()`): a boundary that does not wait for the page to declare it,
+    /// and pins its bar to the role (paper ground, dark ink, dark status bar on the merchant side).
+    public func cheinRoleBoundary(fixed scheme: ColorScheme) -> some View {
+        modifier(CheinRoleBoundary(fixed: scheme, bar: true))
     }
 
     /// The root of a presentation (the window, a sheet, a cover): applies the scheme of the page on top, `fallback`
@@ -105,7 +111,8 @@ private struct CheinRolePresentation: ViewModifier {
     func body(content: Content) -> some View {
         let scheme = arbiter.scheme ?? fallback ?? palette.colorScheme
         content
-            .cheinRoleBoundary()
+            // The root boundary leaves the bars alone: a change there must never touch the whole shell's structure.
+            .modifier(CheinRoleBoundary(fixed: nil, bar: false))
             .environment(\.cheinRoleArbiter, arbiter)
             .environment(\.cheinRoleCovered, false)
             .environment(\.cheinRoleDepth, 0)
@@ -114,19 +121,23 @@ private struct CheinRolePresentation: ViewModifier {
 }
 
 private struct CheinRoleBoundary: ViewModifier {
+    let fixed: ColorScheme?
+    let bar: Bool
     @State private var declared: ColorScheme?
     @Environment(\.cheinRoleArbiter) private var arbiter
     @Environment(\.cheinRoleCovered) private var covered
     @Environment(\.cheinRoleDepth) private var depth
 
     func body(content: Content) -> some View {
-        let scheme = declared ?? .dark
+        let scheme = fixed ?? declared ?? .dark
         content
             .environment(\.cheinRoleDepth, depth + 1)
             .onPreferenceChange(CheinPageColorSchemeKey.self) { value in
-                if declared != value { declared = value }
+                if fixed == nil, declared != value { declared = value }
             }
-            .modifier(CheinRoleBar(scheme: scheme))
+            // The bar's view structure depends only on `fixed` (never on a declared value arriving later), so a role
+            // arriving through the preference never rebuilds the page it wraps.
+            .modifier(CheinRoleBar(scheme: scheme, paper: bar && fixed == .light, applies: bar))
             .background {
                 #if canImport(UIKit)
                 if let arbiter, !covered {
@@ -139,21 +150,25 @@ private struct CheinRoleBoundary: ViewModifier {
     }
 }
 
-/// The page's navigation bar in its role: dark ink, a dark status bar and the paper ground on a merchant page (the bar's
-/// scheme only applies over a visible bar background); a player page keeps its bar exactly as before (dark, its own
-/// background visibility).
+/// The page's navigation bar in its role. A merchant page root (`paper`) paints the bar in the paper ground, visible, so
+/// its light scheme applies (dark title, items and status bar); other boundaries only set the bar's scheme, and a player
+/// page keeps its own background and visibility.
 private struct CheinRoleBar: ViewModifier {
     let scheme: ColorScheme
+    let paper: Bool
+    let applies: Bool
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if scheme == .light {
+        if paper {
             content
                 .toolbarBackground(CheinPalette.merchant.ground, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
                 .toolbarColorScheme(.light, for: .navigationBar)
+        } else if applies {
+            content.toolbarColorScheme(scheme, for: .navigationBar)
         } else {
-            content.toolbarColorScheme(.dark, for: .navigationBar)
+            content
         }
         #else
         content

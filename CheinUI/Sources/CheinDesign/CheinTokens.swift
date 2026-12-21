@@ -187,7 +187,7 @@ extension View {
             .environment(\.colorScheme, .light)
             .tint(CheinPalette.merchant.accent)
             .cheinPageColorScheme(.light)
-            .cheinRoleBoundary()
+            .cheinRoleBoundary(fixed: .light)
             // Sets the scheme of a presentation that has no role root of its own (a plain sheet).
             .preferredColorScheme(.light)
     }
