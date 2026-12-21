@@ -192,6 +192,16 @@ import UIKit
         XCTAssertEqual(L04PassportLive.clockText(59), "0:00")
     }
 
+    /// QA-261: a walk with no track draws no route (real or illustrated), and no QR without a created share link.
+    func testFootprintCardWithoutTrackOrLinkDrawsNeitherRouteNorQR() throws {
+        let fields: [String: Any] = ["ts": Int64(1_797_796_800_000), "distance": 1.2, "track": [], "pois": [], "photos": []]
+        let record = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
+        let card = RoamSessionShareSheet.card(record, scan: nil, locale: Locale(identifier: "zh_CN"))
+        XCTAssertTrue(card.silhouette.isEmpty)
+        XCTAssertFalse(card.mpRouteArt)
+        XCTAssertNil(card.scanURL)
+    }
+
     func testShanghaiZoneIsTheChinaZone() {
         XCTAssertEqual(RoamShanghaiCalendar.timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: 1_797_796_800)), 8 * 3600)
     }

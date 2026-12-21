@@ -438,10 +438,12 @@ private struct CYShareCoverFill: View {
     var showsGlyph = false
 
     var body: some View {
+        // QA-261: a filled image sizes to its own aspect; inside the poster ZStack that widened the card's text column
+        // past the artboard, so `.clipped()` cut the title. Color.clear takes the artboard size; the image fills it.
         if let data = content.coverImageData, let image = UIImage(data: data) {
-            Image(uiImage: image).resizable().scaledToFill()
+            Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else if content.mpRouteArt {
-            MPAsset.BannerCover.routeArt.resizable().scaledToFill()
+            Color.clear.overlay { MPAsset.BannerCover.routeArt.resizable().scaledToFill() }.clipped()
         } else {
             CYCoverArt(seed: content.artSeed, symbol: content.artSymbol, showsDebugLabel: content.debugArt, showsGlyph: showsGlyph)
         }

@@ -157,7 +157,9 @@ import UIKit
             artSymbol: "figure.walk",
             caption: caption,
             brand: appLocalized("roamSub.w208.share.brand.session", locale: locale),
-            mpRouteArt: true)
+            // QA-261: no illustrated (fake) route behind the card; the real track is drawn only when the user includes it.
+            debugArt: false,
+            mpRouteArt: false)
     }
 
     // MARK: Controls
