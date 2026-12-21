@@ -21,6 +21,10 @@ struct TeamDetailView: View {
     @State private var leaving: Set<Int> = []
     /// The SENT invitation sheet (zz-invite-1219d.js `teamInviteSend`): opened from the toolbar ＋ / ⋯ only.
     @State private var inviteStart: L10InviteSendStart?
+    /// The prototype invite-* state's sheet, presented once on appear without the slide-up animation so the page
+    /// is captured settled (an animated presentation with a pre-pushed profile was shot mid-slide).
+    private let previewInvite: L10InviteSendStart?
+    @State private var openedPreviewInvite = false
 
     init(state: String) {
         // invite-send / invite-send-2 / invite-profile / invite-sent: the leader's open team with the send sheet up.
@@ -29,7 +33,7 @@ struct TeamDetailView: View {
         // Prototype: a full team and every running / ended team show all four members.
         let fourSeats = ["full", "running", "running-member", "board-error", "board-empty", "ended"].contains(base)
         _team = State(initialValue: TeamBoard.make(full: fourSeats))
-        _inviteStart = State(initialValue: L10InviteSendStart.preview(state))
+        previewInvite = L10InviteSendStart.preview(state)
     }
 
     var body: some View {
@@ -94,6 +98,13 @@ struct TeamDetailView: View {
             )
         }
         .task(id: phase) { await refreshIfNeeded() }
+        .onAppear {
+            guard let previewInvite, !openedPreviewInvite else { return }
+            openedPreviewInvite = true
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { inviteStart = previewInvite }
+        }
     }
 
     @ViewBuilder

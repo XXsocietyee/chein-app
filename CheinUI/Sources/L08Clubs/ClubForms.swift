@@ -2739,7 +2739,6 @@ struct ClubEditPage: View {
                 _cover = State(initialValue: empty ? "" : "fe-night.jpg")
                 _blankMedia = State(initialValue: empty)
                 _nameError = State(initialValue: state == "f-error" ? L08ClubCopy.minTwo : nil)
-                _saving = State(initialValue: state == "f-loading")
             }
         }
         _forcedDirty = State(initialValue: state == "save-failed")
@@ -2882,6 +2881,15 @@ struct ClubEditPage: View {
                 }
             }
             if live == nil && state == "save-failed" { showSaveFailure() }
+            if live == nil && state == "f-loading" {
+                // Seed the busy pill once the push-in has settled, so the page fade is never caught mid-way.
+                let ticket = token
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    guard ticket == token else { return }
+                    saving = true
+                }
+            }
             if live == nil && state == "f-focused" {
                 let ticket = token
                 Task { @MainActor in
@@ -2939,6 +2947,8 @@ struct ClubEditPage: View {
             .animation(CheinMotion.pop, value: cityError)
         }
         .scrollDismissesKeyboard(.interactively)
+        // While saving the form stays at full brightness but takes no edits (kit f-loading).
+        .allowsHitTesting(!saving)
         .cheinFormDock {
             L08ReadyButton(title: CheinCopy(zh: "保存修改", en: "Save changes"), ready: formValid, busy: saving) { save() }
         }
