@@ -650,6 +650,9 @@ enum StudioRemoteRoute {
         if ["public-review", "directory", "trial"].contains(group) || url.lastPathComponent == "catalog" {
             return StudioDirectoryRoute.accepts(request, baseURL: baseURL)
         }
+        if group == "phrases" || url.lastPathComponent == "phrases" {
+            return StudioCrewPhraseRoute.accepts(request, baseURL: baseURL)
+        }
         if group == "crew" {
             return StudioCrewRoute.accepts(request, baseURL: baseURL)
         }
@@ -1145,6 +1148,12 @@ struct StudioChannelState: Decodable {
     }
 
     func crew<T: Decodable>(_ route: StudioCrewRoute) async throws -> T {
+        guard current else { throw CancellationError() }
+        try Task.checkCancellation()
+        return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
+    }
+
+    func crewPhrase<T: Decodable>(_ route: StudioCrewPhraseRoute) async throws -> T {
         guard current else { throw CancellationError() }
         try Task.checkCancellation()
         return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))

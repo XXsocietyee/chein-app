@@ -25,7 +25,7 @@ public enum TestHostOnlyRouteAdmission {
         let urls = request.httpMethod == "GET" ? [
             "api/studio/channel/state", "api/studio/channel/report", "api/studio/vault/read", "api/studio/submissions/status", "api/studio/submissions/copy",
             "api/studio/trial/status", "api/studio/public-review/status", "api/studio/companion/state",
-            "api/studio/crew/status", "api/studio/catalog",
+            "api/studio/crew/status", "api/studio/crew/phrases", "api/studio/catalog",
             "api/studio/directory/list", "api/studio/directory/status", "api/studio/directory/history",
             "api/studio/publisher/status", "api/studio/publisher/topics", "api/studio/publisher/metrics", "api/studio/retest/plan",
             "api/studio/releases/default", "api/studio/releases/mine", "api/studio/releases/journey", "api/studio/releases/info", "api/studio/sites/status",
@@ -33,6 +33,7 @@ public enum TestHostOnlyRouteAdmission {
         ] :
             ["api/studio/public-review/apply", "api/studio/public-review/withdraw", "api/studio/companion/act",
             "api/studio/crew/create", "api/studio/crew/join", "api/studio/crew/leave",
+            "api/studio/crew/phrases/suggest", "api/studio/crew/phrases/send",
              "api/studio/directory/change", "api/studio/directory/launch", "api/studio/publisher/apply", "api/studio/publisher/withdraw",
              "api/studio/preview", "api/studio/channel/start", "api/studio/channel/answer",
              "api/studio/releases/default", "api/studio/releases/launch-default", "api/studio/releases/observation",

@@ -1,6 +1,108 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "本队短句 · TEST 功能测试，待 UI 设计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team phrases · TEST preview, design pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本队短句 · TEST 功能测试，待 UI 设计"
+          }
+        }
+      }
+    },
+    "放弃重试" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop retrying"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃重试"
+          }
+        }
+      }
+    },
+    "刷新本人短句与审核结果" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh my phrases and review status"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新本人短句与审核结果"
+          }
+        }
+      }
+    },
+    "新短句，最多 40 字" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New phrase, up to 40 characters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新短句，最多 40 字"
+          }
+        }
+      }
+    },
+    "仅限中英文、数字和常用标点。请勿写个人信息、队码或谜底。自由聊天仍需微信身份审核。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Chinese or English letters, numbers and standard punctuation. Leave out personal details, team codes and answers. Free text still requires WeChat-based moderation."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅限中英文、数字和常用标点。请勿写个人信息、队码或谜底。自由聊天仍需微信身份审核。"
+          }
+        }
+      }
+    },
+    "申请审核新短句" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit phrase for review"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申请审核新短句"
+          }
+        }
+      }
+    },
     "本场作者提示" : {
       "extractionState" : "manual",
       "localizations" : {

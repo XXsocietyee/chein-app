@@ -605,6 +605,7 @@
         "StoreKit2SubscriptionAndRefundSectionViewTests",
         "StoryWalkingFogAndWorkshopUpgradeViewTests",
         "StudioChannelRecoveryTests",
+        "StudioCrewPhraseTests",
         "StudioCrewTests",
         "StudioFieldAssetsTests",
         "StudioFieldMediaTests",

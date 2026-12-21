@@ -604,6 +604,7 @@
         "StudioBranchMapTests",
         "StudioChannelProjectionTests",
         "StudioCompanionTests",
+        "StudioCrewPhraseTests",
         "StudioCrewTests",
         "StudioDirectorTests",
         "StudioDirectoryTests",

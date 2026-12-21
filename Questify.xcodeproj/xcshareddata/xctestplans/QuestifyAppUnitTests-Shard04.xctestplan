@@ -608,6 +608,7 @@
         "StudioChannelProjectionTests",
         "StudioChannelRecoveryTests",
         "StudioCompanionTests",
+        "StudioCrewPhraseTests",
         "StudioDirectorTests",
         "StudioDirectoryTests",
         "StudioFieldMediaTests",

@@ -78,6 +78,13 @@ extension StudioChannelState {
                 }
                 if let room {
                     let look = room.style?.studioLook
+                    if let crew, crew.matches(source), crew.expiry > Date(), room.mySlot != nil {
+                        StudioCrewPhrasePanel(api: api, crew: crew, source: source, identity: identity, room: room) {
+                            current && self.room?.roomId == room.roomId && self.room?.mySlot == room.mySlot &&
+                                self.room?.releaseId == room.releaseId
+                        }
+                        .id("crew.phrases.\(room.roomId).\(crew.conversationId).\(identity.epoch)")
+                    }
                     Section(room.finished ? "本队已完成" : "第 \(room.scene) 场") {
                         if room.releaseId != nil {
                             Text(room.stationPack == nil ? "TEST 未启用签包" : "TEST 当前场景签名已核对")
