@@ -136,11 +136,12 @@ struct G1CMerchantIntro: View {
             // Reference merchant-intro@loading: one white card with three skeleton rows (block + two lines).
             VStack(spacing: 0) {
                 ForEach(0..<3, id: \.self) { _ in
+                    // Blocks in the raised cream: the kit block fills `surface`, which is the card itself here.
                     HStack(spacing: 12) {
-                        G1CSkeletonBlock(height: 40, radius: 10, width: 40, palette: m)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(m.raised).frame(width: 40, height: 40)
                         VStack(alignment: .leading, spacing: 8) {
-                            G1CSkeletonBlock(height: 12, radius: 4, width: 150, palette: m)
-                            G1CSkeletonBlock(height: 10, radius: 4, width: 100, palette: m)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(m.raised).frame(width: 150, height: 12)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(m.raised).frame(width: 100, height: 10)
                         }
                         Spacer(minLength: 0)
                     }

@@ -171,7 +171,6 @@ struct HistoryPage: View {
             style: symbol == nil ? .plain : .halo,
             action: action
         )
-        .padding(.top, symbol == nil ? CheinSpace.rowHeight : 0)
     }
 
     /// `R4.stats([总距离 km, 次漫游, 用时], { cols: 3, cls: 'big' })`: 40 pt values. A reading the server did not

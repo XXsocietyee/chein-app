@@ -358,8 +358,8 @@ struct L05Status: View {
         }
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
         .frame(maxWidth: .infinity)
-        // No card: the references draw the box straight on the ground.
-        .padding(.top, boxed ? CheinSpace.sectionTop + CheinSpace.side : 0)
+        // No card: the references draw the box straight on the ground; RJ.error (no glyph) sits lower.
+        .padding(.top, boxed ? CheinSpace.sectionTop + CheinSpace.side + (showsIcon ? 0 : CheinSpace.rowHeight * 1.3) : 0)
         .frame(minHeight: boxed ? 0 : CheinSpace.rowHeight * 8)
     }
 }

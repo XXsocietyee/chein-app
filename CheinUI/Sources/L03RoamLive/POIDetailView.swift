@@ -91,6 +91,8 @@ struct POIDetailPage: View {
                         mode = "normal"
                     }
                 }
+                // Reference poi-detail@error: the box is centred on the page.
+                .padding(.top, CheinSpace.rowHeight * 2)
             case "unavailable":
                 L03StateBox(symbol: "lock", title: L03Text.offlineStop.text(lang), actionTitle: L03Text.backMap.text(lang)) { chrome.pop() }
             case "missing-param":

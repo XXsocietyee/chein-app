@@ -138,7 +138,8 @@ struct RoamPage: View {
                     CheinPaperSegmented(
                         [CheinCopy(zh: "开始漫游", en: "Start roaming").text(lang), CheinCopy(zh: "漫游护照", en: "Roam Passport").text(lang)],
                         index: Binding(
-                            get: { session.roamTab },
+                            // Reference roam@signed-out: the gate is the 漫游护照 pane, so that segment reads selected.
+                            get: { signedOut ? 1 : session.roamTab },
                             set: { next in withAnimation(CheinMotion.glass) { session.roamTab = next } }
                         )
                     )
@@ -186,8 +187,9 @@ struct RoamPage: View {
             // `.screen[data-page="roam"].pp-on{background:#000}`: 漫游护照 sits on plain black; the map fades out (.25 s).
             ZStack {
                 CheinColor.settingsGround
+                // Reference roam@signed-out: the passport gate sits on the plain ground too.
                 L01RoamMap()
-                    .opacity(passportOn ? 0 : 1)
+                    .opacity(passportOn || signedOut ? 0 : 1)
             }
             .animation(CheinMotion.sheet, value: passportOn)
             .ignoresSafeArea()

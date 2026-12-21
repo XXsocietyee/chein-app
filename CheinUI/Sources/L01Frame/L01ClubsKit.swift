@@ -189,12 +189,11 @@ struct L01ClubsSkeleton: View {
 
     /// Two 227 pt cards side by side, the second running off the trailing edge (a horizontal shelf).
     private func columns(height: CGFloat) -> some View {
-        GeometryReader { geo in
-            HStack(spacing: CheinSpace.side - 1) {
-                block(height, width: (geo.size.width - CheinSpace.side) * 0.615)
-                block(height, width: (geo.size.width - CheinSpace.side) * 0.615)
-            }
+        HStack(spacing: CheinSpace.side - 1) {
+            block(height, width: CheinSpace.rowHeight * 3.66)
+            block(height, width: CheinSpace.rowHeight * 3.66)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: height)
         .clipped()
     }

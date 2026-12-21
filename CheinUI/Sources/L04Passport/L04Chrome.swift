@@ -619,11 +619,11 @@ struct L04StateBox: View {
                 if let actionTitle, let action {
                     L04Hit(haptic: .medium, action: action) {
                         Text(actionTitle.text(lang))
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
                             .l04Wrap(.center)
-                            .padding(.horizontal, CheinSpace.side + 2)
-                            .frame(minHeight: CheinHit.minimum - 4)
+                            .padding(.horizontal, CheinSpace.side + 6)
+                            .frame(minHeight: CheinHit.minimum)
                             .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                     }
                     .padding(.top, CheinRadius.card + 2)
@@ -632,6 +632,8 @@ struct L04StateBox: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinSpace.sectionTop)
+            // RJ.error (plain) sits in the upper third of the page in the references.
+            .padding(.top, style == .plain ? CheinSpace.rowHeight * 1.6 : 0)
         }
     }
 

@@ -651,18 +651,14 @@ struct CrewDiaryPage: View {
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(t("正在加载", "Loading")))
         case "signed-out":
-            VStack(spacing: 12) {
-                Image(systemName: "person.crop.circle").font(.chein(.title1)).foregroundStyle(CheinColor.textSecondary).accessibilityHidden(true)
-                Text(t("登录后查看城市日记", "Sign in to see the city diary")).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                Text(t("登录城瘾，同步你的票夹、俱乐部和城市印记", "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"))
-                    .font(.chein(.subhead)).foregroundStyle(CheinColor.textSecondary).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                CheinCapsuleButton(t("登录", "Sign in"), haptic: .light) { l05.open("login") }
-                    .padding(.horizontal, CheinSpace.side)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 60)
+            // Reference crew-diary@signed-out: the halo box with an auto-width 登录.
+            L05Status(
+                symbol: "person",
+                title: CheinCopy(zh: "登录后查看城市日记", en: "Sign in to see the city diary"),
+                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+                boxed: true
+            ) { l05.open("login") }
         default:
             diary
         }

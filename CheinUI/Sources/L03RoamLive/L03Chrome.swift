@@ -773,10 +773,10 @@ struct L03StateBox: View {
                 if pill {
                     Button(action: action) {
                         Text(actionTitle)
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryText)
-                            .padding(.horizontal, CheinSpace.side + 2)
-                            .frame(minHeight: CheinHit.minimum - 4)
+                            .padding(.horizontal, CheinSpace.side + 6)
+                            .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.primaryFill, in: Capsule())
                             .contentShape(Capsule())
                     }
@@ -789,6 +789,8 @@ struct L03StateBox: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity)
+        // RJ.error sits in the upper third of the page in the references, not under the title.
+        .padding(.top, icon ? 0 : CheinSpace.rowHeight * 1.8)
     }
 }
 
