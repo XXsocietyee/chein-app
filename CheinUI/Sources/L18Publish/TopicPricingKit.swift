@@ -446,7 +446,13 @@ struct L18TpmNavBar: ViewModifier {
             .l18TitleMode(large: false)
             .toolbar {
                 if !hasSystemBack {
-                    ToolbarItem(placement: .l18Lead) { L18TpmBackButton(action: onBack) }
+                    ToolbarItem(placement: .l18Lead) {
+                        // The kit chevron is fixed to the player ink (cream); multiplying it by the merchant ink draws
+                        // it in the light side's dark ink on the light bar. Same kit button, behaviour and label.
+                        // Kit request: `CheinBackButton` should read `cheinPalette`.
+                        CheinBackButton(action: onBack)
+                            .colorMultiply(L18TpmInk.textPrimary)
+                    }
                 }
                 if let onMore {
                     ToolbarItem(placement: .l18Trail) {
@@ -454,34 +460,6 @@ struct L18TpmNavBar: ViewModifier {
                     }
                 }
             }
-    }
-}
-
-/// The kit back chevron (`CheinBackButton`) in merchant ink: the kit button is fixed to the player ink, which drew a
-/// pale chevron on the light bar. Same toolbar item, hit target, label and haptic.
-struct L18TpmBackButton: View {
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.cheinSystemBack) private var systemBack
-    var action: () -> Void
-    @State private var taps = 0
-
-    var body: some View {
-        if !systemBack {
-            Button {
-                taps += 1
-                action()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.chein(.body, weight: .semibold))
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(L18TpmInk.textPrimary)
-            .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
-            .accessibilityIdentifier("nav.back")
-            .cheinHaptic(.selection, trigger: taps)
-        }
     }
 }
 
