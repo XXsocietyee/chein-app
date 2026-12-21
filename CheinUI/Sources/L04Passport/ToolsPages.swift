@@ -109,7 +109,7 @@ struct MonthlyPage: View {
                 L04Header(title: L04Copy.monthly)
                 monthBar
                 if mode == "error" {
-                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry, busy: true) {
+                    L04Banner(text: L04Copy.monthlyUnread, actionTitle: L04Copy.retry, busy: true) {
                         if liveData != nil { liveTick += 1 } else { mode = "normal" }
                     }
                 }
@@ -571,7 +571,7 @@ struct GoalsPage: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) {
+                    L04Banner(text: L04Copy.goalsListUnread, actionTitle: L04Copy.retry, busy: true) {
                         if liveData != nil { liveTick += 1 } else { mode = "normal" }
                     }
                 }

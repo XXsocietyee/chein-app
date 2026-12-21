@@ -111,7 +111,7 @@ struct CityCodePage: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case "signed-out":
-            gate(symbol: "person", title: L04Copy.loginToView, detail: nil, action: L04Copy.login) {
+            gate(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginSync, action: L04Copy.login) {
                 session.open(CheinLink.to("login"))
             }
         case "missing-param":

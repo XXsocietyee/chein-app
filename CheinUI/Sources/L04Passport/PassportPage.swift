@@ -68,6 +68,7 @@ struct PassportPage: View {
                     CheinPaperUnavailable(
                         symbol: "person.crop.circle",
                         title: L04Copy.loginPassport.text(lang),
+                        detail: L04Copy.loginSync.text(lang),
                         actionTitle: L04Copy.login.text(lang)
                     ) { session.open(CheinLink.to("login")) }
                 case "mist":

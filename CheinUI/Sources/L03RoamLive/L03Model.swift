@@ -610,6 +610,8 @@ enum L03Text {
     static let submitted = CheinCopy(zh: "评价已发布", en: "Review posted")
     static let reviewFail = CheinCopy(zh: "评价没有发出去，请重试", en: "The review didn't send. Try again.")
     static let cantOpen = CheinCopy(zh: "节点无法打开", en: "Can’t open stop")
+    static let cantOpenDetail = CheinCopy(zh: "这个节点暂时打不开", en: "This stop can’t open right now")
+    static let nodeDetail = CheinCopy(zh: "节点详情", en: "Stop details")
     static let offlineStop = CheinCopy(zh: "节点未开放或已下线", en: "Stop isn’t open or has been taken offline")
     static let backMap = CheinCopy(zh: "返回地图", en: "Back to map")
     static let missingNode = CheinCopy(zh: "找不到这个节点", en: "Can't find this node")

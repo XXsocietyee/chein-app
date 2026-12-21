@@ -34,11 +34,11 @@ struct HistoryPage: View {
                 L04Header(title: L04Copy.history, titleSpacing: 0)
                     .padding(.bottom, 20)
                 if mode == "signed-out" {
-                    historyState(symbol: "person.fill", title: L04Copy.loginToView, detail: L04Copy.loginHistory, actionTitle: L04Copy.login) {
+                    historyState(symbol: "lock.fill", title: L04Copy.loginToView, actionTitle: L04Copy.login) {
                         session.open(CheinLink.to("login"))
                     }
                 } else if mode == "error" {
-                    historyState(symbol: "exclamationmark.triangle.fill", title: L04Copy.historyFailed, actionTitle: L04Copy.retry) {
+                    historyState(symbol: nil, title: L04Copy.historyFailed, detail: L04Copy.networkAgain, actionTitle: L04Copy.retry) {
                         if isLive {
                             liveTick += 1
                             return
@@ -157,15 +157,18 @@ struct HistoryPage: View {
     }
 
     private func historyState(
-        symbol: String, title: CheinCopy, detail: CheinCopy? = nil,
+        symbol: String?, title: CheinCopy, detail: CheinCopy? = nil,
         actionTitle: CheinCopy, action: @escaping () -> Void
     ) -> some View {
         VStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .frame(width: 56, height: 56)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
+            // Prototype RJ.error has no glyph (title, detail, 重试); the sign-in gate keeps its lock.
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.title2, weight: .semibold))
+                    .frame(width: 56, height: 56)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
             Text(title.text(lang))
                 .font(.chein(.title3, weight: .bold))
                 .l04Wrap(.center)
