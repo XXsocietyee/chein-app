@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Questify
 
@@ -19,7 +20,122 @@ final class StudioKitContractTests: XCTestCase {
             XCTAssertNotNil(StudioKitProjection.answer(board, values: v.pass), v.kind)
             XCTAssertTrue(StudioKitRules.accepts(board, v.a, v.b, v.pass, now: now), v.kind)
             XCTAssertFalse(StudioKitRules.accepts(board, v.a, v.b, v.fail, now: now), v.kind)
-            XCTAssertEqual(StudioKitRules.consequence(board, v.b, v.pass), v.extra, v.kind)
+            XCTAssertEqual(StudioKitRules.rawConsequence(board, v.b, v.pass), v.extra, v.kind)
+            XCTAssertEqual(StudioKitRules.rawConsequence(board, v.b, v.fail), "", v.kind)
+            let draw = ["coinFlip", "diceRoll", "random"].contains(v.kind)
+            XCTAssertEqual(StudioKitRules.consequence(board, v.b, v.pass), draw ? "结果：\(v.extra)。" : v.extra, v.kind)
+        }
+    }
+
+    @MainActor
+    func testEveryEditedKitKeepsIndependentBoardsAndOutcomesAcrossFourFrozenLooks() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("library.json")
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-20T03:00:00Z"))
+        let cases = try JSONDecoder().decode([Vector].self, from: Data(vectors.utf8))
+        let looks: [StudioStory.Style] = [.paper, .cyber, .stardust, .survival]
+        var challenges = Set<UUID>()
+        for v in cases {
+            let empty = StudioKitEditorValue("")
+            var editor = StudioKitEditorSession(empty)
+            let kind = try XCTUnwrap(StudioKitEditorKind(rawValue: v.kind))
+            XCTAssertTrue(editor.choose(kind, confirmed: false))
+            let config = StudioKitEditorValue(v.kind, v.a, v.b)
+            editor.draft = try XCTUnwrap(StudioKitEditorDraft(reading: config), v.kind)
+            XCTAssertTrue(editor.hasChanges, v.kind)
+            let applied = try editor.prepared(for: empty)
+            XCTAssertEqual(applied, config, v.kind)
+            let scene = StudioStory.Scene(game: .kit, prompt: "核对展品", items: applied.kind,
+                                          payoff: "已归档", clueA: applied.a, clueB: applied.b)
+            var project = StudioProject(draft: .init(title: "夜访", style: .paper, scenes: [scene]))
+            // Keep even the scene UUID identical. Only the selected look distinguishes these editions.
+            for style in looks {
+                project.draft.style = style
+                try project.freeze()
+                let edition = try XCTUnwrap(project.editions.last)
+                var run = edition.run
+                run.prepareKit(in: edition.story, now: now)
+                let board = try XCTUnwrap(run.kit, v.kind)
+                XCTAssertTrue(challenges.insert(board.challengeId).inserted, v.kind)
+                XCTAssertEqual(board.kind, v.kind)
+                try project.bookmark(run, version: edition.id)
+                let saved = run
+                let wrong = try attempts(v, on: board).wrong
+                XCTAssertFalse(run.submit(.kit(board.challengeId, wrong), for: scene.id, in: edition.story), v.kind)
+                run.advance(from: scene.id, in: edition.story)
+                XCTAssertEqual(run, saved, v.kind)
+            }
+            guard project.editions.map(\.story.style) == looks else {
+                return XCTFail("Lost a frozen look for \(v.kind)")
+            }
+            try StudioArchive(projects: [project]).save(to: file)
+            var resumed = try XCTUnwrap(StudioArchive.read(from: file).projects.first)
+            for (i, edition) in resumed.editions.enumerated() {
+                let style = looks[i], story = edition.story
+                let label = "\(style.rawValue) / \(v.kind)"
+                XCTAssertEqual(story.style.studioLook.style.rawValue, style.rawValue.uppercased(), label)
+                XCTAssertEqual(story.style.studioLook.colorScheme, style == .paper ? .light : .dark, label)
+                var run = edition.run
+                run.prepareKit(in: story, now: now.addingTimeInterval(86_400))
+                XCTAssertEqual(run, project.editions[i].run, label)
+                let board = try XCTUnwrap(run.kit, label)
+                let other = project.editions[(i + 1) % looks.count]
+                XCTAssertThrowsError(try resumed.bookmark(run, version: other.id), label)
+                let stale = try XCTUnwrap(other.run.kit, label)
+                let answer = try attempts(v, on: board, choice: i)
+                XCTAssertNotNil(StudioKitProjection.answer(board, values: answer.correct), label)
+                XCTAssertFalse(run.submit(.kit(stale.challengeId, answer.correct), for: scene.id, in: story), label)
+                XCTAssertTrue(run.submit(.kit(board.challengeId, answer.correct), for: scene.id, in: story), label)
+                XCTAssertEqual(run.consequence, answer.extra, label)
+                try resumed.bookmark(run, version: edition.id)
+            }
+            try StudioArchive(projects: [resumed]).save(to: file)
+            let reopened = try XCTUnwrap(StudioArchive.read(from: file).projects.first)
+            for edition in reopened.editions {
+                var run = edition.run
+                XCTAssertTrue(run.solved, v.kind)
+                XCTAssertEqual(run, resumed.editions[edition.id - 1].run, v.kind)
+                let board = try XCTUnwrap(run.kit, v.kind)
+                let replay = try attempts(v, on: board, choice: edition.id - 1)
+                XCTAssertFalse(run.submit(.kit(board.challengeId, replay.correct), for: scene.id, in: edition.story), v.kind)
+                run.advance(from: scene.id, in: edition.story)
+                XCTAssertEqual(run.index, edition.story.scenes.count, v.kind)
+                XCTAssertNil(run.kit)
+                XCTAssertNil(run.consequence)
+                XCTAssertTrue(run.valid(in: edition.story), v.kind)
+            }
+        }
+        XCTAssertEqual(challenges.count, 168)
+    }
+
+    private func attempts(_ v: Vector, on board: StudioKitBoard, choice: Int = 0) throws
+        -> (wrong: [String], correct: [String], extra: String) {
+        switch v.kind {
+        case "branch", "profile":
+            // Sibling editions can finish with different choices despite identical scene IDs.
+            let outcomes = v.b.components(separatedBy: "\n")
+            let i = choice % outcomes.count
+            return (v.fail, [String(i)], outcomes[i])
+        case "sort", "silentOrder", "match":
+            func remap(_ picks: [String]) throws -> [String] {
+                try picks.map { value in
+                    let index = try XCTUnwrap(Int(value))
+                    let card = try XCTUnwrap(v.cards.indices.contains(index) ? v.cards[index] : nil)
+                    return String(try XCTUnwrap(board.cards.firstIndex(of: card)))
+                }
+            }
+            return (try remap(v.fail), try remap(v.pass), "")
+        case "coinFlip", "diceRoll", "random":
+            let i = board.number
+            let card = try XCTUnwrap(board.cards.indices.contains(i) ? board.cards[i] : nil)
+            return ([String((i + 1) % board.cards.count)], [String(i)], "结果：\(card)。")
+        case "steps", "walk", "photoCheck", "scan", "compass":
+            let archive = try XCTUnwrap(v.b.components(separatedBy: "|").last)
+            let i = try XCTUnwrap(board.cards.firstIndex(of: archive))
+            return (["archive", String(1 - i)], ["archive", String(i)], "")
+        default:
+            return (v.fail, v.pass, v.extra)
         }
     }
 

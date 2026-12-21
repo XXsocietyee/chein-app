@@ -1183,7 +1183,12 @@ struct StudioChannelState: Decodable {
             try await dispatch(request)
         }
         guard receipt.registered else { throw APIError.malformedResponse }
-        let fresh = try await sendPublisher(.status)
+        var fresh = try await sendPublisher(.status)
+        if fresh == prior {
+            // A seconds-precision consent time can round up. Only reread status, never resubmit identity.
+            try await Task.sleep(for: .seconds(1))
+            fresh = try await sendPublisher(.status)
+        }
         guard fresh.follows(prior), fresh.identityRegistered else { throw APIError.malformedResponse }
         return fresh
     }

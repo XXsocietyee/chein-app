@@ -309,6 +309,20 @@ enum StudioKitRules {
         _ b: String,
         _ values: [String]
     ) -> String {
+        let result = rawConsequence(board, b, values)
+        guard !result.isEmpty else { return "" }
+        switch board.kind {
+        case "coinFlip", "diceRoll", "random": return "结果：\(result)。"
+        default: return result
+        }
+    }
+
+    // The channel returns the chosen text without the local player's presentation punctuation.
+    static func rawConsequence(
+        _ board: StudioKitBoard,
+        _ b: String,
+        _ values: [String]
+    ) -> String {
         guard let values = normalizedValues(values) else { return "" }
 
         switch board.kind {
@@ -341,7 +355,7 @@ enum StudioKitRules {
             else {
                 return ""
             }
-            return "结果：\(board.cards[board.number])。"
+            return board.cards[board.number]
 
         default:
             return ""
