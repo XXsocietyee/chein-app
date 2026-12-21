@@ -353,6 +353,7 @@ private struct L19OrientDone: View {
     let again: () -> Void
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .largeTitle) private var numeral: CGFloat = 96
 
     private var seconds: Int { let t = run.elapsed(at: Date()); return t > 0 ? t : 2291 }
     private var bonus: Int { max(0, 60 - Int((Double(seconds) / 60).rounded(.up))) }
@@ -362,7 +363,8 @@ private struct L19OrientDone: View {
         ScrollView {
             VStack(spacing: CheinSpace.cardGap) {
                 Text("终点已打卡").font(.chein(.footnote, weight: .semibold)).foregroundStyle(CheinColor.textSecondary).padding(.top, 12)
-                Text("\(total)").font(.cheinDisplay(96, relativeTo: .largeTitle)).italic().monospacedDigit().foregroundStyle(CheinColor.textPrimary)
+                Text("\(total)").font(.system(size: numeral, weight: .heavy).width(.condensed)).italic() // native-ok: display numeral, @ScaledMetric(relativeTo: .largeTitle)
+                    .monospacedDigit().foregroundStyle(CheinColor.textPrimary)
                 Text("总分").font(.chein(.subhead)).foregroundStyle(CheinColor.textSecondary)
                 HStack {
                     L19ModeMetric(value: L19OrientRun.clock(seconds), label: CheinCopy(zh: "用时", en: "Time"), alignment: .center).frame(maxWidth: .infinity)

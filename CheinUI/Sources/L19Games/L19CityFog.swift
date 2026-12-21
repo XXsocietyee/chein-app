@@ -28,13 +28,14 @@ struct L19FogRiddle: Equatable {
 
 struct L19FogWalk: Equatable {
     /// mist.html districts (湖南路 · 东平路 · 武康路) and their % walked.
-    var districts: [(String, Int)] = [("湖南路", 8), ("东平路", 3), ("武康路", 0)]
+    var districts: [(String, Int)] = [("湖南路", 14), ("东平路", 2), ("武康路", 0)]
     var percent = 1.7
     var streets = 0
     var loops = 0
     var solved: Set<Int> = []
     var hinted: Set<Int> = []
-    var got: [Int] = []
+    /// mist.html opens with one find already in the book (图鉴 1).
+    var got: [Int] = [0]
     var pocketIndex = 0
     var fog = true
     var hideMe = false
@@ -152,13 +153,14 @@ private struct L19FogPassport: View {
     let steps: () -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var numeral: CGFloat = 72
     @State private var halo = false
 
     var body: some View {
         ZStack(alignment: .top) {
             if overMap {
                 L19ModeMap(center: L19Geo.wutong, distance: 2400) { L19ModeAnchor.content(L19Geo.wutong) }
-                    .overlay(L19ModeColor.veil.opacity(0.72))
+                    .overlay(L19ModeColor.veil.opacity(0.84))
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -167,7 +169,7 @@ private struct L19FogPassport: View {
                 Text("漫游护照").font(.chein(.footnote, weight: .semibold)).foregroundStyle(CheinColor.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(String(format: "%.1f", walk.percent))
-                        .font(.cheinDisplay(72, relativeTo: .largeTitle))
+                        .font(.system(size: numeral, weight: .heavy).width(.condensed)) // native-ok: display numeral, @ScaledMetric(relativeTo: .largeTitle)
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
                     Text("%").font(.chein(.title1, weight: .heavy)).foregroundStyle(CheinColor.textSecondary)

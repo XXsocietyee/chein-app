@@ -15,9 +15,9 @@ enum L19Geo {
     static let wutong = CLLocationCoordinate2D(latitude: 31.2066, longitude: 121.4388)
 
     /// A prototype board position (`x`, `y` in % of the 402 × 874 board, fixture `mono.shops[].x/y`) as WGS-84, about
-    /// 9 m per percent around `wutong`.
+    /// 4–7 m per percent around `wutong` (the board's pins cluster like the owner's v9 board at walking zoom).
     static func board(_ x: Double, _ y: Double, around center: CLLocationCoordinate2D = wutong) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: center.latitude - (y - 50) * 0.00009, longitude: center.longitude + (x - 50) * 0.0001)
+        CLLocationCoordinate2D(latitude: center.latitude - (y - 50) * 0.00006, longitude: center.longitude + (x - 50) * 0.000045)
     }
 
     /// WGS-84 → GCJ-02 (the published national datum transform). Outside China the point is unchanged.

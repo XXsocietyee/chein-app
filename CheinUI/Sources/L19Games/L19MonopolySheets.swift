@@ -606,9 +606,21 @@ struct L19MonoSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             listIntro("和地图一样的内容，按距离排列。")
             ForEach(board.shops.sorted { $0.meters < $1.meters }) { s in
-                shopRow(s, detail: "\(s.chance ? "机会格" : s.owner == nil ? "空店 · 可占" : (s.mine ? "你的店" : "\(s.owner ?? "") 的店") + " · " + s.levelName) · \(s.distance)")
+                shopRow(s, detail: listDetail(s))
             }
         }
+    }
+
+    private func listDetail(_ s: L19MonoShop) -> String {
+        let who: String
+        if s.chance {
+            who = "机会格"
+        } else if let owner = s.owner {
+            who = (s.mine ? "你的店" : "\(owner) 的店") + " · " + s.levelName
+        } else {
+            who = "空店 · 可占"
+        }
+        return who + " · " + s.distance
     }
 
     private var settings: some View {
