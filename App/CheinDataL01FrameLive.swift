@@ -248,6 +248,8 @@ final class L01FrameLive: L01FrameData {
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
 
     func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+        // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
+        if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
         let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
         do {
@@ -256,11 +258,19 @@ final class L01FrameLive: L01FrameData {
             let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
-            return .failed(message: "")
+            return Self.homeLoadIsCancelled(error) ? .loading : .failed(message: "")
         }
     }
 
+    var l01HomeReady: Bool { session?.restorationFinished != false }
+
+    /// QA-197: a read cancelled by a session change or a newer load is not a failure the home should report.
+    static func homeLoadIsCancelled(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> {
+        if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
         guard page > 0 else { return .empty }
         do {
@@ -269,7 +279,7 @@ final class L01FrameLive: L01FrameData {
             if rows.isEmpty && page == 1 { return .empty }
             return .loaded(L01LiveHomePage(cards: rows, hasMore: result.hasMore && !rows.isEmpty))
         } catch {
-            return .failed(message: "")
+            return Self.homeLoadIsCancelled(error) ? .loading : .failed(message: "")
         }
     }
 
