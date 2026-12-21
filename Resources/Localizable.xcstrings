@@ -1,6 +1,159 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "本机答题记录已损坏，无法恢复。可清除这条记录，按本队服务器进度继续。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The local answer record is damaged. You can clear it and continue from the team’s saved progress on the server."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机答题记录已损坏，无法恢复。可清除这条记录，按本队服务器进度继续。"
+          }
+        }
+      }
+    },
+    "清除损坏的本机记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear damaged local record"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除损坏的本机记录"
+          }
+        }
+      }
+    },
+    "清除这条本机答题记录？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear this local answer record?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除这条本机答题记录？"
+          }
+        }
+      }
+    },
+    "核对本队并清除" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify team and clear record"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核对本队并清除"
+          }
+        }
+      }
+    },
+    "未同步的选择和作答可能丢失。不会重发答案或更改服务器进度。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsynced choices and answers may be lost. No answers will be resent and server progress will stay unchanged."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未同步的选择和作答可能丢失。不会重发答案或更改服务器进度。"
+          }
+        }
+      }
+    },
+    "无法确认原记录，已停止清除。请刷新本队试局。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t verify the original record. Clearing stopped. Refresh the team session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确认原记录，已停止清除。请刷新本队试局。"
+          }
+        }
+      }
+    },
+    "玩法库剧情最多 4096 字，请缩短剧情。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shorten the game prompt to 4,096 characters or fewer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玩法库剧情最多 4096 字，请缩短剧情。"
+          }
+        }
+      }
+    },
+    "请将玩法库剧情中的制表符、不可见字符或组合表情换成普通文字。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace tabs, invisible characters, or joined emoji in the game prompt with plain text."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将玩法库剧情中的制表符、不可见字符或组合表情换成普通文字。"
+          }
+        }
+      }
+    },
+    "请在草稿中修正后另存新版。旧版和书签会保留。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit the draft and save a new version. The previous version and its bookmarks will be kept."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在草稿中修正后另存新版。旧版和书签会保留。"
+          }
+        }
+      }
+    },
     "继续填写第 %lld 场" : {
       "extractionState" : "manual",
       "localizations" : {

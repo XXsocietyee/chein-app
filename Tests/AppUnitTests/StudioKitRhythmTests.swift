@@ -1089,6 +1089,12 @@ final class StudioKitRhythmTests: XCTestCase {
             cards: ["22:00", "02:00", "查阅旧地图", "查阅旧报纸"]
         )
 
+        for index in -1...4 {
+            XCTAssertEqual(StudioKitSelection.archive(index).fits(item), (2...3).contains(index))
+        }
+        let malformed = board("timeWindow", cards: ["25:00", "02:00", "甲", "乙"])
+        XCTAssertFalse(StudioKitSelection.archive(2).fits(malformed))
+
         var play = StudioKitRhythmPlay()
 
         XCTAssertNil(play.answer(for: item))

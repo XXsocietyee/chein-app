@@ -253,6 +253,11 @@ struct StudioKitField: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var device = StudioKitFieldDevice()
 
+    private var checkpoint: StudioKitSelection? {
+        guard case .archive(let index?) = device.phase else { return nil }
+        return .archive(index)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let mode = StudioKitFieldMode(board: board) {
@@ -294,6 +299,11 @@ struct StudioKitField: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(scenePhase != .active)
+        .studioKitSelection(checkpoint) { saved in
+            guard case .archive(let index) = saved, saved.fits(board) else { return }
+            device.openArchive()
+            device.selectArchive(index)
+        }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active {
                 device.interrupt()
@@ -532,7 +542,8 @@ struct StudioKitField: View {
 
         Button {
             guard scenePhase == .active,
-                  let answer = device.takeArchiveAnswer(for: mode) else {
+                  case .archive(let index?) = device.phase,
+                  let answer = mode.archiveAnswer(index: index) else {
                 return
             }
             submit(answer)
@@ -621,17 +632,6 @@ private final class StudioKitFieldDevice: NSObject, ObservableObject, CLLocation
             return
         }
         phase = .archive(index)
-    }
-
-    func takeArchiveAnswer(for mode: StudioKitFieldMode) -> [String]? {
-        guard case .archive(let selected) = phase,
-              let selected,
-              let answer = mode.archiveAnswer(index: selected) else {
-            return nil
-        }
-
-        finish(.idle)
-        return answer
     }
 
     func takeAnswer(for mode: StudioKitFieldMode) -> [String]? {

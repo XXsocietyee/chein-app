@@ -16,6 +16,10 @@ extension StudioStory {
 
     /// Only authored data crosses this boundary. Never import runtime state or a server grant.
     static func decodeDocument(_ data: Data) throws -> StudioStory {
+        try decodeDocument(data, forLocalRepair: false)
+    }
+
+    private static func decodeDocument(_ data: Data, forLocalRepair: Bool) throws -> StudioStory {
         // Parse before Codable so duplicate keys and an explicit null echo cannot collapse
         // into a valid-looking optional. All other keys are required by the decoder.
         let sceneKeys = Set(["id", "game", "prompt", "items", "payoff", "route", "hint", "clueA", "clueB"].map { Data($0.utf8) })
@@ -32,7 +36,8 @@ extension StudioStory {
                   return Set(fields.keys).subtracting([echoKey]) == sceneKeys
               }) else { throw FileError.invalid }
         let doc = try JSONDecoder().decode(Document.self, from: data)
-        guard doc.format == doc.story.format, doc.story.issue == nil, doc.story.portable else { throw FileError.invalid }
+        guard doc.format == doc.story.format, doc.story.portable, doc.story.storedIssue == nil,
+              forLocalRepair || doc.story.kitPromptIssue == nil else { throw FileError.invalid }
         return doc.story
     }
 
@@ -60,7 +65,8 @@ extension StudioStory {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         guard let bytes = try file.read(upToCount: fileLimit + 1), bytes.count == size else { throw FileError.invalid }
-        var value = try decodeDocument(bytes)
+        // A legacy export may contain a kit prompt the player cannot display.
+        var value = try decodeDocument(bytes, forLocalRepair: true)
         value.reidentify()
         return value
     }

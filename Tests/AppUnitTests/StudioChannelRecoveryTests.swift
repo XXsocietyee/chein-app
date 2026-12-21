@@ -1,11 +1,16 @@
 #if DEBUG
+import CryptoKit
 import XCTest
 @testable import Questify
 
 @MainActor private final class ChannelCheckpointStorage: ProjectEditDataStorage {
     var rows = [String: Data]()
     var discardWrites = false
-    func read(_ key: String) throws -> Data? { rows[key] }
+    var failReads = false
+    func read(_ key: String) throws -> Data? {
+        guard !failReads else { throw ProjectEditError.persistenceUnavailable }
+        return rows[key]
+    }
     func write(_ data: Data, key: String) throws { if !discardWrites { rows[key] = data } }
     func remove(_ key: String) throws { rows[key] = nil }
 }
@@ -230,6 +235,72 @@ import XCTest
         let key = try XCTUnwrap(backend.rows.keys.first { !$0.hasSuffix(".seal") })
         backend.rows[key]?.append(42)
         XCTAssertThrowsError(try store.recover(state(), now: time))
+    }
+
+    private func damageEvidence(_ store: StudioChannelRecovery) throws -> StudioChannelRecovery.DamagedRecord {
+        var evidence: StudioChannelRecovery.DamagedRecord?
+        XCTAssertThrowsError(try store.recover(state(), now: time)) {
+            evidence = $0 as? StudioChannelRecovery.DamagedRecord
+        }
+        return try XCTUnwrap(evidence)
+    }
+
+    func testDiscardRequiresSameOwnerRoomRevisionSlotAndOnlyRemovesDamagedRecord() async throws {
+        let store = try journal()
+        _ = try store.save(.init(order: ["秘文一"]), pending: nil, for: state(), replacing: nil, now: time)
+        let key = try XCTUnwrap(backend.rows.keys.first { !$0.hasSuffix(".seal") })
+        backend.rows[key]?.append(42)
+        let other = try journal(account: 2), command = answer()
+        _ = try other.save(.init(), pending: command, for: state(), replacing: nil, now: time)
+        let original = backend.rows
+        let evidence = try damageEvidence(store)
+        var differentSlot = state()
+        differentSlot.mySlot = 3
+        for changed in [state(id: UUID()), state(4), differentSlot, state(options: ["甲", "乙"])] {
+            XCTAssertThrowsError(try store.discardDamaged(evidence, verified: changed))
+        }
+        XCTAssertThrowsError(try other.discardDamaged(evidence, verified: state()))
+        XCTAssertTrue(backend.rows == original)
+        try store.discardDamaged(evidence, verified: state())
+        XCTAssertTrue(backend.rows == original.filter { $0.key != key })
+        XCTAssertEqual(try store.recover(state(), now: time).outcome, .none)
+        XCTAssertEqual(try other.recover(state(), now: time).pending?.requestId, command.requestId)
+        _ = try store.save(.init(order: ["秘文二"]), pending: nil, for: state(), replacing: nil, now: time)
+        XCTAssertEqual(try store.recover(state(), now: time).progress.order, ["秘文二"])
+    }
+
+    func testDiscardPreservesReadFailuresMissingKeysUnknownSchemasAndConcurrentWrites() async throws {
+        let store = try journal(), command = answer()
+        _ = try store.save(.init(), pending: command, for: state(), replacing: nil, now: time)
+        let key = try XCTUnwrap(backend.rows.keys.first { !$0.hasSuffix(".seal") })
+        let secret = try XCTUnwrap(backend.rows[key + ".seal"])
+        let valid = backend.rows
+        backend.rows[key] = Data([1, 2])
+        let evidence = try damageEvidence(store)
+        func expectProtected() {
+            let before = backend.rows
+            XCTAssertThrowsError(try store.recover(state(), now: time)) {
+                XCTAssertFalse($0 is StudioChannelRecovery.DamagedRecord)
+            }
+            XCTAssertThrowsError(try store.discardDamaged(evidence, verified: state()))
+            XCTAssertTrue(before == backend.rows)
+        }
+        backend.failReads = true
+        expectProtected()
+        backend.failReads = false
+        backend.rows[key + ".seal"] = nil
+        expectProtected()
+        backend.rows[key + ".seal"] = secret
+        backend.rows[key]?.append(3)
+        XCTAssertThrowsError(try store.discardDamaged(evidence, verified: state()))
+        XCTAssertTrue(backend.rows[key] == Data([1, 2, 3]))
+        let future = try AES.GCM.seal(Data(#"{"version":2}"#.utf8), using: SymmetricKey(data: secret),
+                                      authenticating: Data(key.utf8))
+        backend.rows[key] = try XCTUnwrap(future.combined)
+        expectProtected()
+        backend.rows = valid
+        XCTAssertThrowsError(try store.discardDamaged(evidence, verified: state()))
+        XCTAssertEqual(try store.recover(state(), now: time).pending?.requestId, command.requestId)
     }
 }
 #endif

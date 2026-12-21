@@ -68,6 +68,11 @@ import Foundation
         var pending: StudioRemoteRoute.Answer?
         var outcome: Outcome = .none
     }
+    /// Ephemeral evidence for an explicit discard. Never retain the key or the damaged payload.
+    struct DamagedRecord: Error, Equatable {
+        let binding: Binding
+        fileprivate let fingerprint: Data
+    }
     private struct Record: Codable {
         let generation: UUID
         let saved: Date
@@ -110,12 +115,40 @@ import Foundation
         return generated
     }
 
-    private func read() throws -> Record? {
+    private func read(checking state: StudioChannelState? = nil) throws -> Record? {
         guard let data = try storage.read(key) else { return nil }
         guard data.count <= 128 * 1024 else { throw APIError.malformedResponse }
-        let payload = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: secret(create: false),
-                                       authenticating: Data(key.utf8))
+        let material = try secret(create: false)
+        let scope = Data(key.utf8)
+        func damage() -> Error {
+            guard let state, state.mySlot != nil else { return APIError.malformedResponse }
+            let digest = HMAC<SHA256>.authenticationCode(for: scope + data, using: material)
+            return DamagedRecord(binding: Binding(state), fingerprint: Data(digest))
+        }
+        // The v1 combined box requires a 12-byte nonce and 16-byte tag.
+        guard data.count >= 28 else { throw damage() }
+        let payload: Data
+        do {
+            payload = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: material, authenticating: scope)
+        } catch CryptoKitError.authenticationFailure {
+            throw damage()
+        }
+        // Authenticated but unknown formats may belong to a newer app. Keep them intact.
         return try JSONDecoder().decode(Record.self, from: payload)
+    }
+
+    /// After explicit consent and a fresh membership/room read. No suspension between
+    /// rechecking the exact v1 slot and removing it. A valid replacement always wins.
+    func discardDamaged(_ evidence: DamagedRecord, verified state: StudioChannelState) throws {
+        guard state.valid, evidence.binding == Binding(state) else { throw APIError.invalidRequest }
+        do {
+            _ = try read(checking: state)
+        } catch let current as DamagedRecord where current == evidence {
+            try storage.remove(key)
+            guard try storage.read(key) == nil else { throw ProjectEditError.persistenceUnavailable }
+            return
+        }
+        throw ProjectEditError.persistenceUnavailable
     }
 
     /// MainActor, no suspension between generation check, write and readback. A second
@@ -150,7 +183,7 @@ import Foundation
     /// from another player's progress, the scene number, or a local network timeout.
     func recover(_ state: StudioChannelState, readStarted: Date? = nil, now: Date = Date()) throws -> Checkpoint {
         guard state.valid else { throw APIError.malformedResponse }
-        guard let record = try read() else { return Checkpoint() }
+        guard let record = try read(checking: state) else { return Checkpoint() }
         let binding = Binding(state)
         let prior = record.binding
         let age = now.timeIntervalSince(record.saved)

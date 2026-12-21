@@ -4,6 +4,7 @@ import SwiftUI
 /// action, review confirmation or submission can be restored by this type.
 enum StudioKitSelection: Codable, Equatable {
     case choice(Int)
+    case archive(Int)
     case reasoning(StudioKitReasoningRound.Selection, Int?)
     case levels([Int: Int])
     case reviewed(Set<Int>, Int?)
@@ -16,6 +17,10 @@ enum StudioKitSelection: Codable, Equatable {
         switch (board.kind, self) {
         case (_, .choice(let i)) where ["qa", "trueFalse", "predict", "branch", "profile", "hiddenObject"].contains(board.kind):
             return range.contains(i)
+        case ("timeWindow", .archive(let i)):
+            return (2...3).contains(i) && StudioKitRhythmGame(board) != nil
+        case (_, .archive(let i)):
+            return StudioKitFieldMode(board: board)?.archiveAnswer(index: i) != nil
         case (_, .reasoning):
             return StudioKitReasoningRound(board: board, restoring: self) != nil
         case ("mixer", .levels(let values)):

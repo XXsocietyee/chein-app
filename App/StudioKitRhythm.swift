@@ -982,6 +982,7 @@ struct StudioKitRhythm: View {
 
     private var checkpoint: StudioKitSelection? {
         switch board.kind {
+        case "timeWindow": return play.selection.map(StudioKitSelection.archive)
         case "mixer": return play.levels.isEmpty ? nil : .levels(play.levels)
         case "blindTaste", "musicCorner": return play.revealed.isEmpty ? nil : .reviewed(play.revealed, play.selection)
         default: return nil
@@ -1003,6 +1004,7 @@ struct StudioKitRhythm: View {
         .studioKitSelection(checkpoint) { saved in
             guard saved.fits(board) else { return }
             switch saved {
+            case .archive(let index): play.selection = index
             case .levels(let values): play.levels = values
             case .reviewed(let seen, let choice): play.revealed = seen; play.selection = choice
             default: break

@@ -85,6 +85,8 @@ struct StudioClipStage: Hashable {
     @State private var checkpoint = StudioChannelRecovery.Checkpoint()
     @State private var pendingEdit: Task<Void, Never>?
     @State private var storageFailed = false
+    @State private var damaged: StudioChannelRecovery.DamagedRecord?
+    @State private var discardRequest: StudioChannelRecovery.DamagedRecord?
     @State private var retry: StudioRemoteRoute?
     @State private var retryDiscussion: StudioChannelRecovery.Binding?
     @State private var operation: Task<Void, Never>?
@@ -115,7 +117,9 @@ struct StudioClipStage: Hashable {
                         .accessibilityIdentifier("studio.channel.refresh")
                     if operation != nil { ProgressView() }
                     if !message.isEmpty { Text(message) }
-                    if storageFailed {
+                    if let damaged, storageFailed, checkpoint.pending == nil, room != nil {
+                        damagedActions(damaged)
+                    } else if storageFailed {
                         Text("本机暂不能保护答题记录，请解锁后刷新。未确认的答案不会自动发送。")
                     } else if let pending = checkpoint.pending, room != nil {
                         Text("上次作答尚未确认。请刷新核对，或用原编号重试。")
@@ -333,6 +337,23 @@ struct StudioClipStage: Hashable {
         .onDisappear { saveEdits(); invalidate() }
     }
 
+    @ViewBuilder private func damagedActions(_ damaged: StudioChannelRecovery.DamagedRecord) -> some View {
+        Text("本机答题记录已损坏，无法恢复。可清除这条记录，按本队服务器进度继续。")
+        Button("清除损坏的本机记录", role: .destructive) { discardRequest = damaged }
+            .accessibilityIdentifier("studio.channel.recovery.discard")
+            .confirmationDialog("清除这条本机答题记录？", isPresented: Binding(
+                get: { current && discardRequest == damaged },
+                set: { if !$0 { discardRequest = nil } }
+            ), titleVisibility: .visible, presenting: discardRequest) { evidence in
+                Button("核对本队并清除", role: .destructive) {
+                    perform(.state(source.teamID), discarding: evidence)
+                }
+                Button("取消", role: .cancel) {}
+            } message: { _ in
+                Text("未同步的选择和作答可能丢失。不会重发答案或更改服务器进度。")
+            }
+    }
+
     @ViewBuilder private func play(_ room: StudioChannelState) -> some View {
         Text(room.prompt ?? "")
         if let hint = room.hint, !hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -456,6 +477,8 @@ struct StudioClipStage: Hashable {
         pendingEdit = nil
         checkpoint = .init()
         storageFailed = false
+        damaged = nil
+        discardRequest = nil
         order = []
         siteEntry = ""
         siteRoute = nil
@@ -480,13 +503,21 @@ struct StudioClipStage: Hashable {
             case .restored: message = checkpoint.pending == nil ? "已恢复本机未提交的进度。" : ""
             case .none: break
             }
+        } catch let evidence as StudioChannelRecovery.DamagedRecord {
+            damaged = evidence
+            storageFailed = true
         } catch { storageFailed = true }
     }
 
     private var invitedVersion: StudioReleaseInvitation? { StudioReleaseInvitation(invitation) }
 
-    private func perform(_ route: StudioRemoteRoute) {
+    private func perform(_ route: StudioRemoteRoute, discarding evidence: StudioChannelRecovery.DamagedRecord? = nil) {
         guard operation == nil, current, scenePhase == .active else { return }
+        if let evidence {
+            guard case .state(let team) = route, team == source.teamID, storageFailed,
+                  checkpoint.pending == nil, damaged == evidence,
+                  let room, StudioChannelRecovery.Binding(room) == evidence.binding else { return }
+        }
         let retryingAnswer = checkpoint.pending != nil
         if case .answer(let input) = route {
             guard let room, !storageFailed else { return }
@@ -600,6 +631,16 @@ struct StudioClipStage: Hashable {
                     return
                 }
                 guard updated.follows(beforeCommand, for: route) else { throw APIError.malformedResponse }
+                if let evidence {
+                    guard scenePhase == .active, damaged == evidence, checkpoint.pending == nil else { return }
+                    do {
+                        try journal().discardDamaged(evidence, verified: updated)
+                    } catch {
+                        invalidate()
+                        message = "无法确认原记录，已停止清除。请刷新本队试局。"
+                        return
+                    }
+                }
                 if case .launchPublic(let launch) = route {
                     await reread(previous: updated, generation: generation, note: nil, launch: launch)
                     return

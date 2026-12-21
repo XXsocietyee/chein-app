@@ -123,11 +123,20 @@ final class StudioKitFieldTests: XCTestCase {
             )
             let mode = try XCTUnwrap(StudioKitFieldMode(board: input))
 
+            for index in 0...1 {
+                let draft = StudioKitSelection.archive(index)
+                let saved = try JSONEncoder().encode(draft)
+                XCTAssertEqual(try JSONDecoder().decode(StudioKitSelection.self, from: saved), draft)
+                XCTAssertTrue(draft.fits(input))
+                XCTAssertFalse(draft.fits(board(kind: "qa", number: 0)))
+                XCTAssertFalse(draft.fits(board(kind: kind, number: number, cards: ["甲"])))
+            }
             XCTAssertEqual(mode.archiveAnswer(index: 0), ["archive", "0"])
             XCTAssertEqual(mode.archiveAnswer(index: 1), ["archive", "1"])
 
             for invalid in [Int.min, -1, 2, 3, Int.max] {
                 XCTAssertNil(mode.archiveAnswer(index: invalid))
+                XCTAssertFalse(StudioKitSelection.archive(invalid).fits(input))
             }
         }
     }

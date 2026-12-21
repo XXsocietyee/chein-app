@@ -192,10 +192,15 @@ private struct StudioPlay: Identifiable {
             Button("编辑草稿") { editing = project }.accessibilityIdentifier("studio.edit.\(project.id)")
             ForEach(project.editions.reversed()) { edition in
                 let current = project.current == edition.id
+                let repair = edition.story.kitPromptIssue
                 let resume = edition.run != StudioRun() && edition.run.index < edition.story.scenes.count
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: "\(edition.story.title) · v\(edition.id)" + (current ? " · 当前" : ""))
                         .accessibilityIdentifier("studio.edition.\(edition.id).\(project.id)")
+                    if let repair {
+                        Text(verbatim: repair)
+                        Text("请在草稿中修正后另存新版。旧版和书签会保留。").font(.footnote)
+                    }
                     if edition.story != project.draft {
                         let delta = StudioRevisionDiff(old: edition.story, new: project.draft)
                         Text(verbatim: "草稿相对本版　新增 \(delta.added)　移除 \(delta.removed)　修改 \(delta.modified)　移动 \(delta.moved)"
@@ -211,6 +216,7 @@ private struct StudioPlay: Identifiable {
                             playing = StudioPlay(projectID: project.id, version: edition.id, story: edition.story,
                                                  initial: resume ? edition.run : StudioRun())
                         }
+                        .disabled(repair != nil)
                         .accessibilityIdentifier("studio.play.\(edition.id).\(project.id)")
                         if !current || edition.story != project.draft {
                             Button("恢复版本") {
@@ -239,11 +245,13 @@ private struct StudioPlay: Identifiable {
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("studio.adapt.\(edition.id).\(project.id)")
                         StudioExportButton(story: edition.story, version: edition.id)
+                            .disabled(repair != nil)
                             .buttonStyle(.borderless)
                     }
                     #if DEBUG
                     if remotePreview != nil {
                         Button("TEST 预览") { remoteEdition = edition }
+                            .disabled(repair != nil)
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("studio.test.\(edition.id).\(project.id)")
                     }
@@ -261,7 +269,7 @@ private struct StudioPlay: Identifiable {
     }
 
     private func importDraft(_ story: StudioStory) {
-        guard story.issue == nil else { importFailed = true; return }
+        guard story.storedIssue == nil else { importFailed = true; return }
         var copy = story
         copy.reidentify()
         let project = StudioProject(draft: copy)
@@ -447,7 +455,9 @@ private struct StudioDocument: FileDocument {
                     .disabled(issue != nil).accessibilityIdentifier("studio.preview")
                     Button("保存为本机试玩版") { save(freeze: true) }
                         .disabled(issue != nil).accessibilityIdentifier("studio.freeze")
-                    if project.adaptation == nil { StudioExportButton(story: draft, version: nil) }
+                    if project.adaptation == nil {
+                        StudioExportButton(story: draft, version: nil).disabled(issue != nil)
+                    }
                 }
             }
             #if DEBUG

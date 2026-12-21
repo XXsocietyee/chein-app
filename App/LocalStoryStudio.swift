@@ -93,9 +93,13 @@ struct StudioStory: Codable, Equatable {
             usesClip ? StudioClipReference(key: clueA)?.receipt : nil
         }
 
-        var issue: String? { issue(receipts: clipReceipt.map { [$0] } ?? []) }
+        var issue: String? { storedIssue(receipts: clipReceipt.map { [$0] } ?? []) ?? kitPromptIssue }
 
-        fileprivate func issue(receipts: Set<String>?) -> String? {
+        fileprivate var kitPromptIssue: String? {
+            game == .kit ? StudioKitProjection.promptIssue(prompt) : nil
+        }
+
+        fileprivate func storedIssue(receipts: Set<String>?) -> String? {
             if prompt.studioBlank { return payoff.studioBlank ? "请填写剧情和完成后的回应" : "请填写剧情" }
             if payoff.studioBlank { return "请填写完成后的回应" }
             // Imported documents do not pass through replacingInteraction. Only clip.clueA
@@ -150,16 +154,26 @@ struct StudioStory: Codable, Equatable {
     var hasEcho: Bool { scenes.contains { $0.echo != nil } }
     private static let privateClipIssue = "请从正文和标题移除音视频引用或回执"
 
-    var issue: String? { issue(receipts: Set(scenes.compactMap(\.clipReceipt))) }
+    var issue: String? { storedIssue ?? kitPromptIssue }
+
+    var kitPromptIssue: String? {
+        for (index, scene) in scenes.enumerated() {
+            if let reason = scene.kitPromptIssue { return "第 \(index + 1) 场 · " + reason }
+        }
+        return nil
+    }
+
+    // Preserve preflight-incompatible manuscripts for repair without accepting them for play.
+    var storedIssue: String? { storedIssue(receipts: Set(scenes.compactMap(\.clipReceipt))) }
 
     // An empty set still rejects clip keys. Only the archive compatibility check passes nil.
-    fileprivate func issue(receipts: Set<String>?) -> String? {
+    fileprivate func storedIssue(receipts: Set<String>?) -> String? {
         guard !title.studioBlank else { return "请填写主题名称" }
         if let receipts, title.containsStudioClip(receipts) { return Self.privateClipIssue }
         guard !scenes.isEmpty else { return "请添加一个场景" }
         guard Set(scenes.map(\.id)).count == scenes.count else { return "场景编号重复" }
         for (index, scene) in scenes.enumerated() {
-            if let issue = scene.issue(receipts: receipts) { return "第 \(index + 1) 场 · " + issue }
+            if let issue = scene.storedIssue(receipts: receipts) { return "第 \(index + 1) 场 · " + issue }
         }
         return routeIssue
     }
@@ -175,7 +189,7 @@ struct StudioStory: Codable, Equatable {
         guard Set(scenes.map(\.id)).count == scenes.count else { return [] }
         let receipts = Set(scenes.compactMap(\.clipReceipt))
         return scenes.enumerated().compactMap { index, scene in
-            guard let reason = scene.issue(receipts: receipts) else { return nil }
+            guard let reason = scene.storedIssue(receipts: receipts) ?? scene.kitPromptIssue else { return nil }
             return WritingIssue(id: scene.id, number: index + 1, reason: reason)
         }
     }
@@ -344,7 +358,7 @@ struct StudioRun: Codable, Equatable {
     mutating func prepareKit(in story: StudioStory, now: Date = Date()) {
         guard !solved, kit == nil, story.scenes.indices.contains(index) else { return }
         let scene = story.scenes[index]
-        guard scene.game == .kit, valid(in: story) else { return }
+        guard scene.game == .kit, scene.kitPromptIssue == nil, valid(in: story) else { return }
         kit = StudioKitRules.open(scene.items, scene.clueA, scene.clueB,
                                   prompt: scene.prompt, challengeId: UUID(), now: now)
         if kit != nil { bind(to: story) }
@@ -500,8 +514,8 @@ struct StudioProject: Identifiable, Equatable, Codable {
         var state = ArchiveState.active
         for (offset, edition) in editions.enumerated() {
             guard edition.id == offset + 1, edition.run.valid(in: edition.story) else { return .invalid }
-            if edition.story.issue != nil {
-                guard edition.story.issue(receipts: nil) == nil else { return .invalid }
+            if edition.story.storedIssue != nil {
+                guard edition.story.storedIssue(receipts: nil) == nil else { return .invalid }
                 state = .isolated
             }
         }
@@ -527,8 +541,9 @@ struct StudioArchive: Codable, Equatable {
 
     var frozenEditions: [FrozenCopy] {
         projects.flatMap { project in
-            project.editions.reversed().map { edition in
-                FrozenCopy(id: "\(project.id.uuidString)-v\(edition.id)", version: edition.id, story: edition.story,
+            project.editions.reversed().compactMap { edition -> FrozenCopy? in
+                guard edition.story.kitPromptIssue == nil else { return nil }
+                return FrozenCopy(id: "\(project.id.uuidString)-v\(edition.id)", version: edition.id, story: edition.story,
                            adaptation: project.adaptation)
             }
         }

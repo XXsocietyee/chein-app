@@ -14,10 +14,19 @@ enum StudioKitProjection {
         let values: [String]
     }
 
+    // Editor and player must accept the same prompt without altering the authored bytes.
+    static func promptIssue(_ text: String) -> String? {
+        let limit = 4096
+        guard !safeText(text, limit: limit, multiline: true) else { return nil }
+        return text.unicodeScalars.count > limit
+            ? "玩法库剧情最多 4096 字，请缩短剧情。"
+            : "请将玩法库剧情中的制表符、不可见字符或组合表情换成普通文字。"
+    }
+
     /// 仅验证公开板面。题面必须与调用方持有的原始 UTF-8 内容完全一致。
     static func valid(_ board: StudioKitBoard, prompt: String) -> Bool {
         guard StudioKitRules.kinds.contains(board.kind),
-              safeText(board.prompt, limit: 4096, multiline: true),
+              promptIssue(board.prompt) == nil,
               board.prompt.utf8.elementsEqual(prompt.utf8),
               board.cards.count <= 16,
               board.cards.allSatisfy(validCard),

@@ -478,6 +478,100 @@ final class LocalStoryStudioTests: XCTestCase {
         }
     }
 
+    private func kitScene(_ prompt: String) -> StudioStory.Scene {
+        .init(game: .kit, prompt: prompt, items: "trueFalse", payoff: "已核对", clueA: "甲\n乙", clueB: "乙")
+    }
+
+    func testKitPromptPreflightMatchesThePlayerBeforeFreeze() throws {
+        let limit = String(repeating: "风", count: 4096)
+        let invalid = ["甲\t乙", "厨师👨‍🍳", "甲\u{2028}乙", "甲\u{200B}乙", limit + "雨"]
+        for prompt in invalid + ["甲\n乙", "甲\r\n乙", "风筝🪁", limit] {
+            let scene = kitScene(prompt)
+            let story = StudioStory(title: "试写", style: .paper, scenes: [scene])
+            let board = try XCTUnwrap(StudioKitRules.open(scene.items, scene.clueA, scene.clueB,
+                                                        prompt: prompt, challengeId: UUID(), now: Date()))
+            let allowed = !invalid.contains(prompt)
+            XCTAssertEqual(StudioKitProjection.valid(board, prompt: prompt), allowed)
+            var project = StudioProject(draft: story)
+            var run = StudioRun()
+            run.prepareKit(in: story)
+            if allowed {
+                XCTAssertTrue(story.writingIssues.isEmpty)
+                XCTAssertNil(story.issue)
+                try project.freeze()
+                XCTAssertNotNil(run.kit)
+                try project.bookmark(run, version: 1)
+                XCTAssertEqual(try StudioStory.decodeDocument(story.encodedFile()), story)
+            } else {
+                let issue = try XCTUnwrap(scene.issue)
+                XCTAssertEqual(story.issue, "第 1 场 · " + issue)
+                XCTAssertEqual(story.writingIssues.first?.reason, issue)
+                XCTAssertTrue(issue.contains(prompt == limit + "雨" ? "4096" : "不可见字符"))
+                XCTAssertNil(run.kit)
+                XCTAssertThrowsError(try project.freeze())
+                XCTAssertTrue(project.editions.isEmpty)
+                XCTAssertThrowsError(try story.encodedFile())
+            }
+        }
+    }
+
+    func testLegacyKitEditionRemainsEditableWithOriginalBookmarkAndOtherProjects() throws {
+        struct Legacy: Encodable {
+            let id = UUID()
+            let current = 1
+            let draft: StudioStory
+            let editions: [StudioProject.Edition]
+        }
+        let old = StudioStory(title: "旧稿", style: .paper, scenes: [
+            .init(game: .scratch, prompt: "开封", items: "回信", payoff: "拆开"), kitScene("甲\t乙")
+        ])
+        var run = StudioRun()
+        XCTAssertTrue(run.submit(.reveal, for: old.scenes[0].id, in: old))
+        run.advance(from: old.scenes[0].id, in: old)
+        XCTAssertEqual(run.index, 1)
+        let legacy = Legacy(draft: old, editions: [.init(id: 1, story: old, run: run)])
+        let saved = try JSONDecoder().decode(StudioProject.self, from: JSONEncoder().encode(legacy))
+        var ordinary = StudioProject(draft: .greenhouse())
+        try ordinary.freeze()
+        let bytes = try JSONEncoder().encode(PriorLibrary(projects: [saved, ordinary]))
+        var library = try JSONDecoder().decode(StudioArchive.self, from: bytes)
+        XCTAssertEqual(library.isolatedCount, 0)
+        XCTAssertEqual(library.projects, [saved, ordinary])
+        XCTAssertEqual(library.frozenEditions.map(\.story), [ordinary.draft])
+        library.projects[0].restore(1)
+        XCTAssertThrowsError(try library.projects[0].freeze())
+        let target = try XCTUnwrap(library.projects[0].draft.writingIssues.first)
+        XCTAssertEqual(target.number, 2)
+        library.projects[0].draft[editing: target.id]?.prompt = "甲 乙"
+        try library.projects[0].freeze()
+        let reloaded = try JSONDecoder().decode(StudioArchive.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(reloaded.projects[0].current, 2)
+        XCTAssertEqual(reloaded.projects[0].editions.first, saved.editions.first)
+        XCTAssertEqual(reloaded.projects[1], ordinary)
+        XCTAssertEqual(reloaded.frozenEditions.map(\.version), [2, 1])
+    }
+
+    func testLegacyKitFileCanBeRepairedLocallyWithoutRelaxingRemoteOrPrivacyChecks() throws {
+        struct Export: Encodable {
+            let format = "chein.studio/1"
+            let story: StudioStory
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var old = StudioStory(title: "修复", style: .paper, scenes: [kitScene("厨师👨‍🍳")])
+        let bytes = try JSONEncoder().encode(Export(story: old))
+        XCTAssertThrowsError(try StudioStory.decodeDocument(bytes))
+        try bytes.write(to: file)
+        var draft = try StudioStory.readFile(file)
+        XCTAssertEqual(draft.scenes[0].prompt, old.scenes[0].prompt)
+        XCTAssertNotNil(draft.issue)
+        draft.scenes[0].prompt = "厨师"
+        XCTAssertEqual(try StudioStory.decodeDocument(draft.encodedFile()), draft)
+        old.scenes[0].hint = "audio:7:1:" + String(repeating: "a", count: 64)
+        try JSONEncoder().encode(Export(story: old)).write(to: file)
+        XCTAssertThrowsError(try StudioStory.readFile(file))
+    }
+
     private struct PriorLibrary: Codable {
         let projects: [StudioProject]
     }
