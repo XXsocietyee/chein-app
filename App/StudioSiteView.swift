@@ -15,7 +15,7 @@ import SwiftUI
             VStack(alignment: .leading, spacing: 12) {
                 Text(verbatim: puzzle.landmark).font(.headline)
                 HStack {
-                    if StudioSitePuzzle.allowsVisit(puzzle.landmark) {
+                    if StudioRouteSurveyRecord.publicQuery(puzzle.landmark) != nil {
                         routeButton(.field, title: "现场观察")
                     }
                     routeButton(.archive, title: "闭场或室内查档")
@@ -75,13 +75,48 @@ import SwiftUI
     }
 }
 
-/// Keep Apple's exact map item for the walking handoff. Only the displayed landmark
+/// MapKit can classify public landmarks as POIs or named addresses.
+/// Only a reviewed catalog entry may include its address in the query.
+struct StudioSiteLookup {
+    let id = UUID()
+    let landmark: String
+    let address: String?
+
+    init?(landmark: String, reviewedAddress: String?) {
+        if let reviewedAddress {
+            guard StudioRouteSurveyRecord.publicLabel(landmark, limit: 128),
+                  StudioRouteSurveyRecord.publicLabel(reviewedAddress, limit: 256) else { return nil }
+            self.landmark = landmark
+        } else {
+            guard let name = StudioRouteSurveyRecord.publicQuery(landmark) else { return nil }
+            self.landmark = name
+        }
+        address = reviewedAddress
+    }
+
+    var query: String { (address.map { $0 + " " } ?? "") + landmark }
+
+    func accepts(name: String?, title: String?, isCurrentLocation: Bool) -> Bool {
+        guard !isCurrentLocation, let name, StudioRouteSurveyRecord.publicLabel(name, limit: 128) else { return false }
+        if let address { return name == landmark && title?.contains(address) == true }
+        func compact(_ text: String) -> String {
+            text.precomposedStringWithCompatibilityMapping.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+        let source = compact(landmark), label = compact(name)
+        return label.count >= 2 && (source.hasSuffix(label) || label.hasSuffix(source))
+    }
+
+    func isCurrent(_ current: Self?, active: Bool) -> Bool { active && current?.id == id }
+}
+
+/// Keep Apple's exact map item for the walking handoff. Only the displayed public label
 /// goes into a user-initiated search. No GPS request and no access to the puzzle key.
 @MainActor struct StudioSiteSearch: View {
     let landmark: String
     var reviewedAddress: String? = nil
     var authorize: ((@escaping () -> Void) -> Void)? = nil
     @Environment(\.scenePhase) private var phase
+    @State private var lookup: StudioSiteLookup?
     @State private var search: MKLocalSearch?
     @State private var results: [MKMapItem] = []
     @State private var failed = false
@@ -89,22 +124,24 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(search == nil ? "用苹果地图搜索此地标" : "正在搜索…", action: find)
-                .disabled(search != nil)
+                .disabled(search != nil || phase != .active)
                 .accessibilityIdentifier("studio.site.search")
             ForEach(results.indices, id: \.self) { index in
                 let item = results[index]
                 Button {
+                    guard let target = lookup else { return }
                     let open = {
-                        guard phase == .active, results.contains(where: { $0 === item }) else { return }
+                        guard target.isCurrent(lookup, active: phase == .active),
+                              results.contains(where: { $0 === item }) else { return }
                         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking],
                                         from: nil) { opened in
                             Task { @MainActor in
-                                guard !opened, results.contains(where: { $0 === item }) else { return }
+                                guard !opened, target.isCurrent(lookup, active: phase == .active) else { return }
                                 failed = true
                             }
                         }
                     }
-                    if let authorize { authorize(open) } else { open() }
+                    if let authorize { authorize(open) } else if target.address == nil { open() }
                 } label: {
                     VStack(alignment: .leading) {
                         Label("步行前往\(item.name ?? "")", systemImage: "figure.walk")
@@ -118,29 +155,38 @@ import SwiftUI
             }
         }
         .onDisappear { reset() }
-        .onChange(of: phase) { _, value in if value == .background { reset() } }
+        .onChange(of: phase) { _, value in if value != .active { reset() } }
+        .onChange(of: landmark) { _, _ in reset() }
+        .onChange(of: reviewedAddress) { _, _ in reset() }
     }
 
     private func find() {
         guard search == nil, phase == .active else { return }
         reset()
+        guard let target = StudioSiteLookup(landmark: landmark, reviewedAddress: reviewedAddress),
+              reviewedAddress == nil || authorize != nil else { failed = true; return }
+        lookup = target
+        if let authorize { authorize { begin(target) } } else { begin(target) }
+    }
+
+    private func begin(_ target: StudioSiteLookup) {
+        guard target.isCurrent(lookup, active: phase == .active), search == nil else { return }
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = (reviewedAddress.map { $0 + " " } ?? "") + landmark
+        request.naturalLanguageQuery = target.query
+        request.resultTypes = [.pointOfInterest, .address]
         let current = MKLocalSearch(request: request)
         search = current
         Task { @MainActor in
             do {
                 let response = try await current.start()
-                guard search === current else { return }
+                guard target.isCurrent(lookup, active: phase == .active), search === current else { return }
                 results = Array(response.mapItems.filter {
-                    guard let name = $0.name, !name.isEmpty, CLLocationCoordinate2DIsValid($0.placemark.coordinate)
-                    else { return false }
-                    guard let reviewedAddress else { return true }
-                    return name == landmark && $0.placemark.title?.contains(reviewedAddress) == true
+                    CLLocationCoordinate2DIsValid($0.placemark.coordinate) &&
+                    target.accepts(name: $0.name, title: $0.placemark.title, isCurrentLocation: $0.isCurrentLocation)
                 }.prefix(5))
                 failed = results.isEmpty
             } catch {
-                guard search === current else { return }
+                guard target.isCurrent(lookup, active: phase == .active), search === current else { return }
                 failed = true
             }
             search = nil
@@ -148,6 +194,7 @@ import SwiftUI
     }
 
     private func reset() {
+        lookup = nil
         search?.cancel()
         search = nil
         results = []

@@ -172,6 +172,93 @@ final class StudioSiteTests: XCTestCase {
         }
     }
 
+    func testLocalSiteFiltersPrivateLabelsBeforeSearchAndArchiveStillRequiresTheAnswer() throws {
+        for text in ["31.001,121.001", "电话 13800000000", "住 宅", "公·寓", "答-案", "我 家",
+                     "某处 仅查档", "https://example.invalid", "　　－　", "住宅\u{200B}内"] {
+            var scene = sample()
+            scene.clueA = text
+            let puzzle = try XCTUnwrap(StudioSitePuzzle(scene: scene))
+            XCTAssertNil(StudioSiteLookup(landmark: puzzle.landmark, reviewedAddress: nil))
+            XCTAssertFalse(puzzle.accepts("", via: .archive))
+            XCTAssertFalse(puzzle.accepts("四", via: .archive))
+            XCTAssertTrue(puzzle.accepts("三", via: .archive))
+        }
+    }
+
+    func testPublicLandmarkCanBeSearchedWithoutLocationButStaleCallbacksCannotOpenMaps() throws {
+        let puzzle = try XCTUnwrap(StudioSitePuzzle(scene: sample()))
+        let first = try XCTUnwrap(StudioSiteLookup(landmark: puzzle.landmark, reviewedAddress: nil))
+        XCTAssertEqual(first.query, "上海 外白渡桥")
+        XCTAssertTrue(first.accepts(name: "外白渡桥", title: nil, isCurrentLocation: false))
+        XCTAssertFalse(first.accepts(name: "外白渡桥", title: nil, isCurrentLocation: true))
+        XCTAssertFalse(first.accepts(name: "其他公园", title: nil, isCurrentLocation: false))
+        XCTAssertFalse(first.accepts(name: "外白渡桥公寓", title: nil, isCurrentLocation: false))
+        XCTAssertTrue(first.isCurrent(first, active: true))
+        XCTAssertFalse(first.isCurrent(first, active: false))
+        XCTAssertFalse(first.isCurrent(nil, active: true))
+        let retry = try XCTUnwrap(StudioSiteLookup(landmark: puzzle.landmark, reviewedAddress: nil))
+        XCTAssertFalse(first.isCurrent(retry, active: true))
+        XCTAssertFalse(first.isCurrent(StudioSiteLookup(landmark: "另一站", reviewedAddress: nil), active: true))
+    }
+
+    func testReviewedSearchRequiresMatchingNameAndAddressEvenForNamedAddressResults() throws {
+        let target = try XCTUnwrap(StudioSiteLookup(landmark: "展馆2号门", reviewedAddress: "测试路8号"))
+        XCTAssertEqual(target.query, "测试路8号 展馆2号门")
+        XCTAssertTrue(target.accepts(name: "展馆2号门", title: "市区测试路8号", isCurrentLocation: false))
+        XCTAssertFalse(target.accepts(name: "展馆2号门", title: "测试路9号", isCurrentLocation: false))
+        XCTAssertFalse(target.accepts(name: "展馆2号门", title: nil, isCurrentLocation: false))
+        XCTAssertFalse(target.accepts(name: "展馆", title: "测试路8号", isCurrentLocation: false))
+        XCTAssertFalse(target.accepts(name: "展馆2号门", title: "测试路8号", isCurrentLocation: true))
+        for address in ["", "31.001，121.001", "GPS: 0", "地标\n其他", "138 0000 0000", "https://example.invalid"] {
+            XCTAssertNil(StudioSiteLookup(landmark: "展馆", reviewedAddress: address))
+        }
+    }
+
+    func testOneShotGameRequiresASecondSolutionIfTheFirstCouldNotBeSaved() {
+        var attempt = StudioFieldAttempt()
+        let original = attempt.id
+        attempt.restart(original)
+        XCTAssertEqual(attempt.id, original)
+        var saves = 0
+        func finish(_ token: UUID, moves: String) {
+            guard StudioDialRound.validates(moves), attempt.consume(token, active: true, enabled: true) else { return }
+            saves += 1
+        }
+        finish(original, moves: "001")
+        XCTAssertFalse(attempt.ended)
+        finish(original, moves: "002")
+        XCTAssertTrue(attempt.ended)
+        finish(original, moves: "002")
+        XCTAssertEqual(saves, 1)
+        // No successful parent transition. Retrying recreates the controls, without resending.
+        attempt.restart(original)
+        let retry = attempt.id
+        XCTAssertNotEqual(retry, original)
+        XCTAssertFalse(attempt.ended)
+        finish(original, moves: "002")
+        finish(retry, moves: "001")
+        XCTAssertEqual(saves, 1)
+        XCTAssertFalse(attempt.ended)
+        finish(retry, moves: "200")
+        XCTAssertEqual(saves, 2)
+    }
+
+    func testUnavailableOrBackgroundGameCannotAdvanceFromALateCompletion() {
+        for (active, enabled) in [(false, true), (true, false), (false, false)] {
+            var attempt = StudioFieldAttempt()
+            let id = attempt.id
+            XCTAssertFalse(attempt.consume(id, active: active, enabled: enabled))
+            XCTAssertTrue(attempt.ended)
+            XCTAssertFalse(attempt.consume(id, active: true, enabled: true))
+            attempt.restart(UUID())
+            XCTAssertEqual(attempt.id, id)
+            attempt.restart(id)
+            XCTAssertFalse(attempt.ended)
+            XCTAssertFalse(attempt.consume(id, active: true, enabled: true))
+            XCTAssertTrue(attempt.consume(attempt.id, active: true, enabled: true))
+        }
+    }
+
     func testArchiveOnlyAndFictionalSitesNeverOfferNavigation() throws {
         for title in ["虚构车站", " 仅查档 · 旧地图", "示例城 · 虚构渡口", "示例城",
                       "某区站台（仅查档）", "某城 · 虚 构车站", "公园 · 待绑定", "站台（未核验）",

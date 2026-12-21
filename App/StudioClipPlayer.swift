@@ -172,79 +172,86 @@ private final class StudioClipResource: NSObject, AVAssetResourceLoaderDelegate 
     let current: () -> Bool
     let fetch: (Int) async throws -> StudioClipChunk
     @Environment(\.scenePhase) private var phase
-    @State private var attempt: UUID?
-    @State private var source: StudioClipResource?
-    @State private var asset: AVURLAsset?
-    @State private var player: AVPlayer?
-    @State private var video = false
-    @State private var credit = ""
-    @State private var failed = false
-    @State private var lifecycle = NativeAudioLifecycleObservation(notifications: .default)
+    @StateObject private var playback = StudioClipPlayback()
+
+    private var authorized: Bool { current() && phase == .active }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let key = attempt {
-                if let player, let item = player.currentItem {
-                    if video {
+            if playback.attempt != nil {
+                if let player = playback.player {
+                    if playback.video {
                         VideoPlayer(player: player).aspectRatio(16.0 / 9, contentMode: .fit)
                     }
-                    if !credit.isEmpty { Text(verbatim: credit).font(.caption) }
-                    Button("停止播放") { stop() }
+                    if !playback.credit.isEmpty { Text(verbatim: playback.credit).font(.caption) }
+                    Button("停止播放") { playback.stop() }
                         .accessibilityIdentifier("studio.clip.stop")
-                        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification,
-                                                                       object: item).receive(on: DispatchQueue.main)) { _ in
-                            if attempt == key { stop() }
-                        }
-                        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification,
-                                                                       object: item).receive(on: DispatchQueue.main)) { _ in
-                            if attempt == key { stop(error: true) }
-                        }
-                        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification,
-                                                                       object: item).receive(on: DispatchQueue.main)) { _ in
-                            if attempt == key { stop(error: true) }
-                        }
                 } else {
-                    Button("取消加载") { stop() }.accessibilityIdentifier("studio.clip.cancel")
+                    Button("取消加载") { playback.stop() }.accessibilityIdentifier("studio.clip.cancel")
                 }
             } else {
                 Button("播放本场片段") {
-                    guard current(), phase == .active else { return }
-                    failed = false
-                    attempt = UUID()
+                    if authorized { playback.begin() }
                 }
-                .disabled(!current() || phase != .active)
+                .disabled(!authorized)
                 .accessibilityIdentifier("studio.clip.play")
-                if failed {
-                    Text("片段无法播放，可继续使用文字线索。").font(.footnote)
-                        .accessibilityIdentifier("studio.clip.fallback")
-                }
+                playback.fallback?.font(.footnote).accessibilityIdentifier("studio.clip.fallback")
             }
         }
-        .task(id: attempt) { if let key = attempt { await start(key) } }
-        .task(id: attempt) {
-            guard let key = attempt else { return }
-            // The owner supplies a live capability check, which can expire without a view update.
-            let clock = ContinuousClock()
-            let deadline = clock.now.advanced(by: .seconds(90))
-            while !Task.isCancelled && attempt == key {
-                guard current(), phase == .active else { stop(); return }
-                guard clock.now < deadline, player?.currentItem?.status != .failed else { stop(error: true); return }
-                try? await Task.sleep(for: .milliseconds(200))
-            }
+        .task(id: playback.attempt) { [key = playback.attempt] in
+            if let key { await playback.start(key, current: { authorized }, fetch: fetch) }
         }
-        .onChange(of: phase) { _, value in if value != .active { stop() } }
-        .onChange(of: current()) { _, valid in if !valid { stop() } }
-        .onDisappear { stop() }
+        .task(id: playback.attempt) { [key = playback.attempt] in
+            if let key { await playback.monitor(key, current: { authorized }) }
+        }
+        .onChange(of: authorized) { _, valid in playback.revalidate(valid) }
+        .onDisappear { playback.stop() }
+    }
+}
+
+/// Tie the transport, media loader and end notifications to one attempt. Even a short
+/// clip can finish before SwiftUI mounts its stop button, so subscribe before play().
+@MainActor final class StudioClipPlayback: ObservableObject {
+    @Published private(set) var attempt: UUID?
+    @Published private(set) var player: AVPlayer?
+    @Published private(set) var fallback: Text?
+    private(set) var video = false
+    private(set) var credit = ""
+    private var source: StudioClipResource?
+    private var asset: AVURLAsset?
+    private let lifecycle = NativeAudioLifecycleObservation(notifications: .default)
+    private var observations = Set<AnyCancellable>()
+
+    @discardableResult func begin() -> UUID {
+        stop()
+        let key = UUID()
+        attempt = key
+        return key
     }
 
-    private func start(_ key: UUID) async {
+    func revalidate(_ valid: Bool) {
+        if !valid { stop() }
+    }
+
+    func monitor(_ key: UUID, current: () -> Bool) async {
+        // An account or stage can expire without a view update.
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(90))
+        while !Task.isCancelled && attempt == key {
+            guard current() else { stop(); return }
+            guard clock.now < deadline, player?.currentItem?.status != .failed else { stop(error: true); return }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    func start(_ key: UUID, current: () -> Bool, fetch: (Int) async throws -> StudioClipChunk) async {
         func check() throws {
-            guard !Task.isCancelled, phase == .active, attempt == key, current() else { throw CancellationError() }
+            guard !Task.isCancelled, attempt == key, current() else { throw CancellationError() }
         }
         do {
             try check()
-            lifecycle.observe { signal in
-                if attempt == key, PlatformAudioLifecyclePolicy.action(for: signal, ownsConfiguration: false) == .stop {
+            lifecycle.observe { [weak self] signal in
+                if let self, attempt == key, PlatformAudioLifecyclePolicy.action(for: signal, ownsConfiguration: false) == .stop {
                     stop()
                 }
             }
@@ -278,6 +285,14 @@ private final class StudioClipResource: NSObject, AVAssetResourceLoaderDelegate 
             next.allowsExternalPlayback = false
             next.audiovisualBackgroundPlaybackPolicy = .pauses
             try check()
+            for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification,
+                         AVPlayerItem.playbackStalledNotification] {
+                NotificationCenter.default.publisher(for: name, object: item).receive(on: DispatchQueue.main)
+                    .sink { [weak self] _ in
+                        guard let self, attempt == key else { return }
+                        stop(error: name != AVPlayerItem.didPlayToEndTimeNotification)
+                    }.store(in: &observations)
+            }
             credit = clip.credit
             video = movie
             player = next
@@ -287,8 +302,11 @@ private final class StudioClipResource: NSObject, AVAssetResourceLoaderDelegate 
         }
     }
 
-    private func stop(error: Bool = false) {
+    func stop() { stop(error: false) }
+
+    private func stop(error: Bool) {
         attempt = nil
+        observations.removeAll()
         lifecycle.invalidate()
         player?.pause()
         player?.replaceCurrentItem(with: nil)
@@ -299,7 +317,7 @@ private final class StudioClipResource: NSObject, AVAssetResourceLoaderDelegate 
         source = nil
         credit = ""
         video = false
-        failed = error
+        fallback = error ? Text("片段无法播放，可继续使用文字线索。") : nil
     }
 }
 #endif

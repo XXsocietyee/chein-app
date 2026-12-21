@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Questify
 
@@ -77,6 +78,185 @@ final class StudioFieldMediaTests: XCTestCase {
             try download.append(clip(rejected))
             XCTAssertThrowsError(try download.checked())
         }
+    }
+
+    // Supply the wire format at the fetch boundary. The normal assembly, custom resource
+    // loader, AVFoundation checks, player and completion observers all run unchanged.
+    private func wireChunk(_ data: Data, at offset: Int, video: Bool) throws -> StudioClipChunk {
+        guard data.indices.contains(offset) else { throw StudioClipFailure.invalid }
+        let end = min(offset + StudioClipAssembly.block, data.count)
+        let wire = try JSONSerialization.data(withJSONObject: [
+            "mediaType": video ? "VIDEO" : "AUDIO", "extension": video ? "mp4" : "wav",
+            "total": data.count, "offset": offset, "data": data.subdata(in: offset..<end).base64EncodedString(),
+            "fingerprint": String(repeating: "e", count: 64), "attribution": "原创"
+        ] as [String: Any])
+        return try JSONDecoder().decode(StudioClipChunk.self, from: wire)
+    }
+
+    @MainActor
+    func testClipPlayerDecodesBundledVideoAndReleasesItAtNaturalEnd() async throws {
+        let movie = try Data(contentsOf: XCTUnwrap(StudioFieldAsset.tape.verifiedURL()))
+        let playback = StudioClipPlayback()
+        defer { playback.stop() }
+        let key = playback.begin()
+        var requests: [Int] = []
+        await playback.start(key, current: { true }) { offset in
+            requests.append(offset)
+            return try self.wireChunk(movie, at: offset, video: true)
+        }
+        XCTAssertEqual(requests, [0])
+        let player = try XCTUnwrap(playback.player)
+        let item = try XCTUnwrap(player.currentItem)
+        let asset = try XCTUnwrap(item.asset as? AVURLAsset)
+        XCTAssertEqual(asset.url.scheme, "studio-memory")
+        XCTAssertFalse(player.allowsExternalPlayback)
+        XCTAssertEqual(player.audiovisualBackgroundPlaybackPolicy, .pauses)
+        XCTAssertEqual(item.forwardPlaybackEndTime.seconds, 5, accuracy: 0.05)
+        XCTAssertTrue(playback.video)
+        XCTAssertEqual(playback.credit, "原创")
+        let end = expectation(forNotification: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+        item.add(output)
+        defer { item.remove(output) }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(12))
+        var frame: CVPixelBuffer?
+        while clock.now < deadline, playback.attempt == key, item.status != .failed {
+            let time = player.currentTime()
+            if time.seconds > 0, output.hasNewPixelBuffer(forItemTime: time) {
+                frame = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil)
+                if frame != nil { break }
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let buffer = try XCTUnwrap(frame, "The running AVPlayer produced no decoded video frame")
+        XCTAssertEqual(CVPixelBufferGetWidth(buffer), 640)
+        XCTAssertEqual(CVPixelBufferGetHeight(buffer), 360)
+        await fulfillment(of: [end], timeout: 12)
+        // The player's Combine delivery hops to the main queue after AVFoundation posts.
+        for _ in 0..<100 where playback.attempt != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertNil(playback.attempt)
+        XCTAssertNil(playback.player)
+        XCTAssertNil(player.currentItem)
+        XCTAssertNil(asset.resourceLoader.delegate)
+        XCTAssertNil(playback.fallback)
+        XCTAssertTrue(playback.credit.isEmpty)
+    }
+
+    // A silent two-second PCM stream crosses a 256 KiB block. No microphone or audible sample.
+    private func silentWave() -> Data {
+        let size: UInt32 = 48_000 * 2 * 4
+        var wave = Data("RIFF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) {
+            var number = value.littleEndian
+            withUnsafeBytes(of: &number) { wave.append(contentsOf: $0) }
+        }
+        append(size + 36)
+        wave.append(contentsOf: "WAVEfmt ".utf8)
+        append(UInt32(16))
+        append(UInt16(1))
+        append(UInt16(2))
+        append(UInt32(48_000))
+        append(UInt32(48_000 * 4))
+        append(UInt16(4))
+        append(UInt16(16))
+        wave.append(contentsOf: "data".utf8)
+        append(size)
+        wave.append(Data(repeating: 0, count: Int(size)))
+        return wave
+    }
+
+    @MainActor
+    func testClipPlayerReadsTwoAudioBlocksAndRevocationStopsTheActualItem() async throws {
+        let wave = silentWave()
+        let playback = StudioClipPlayback()
+        defer { playback.stop() }
+        var offsets: [Int] = []
+        let key = playback.begin()
+        await playback.start(key, current: { true }) { offset in
+            offsets.append(offset)
+            return try self.wireChunk(wave, at: offset, video: false)
+        }
+        XCTAssertEqual(offsets, [0, StudioClipAssembly.block])
+        XCTAssertFalse(playback.video)
+        let player = try XCTUnwrap(playback.player)
+        let item = try XCTUnwrap(player.currentItem)
+        let asset = try XCTUnwrap(item.asset as? AVURLAsset)
+        XCTAssertEqual(asset.url.scheme, "studio-memory")
+        XCTAssertEqual(item.forwardPlaybackEndTime.seconds, 2, accuracy: 0.01)
+        // Pull decoded PCM from the very same asset without requiring a speaker or an audio route.
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: try XCTUnwrap(tracks.first),
+                                              outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+        XCTAssertTrue(reader.canAdd(output))
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+        let sample = try XCTUnwrap(output.copyNextSampleBuffer())
+        XCTAssertGreaterThan(CMSampleBufferGetNumSamples(sample), 0)
+        reader.cancelReading()
+        XCTAssertTrue(player.currentItem === item)
+        playback.revalidate(false)
+        XCTAssertNil(playback.attempt)
+        XCTAssertNil(playback.player)
+        XCTAssertNil(player.currentItem)
+        XCTAssertEqual(player.rate, 0)
+        XCTAssertNil(asset.resourceLoader.delegate)
+        XCTAssertTrue(playback.credit.isEmpty)
+        XCTAssertNil(playback.fallback)
+    }
+
+    @MainActor
+    func testClipDenialDuringFetchDropsOldRunAndDamagedMediaKeepsTheTextOption() async throws {
+        let playback = StudioClipPlayback()
+        defer { playback.stop() }
+        let wave = silentWave()
+        var authorized = true
+        var offsets: [Int] = []
+        let old = playback.begin()
+        await playback.start(old, current: { authorized }) { offset in
+            offsets.append(offset)
+            let block = try self.wireChunk(wave, at: offset, video: false)
+            authorized = false
+            return block
+        }
+        XCTAssertEqual(offsets, [0])
+        XCTAssertNil(playback.attempt)
+        XCTAssertNil(playback.player)
+        XCTAssertNil(playback.fallback)
+        let newer = playback.begin()
+        await playback.start(old, current: { true }) { _ in
+            XCTFail("Retired attempts must never fetch a new block")
+            throw CancellationError()
+        }
+        XCTAssertEqual(playback.attempt, newer)
+        let truncated = Data(wave.dropLast())
+        await playback.start(newer, current: { true }) { offset in
+            try self.wireChunk(truncated, at: offset, video: false)
+        }
+        XCTAssertNil(playback.player)
+        XCTAssertNil(playback.attempt)
+        XCTAssertNotNil(playback.fallback)
+        XCTAssertTrue(playback.credit.isEmpty)
+
+        // A late fetch completing after another tap cannot take over or clear that newer attempt.
+        var replacement: UUID?
+        let retry = playback.begin()
+        XCTAssertNil(playback.fallback)
+        await playback.start(retry, current: { true }) { offset in
+            let block = try self.wireChunk(wave, at: offset, video: false)
+            replacement = playback.begin()
+            return block
+        }
+        let latest = try XCTUnwrap(replacement)
+        XCTAssertEqual(playback.attempt, latest)
+        // A capability may also expire without causing a SwiftUI change notification.
+        await playback.monitor(latest, current: { false })
+        XCTAssertNil(playback.attempt)
+        XCTAssertNil(playback.player)
+        XCTAssertNil(playback.fallback)
     }
     #endif
 

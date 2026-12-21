@@ -2,7 +2,7 @@ import SwiftUI
 import MapKit
 
 /// No author location, coordinate conversion, navigation handoff or persistence of map items.
-/// An estimate is requested only for two public POIs explicitly picked in this view.
+/// An estimate is requested only for two public landmarks explicitly picked in this view.
 @MainActor struct StudioRouteSurveyMap: View {
     let origin: String
     let destination: String
@@ -71,15 +71,15 @@ import MapKit
     }
 
     private func lookup(_ endpoint: Int, query: String) {
-        guard phase == .active, agreed, !busy else { return }
+        guard phase == .active, agreed, !busy, let target = StudioSiteLookup(landmark: query, reviewedAddress: nil) else { return }
         notice = ""
         results = []
         selection[endpoint] = nil
         estimate = nil
         choice = endpoint
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = query
-        request.resultTypes = .pointOfInterest
+        request.naturalLanguageQuery = target.query
+        request.resultTypes = [.pointOfInterest, .address]
         let current = MKLocalSearch(request: request)
         search = current
         Task { @MainActor in
@@ -87,7 +87,8 @@ import MapKit
             let response = try? await current.start()
             guard phase == .active, agreed, search === current else { return }
             results = Array((response?.mapItems ?? []).filter {
-                !$0.isCurrentLocation && !($0.name ?? "").isEmpty && CLLocationCoordinate2DIsValid($0.placemark.coordinate)
+                CLLocationCoordinate2DIsValid($0.placemark.coordinate) &&
+                target.accepts(name: $0.name, title: $0.placemark.title, isCurrentLocation: $0.isCurrentLocation)
             }.prefix(5))
             if results.isEmpty { notice = "未找到可确认的公共地点，请核实绑定或手动记录。" }
         }
@@ -117,12 +118,23 @@ import MapKit
 }
 
 extension StudioRouteSurveyRecord {
+    /// A catalog address may include street numbers. A free-form draft query must not.
+    static func publicLabel(_ text: String, limit: Int) -> Bool {
+        guard (1...limit).contains(text.unicodeScalars.count), StudioSitePuzzle.allowsVisit(text),
+              text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil else { return false }
+        let folded = text.precomposedStringWithCompatibilityMapping.lowercased()
+        let compact = folded.filter { $0.isLetter || $0.isNumber }
+        return !compact.isEmpty && !["我家", "住宅", "住址", "公寓", "宿舍", "电话", "微信", "答案"]
+            .contains(where: compact.contains) &&
+            !folded.contains(#/:\/\/|www\.|[<>@]|(?:经度|纬度|经纬度|latitude|longitude|lng|lat|gps)\s*[:=]|\d{1,3}\.\d+\s*[,、\s]\s*-?\d{1,3}\.\d+/#) &&
+            !compact.contains(#/1[3-9][0-9]{9}|[0-9]{17}[0-9x]/#)
+    }
+
     static func publicQuery(_ text: String) -> String? {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let safe = CharacterSet.letters.union(CharacterSet(charactersIn: " ·-"))
-        guard StudioSitePuzzle.allowsVisit(name), (2...64).contains(name.unicodeScalars.count),
-              name.unicodeScalars.allSatisfy({ safe.contains($0) }),
-              !["我家", "住宅", "住址", "公寓", "宿舍", "电话", "微信", "答案"].contains(where: name.contains)
+        guard publicLabel(name, limit: 64), name.filter(\.isLetter).count >= 2,
+              name.unicodeScalars.allSatisfy({ safe.contains($0) })
         else { return nil }
         return name
     }

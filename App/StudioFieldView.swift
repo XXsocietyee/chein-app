@@ -76,12 +76,33 @@ enum StudioWeatherChoice {
     }
 }
 
+/// A one-shot native game can finish while its parent cannot save or submit.
+/// The parent alone advances the scene. A replay always starts a fresh challenge.
+struct StudioFieldAttempt {
+    let id = UUID()
+    private(set) var ended = false
+
+    mutating func consume(_ token: UUID, active: Bool, enabled: Bool) -> Bool {
+        guard id == token, !ended else { return false }
+        ended = true
+        return active && enabled
+    }
+
+    mutating func restart(_ token: UUID) {
+        guard id == token, ended else { return }
+        self = Self()
+    }
+}
+
 /// The file can choose from reviewed native actions. It cannot supply code, URLs or scores.
 @MainActor struct StudioFieldView: View {
     let scene: StudioStory.Scene
     let done: () -> Void
     @State private var raining = false
     @State private var ambient = RadioSound.Ambience.wind
+    @State private var attempt = StudioFieldAttempt()
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.isEnabled) private var enabled
 
     @ViewBuilder var body: some View {
         switch scene.items {
@@ -96,13 +117,10 @@ enum StudioWeatherChoice {
             }.pickerStyle(.segmented)
             RadioSoundControl(sound: .ambience(ambient)).id(ambient.rawValue)
             Button("选用「\(ambient.rawValue)」", action: done).accessibilityIdentifier("studio.field.continue")
-        case "beacon": RadioSpatialGame(studioPrompt: scene.prompt, onSolved: done).id(scene.prompt)
-        case "filter": RadioFilterGame(studio: true, onSolved: done)
-        case "duet": StudioFieldPartners(challenge: .init(prompt: scene.prompt), done: done).id(scene.prompt)
+        case "beacon", "filter", "duet", "dial": oneShot
         case "walk":
             Toggle("下雨或不便出门", isOn: $raining)
             RadioWalk(raining: raining, brief: false, studio: true) { _ in done() }
-        case "dial": StudioFieldDial(done: done).id(scene.prompt)
         case "clip":
             // Signed rooms include the equivalent text in the prompt. Local drafts keep it in clueB.
             if !scene.clueB.isEmpty { Text(verbatim: scene.clueB) }
@@ -112,6 +130,34 @@ enum StudioWeatherChoice {
         }
     }
 
+    private var oneShot: some View {
+        let token = attempt.id
+        let finish = {
+            if attempt.consume(token, active: phase == .active, enabled: enabled) { done() }
+        }
+        return VStack(alignment: .leading, spacing: 12) {
+            Group {
+                switch scene.items {
+                case "beacon": RadioSpatialGame(studioPrompt: scene.prompt, onSolved: finish)
+                case "filter": RadioFilterGame(studio: true, onSolved: finish)
+                case "duet": StudioFieldPartners(challenge: .init(prompt: scene.prompt), done: finish)
+                case "dial": StudioFieldDial(done: finish)
+                default: EmptyView()
+                }
+            }
+            .id(token)
+            .disabled(attempt.ended)
+            if attempt.ended {
+                Button("重新挑战") {
+                    guard phase == .active, enabled else { return }
+                    attempt.restart(token)
+                }
+                .accessibilityIdentifier("studio.field.restart")
+            }
+        }
+        .onChange(of: scene) { _, _ in attempt = .init() }
+        .onDisappear { attempt = .init() }
+    }
 }
 
 @MainActor struct StudioDirectionView: View {
