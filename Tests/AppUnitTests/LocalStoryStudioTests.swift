@@ -283,6 +283,21 @@ final class LocalStoryStudioTests: XCTestCase {
         XCTAssertEqual(draft.differentSteps(from: reference), [1, 14])
     }
 
+    // Use the source markers and the two requested choices, independently of planner and run.
+    private func expectedLongRoute(_ story: StudioStory, choices: [StudioStory.Route]) throws -> [Int] {
+        let forks = story.scenes.indices.filter { story.scenes[$0].game == .fork }
+        guard forks.count == 2, choices.count == 2 else {
+            XCTFail("A 24-scene manuscript requires two forks and two choices")
+            return []
+        }
+        return try story.scenes.indices.compactMap { index in
+            let marker = story.scenes[index].route
+            if marker == .both { return index + 1 }
+            let segment = try XCTUnwrap(forks.lastIndex { $0 < index })
+            return marker == choices[segment] ? index + 1 : nil
+        }
+    }
+
     func testBothOriginalThemesHaveDistinctPlayableBranches() throws {
         let ferry = StudioStory.ferry(), greenhouse = StudioStory.greenhouse()
         XCTAssertNotEqual(ferry.style, greenhouse.style)
@@ -293,14 +308,32 @@ final class LocalStoryStudioTests: XCTestCase {
         XCTAssertEqual(StudioStory.examples.count, files.count)
         XCTAssertGreaterThanOrEqual(StudioStory.examples.filter { $0.scenes.count == 24 }.count, 2)
         XCTAssertTrue(StudioStory.examples.contains { $0.scenes.count == 14 })
+        let golden: Set<String> = ["zz-kite.json", "zz-lowtide.json", "zz-shadowstage.json", "zz-wintergarden.json"]
+        // StudioStory.examples reads the same files in filename order and gives each copy fresh scene IDs.
+        let names = files.map(\.lastPathComponent).sorted()
+        XCTAssertTrue(golden.isSubset(of: Set(names)))
+        let examples = Array(zip(names, StudioStory.examples))
         var completedOriginals = 0
-        for story in [ferry, greenhouse] + StudioStory.examples {
+        for (name, story) in [("", ferry), ("", greenhouse)] + examples {
+            if golden.contains(name) {
+                XCTAssertEqual(story.scenes.count, 24, name)
+                let forks = story.scenes.indices.filter { story.scenes[$0].game == .fork }.map { $0 + 1 }
+                XCTAssertEqual(forks, [9, name == "zz-kite.json" ? 17 : 19], name)
+            }
             XCTAssertEqual(try StudioStory.decodeDocument(story.encodedFile()), story)
             XCTAssertNil(story.issue)
             let paths = StudioRehearsalPlan(story: story).routes
             XCTAssertEqual(paths.count, 1 << story.scenes.filter { $0.game == .fork }.count)
+            let combinations: [[StudioStory.Route]]
+            if story.scenes.count == 24 {
+                combinations = [[.first, .first], [.first, .second], [.second, .first], [.second, .second]]
+                XCTAssertEqual(paths.map(\.id.choices), combinations, name)
+            } else {
+                combinations = paths.map(\.id.choices)
+            }
             var completed = Set<[Int]>()
-            for path in paths {
+            for choices in combinations {
+                let path = try XCTUnwrap(paths.first { $0.id.choices == choices }, name)
                 var run = StudioRun()
                 var visited: [Int] = []
                 while story.scenes.indices.contains(run.index) {
@@ -324,9 +357,9 @@ final class LocalStoryStudioTests: XCTestCase {
                         XCTAssertFalse(run.submit(.order(Array(scene.choices.reversed())), for: scene.id, in: story))
                         answer = .order(scene.choices)
                     case .fork:
-                        guard path.id.choices.indices.contains(run.routeHistory.count) else { return XCTFail("Unexpected fork") }
+                        guard choices.indices.contains(run.routeHistory.count) else { return XCTFail("Unexpected fork") }
                         XCTAssertFalse(run.submit(.pick(""), for: scene.id, in: story))
-                        let route = path.id.choices[run.routeHistory.count]
+                        let route = choices[run.routeHistory.count]
                         answer = .pick(scene.choices[route == .first ? 0 : 1])
                     case .kit:
                         let board = try XCTUnwrap(run.kit)
@@ -355,7 +388,7 @@ final class LocalStoryStudioTests: XCTestCase {
                     if let echo = scene.echo {
                         let forks = story.scenes.filter { $0.game == .fork }
                         let at = try XCTUnwrap(forks.firstIndex { $0.id == echo.source })
-                        let expected = path.id.choices[at] == .first ? echo.first : echo.second
+                        let expected = choices[at] == .first ? echo.first : echo.second
                         XCTAssertEqual(run.echoText(in: story), expected)
                         let resumed = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
                         XCTAssertEqual(resumed.echoText(in: story), expected)
@@ -369,11 +402,10 @@ final class LocalStoryStudioTests: XCTestCase {
                 XCTAssertFalse(run.solved)
                 XCTAssertTrue(completed.insert(visited).inserted)
                 XCTAssertEqual(visited, path.numbers)
-                XCTAssertEqual(run.routeHistory, path.id.choices)
-                XCTAssertEqual(run.route, path.id.choices.last ?? .both)
+                XCTAssertEqual(run.routeHistory, choices)
+                XCTAssertEqual(run.route, choices.last ?? .both)
                 // These original itineraries must still visit the authored scenes even if both
                 // the planner and the run accidentally start interpreting the graph identically.
-                let choices = path.id.choices
                 let first = choices.first == .first
                 if story == ferry {
                     XCTAssertEqual(visited, [1, 2, 3, first ? 4 : 5, 6])
@@ -382,19 +414,36 @@ final class LocalStoryStudioTests: XCTestCase {
                 } else if story.scenes.count == 14 {
                     XCTAssertEqual(visited, Array(1...10) + (first ? [11, 12] : [13, 14]))
                 } else if story.scenes.count == 24 {
-                    XCTAssertEqual(choices.count, 2)
-                    var expected = Array(1...9)
-                    expected += first ? [10, 11] : [12, 13]
-                    if story.scenes[16].game == .fork {
-                        expected += Array(14...18)
-                        expected += choices.last == .first ? [19, 20] : [21, 22]
-                        expected += [23, 24]
-                    } else {
-                        expected += Array(14...19)
-                        expected += choices.last == .first ? [20, 21] : [22, 23]
-                        expected.append(24)
+                    let expected = try expectedLongRoute(story, choices: choices)
+                    XCTAssertEqual(expected.count, 20, name)
+                    XCTAssertEqual(visited, expected, name)
+                    let partners = expected.filter { story.scenes[$0 - 1].game == .partners }
+                    XCTAssertEqual(partners.count, 2, name)
+                    // A duet is an extra cooperative field interaction, never a substitute for a partner puzzle.
+                    XCTAssertEqual(path.cooperative, expected.filter { number in
+                        let scene = story.scenes[number - 1]
+                        return scene.game == .partners || (scene.game == .field && scene.items == "duet")
+                    }, name)
+                    let recap = try XCTUnwrap(run.recap(in: story), name)
+                    XCTAssertEqual(recap.stages, 20, name)
+                    XCTAssertEqual(recap.partners, partners, name)
+                    XCTAssertEqual(recap.decisions.map(\.scene), expected.filter { story.scenes[$0 - 1].game == .fork }, name)
+                    XCTAssertEqual(recap.decisions.map(\.route), choices, name)
+
+                    if golden.contains(name) {
+                        var fixed = Array(1...9)
+                        fixed += first ? [10, 11] : [12, 13]
+                        if name == "zz-kite.json" {
+                            fixed += Array(14...18)
+                            fixed += choices.last == .first ? [19, 20] : [21, 22]
+                            fixed += [23, 24]
+                        } else {
+                            fixed += Array(14...19)
+                            fixed += choices.last == .first ? [20, 21] : [22, 23]
+                            fixed.append(24)
+                        }
+                        XCTAssertEqual(visited, fixed, name)
                     }
-                    XCTAssertEqual(visited, expected)
                 }
             }
             XCTAssertEqual(completed.count, paths.count)
