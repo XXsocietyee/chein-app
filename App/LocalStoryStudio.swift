@@ -89,8 +89,19 @@ struct StudioStory: Codable, Equatable {
             return cards.shuffled()
         }
 
-        var issue: String? {
+        fileprivate var clipReceipt: String? {
+            usesClip ? StudioClipReference(key: clueA)?.receipt : nil
+        }
+
+        var issue: String? { issue(receipts: clipReceipt.map { [$0] } ?? []) }
+
+        fileprivate func issue(receipts: Set<String>) -> String? {
             guard !prompt.studioBlank, !payoff.studioBlank else { return "请填写剧情和完成后的回应" }
+            // Imported documents do not pass through replacingInteraction. Only clip.clueA
+            // is structured media data, even if a different game ignores one of its fields.
+            let texts = [prompt, items, payoff, hint, usesClip ? "" : clueA, clueB,
+                         echo?.first ?? "", echo?.second ?? ""]
+            if texts.contains(where: { $0.containsStudioClip(receipts) }) { return StudioStory.privateClipIssue }
             if let echo {
                 guard game != .fork, route == .both else { return "选择回应只能放在共同的非分支场景" }
                 guard echo.valid else { return "请填写两段不同的单行回应，每段最多 300 字，不含链接或控制字符" }
@@ -108,7 +119,7 @@ struct StudioStory: Codable, Equatable {
             case .field:
                 guard StudioField.keys.contains(items) else { return "请选择可用的场景互动" }
                 if usesClip {
-                    guard StudioClipReference(key: clueA) != nil else { return "请重新选择本人已审音视频" }
+                    guard clipReceipt != nil else { return "请重新选择本人已审音视频" }
                     guard !clueB.studioBlank, prompt.unicodeScalars.count + 1 + clueB.unicodeScalars.count <= 4096
                         else { return "请写出可独立完成的文字线索，连同剧情不超过 4096 字" }
                 }
@@ -134,13 +145,16 @@ struct StudioStory: Codable, Equatable {
     var style: Style
     var scenes: [Scene]
     var hasEcho: Bool { scenes.contains { $0.echo != nil } }
+    private static let privateClipIssue = "请从正文和标题移除音视频引用或回执"
 
     var issue: String? {
         guard !title.studioBlank else { return "请填写主题名称" }
+        let receipts = Set(scenes.compactMap(\.clipReceipt))
+        if title.containsStudioClip(receipts) { return Self.privateClipIssue }
         guard !scenes.isEmpty else { return "请添加一个场景" }
         guard Set(scenes.map(\.id)).count == scenes.count else { return "场景编号重复" }
         for (index, scene) in scenes.enumerated() {
-            if let issue = scene.issue { return "第 \(index + 1) 场 · " + issue }
+            if let issue = scene.issue(receipts: receipts) { return "第 \(index + 1) 场 · " + issue }
         }
         return routeIssue
     }
@@ -181,6 +195,24 @@ struct StudioStory: Codable, Equatable {
 
 private extension String {
     var studioBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    func containsStudioClip(_ receipts: Set<String>) -> Bool {
+        func matches(_ value: String) -> Bool {
+            // NSRange can end before a combining mark. A Swift Character range would miss that key.
+            guard value.utf16.count >= 64 else { return false }
+            let text = value as NSString
+            if text.contains(":"), text.range(
+                of: #"(?i)(?:audio|video):[0-9]{1,19}:[0-9]{1,19}:[0-9a-f]{64}"#,
+                options: .regularExpression).location != NSNotFound { return true }
+            guard !receipts.isEmpty else { return false }
+            let lower = value.lowercased() as NSString
+            return receipts.contains { lower.range(of: $0, options: .literal).location != NSNotFound }
+        }
+        // NFKC folds fullwidth forms, but can also compose a receipt's final letter with an accent.
+        if matches(self) { return true }
+        let normalized = precomposedStringWithCompatibilityMapping
+        return !normalized.utf8.elementsEqual(utf8) && matches(normalized)
+    }
 }
 
 /// Only public fork choices and original scene ordinals. No story or private-role payload.

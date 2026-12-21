@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "请从正文和标题移除音视频引用或回执" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove audio or video references and receipts from the story text and title."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请从正文和标题移除音视频引用或回执"
+          }
+        }
+      }
+    },
     "已回读确认。可在工作室的「TEST 我的通关凭证」查看。" : {
       "extractionState" : "manual",
       "localizations" : {

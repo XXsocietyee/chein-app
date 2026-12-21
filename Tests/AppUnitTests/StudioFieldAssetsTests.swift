@@ -2,6 +2,92 @@ import XCTest
 @testable import Questify
 
 final class StudioFieldAssetsTests: XCTestCase {
+    private func rejectsExposedClip(_ story: StudioStory, file: StaticString = #filePath, line: UInt = #line) throws {
+        // Encode like an outside author. encodedFile() itself must stop invalid drafts.
+        struct Input: Encodable { let format: String; let story: StudioStory }
+        let bytes = try JSONEncoder().encode(Input(format: story.hasEcho ? "chein.studio/2" : "chein.studio/1", story: story))
+        XCTAssertThrowsError(try StudioStory.decodeDocument(bytes), file: file, line: line) {
+            XCTAssertEqual($0 as? StudioStory.FileError, .invalid, file: file, line: line)
+        }
+        XCTAssertThrowsError(try story.encodedFile(), file: file, line: line)
+        var project = StudioProject(draft: story)
+        XCTAssertThrowsError(try project.freeze(), file: file, line: line)
+        XCTAssertTrue(project.editions.isEmpty, file: file, line: line)
+        XCTAssertTrue(story.issue?.contains("音视频引用或回执") == true, file: file, line: line)
+    }
+
+    func testImportedClipCannotBecomeDirectorCueOrAnyOtherAuthorText() throws {
+        let receipt = String(repeating: "ba", count: 32)
+        let key = "audio:1:0:" + receipt
+        let clip = StudioStory.Scene(game: .field, prompt: "请听", items: "clip", payoff: "收到",
+                                     clueA: key, clueB: "门响了两下")
+        let original = StudioStory(title: "藏在门后", style: .paper, scenes: [clip])
+        var edited = try StudioStory.decodeDocument(original.encodedFile())
+        edited.scenes[0].items = "director"
+        try rejectsExposedClip(edited)
+        edited.scenes[0].game = .partners
+        edited.scenes[0].items = "脚步\n敲门"
+        try rejectsExposedClip(edited)
+
+        let plain = StudioStory(title: "钟楼", style: .paper, scenes: [
+            .init(game: .shake, prompt: "轻摇", payoff: "钟响")
+        ])
+        for field in [\StudioStory.Scene.prompt, \.items, \.payoff, \.hint, \.clueA, \.clueB] {
+            var changed = plain
+            changed.scenes[0][keyPath: field] = "前文🔔\(key)后文"
+            try rejectsExposedClip(changed)
+        }
+        for value in [key, key.uppercased(), "ｖｉｄｅｏ：１：０：" + receipt, key + "\u{301}"] {
+            var changed = plain
+            changed.title = value
+            try rejectsExposedClip(changed)
+        }
+        for field in [\StudioStory.Scene.prompt, \.payoff, \.hint, \.clueB] {
+            var changed = original
+            changed.scenes[0][keyPath: field] = "旁白" + receipt
+            try rejectsExposedClip(changed)
+        }
+        edited = original
+        edited.title = receipt
+        try rejectsExposedClip(edited)
+    }
+
+    func testClipAndEchoRemainDistinctAcrossAnImportedFork() throws {
+        let receipt = String(repeating: "ab", count: 32)
+        let key = "video:\(Int64.max):\(Int64.max):" + receipt
+        let fork = StudioStory.Scene(game: .fork, prompt: "选择路口", items: "左\n右", payoff: "出发")
+        let story = StudioStory(title: "岔路", style: .paper, scenes: [
+            fork,
+            .init(game: .shake, prompt: "轻摇", payoff: "左门打开", route: .first),
+            .init(game: .shake, prompt: "轻摇", payoff: "右门打开", route: .second),
+            .init(game: .field, prompt: "看窗外", items: "clip", payoff: "雨停了", hint: String(repeating: "d", count: 64),
+                  clueA: key, clueB: "窗边有两只鸟", echo: .init(source: fork.id, first: "左侧的树", second: "右侧的灯"))
+        ])
+        var copy = try StudioStory.decodeDocument(story.encodedFile())
+        XCTAssertEqual(copy, story)
+        copy.reidentify()
+        XCTAssertEqual(copy.scenes[3].echo?.source, copy.scenes[0].id)
+        XCTAssertEqual(copy.scenes[3].clueA, key)
+        XCTAssertEqual(copy.scenes[3].clueB, "窗边有两只鸟")
+        var run = StudioRun()
+        for (index, answer) in [(0, StudioRun.Answer.pick("右")), (2, .pulses(3)), (3, .field)] {
+            XCTAssertTrue(run.submit(answer, for: copy.scenes[index].id, in: copy))
+            if index == 3 { XCTAssertEqual(run.echoText(in: copy), "右侧的灯") }
+            run.advance(from: copy.scenes[index].id, in: copy)
+        }
+        XCTAssertEqual(run.recap(in: copy)?.decisions.first?.text, "右")
+        var changed = story
+        changed.scenes[0].hint = receipt.uppercased()
+        try rejectsExposedClip(changed)
+        for field in [\StudioStory.Scene.Echo.first, \.second] {
+            for value in [key, receipt] {
+                changed = story
+                changed.scenes[3].echo?[keyPath: field] = "选择回应 " + value
+                try rejectsExposedClip(changed)
+            }
+        }
+    }
+
     func testApprovedClipNeedsATranscriptAndCannotTurnIntoPublicCluesOnGameChange() throws {
         let ref = "video:12:0:" + String(repeating: "f", count: 64)
         var scene = StudioStory.Scene(game: .field, prompt: "请听", items: "clip", payoff: "收到",
