@@ -669,7 +669,7 @@ private struct StudioDocument: FileDocument {
                             }
                             if let extra = run.consequence, !extra.isEmpty { Text(verbatim: extra).font(.headline) }
                             Button("继续") { advance(scene) }
-                                .buttonStyle(.borderedProminent).accessibilityIdentifier("studio.next")
+                                .buttonStyle(CYLookButtonStyle(kind: .primary)).accessibilityIdentifier("studio.next")
                         } else {
                             StudioInteraction(scene: scene, board: run.kit, hint: {
                                 if let version = play.version {
@@ -842,7 +842,7 @@ struct StudioRecapView: View {
                 if reduced { Button("已读线索") { submit(.reveal) }.accessibilityIdentifier("studio.scratch.read") }
             case .shake:
                 Button("点按或轻摇  \(pulses) / 3") { pulse() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(CYLookButtonStyle(kind: .primary))
                     .cyOnShake(enabled: !reduced) { pulse() }
             case .partners:
                 partners
