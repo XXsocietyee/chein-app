@@ -126,7 +126,9 @@ jobs:
             else
               xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             fi
-            sleep 3
+            # The embedded games (play-session / orienteering / monopoly / city-fog) load a 1.5 MB page + assets in a WKWebView,
+            # and their review sheets present after it: give them longer before the shot.
+            case "$id" in play-session|orienteering|monopoly|city-fog) sleep 9 ;; *) sleep 3 ;; esac
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
           done
           echo "shots: $(ls native | wc -l)"

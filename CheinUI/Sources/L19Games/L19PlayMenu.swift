@@ -843,7 +843,12 @@ extension L19Session {
             self.sheet = sheet
         }
         if state == "contact", dialog == nil {
-            askCall(free: false)
+            // zzz-1219c-play-menu.js: the dial confirmation opens 350 ms after the tools sheet, over it.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                guard let self, self.state == "contact", self.dialog == nil else { return }
+                self.askCall(free: false)
+            }
         }
     }
 }
