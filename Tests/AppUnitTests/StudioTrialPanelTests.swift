@@ -46,11 +46,15 @@ final class StudioTrialPanelTests: XCTestCase {
         reviews: [Double] = [95, 99.25],
         surveys: [Double] = [98.75, 100]
     ) -> [String: Any] {
-        [
+        // The backend emits decimals. Darwin JSONSerialization emits Double(99.99) as 99.989999999999995.
+        func decimal(_ value: Double) -> NSDecimalNumber {
+            NSDecimalNumber(string: String(value), locale: Locale(identifier: "en_US_POSIX"))
+        }
+        return [
             "status": status,
             "reasons": reasons,
-            "reviews": reviews,
-            "surveys": surveys
+            "reviews": reviews.map(decimal),
+            "surveys": surveys.map(decimal)
         ]
     }
 
@@ -169,7 +173,7 @@ final class StudioTrialPanelTests: XCTestCase {
         )
         XCTAssertTrue(try decode(assessment: boundary).matches(info))
 
-        for score in [-0.01, 100.01, 95.001, 0.001, 99.999] {
+        for score in [-0.01, 100.01, 94.995, 95.001, 0.001, 99.999] {
             for index in 0..<4 {
                 var scores = [95.0, 95.0, 95.0, 95.0]
                 scores[index] = score
