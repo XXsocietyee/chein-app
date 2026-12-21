@@ -611,6 +611,7 @@
         "StudioFieldAssetsTests",
         "StudioFieldMediaTests",
         "StudioIdeaStudioTests",
+        "StudioIdentityIntakeTests",
         "StudioJourneyObservationTests",
         "StudioKitActionTests",
         "StudioKitContractTests",

@@ -1,7 +1,77 @@
 import XCTest
+#if DEBUG
+import CoreImage
+#endif
 @testable import Questify
 
 final class StudioKitEditorTests: XCTestCase {
+    @MainActor
+    func testUnappliedKitDraftRequiresConfirmationBeforeLeaving() async throws {
+        let kind = try XCTUnwrap(StudioKitEditorKind.allCases.first)
+        var session = StudioKitEditorSession(StudioKitEditorValue("", "", ""))
+        XCTAssertTrue(session.choose(kind, confirmed: false))
+
+        for exit in [StudioSceneEditorState.Exit.back, .game(.fork)] {
+            var editor = StudioSceneEditorState()
+            editor.working = session
+            XCTAssertTrue(editor.hasUnappliedChanges)
+            XCTAssertFalse(editor.requestExit(.game(.kit), from: .kit))
+            XCTAssertNil(editor.pendingExit)
+
+            XCTAssertFalse(editor.requestExit(exit, from: .kit))
+            XCTAssertEqual(editor.pendingExit, exit)
+            editor.cancelExit()
+            XCTAssertNil(editor.pendingExit)
+            XCTAssertTrue(editor.working == session)
+
+            XCTAssertFalse(editor.requestExit(exit, from: .kit))
+            XCTAssertTrue(editor.requestExit(exit, from: .kit, discarding: true))
+            XCTAssertNil(editor.working)
+            XCTAssertNil(editor.pendingExit)
+        }
+    }
+
+    @MainActor
+    func testUnchangedKitDraftAllowsLeavingWithoutConfirmation() async {
+        var editor = StudioSceneEditorState()
+        editor.working = StudioKitEditorSession(StudioKitEditorValue("", "", ""))
+        XCTAssertFalse(editor.hasUnappliedChanges)
+        XCTAssertTrue(editor.requestExit(.back, from: .kit))
+        XCTAssertTrue(editor.requestExit(.game(.fork), from: .kit))
+        XCTAssertNil(editor.pendingExit)
+    }
+
+    #if DEBUG
+    @MainActor
+    func testScanQRCodePNGContainsOnlySpecifiedCode() throws {
+        let value = StudioKitEditorKind.scan.definition.example
+        let qr = try XCTUnwrap(StudioKitScanQRCode(value))
+        let image = try XCTUnwrap(CIImage(data: qr.png))
+        let detector = try XCTUnwrap(CIDetector(
+            ofType: CIDetectorTypeQRCode,
+            context: nil,
+            options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+        ))
+        let messages = detector.features(in: image).compactMap {
+            ($0 as? CIQRCodeFeature)?.messageString
+        }
+        XCTAssertEqual(messages, ["CHEIN-RIVER7"])
+    }
+
+    @MainActor
+    func testScanQRCodeRejectsInvalidConfigurations() {
+        let cards = "蓝色标记\n绿色标记"
+        for code in ["RIVER7", "CHEIN-AB", "CHEIN-abc", "CHEIN-" + String(repeating: "A", count: 25)] {
+            let value = StudioKitEditorValue("scan", cards, "\(code)|蓝色标记")
+            XCTAssertNil(StudioKitScanQRCode(value))
+        }
+        XCTAssertNil(StudioKitScanQRCode(StudioKitEditorValue(
+            "scan", cards, "CHEIN-RIVER7|红色标记"
+        )))
+        XCTAssertNil(StudioKitScanQRCode(StudioKitEditorKind.photoCheck.definition.example))
+    }
+    #endif
+
     private func example(
         _ kind: StudioKitEditorKind,
         file: StaticString = #filePath,

@@ -83,6 +83,95 @@ final class StudioCrewTests: XCTestCase {
         }
     }
 
+    func testHiddenCrewAllowsOnlyExitAfterTwoMatchingStatusesAndAnAbsentIMRow() throws {
+        let player = state(), captain = state(leader: true, code: code)
+        for initial in [player, captain] {
+            XCTAssertTrue(initial.permitsExitOnly(after: initial, in: [], now: now))
+            XCTAssertNil(initial.confirmed(in: [], expected: initial.binding, now: now))
+            XCTAssertFalse(initial.permitsExitOnly(after: initial, in: [], now: initial.binding.expiry))
+        }
+        for changed in [state(team: 53), state(conversation: 92), state(count: 3), captain,
+                        state(seconds: 14), state(code: code)] {
+            XCTAssertFalse(changed.permitsExitOnly(after: player, in: [], now: now))
+        }
+        XCTAssertFalse(state(leader: true, code: "Y29B7QMTK4").permitsExitOnly(after: captain, in: [], now: now))
+        func row(_ id: Int, _ team: Int, _ key: String) throws -> MessagingConversation {
+            try JSONDecoder().decode(MessagingConversation.self, from: Data(
+                #"{"conversationId":\#(id),"type":4,"counterparty":{"teamId":\#(team),"bizKey":"\#(key)"}}"#.utf8))
+        }
+        let unrelated = try row(99, 53, "team_53")
+        XCTAssertTrue(player.permitsExitOnly(after: player, in: [unrelated], now: now))
+        for conflict in try [row(91, 52, "team_52"), row(91, 53, "team_53"),
+                             row(92, 52, "team_53"), row(92, 53, "team_52")] {
+            XCTAssertFalse(player.permitsExitOnly(after: player, in: [unrelated, conflict], now: now))
+            XCTAssertFalse(player.binding.absent(from: [conflict]))
+        }
+    }
+
+    @MainActor
+    func testChannelEntryRequiresStatusThenMatchingIMAndOnlyStatus404FallsBack() async throws {
+        let exact = try JSONDecoder().decode(MessagingConversation.self, from: Data(
+            #"{"conversationId":91,"type":4,"counterparty":{"teamId":52,"bizKey":"team_52"}}"#.utf8))
+        let source = try XCTUnwrap(TeamChannelReference.lookup(91, in: [exact]))
+        let leader = state(leader: true, code: code)
+        let start = now
+        var calls: [String] = []
+        enum Read { case exact, duplicate, missing, expired, switched }
+
+        @MainActor func resolve(_ response: Result<StudioCrewState, APIError>,
+                                _ read: Read = .exact) async throws -> StudioCrewState.Binding? {
+            calls.removeAll()
+            return try await StudioCrewState.channelBinding(
+                for: source,
+                status: { team in
+                    calls.append("status:\(team)")
+                    return try response.get()
+                },
+                conversations: {
+                    calls.append("im")
+                    if read == .missing { throw APIError.businessCode(404) }
+                    return read == .duplicate ? [exact, exact] : [exact]
+                },
+                isCurrent: { read != .switched || calls.last != "im" },
+                now: { read == .expired && calls.last == "im" ? leader.binding.expiry : start }
+            )
+        }
+
+        let recovered = try await resolve(.success(leader))
+        XCTAssertEqual(recovered, leader.binding)
+        XCTAssertEqual(calls, ["status:52", "im"])
+
+        let ordinary = try await resolve(.failure(.businessCode(404)))
+        XCTAssertNil(ordinary)
+        XCTAssertEqual(calls, ["status:52"])
+
+        let invalid: [Result<StudioCrewState, APIError>] = [
+            .failure(.businessCode(500)), .success(state(team: 53)),
+            .success(state(conversation: 92)), .success(state(seconds: 0))
+        ]
+        for response in invalid {
+            do {
+                _ = try await resolve(response)
+                XCTFail("状态异常或队伍不匹配时不得进入频道")
+            } catch {}
+            XCTAssertEqual(calls, ["status:52"])
+        }
+
+        for read in [Read.duplicate, .missing, .expired, .switched] {
+            do {
+                _ = try await resolve(.success(leader), read)
+                XCTFail("IM 核验失败、过期或切号时不得进入频道")
+            } catch is CancellationError {
+                XCTAssertEqual(read, .switched)
+            } catch APIError.businessCode(404) {
+                XCTAssertEqual(read, .missing)
+            } catch APIError.malformedResponse {
+                XCTAssertTrue(read == .duplicate || read == .expired)
+            }
+            XCTAssertEqual(calls, ["status:52", "im"])
+        }
+    }
+
     func testPublicLaunchReadbackRequiresSameTeamRoomReleaseAndPublication() {
         let work = UUID(), room = UUID(), release = UUID()
         let launch = StudioDirectoryRoute.Launch(workId: work, revision: 3, teamId: 52, requestId: UUID(),

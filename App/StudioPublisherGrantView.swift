@@ -37,6 +37,11 @@ import SwiftUI
                     TimelineView(.periodic(from: .now, by: 1)) { tick in
                         result(prior, now: tick.date)
                     }
+                    if prior.status == .none && !prior.identityRegistered {
+                        StudioIdentityFields { name, card, consent in
+                            register(name, card, consent: consent, prior: prior)
+                        }
+                    }
                     if prior.canApply {
                         Section("申请个人资格") {
                             Toggle("我同意仅在 TEST 免费公开发布，并承担作品原创与内容安全责任。", isOn: $accepted)
@@ -95,7 +100,7 @@ import SwiftUI
         let pastDeadline = status.expiresAt.map { StudioPublisherGrant.date($0) <= now } ?? false
         VStack(alignment: .leading, spacing: 10) {
             Text(status.description(at: now)).accessibilityIdentifier("studio.publisher.grant.status")
-            if !status.identityRegistered {
+            if !status.identityRegistered && status.status != .none {
                 Text("未确认发布者身份登记。请先通过已有登记流程办理，完成后刷新本人资格。")
             }
             if let applied = status.appliedAt {
@@ -124,6 +129,25 @@ import SwiftUI
         verified = false
         retry = nil
         message = ""
+    }
+
+    private func register(_ name: String, _ card: String, consent: Bool, prior: StudioPublisherGrant) {
+        guard current, verified, prior == self.prior, phase == .active, operation == nil, consent else { return }
+        verified = false
+        message = ""
+        operation = Task {
+            defer { if !Task.isCancelled { operation = nil } }
+            do {
+                let fresh = try await api.registerPublisher(name: name, card: card, consent: consent, prior: prior)
+                guard current, !Task.isCancelled else { return }
+                self.prior = fresh
+                verified = true
+                message = "已回读登记状态。请单独申请个人发布资格。"
+            } catch {
+                guard current, !Task.isCancelled else { return }
+                message = "登记结果未确认，请刷新本人资格。不会自动重发。"
+            }
+        }
     }
 
     private func perform(_ route: StudioPublisherGrantRoute) {
@@ -174,6 +198,55 @@ import SwiftUI
                 }
             }
         }
+    }
+}
+
+@MainActor private struct StudioIdentityFields: View {
+    let submit: (String, String, Bool) -> Void
+    @State private var name = ""
+    @State private var card = ""
+    @State private var consent = false
+    @State private var confirm = false
+
+    private var ready: Bool {
+        consent && (try? PublishingIdentity.registration(name: name, idCard: card, consent: consent,
+            source: "topic_publish", region: .china, registered: false,
+            currentYear: Calendar(identifier: .gregorian).component(.year, from: Date()))) != nil
+    }
+
+    var body: some View {
+        Section {
+            SecureField("测试姓名", text: $name)
+                .accessibilityIdentifier("studio.identity.name")
+            SecureField("测试证件号码", text: $card)
+                .textInputAutocapitalization(.characters)
+                .accessibilityIdentifier("studio.identity.card")
+            Toggle("我单独同意将姓名和证件号码提交给 TEST 后端用于发布者身份登记。", isOn: $consent)
+                .accessibilityIdentifier("studio.identity.consent")
+            Button("登记测试身份") { confirm = true }
+                .disabled(!ready)
+                .accessibilityIdentifier("studio.identity.submit")
+                .alert("确认提交测试资料？", isPresented: $confirm) {
+                    Button("确认登记") {
+                        guard ready else { return }
+                        submit(name, card, consent)
+                        reset()
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text("登记资料将保存在测试后端。请勿输入真实个人信息。此操作不会申请资格或发布作品。")
+                }
+        } header: { Text("仅限合成测试资料，严禁填写真实身份") }
+        .autocorrectionDisabled()
+        .privacySensitive()
+        .onDisappear { reset() }
+    }
+
+    private func reset() {
+        name = ""
+        card = ""
+        consent = false
+        confirm = false
     }
 }
 

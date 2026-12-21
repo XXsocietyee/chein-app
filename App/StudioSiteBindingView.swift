@@ -1,4 +1,5 @@
 #if DEBUG
+import CryptoKit
 import SwiftUI
 
 struct StudioLandmarks: Decodable {
@@ -176,6 +177,85 @@ struct StudioSiteBindingStatus: Decodable {
         guard let previous else { return true }
         return previous.sceneId == scene && previous.submissionId == submissionId &&
             bindingRevision >= previous.bindingRevision && (previous.bindingId == nil || bindingId == previous.bindingId)
+    }
+}
+
+/// Both reads are authenticated against the same owner. Keep only metadata, never the script.
+struct StudioReleaseSiteSource {
+    let owner: Int
+    let submissionId, vaultId, projectId: UUID
+    let version: Int
+    let digest: String
+
+    init?(owner: Int, item: StudioReleasePage.Item, copy: StudioManuscript) {
+        guard owner > 0, item.id > 0, item.info.valid, (1...Int(Int32.max)).contains(item.version),
+              item.submissionId == copy.submissionId, item.version == copy.version, item.digest == copy.digest,
+              !copy.document.isEmpty, copy.document.utf8.count <= StudioStory.fileLimit,
+              SHA256.hash(data: Data(copy.document.utf8)).map({ String(format: "%02x", $0) }).joined() == copy.digest
+        else { return nil }
+        self.owner = owner
+        submissionId = copy.submissionId
+        vaultId = copy.vaultId
+        projectId = copy.projectId
+        version = copy.version
+        digest = copy.digest
+    }
+
+    var statusRoute: StudioRemoteRoute { .submissionStatus(vaultId, projectId, version) }
+
+    func matches(_ receipt: StudioReviewReceipt, viewer: Int?) -> Bool {
+        viewer == owner && receipt.status == .approved && receipt.submissionId == submissionId &&
+            receipt.vaultId == vaultId && receipt.projectId == projectId &&
+            receipt.version == version && receipt.digest == digest
+    }
+}
+
+@MainActor struct StudioReleaseSiteEntry: View {
+    @ObservedObject var session: AppSession
+    let api: StudioRemoteAPI
+    let item: StudioReleasePage.Item
+    let owner: Int
+    @State private var verified: (StudioReleaseSiteSource, StudioReviewReceipt)?
+    @State private var failed = false
+    @State private var attempt = UUID()
+
+    private var current: Bool { session === api.session && api.current && owner > 0 && session.account?.id == owner }
+
+    var body: some View {
+        List {
+            if !current {
+                Text("账号已变化，请重新打开")
+            } else if let (source, receipt) = verified, source.matches(receipt, viewer: session.account?.id) {
+                StudioSiteBindingView(receipt: receipt, api: api, session: session)
+            } else if failed {
+                Button("未能核实本版审核状态，重新核对") { attempt = UUID() }
+            } else {
+                ProgressView("正在核对已审版本")
+            }
+        }
+        .navigationTitle("TEST 站点管理")
+        .privacySensitive()
+        .task(id: attempt) { await verify() }
+        .onChange(of: current) { _, active in if !active { verified = nil } }
+        .onDisappear { verified = nil }
+    }
+
+    private func verify() async {
+        guard current else { return }
+        verified = nil
+        failed = false
+        do {
+            let copy: StudioManuscript = try await api.send(.manuscript(item.submissionId))
+            guard current, !Task.isCancelled else { return }
+            guard let source = StudioReleaseSiteSource(owner: owner, item: item, copy: copy)
+            else { throw APIError.malformedResponse }
+            let receipt: StudioReviewReceipt = try await api.send(source.statusRoute)
+            guard current, !Task.isCancelled else { return }
+            guard source.matches(receipt, viewer: session.account?.id) else { throw APIError.malformedResponse }
+            verified = (source, receipt)
+        } catch {
+            if current, !Task.isCancelled { failed = true }
+        }
     }
 }
 

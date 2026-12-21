@@ -613,6 +613,7 @@
         "StudioDirectoryTests",
         "StudioFieldMediaTests",
         "StudioIdeaStudioTests",
+        "StudioIdentityIntakeTests",
         "StudioJourneyObservationTests",
         "StudioKitActionTests",
         "StudioKitContractTests",

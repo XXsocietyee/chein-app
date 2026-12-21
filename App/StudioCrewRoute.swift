@@ -19,6 +19,14 @@ struct StudioCrewState: Decodable {
         func matches(_ reference: TeamChannelReference) -> Bool {
             teamId == reference.teamID && conversationId == reference.conversationID
         }
+
+        /// A conflicting group or a malformed row for this conversation is not evidence of absence.
+        func absent(from rows: [MessagingConversation]) -> Bool {
+            !rows.contains { row in
+                row.id == conversationId || row.counterparty?.teamID == teamId ||
+                    row.counterparty?.bizKey == "team_\(teamId)"
+            }
+        }
     }
 
     var binding: Binding { .init(teamId: teamId, conversationId: conversationId, leader: leader, expiresAt: expiresAt) }
@@ -33,11 +41,46 @@ struct StudioCrewState: Decodable {
         return code == nil
     }
 
+    /// Only a status 404 delegates membership verification to the ordinary channel.
+    @MainActor static func channelBinding(
+        for source: TeamChannelReference,
+        status: @MainActor (Int) async throws -> StudioCrewState,
+        conversations: @MainActor () async throws -> [MessagingConversation],
+        isCurrent: @MainActor () -> Bool,
+        now: @MainActor () -> Date = { Date() }
+    ) async throws -> Binding? {
+        guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+        guard source.teamID > 0, source.conversationID > 0 else { throw APIError.malformedResponse }
+        let result: StudioCrewState
+        do {
+            result = try await status(source.teamID)
+        } catch APIError.businessCode(404) {
+            guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+            return nil
+        }
+        guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+        guard result.valid(for: source.teamID, now: now()), result.binding.matches(source) else {
+            throw APIError.malformedResponse
+        }
+        let rows = try await conversations()
+        guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+        guard result.confirmed(in: rows, now: now()) == source else {
+            throw APIError.malformedResponse
+        }
+        return result.binding
+    }
+
     func confirmed(in rows: [MessagingConversation], expected: Binding? = nil, now: Date = Date()) -> TeamChannelReference? {
         guard valid(for: teamId, now: now), expected == nil || expected == binding,
               let source = TeamChannelReference.lookup(conversationId, in: rows),
               binding.matches(source) else { return nil }
         return source
+    }
+
+    /// Requires two consistent status responses and a successful IM read. Grants no channel reference.
+    func permitsExitOnly(after first: Self, in rows: [MessagingConversation], now: Date = Date()) -> Bool {
+        first.valid(for: teamId, now: now) && valid(for: first.teamId, now: now) &&
+            first.binding == binding && first.count == count && first.code == code && binding.absent(from: rows)
     }
 }
 

@@ -1,10 +1,57 @@
 #if DEBUG
+import CryptoKit
 import XCTest
 @testable import Questify
 
 final class StudioSiteBindingHoursTests: XCTestCase {
     private typealias Command = StudioSiteBindingRoute.Command
     private let submission = UUID(), project = UUID(), scene = UUID(), binding = UUID()
+
+    func testApprovedSiteAccessRequiresSameOwnerCopyAndFreshStatusEvenBeyondVaultLimit() throws {
+        let story = StudioStory.ferry()
+        let data = try story.encodedFile()
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let other = String(repeating: "0", count: 64)
+        let vault = UUID()
+        let item = StudioReleasePage.Item(id: 20, submissionId: submission, title: story.title, version: 7,
+                                          digest: hash, revision: 0, listed: false, runs: nil, completed: nil)
+        func source(_ id: UUID? = nil, version: Int = 7, digest: String? = nil,
+                    suffix: String = "", owner: Int = 23) -> StudioReleaseSiteSource? {
+            let copy = StudioManuscript(submissionId: id ?? submission, vaultId: vault, projectId: project,
+                                        version: version, digest: digest ?? hash,
+                                        document: String(decoding: data, as: UTF8.self) + suffix)
+            return StudioReleaseSiteSource(owner: owner, item: item, copy: copy)
+        }
+        XCTAssertNil(source(UUID()))
+        XCTAssertNil(source(version: 6))
+        XCTAssertNil(source(digest: other))
+        XCTAssertNil(source(suffix: " "))
+        XCTAssertNil(source(owner: 0))
+        let bound = try XCTUnwrap(source())
+        guard case .submissionStatus(let lineage, let work, let number) = bound.statusRoute else {
+            return XCTFail("Expected retained submission lookup")
+        }
+        XCTAssertEqual(lineage, vault)
+        XCTAssertEqual(work, project)
+        XCTAssertEqual(number, 7)
+        func accepts(_ status: StudioReviewReceipt.Status = .approved, id: UUID? = nil,
+                     lineage: UUID? = nil, work: UUID? = nil, version: Int = 7,
+                     digest: String? = nil, viewer: Int? = 23) -> Bool {
+            bound.matches(.init(submissionId: id ?? submission, vaultId: lineage ?? vault, projectId: work ?? project,
+                                version: version, status: status, digest: digest ?? hash, feedback: nil), viewer: viewer)
+        }
+        XCTAssertTrue(accepts())
+        XCTAssertFalse(accepts(.pending))
+        XCTAssertFalse(accepts(.withdrawn))
+        XCTAssertFalse(accepts(.rejected))
+        XCTAssertFalse(accepts(viewer: nil))
+        XCTAssertFalse(accepts(viewer: 24))
+        XCTAssertFalse(accepts(id: UUID()))
+        XCTAssertFalse(accepts(lineage: UUID()))
+        XCTAssertFalse(accepts(work: UUID()))
+        XCTAssertFalse(accepts(version: 8))
+        XCTAssertFalse(accepts(digest: other))
+    }
 
     private func candidate(end: String = "02:00", dates: [String]? = nil) -> Command {
         Command(submissionId: submission, projectId: project, version: 1, sceneId: scene,

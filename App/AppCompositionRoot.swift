@@ -2675,9 +2675,9 @@ extension KeychainTokenStore: AppTokenStorage {}
         let testTeamRead = deployment.regional.market == .china
             && TestHostOnlyRouteAdmission.admitsTeamChannelRead(request, baseURL: api.baseURL)
         #if DEBUG
-        let testStudio = url.absoluteString.hasPrefix(api.baseURL.appendingPathComponent("api/studio/").absoluteString)
-            && StudioRemoteAPI.isTestScope(deployment.regional, deployment.storageScope)
-            && StudioRemoteRoute.accepts(request, baseURL: api.baseURL)
+        let testStudio = StudioRemoteAPI.isTestScope(deployment.regional, deployment.storageScope)
+            && (StudioRemoteRoute.accepts(request, baseURL: api.baseURL)
+                || StudioPersonalRegistration.accepts(request, configuration: api))
         #else
         let testStudio = false
         #endif

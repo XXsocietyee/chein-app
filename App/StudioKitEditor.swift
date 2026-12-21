@@ -1,5 +1,11 @@
 import SwiftUI
 import Foundation
+#if DEBUG
+import CoreImage.CIFilterBuiltins
+import CoreTransferable
+import UniformTypeIdentifiers
+import UIKit
+#endif
 
 struct StudioKitEditorValue: Equatable {
     var kind: String
@@ -1038,6 +1044,40 @@ struct StudioKitEditorSession: Equatable {
     }
 }
 
+struct StudioSceneEditorState {
+    enum Exit: Equatable {
+        case back
+        case game(StudioStory.Game)
+    }
+
+    var working: StudioKitEditorSession?
+    private(set) var pendingExit: Exit?
+
+    var hasUnappliedChanges: Bool {
+        working?.hasChanges == true
+    }
+
+    mutating func requestExit(
+        _ exit: Exit,
+        from game: StudioStory.Game,
+        discarding: Bool = false
+    ) -> Bool {
+        guard exit != .game(game),
+              pendingExit == nil || pendingExit == exit else { return false }
+        guard !hasUnappliedChanges || discarding else {
+            pendingExit = exit
+            return false
+        }
+        pendingExit = nil
+        working = nil
+        return true
+    }
+
+    mutating func cancelExit() {
+        pendingExit = nil
+    }
+}
+
 private enum StudioKitEditorConfirmation {
     case choose(StudioKitEditorKind)
     case example(StudioKitEditorKind)
@@ -1084,7 +1124,7 @@ private enum StudioKitEditorConfirmation {
 struct StudioKitEditor: View {
     @Binding var scene: StudioStory.Scene
 
-    @State private var working: StudioKitEditorSession? = nil
+    @Binding var working: StudioKitEditorSession?
     @State private var confirmation: StudioKitEditorConfirmation? = nil
     @State private var confirmationSource: StudioKitEditorValue? = nil
     @State private var failure: String? = nil
@@ -1251,6 +1291,11 @@ struct StudioKitEditor: View {
                 Label("玩法设置已通过检查并应用", systemImage: "checkmark.circle")
                     .foregroundStyle(.green)
                     .font(.subheadline)
+                #if DEBUG
+                if let draft = current.draft, draft.kind == .scan {
+                    StudioKitScanQRView(value: source).id(draft.target)
+                }
+                #endif
             }
 
             Button {
@@ -1394,6 +1439,113 @@ struct StudioKitEditor: View {
         }
     }
 }
+
+#if DEBUG
+@MainActor
+struct StudioKitScanQRCode {
+    let image: UIImage
+    let png: Data
+
+    init?(_ value: StudioKitEditorValue) {
+        guard let draft = StudioKitEditorDraft(reading: value),
+              draft.kind == .scan,
+              let checked = try? draft.validated(),
+              let code = StudioKitEditorText.parts(checked.b).first,
+              code == StudioKitEditorText.parts(value.b).first else {
+            return nil
+        }
+
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(code.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage,
+              let modules = CIContext().createCGImage(output, from: output.extent) else {
+            return nil
+        }
+
+        // 整数倍放大并保留四个模块的白边，避免打印时边缘模糊。
+        let pixelsPerModule = 40
+        let margin = 4 * pixelsPerModule
+        let size = modules.width * pixelsPerModule
+        let side = size + 2 * margin
+        guard let bitmap = CGContext(
+            data: nil, width: side, height: side,
+            bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return nil }
+        bitmap.setFillColor(gray: 1, alpha: 1)
+        bitmap.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        bitmap.interpolationQuality = .none
+        bitmap.draw(modules, in: CGRect(x: margin, y: margin, width: size, height: size))
+
+        guard let cgImage = bitmap.makeImage() else { return nil }
+        let image = UIImage(cgImage: cgImage)
+        guard let png = image.pngData() else { return nil }
+        self.image = image
+        self.png = png
+    }
+}
+
+private struct StudioKitScanPNG: Transferable {
+    let data: Data
+
+    nonisolated static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { item in
+            item.data
+        }
+        .suggestedFileName("CHEIN-QR.png")
+    }
+}
+
+@MainActor
+private struct StudioKitScanQRView: View {
+    let value: StudioKitEditorValue
+    @State private var qrCode: StudioKitScanQRCode?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let qrCode {
+                let image = Image(uiImage: qrCode.image)
+                image
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .frame(maxWidth: 240)
+                    .accessibilityLabel("指定码二维码")
+
+                Text("打印时保留四周白边，只在获准的地方放置。二维码可复制，不能证明到场。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                ShareLink(
+                    item: StudioKitScanPNG(data: qrCode.png),
+                    preview: SharePreview("指定码二维码", image: image)
+                ) {
+                    Label("分享打印用 PNG 图片", systemImage: "square.and.arrow.up")
+                }
+
+                Button("收起二维码") { self.qrCode = nil }
+            } else {
+                Button {
+                    qrCode = StudioKitScanQRCode(value)
+                    failed = qrCode == nil
+                } label: {
+                    Label("生成指定码二维码", systemImage: "qrcode")
+                }
+                if failed {
+                    Text("二维码生成失败，请检查玩法设置后重试。")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .buttonStyle(.borderless)
+        .privacySensitive()
+    }
+}
+#endif
 
 @MainActor
 private struct StudioKitEditorFields: View {

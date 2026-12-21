@@ -620,6 +620,7 @@
         "StudioDirectoryTests",
         "StudioFieldAssetsTests",
         "StudioIdeaStudioTests",
+        "StudioIdentityIntakeTests",
         "StudioKitContractTests",
         "StudioKitFieldTests",
         "StudioKitProjectionTests",

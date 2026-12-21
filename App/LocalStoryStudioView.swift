@@ -431,14 +431,15 @@ private struct StudioDocument: FileDocument {
 
 @MainActor private struct StudioSceneEditor: View {
     @Binding var scene: StudioStory.Scene
+    @Environment(\.dismiss) private var dismiss
+    @State private var editor = StudioSceneEditorState()
+
     var body: some View {
         Form {
-            Picker("游戏", selection: $scene.game) {
+            Picker("游戏", selection: gameSelection) {
                 ForEach(StudioStory.Game.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
             }
-            .onChange(of: scene.game) { _, game in
-                if game == .fork { scene.route = .both }
-            }
+            .pickerStyle(.menu)
             if scene.game == .fork {
                 Text("共同选择 · 最多四段。下一次选择前，两条路线各需至少一场独有剧情。")
                 if scene.route != .both {
@@ -462,7 +463,7 @@ private struct StudioDocument: FileDocument {
                 }
             }
             if scene.game == .kit {
-                StudioKitEditor(scene: $scene)
+                StudioKitEditor(scene: $scene, working: $editor.working)
             } else if scene.game == .field {
                 Picker("场景互动", selection: $scene.items) {
                     if !StudioField.keys.contains(scene.items) { Text("请选择").tag(scene.items) }
@@ -501,6 +502,56 @@ private struct StudioDocument: FileDocument {
             }
         }
         .navigationTitle("编辑场景")
+        .navigationBarBackButtonHidden(editor.hasUnappliedChanges)
+        .interactiveDismissDisabled(editor.hasUnappliedChanges)
+        .toolbar {
+            if editor.hasUnappliedChanges {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        leave(.back)
+                    } label: {
+                        Label("返回", systemImage: "chevron.backward")
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+            }
+        }
+        .accessibilityAction(.escape) { leave(.back) }
+        .alert(
+            "放弃未应用的玩法修改？",
+            isPresented: Binding(
+                get: { editor.pendingExit != nil },
+                set: { if !$0 { editor.cancelExit() } }
+            ),
+            presenting: editor.pendingExit
+        ) { exit in
+            Button(exit == .back ? "放弃并返回" : "放弃并切换", role: .destructive) {
+                leave(exit, discarding: true)
+            }
+            Button("继续编辑", role: .cancel) {}
+        } message: { _ in
+            Text("如需保留填写内容，请继续编辑并点击“应用玩法设置”。")
+        }
+    }
+
+    private var gameSelection: Binding<StudioStory.Game> {
+        Binding(
+            get: { scene.game },
+            set: { leave(.game($0)) }
+        )
+    }
+
+    private func leave(_ exit: StudioSceneEditorState.Exit, discarding: Bool = false) {
+        guard editor.requestExit(exit, from: scene.game, discarding: discarding) else { return }
+        switch exit {
+        case .back:
+            dismiss()
+        case .game(let game):
+            var updated = scene
+            updated.game = game
+            if game == .fork { updated.route = .both }
+            scene = updated
+        }
     }
 
     private func fieldLabel(_ key: String) -> String {

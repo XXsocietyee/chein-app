@@ -1,6 +1,77 @@
 #if DEBUG
 import SwiftUI
 
+@MainActor struct StudioChannelEntryView: View {
+    @ObservedObject var session: AppSession
+    let api: StudioRemoteAPI
+    let source: TeamChannelReference
+    let identity: MessagingReadIdentity
+    let teamVisit: String
+
+    private enum Destination {
+        case checking, failed
+        case preview(StudioCrewState.Binding?)
+    }
+
+    @Environment(\.scenePhase) private var phase
+    @State private var destination: Destination = .checking
+    @State private var generation = UUID()
+
+    private var current: Bool {
+        session === api.session && api.current && session.teamViewIdentity == teamVisit &&
+            identity.accountID > 0 && session.account?.id == identity.accountID &&
+            session.messagingReader.isConfigured && session.messagingReader.identity == identity
+    }
+
+    var body: some View {
+        Group {
+            if current {
+                switch destination {
+                case .checking:
+                    ProgressView("正在核对队伍…")
+                        .task(id: phase) { await resolve() }
+                        .onDisappear { generation = UUID() }
+                case .failed:
+                    VStack(spacing: 16) {
+                        Text("暂时无法核对队伍，请重试。")
+                        Button("重试") { destination = .checking }
+                            .accessibilityIdentifier("studio.channel.entry.retry")
+                    }
+                case .preview(let crew):
+                    StudioChannelPreviewView(session: session, api: api, source: source,
+                                             identity: identity, teamVisit: teamVisit, crew: crew)
+                }
+            } else {
+                ContentUnavailableView("队伍信息已变化", systemImage: "person.2")
+            }
+        }
+        .onChange(of: current) {
+            if !current { destination = .failed }
+        }
+    }
+
+    private func resolve() async {
+        guard phase == .active, current, !Task.isCancelled else { return }
+        let stamp = UUID()
+        generation = stamp
+        func canFinish() -> Bool {
+            !Task.isCancelled && current && phase == .active && generation == stamp
+        }
+        do {
+            let crew = try await StudioCrewState.channelBinding(
+                for: source,
+                status: { try await api.crew(.status($0)) },
+                conversations: { try await session.messagingReader.messagingConversations() },
+                isCurrent: { canFinish() }
+            )
+            guard canFinish() else { return }
+            destination = .preview(crew)
+        } catch {
+            if canFinish() { destination = .failed }
+        }
+    }
+}
+
 /// The signed-in member can recover only their own TEST crew. There are no local team or code defaults.
 @MainActor struct StudioCrewView: View {
     @ObservedObject var session: AppSession
@@ -22,7 +93,7 @@ import SwiftUI
 
     private struct Ready {
         let binding: StudioCrewState.Binding
-        let source: TeamChannelReference
+        let source: TeamChannelReference? // nil allows only an explicitly confirmed exit.
         let count: Int
     }
 
@@ -103,7 +174,7 @@ import SwiftUI
         .confirmationDialog(ready?.binding.leader == true ? "解散全队并关闭测试频道？" : "退出后不能凭原短码重新加入该队。",
                             isPresented: $confirming, titleVisibility: .visible, presenting: ready) { selected in
             Button(selected.binding.leader ? "确认解散全队" : "确认退出", role: .destructive) {
-                guard ready?.binding == selected.binding else { return }
+                guard ready?.binding == selected.binding, ready?.source == selected.source else { return }
                 perform(.leave(selected.binding.teamId))
             }
             Button("取消", role: .cancel) {}
@@ -114,7 +185,7 @@ import SwiftUI
         Section(ready.binding.leader ? "我创建的测试队" : "我加入的测试队") {
             LabeledContent("队员", value: "\(ready.count) / 4")
             LabeledContent("到期", value: ready.binding.expiry.formatted(date: .abbreviated, time: .shortened))
-            if ready.binding.leader {
+            if ready.source != nil && ready.binding.leader {
                 if let code {
                     Text(verbatim: code).font(.title3.monospaced()).textSelection(.disabled)
                         .accessibilityIdentifier("studio.crew.privateCode")
@@ -124,11 +195,16 @@ import SwiftUI
                         .accessibilityIdentifier("studio.crew.showCode")
                 }
             }
-            NavigationLink {
-                StudioChannelPreviewView(session: session, api: api, source: ready.source, identity: identity,
-                                         teamVisit: teamVisit, crew: ready.binding)
-            } label: { Text("进入本队 TEST 频道试局") }
-            .accessibilityIdentifier("studio.crew.open")
+            if let source = ready.source {
+                NavigationLink {
+                    StudioChannelPreviewView(session: session, api: api, source: source, identity: identity,
+                                             teamVisit: teamVisit, crew: ready.binding)
+                } label: { Text("进入本队 TEST 频道试局") }
+                .accessibilityIdentifier("studio.crew.open")
+            } else {
+                Text("队聊未出现在消息列表中。已核对你仍在本队。")
+                    .accessibilityIdentifier("studio.crew.exitOnly")
+            }
             Button(ready.binding.leader ? "解散测试队" : "退出测试队", role: .destructive) {
                 confirming = true
             }.accessibilityIdentifier("studio.crew.leave")
@@ -165,13 +241,19 @@ import SwiftUI
         try check(stamp)
         let rows = try await session.messagingReader.messagingConversations()
         try check(stamp)
-        guard let reference = result.confirmed(in: rows, expected: expected) else { throw APIError.malformedResponse }
-        return Ready(binding: result.binding, source: reference, count: result.count)
+        if let reference = result.confirmed(in: rows, expected: expected) {
+            return Ready(binding: result.binding, source: reference, count: result.count)
+        }
+        guard expected == nil || expected == result.binding, result.binding.absent(from: rows),
+              let second = try await status(result.teamId, stamp),
+              second.permitsExitOnly(after: result, in: rows) else { throw APIError.malformedResponse }
+        return Ready(binding: second.binding, source: nil, count: second.count)
     }
 
     private func perform(_ route: StudioCrewRoute, reveal: Bool = false) {
         guard active, current, phase == .active, task == nil else { return }
         let previous = ready?.binding
+        let previousSource = ready?.source
         let stamp = UUID()
         generation = stamp
         input = ""
@@ -193,7 +275,8 @@ import SwiftUI
                 case .leave(let id):
                     guard let previous, previous.teamId == id,
                           let fresh = try await status(id, stamp) else { throw APIError.malformedResponse }
-                    _ = try await verified(fresh, previous, stamp)
+                    let checked = try await verified(fresh, previous, stamp)
+                    guard checked.source == previousSource else { throw APIError.malformedResponse }
                     try check(stamp)
                     leaving = previous
                     let result: StudioCrewRoute.Left? = try? await api.crew(route)
@@ -231,7 +314,7 @@ import SwiftUI
                     }
                     let rows = try await session.messagingReader.messagingConversations()
                     try check(stamp)
-                    guard !rows.contains(where: { $0.id == pending.conversationId }) else { throw APIError.malformedResponse }
+                    guard pending.absent(from: rows) else { throw APIError.malformedResponse }
                     leaving = nil
                     message = acknowledgedLeave ? "已核对离队和频道状态。" : "原测试队及其频道已不可用。"
                 }
@@ -248,7 +331,7 @@ import SwiftUI
                 try check(stamp)
                 ready = confirmed
                 retryCreation = nil
-                if reveal, previous == result.binding { code = result.code }
+                if reveal, confirmed.source != nil, previous == result.binding { code = result.code }
             } catch {
                 guard generation == stamp, !Task.isCancelled else { return }
                 ready = nil

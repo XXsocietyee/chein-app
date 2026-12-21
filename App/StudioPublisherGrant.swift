@@ -56,6 +56,31 @@ struct StudioPublisherGrant: Decodable, Equatable {
     }
 }
 
+/// Personal publishing uses the existing topic registration wire only inside a signed-in TEST visit.
+/// Never put a name or identity number in grant commands, retries, logs or local draft storage.
+enum StudioPersonalRegistration {
+    @TaskLocal static var submitting = false
+    struct Receipt: Decodable { let registered: Bool }
+
+    static func request(name: String, card: String, consent: Bool, configuration: APIConfiguration,
+                        token: String) throws -> URLRequest {
+        let identity = try PublishingIdentity.registration(name: name, idCard: card, consent: consent,
+            source: "topic_publish", region: .china, registered: false,
+            currentYear: Calendar(identifier: .gregorian).component(.year, from: Date()))
+        var request = try OperationAdapterHTTP.json(configuration: configuration, path: identity.path,
+            body: JSONEncoder().encode(identity.fields), token: token)
+        request.httpShouldHandleCookies = false
+        return request
+    }
+
+    static func accepts(_ request: URLRequest, configuration: APIConfiguration) -> Bool {
+        submitting && !request.httpShouldHandleCookies && request.httpBodyStream == nil &&
+            (request.httpBody?.count ?? 0) <= 1024 &&
+            PublisherIdentityRegistrationWire.path(request, configuration: configuration)
+                == PublisherIdentityRegistrationWire.registerPath
+    }
+}
+
 enum StudioPublisherGrantRoute: Equatable {
     struct Apply: Codable, Equatable {
         let requestId: UUID

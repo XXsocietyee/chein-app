@@ -1171,6 +1171,23 @@ struct StudioChannelState: Decodable {
         return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
     }
 
+    func registerPublisher(name: String, card: String, consent: Bool, prior: StudioPublisherGrant) async throws -> StudioPublisherGrant {
+        guard current, prior.valid, !prior.identityRegistered, prior.status == .none, consent,
+              let configuration = session.regionalConfiguration?.apiConfiguration,
+              configuration.baseURL == context.baseURL else { throw APIError.invalidRequest }
+        let request = try StudioPersonalRegistration.request(name: name, card: card, consent: consent,
+            configuration: configuration, token: context.session.token)
+        guard try await sendPublisher(.status) == prior, current else { throw APIError.malformedResponse }
+        try Task.checkCancellation()
+        let receipt: StudioPersonalRegistration.Receipt = try await StudioPersonalRegistration.$submitting.withValue(true) {
+            try await dispatch(request)
+        }
+        guard receipt.registered else { throw APIError.malformedResponse }
+        let fresh = try await sendPublisher(.status)
+        guard fresh.follows(prior), fresh.identityRegistered else { throw APIError.malformedResponse }
+        return fresh
+    }
+
     func sendPublisher(_ route: StudioPublisherGrantRoute) async throws -> StudioPublisherGrant {
         guard current else { throw CancellationError() }
         try Task.checkCancellation()

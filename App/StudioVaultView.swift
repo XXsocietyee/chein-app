@@ -538,6 +538,13 @@ private enum StudioReviewSelection: Identifiable {
                             List {
                                 if api.current {
                                     Text(verbatim: "《\(item.title)》· 第 \(item.version) 版")
+                                    if let owner = session.account?.id, owner > 0 {
+                                        NavigationLink("管理本版现场站点") {
+                                            StudioReleaseSiteEntry(session: session, api: api, item: item, owner: owner)
+                                                .id(item.submissionId)
+                                        }
+                                        .accessibilityIdentifier("studio.release.sites")
+                                    }
                                     StudioReleaseControls(submissionId: item.submissionId, digest: item.digest,
                                                           api: api, session: session, selectedVersion: item.version)
                                 }

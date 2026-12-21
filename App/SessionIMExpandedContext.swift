@@ -78,8 +78,8 @@ typealias ChannelPageActions = NativeChannelMessagePageActions<NativeChannelText
                     #if DEBUG
                     if let api = StudioRemoteAPI(session) {
                         NavigationLink {
-                            StudioChannelPreviewView(session: session, api: api, source: source,
-                                                     identity: identity, teamVisit: teamVisit)
+                            StudioChannelEntryView(session: session, api: api, source: source,
+                                                   identity: identity, teamVisit: teamVisit)
                         } label: {
                             Label("TEST 频道试局", systemImage: "person.2.wave.2")
                         }
