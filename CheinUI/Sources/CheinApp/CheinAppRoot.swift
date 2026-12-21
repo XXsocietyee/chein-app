@@ -190,6 +190,8 @@ public struct CheinAppRoot: View {
     private let account: CheinCurrentAccount?
     private let destination: (@MainActor (String) -> AnyView)?
     private let open: CheinOpenRequest?
+    /// QA-193: the scheme the page on top declares (`cheinPageColorScheme`); nil keeps the player side dark.
+    @State private var pageScheme: ColorScheme?
 
     public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh,
                 account: CheinCurrentAccount?, open: CheinOpenRequest? = nil,
@@ -237,7 +239,8 @@ public struct CheinAppRoot: View {
         L01FrameShell(page: page, state: state)
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
-            .preferredColorScheme(.dark)
+            .onPreferenceChange(CheinPageColorSchemeKey.self) { pageScheme = $0 }
+            .preferredColorScheme(pageScheme ?? .dark)
             .cheinAccentTint()
     }
 }
