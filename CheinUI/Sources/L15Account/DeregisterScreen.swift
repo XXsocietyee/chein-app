@@ -63,7 +63,12 @@ struct DeregisterScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(LanePressStyle())
+        // QA-117: the unchecked ring exposed selected = true. A conditional add alone can leave the trait set after a
+        // state change, so the row adds or removes .isSelected explicitly and states its value (勾选 / 未勾选).
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(agreed ? .isSelected : [])
+        .accessibilityRemoveTraits(agreed ? [] : .isSelected)
+        .accessibilityValue(Text(hub.text(agreed ? C("已勾选", "Checked") : C("未勾选", "Not checked"))))
     }
 
     var body: some View {
