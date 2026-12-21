@@ -43,6 +43,9 @@ struct RoamMapPage: View {
     /// Live places around the roam area for the 地图内容 list (nil = not read yet).
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
     @State private var liveArea: String?
+    /// zz-invite-1219d.js: the received team invitation, a centred card over the map (opened from the pin).
+    @State private var inviteOpen = false
+    @State private var inviteSeeded = false
 
     private var isLive: Bool { L03Wire.data != nil }
     private var routes: [L03Official] { liveRoutes ?? (isLive ? [] : L03Data.officials) }
@@ -52,6 +55,10 @@ struct RoamMapPage: View {
     /// Live: the drawing is a sample city, so no district is shown lit (the passport owns real coverage).
     private var lit: Set<String> { shown == "empty" || isLive ? [] : L03Data.litCity }
     private var percent: Int { Int((Double(lit.count) / Double(L03Data.cityCount) * 100).rounded()) }
+    /// `team-invite` / `team-invite-open`: the inviter's pin where the team meets (sample invitation, fixture path only).
+    private var showsInvitePin: Bool {
+        (state == "team-invite" || state == "team-invite-open") && !isLive && shown != "zoomed-out"
+    }
     private var mapPins: [L03POI] {
         guard pinsOn, shown != "zoomed-out", !isLive else { return [] }
         return L03Data.pois
@@ -96,6 +103,14 @@ struct RoamMapPage: View {
                 )
                 .ignoresSafeArea()
                 .dynamicTypeSize(...DynamicTypeSize.large)
+                if showsInvitePin {
+                    // `.ivA-pin` at 226 × 292 in the 402 pt frame: 25 pt right of centre, the label ~100 pt under the bar.
+                    L03TeamInvitePin(invite: .sample, meet: L03TeamInvite.sampleMeet) { inviteOpen = true }
+                        .offset(x: 25)
+                        .padding(.top, 101)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .transition(.opacity)
+                }
                 VStack(spacing: largeText ? CheinSpace.cardGap : 0) {
                     topPills
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -134,8 +149,26 @@ struct RoamMapPage: View {
                 }
             }
         }
+        .overlay {
+            L03InviteCardLayer(
+                invite: .sample,
+                isPresented: $inviteOpen,
+                onDecline: { chrome.say(CheinCopy(zh: "已婉拒", en: "Declined"), lang) },
+                onViewTeam: { chrome.go(CheinLink.to("team-detail"), state: "member", params: ["teamId": "31"]) },
+                onProfile: { chrome.go(CheinLink.to("user-profile"), params: ["name": L03TeamInvite.sample.inviterName.zh]) },
+                onMute: { chrome.say(CheinCopy(zh: "已静音", en: "Muted"), lang) },
+                onReport: { chrome.go(CheinLink.to("report")) }
+            )
+        }
         .cheinHaptic(.selection, trigger: segmentTaps)
         .cheinHaptic(.medium, trigger: startTaps)
+        .task {
+            // Prototype `later(root, openReceived, 600)`: the map settles with the pin, then the card opens over it.
+            guard state == "team-invite-open", !inviteSeeded, !isLive else { return }
+            inviteSeeded = true
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            inviteOpen = true
+        }
         .task {
             guard isLive, !liveStarted else { return }
             liveStarted = true

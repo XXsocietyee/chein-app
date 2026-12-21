@@ -21,6 +21,8 @@ struct RoamPage: View {
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var zoomTile: L01Fixtures.PassTile?
     @State private var zoomOn = false
+    /// `passport-tile`: the 漫游记录 card held open (the prototype's `.xcx-open`), not on its way to the page.
+    @State private var zoomHeld = false
     /// Live tickets and 附近活动 (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveRoam>? = nil
     /// Server passport totals; nil until read (or when the read fails), shown as dashes.
@@ -142,6 +144,20 @@ struct RoamPage: View {
                     .padding(.horizontal, 44 - CheinPaper.side)
                     .padding(.top, 6)
                     .padding(.bottom, 10)
+                    if shown == "loc-error" && session.roamTab == 0 {
+                        // `banners('loc-error')`: `.xcx-note` under the tabs; 去设置 opens the app's system Settings.
+                        L01RoamIntroNote(
+                            title: CheinCopy(zh: "需要定位才能开始漫游", en: "Location is needed to start roaming"),
+                            detail: CheinCopy(zh: "需要定位权限才能开始漫游", en: "Roaming needs location permission"),
+                            action: CheinCopy(zh: "去设置", en: "Go to Settings")
+                        ) {
+                            taps += 1
+                            OnbStampCameraAccess.openSettings()
+                            session.setState("roam", "normal")
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.s)
+                    }
                     if signedOut {
                         // Prototype roam@signed-out: the chrome stays, the pane is the 登录后查看你的护照 gate.
                         L01RoamStateBox(
@@ -171,6 +187,24 @@ struct RoamPage: View {
                     } else if shown == "passport-error" {
                         passportError
                             .transition(.opacity)
+                    } else if shown == "passport-loading" {
+                        // `passport('passport-loading')`: fog header skeleton, today's letter, dashes for the four totals.
+                        L01RoamIntroPassportLoading()
+                            .transition(.opacity)
+                    } else if shown == "passport-tile" {
+                        VStack(alignment: .leading, spacing: 0) {
+                            L01RoamIntroFogHead(skeleton: false)
+                            L01RoamIntroLetter()
+                            passport
+                        }
+                        .transition(.opacity)
+                    } else if live == nil && !session.firstPassport {
+                        // R4 (`zzzz-r4-1219f.js`): the 护照 segment is the roam-passport seal book on sample data.
+                        L01RoamIntroCityPassport {
+                            taps += 1
+                            session.setState("roam", "tasks")
+                        }
+                        .transition(.opacity)
                     } else {
                         passport
                             .transition(.opacity)
@@ -189,15 +223,69 @@ struct RoamPage: View {
             .animation(CheinMotion.sheet, value: passportOn)
             .ignoresSafeArea()
         }
-        .overlay { passportZoom }
+        .overlay {
+            // The held `passport-tile` card belongs to the 护照 segment only.
+            if !zoomHeld || passportOn { passportZoom }
+        }
+        .sheet(item: entrySheet) { entry in
+            L01RoamIntroEntrySheet(entry: entry, sourcesOpen: state == "entry-sources")
+                .environmentObject(session)
+                .environment(\.cheinLang, lang)
+        }
+        .sheet(isPresented: tasksShown) {
+            L01RoamIntroTasksSheet()
+                .environmentObject(session)
+                .environment(\.cheinLang, lang)
+        }
         .task(id: reloads) { await load() }
-        .onAppear {
-            if state == "passport-error" { session.roamTab = 1 }
-        }
-        .onChange(of: state) { _, next in
-            if next == "passport-error" { session.roamTab = 1 }
-        }
+        .onAppear { applyState(state) }
+        .onChange(of: state) { _, next in applyState(next) }
         .cheinHaptic(.light, trigger: taps)
+    }
+
+    /// The intro's prototype states that set the screen's own view state (tab, band, carousel, held tile).
+    private func applyState(_ next: String) {
+        if L01RoamIntroStates.passportTab.contains(next) {
+            session.roamTab = 1
+        } else if L01RoamIntroStates.startTab.contains(next) {
+            session.roamTab = 0
+        }
+        if next == "fold" { peekFolded = true }
+        if next == "city" {
+            peekTab = 1
+            peekFolded = false
+        }
+        if next == "card-map" { cardID = 1 } else if next == "card-teams" { cardID = 2 }
+        if next == "passport-tile" {
+            zoomHeld = true
+            zoomTile = L01Fixtures.passportTiles.first
+            zoomOn = true
+        } else if zoomHeld {
+            zoomHeld = false
+            zoomOn = false
+            zoomTile = nil
+        }
+    }
+
+    /// entry-activity / entry-joined / entry-team / entry-place / entry-sources: system sheets over the intro.
+    private var entrySheet: Binding<L01RoamIntroEntry?> {
+        Binding(
+            get: { L01RoamIntroEntry(state: state) },
+            set: { next in
+                guard next == nil, let current = L01RoamIntroEntry(state: state) else { return }
+                session.setState("roam", current.parent)
+            }
+        )
+    }
+
+    /// `tasks`: 官方活动任务 over the passport; closing it returns to `passport` (the prototype's back).
+    private var tasksShown: Binding<Bool> {
+        Binding(
+            get: { state == "tasks" },
+            set: { on in
+                if !on && state == "tasks" { session.setState("roam", "passport") }
+            }
+        )
     }
 
     // MARK: header — `.xcx-chrome`: avatar (opens 我的), then the large title
@@ -273,6 +361,10 @@ struct RoamPage: View {
                     peekError
                 } else if shown == "no-permission" {
                     peekNote(CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now"))
+                } else if shown == "loc-error" {
+                    peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
+                } else if peekTab == 1 && live == nil {
+                    cityCards
                 } else if peekTab == 1 {
                     peekEmpty(CheinCopy(zh: "本城推荐暂未开放", en: "City picks aren't available yet"))
                 } else if shown == "empty" || activityCards.isEmpty {
@@ -367,9 +459,20 @@ struct RoamPage: View {
                     ForEach(cards) { card in
                         Button {
                             taps += 1
-                            session.open(card.page)
+                            if card.id == 0 && shown == "continue" {
+                                // `tickets('continue')`: 继续漫游 resumes the walking map.
+                                session.setState("roam", "map")
+                            } else {
+                                session.open(card.page)
+                            }
                         } label: {
-                            L01RoamTicket(index: card.id, symbol: card.symbol, title: card.title, sub: card.sub)
+                            L01RoamTicket(
+                                index: card.id,
+                                symbol: card.symbol,
+                                title: card.id == 0 && shown == "continue" ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : card.title,
+                                sub: card.sub,
+                                live: card.id == 1 && shown == "teams-live" ? CheinCopy(zh: "附近 2 支队伍在组队", en: "2 teams forming nearby") : nil
+                            )
                         }
                         .buttonStyle(L01CardTap())
                         .accessibilityIdentifier(card.identifier)
@@ -417,6 +520,20 @@ struct RoamPage: View {
                 .accessibilityAddTraits(peekTab == index ? [.isHeader, .isSelected] : .isHeader)
             }
             Spacer(minLength: 0)
+            if shown == "locate" {
+                // `.xcx-locate`: 开启定位 in the band header while location is off.
+                Button {
+                    taps += 1
+                    session.setState("roam", "normal")
+                } label: {
+                    L01Text(CheinCopy(zh: "开启定位", en: "Turn on location"))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(L01RoamTone.place)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01HomeFadeStyle())
+            }
             Button {
                 taps += 1
                 withAnimation(CheinMotion.sheet) { peekFolded.toggle() }
@@ -444,50 +561,16 @@ struct RoamPage: View {
                         Button {
                             session.consumeTap {
                                 taps += 1
-                                session.open("activity-detail", params: ["id": activity.id], fromCard: true)
+                                if live == nil {
+                                    // Sample cards: the prototype's `{ state: 'entry-activity' }` sheet.
+                                    session.setState("roam", "entry-activity")
+                                } else {
+                                    session.open("activity-detail", params: ["id": activity.id], fromCard: true)
+                                }
                             }
                         } label: {
-                            // `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line.
-                            ZStack(alignment: .bottomLeading) {
-                                L01HomePhoto(activity.picture)
-                                L01LiveCoverOverlay(url: activity.coverURL)
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: Color.black.opacity(0), location: 0.3),
-                                        .init(color: Color.black.opacity(0.8), location: 1)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                                VStack(alignment: .leading, spacing: 0) {
-                                    if let tag = activity.tag {
-                                        Text(tag.text(lang))
-                                            .font(.chein(.caption, weight: .bold))
-                                            .foregroundStyle(Color.black)
-                                            .lineLimit(1)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 2)
-                                            .background(activity.tagFree ? L01RoamTone.free : L01RoamTone.place,
-                                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                            .padding(.bottom, 4)
-                                    }
-                                    L01Text(activity.title)
-                                        .font(.chein(.body, weight: .bold))
-                                        .foregroundStyle(Color.white)
-                                        .lineLimit(1)
-                                    L01Text(L01RoamCopy.caption(activity))
-                                        .font(.chein(.caption))
-                                        .foregroundStyle(Color.white.opacity(0.7))
-                                        .lineLimit(1)
-                                        .padding(.top, 4)
-                                }
-                                .multilineTextAlignment(.leading)
-                                .padding(.horizontal, 12)
-                                .padding(.bottom, 10)
-                            }
-                            .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
-                            .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
-                            .contentShape(CheinRadius.continuous(CheinRadius.m))
+                            bandCard(picture: activity.picture, coverURL: activity.coverURL, tag: activity.tag, tagFree: activity.tagFree,
+                                     title: activity.title, caption: L01RoamCopy.caption(activity))
                         }
                         .buttonStyle(L01CardTap())
                         .accessibilityLabel(Text(activity.title.text(lang) + "，" + L01RoamCopy.caption(activity).text(lang)))
@@ -499,6 +582,72 @@ struct RoamPage: View {
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
+    }
+
+    /// `peek('city')`: the 本城推荐 place cards (`CITY`), each opening the `entry-place` sheet.
+    private var cityCards: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: CheinRadius.s) {
+                ForEach(L01Fixtures.introCity) { place in
+                    Button {
+                        taps += 1
+                        session.setState("roam", "entry-place")
+                    } label: {
+                        bandCard(picture: place.picture, coverURL: nil, tag: place.category, tagFree: false,
+                                 title: place.name, caption: place.reason)
+                    }
+                    .buttonStyle(L01CardTap())
+                    .accessibilityLabel(Text(CheinCopy(zh: "打开 ", en: "Open ").text(lang) + place.name.text(lang)))
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+    }
+
+    /// `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line.
+    private func bandCard(picture: String, coverURL: String?, tag: CheinCopy?, tagFree: Bool, title: CheinCopy, caption: CheinCopy) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            L01HomePhoto(picture)
+            L01LiveCoverOverlay(url: coverURL)
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0), location: 0.3),
+                    .init(color: Color.black.opacity(0.8), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            VStack(alignment: .leading, spacing: 0) {
+                if let tag {
+                    Text(tag.text(lang))
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(Color.black)
+                        .lineLimit(1)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(tagFree ? L01RoamTone.free : L01RoamTone.place,
+                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .padding(.bottom, 4)
+                }
+                L01Text(title)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                L01Text(caption)
+                    .font(.chein(.caption))
+                    .foregroundStyle(Color.white.opacity(0.7))
+                    .lineLimit(1)
+                    .padding(.top, 4)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
+        }
+        .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
+        .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
+        .contentShape(CheinRadius.continuous(CheinRadius.m))
     }
 
     // MARK: 漫游护照 (passport.js)
@@ -536,7 +685,7 @@ struct RoamPage: View {
 
     private var passport: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if live == nil || livePassport != nil {
+            if (live == nil || livePassport != nil) && shown != "passport-tile" {
                 L01RoamStreakCard(live: live == nil ? nil : livePassport)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinRadius.s)
@@ -593,7 +742,12 @@ struct RoamPage: View {
                     ForEach(Array(L01Fixtures.passportPlays.enumerated()), id: \.element.id) { index, play in
                         Button {
                             taps += 1
-                            session.open(play.page, fromCard: true)
+                            if play.id == "event" && live == nil {
+                                // `{ state: 'tasks' }`: 官方活动任务 on sample data.
+                                session.setState("roam", "tasks")
+                            } else {
+                                session.open(play.page, fromCard: true)
+                            }
                         } label: {
                             ZStack {
                                 L01HomePhoto(L01Pictures.aPassportCover(play.id))
@@ -697,6 +851,14 @@ struct RoamPage: View {
 
     private func openTile(_ tile: L01Fixtures.PassTile) {
         taps += 1
+        if zoomHeld {
+            // `passport-tile`: the held card gives way and the tapped tile's page opens.
+            zoomHeld = false
+            zoomOn = false
+            zoomTile = nil
+            session.open(tile.page, fromCard: true)
+            return
+        }
         guard zoomTile == nil else { return }
         if reduceMotion {
             session.open(tile.page, fromCard: true)
@@ -912,6 +1074,8 @@ private struct L01RoamTicket: View {
     let symbol: String
     let title: CheinCopy
     let sub: CheinCopy?
+    /// `.xcx-ticket .live`: 附近 N 支队伍在组队 under the 打开地图 ticket.
+    var live: CheinCopy? = nil
 
     private var tone: Color {
         switch index {
@@ -951,6 +1115,15 @@ private struct L01RoamTicket: View {
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.ground.opacity(0.72))
                         .lineLimit(1)
+                }
+                if let live {
+                    L01Text(live)
+                        .font(.chein(.caption, weight: .medium).monospaced())
+                        .tracking(1.5)
+                        .foregroundStyle(CheinColor.ground.opacity(0.6))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.top, 4)
                 }
             }
             .multilineTextAlignment(.leading)

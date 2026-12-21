@@ -25,7 +25,8 @@ struct HistoryPage: View {
         self.state = state
         _mode = State(initialValue: state)
         _runs = State(initialValue: state == "partial" ? Array(L04Data.runs.prefix(2)) : L04Data.runs)
-        _canLoadMore = State(initialValue: state == "normal")
+        // R4 roam-history: only the `more` state ends on 加载更多 (more runs are waiting past the last month).
+        _canLoadMore = State(initialValue: state == "more")
     }
 
     var body: some View {
@@ -48,7 +49,7 @@ struct HistoryPage: View {
                             session.succeed()
                             mode = "normal"
                             runs = L04Data.runs
-                            canLoadMore = true
+                            canLoadMore = false
                         }
                     }
                 } else if mode == "loading" {
@@ -63,7 +64,7 @@ struct HistoryPage: View {
                         L04Hit(haptic: .light) {
                             mode = "normal"
                             runs = L04Data.runs
-                            canLoadMore = true
+                            canLoadMore = false
                         } label: {
                             Text(L04Copy.partialBanner.text(lang))
                                 .font(.chein(.footnote))
@@ -79,7 +80,12 @@ struct HistoryPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinRadius.xs)
                     }
-                    if mode == "normal" || mode == "partial" {
+                    if mode == "local" {
+                        localBanner
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.bottom, CheinRadius.xs)
+                    }
+                    if mode == "normal" || mode == "partial" || mode == "local" || mode == "more" {
                         // R4 roam-history: big stats, the three tool pills 26 pt below, then month groups.
                         VStack(alignment: .leading, spacing: 0) {
                             totals
@@ -319,10 +325,30 @@ struct HistoryPage: View {
         return details.joined(separator: lang == .zh ? "，" : ", ")
     }
 
-    /// `.r4-more` 加载更多: a centred text button.
+    /// `local`: `.banner` with the info glyph — the device's own supplementary walks could not be read, the server
+    /// history still shows.
+    private var localBanner: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            Image(systemName: "info.circle")
+                .font(.chein(.footnote, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(L04HistoryCopy.localUnread.text(lang))
+                .font(.chein(.footnote))
+                .l04Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(CheinColor.warning)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// `.r4-more` 加载更多: a centred text button (`more` state); a tap reads the next page in place.
     private var more: some View {
         Button { loadMore() } label: {
-            Text((loadingMore ? L04Copy.readingHistory : L04Copy.loadMoreHistory).text(lang))
+            Text((loadingMore ? L04Copy.readingHistory : L04HistoryCopy.loadMore).text(lang))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink2)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -354,6 +380,12 @@ struct HistoryPage: View {
             canLoadMore = false
         }
     }
+}
+
+/// roam-history copy from the R4 page (zzzz-r4-1219f.js) that the shared copy table does not carry.
+enum L04HistoryCopy {
+    static let localUnread = L04Copy.c("本机补充记录暂时无法读取", "Records saved on this device can't be read right now")
+    static let loadMore = L04Copy.c("加载更多", "Load more")
 }
 
 /// Maps live walks onto the prototype run cards.

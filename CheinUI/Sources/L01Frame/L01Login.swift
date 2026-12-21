@@ -38,6 +38,12 @@ public struct L01SignInForm: View {
     init(previewState: String) {
         state = previewState
         channel = nil
+        // Prototype fixtures for the state path (CheinHost `--state`, #Preview); see L01LoginFixture.
+        _previewPhone = State(initialValue: L01LoginFixture.phone(for: previewState))
+        _previewCode = State(initialValue: L01LoginFixture.code(for: previewState))
+        _codeStep = State(initialValue: L01LoginFixture.isCodeStep(previewState))
+        _resendWait = State(initialValue: L01LoginFixture.resendWait(for: previewState))
+        _consent = State(initialValue: previewState == "consent")
     }
 
     public init(
@@ -77,13 +83,32 @@ public struct L01SignInForm: View {
     @State private var confirmSend = false
     @State private var countrySheet = false
     @State private var helpSheet = false
+    /// The standalone form's own input (the host passes its bindings instead).
+    @State private var previewPhone = ""
+    @State private var previewCode = ""
+    /// `login@consent`: 开始之前 first; 同意并继续 → the phone step.
+    @State private var consent = false
+    /// Fixture error shown until the player edits the field (prototype clears `.err` on input).
+    @State private var errorCleared = false
+    /// Seconds on the first 重新发送 countdown; every real send restarts the row at 60.
+    @State private var resendWait = 60
+    @State private var resendRound = 0
 
-    private var submitting: Bool { state == "submitting" }
-    private var failed: Bool { state == "error" }
+    /// Prototype maps normal → f-empty, submitting → f-loading, error → f-error.
+    private var phoneLoading: Bool { state == "submitting" || state == "f-loading" }
+    private var codeLoading: Bool { state == "code-loading" }
+    private var submitting: Bool { phoneLoading || codeLoading }
+    private var failed: Bool { ["error", "f-error", "code-error"].contains(state) && !errorCleared }
 
     public var body: some View {
         if ageDeclined {
             ageDeclinedView
+        } else if consent && channel == nil {
+            L01LoginConsent(
+                onBack: { session.back() },
+                onDocument: { session.open(CheinLink.to($0)) },
+                onAgree: { withAnimation(CheinMotion.glass) { consent = false } }
+            )
         } else {
             form
                 .alert(CheinCopy(zh: "你已年满 18 周岁吗？", en: "Are you 18 or older?").text(lang), isPresented: $askAge) {
@@ -124,20 +149,22 @@ public struct L01SignInForm: View {
 
     // MARK: bindings
 
-    private var phone: Binding<String> { channel?.phone ?? $session.loginPhone }
-    private var code: Binding<String> { channel?.code ?? $session.loginCode }
+    private var phone: Binding<String> { channel?.phone ?? $previewPhone }
+    private var code: Binding<String> { channel?.code ?? $previewCode }
     private var locked: Bool { channel?.locked == true }
     private var sending: Bool { channel?.sending ?? codeBusy }
-    private var signingIn: Bool { channel?.signingIn ?? (submitting || loginBusy) }
+    private var signingIn: Bool { channel?.signingIn ?? (codeLoading || loginBusy) }
     private var cooldown: Int { channel?.cooldown ?? 0 }
     private var phoneValid: Bool { CheinFieldRule.mobile.isValid(phone.wrappedValue) }
 
     /// Prototype `f-error`: the message under the active field.
     private var errorLine: String? {
         if let error = channel?.error { return error }
+        // Fixture errors stay on the step they belong to (code-error → the code boxes; error / f-error → the phone).
         if failed && channel == nil {
-            return codeStep ? CheinCopy(zh: "验证码不对，请重新输入", en: "That code isn't right. Try again.").text(lang)
-                            : CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number").text(lang)
+            let codeError = state == "code-error"
+            if codeStep && codeError { return CheinCopy(zh: "验证码不对，请重新输入", en: "That code isn't right. Try again.").text(lang) }
+            if !codeStep && !codeError { return CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number").text(lang) }
         }
         return nil
     }
@@ -198,10 +225,14 @@ public struct L01SignInForm: View {
                 searchable: false
             ) { _ in countrySheet = false }
         }
-        .onAppear {
-            if failed && channel == nil && session.loginPhone.isEmpty { session.loginPhone = "138 0000 00" }
-            if submitting && session.loginPhone.isEmpty { session.loginPhone = "138 0000 0000" }
+        .task {
+            // `login@f-focused`: the phone capsule focused, system keyboard up.
+            guard channel == nil, state == "f-focused" else { return }
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            phoneFocus = true
         }
+        .onChange(of: previewPhone) { _, _ in errorCleared = true }
+        .onChange(of: previewCode) { _, _ in errorCleared = true }
         .onChange(of: channel?.authenticated, initial: true) { _, verified in
             if verified == true { session.finishLogin(authenticated: true) }
         }
@@ -256,13 +287,14 @@ public struct L01SignInForm: View {
     /// `P.fk.otp`: six boxes 3-3, autofill / paste, 没收到？ · 重新发送.
     @ViewBuilder private var codeFields: some View {
         CheinOneTimeCode(code: code, error: errorLine) { _ in gate(.phone) }
-            .disabled(locked)
+            .disabled(locked || signingIn)
             .accessibilityIdentifier("auth.code")
         if channel != nil {
             CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), remaining: cooldown, isSending: sending) { gate(.send) }
                 .accessibilityIdentifier("auth.resendCode")
         } else {
-            CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), seconds: 60) { gate(.send) }
+            CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), seconds: resendRound == 0 ? resendWait : 60) { gate(.send) }
+                .id(resendRound)
                 .accessibilityIdentifier("auth.resendCode")
         }
     }
@@ -279,7 +311,7 @@ public struct L01SignInForm: View {
             .disabled(signingIn)
             .accessibilityIdentifier("auth.changePhone")
         } else {
-            CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (submitting && channel == nil), action: askSend)
+            CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
                 .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
                 .accessibilityIdentifier("auth.sendCode")
             appleButton
@@ -376,6 +408,7 @@ public struct L01SignInForm: View {
 
     private func codeSent() {
         successes += 1
+        resendRound += 1
         codeStep = true
         session.toast(CheinCopy(zh: "验证码已发送", en: "Verification code sent"))
         codeFocus = true
@@ -445,4 +478,20 @@ fileprivate enum L01LoginAction: Hashable {
 
 #Preview("login · submitting") {
     L01FrameShell(page: "login", state: "submitting").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · f-focused") {
+    L01FrameShell(page: "login", state: "f-focused").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · code") {
+    L01FrameShell(page: "login", state: "code").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · code-error") {
+    L01FrameShell(page: "login", state: "code-error").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · consent") {
+    L01FrameShell(page: "login", state: "consent").environment(\.cheinLoginHost, .preview)
 }

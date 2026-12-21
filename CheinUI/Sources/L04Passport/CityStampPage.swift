@@ -3,6 +3,14 @@ import CheinDesign
 import CheinAssets
 import CheinRoute
 
+/// city-stamp camera lines (roam.js `city-stamp` cam states) the shared copy table does not carry.
+enum L04CityCamCopy {
+    static let failed = L04Copy.c("相机无法打开，去设置里检查权限", "The camera can't open. Check its permission in Settings")
+    static let opening = L04Copy.c("正在打开相机", "Opening the camera")
+    static let enterFull = L04Copy.c("全屏放大", "Full screen")
+    static let exitFull = L04Copy.c("退出全屏", "Exit full screen")
+}
+
 struct CityStampPage: View {
     let state: String
     /// `kind` (sticker / sign) and `place` from the opening link (old citystamp query keys).
@@ -79,6 +87,8 @@ struct CityStampPage: View {
                 edited = true
                 if live.l04SignedIn == false && (mode == "cam" || mode == "cam-denied") { mode = "normal" }
                 if mode == "cam" && L04CameraAccess.current == .denied { mode = "cam-denied" }
+                // No camera on this device (simulator) or it cannot start: the prototype's `cam-fail` finder.
+                if (mode == "cam" || mode == "cam-full") && L04CameraAccess.current == .unavailable { mode = "cam-fail" }
                 return
             }
             note = L04Copy.c(
@@ -95,7 +105,7 @@ struct CityStampPage: View {
 
     @ViewBuilder private var scene: some View {
         switch mode {
-        case "cam", "cam-denied":
+        case "cam", "cam-denied", "cam-fail", "cam-full":
             camera
         case "print-empty":
             emptyPrint
@@ -116,8 +126,11 @@ struct CityStampPage: View {
         GeometryReader { geo in
             let top = max(0, CheinCityStamp.finderTop - geo.frame(in: .global).minY)
             let bottom = max(0, CheinCityStamp.shutterBottom - geo.safeAreaInsets.bottom)
-            let reserve = mode == "cam" ? L04Metric.shutter + bottom + CheinSpace.side : CheinSpace.side
-            let height = min(CheinCityStamp.windowHeight, max(0, geo.size.height - top - reserve))
+            let reserve = showsControls ? L04Metric.shutter + bottom + CheinSpace.side : CheinSpace.side
+            // `cam-full` (`.xcxn-cam.full`): the viewfinder runs from its top edge to the bottom of the screen.
+            let height = mode == "cam-full"
+                ? max(0, geo.size.height - top)
+                : min(CheinCityStamp.windowHeight, max(0, geo.size.height - top - reserve))
             ZStack(alignment: .topLeading) {
                 L04FogMap(scene: .overview)
                     .ignoresSafeArea()
@@ -131,7 +144,7 @@ struct CityStampPage: View {
                             .padding(.leading, CheinSpace.side * 2)
                             .padding(.top, top + CheinRadius.s)
                     }
-                if mode == "cam" {
+                if showsControls {
                     cameraControls
                         .padding(.bottom, bottom)
                         .transition(.opacity)
@@ -140,6 +153,9 @@ struct CityStampPage: View {
         }
         .animation(CheinMotion.glass, value: mode)
     }
+
+    /// Shutter, full-screen and flip: the live finder, the failed one (its shutter still tries again) and full screen.
+    private var showsControls: Bool { mode == "cam" || mode == "cam-fail" || mode == "cam-full" }
 
     private var finder: some View {
         ZStack {
@@ -156,6 +172,14 @@ struct CityStampPage: View {
                         .padding(.top, CheinRadius.s)
                     Spacer()
                 }
+            } else if mode == "cam-fail" || mode == "cam-full" {
+                // `.xcxn-cam .off`: one centred grey line on the finder ground.
+                CheinColor.ground
+                Text((mode == "cam-fail" ? L04CityCamCopy.failed : L04CityCamCopy.opening).text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap(.center)
+                    .padding(.horizontal, CheinSpace.side)
             } else {
                 CheinColor.ground
                 ViewThatFits(in: .vertical) {
@@ -203,8 +227,12 @@ struct CityStampPage: View {
         VStack {
             Spacer()
             HStack {
-                pad("iphone", L04Copy.c("全屏", "Full screen")) {
-                    session.say(L04Copy.fullFinder)
+                // `.fs`: + enlarges the finder to full screen (`cam-full`), ↓ brings it back.
+                pad(mode == "cam-full" ? "chevron.down" : "plus",
+                    mode == "cam-full" ? L04CityCamCopy.exitFull : L04CityCamCopy.enterFull) {
+                    withAnimation(CheinMotion.glass) {
+                        mode = mode == "cam-full" ? "cam" : "cam-full"
+                    }
                 }
                 Spacer()
                 shutter
@@ -782,7 +810,9 @@ struct CityStampPage: View {
         switch L04CameraAccess.current {
         case .allowed: cameraOpen = true
         case .denied: mode = "cam-denied"
-        case .unavailable: session.say(L04Copy.cameraOff)
+        case .unavailable:
+            // The system camera cannot start here: show the prototype's failed finder and say so once.
+            if mode == "cam-fail" { session.say(L04Copy.cameraOff) } else { mode = "cam-fail" }
         }
     }
 
