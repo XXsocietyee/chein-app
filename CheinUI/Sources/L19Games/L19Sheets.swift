@@ -38,7 +38,7 @@ struct L19SheetHost: View {
             .background(CheinPaper.card)
             if model.sheet != nil { L19OutcomeBanner() }
             // 联系主办 / 联系商家 confirm over the tools sheet that opened it (the page's own dialog sits under the sheet).
-            if model.dialog?.kind == .call { L19DialogCard() }
+            L19DialogCard(inSheet: true)
         }
     }
 
