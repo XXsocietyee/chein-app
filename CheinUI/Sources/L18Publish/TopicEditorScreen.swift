@@ -345,7 +345,7 @@ struct TopicEditorScreen: View {
         .navigationTitle(live == "step2" && mode == .edit ? c("故事流", "Story flow").text(lang) : "")
         .l18TitleMode(large: false)
         .toolbar { editorToolbar }
-        .l18EditorCancel(dirty: edited) { cancelEditing() }
+        .l18EditorCancel(dirty: edited, shell: L18EditorShell.states.contains(live)) { cancelEditing() }
         .l18Push($pushed)
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
@@ -407,6 +407,7 @@ struct TopicEditorScreen: View {
                 L18IconButton(system: "ellipsis", label: L18Copy.more) { menu = .more }
             }
         }
+        if !L18EditorShell.states.contains(live) {
         ToolbarItem(placement: .confirmationAction) {
             if busy == "draft" {
                 ProgressView()
@@ -416,6 +417,7 @@ struct TopicEditorScreen: View {
                 }
                 .disabled(busy != nil || live == "submitting")
             }
+        }
         }
     }
 

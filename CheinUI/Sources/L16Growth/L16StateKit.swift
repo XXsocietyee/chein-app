@@ -49,8 +49,9 @@ struct L16StateTile: View {
             if spinning {
                 L16GrowSpinner(tint: CheinColor.textSecondary)
             } else {
+                // 12-21 pairs: the reference glyph spans ~58 % of the 64 pt tile (≈ 36 pt), not a 22 pt icon.
                 Image(systemName: L16StateGlyph.solid(symbol))
-                    .font(.chein(.title2, weight: .semibold))
+                    .font(.chein(.largeTitle, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
         }

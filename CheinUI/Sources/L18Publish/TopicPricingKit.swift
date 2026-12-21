@@ -58,7 +58,12 @@ extension View {
 
     @ViewBuilder fileprivate func l18TpmLightBar() -> some View {
         #if os(iOS)
-        toolbarColorScheme(.light, for: .navigationBar)
+        // 12-21 parity: the bar's scheme only takes effect with a visible bar background (the round-1 shots still
+        // had a white large title, white back chevron and white status bar). The bar is painted in the page's own
+        // ground, so it reads as the same paper while the title, back button and status bar switch to dark ink.
+        toolbarBackground(L18TpmInk.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.light, for: .navigationBar)
         #else
         self
         #endif
@@ -424,11 +429,30 @@ struct L18TpmNavBar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .navigationTitle(title?.text(lang) ?? "")
-            .l18TitleMode(large: large)
+            // 12-21 pairs: under the app's dark root the system large title of a merchant (light) page rendered in the
+            // player ink — invisible on the light ground. The heading is drawn in the page's own ink under the bar
+            // (same 34 pt bold position as the large title); the bar keeps only back / ··· and an empty title.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if large, let title {
+                    L18TpmLabel(copy: title, style: .largeTitle, weight: .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.xs)
+                        .background(L18TpmInk.ground)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            .navigationTitle(large ? "" : (title?.text(lang) ?? ""))
+            .l18TitleMode(large: false)
             .toolbar {
                 if !hasSystemBack {
-                    ToolbarItem(placement: .l18Lead) { CheinBackButton(action: onBack) }
+                    ToolbarItem(placement: .l18Lead) {
+                        // The kit chevron is fixed to the player ink (cream); multiplying it by the merchant ink draws
+                        // it in the light side's dark ink on the light bar. Same kit button, behaviour and label.
+                        // Kit request: `CheinBackButton` should read `cheinPalette`.
+                        CheinBackButton(action: onBack)
+                            .colorMultiply(L18TpmInk.textPrimary)
+                    }
                 }
                 if let onMore {
                     ToolbarItem(placement: .l18Trail) {

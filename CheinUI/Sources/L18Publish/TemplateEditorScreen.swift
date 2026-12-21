@@ -156,7 +156,7 @@ struct TemplateEditorScreen: View {
         .navigationTitle(["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
         .l18TitleMode(large: true)
         .toolbar { toolbarItems }
-        .l18EditorCancel(dirty: guardedBack && dirty) { back() }
+        .l18EditorCancel(dirty: guardedBack && dirty, shell: L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
     }
 

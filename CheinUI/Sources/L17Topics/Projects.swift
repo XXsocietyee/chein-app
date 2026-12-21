@@ -1013,7 +1013,8 @@ struct L17ProjectDetail: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .navigationTitle(project.title.text(lang))
+        // proto r2 detail shell states: no title in the bar, share and ··· stay (12-21 pairs).
+        .navigationTitle(showsContent ? project.title.text(lang) : "")
         .l17InlineTitle()
         .toolbar { toolbarItems }
         .l17HidesTabBar()
@@ -1039,14 +1040,14 @@ struct L17ProjectDetail: View {
                     .animation(reduceMotion ? nil : CheinMotion.glass, value: titleInBar)
                     .accessibilityHidden(!titleInBar)
             }
-            ToolbarItem(placement: .l17Trail) {
-                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                    session.show(.share(shareText))
-                }
+        }
+        ToolbarItem(placement: .l17Trail) {
+            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                session.show(.share(shareText))
             }
-            ToolbarItem(placement: .l17Trail) {
-                L17ProjMenu(actions: moreActions)
-            }
+        }
+        ToolbarItem(placement: .l17Trail) {
+            L17ProjMenu(actions: moreActions)
         }
     }
 

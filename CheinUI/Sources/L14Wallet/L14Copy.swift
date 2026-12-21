@@ -141,9 +141,6 @@ enum L14Copy {
     static let needTax = CheinCopy(zh: "请填写正确的税号", en: "Enter a valid tax ID")
     static let needName = CheinCopy(zh: "请填写抬头名称", en: "Enter a title for the invoice")
     static let saved = CheinCopy(zh: "已保存", en: "Saved")
-    static let simSubmitFailed = CheinCopy(zh: "模拟：提交失败", en: "Simulated: Submission failed")
-    static let simOverMax = CheinCopy(zh: "模拟：超 50 笔", en: "Simulated: Over 50 items")
-    static let simSaveFailed = CheinCopy(zh: "模拟：保存失败", en: "Simulated: Save failed")
 
     static let syncPoints = CheinCopy(zh: "登录后同步你的积分收支", en: "Sign in to sync your points activity")
     static let earned = CheinCopy(zh: "获得", en: "Earned")

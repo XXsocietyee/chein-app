@@ -18,6 +18,8 @@ struct L18Cuv: View {
     var action: () -> Void = {}
 
     @Environment(\.cheinLang) private var lang
+    /// Merchant pages (`.cheinMerchantSide()`) draw these in the light ink (OWNER-DECISIONS #12).
+    @Environment(\.cheinPalette) private var palette
     // The prototype draws its 44 pt icons with inner padding; SF Symbols fill the box, so 36 pt matches the glyph.
     @ScaledMetric(relativeTo: .largeTitle) private var iconSide: CGFloat = 36
 
@@ -27,13 +29,13 @@ struct L18Cuv: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: iconSide, height: iconSide)
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(palette.textTertiary)
                 .padding(.bottom, CheinRadius.xs)
                 .accessibilityHidden(true)
-            L18Label(copy: title, style: .title2, weight: .bold, align: .center)
+            L18Label(copy: title, style: .title2, weight: .bold, color: palette.textPrimary, align: .center)
                 .accessibilityAddTraits(.isHeader)
             if let detail {
-                L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+                L18Label(copy: detail, style: .subhead, color: palette.textSecondary, align: .center)
                     .frame(maxWidth: 280)
             }
             if let button {
@@ -42,15 +44,15 @@ struct L18Cuv: View {
                         if busy {
                             ProgressView()
                                 .controlSize(.small)
-                                .tint(CheinColor.accent)
+                                .tint(palette.accent)
                         }
                         Text(button.text(lang))
                             .font(.chein(.subhead, weight: .semibold))
                     }
-                    .foregroundStyle(CheinColor.accent)
+                    .foregroundStyle(palette.accent)
                     .padding(.horizontal, 20)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.accent.opacity(0.16), in: Capsule())
+                    .background(palette.accent.opacity(0.16), in: Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(L18PressStyle())
@@ -103,9 +105,10 @@ struct L18R2Skeleton: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
     @State private var pulse = false
 
-    private static let fill = CheinColor.textPrimary.opacity(0.08)
+    private var fill: Color { palette.textPrimary.opacity(0.08) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -160,13 +163,13 @@ struct L18R2Skeleton: View {
                 .padding(.horizontal, CheinSpace.side)
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
 
     private func block(height: CGFloat, radius: CGFloat = 8) -> some View {
         CheinRadius.continuous(radius)
-            .fill(Self.fill)
+            .fill(fill)
             .frame(maxWidth: .infinity)
             .frame(height: height)
     }

@@ -53,13 +53,15 @@ struct L18Label: View {
     var copy: CheinCopy
     var style: CheinTextStyle = .body
     var weight: Font.Weight? = nil
-    var color: Color = CheinColor.textPrimary
+    /// nil = the side's primary ink (light ink on merchant pages).
+    var color: Color? = nil
     var align: TextAlignment = .leading
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         Text(copy.text(lang))
             .font(.chein(style, weight: weight))
-            .foregroundStyle(color)
+            .foregroundStyle(color ?? palette.textPrimary)
             .multilineTextAlignment(align)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -74,6 +76,8 @@ struct L18IconButton: View {
     var glass: Bool = false
     var action: () -> Void
     @State private var taps = 0
+    /// Merchant pages draw the glyph in the light side's ink.
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         Button {
@@ -87,13 +91,13 @@ struct L18IconButton: View {
                     if glass {
                         Circle()
                             .fill(.ultraThinMaterial)
-                            .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                            .overlay(Circle().strokeBorder(palette.systemFillStrong, lineWidth: 0.5))
                     }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L18PressStyle(scale: 0.88))
-        .foregroundStyle(CheinColor.textPrimary)
+        .foregroundStyle(palette.textPrimary)
         .accessibilityLabel(label.text(lang))
         .cheinHaptic(haptic, trigger: taps)
     }
@@ -408,13 +412,19 @@ extension View {
 
     /// An editor's Cancel (leading, `.cancellationAction`): `cancel` asks before dropping edits, and a swipe
     /// cannot dismiss the cover while there are edits.
-    func l18EditorCancel(dirty: Bool, cancel: @escaping () -> Void) -> some View {
+    /// `shell`: the page shows a load / gate state (loading, error, signed-out, no-permission …) instead of the
+    /// form; the prototype gives those the plain back chevron, not Cancel (12-21 parity pairs).
+    func l18EditorCancel(dirty: Bool, shell: Bool = false, cancel: @escaping () -> Void) -> some View {
         toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button { cancel() } label: { L18Label(copy: L18Copy.cancel, style: .body) }
+            if shell {
+                ToolbarItem(placement: .l18Lead) { CheinBackButton(action: cancel) }
+            } else {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { cancel() } label: { L18Label(copy: L18Copy.cancel, style: .body) }
+                }
             }
         }
-        .interactiveDismissDisabled(dirty)
+        .interactiveDismissDisabled(dirty && !shell)
     }
 
     /// Keeps the system swipe from popping this page while its own sheet, dialog or drag is up.
@@ -426,6 +436,12 @@ extension View {
 private struct L18SheetFullKey: PreferenceKey {
     static var defaultValue = true
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
+}
+
+/// The load / gate states an editor shows instead of its form (prototype r2 R.error / R.skeleton / R.signedOut /
+/// R.noPerm): back chevron leading, no Done.
+enum L18EditorShell {
+    static let states: Set<String> = ["loading", "error", "signed-out", "no-permission", "missing-param", "unavailable"]
 }
 
 enum L18SheetKind {
@@ -1245,20 +1261,11 @@ extension ToolbarItemPlacement {
     }
 }
 
-/// `--r2-serif` for the lane's display lines (节点玩法 intro, the merchant invitation title). The bundled
-/// Noto Serif SC Bold when it is registered; otherwise the system Songti bold, and at worst the system face in
-/// bold — never the regular sans the 12-20 parity pairs showed where the bundled face was missing.
 enum L18Serif {
-    #if canImport(UIKit)
-    private static let bundled: Bool = UIFont.familyNames.contains { family in
-        UIFont.fontNames(forFamilyName: family).contains("NotoSerifSC-Bold")
-    }
-    #else
-    private static let bundled = false
-    #endif
-
+    /// The kit's display serif (registers the bundled Noto Serif SC Black on first use). 12-21 pairs: the old probe
+    /// looked for NotoSerifSC-Bold before anything had registered it, fell back to a face iOS doesn't ship, and the
+    /// publish-template moment title rendered in a thin fallback instead of the bold serif.
     static func font(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        if bundled { return .cheinSerif(size, relativeTo: style) }
-        return Font.custom("STSongti-SC-Bold", size: size, relativeTo: style).weight(.bold)
+        .cheinSerif(size, relativeTo: style)
     }
 }

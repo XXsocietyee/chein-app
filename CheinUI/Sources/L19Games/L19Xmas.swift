@@ -199,8 +199,9 @@ struct L19XmasIntro: View {
                 spacing: L19XmasArt.gridGap
             ) {
                 ForEach(0..<6, id: \.self) { _ in
+                    // proto `.r2-skel` city tiles: the solid card fill, not a wash over the night art (12-21 pairs).
                     CheinRadius.continuous(CheinRadius.m)
-                        .fill(L19XmasInk.ink.opacity(0.08))
+                        .fill(CheinColor.surface)
                         .frame(height: L19XmasArt.cityHeight)
                 }
             }
