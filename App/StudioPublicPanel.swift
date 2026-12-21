@@ -293,6 +293,12 @@ struct StudioPublicPanel: View {
                                 NavigationLink("公开版本变更记录") {
                                     StudioDirectoryLog(session: session, api: api, work: work, submission: info.submissionId)
                                 }
+                                if id == info.submissionId && data.pointer.rollout > 0 {
+                                    StudioAdaptationControls(session: session, api: api,
+                                        credit: .init(workId: work, revision: data.pointer.revision, version: data.pointer.version),
+                                        region: data.pointer.region, mode: .owner(data.pointer, allowEnable: data.pointer.visible))
+                                        .id("license.\(work).\(data.pointer.revision).\(api.revision)")
+                                }
                             }
                             LabeledContent("地区", value: data.pointer.region)
                             LabeledContent("放量", value: "\(data.pointer.rollout)%")

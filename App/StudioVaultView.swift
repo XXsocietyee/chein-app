@@ -27,7 +27,7 @@ struct StudioVaultVisit: Identifiable {
     @State private var copies: [StudioArchive.FrozenCopy] = []
     @State private var message = ""
     @State private var prompt: Confirmation?
-    @State private var retry: StudioVaultRoute.Mutation?
+    @State private var retry: (change: StudioVaultRoute.Mutation, origin: StudioAdaptationOrigin?)?
     @State private var submission: StudioReviewSelection?
     @State private var operation: Task<Void, Never>?
 
@@ -36,6 +36,7 @@ struct StudioVaultVisit: Identifiable {
         let title: String
         let detail: String
         let route: StudioVaultRoute
+        var origin: StudioAdaptationOrigin? = nil
         var destructive = false
     }
 
@@ -54,6 +55,10 @@ struct StudioVaultVisit: Identifiable {
                         StudioPublisherGrantView(session: session, api: api)
                     }
                     .accessibilityIdentifier("studio.publisher.grant.open")
+                    NavigationLink("TEST 采用公开玩法结构 · 待 UI") {
+                        StudioAdaptationBrowser(session: session, api: api, store: store)
+                    }
+                    .accessibilityIdentifier("studio.adaptation.browse")
                     NavigationLink("TEST 我的送审记录") {
                         StudioHistoryView(session: session, api: api, store: store)
                     }
@@ -69,7 +74,7 @@ struct StudioVaultVisit: Identifiable {
                         if operation != nil { ProgressView() }
                         if !message.isEmpty { Text(message) }
                         if let retry {
-                            Button("重试已确认的操作") { perform(.change(retry)) }
+                            Button("重试已确认的操作") { perform(.change(retry.change), origin: retry.origin) }
                         }
                     }
                     if let index, retry == nil {
@@ -91,7 +96,7 @@ struct StudioVaultVisit: Identifiable {
                 get: { prompt != nil && api.current }, set: { if !$0 { prompt = nil } }
             ), presenting: prompt) { action in
                 Button(action.destructive ? "永久删除" : "确认", role: action.destructive ? .destructive : nil) {
-                    perform(action.route)
+                    perform(action.route, origin: action.origin)
                 }
                 Button("取消", role: .cancel) {}
             } message: { action in Text(action.detail) }
@@ -114,19 +119,24 @@ struct StudioVaultVisit: Identifiable {
     }
 
     private func uploadMenu(_ vault: StudioVaultIndex, _ project: StudioVaultIndex.Project?) -> some View {
-        Menu(project == nil ? "上传冻结版为新作品" : "追加一个冻结版") {
-            ForEach(copies) { copy in
+        let candidates = copies.filter { $0.target(in: vault, appending: project) != nil }
+        return Menu(project == nil ? "上传冻结版为新作品" : "追加一个冻结版") {
+            ForEach(candidates) { copy in
                 Button("\(copy.story.title) · 本机第 \(copy.version) 版") {
-                    guard let bytes = try? copy.story.encodedFile() else { message = "请检查本机版本格式和大小"; return }
+                    guard let id = copy.target(in: vault, appending: project),
+                          let bytes = try? copy.story.encodedFile() else { message = "请检查本机版本格式和大小"; return }
                     let target = project.map { "追加至《\($0.title)》第 \($0.latestVersion + 1) 版" } ?? "另存为新作品"
+                    let credit = copy.adaptation.map { "\n改编来源 " + $0.source.label } ?? ""
                     prompt = Confirmation(title: "上传至 TEST 云端？",
-                        detail: "《\(copy.story.title)》本机第 \(copy.version) 版将\(target)，包含完整剧情、答案及提示。请勿上传个人信息。",
-                        route: .change(.init(vaultId: vault.vaultId, projectId: project?.id ?? UUID(),
-                                             expectedRevision: project?.revision ?? 0, id: UUID(), action: .save(bytes))))
+                        detail: "《\(copy.story.title)》本机第 \(copy.version) 版将\(target)，包含完整剧情、答案及提示。请勿上传个人信息。" + credit,
+                        route: .change(.init(vaultId: vault.vaultId, projectId: id,
+                                             expectedRevision: project?.revision ?? 0, id: UUID(), action: .save(bytes),
+                                             adoptedProjectId: copy.adaptation?.projectId)),
+                        origin: copy.adaptation)
                 }
             }
         }
-        .disabled(copies.isEmpty)
+        .disabled(candidates.isEmpty)
         .accessibilityIdentifier(project == nil ? "studio.vault.create" : "studio.vault.append")
     }
 
@@ -169,7 +179,7 @@ struct StudioVaultVisit: Identifiable {
         return current
     }
 
-    private func perform(_ route: StudioVaultRoute) {
+    private func perform(_ route: StudioVaultRoute, origin: StudioAdaptationOrigin? = nil) {
         guard api.current, operation == nil else { return }
         message = ""
         operation = Task {
@@ -190,6 +200,24 @@ struct StudioVaultVisit: Identifiable {
                     message = store(draft) ? "已取回为本机新草稿" : "本机保存失败，原草稿已保留"
                 case .change(let change):
                     guard let previous = index, previous.vaultId == change.vaultId else { return }
+                    if case .save = change.action {
+                        guard change.adoptedProjectId == origin?.projectId else { throw APIError.invalidRequest }
+                        if let origin {
+                            guard origin.valid, origin.projectId == change.projectId else { throw APIError.invalidRequest }
+                            let verified: StudioAdaptationOrigin = try await api.adaptation(.origin(change.projectId))
+                            guard verified == origin else { throw APIError.malformedResponse }
+                        }
+                        if let target = previous.projects.first(where: { $0.id == change.projectId }) {
+                            let copy: StudioVaultIndex.Copy = try await api.send(
+                                .vault(.read(previous.vaultId, target.id, target.currentVersion)))
+                            guard copy.projectId == target.id, copy.version == target.currentVersion,
+                                  try copy.adaptation.checked(for: target.id) == origin else {
+                                message = "改编来源不匹配，请选择对应的云项目。"
+                                return
+                            }
+                        }
+                        guard api.current, !Task.isCancelled else { return }
+                    }
                     let result: StudioVaultIndex.Project = try await api.send(.vault(route))
                     guard change.accepts(result, in: previous) else { throw APIError.malformedResponse }
                     // An idempotent replay may describe an older head. Only show the fresh index.
@@ -202,6 +230,14 @@ struct StudioVaultVisit: Identifiable {
                     index = fresh
                     let latest = fresh.projects.first { $0.id == result.id }
                     let verified = fresh.vaultId == change.vaultId && (result.deleted ? latest == nil : latest == result)
+                    if verified, let origin, case .save(let bytes) = change.action {
+                        let copy: StudioVaultIndex.Copy = try await api.send(
+                            .vault(.read(fresh.vaultId, result.id, result.currentVersion)))
+                        guard api.current, !Task.isCancelled else { return }
+                        guard copy.version == result.currentVersion, copy.projectId == origin.projectId,
+                              try copy.adaptation.checked(for: result.id) == origin,
+                              Data(copy.document.utf8) == bytes else { throw APIError.malformedResponse }
+                    }
                     message = verified ? "已核对云端版本" : "云端已有变化，已载入最新列表"
                 }
             } catch APIError.businessCode(let code) {
@@ -218,7 +254,7 @@ struct StudioVaultVisit: Identifiable {
             } catch {
                 guard api.current, !Task.isCancelled else { return }
                 if case .change(let change) = route {
-                    retry = change
+                    retry = (change, origin)
                     message = "未能确认操作结果，请刷新或重试"
                 } else {
                     message = "读取或校验失败，本机内容未变化"

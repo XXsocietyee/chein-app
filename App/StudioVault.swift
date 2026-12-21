@@ -32,6 +32,15 @@ struct StudioVaultIndex: Decodable {
         let projectId: UUID
         let version: Int
         let document: String
+        let adaptation: StudioAdaptationLookup
+
+        // Decodable still requires the server lookup. This initializer represents a local original.
+        init(projectId: UUID, version: Int, document: String) {
+            self.projectId = projectId
+            self.version = version
+            self.document = document
+            self.adaptation = .init(projectId: projectId, source: nil)
+        }
 
         func localDraft(from project: Project, version requested: Int) throws -> StudioProject {
             guard project.active, project.projectId == projectId, version == requested,
@@ -42,7 +51,7 @@ struct StudioVaultIndex: Decodable {
             }
             // A download is a new local draft. It must not target any existing scene or bookmark.
             story.reidentify()
-            return StudioProject(draft: story)
+            return StudioProject(draft: story, adaptation: try adaptation.checked(for: projectId))
         }
     }
 }
@@ -55,6 +64,7 @@ enum StudioVaultRoute {
         let expectedRevision: Int
         let id: UUID
         let action: Action
+        var adoptedProjectId: UUID? = nil
 
         func accepts(_ result: StudioVaultIndex.Project, in previous: StudioVaultIndex) -> Bool {
             let old = previous.projects.first { $0.id == projectId }
@@ -93,12 +103,16 @@ enum StudioVaultRoute {
             let query = "?vaultId=\(change.vaultId)&projectId=\(change.projectId)" +
                 "&expectedRevision=\(change.expectedRevision)&requestId=\(change.id)"
             switch change.action {
-            case .save: return "vault/save" + query
+            case .save:
+                guard let id = change.adoptedProjectId else { return "vault/save" + query }
+                guard id == change.projectId else { throw APIError.invalidRequest }
+                return "vault/save" + query + "&adoptedProjectId=\(id)"
             case .restore(let version):
-                guard change.expectedRevision > 0, (1...6).contains(version) else { throw APIError.invalidRequest }
+                guard change.adoptedProjectId == nil, change.expectedRevision > 0, (1...6).contains(version)
+                else { throw APIError.invalidRequest }
                 return "vault/restore" + query + "&version=\(version)"
             case .delete:
-                guard change.expectedRevision > 0 else { throw APIError.invalidRequest }
+                guard change.adoptedProjectId == nil, change.expectedRevision > 0 else { throw APIError.invalidRequest }
                 return "vault/delete" + query
             }
         }
@@ -113,8 +127,14 @@ enum StudioVaultRoute {
         if name == "read" { return .read(vault, project, number) }
         guard values.count >= 4, let request = UUID(uuidString: values[3]) else { return nil }
         let action: Mutation.Action
+        var adopted: UUID?
         switch name {
         case "save":
+            guard (4...5).contains(items.count) else { return nil }
+            if items.count == 5 {
+                guard items[4].name == "adoptedProjectId", UUID(uuidString: values[4]) == project else { return nil }
+                adopted = project
+            }
             guard let body, let story = try? StudioStory.decodeDocument(body),
                   (try? story.encodedFile()) == body else { return nil }
             action = .save(body)
@@ -124,7 +144,8 @@ enum StudioVaultRoute {
         case "delete": action = .delete
         default: return nil
         }
-        return .change(.init(vaultId: vault, projectId: project, expectedRevision: number, id: request, action: action))
+        return .change(.init(vaultId: vault, projectId: project, expectedRevision: number, id: request,
+                             action: action, adoptedProjectId: adopted))
     }
 }
 #endif

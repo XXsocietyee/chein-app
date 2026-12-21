@@ -36,10 +36,15 @@ import SwiftUI
                         VStack(alignment: .leading) {
                             Text(verbatim: item.title).font(.headline)
                             Text("第 \(item.version) 版 · \(item.scenes) 场 · 免费").font(.caption)
+                            if let source = item.source { Text(verbatim: "改编来源 " + source.label).font(.caption) }
                         }
                     }
                     .disabled(!StudioDirectoryRoute.canLaunch)
                     .accessibilityIdentifier("studio.directory.card")
+                    StudioAdaptationControls(session: session, api: api,
+                        credit: .init(workId: item.workId, revision: item.revision, version: item.version),
+                        region: region, mode: .inspect, directorySource: item.source)
+                        .id("source.\(item.id).\(item.revision).\(api.revision)")
                     StudioReleaseReportForm(api: api, work: item.workId, revision: item.revision) {
                         ready && cards.contains { $0.id == item.id && $0.revision == item.revision }
                     }
@@ -137,6 +142,11 @@ import SwiftUI
                         LabeledContent("上架范围", value: entry.region)
                         LabeledContent("当次放量", value: entry.rollout == 0 ? "已下架" : "\(entry.rollout)%")
                         Text(verbatim: entry.reason)
+                        if entry.rollout > 0 {
+                            StudioAdaptationControls(session: session, api: api,
+                                credit: .init(workId: work, revision: entry.revision, version: entry.version),
+                                region: entry.region, mode: .owner(entry, allowEnable: false))
+                        }
                     }
                 }
                 if cursor != nil { Button("查看更早的记录") { query = UUID() }.disabled(busy) }

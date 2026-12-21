@@ -209,6 +209,7 @@ struct StudioDirectoryPage: Decodable {
         let scenes: Int
         let region: String
         let topicId, activityId: Int
+        var source: StudioAdaptationOrigin.Credit? = nil
         var id: UUID { workId }
     }
 
@@ -221,7 +222,8 @@ struct StudioDirectoryPage: Decodable {
         return items.count <= 20 && Set(items.map(\.id)).count == items.count && items.allSatisfy {
             $0.topicId > 0 && $0.activityId > 0 && (1...Int(Int32.max)).contains($0.revision) && $0.version > 0 &&
             (1...96).contains($0.title.unicodeScalars.count) && (1...128).contains($0.scenes) &&
-            ($0.region == "CN" || $0.region == region)
+                ($0.region == "CN" || $0.region == region) &&
+                $0.source?.valid != false && $0.source?.workId != $0.workId
         }
     }
 }

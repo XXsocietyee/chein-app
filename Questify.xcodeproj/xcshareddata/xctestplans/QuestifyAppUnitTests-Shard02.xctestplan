@@ -625,6 +625,7 @@
         "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",
         "StudioRouteSurveyTests",
+        "StudioSchemaTests",
         "StudioSiteBindingHoursTests",
         "StudioTrialPanelTests",
         "SupportTicketR463HostTests",

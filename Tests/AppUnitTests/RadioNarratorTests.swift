@@ -116,20 +116,58 @@ final class RadioNarratorTests: XCTestCase {
         XCTAssertNil(RadioNarrator.intent(for: "我想问问人声和设备"))
     }
 
+    #if targetEnvironment(simulator)
+    // Only classify the independent system probe, never errors from the game's own request.
+    private static func modelManagerProbeFailed(_ error: Error, depth: Int = 0) -> Bool {
+        let value = error as NSError
+        if value.domain == "ModelManagerServices.ModelManagerError" { return value.code == 1026 }
+        guard depth < 3, value.domain == "FoundationModels.LanguageModelSession.GenerationError",
+              value.underlyingErrors.count == 1, let nested = value.underlyingErrors.first else { return false }
+        return modelManagerProbeFailed(nested, depth: depth + 1)
+    }
+
+    func testSimulatorProbeRecognizesOnlyTheIsolatedManagerFailure() {
+        let manager = NSError(domain: "ModelManagerServices.ModelManagerError", code: 1026)
+        let unrelated = NSError(domain: "AnotherManager", code: 1026)
+        func wrap(_ errors: [NSError]) -> NSError {
+            NSError(domain: "FoundationModels.LanguageModelSession.GenerationError", code: -1,
+                    userInfo: [NSMultipleUnderlyingErrorsKey: errors])
+        }
+        XCTAssertTrue(Self.modelManagerProbeFailed(wrap([wrap([manager])])))
+        XCTAssertFalse(Self.modelManagerProbeFailed(wrap([unrelated])))
+        XCTAssertFalse(Self.modelManagerProbeFailed(wrap([manager, unrelated])))
+        XCTAssertFalse(Self.modelManagerProbeFailed(wrap([])))
+        XCTAssertFalse(Self.modelManagerProbeFailed(NSError(domain: manager.domain, code: 1025)))
+    }
+    #endif
+
     func testOnDeviceModelWhenAvailable() async throws {
         #if canImport(FoundationModels) && compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *),
            case .available = SystemLanguageModel.default.availability,
            SystemLanguageModel.default.supportsLocale(Locale(identifier: "zh-Hans")) {
             #if targetEnvironment(simulator)
-            // A hosted runtime may advertise support without an installed model asset.
+            // Hosted iOS can report availability while its system session cannot start.
+            let probeError: String?
             do {
                 _ = try await LanguageModelSession().respond(to: "请回答数字一。")
+                probeError = nil
             } catch LanguageModelSession.GenerationError.assetsUnavailable(_) {
-                throw XCTSkip("Simulator advertised a model but has no model assets")
+                probeError = "model assets unavailable"
+            } catch {
+                guard Self.modelManagerProbeFailed(error) else { throw error }
+                probeError = "ModelManagerServices 1026"
             }
             #endif
             let cue = await RadioNarrator.narrate(raining: true, minutes: 35, evidenceCount: 1)
+            #if targetEnvironment(simulator)
+            if let probeError, !cue.usedModel {
+                guard cue == RadioNarrator.fallback(raining: true, minutes: 35, evidenceCount: 1) else {
+                    return XCTFail("Unavailable model changed the authored fallback")
+                }
+                throw XCTSkip("Simulator probe failed (\(probeError)); fallback verified, live model NOT verified")
+            }
+            #endif
             XCTAssertTrue(cue.usedModel, "Rules fallback does not verify live model selection")
             XCTAssertEqual(cue.sourceLabel, "端上 AI 选线 · 剧本对白")
             XCTAssertTrue(cue.line.contains("先桥再雨最后灯"))

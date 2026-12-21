@@ -56,6 +56,11 @@ private struct StudioPlay: Identifiable {
                         if let vaultAPI, vaultAPI.current {
                             Button("TEST 我的云端版本") { vaultVisit = StudioVaultVisit(api: vaultAPI) }
                                 .accessibilityIdentifier("studio.vault.open")
+                            NavigationLink("TEST 创作格式核对") {
+                                StudioSchemaView(session: vaultAPI.session, api: vaultAPI)
+                                    .id(vaultAPI.revision)
+                            }
+                            .accessibilityIdentifier("studio.schema.open")
                             NavigationLink("TEST 我的主题数据") {
                                 StudioPublisherView(session: vaultAPI.session, api: vaultAPI)
                                     .id(vaultAPI.revision)
@@ -93,6 +98,18 @@ private struct StudioPlay: Identifiable {
                             .accessibilityIdentifier("studio.greenhouse")
                     } header: { Text("用模板新建") }
                     footer: { Text("仅供本机试玩，不会发布。能使用这台设备的人可以打开草稿。") }
+                    if library.isolatedCount > 0 {
+                        Section("已隔离的本机旧稿") {
+                            Text("部分旧稿包含音视频私有引用。原稿和书签仍在本机，另存时只保留玩法结构和来源。")
+                            ForEach(0..<library.isolatedCount, id: \.self) { index in
+                                Button("另存第 \(index + 1) 份旧稿的空结构") {
+                                    guard let copy = try? library.isolatedStructure(at: index), store(copy)
+                                    else { failed = true; return }
+                                    editing = copy
+                                }
+                            }
+                        }
+                    }
                     ForEach(library.projects) { project in
                         projectSection(project)
                     }
@@ -169,6 +186,9 @@ private struct StudioPlay: Identifiable {
 
     @ViewBuilder private func projectSection(_ project: StudioProject) -> some View {
         Section {
+            if let credit = project.adaptation?.source {
+                LabeledContent("改编来源", value: credit.label)
+            }
             Button("编辑草稿") { editing = project }.accessibilityIdentifier("studio.edit.\(project.id)")
             ForEach(project.editions.reversed()) { edition in
                 let current = project.current == edition.id
@@ -210,15 +230,17 @@ private struct StudioPlay: Identifiable {
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("studio.review.\(edition.id).\(project.id)")
                     }
-                    Button("只用玩法和路线新建主题") {
-                        let fresh = StudioProject(draft: edition.story.emptyAdaptation())
-                        guard store(fresh) else { failed = true; return }
-                        editing = fresh
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("studio.adapt.\(edition.id).\(project.id)")
-                    StudioExportButton(story: edition.story, version: edition.id)
+                    if project.adaptation == nil {
+                        Button("只用玩法和路线新建主题") {
+                            let fresh = StudioProject(draft: edition.story.emptyAdaptation())
+                            guard store(fresh) else { failed = true; return }
+                            editing = fresh
+                        }
                         .buttonStyle(.borderless)
+                        .accessibilityIdentifier("studio.adapt.\(edition.id).\(project.id)")
+                        StudioExportButton(story: edition.story, version: edition.id)
+                            .buttonStyle(.borderless)
+                    }
                     #if DEBUG
                     if remotePreview != nil {
                         Button("TEST 预览") { remoteEdition = edition }
@@ -328,6 +350,9 @@ private struct StudioDocument: FileDocument {
         NavigationStack {
             Form {
                 Section("草稿") {
+                    if let credit = project.adaptation?.source {
+                        LabeledContent("改编来源", value: credit.label)
+                    }
                     TextField("主题名", text: $draft.title).accessibilityIdentifier("studio.title.\(project.id)")
                     Picker("风格", selection: $draft.style) {
                         Text("纸笺").tag(StudioStory.Style.paper)
@@ -410,7 +435,7 @@ private struct StudioDocument: FileDocument {
                     .disabled(draft.issue != nil).accessibilityIdentifier("studio.preview")
                     Button("保存为本机试玩版") { save(freeze: true) }
                         .disabled(draft.issue != nil).accessibilityIdentifier("studio.freeze")
-                    StudioExportButton(story: draft, version: nil)
+                    if project.adaptation == nil { StudioExportButton(story: draft, version: nil) }
                 }
             }
             .navigationTitle("编辑主题")

@@ -29,6 +29,7 @@ struct TopicEditorScreen: View {
     @State private var soldLocked: Bool
     @State private var seq = 40
     @State private var storyIndex = 0
+    @State private var audioChapter: String?
     @State private var toast: CheinCopy?
     @State private var opened: String?
     @State private var pushed: L18Route?
@@ -349,6 +350,7 @@ struct TopicEditorScreen: View {
             withAnimation(CheinMotion.glass) { toast = nil }
         }
         .onChange(of: sheet) { old, new in
+            audioChapter = nil
             guard let new, let old, new != old else {
                 if new == nil { sheetBehind = nil }
                 return
@@ -405,6 +407,7 @@ struct TopicEditorScreen: View {
         }
         .onChange(of: state) { _, next in live = next }
         .onChange(of: live) { _, next in
+            audioChapter = nil
             if next == "published" { soldLocked = true }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
@@ -1387,13 +1390,21 @@ struct TopicEditorScreen: View {
                     pickSrc = 0
                     openSheet(.image)
                 }
-                storyAdd(c("音频", "Audio"), "music.note") { addBlock(index, "audio") }
+                storyAdd(c("音频", "Audio"), "music.note") {
+                    focusBlock = nil
+                    audioChapter = audioChapter == chapter.id ? nil : chapter.id
+                }
                 storyAdd(c("玩法", "Games"), "sparkles") { addBlock(index, "game") }
                 storyAdd(c("分支", "Branch"), "arrow.triangle.branch") { addBlock(index, "branch") }
                 storyAdd(c("分割线", "Divider"), "minus") { addBlock(index, "divider") }
             }
             .padding(.horizontal, CheinRadius.xs * 2)
             .padding(.bottom, CheinSpace.side + 2)
+            if audioChapter == chapter.id {
+                chapterVoice(chapter, visible: sheet == .story || (sheet == nil && live == "step2"))
+                    .padding(.horizontal, CheinSpace.side + 4)
+                    .padding(.bottom, CheinRadius.s)
+            }
             Button { cycleCover(index) } label: {
                 ZStack(alignment: .topLeading) {
                     Group {
@@ -1482,7 +1493,7 @@ struct TopicEditorScreen: View {
             .padding(.top, CheinSpace.titleToContent + 2)
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle").font(.chein(.caption))
-                L18Label(copy: c("长按图片、音频、玩法、分支或分割线可拖动排序，拖到底部删除", "Long-press images, audio, games, branches or dividers to reorder; drag to bottom to delete"), style: .caption, color: CheinColor.textTertiary)
+                L18Label(copy: c("长按图片、玩法、分支或分割线可拖动排序，拖到底部删除", "Long-press images, games, branches or dividers to reorder; drag to bottom to delete"), style: .caption, color: CheinColor.textTertiary)
             }
             .foregroundStyle(CheinColor.textTertiary)
             .padding(.horizontal, CheinSpace.side + 4)
@@ -1553,29 +1564,8 @@ struct TopicEditorScreen: View {
                 .lineLimit(1...)
                 .accessibilityLabel(c("图片说明", "Image caption").text(lang))
         case "audio":
-            HStack(spacing: CheinRadius.xs + 2) {
-                Button {
-                    guard !holdAte else { return }
-                    form.chapters[ci].blocks[bi].playing.toggle()
-                    buzz.play(.light)
-                    report(form.chapters[ci].blocks[bi].playing ? c("正在预听", "Previewing") : c("已暂停", "Paused"))
-                } label: {
-                    Image(systemName: block.playing ? "pause.fill" : "play.fill")
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
-                        .background(CheinColor.primaryFill, in: Circle())
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                }
-                .buttonStyle(L18TopicEdPress(scale: 0.88))
-                .accessibilityLabel(c(block.playing ? "暂停" : "预听音频", block.playing ? "Pause" : "Preview audio").text(lang))
-                L18TopicEdWave(playing: block.playing)
-                Text("0:32")
-                    .font(.chein(.caption).monospacedDigit())
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .caption, color: CheinColor.textTertiary)
+            // Older local drafts can contain a placeholder name, never an audio attachment.
+            L18Label(copy: c("此处没有音频文件。可在上方「音频」试录。", "No audio file attached. Use Audio above to try recording."), style: .caption, color: CheinColor.textTertiary)
         case "branch":
             L18Label(copy: show(block.text.isEmpty ? "写一个问题" : block.text), style: .subhead, weight: .semibold)
             VStack(spacing: CheinRadius.xs) {
@@ -1923,7 +1913,8 @@ struct TopicEditorScreen: View {
                     }
                 }
                 group {
-                    navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: show(form.audio.isEmpty ? "未上传" : form.audio), valueSet: !form.audio.isEmpty) { toggleAudio() }
+                    navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: c("暂未开放", "Not available yet"), valueSet: false) {}
+                        .disabled(true)
                     L18TopicEdSeparator()
                     navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: styleName(form.lookStyle), valueSet: true) { openSheet(.look) }
                     L18TopicEdSeparator()
@@ -2397,10 +2388,9 @@ struct TopicEditorScreen: View {
                     areaField(c("主唱，三年前先走的人", "Lead singer, the one who left three years ago"), text: roleIdentityBinding, lines: 1)
                 }
                 labeled(c("声音", "Sound")) {
-                    HStack(spacing: CheinRadius.xs) {
-                        L18TopicEdPill(title: c("试听", "Preview audio"), kind: .secondary, small: true) { report(c("正在试听：温柔女声", "Previewing: Gentle female voice")) }
-                        L18TopicEdPill(title: c("用自己的声音录", "Record in your own voice"), kind: .secondary, small: true) { report(c("录音中，点一下停止", "Recording, tap to stop")) }
-                    }
+                    L18TopicVoiceControls(text: [role.name, role.identity, role.low, role.mid, role.high].joined(separator: "\n"),
+                                          notebook: notebook, visible: sheet == .role && roleEdit?.id == role.id)
+                        .id(role.id)
                 }
                 labeled(c("颜色", "Color")) {
                     HStack(spacing: CheinRadius.xs + 2) {
@@ -2543,6 +2533,13 @@ struct TopicEditorScreen: View {
 
     // MARK: chapter
 
+    private func chapterVoice(_ chapter: Chapter, visible: Bool) -> some View {
+        let text = chapter.story.trimmingCharacters(in: .whitespacesAndNewlines)
+        let script = text.isEmpty ? chapter.blocks.filter { $0.type == "text" }.map(\.text).joined(separator: "\n") : text
+        return L18TopicVoiceControls(text: chapter.title + "\n" + script, notebook: notebook, visible: visible)
+            .id(chapter.id)
+    }
+
     private var chapterSheet: some View {
         let chapter = chapterEdit ?? Chapter.fresh(id: "ch-new", title: "")
         return VStack(spacing: 0) {
@@ -2585,9 +2582,8 @@ struct TopicEditorScreen: View {
                     L18TopicEdSeparator()
                     toggleRow("flag", c("设为结局", "Set as ending"), isOn: editFlag(\.ending))
                     L18TopicEdSeparator()
-                    navRow(icon: "music.note", title: c("章节音频", "Chapter audio"), value: chapter.audio ? c("章节音频 · 48″", "Chapter audio · 48″") : c("添加音频", "Add audio"), valueSet: chapter.audio) {
-                        chapterEdit?.audio.toggle()
-                        report((chapterEdit?.audio ?? false) ? c("已添加章节音频", "Chapter audio added") : c("已移除", "Removed"))
+                    labeled(c("章节音频", "Chapter audio")) {
+                        chapterVoice(chapter, visible: sheet == .chapter && chapterEdit?.id == chapter.id)
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
@@ -4261,7 +4257,6 @@ struct TopicEditorScreen: View {
         }
         var block = Block(id: nid("b"), type: type, text: "", node: "", playing: false, img: 0)
         if type == "branch" { block.text = "往哪边走？" }
-        if type == "audio" { block.text = "钟声采样.m4a" }
         if type == "game" { block.node = form.chapters[index].nodes[0].name }
         if type == "image" { block.img = form.chapters[index].blocks.count }
         withAnimation(CheinMotion.pop) { form.chapters[index].blocks.append(block) }
@@ -4327,17 +4322,6 @@ struct TopicEditorScreen: View {
             form.cats.append(key)
         }
         buzz.play(.selection)
-        markDirty()
-    }
-
-    private func toggleAudio() {
-        if form.audio.isEmpty {
-            form.audio = "老城厢钟声.mp3"
-            report(c("已上传主题配乐", "Theme music uploaded"))
-        } else {
-            form.audio = ""
-            report(c("已移除", "Removed"))
-        }
         markDirty()
     }
 

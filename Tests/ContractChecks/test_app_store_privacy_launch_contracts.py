@@ -26,9 +26,11 @@ class AppStorePrivacyLaunchContracts(unittest.TestCase):
         mic_en = catalog['NSMicrophoneUsageDescription']['localizations']['en']['stringUnit']['value']
         mic_zh = catalog['NSMicrophoneUsageDescription']['localizations']['zh-Hans']['stringUnit']['value']
         for snippet in ('NPC voice', 'story editor', 'play-task clip', 'sound peak',
+                        'Role and chapter rehearsals stay on this device', 'a role recording uploads when you stop and keep it',
                         'amplitude is measured on device without uploading audio'):
             self.assertIn(snippet, mic_en)
-        for snippet in ('NPC', '角色录音', '玩法任务', '声音互动玩法', '本地测量振幅', '不上传录音'):
+        for snippet in ('NPC', '角色录音', '玩法任务', '声音互动玩法', '本地测量振幅', '不上传录音',
+                        '角色和章节试录仅在本机回放', '关闭面板或离开前台即清除', '停止并保留角色录音后上传'):
             self.assertIn(snippet, mic_zh)
         camera_en = catalog['NSCameraUsageDescription']['localizations']['en']['stringUnit']['value']
         camera_zh = catalog['NSCameraUsageDescription']['localizations']['zh-Hans']['stringUnit']['value']

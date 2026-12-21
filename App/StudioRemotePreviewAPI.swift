@@ -660,6 +660,12 @@ enum StudioRemoteRoute {
         if group == "phrases" || url.lastPathComponent == "phrases" {
             return StudioCrewPhraseRoute.accepts(request, baseURL: baseURL)
         }
+        if group == "preview" {
+            return StudioSchemaRoute.accepts(request, baseURL: baseURL)
+        }
+        if group == "adaptation" {
+            return StudioAdaptationRoute.accepts(request, baseURL: baseURL)
+        }
         if group == "crew" {
             return StudioCrewRoute.accepts(request, baseURL: baseURL)
         }
@@ -1217,6 +1223,7 @@ struct StudioChannelState: Decodable {
         guard reply.1 == 200 else { throw APIError.httpStatus(reply.1) }
         // A read response wraps a 512 KiB UTF-8 document in a JSON string, escaping its contents.
         guard reply.0.count <= 2 * 1024 * 1024 else { throw APIError.malformedResponse }
+        if T.self == StudioSchemaDocument.self { try StudioSchemaDocument.validateEnvelope(reply.0) }
         let envelope = try JSONDecoder().decode(Envelope<T>.self, from: reply.0)
         if envelope.code == 401 { throw APIError.unauthorized }
         guard envelope.code == 200 else { throw APIError.businessCode(envelope.code) }
@@ -1256,6 +1263,23 @@ struct StudioChannelState: Decodable {
         if case .launch = route { try await verifySigner(publicLaunch: true) }
         try Task.checkCancellation()
         return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
+    }
+
+    func schema(_ route: StudioSchemaRoute) async throws -> StudioSchemaDocument {
+        guard current else { throw CancellationError() }
+        try Task.checkCancellation()
+        let document: StudioSchemaDocument = try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
+        guard current, !Task.isCancelled else { throw CancellationError() }
+        guard document.route == route else { throw APIError.malformedResponse }
+        return document
+    }
+
+    func adaptation<T: Decodable>(_ route: StudioAdaptationRoute) async throws -> T {
+        guard current else { throw CancellationError() }
+        try Task.checkCancellation()
+        let reply: T = try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
+        guard current, !Task.isCancelled else { throw CancellationError() }
+        return reply
     }
 
     func crew<T: Decodable>(_ route: StudioCrewRoute) async throws -> T {

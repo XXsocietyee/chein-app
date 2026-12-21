@@ -601,6 +601,7 @@
         "SquareRouteMapProviderTests",
         "StoreKit2CloseoutLayoutTests",
         "StoreKit2SubscriptionAndRefundSectionViewTests",
+        "StudioAdaptationTests",
         "StudioBranchMapTests",
         "StudioChannelProjectionTests",
         "StudioCompanionTests",

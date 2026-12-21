@@ -6,6 +6,17 @@ struct StudioManuscript: Decodable {
     let submissionId, vaultId, projectId: UUID
     let version: Int
     let digest, document: String
+    let adaptation: StudioAdaptationLookup
+
+    init(submissionId: UUID, vaultId: UUID, projectId: UUID, version: Int, digest: String, document: String) {
+        self.submissionId = submissionId
+        self.vaultId = vaultId
+        self.projectId = projectId
+        self.version = version
+        self.digest = digest
+        self.document = document
+        self.adaptation = .init(projectId: projectId, source: nil)
+    }
 
     func recover(_ item: StudioReviewHistory.Item) throws -> StudioProject {
         let expected = item.receipt, data = Data(document.utf8)
@@ -17,7 +28,7 @@ struct StudioManuscript: Decodable {
         var story = try StudioStory.decodeDocument(data)
         guard story.title == item.title else { throw APIError.malformedResponse }
         story.reidentify()
-        return StudioProject(draft: story)
+        return StudioProject(draft: story, adaptation: try adaptation.checked(for: projectId))
     }
 }
 
@@ -181,6 +192,16 @@ struct StudioRevisionDraft: Codable {
         run {
             let copy: StudioVaultIndex.Copy = try await api.send(.vault(.read(index.vaultId, project.id, project.currentVersion)))
             let source = try StudioReviewVersion(index: index, project: project, version: project.currentVersion, copy: copy)
+            let currentOrigin = try copy.adaptation.checked(for: project.id)
+            if project.id != base.projectId {
+                let prior: StudioManuscript = try await api.send(.manuscript(base.submissionId))
+                let old = try prior.recover(item)
+                guard active else { return }
+                guard currentOrigin == nil && old.adaptation == nil else {
+                    message = "改编作品只能在原云项目中续作。"
+                    return
+                }
+            }
             guard active else { return }
             if source.digest == base.digest { message = "原稿与所选版本完全相同" }
             else { candidate = source }

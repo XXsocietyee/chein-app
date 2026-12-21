@@ -1,6 +1,550 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "只核对格式和玩法清单，不上传草稿。格式一致仍需服务端预检、素材授权和发布审核。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks the format and game catalog without uploading your draft. Server validation, licensing and publication review still apply."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只核对格式和玩法清单，不上传草稿。格式一致仍需服务端预检、素材授权和发布审核。"
+          }
+        }
+      }
+    },
+    "核对两版创作格式" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check both authoring formats"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核对两版创作格式"
+          }
+        }
+      }
+    },
+    "文件未导出，请重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File not exported. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件未导出，请重试。"
+          }
+        }
+      }
+    },
+    "普通草稿，场景包含九个必填字段。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard draft with nine required fields per scene."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通草稿，场景包含九个必填字段。"
+          }
+        }
+      }
+    },
+    "带选择回应的草稿，至少一场使用回应。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft with at least one scene reflecting a past choice."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "带选择回应的草稿，至少一场使用回应。"
+          }
+        }
+      }
+    },
+    "结构一致 · %lld 项能力 · %lld 种风格" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structure matches · %lld capabilities · %lld styles"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结构一致 · %lld 项能力 · %lld 种风格"
+          }
+        }
+      }
+    },
+    "玩法库 %lld 项 · 场景互动 %lld 项" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld games · %lld field interactions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玩法库 %lld 项 · 场景互动 %lld 项"
+          }
+        }
+      }
+    },
+    "导出格式文件" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export schema"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出格式文件"
+          }
+        }
+      }
+    },
+    "TEST 创作格式核对" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST Authoring formats"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 创作格式核对"
+          }
+        }
+      }
+    },
+    "服务端玩法清单与本机不一致，暂不能导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game catalogs differ. Export is unavailable."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务端玩法清单与本机不一致，暂不能导出。"
+          }
+        }
+      }
+    },
+    "创作格式与本机不一致，暂不能导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authoring formats differ. Export is unavailable."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创作格式与本机不一致，暂不能导出。"
+          }
+        }
+      }
+    },
+    "获取失败，请稍后重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load. Please try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取失败，请稍后重试。"
+          }
+        }
+      }
+    },
+    "改编来源" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapted from"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改编来源"
+          }
+        }
+      }
+    },
+    "已隔离的本机旧稿" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isolated older projects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隔离的本机旧稿"
+          }
+        }
+      }
+    },
+    "部分旧稿包含音视频私有引用。原稿和书签仍在本机，另存时只保留玩法结构和来源。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some older drafts contain private media references. Originals and bookmarks remain on this device. New copies keep only game structure and attribution."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分旧稿包含音视频私有引用。原稿和书签仍在本机，另存时只保留玩法结构和来源。"
+          }
+        }
+      }
+    },
+    "另存第 %lld 份旧稿的空结构" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy the empty structure of project %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存第 %lld 份旧稿的空结构"
+          }
+        }
+      }
+    },
+    "TEST 公开作品 · 待 UI" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST Public projects · UI pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 公开作品 · 待 UI"
+          }
+        }
+      }
+    },
+    "第 %lld 版 · %lld 场 · 免费" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %lld · %lld scenes · Free"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 版 · %lld 场 · 免费"
+          }
+        }
+      }
+    },
+    "改编公开作品" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapt a public project"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改编公开作品"
+          }
+        }
+      }
+    },
+    "按原请求重试" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry the same request"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按原请求重试"
+          }
+        }
+      }
+    },
+    "查看来源和改编许可" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View source and adaptation rights"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看来源和改编许可"
+          }
+        }
+      }
+    },
+    "改编作品不能再次授权。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaptations cannot be licensed again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改编作品不能再次授权。"
+          }
+        }
+      }
+    },
+    "本版已开启改编许可" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version allows adaptations"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本版已开启改编许可"
+          }
+        }
+      }
+    },
+    "本版未开启改编许可" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version does not allow adaptations"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本版未开启改编许可"
+          }
+        }
+      }
+    },
+    "关闭本版改编许可" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop new adaptations of this version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭本版改编许可"
+          }
+        }
+      }
+    },
+    "允许免费改编本版结构" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow free reuse of this version’s structure"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许免费改编本版结构"
+          }
+        }
+      }
+    },
+    "采用到本机新草稿" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a new local draft"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采用到本机新草稿"
+          }
+        }
+      }
+    },
+    "确认本版改编操作？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm adaptation action for this version?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认本版改编操作？"
+          }
+        }
+      }
+    },
+    "TEST 采用公开玩法结构 · 待 UI" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST Reuse public game structure · UI pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 采用公开玩法结构 · 待 UI"
+          }
+        }
+      }
+    },
+    "本机保存失败，请按原请求重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local save failed. Retry the same request."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机保存失败，请按原请求重试。"
+          }
+        }
+      }
+    },
+    "改编来源不匹配，请选择对应的云项目。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attribution mismatch. Choose the matching cloud project."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改编来源不匹配，请选择对应的云项目。"
+          }
+        }
+      }
+    },
+    "改编作品只能在原云项目中续作。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue this adaptation in its original cloud project."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改编作品只能在原云项目中续作。"
+          }
+        }
+      }
+    },
     "TEST 我的地点挑战" : {
       "extractionState" : "manual",
       "localizations" : {

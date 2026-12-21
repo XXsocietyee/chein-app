@@ -95,13 +95,15 @@ struct StudioStory: Codable, Equatable {
 
         var issue: String? { issue(receipts: clipReceipt.map { [$0] } ?? []) }
 
-        fileprivate func issue(receipts: Set<String>) -> String? {
+        fileprivate func issue(receipts: Set<String>?) -> String? {
             guard !prompt.studioBlank, !payoff.studioBlank else { return "请填写剧情和完成后的回应" }
             // Imported documents do not pass through replacingInteraction. Only clip.clueA
             // is structured media data, even if a different game ignores one of its fields.
-            let texts = [prompt, items, payoff, hint, usesClip ? "" : clueA, clueB,
-                         echo?.first ?? "", echo?.second ?? ""]
-            if texts.contains(where: { $0.containsStudioClip(receipts) }) { return StudioStory.privateClipIssue }
+            if let receipts {
+                let texts = [prompt, items, payoff, hint, usesClip ? "" : clueA, clueB,
+                             echo?.first ?? "", echo?.second ?? ""]
+                if texts.contains(where: { $0.containsStudioClip(receipts) }) { return StudioStory.privateClipIssue }
+            }
             if let echo {
                 guard game != .fork, route == .both else { return "选择回应只能放在共同的非分支场景" }
                 guard echo.valid else { return "请填写两段不同的单行回应，每段最多 300 字，不含链接或控制字符" }
@@ -147,10 +149,12 @@ struct StudioStory: Codable, Equatable {
     var hasEcho: Bool { scenes.contains { $0.echo != nil } }
     private static let privateClipIssue = "请从正文和标题移除音视频引用或回执"
 
-    var issue: String? {
+    var issue: String? { issue(receipts: Set(scenes.compactMap(\.clipReceipt))) }
+
+    // An empty set still rejects clip keys. Only the archive compatibility check passes nil.
+    fileprivate func issue(receipts: Set<String>?) -> String? {
         guard !title.studioBlank else { return "请填写主题名称" }
-        let receipts = Set(scenes.compactMap(\.clipReceipt))
-        if title.containsStudioClip(receipts) { return Self.privateClipIssue }
+        if let receipts, title.containsStudioClip(receipts) { return Self.privateClipIssue }
         guard !scenes.isEmpty else { return "请添加一个场景" }
         guard Set(scenes.map(\.id)).count == scenes.count else { return "场景编号重复" }
         for (index, scene) in scenes.enumerated() {
@@ -418,11 +422,17 @@ struct StudioProject: Identifiable, Equatable, Codable {
         var run = StudioRun()
     }
     let id: UUID
+    // The library id identifies this local copy. Only the server assigns a derived cloud project.
+    let adaptation: StudioAdaptationOrigin?
     var draft: StudioStory
     private(set) var editions: [Edition] = []
     private(set) var current: Int?
 
-    init(draft: StudioStory) { id = UUID(); self.draft = draft }
+    init(draft: StudioStory, adaptation: StudioAdaptationOrigin? = nil) {
+        id = UUID()
+        self.adaptation = adaptation
+        self.draft = draft
+    }
 
     mutating func freeze() throws {
         guard draft.issue == nil else { throw StudioArchive.Failure.invalid }
@@ -447,12 +457,20 @@ struct StudioProject: Identifiable, Equatable, Codable {
         editions[i].run = run
     }
 
-    fileprivate var valid: Bool {
-        guard Set(draft.scenes.map(\.id)).count == draft.scenes.count,
-              current.map({ $0 >= 1 && $0 <= editions.count }) ?? editions.isEmpty else { return false }
-        return editions.enumerated().allSatisfy { offset, edition in
-            edition.id == offset + 1 && edition.story.issue == nil && edition.run.valid(in: edition.story)
+    fileprivate enum ArchiveState { case active, isolated, invalid }
+
+    fileprivate var archiveState: ArchiveState {
+        guard adaptation?.valid != false, Set(draft.scenes.map(\.id)).count == draft.scenes.count,
+              current.map({ $0 >= 1 && $0 <= editions.count }) ?? editions.isEmpty else { return .invalid }
+        var state = ArchiveState.active
+        for (offset, edition) in editions.enumerated() {
+            guard edition.id == offset + 1, edition.run.valid(in: edition.story) else { return .invalid }
+            if edition.story.issue != nil {
+                guard edition.story.issue(receipts: nil) == nil else { return .invalid }
+                state = .isolated
+            }
         }
+        return state
     }
 }
 
@@ -464,6 +482,7 @@ struct StudioArchive: Codable, Equatable {
         let id: String
         let version: Int
         let story: StudioStory
+        var adaptation: StudioAdaptationOrigin? = nil
     }
 
     /// Local selection only. The caller can explicitly export a story, never this identifier or the run.
@@ -474,28 +493,65 @@ struct StudioArchive: Codable, Equatable {
     var frozenEditions: [FrozenCopy] {
         projects.flatMap { project in
             project.editions.reversed().map { edition in
-                FrozenCopy(id: "\(project.id.uuidString)-v\(edition.id)", version: edition.id, story: edition.story)
+                FrozenCopy(id: "\(project.id.uuidString)-v\(edition.id)", version: edition.id, story: edition.story,
+                           adaptation: project.adaptation)
             }
         }
     }
 
-    var projects: [StudioProject] = []
+    var projects: [StudioProject]
+    private let isolated: [StudioProject]
+    var isolatedCount: Int { isolated.count }
     private static let maximumBytes = 8 * 1024 * 1024
-    private var valid: Bool {
-        Set(projects.map(\.id)).count == projects.count && projects.allSatisfy(\.valid)
+
+    init(projects: [StudioProject] = []) {
+        self.projects = projects
+        isolated = []
+    }
+
+    private enum Keys: String, CodingKey { case projects }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: Keys.self)
+        let all = try fields.decode([StudioProject].self, forKey: .projects)
+        guard Set(all.map(\.id)).count == all.count else { throw Failure.invalid }
+        var kept: [StudioProject] = [], hidden: [StudioProject] = []
+        for project in all {
+            switch project.archiveState {
+            case .active: kept.append(project)
+            case .isolated: hidden.append(project)
+            case .invalid: throw Failure.invalid
+            }
+        }
+        projects = kept
+        isolated = hidden
+    }
+
+    func encode(to encoder: Encoder) throws {
+        // Preserve the original storage shape and all bookmarks. New edits cannot opt into isolation.
+        let all = projects + isolated
+        guard Set(all.map(\.id)).count == all.count,
+              projects.allSatisfy({ $0.archiveState == .active }) else { throw Failure.invalid }
+        var fields = encoder.container(keyedBy: Keys.self)
+        try fields.encode(all, forKey: .projects)
+    }
+
+    /// Explicit recovery returns only a new empty structure, never the old draft or its text.
+    func isolatedStructure(at index: Int) throws -> StudioProject {
+        guard isolated.indices.contains(index), let version = isolated[index].current else { throw Failure.invalid }
+        let project = isolated[index]
+        let story = project.editions[version - 1].story.emptyAdaptation()
+        return StudioProject(draft: story, adaptation: project.adaptation)
     }
 
     static func read(from file: URL) throws -> StudioArchive {
         guard FileManager.default.fileExists(atPath: file.path) else { return .init() }
         guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size <= maximumBytes else { throw Failure.storageLimit }
-        let archive = try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
-        guard archive.valid else { throw Failure.invalid }
-        return archive
+        return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
     }
 
     func save(to file: URL) throws {
-        guard valid else { throw Failure.invalid }
         let bytes = try JSONEncoder().encode(self)
         guard bytes.count <= Self.maximumBytes else { throw Failure.storageLimit }
         var directory = file.deletingLastPathComponent()

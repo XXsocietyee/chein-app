@@ -25,7 +25,7 @@ public enum TestHostOnlyRouteAdmission {
         let urls = request.httpMethod == "GET" ? [
             "api/studio/channel/state", "api/studio/channel/report", "api/studio/vault/read", "api/studio/submissions/status", "api/studio/submissions/copy",
             "api/studio/trial/status", "api/studio/public-review/status", "api/studio/companion/state",
-            "api/studio/crew/status", "api/studio/crew/phrases", "api/studio/catalog",
+            "api/studio/preview/schema", "api/studio/crew/status", "api/studio/crew/phrases", "api/studio/catalog",
             "api/studio/directory/report", "api/studio/directory/reports",
             "api/studio/directory/my-clips", "api/studio/directory/clip",
             "api/studio/directory/signing", "api/studio/directory/list", "api/studio/directory/status", "api/studio/directory/history",
@@ -35,6 +35,8 @@ public enum TestHostOnlyRouteAdmission {
         ] :
             ["api/studio/public-review/apply", "api/studio/public-review/withdraw", "api/studio/companion/act",
             "api/studio/season/history", "api/studio/season/status", "api/studio/season/claim", "api/studio/season/appeal", "api/studio/season/receipt",
+            "api/studio/adaptation/status", "api/studio/adaptation/change",
+            "api/studio/adaptation/adopt", "api/studio/adaptation/origin",
             "api/studio/memory/save-card", "api/studio/memory/cards", "api/studio/memory/remove-card",
             "api/studio/memory/share-card", "api/studio/memory/revoke-card",
             "api/studio/memory/read", "api/studio/memory/remember", "api/studio/memory/clear",

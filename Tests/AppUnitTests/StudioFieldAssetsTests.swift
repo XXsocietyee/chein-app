@@ -1,5 +1,165 @@
 import XCTest
+import CryptoKit
 @testable import Questify
+
+#if DEBUG
+final class StudioAdaptationTests: XCTestCase {
+    private let origin = StudioAdaptationOrigin(projectId: UUID(), source: .init(workId: UUID(), revision: 7, version: 4))
+    private var status: StudioAdaptationOffer {
+        .init(workId: origin.source.workId, revision: 7, version: 4, enabled: true, mayAdopt: true,
+              licenseRevision: 3, credit: origin.source, source: nil)
+    }
+    private var adoption: StudioAdaptationRoute.Adopt {
+        .init(workId: status.workId, revision: 7, region: "CN", licenseRevision: 3, requestId: UUID())
+    }
+
+    func testAdaptationRoutesAreExactPOSTsWithNoFreeTextOrURLVariants() throws {
+        let base = try XCTUnwrap(URL(string: "https://studio.invalid/test"))
+        let change = StudioAdaptationRoute.Change(workId: status.workId, revision: 7, submissionId: UUID(),
+            digest: String(repeating: "a", count: 64), expectedRevision: 3, enabled: false, requestId: UUID())
+        let routes: [(StudioAdaptationRoute, String, Set<String>)] = [
+            (.status(.init(workId: status.workId, revision: 7, region: "CN-310000")), "status", ["workId","revision","region"]),
+            (.origin(origin.projectId), "origin", ["projectId"]),
+            (.adopt(adoption), "adopt", ["workId","revision","region","licenseRevision","requestId"]),
+            (.change(change), "change", ["workId","revision","submissionId","digest","expectedRevision","enabled","requestId"])
+        ]
+        for (route, name, keys) in routes {
+            let request = try route.request(baseURL: base, token: "test")
+            XCTAssertEqual(request.url?.path, "/test/api/studio/adaptation/" + name)
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+            let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+            XCTAssertEqual(Set(fields.keys), keys)
+            XCTAssertTrue(StudioAdaptationRoute.accepts(request, baseURL: base))
+            var changed = request
+            changed.httpBody = try JSONSerialization.data(withJSONObject: fields.merging(["text": "非法字段"]) { $1 })
+            XCTAssertFalse(StudioAdaptationRoute.accepts(changed, baseURL: base))
+            changed = request
+            changed.url = URL(string: try XCTUnwrap(request.url).absoluteString + "?raw=1")
+            XCTAssertFalse(StudioAdaptationRoute.accepts(changed, baseURL: base))
+            changed = request
+            changed.httpShouldHandleCookies = true
+            XCTAssertFalse(StudioAdaptationRoute.accepts(changed, baseURL: base))
+        }
+        XCTAssertThrowsError(try StudioAdaptationRoute.status(.init(workId: status.workId, revision: 7, region: "CN-x"))
+            .request(baseURL: base, token: "test"))
+        XCTAssertThrowsError(try StudioAdaptationRoute.adopt(.init(workId: status.workId, revision: 7,
+            region: "CN", licenseRevision: 0, requestId: UUID())).request(baseURL: base, token: "test"))
+    }
+
+    func testOnlyEmptyStructureIsAdoptedAndEchoLinksAreRebuilt() throws {
+        let command = adoption
+        let layout = ["both/fork.directed", "first/field.clip", "second/partners", "both/kit.branch/echo@1"]
+        let copy = StudioAdaptationCopy(projectId: origin.projectId, requestId: command.requestId,
+                                        source: origin.source, style: .cyber, layout: layout)
+        let project = try copy.project(adopting: status, request: command, count: 4, origin: origin)
+        let fresh = try copy.project(adopting: status, request: command, count: 4, origin: origin)
+        XCTAssertNotEqual(project.id, fresh.id)
+        XCTAssertEqual(project.adaptation, origin)
+        XCTAssertTrue(Set(project.draft.scenes.map(\.id)).isDisjoint(with: fresh.draft.scenes.map(\.id)))
+        let scenes = project.draft.scenes
+        XCTAssertTrue(project.editions.isEmpty && project.draft.title.isEmpty)
+        XCTAssertTrue(scenes.allSatisfy { $0.prompt.isEmpty && $0.payoff.isEmpty && $0.hint.isEmpty && $0.clueB.isEmpty })
+        XCTAssertTrue(scenes[0].suggestsRoute)
+        XCTAssertTrue(scenes.dropFirst().allSatisfy { $0.clueA.isEmpty })
+        XCTAssertEqual(scenes.map(\.items), ["", "clip", "", "branch"])
+        XCTAssertEqual(scenes[3].echo, .init(source: scenes[0].id, first: "", second: ""))
+        XCTAssertNil(project.draft.routeIssue)
+        XCTAssertThrowsError(try project.draft.encodedFile())
+        XCTAssertThrowsError(try copy.project(adopting: status, request: adoption, count: 4, origin: origin))
+        XCTAssertThrowsError(try copy.project(adopting: status, request: command, count: 3, origin: origin))
+        XCTAssertThrowsError(try copy.project(adopting: status, request: command, count: 4,
+                                               origin: .init(projectId: UUID(), source: origin.source)))
+        for invalid in ["both/kit.unknown", "both/field", "both/quiz/echo@01", "both/quiz/echo@2",
+                        "both/quiz/echo@5", "both/kit.qa/echo@1/text", "both/partners/answer", "first/quiz/echo@1"] {
+            let bad = StudioAdaptationCopy(projectId: origin.projectId, requestId: command.requestId,
+                source: origin.source, style: .paper, layout: Array(layout.prefix(3)) + [invalid])
+            XCTAssertThrowsError(try bad.project(adopting: status, request: command, count: 4, origin: origin))
+        }
+    }
+
+    func testAttributionAndPermissionStayWithOneDirectoryRevision() {
+        let before = StudioAdaptationOffer(workId: status.workId, revision: 7, version: 4, enabled: false,
+             mayAdopt: false, licenseRevision: 2, credit: status.credit, source: nil)
+        let after = StudioAdaptationOffer(workId: status.workId, revision: 7, version: 4, enabled: true,
+             mayAdopt: false, licenseRevision: 3, credit: status.credit, source: nil)
+        let command = StudioAdaptationRoute.Change(workId: status.workId, revision: 7, submissionId: UUID(),
+            digest: String(repeating: "b", count: 64), expectedRevision: 2, enabled: true, requestId: UUID())
+        XCTAssertTrue(command.matches(after, prior: before))
+        XCTAssertFalse(command.matches(before, prior: before))
+        XCTAssertFalse(command.matches(after, prior: after))
+        XCTAssertFalse(after.matches(.init(workId: after.workId, revision: 8, version: 4)))
+        let derivative = StudioAdaptationOffer(workId: status.workId, revision: 7, version: 4, enabled: true,
+            mayAdopt: true, licenseRevision: 3, credit: status.credit,
+            source: .init(workId: UUID(), revision: 1, version: 1))
+        XCTAssertFalse(derivative.matches(derivative.credit))
+        var card = StudioDirectoryPage.Card(workId: UUID(), revision: 1, version: 1, title: "演练", scenes: 4,
+                                            region: "CN", topicId: 1, activityId: 2)
+        card.source = origin.source
+        XCTAssertTrue(StudioDirectoryPage(items: [card], nextBeforeId: nil).matches(region: "CN", before: nil))
+        card.source = .init(workId: card.id, revision: 1, version: 1)
+        XCTAssertFalse(StudioDirectoryPage(items: [card], nextBeforeId: nil).matches(region: "CN", before: nil))
+    }
+
+    func testOriginSurvivesLocalFreezeAndBindsOnlyTheAssignedCloudProject() throws {
+        var adapted = StudioProject(draft: .ferry(), adaptation: origin)
+        var ordinary = StudioProject(draft: .greenhouse())
+        try adapted.freeze()
+        try ordinary.freeze()
+        var library = StudioArchive()
+        library.projects = [adapted, ordinary]
+        let archive = try JSONDecoder().decode(StudioArchive.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(archive.projects[0].adaptation, origin)
+        XCTAssertNil(archive.projects[1].adaptation)
+        let copy = try XCTUnwrap(archive.frozenEditions.first)
+        XCTAssertEqual(copy.adaptation, origin)
+        let empty = StudioVaultIndex(vaultId: UUID(), expiresAt: 1, projects: [])
+        XCTAssertEqual(copy.target(in: empty, appending: nil), origin.projectId)
+        let existing = StudioVaultIndex.Project(projectId: origin.projectId, revision: 1, currentVersion: 1,
+                                               latestVersion: 1, deleted: false, title: copy.story.title)
+        let other = StudioVaultIndex.Project(projectId: UUID(), revision: 1, currentVersion: 1,
+                                            latestVersion: 1, deleted: false, title: copy.story.title)
+        let index = StudioVaultIndex(vaultId: empty.vaultId, expiresAt: 1, projects: [existing, other])
+        XCTAssertNil(copy.target(in: index, appending: nil))
+        XCTAssertNil(copy.target(in: index, appending: other))
+        XCTAssertEqual(copy.target(in: index, appending: existing), origin.projectId)
+        XCTAssertEqual(archive.frozenEditions.last?.target(in: index, appending: other), other.id)
+        let raw = try copy.story.encodedFile()
+        XCTAssertFalse(String(decoding: raw, as: UTF8.self).contains(origin.projectId.uuidString))
+        var change = StudioVaultRoute.Mutation(vaultId: empty.vaultId, projectId: origin.projectId,
+            expectedRevision: 0, id: UUID(), action: .save(raw), adoptedProjectId: origin.projectId)
+        let path = try StudioVaultRoute.change(change).path()
+        XCTAssertTrue(path.hasSuffix("&adoptedProjectId=\(origin.projectId)"))
+        let query = try XCTUnwrap(URLComponents(string: path)?.queryItems)
+        XCTAssertEqual(try StudioVaultRoute.parse("save", query, raw)?.path(), path)
+        var mismatch = query
+        mismatch[4].value = other.id.uuidString
+        XCTAssertNil(StudioVaultRoute.parse("save", mismatch, raw))
+        change.adoptedProjectId = other.id
+        XCTAssertThrowsError(try StudioVaultRoute.change(change).path())
+        change.adoptedProjectId = nil
+        XCTAssertFalse(try StudioVaultRoute.change(change).path().contains("adoptedProjectId"))
+        let document = String(decoding: raw, as: UTF8.self)
+        let digest = SHA256.hash(data: raw).map { String(format: "%02x", $0) }.joined()
+        var body: [String: Any] = ["projectId": existing.id.uuidString, "version": 1, "document": document,
+            "digest": digest, "submissionId": UUID().uuidString, "vaultId": empty.vaultId.uuidString,
+            "id": 5, "title": copy.story.title, "status": "APPROVED"]
+        func bytes() throws -> Data { try JSONSerialization.data(withJSONObject: body) }
+        let decoder = JSONDecoder()
+        XCTAssertThrowsError(try decoder.decode(StudioVaultIndex.Copy.self, from: bytes()))
+        XCTAssertThrowsError(try decoder.decode(StudioManuscript.self, from: bytes()))
+        let item = try decoder.decode(StudioReviewHistory.Item.self, from: bytes())
+        body["adaptation"] = ["projectId": other.id.uuidString]
+        XCTAssertThrowsError(try decoder.decode(StudioVaultIndex.Copy.self, from: bytes()).localDraft(from: existing, version: 1))
+        XCTAssertThrowsError(try decoder.decode(StudioManuscript.self, from: bytes()).recover(item))
+        body["adaptation"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(origin))
+        XCTAssertEqual(try decoder.decode(StudioVaultIndex.Copy.self, from: bytes()).localDraft(from: existing, version: 1).adaptation, origin)
+        XCTAssertEqual(try decoder.decode(StudioManuscript.self, from: bytes()).recover(item).adaptation, origin)
+        body["adaptation"] = ["projectId": existing.id.uuidString, "source": NSNull()] as [String: Any]
+        XCTAssertNil(try decoder.decode(StudioVaultIndex.Copy.self, from: bytes()).localDraft(from: existing, version: 1).adaptation)
+    }
+}
+#endif
 
 final class StudioFieldAssetsTests: XCTestCase {
     private func rejectsExposedClip(_ story: StudioStory, file: StaticString = #filePath, line: UInt = #line) throws {

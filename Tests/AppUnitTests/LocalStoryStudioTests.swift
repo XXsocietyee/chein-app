@@ -360,6 +360,109 @@ final class LocalStoryStudioTests: XCTestCase {
         }
     }
 
+    private struct PriorLibrary: Codable {
+        let projects: [StudioProject]
+    }
+
+    // Reproduce the previous on-disk format without allowing a new freeze of the unsafe scene.
+    private func priorProject() throws -> StudioProject {
+        struct PriorProject: Encodable {
+            let id = UUID()
+            let draft: StudioStory
+            let current = 2
+            let editions: [StudioProject.Edition]
+        }
+        let original = StudioStory.ferry()
+        var old = original
+        old.scenes[1] = .init(game: .field, prompt: "听钟声", items: "director", payoff: "回信",
+                              clueA: "audio:7:0:" + String(repeating: "ba", count: 32), clueB: "两次")
+        var run = StudioRun()
+        XCTAssertTrue(run.submit(.reveal, for: old.scenes[0].id, in: old))
+        run.advance(from: old.scenes[0].id, in: old)
+        let disk = PriorProject(draft: old, editions: [
+            .init(id: 1, story: original), .init(id: 2, story: old, run: run)
+        ])
+        return try JSONDecoder().decode(StudioProject.self, from: JSONEncoder().encode(disk))
+    }
+
+    func testIsolatesOnlyOldClipExposureAndPreservesEveryEditionAndBookmarkOnSave() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let isolated = try priorProject()
+        var ordinary = StudioProject(draft: .greenhouse())
+        try ordinary.freeze()
+        let oldBytes = try JSONEncoder().encode(PriorLibrary(projects: [isolated, ordinary]))
+        try oldBytes.write(to: file)
+        var library = try StudioArchive.read(from: file)
+        XCTAssertEqual(library.isolatedCount, 1)
+        XCTAssertEqual(library.projects, [ordinary])
+        XCTAssertEqual(library.frozenEditions.map(\.story), [ordinary.draft])
+        XCTAssertEqual(try StudioArchive.frozenCopies(from: file).map(\.story), [ordinary.draft])
+        XCTAssertEqual(try Data(contentsOf: file), oldBytes)
+        XCTAssertThrowsError(try library.isolatedStructure(at: -1))
+        XCTAssertThrowsError(try library.isolatedStructure(at: 1))
+        let fresh = try library.isolatedStructure(at: 0)
+        XCTAssertNotEqual(fresh.id, isolated.id)
+        XCTAssertNil(fresh.current)
+        XCTAssertTrue(fresh.editions.isEmpty && fresh.draft.title.isEmpty)
+        XCTAssertTrue(fresh.draft.differentSteps(from: isolated.draft).isEmpty)
+        XCTAssertTrue(Set(fresh.draft.scenes.map(\.id)).isDisjoint(with: isolated.draft.scenes.map(\.id)))
+        XCTAssertEqual(fresh.draft.scenes[1].items, "director")
+        XCTAssertTrue(fresh.draft.scenes.allSatisfy {
+            $0.prompt.isEmpty && $0.hint.isEmpty && $0.clueA.isEmpty && $0.clueB.isEmpty && $0.payoff.isEmpty
+        })
+        XCTAssertThrowsError(try fresh.draft.encodedFile())
+        library.projects.append(fresh)
+        library.projects[0].draft.title = "可编辑的另一份草稿"
+        try library.save(to: file)
+        let stored = try JSONDecoder().decode(PriorLibrary.self, from: Data(contentsOf: file))
+        XCTAssertEqual(stored.projects.count, 3)
+        let retained = try XCTUnwrap(stored.projects.first { $0.id == isolated.id })
+        XCTAssertEqual(retained, isolated)
+        XCTAssertEqual(retained.editions[1].run.index, 1)
+        XCTAssertEqual(try StudioArchive.read(from: file), library)
+        XCTAssertEqual(try StudioArchive.frozenCopies(from: file).map(\.story), [ordinary.draft])
+    }
+
+    func testLegacyIsolationRejectsDuplicateIDsUnrelatedErrorsInvalidBookmarksAndNewWrites() throws {
+        let prior = try priorProject()
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        let validBytes = try encoder.encode(PriorLibrary(projects: [prior]))
+        let twin = try decoder.decode(StudioProject.self, from: encoder.encode(prior))
+        XCTAssertThrowsError(try decoder.decode(StudioArchive.self,
+            from: encoder.encode(PriorLibrary(projects: [prior, twin]))))
+        var damaged = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(prior)) as? [String: Any])
+        let editions = try XCTUnwrap(damaged["editions"] as? [[String: Any]])
+        var stale = editions
+        stale[1]["run"] = ["index": 99, "route": "both", "solved": false]
+        var unrelated = editions
+        var badStory = prior.draft
+        badStory.scenes[1].clueB = ""
+        unrelated[1]["story"] = try JSONSerialization.jsonObject(with: encoder.encode(badStory))
+        unrelated[1]["run"] = try JSONSerialization.jsonObject(with: encoder.encode(StudioRun()))
+        for malformed in [stale, unrelated] {
+            damaged["editions"] = malformed
+            let bytes = try JSONSerialization.data(withJSONObject: ["projects": [damaged]])
+            XCTAssertThrowsError(try decoder.decode(StudioArchive.self, from: bytes))
+        }
+        var fresh = StudioProject(draft: prior.draft)
+        XCTAssertThrowsError(try fresh.freeze())
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try validBytes.write(to: file)
+        XCTAssertThrowsError(try StudioArchive(projects: [prior]).save(to: file))
+        var restored = try StudioArchive.read(from: file)
+        var duplicate = damaged
+        duplicate["editions"] = [editions[0]]
+        duplicate["current"] = 1
+        duplicate["draft"] = editions[0]["story"]
+        let active = try decoder.decode(StudioProject.self, from: JSONSerialization.data(withJSONObject: duplicate))
+        XCTAssertNoThrow(try encoder.encode(StudioArchive(projects: [active])))
+        restored.projects.append(active)
+        XCTAssertThrowsError(try restored.save(to: file))
+        XCTAssertEqual(try Data(contentsOf: file), validBytes)
+    }
+
     func testDraftCanChangeWhileFrozenVersionsAndTheirBookmarksSurviveReloadAndRollback() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
