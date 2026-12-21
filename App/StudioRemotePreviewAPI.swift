@@ -1286,6 +1286,16 @@ struct StudioChannelState: Decodable {
         return result
     }
 
+    func completionCards(_ route: StudioMemoryRoute) async throws -> StudioCompletionPage {
+        guard current else { throw CancellationError() }
+        let result = try await route.performCards(baseURL: context.baseURL, token: context.session.token) { request in
+            guard current, !Task.isCancelled else { throw CancellationError() }
+            return try await dispatch(request)
+        }
+        guard current, !Task.isCancelled else { throw CancellationError() }
+        return result
+    }
+
     func season<T: Decodable>(_ route: StudioSeasonRoute) async throws -> T {
         guard current else { throw CancellationError() }
         let result: T = try await route.perform(baseURL: context.baseURL, token: context.session.token) { request in

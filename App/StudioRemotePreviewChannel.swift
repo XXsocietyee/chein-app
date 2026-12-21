@@ -179,6 +179,16 @@ struct StudioClipStage: Hashable {
                                 self.room?.stationPack != nil && checkpoint.pending == nil && !storageFailed
                         }
                         .id("\(source.teamID).\(room.roomId).\(room.revision).\(api.revision).season")
+
+                        if room.recap?.valid == true {
+                            StudioCompletionSave(api: api, team: source.teamID, room: room) {
+                                current && self.room?.roomId == room.roomId && self.room?.revision == room.revision &&
+                                    self.room?.finished == true && self.room?.publication == edition &&
+                                    self.room?.recap == room.recap && self.room?.stationPack != nil &&
+                                    checkpoint.pending == nil && !storageFailed
+                            }
+                            .id("\(source.teamID).\(room.roomId).\(room.revision).\(api.revision).card")
+                        }
                     }
 
                     if room.publication != nil, room.stationPack != nil,

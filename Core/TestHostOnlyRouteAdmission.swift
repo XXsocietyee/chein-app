@@ -35,6 +35,8 @@ public enum TestHostOnlyRouteAdmission {
         ] :
             ["api/studio/public-review/apply", "api/studio/public-review/withdraw", "api/studio/companion/act",
             "api/studio/season/status", "api/studio/season/claim", "api/studio/season/appeal", "api/studio/season/receipt",
+            "api/studio/memory/save-card", "api/studio/memory/cards", "api/studio/memory/remove-card",
+            "api/studio/memory/share-card", "api/studio/memory/revoke-card",
             "api/studio/memory/read", "api/studio/memory/remember", "api/studio/memory/clear",
             "api/studio/crew/create", "api/studio/crew/join", "api/studio/crew/leave",
             "api/studio/crew/phrases/suggest", "api/studio/crew/phrases/send",

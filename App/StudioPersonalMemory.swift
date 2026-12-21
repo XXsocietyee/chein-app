@@ -35,6 +35,7 @@ struct StudioPersonalMemory: Decodable, Equatable, Sendable {
             case .field where room.field == "site": return effects == [.archive]
             default: return false
             }
+        default: return false
         }
     }
 }
@@ -44,6 +45,11 @@ enum StudioMemoryRoute {
     case read(team: Int, room: StudioChannelState)
     case remember(team: Int, room: StudioChannelState, expectedVersion: UUID, consent: Bool)
     case clear(expectedVersion: UUID)
+    case saveCard(team: Int, room: StudioChannelState, consent: Bool)
+    case cards(beforeCardId: UUID? = nil, cardId: UUID? = nil)
+    case removeCard(UUID)
+    case shareCard(UUID, expectedVersion: UUID)
+    case revokeCard(UUID, expectedVersion: UUID)
 
     // Only the exact request produced after checking this room may enter the TEST transport.
     @TaskLocal private static var approved: URLRequest?
@@ -54,12 +60,21 @@ enum StudioMemoryRoute {
         var revision: Int?
         var expectedVersion: UUID?
         var consent: Bool?
+        var cardId: UUID?
+        var beforeCardId: UUID?
     }
 
     private var station: StudioChannelState? {
         switch self {
-        case .read(_, let room), .remember(_, let room, _, _): return room
-        case .manage, .clear: return nil
+        case .read(_, let room), .remember(_, let room, _, _), .saveCard(_, let room, _): return room
+        default: return nil
+        }
+    }
+
+    private var cardOperation: Bool {
+        switch self {
+        case .saveCard, .cards, .removeCard, .shareCard, .revokeCard: return true
+        case .manage, .remember, .clear, .read: return false
         }
     }
 
@@ -74,13 +89,29 @@ enum StudioMemoryRoute {
         case .clear(let version):
             path = "clear"
             body.expectedVersion = version
-        case .read(let team, let room), .remember(let team, let room, _, _):
+        case .cards(let cursor, let id):
+            guard cursor == nil || id == nil else { throw APIError.invalidRequest }
+            path = "cards"
+            body.beforeCardId = cursor
+            body.cardId = id
+        case .removeCard(let id):
+            path = "remove-card"
+            body.cardId = id
+        case .shareCard(let id, let version), .revokeCard(let id, let version):
+            if case .shareCard = self { path = "share-card" } else { path = "revoke-card" }
+            body.cardId = id
+            body.expectedVersion = version
+        case .read(let team, let room), .remember(let team, let room, _, _), .saveCard(let team, let room, _):
             guard team > 0, room.valid, room.publication != nil, room.stationPack != nil,
                   room.revision <= Int(Int32.max) else { throw APIError.invalidRequest }
             body.teamId = team
             body.roomId = room.roomId
             body.revision = room.revision
-            if case .remember(_, _, let version, let consent) = self {
+            if case .saveCard(_, _, let consent) = self {
+                guard consent, room.finished, room.recap?.valid == true else { throw APIError.invalidRequest }
+                path = "save-card"
+                body.consent = true
+            } else if case .remember(_, _, let version, let consent) = self {
                 // Participation is checked by the server, not inferred from the last displayed action.
                 guard consent, room.finished else { throw APIError.invalidRequest }
                 path = "remember"
@@ -105,6 +136,22 @@ enum StudioMemoryRoute {
 
     @MainActor func perform(baseURL: URL, token: String,
                             send: @MainActor (URLRequest) async throws -> StudioPersonalMemory) async throws -> StudioPersonalMemory {
+        guard !cardOperation else { throw APIError.invalidRequest }
+        let memory = try await verified(baseURL: baseURL, token: token, send: send)
+        guard memory.matches(self) else { throw APIError.malformedResponse }
+        return memory
+    }
+
+    @MainActor func performCards(baseURL: URL, token: String,
+                                 send: @MainActor (URLRequest) async throws -> StudioCompletionPage) async throws -> StudioCompletionPage {
+        guard cardOperation else { throw APIError.invalidRequest }
+        let page = try await verified(baseURL: baseURL, token: token, send: send)
+        guard page.matches(self) else { throw APIError.malformedResponse }
+        return page
+    }
+
+    @MainActor private func verified<T>(baseURL: URL, token: String,
+                                        send: @MainActor (URLRequest) async throws -> T) async throws -> T {
         try Task.checkCancellation()
         let request = try request(baseURL: baseURL, token: token)
         if let station {
@@ -112,10 +159,9 @@ enum StudioMemoryRoute {
                 version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
         }
         try Task.checkCancellation()
-        let memory = try await Self.$approved.withValue(request) { try await send(request) }
+        let result = try await Self.$approved.withValue(request) { try await send(request) }
         try Task.checkCancellation()
-        guard memory.matches(self) else { throw APIError.malformedResponse }
-        return memory
+        return result
     }
 
     static func accepts(_ request: URLRequest, baseURL: URL) -> Bool {

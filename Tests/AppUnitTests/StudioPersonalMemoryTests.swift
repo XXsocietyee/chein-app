@@ -29,6 +29,117 @@ final class StudioPersonalMemoryTests: XCTestCase {
               facts: facts, available: available, effects: effects)
     }
 
+    @MainActor func testCardSaveRequiresConsentSignedRecapAndMatchingCounts() async throws {
+        var done = room()
+        XCTAssertThrowsError(try StudioMemoryRoute.saveCard(team: 1, room: done, consent: true)
+            .request(baseURL: base, token: "unit"))
+        done.recap = .init(stages: 4, partners: [2], decisions: [])
+        let route = StudioMemoryRoute.saveCard(team: 1, room: done, consent: true)
+        let request = try route.request(baseURL: base, token: "unit")
+        XCTAssertEqual(request.url, base.appendingPathComponent("api/studio/memory/save-card"))
+        XCTAssertEqual(request.httpBody, try JSONSerialization.data(withJSONObject: [
+            "roomId": done.roomId.uuidString, "revision": 9, "teamId": 1, "consent": true
+        ], options: .sortedKeys))
+        XCTAssertThrowsError(try StudioMemoryRoute.saveCard(team: 1, room: done, consent: false)
+            .request(baseURL: base, token: "unit"))
+        var invited = done
+        invited.publication = nil
+        XCTAssertThrowsError(try StudioMemoryRoute.saveCard(team: 1, room: invited, consent: true)
+            .request(baseURL: base, token: "unit"))
+        func page(_ partners: Int) -> StudioCompletionPage {
+            .init(items: [.init(cardId: prior, stages: 4, partners: partners, decisions: 0,
+                                savedAt: 1, shareVersion: UUID(), shareExpiresAt: nil)],
+                  hasMore: false, removed: nil, token: nil)
+        }
+        XCTAssertTrue(page(1).matches(route))
+        XCTAssertFalse(page(2).matches(route))
+        XCTAssertFalse(page(Int.max).matches(.cards()))
+        do {
+            _ = try await route.performCards(baseURL: base, token: "unit") { _ in
+                XCTFail("Invalid station signature reached transport")
+                return page(1)
+            }
+            XCTFail("Unverified save")
+        } catch { XCTAssertFalse(error is CancellationError) }
+    }
+
+    @MainActor func testCardPaginationAndMutationAdmissionAreBoundToOneRequest() async throws {
+        let version = UUID()
+        let change = ["cardId": prior.uuidString, "expectedVersion": version.uuidString]
+        let cases: [(StudioMemoryRoute, String, [String: String])] = [
+            (.cards(), "cards", [:]), (.cards(cardId: prior), "cards", ["cardId": prior.uuidString]),
+            (.cards(beforeCardId: prior), "cards", ["beforeCardId": prior.uuidString]),
+            (.removeCard(prior), "remove-card", ["cardId": prior.uuidString]),
+            (.shareCard(prior, expectedVersion: version), "share-card", change),
+            (.revokeCard(prior, expectedVersion: version), "revoke-card", change)
+        ]
+        for (route, path, body) in cases {
+            let request = try route.request(baseURL: base, token: "unit")
+            XCTAssertEqual(request.url, base.appendingPathComponent("api/studio/memory/" + path))
+            XCTAssertEqual(request.httpBody, try JSONSerialization.data(withJSONObject: body, options: .sortedKeys))
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+        }
+        XCTAssertThrowsError(try StudioMemoryRoute.cards(beforeCardId: prior, cardId: prior)
+            .request(baseURL: base, token: "unit"))
+        let removed = try await StudioMemoryRoute.removeCard(prior).performCards(baseURL: base, token: "unit") { request in
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: self.base))
+            var altered = request
+            altered.httpBody = Data("{}".utf8)
+            XCTAssertFalse(StudioRemoteRoute.accepts(altered, baseURL: self.base))
+            altered = request
+            altered.url = self.base.appendingPathComponent("api/studio/memory/cards")
+            XCTAssertFalse(StudioRemoteRoute.accepts(altered, baseURL: self.base))
+            return .init(items: [], hasMore: false, removed: self.prior, token: nil)
+        }
+        XCTAssertFalse(removed.matches(.removeCard(UUID())))
+        XCTAssertFalse(removed.matches(.cards()))
+        let batch = (0..<20).map { _ in StudioCompletionCard(cardId: UUID(), stages: 3, partners: 2,
+            decisions: 1, savedAt: 1, shareVersion: version, shareExpiresAt: nil) }
+        let page = StudioCompletionPage(items: batch, hasMore: true, removed: nil, token: nil)
+        XCTAssertTrue(page.matches(.cards()))
+        XCTAssertFalse(page.matches(.cards(beforeCardId: batch[0].id)))
+        XCTAssertFalse(page.matches(.cards(cardId: batch[0].id)))
+        XCTAssertFalse(StudioCompletionPage(items: batch + [batch[0]], hasMore: false, removed: nil, token: nil).matches(.cards()))
+        XCTAssertFalse(StudioCompletionPage(items: [batch[0], batch[0]], hasMore: false, removed: nil, token: nil).matches(.cards()))
+    }
+
+    func testCardLinkRequiresExactReadbackAndNeverUsesProductionOrQuery() throws {
+        let expiry: Int64 = 1_700_086_400_000
+        func card(_ version: UUID, _ until: Int64?) -> StudioCompletionCard {
+            .init(cardId: prior, stages: 8, partners: 2, decisions: 1, savedAt: 1_700_000_000_000,
+                  shareVersion: version, shareExpiresAt: until)
+        }
+        let initial = card(UUID(), nil), rotated = card(UUID(), expiry)
+        let route = StudioMemoryRoute.shareCard(prior, expectedVersion: initial.shareVersion)
+        let value = String(repeating: "A", count: 43)
+        func page(_ token: String?) -> StudioCompletionPage {
+            .init(items: [rotated], hasMore: false, removed: nil, token: token)
+        }
+        let issued = page(value)
+        XCTAssertTrue(issued.matches(route, now: clock))
+        XCTAssertFalse(issued.matches(.cards(cardId: prior)))
+        XCTAssertFalse(issued.matches(.shareCard(prior, expectedVersion: rotated.shareVersion), now: clock))
+        XCTAssertFalse(issued.matches(route, now: clock.addingTimeInterval(86_400)))
+        for invalid in [value + "=", value + "#", String(value.dropLast()) + "B", String(value.dropLast()) + "/"] {
+            XCTAssertFalse(page(invalid).matches(route, now: clock))
+        }
+        let endpoint = try XCTUnwrap(StudioCompletionPage.previewEndpoint(enabled: true))
+        XCTAssertNil(StudioCompletionPage.previewEndpoint(enabled: false))
+        XCTAssertNil(StudioCompletionPage.previewEndpoint(host: "https://example.invalid", enabled: true))
+        XCTAssertNil(issued.link(for: initial, verified: rotated, endpoint: base, now: clock))
+        XCTAssertNil(issued.link(for: initial, verified: initial, endpoint: endpoint, now: clock))
+        XCTAssertNil(issued.link(for: initial, verified: card(rotated.shareVersion, expiry - 1), endpoint: endpoint, now: clock))
+        let url = try XCTUnwrap(issued.link(for: initial, verified: rotated, endpoint: endpoint, now: clock))
+        XCTAssertEqual(url.host, URL(string: E2ETestHostOverride.testHost)?.host)
+        XCTAssertEqual(url.path, "/api/studio/memory/preview")
+        XCTAssertNil(url.query)
+        XCTAssertEqual(url.fragment, value)
+        let revoke = StudioMemoryRoute.revokeCard(prior, expectedVersion: rotated.shareVersion)
+        XCTAssertFalse(page(nil).matches(revoke))
+        XCTAssertTrue(StudioCompletionPage(items: [card(UUID(), nil)], hasMore: false, removed: nil, token: nil).matches(revoke))
+    }
+
     func testWireContainsOnlyRoomRevisionAndExplicitConsent() throws {
         let done = room()
         let cases: [(StudioMemoryRoute, String, [String: Any])] = [
