@@ -10,9 +10,24 @@ class TicketWalletTeamContracts(unittest.TestCase):
   cls.context=cls.ui.split('struct TicketWalletTeamContext:',1)[1].split('@MainActor struct TicketWalletTeamEntryState',1)[0]
   cls.model=cls.ui.split('@MainActor @Observable final class TicketWalletTeamModel',1)[1].split('@MainActor struct TicketWalletTeamView:',1)[0]
  def test_existing_host_factory_only_flows_to_fresh_ticket_section(self):
-  self.assertIn('lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator)',self.wallet)
+  # The carousel, play shortcut and list link differ only in their presentation arguments.
+  calls=re.findall(r'TicketWalletDetailView\(([^()]*)\)',self.wallet)
+  self.assertEqual(len(calls),3)
+  self.assertEqual(len(calls),self.wallet.count('TicketWalletDetailView('))
+  for call in calls:
+   self.assertIn('reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator,',' '.join(call.split()))
   self.assertIn('var makeTeamCoordinator: (() -> TeamCoordinator)? = nil',self.detail)
-  self.assertLess(self.detail.index('else if let ticket = model.value(owner: key), ticket.id == id {'),self.detail.index('TicketWalletTeamEntrySection('))
+  # The old TicketWalletTeamEntrySection reference is inside #if false. Pin the rendered path.
+  live=self.detail.split('#if false',1)[0]
+  fresh=live.index('else if let ticket = model.value(owner: key), ticket.id == id {')
+  entry=live.index('TicketWalletSignupTeamRow(ticket: ticket, requestedID: id, makeCoordinator: makeTeamCoordinator)')
+  self.assertLess(fresh,live.index('if allowsOwnerActions(ticket), let makeTeamCoordinator {',fresh,entry))
+  self.assertEqual(live.count('TicketWalletSignupTeamRow('),1)
+  row=self.detail.split('struct TicketWalletSignupTeamRow: View {',1)[1]
+  self.assertIn('guard TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return }',row)
+  self.assertLess(row.index('await coordinator.loadTeams()'),row.index('guard !Task.isCancelled else { return }'))
+  self.assertIn('team = coordinator.teams.last { context.includes($0) }',row)
+  self.assertIn('TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)',row)
  def test_ticket_owner_requires_positive_explicit_type_and_rejects_conflicting_ids(self):
   for value in ['requestedID > 0','ticket.id == requestedID','ownerID > 0','let ownerType = ticket.ownerType','switch ownerType',
                 'ticket.activityID == nil, ticket.topicID == nil || ticket.topicID == ownerID','ticket.topicID == nil, ticket.activityID == nil || ticket.activityID == ownerID','default: return nil']:
@@ -81,8 +96,22 @@ class TicketWalletTeamContracts(unittest.TestCase):
   fragment=json.loads((ROOT/'Resources/TicketWalletTeamLocalizations.fragment.json').read_text())
   rendered=re.sub(r'\.accessibilityIdentifier\("[^\"]*"\)','',self.ui)
   keys=set(re.findall(r'"(ticketTeam\.[A-Za-z]+)"',rendered))
-  self.assertEqual(keys,set(fragment))
-  for value in fragment.values():self.assertEqual(set(value['localizations']),{'en','zh-Hans'})
+  # The current page shares TeamDetailView and its empty/loading labels. The original
+  # chooser keys remain in both catalogs, and are still checked even though no longer rendered.
+  legacy={'ticketTeam.'+name for name in ('title','emptyHint','empty','choose','loading','manage','detail','readOnly')}
+  self.assertEqual(keys,set(fragment)-legacy)
+  self.assertEqual(keys|legacy,set(fragment))
+  for value in fragment.values():
+   self.assertEqual(set(value['localizations']),{'en','zh-Hans'})
+   for lang in ('en','zh-Hans'):self.assertTrue(value['localizations'][lang]['stringUnit']['value'].strip())
+  shared=set(re.findall(r'"(team\.[A-Za-z.]+)"',rendered))
+  self.assertTrue({'team.detail','team.page.linkIncomplete','team.page.loadingDetail','team.members.title'}<=shared)
+  for table,labels in [('Localizable',set(fragment)|shared|{'team.orient.myTeam'}),
+                       ('ParityG1TeamJourney',{'g1tj.team.denied'}),('ParityG8JourneyJ',{'g8jj.team.refused'})]:
+   product=json.loads((ROOT/'Resources'/(table+'.xcstrings')).read_text())['strings']
+   for key in labels:
+    self.assertIn(key,product)
+    for lang in ('en','zh-Hans'):self.assertTrue(product[key]['localizations'][lang]['stringUnit']['value'].strip(),key)
  def test_real_workflow_tests_are_authored_for_matching_membership_lifetime_and_no_writes(self):
   tests=(ROOT/'Tests/AppUnitTests/TicketWalletTeamTests.swift').read_text()
   for name in ['testOwnedTeamLookupUsesExactOwnerAndKnownActiveStatesPreservingMultipleMatches','testChangedOwnerStatusIdOrMembershipNeverPublishesRoster',
