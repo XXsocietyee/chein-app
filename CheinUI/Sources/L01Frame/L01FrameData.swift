@@ -265,6 +265,9 @@ public protocol L01FrameData: AnyObject {
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
     /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
     func l01HomeCounts() async -> L01LiveHomeCounts
+    /// The account's stamp total (QA-183): the server `total` of the stamp album the passport opens (集邮册,
+    /// `api/roam/stamp/list`), the same count on 首页 and 主页. Not month-scoped.
+    func l01StampTotal() async -> CheinLoad<Int>
 }
 
 public extension L01FrameData {
@@ -273,6 +276,7 @@ public extension L01FrameData {
     func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
     func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
+    func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
 }
 
 /// 首页 rails read through the same home-feed reader as the old home (`HomeFeedSection`).
@@ -432,11 +436,14 @@ public struct L01LiveProfile: Sendable, Equatable {
     public let orders: [L01LiveOrderCard]?
     /// The current season stamp book; nil while season stamps are not served (owner decision 52).
     public let stampBook: L01LiveStampBook?
+    /// 印章: the account's stamp total (`L01FrameData.l01StampTotal`); nil when the album could not be read.
+    public let stamps: Int?
 
     public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
                 streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
-                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil) {
+                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil) {
         self.stampBook = stampBook
+        self.stamps = stamps
         self.level = level
         self.city = city
         self.following = following

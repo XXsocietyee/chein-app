@@ -394,8 +394,9 @@ final class L01FrameLive: L01FrameData {
                 )
             }
         }
+        let stamps: Int? = await stampTotal()
         guard session.account?.id == owner else { return .failed(message: "") }
-        guard profile != nil || center != nil || progress != nil || orders != nil else { return .failed(message: "") }
+        guard profile != nil || center != nil || progress != nil || orders != nil || stamps != nil else { return .failed(message: "") }
         return .loaded(L01LiveProfile(
             // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
             // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
@@ -410,8 +411,34 @@ final class L01FrameLive: L01FrameData {
             points: GrowthCenterFormatting.nonnegative(center?.points),
             pointsRank: rank,
             badgeCount: center.map { $0.badges.count },
-            orders: orders
+            orders: orders,
+            stamps: stamps
         ))
+    }
+
+    // MARK: 印章
+
+    func l01StampTotal() async -> CheinLoad<Int> {
+        guard let total = await stampTotal() else { return .failed(message: "") }
+        return .loaded(total)
+    }
+
+    /// QA-183: 首页 read this month's recap count (0 in a quiet month) and 主页 read the season book, which is not served
+    /// (always "—"). Both now read the account's stamps from the album the passport's 集邮册 lists, with the same reader
+    /// choice as `L05JourneyLive.l05Stamps` (the metadata album when configured, else the roam album): its server
+    /// `total` of `api/roam/stamp/list`. One row is enough for the total. nil when signed out or the read fails.
+    private func stampTotal() async -> Int? {
+        guard let session, let owner = session.account?.id, owner > 0 else { return nil }
+        let reader: any RoamExperienceReading
+        if session.roamAlbumMetadataReader.isConfigured {
+            reader = session.roamAlbumMetadataReader
+        } else {
+            reader = session.roamExperienceReader
+        }
+        guard reader.identity != nil, reader.isConfigured,
+              let page: RoamAlbumPage = try? await reader.album(page: 1, pageSize: 1),
+              session.account?.id == owner else { return nil }
+        return page.total
     }
 
     // MARK: 漫游护照

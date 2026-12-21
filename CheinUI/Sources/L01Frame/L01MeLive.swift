@@ -109,7 +109,8 @@ struct L01MeLive: View {
     private var stats: [CheinPaperStat] {
         let day = lang == .en ? "d" : "天"
         let piece = lang == .en ? "" : "枚"
-        let stamps = profile?.stampBook.map { "\($0.stamped)" } ?? number(nil)
+        // QA-183: the account's stamp total (the album the passport opens), the same number 首页 shows.
+        let stamps = number(profile?.stamps ?? profile?.stampBook?.stamped)
         return [
             CheinPaperStat(t("关注", "Following"), value: number(profile?.following)),
             CheinPaperStat(t("粉丝", "Followers"), value: number(profile?.followers)),
