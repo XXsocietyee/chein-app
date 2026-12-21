@@ -59,7 +59,8 @@ struct StudioPublisherGrant: Decodable, Equatable {
 /// Personal publishing uses the existing topic registration wire only inside a signed-in TEST visit.
 /// Never put a name or identity number in grant commands, retries, logs or local draft storage.
 enum StudioPersonalRegistration {
-    @TaskLocal static var submitting = false
+    enum Intent { case status, register }
+    @TaskLocal static var intent: Intent?
     struct Receipt: Decodable { let registered: Bool }
 
     static func request(name: String, card: String, consent: Bool, configuration: APIConfiguration,
@@ -73,11 +74,22 @@ enum StudioPersonalRegistration {
         return request
     }
 
+    static func status(configuration: APIConfiguration, token: String) throws -> URLRequest {
+        var request = try OperationAdapterHTTP.json(configuration: configuration,
+            path: PublisherIdentityRegistrationWire.statusPath, body: Data("{}".utf8), token: token)
+        request.httpShouldHandleCookies = false
+        return request
+    }
+
     static func accepts(_ request: URLRequest, configuration: APIConfiguration) -> Bool {
-        submitting && !request.httpShouldHandleCookies && request.httpBodyStream == nil &&
-            (request.httpBody?.count ?? 0) <= 1024 &&
-            PublisherIdentityRegistrationWire.path(request, configuration: configuration)
-                == PublisherIdentityRegistrationWire.registerPath
+        guard let intent, !request.httpShouldHandleCookies, request.httpBodyStream == nil,
+              (request.httpBody?.count ?? 0) <= 1024,
+              let path = PublisherIdentityRegistrationWire.path(request, configuration: configuration)
+        else { return false }
+        switch intent {
+        case .status: return path == PublisherIdentityRegistrationWire.statusPath && request.httpBody == Data("{}".utf8)
+        case .register: return path == PublisherIdentityRegistrationWire.registerPath
+        }
     }
 }
 

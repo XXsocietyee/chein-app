@@ -399,7 +399,11 @@ private enum StudioReviewSelection: Identifiable {
             .onChange(of: api.current) { _, active in
                 if !active { clear(); dismiss() }
             }
-            .onDisappear { clear() }
+            .onDisappear {
+                // Pushing an audit or publication screen must keep its navigation link mounted.
+                if !api.current { clear() }
+                else { operation?.cancel(); operation = nil; confirming = false }
+            }
         }
     }
 
@@ -754,7 +758,16 @@ private enum StudioReviewSelection: Identifiable {
         }
         .onAppear { refresh() }
         .onChange(of: api.current) { _, current in if !current { clear() } }
-        .onDisappear { clear() }
+        .onDisappear {
+            if !api.current { clear() }
+            else {
+                operation?.cancel()
+                operation = nil
+                confirming = false
+                confirmDefault = false
+                reason = ""
+            }
+        }
     }
 
     private var cleanedReason: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }

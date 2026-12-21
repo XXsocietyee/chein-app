@@ -6,6 +6,63 @@ import CoreImage
 
 final class StudioKitEditorTests: XCTestCase {
     @MainActor
+    func testMaterialPreviewOnlyOffersSixVisualAndTwoPlaybackGames() async throws {
+        let visual: Set<StudioKitEditorKind> = [.imageGuess, .jigsaw, .scratchCard, .hiddenObject, .bingo, .hangman]
+        for kind in StudioKitEditorKind.allCases {
+            let value = kind.definition.example
+            let session = StudioKitEditorSession(value)
+            let label = kind.rawValue
+            if !visual.contains(kind) && kind != .mixer && kind != .musicCorner {
+                XCTAssertNil(StudioKitEditorPreview.medium(for: kind), label)
+                XCTAssertThrowsError(try StudioKitEditorPreview(session: session, source: value, prompt: "听或看"), label)
+                continue
+            }
+            let preview = try StudioKitEditorPreview(session: session, source: value, prompt: "听或看")
+            XCTAssertEqual(preview.board.kind, label)
+            XCTAssertTrue(StudioKitProjection.valid(preview.board, prompt: "听或看"), label)
+            if visual.contains(kind) {
+                XCTAssertEqual(preview.medium, .visual)
+                XCTAssertNotNil(StudioKitVisualGame(board: preview.board), label)
+            } else {
+                XCTAssertEqual(preview.medium, .audio)
+                XCTAssertEqual(StudioKitRhythmGame(preview.board), kind == .mixer ? .mixer : .musicCorner)
+            }
+            if kind != .mixer { XCTAssertTrue(preview.levels.isEmpty, label) }
+        }
+    }
+
+    @MainActor
+    func testUnappliedPreviewUsesEditedIconAndMixWithoutChangingTheSource() async throws {
+        let puzzle = StudioKitEditorKind.jigsaw.definition.example
+        var visual = StudioKitEditorSession(puzzle)
+        visual.draft?.icon = "bell"
+        let before = visual
+        let first = try StudioKitEditorPreview(session: visual, source: puzzle, prompt: "")
+        XCTAssertEqual(StudioKitVisualGame(board: first.board)?.kind, .jigsaw(.bell))
+        XCTAssertEqual(visual, before)
+        XCTAssertTrue(visual.hasChanges)
+        XCTAssertThrowsError(try StudioKitEditorPreview(session: visual, source: .init("jigsaw", "key"), prompt: "拼图"))
+
+        let mix = StudioKitEditorKind.mixer.definition.example
+        var audio = StudioKitEditorSession(mix)
+        audio.draft?.rows[0].detail = "0"
+        let sound = try StudioKitEditorPreview(session: audio, source: mix, prompt: "听一听")
+        XCTAssertEqual(sound.levels, [0, 1, 3])
+        let wave = try XCTUnwrap(StudioKitRhythmScore.waveData(levels: sound.levels))
+        let original = try XCTUnwrap(StudioKitRhythmScore.waveData(levels: [2, 1, 3]))
+        XCTAssertNotEqual(wave, original)
+        XCTAssertEqual(audio.original, mix)
+        XCTAssertTrue(audio.hasChanges)
+        audio.draft?.rows[1].detail = "0"
+        audio.draft?.rows[2].detail = "0"
+        let silent = try StudioKitEditorPreview(session: audio, source: mix, prompt: "听一听")
+        XCTAssertNotEqual(sound.id, silent.id)
+        XCTAssertNil(StudioKitRhythmScore.waveData(levels: silent.levels))
+        audio.draft?.rows[0].detail = "4"
+        XCTAssertThrowsError(try StudioKitEditorPreview(session: audio, source: mix, prompt: "听一听"))
+    }
+
+    @MainActor
     func testUnappliedKitDraftRequiresConfirmationBeforeLeaving() async throws {
         let kind = try XCTUnwrap(StudioKitEditorKind.allCases.first)
         var session = StudioKitEditorSession(StudioKitEditorValue("", "", ""))

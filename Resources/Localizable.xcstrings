@@ -1,6 +1,278 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "试听草稿" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen to Draft"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试听草稿"
+          }
+        }
+      }
+    },
+    "预览草稿画面" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview Draft Visuals"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览草稿画面"
+          }
+        }
+      }
+    },
+    "关闭预览" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Preview"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭预览"
+          }
+        }
+      }
+    },
+    "声音按音轨顺序合成，名称只作标签。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds are synthesized by track order. Names are labels only."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "声音按音轨顺序合成，名称只作标签。"
+          }
+        }
+      }
+    },
+    "此玩法不支持材料预览。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This game does not support material previews."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此玩法不支持材料预览。"
+          }
+        }
+      }
+    },
+    "无法预览，请检查题目和玩法设置。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the prompt and game settings before previewing."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法预览，请检查题目和玩法设置。"
+          }
+        }
+      }
+    },
+    "未提交成功。请核对地区和原因，勿填写链接、联系方式或私信。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submission failed. Check the region and reason. Omit links, contact details and private messages."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未提交成功。请核对地区和原因，勿填写链接、联系方式或私信。"
+          }
+        }
+      }
+    },
+    "当前资格或公开复审未生效。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your publishing permission or public review is inactive."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前资格或公开复审未生效。"
+          }
+        }
+      }
+    },
+    "作品或发布状态已变化，请核对后重新确认。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The work or its publication status changed. Review and confirm again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作品或发布状态已变化，请核对后重新确认。"
+          }
+        }
+      }
+    },
+    "操作过于频繁，请稍后刷新。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Refresh shortly."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作过于频繁，请稍后刷新。"
+          }
+        }
+      }
+    },
+    "TEST 服务暂不可用，请核对发行签名配置。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The TEST service is unavailable. Check the release signing settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 服务暂不可用，请核对发行签名配置。"
+          }
+        }
+      }
+    },
+    "请核对资格、授权和六位地区代码。原因限 1–200 字，不含链接、联系方式或私信。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check permission, consent and the six-digit region code. Enter a reason of 1–200 characters without links, contact details or private messages."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请核对资格、授权和六位地区代码。原因限 1–200 字，不含链接、联系方式或私信。"
+          }
+        }
+      }
+    },
+    "暂时无法核对 TEST 签名配置，未发送开局请求。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not check TEST signing settings. No launch request was sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法核对 TEST 签名配置，未发送开局请求。"
+          }
+        }
+      }
+    },
+    "本机与 TEST 签名配置不一致，未发送开局请求。请核对测试公钥。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your signing settings differ from TEST. No launch request was sent. Check the test public key."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机与 TEST 签名配置不一致，未发送开局请求。请核对测试公钥。"
+          }
+        }
+      }
+    },
+    "无法验证本场内容。请核对 TEST 公钥和版本，再刷新本队试局。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not verify this scene. Check the TEST public key and version, then refresh the team session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法验证本场内容。请核对 TEST 公钥和版本，再刷新本队试局。"
+          }
+        }
+      }
+    },
+    "本账号已有实名登记，尚未确认有效同意。请先刷新，仍未生效请联系平台核查，无需再次填写证件。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identity information is on file, but valid consent is unconfirmed. Refresh first. If it persists, contact support. You do not need to enter your ID again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本账号已有实名登记，尚未确认有效同意。请先刷新，仍未生效请联系平台核查，无需再次填写证件。"
+          }
+        }
+      }
+    },
     "继续编辑" : {
       "extractionState" : "manual",
       "localizations" : {

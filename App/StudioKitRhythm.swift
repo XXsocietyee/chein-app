@@ -957,7 +957,7 @@ private struct StudioKitRhythmBars: View {
 @MainActor
 struct StudioKitRhythm: View {
     let board: StudioKitBoard
-    let submit: ([String]) -> Void
+    private let submit: (([String]) -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -966,6 +966,19 @@ struct StudioKitRhythm: View {
     @State private var windowAnchor = Date()
     @State private var windowSample = Date()
     @State private var windowMessage: String?
+
+    init(board: StudioKitBoard, submit: @escaping ([String]) -> Void) {
+        self.board = board
+        self.submit = submit
+    }
+
+    init(authorBoard: StudioKitBoard, levels: [Int]) {
+        board = authorBoard
+        submit = nil
+        var initial = StudioKitRhythmPlay()
+        for (index, level) in levels.enumerated() { initial.levels[index] = level }
+        _play = State(initialValue: initial)
+    }
 
     private var checkpoint: StudioKitSelection? {
         switch board.kind {
@@ -977,7 +990,9 @@ struct StudioKitRhythm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let game = StudioKitRhythmGame(board) {
+            // Never mount the voice permission or observation controls in an editor sheet.
+            if let game = StudioKitRhythmGame(board),
+               submit != nil || game == .musicCorner || game == .mixer {
                 content(for: game)
             } else {
                 invalidBoard
@@ -1090,9 +1105,11 @@ struct StudioKitRhythm: View {
 
     private var musicCorner: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("逐一试听或查看图形节奏，再按题意选择一条音轨。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            if submit != nil {
+                Text("逐一试听或查看图形节奏，再按题意选择一条音轨。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
 
             Text("已查看 \(reviewedCount) / \(board.cards.count)")
                 .font(.subheadline.monospacedDigit())
@@ -1127,10 +1144,12 @@ struct StudioKitRhythm: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        choiceButton(
-                            index: index,
-                            title: board.cards[index]
-                        )
+                        if submit != nil {
+                            choiceButton(
+                                index: index,
+                                title: board.cards[index]
+                            )
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1148,7 +1167,7 @@ struct StudioKitRhythm: View {
                     .foregroundStyle(.secondary)
             }
 
-            submitButton("提交所选音轨")
+            if submit != nil { submitButton("提交所选音轨") }
         }
     }
 
@@ -1196,9 +1215,11 @@ struct StudioKitRhythm: View {
 
     private var mixer: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("为每条音轨选择档位。0 档静音，3 档最强。谱面随选择实时变化。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            if submit != nil {
+                Text("为每条音轨选择档位。0 档静音，3 档最强。谱面随选择实时变化。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
 
             ForEach(board.cards.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 10) {
@@ -1215,9 +1236,11 @@ struct StudioKitRhythm: View {
                         )
                     }
 
-                    HStack(spacing: 8) {
-                        ForEach(0...3, id: \.self) { level in
-                            levelButton(track: index, level: level)
+                    if submit != nil {
+                        HStack(spacing: 8) {
+                            ForEach(0...3, id: \.self) { level in
+                                levelButton(track: index, level: level)
+                            }
                         }
                     }
 
@@ -1268,7 +1291,7 @@ struct StudioKitRhythm: View {
 
             playbackFeedback
 
-            submitButton("提交混音档位")
+            if submit != nil { submitButton("提交混音档位") }
         }
     }
 
@@ -1723,7 +1746,7 @@ struct StudioKitRhythm: View {
                 }
 
                 windowMessage = nil
-                submit(answer)
+                submit?(answer)
             }
             .buttonStyle(.borderedProminent)
             .disabled(!window.contains(date: windowSample))
@@ -1847,7 +1870,7 @@ struct StudioKitRhythm: View {
             }
 
             audio.stopPlayback()
-            submit(answer)
+            submit?(answer)
         } label: {
             Text(title)
                 .frame(maxWidth: .infinity, minHeight: 36)

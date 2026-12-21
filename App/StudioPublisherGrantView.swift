@@ -10,6 +10,7 @@ import SwiftUI
     @State private var operation: Task<Void, Never>?
     @State private var prior: StudioPublisherGrant?
     @State private var verified = false
+    @State private var identityOnFile = false
     @State private var accepted = false
     @State private var confirming: StudioPublisherGrantRoute?
     @State private var retry: StudioPublisherGrantRoute?
@@ -38,8 +39,13 @@ import SwiftUI
                         result(prior, now: tick.date)
                     }
                     if prior.status == .none && !prior.identityRegistered {
-                        StudioIdentityFields { name, card, consent in
-                            register(name, card, consent: consent, prior: prior)
+                        if identityOnFile {
+                            Text("本账号已有实名登记，尚未确认有效同意。请先刷新，仍未生效请联系平台核查，无需再次填写证件。")
+                                .accessibilityIdentifier("studio.publisher.identity.review")
+                        } else {
+                            StudioIdentityFields { name, card, consent in
+                                register(name, card, consent: consent, prior: prior)
+                            }
                         }
                     }
                     if prior.canApply {
@@ -124,6 +130,7 @@ import SwiftUI
         operation?.cancel()
         operation = nil
         prior = nil
+        identityOnFile = false
         accepted = false
         confirming = nil
         verified = false
@@ -132,7 +139,7 @@ import SwiftUI
     }
 
     private func register(_ name: String, _ card: String, consent: Bool, prior: StudioPublisherGrant) {
-        guard current, verified, prior == self.prior, phase == .active, operation == nil, consent else { return }
+        guard current, verified, !identityOnFile, prior == self.prior, phase == .active, operation == nil, consent else { return }
         verified = false
         message = ""
         operation = Task {
@@ -171,6 +178,11 @@ import SwiftUI
                 let fresh = try await api.sendPublisher(.status)
                 guard current, !Task.isCancelled else { return }
                 guard fresh.follows(prior) else { throw APIError.malformedResponse }
+                if fresh.status == .none && !fresh.identityRegistered {
+                    let registered = try await api.publisherIdentityOnFile()
+                    guard current, !Task.isCancelled else { return }
+                    identityOnFile = registered
+                }
                 prior = fresh
                 verified = true
                 if route != .status { message = "已回读最新资格状态。" }

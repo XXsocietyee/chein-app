@@ -1120,6 +1120,41 @@ private enum StudioKitEditorConfirmation {
     }
 }
 
+// Snapshot of the unapplied editor fields. No project, run, answer callback or device games.
+struct StudioKitEditorPreview: Identifiable {
+    enum Medium: Equatable { case visual, audio }
+    let medium: Medium
+    let board: StudioKitBoard
+    let levels: [Int]
+    var id: UUID { board.challengeId }
+
+    static func medium(for kind: StudioKitEditorKind) -> Medium? {
+        switch kind {
+        case .imageGuess, .jigsaw, .scratchCard, .hiddenObject, .bingo, .hangman: .visual
+        case .musicCorner, .mixer: .audio
+        default: nil
+        }
+    }
+
+    @MainActor
+    init(session: StudioKitEditorSession, source: StudioKitEditorValue, prompt: String) throws {
+        let value = try session.prepared(for: source)
+        guard let kind = session.draft?.kind, let medium = Self.medium(for: kind) else {
+            throw StudioKitEditorFailure("此玩法不支持材料预览。")
+        }
+        let title = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? kind.definition.title : prompt
+        guard let board = StudioKitRules.open(value.kind, value.a, value.b, prompt: title,
+                                              challengeId: UUID(), now: Date()),
+              StudioKitProjection.valid(board, prompt: title) else {
+            throw StudioKitEditorFailure("无法预览，请检查题目和玩法设置。")
+        }
+        self.medium = medium
+        self.board = board
+        // Only the mixer needs the author's private settings to render the intended sound.
+        levels = kind == .mixer ? StudioKitEditorText.parts(value.b).compactMap { Int($0) } : []
+    }
+}
+
 @MainActor
 struct StudioKitEditor: View {
     @Binding var scene: StudioStory.Scene
@@ -1129,6 +1164,7 @@ struct StudioKitEditor: View {
     @State private var confirmationSource: StudioKitEditorValue? = nil
     @State private var failure: String? = nil
     @State private var applied: StudioKitEditorValue? = nil
+    @State private var preview: StudioKitEditorPreview?
 
     private var source: StudioKitEditorValue {
         StudioKitEditorValue(scene.items, scene.clueA, scene.clueB)
@@ -1285,6 +1321,26 @@ struct StudioKitEditor: View {
         _ current: StudioKitEditorSession
     ) -> some View {
         Section {
+            if let kind = current.draft?.kind, let medium = StudioKitEditorPreview.medium(for: kind) {
+                Button {
+                    do {
+                        preview = try StudioKitEditorPreview(session: session, source: source, prompt: scene.prompt)
+                        failure = nil
+                    } catch {
+                        failure = error.localizedDescription
+                    }
+                } label: {
+                    if medium == .audio {
+                        Label("试听草稿", systemImage: "speaker.wave.2")
+                    } else {
+                        Label("预览草稿画面", systemImage: "eye")
+                    }
+                }
+                .accessibilityIdentifier("studio.kit.preview")
+                .sheet(item: $preview) { previewContent($0) }
+                .onChange(of: source) { _, _ in preview = nil }
+            }
+
             if let failure {
                 failureLabel(failure)
             } else if applied == source && !current.hasChanges {
@@ -1309,6 +1365,32 @@ struct StudioKitEditor: View {
         } footer: {
             Text("公开文字每项 1～80 个 Unicode 标量，不能重复、换行或包含竖线。正确项和保密规则仅用于作者配置。")
         }
+    }
+
+    private func previewContent(_ snapshot: StudioKitEditorPreview) -> some View {
+        VStack {
+            HStack {
+                Text("功能测试 · 待 UI 设计").font(.footnote)
+                Spacer()
+                Button("关闭预览") { preview = nil }
+                    .accessibilityIdentifier("studio.kit.preview.close")
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(verbatim: snapshot.board.prompt).font(.headline)
+                    switch snapshot.medium {
+                    case .visual:
+                        StudioKitVisual(board: snapshot.board, submit: nil)
+                    case .audio:
+                        Text("声音按音轨顺序合成，名称只作标签。").font(.footnote)
+                        StudioKitRhythm(authorBoard: snapshot.board, levels: snapshot.levels)
+                    }
+                }
+            }
+        }
+        .padding()
+        .privacySensitive()
+        .environment(\.studioKitSelection, nil)
     }
 
     private func failureLabel(_ message: String) -> some View {

@@ -1,5 +1,6 @@
 #if DEBUG
 import XCTest
+import CryptoKit
 @testable import Questify
 
 final class StudioDirectoryTests: XCTestCase {
@@ -18,6 +19,7 @@ final class StudioDirectoryTests: XCTestCase {
             (.review(id), "public-review/status?submissionId=\(id)"),
             (.pointer(id), "directory/status?submissionId=\(id)"),
             (.catalog, "catalog"),
+            (.signing, "directory/signing"),
             (.browse("CN", nil), "directory/list?region=CN"),
             (.browse("CN-310000", 78), "directory/list?region=CN-310000&beforeId=78"),
             (.history(id, nil), "directory/history?submissionId=\(id)"),
@@ -35,7 +37,7 @@ final class StudioDirectoryTests: XCTestCase {
             XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
         }
         var request = try StudioDirectoryRoute.trial(id).request(baseURL: base, token: "unit")
-        for wrong in ["trial/status?workId=\(id)", "trial/status?submissionId=\(id)&submissionId=\(id)",
+        for wrong in ["directory/signing?teamId=1", "releases/signing", "trial/status?workId=\(id)", "trial/status?submissionId=\(id)&submissionId=\(id)",
                       "trial/status?submissionId=\(id)#", "trial/status?submissionId=\(id)&owner=1",
                       "trial/status?submissionId=bad", "trial/list?region=CN",
                       "directory/list?region=CN&beforeId=01", "directory/history?beforeRevision=2&submissionId=\(id)"] {
@@ -45,6 +47,27 @@ final class StudioDirectoryTests: XCTestCase {
         for bad in [StudioDirectoryRoute.history(id, Int.max), .history(id, 0), .browse("CN", -1),
                     .browse("CN-１２３４５６", nil), .browse("CN&owner=1", nil)] {
             XCTAssertThrowsError(try bad.request(baseURL: base, token: "unit"))
+        }
+    }
+
+    func testSignerPreflightAllowsUnsignedInvitesOnlyWhenNeitherSideConfigured() throws {
+        let key = Curve25519.Signing.PrivateKey()
+        let pin = key.publicKey.rawRepresentation.base64EncodedString()
+        let wrong = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+        let unsigned = StudioSigningReadiness(proof: "unsigned")
+        XCTAssertTrue(unsigned.accepts(pin: nil, publicLaunch: false))
+        XCTAssertFalse(unsigned.accepts(pin: nil, publicLaunch: true))
+        XCTAssertFalse(unsigned.accepts(pin: pin, publicLaunch: false))
+        XCTAssertFalse(unsigned.accepts(pin: "", publicLaunch: false))
+        let result = try key.signature(for: Data("chein.studio.test.signer.v1".utf8)).base64EncodedString()
+        let proof = StudioSigningReadiness(proof: result)
+        for isPublic in [true, false] {
+            XCTAssertTrue(proof.accepts(pin: pin, publicLaunch: isPublic))
+            XCTAssertFalse(proof.accepts(pin: wrong, publicLaunch: isPublic))
+            XCTAssertFalse(proof.accepts(pin: nil, publicLaunch: isPublic))
+            XCTAssertFalse(StudioSigningReadiness(proof: "").accepts(pin: nil, publicLaunch: isPublic))
+            let other = try key.signature(for: Data("different".utf8)).base64EncodedString()
+            XCTAssertFalse(StudioSigningReadiness(proof: other).accepts(pin: pin, publicLaunch: isPublic))
         }
     }
 

@@ -88,7 +88,17 @@ import SwiftUI
         let request = try make(true)
         XCTAssertFalse(StudioPersonalRegistration.accepts(request, configuration: config))
         XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: config.baseURL))
-        StudioPersonalRegistration.$submitting.withValue(true) {
+        let status = try StudioPersonalRegistration.status(configuration: config, token: "unit")
+        XCTAssertFalse(StudioPersonalRegistration.accepts(status, configuration: config))
+        StudioPersonalRegistration.$intent.withValue(.status) {
+            XCTAssertTrue(StudioPersonalRegistration.accepts(status, configuration: config))
+            XCTAssertFalse(StudioPersonalRegistration.accepts(request, configuration: config))
+            var altered = status
+            altered.httpBody = Data("{ }".utf8)
+            XCTAssertFalse(StudioPersonalRegistration.accepts(altered, configuration: config))
+        }
+        StudioPersonalRegistration.$intent.withValue(.register) {
+            XCTAssertFalse(StudioPersonalRegistration.accepts(status, configuration: config))
             XCTAssertTrue(StudioPersonalRegistration.accepts(request, configuration: config))
             var altered = request
             altered.url = config.baseURL.appendingPathComponent(PublisherIdentityRegistrationWire.statusPath)

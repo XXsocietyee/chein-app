@@ -1129,10 +1129,28 @@ struct StudioChannelState: Decodable {
         return data
     }
 
+    private func verifySigner(publicLaunch: Bool) async throws {
+        if publicLaunch && !StudioDirectoryRoute.canLaunch { throw StudioSigningError.mismatch }
+        let readiness: StudioSigningReadiness
+        do {
+            readiness = try await directory(.signing)
+        } catch APIError.unauthorized {
+            throw APIError.unauthorized
+        } catch {
+            guard current, !Task.isCancelled else { throw CancellationError() }
+            throw StudioSigningError.unavailable
+        }
+        guard current, !Task.isCancelled else { throw CancellationError() }
+        guard readiness.accepts(pin: StudioDirectoryRoute.signingPin, publicLaunch: publicLaunch)
+        else { throw StudioSigningError.mismatch }
+    }
+
     func send<T: Decodable>(_ route: StudioRemoteRoute) async throws -> T {
         guard current else { throw CancellationError() }
-        if case .launchPublic = route, !StudioDirectoryRoute.canLaunch {
-            throw APIError.invalidRequest
+        switch route {
+        case .launchPublic: try await verifySigner(publicLaunch: true)
+        case .launch, .launchDefault: try await verifySigner(publicLaunch: false)
+        default: break
         }
         try Task.checkCancellation()
         return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
@@ -1140,9 +1158,7 @@ struct StudioChannelState: Decodable {
 
     func directory<T: Decodable>(_ route: StudioDirectoryRoute) async throws -> T {
         guard current else { throw CancellationError() }
-        if case .launch = route, !StudioDirectoryRoute.canLaunch {
-            throw APIError.invalidRequest
-        }
+        if case .launch = route { try await verifySigner(publicLaunch: true) }
         try Task.checkCancellation()
         return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
     }
@@ -1171,15 +1187,27 @@ struct StudioChannelState: Decodable {
         return try await dispatch(route.request(baseURL: context.baseURL, token: context.session.token))
     }
 
+    func publisherIdentityOnFile() async throws -> Bool {
+        guard current, let configuration = session.regionalConfiguration?.apiConfiguration,
+              configuration.baseURL == context.baseURL else { throw APIError.invalidRequest }
+        let request = try StudioPersonalRegistration.status(configuration: configuration, token: context.session.token)
+        try Task.checkCancellation()
+        let result: StudioPersonalRegistration.Receipt = try await StudioPersonalRegistration.$intent.withValue(.status) {
+            try await dispatch(request)
+        }
+        return result.registered
+    }
+
     func registerPublisher(name: String, card: String, consent: Bool, prior: StudioPublisherGrant) async throws -> StudioPublisherGrant {
         guard current, prior.valid, !prior.identityRegistered, prior.status == .none, consent,
               let configuration = session.regionalConfiguration?.apiConfiguration,
               configuration.baseURL == context.baseURL else { throw APIError.invalidRequest }
         let request = try StudioPersonalRegistration.request(name: name, card: card, consent: consent,
             configuration: configuration, token: context.session.token)
-        guard try await sendPublisher(.status) == prior, current else { throw APIError.malformedResponse }
+        guard try await sendPublisher(.status) == prior, current,
+              try await publisherIdentityOnFile() == false, current else { throw APIError.malformedResponse }
         try Task.checkCancellation()
-        let receipt: StudioPersonalRegistration.Receipt = try await StudioPersonalRegistration.$submitting.withValue(true) {
+        let receipt: StudioPersonalRegistration.Receipt = try await StudioPersonalRegistration.$intent.withValue(.register) {
             try await dispatch(request)
         }
         guard receipt.registered else { throw APIError.malformedResponse }
@@ -1206,8 +1234,13 @@ struct StudioChannelState: Decodable {
             guard current else { throw CancellationError() }
             let decoded: T = try Self.decode(response)
             if let room = decoded as? StudioChannelState {
-                try await room.checkStation(pin: StudioDirectoryRoute.signingPin,
-                    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                do {
+                    try await room.checkStation(pin: StudioDirectoryRoute.signingPin,
+                        version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                } catch {
+                    guard current, !Task.isCancelled else { throw CancellationError() }
+                    throw StudioSigningError.station
+                }
                 guard current, !Task.isCancelled else { throw CancellationError() }
             }
             return decoded

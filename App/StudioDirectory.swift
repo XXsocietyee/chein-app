@@ -20,6 +20,31 @@ struct StudioPublicPointer: Decodable, Equatable {
     let topicId, activityId, reviewId: Int?
     let visible: Bool
 }
+struct StudioSigningReadiness: Decodable {
+    let proof: String
+
+    func accepts(pin: String?, publicLaunch: Bool) -> Bool {
+        if proof == "unsigned" { return !publicLaunch && pin == nil }
+        guard let raw = StudioDirectoryRoute.signingKey(pin),
+              let key = try? Curve25519.Signing.PublicKey(rawRepresentation: raw),
+              let signature = Data(base64Encoded: proof), signature.count == 64,
+              signature.base64EncodedString() == proof else { return false }
+        return key.isValidSignature(signature, for: Data("chein.studio.test.signer.v1".utf8))
+    }
+}
+
+enum StudioSigningError: Error {
+    case unavailable, mismatch, station
+
+    var message: String {
+        switch self {
+        case .unavailable: return "暂时无法核对 TEST 签名配置，未发送开局请求。"
+        case .mismatch: return "本机与 TEST 签名配置不一致，未发送开局请求。请核对测试公钥。"
+        case .station: return "无法验证本场内容。请核对 TEST 公钥和版本，再刷新本队试局。"
+        }
+    }
+}
+
 enum StudioDirectoryRoute {
     struct Apply: Codable, Equatable {
         let submissionId: UUID
@@ -42,7 +67,7 @@ enum StudioDirectoryRoute {
         let requestId: UUID
     }
     case review(UUID), apply(Apply), withdraw(Withdraw), pointer(UUID), change(Change)
-    case trial(UUID), catalog, browse(String, Int?), history(UUID, Int?), launch(Launch)
+    case trial(UUID), catalog, signing, browse(String, Int?), history(UUID, Int?), launch(Launch)
 
     struct Launch: Codable, Equatable {
         let workId: UUID
@@ -142,6 +167,9 @@ extension StudioDirectoryRoute {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         switch self {
+        case .signing:
+            path = "directory/signing"
+            body = nil
         case .catalog:
             path = "catalog"
             body = nil
@@ -211,6 +239,7 @@ extension StudioDirectoryRoute {
         do {
             switch url.lastPathComponent {
             case "catalog": route = .catalog
+            case "signing": route = .signing
             case "status":
                 guard let id else { return false }
                 switch url.deletingLastPathComponent().lastPathComponent {

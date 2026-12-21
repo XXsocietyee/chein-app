@@ -488,6 +488,14 @@ extension StudioChannelState {
                 }
             } catch {
                 guard current, !Task.isCancelled else { return }
+                if let signing = error as? StudioSigningError {
+                    if case .station = signing {
+                        saveEdits()
+                        invalidate()
+                    }
+                    message = signing.message
+                    return
+                }
                 if case .answer = route, let previous {
                     switch error {
                     case APIError.businessCode(400), APIError.httpStatus(400),
@@ -663,7 +671,7 @@ extension StudioChannelState {
             guard current, !Task.isCancelled, generation == stamp else { return }
             saveEdits()
             invalidate()
-            message = "无法确认当前试局，请刷新本队试局。"
+            message = (error as? StudioSigningError)?.message ?? "无法确认当前试局，请刷新本队试局。"
         }
     }
 

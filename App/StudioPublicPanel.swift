@@ -40,6 +40,36 @@ struct StudioPublicPanelState {
             && (pointer.submissionId != info.submissionId || pointer.digest == info.digest)
     }
 
+    /// The navigation argument pins the approved source, not its mutable invitation status.
+    func matches(_ source: StudioReleaseInfo, after previous: StudioReleaseInfo?) -> Bool {
+        guard valid, info.matches(id: source.submissionId, digest: source.digest, after: source),
+              info.matches(id: source.submissionId, digest: source.digest, after: previous) else { return false }
+        if pointer.visible && pointer.submissionId == info.submissionId {
+            return info.listed && review.status == .approved && review.reviewId == pointer.reviewId
+                && grant.status == .active && grant.identityRegistered && grant.grantId == review.grantId
+        }
+        return true
+    }
+
+    /// A transport failure, including a gateway 503, cannot tell us whether the write landed.
+    static func refusal(_ error: Error) -> String? {
+        switch error {
+        case APIError.invalidRequest, APIError.businessCode(400), APIError.httpStatus(400):
+            return "未提交成功。请核对地区和原因，勿填写链接、联系方式或私信。"
+        case APIError.businessCode(403), APIError.httpStatus(403):
+            return "当前资格或公开复审未生效。"
+        case APIError.businessCode(404), APIError.httpStatus(404),
+             APIError.businessCode(409), APIError.httpStatus(409):
+            return "作品或发布状态已变化，请核对后重新确认。"
+        case APIError.businessCode(429), APIError.httpStatus(429):
+            return "操作过于频繁，请稍后刷新。"
+        case APIError.businessCode(503):
+            return "TEST 服务暂不可用，请核对发行签名配置。"
+        default:
+            return nil
+        }
+    }
+
     static func validRegion(_ value: String) -> Bool {
         value == "CN" || (value.hasPrefix("CN-") && value.utf8.count == 9
             && value.utf8.dropFirst(3).allSatisfy { (48...57).contains($0) })
@@ -47,10 +77,12 @@ struct StudioPublicPanelState {
 
     static func cleanReason(_ input: String) -> String? {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (1...200).contains(value.unicodeScalars.count), let links else { return nil }
+        guard (1...200).contains(value.unicodeScalars.count), let links,
+              value.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
         let text = value.precomposedStringWithCompatibilityMapping
         let pattern = #"(?i)(?:[a-z][a-z0-9+.-]*://|https?:|www\.|mailto:|(?:[a-z0-9-]+\.)+[a-z]{2,})"#
         guard text.range(of: pattern, options: .regularExpression) == nil,
+              text.range(of: #"1[3-9][0-9]{9}|私信|聊天记录|私聊|微信号"#, options: .regularExpression) == nil,
               links.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
         else { return nil }
         return value
@@ -145,7 +177,7 @@ struct StudioPublicPanelState {
                     && r.submissionId == p.submissionId && r.digest == p.digest
                     && r.reviewId == p.reviewId && r.region == p.region
                     && r.rollout == p.rollout && r.reason == p.reason
-                    && (p.rollout != 0 || !r.visible)
+                    && r.visible == (p.rollout > 0)
             default:
                 return false
             }
@@ -187,6 +219,7 @@ struct StudioPublicPanel: View {
     @Environment(\.scenePhase) private var phase
     @State private var owner: Scope?
     @State private var data: Model?
+    @State private var lastRelease: StudioReleaseInfo?
     @State private var draft = Model.Draft()
     @State private var prompt: Model.Attempt?
     @State private var pending: Model.Attempt?
@@ -214,7 +247,7 @@ struct StudioPublicPanel: View {
                     if !notice.isEmpty { Text(notice) }
                     if let pending, pending.receipt == nil, task == nil {
                         Button("按原参数同号重试") { prompt = pending }
-                            .disabled(!pending.canSend(over: data, at: .now))
+                            .disabled(data == nil || !pending.canSend(over: data, at: .now))
                         if data != nil {
                             Button("已核对最新状态，结束本次重试") {
                                 self.pending = nil
@@ -257,12 +290,17 @@ struct StudioPublicPanel: View {
             }
         }
         .navigationTitle("TEST 免费公开管理")
-        .onChange(of: scope, initial: true) { _, next in
+        .onAppear {
+            if scope != owner { reset(); owner = scope }
+            if owner != nil { run() }
+        }
+        .onChange(of: scope) { _, next in
             reset()
             owner = next
             if next != nil { run() }
         }
-        .onDisappear { reset() }
+        // Keep the history link mounted while its destination is on the stack.
+        .onDisappear { task?.cancel(); task = nil; prompt = nil }
         .alert(prompt?.action.rawValue ?? "确认操作", isPresented: Binding(
             get: { prompt != nil }, set: { if !$0 { prompt = nil } }
         ), presenting: prompt) { attempt in
@@ -286,7 +324,7 @@ struct StudioPublicPanel: View {
             if !model.grant.reason.isEmpty { Text(model.grant.reason) }
             Text("本版再审：\(statuses[model.review.status] ?? "未知")")
             if !model.review.reason.isEmpty { Text(model.review.reason) }
-            Text(info.listed ? "本版已开启受邀上架" : "本版未开启受邀上架")
+            Text(model.info.listed ? "本版已开启受邀上架" : "本版未开启受邀上架")
             if pending == nil {
                 if model.allows(.apply, at: now) {
                     Toggle("确认已取得全部素材授权", isOn: $draft.materials)
@@ -325,7 +363,7 @@ struct StudioPublicPanel: View {
         Button(kind.rawValue, role: kind == .apply || kind == .publish ? nil : .destructive) {
             guard task == nil, pending == nil, owner != nil, owner == scope else { return }
             guard let attempt = model.attempt(kind, draft: draft, at: .now, requestId: UUID()) else {
-                notice = "请检查资格、授权、六位地区代码及变更原因。原因须为 1–200 字且不含链接。"
+                notice = "请核对资格、授权和六位地区代码。原因限 1–200 字，不含链接、联系方式或私信。"
                 return
             }
             prompt = attempt
@@ -336,6 +374,7 @@ struct StudioPublicPanel: View {
         task?.cancel()
         task = nil
         owner = nil
+        lastRelease = nil
         data = nil
         pending = nil
         prompt = nil
@@ -360,7 +399,7 @@ struct StudioPublicPanel: View {
 
     private func run(_ write: Model.Attempt? = nil) {
         guard task == nil, let expected = owner, scope == expected else { return }
-        if let write, !write.canSend(over: data, at: .now) {
+        if let write, data == nil || !write.canSend(over: data, at: .now) {
             notice = "资格或版本已变化，请刷新后核对。"
             return
         }
@@ -372,14 +411,23 @@ struct StudioPublicPanel: View {
                 }
             }
             guard live(expected) else { return }
+            var refusal: String?
             if var write {
-                guard write.canSend(over: data, at: .now) else {
+                guard let data, write.canSend(over: data, at: .now) else {
                     notice = "操作条件已变化，请刷新。"
                     return
                 }
-                write.receipt = try? await post(write.route)
-                guard live(expected) else { return }
+                // Keep the original operation ID if navigation interrupts a write before readback.
                 pending = write
+                do {
+                    write.receipt = try await post(write.route)
+                    guard live(expected) else { return }
+                    pending = write
+                } catch {
+                    guard live(expected) else { return }
+                    refusal = Model.refusal(error)
+                    if refusal != nil { pending = nil }
+                }
             }
             do {
                 let grant = try await api.sendPublisher(.status)
@@ -388,11 +436,16 @@ struct StudioPublicPanel: View {
                 guard live(expected) else { return }
                 let pointer: StudioPublicPointer = try await api.directory(.pointer(info.submissionId))
                 guard live(expected) else { return }
-                let latest = Model(info: info, grant: grant, review: review, pointer: pointer)
-                guard latest.valid else { throw URLError(.badServerResponse) }
+                let release: StudioReleaseInfo = try await api.send(.releaseInfo(info.submissionId))
+                guard live(expected) else { return }
+                let latest = Model(info: release, grant: grant, review: review, pointer: pointer)
+                guard latest.matches(info, after: lastRelease) else { throw APIError.malformedResponse }
+                lastRelease = release
                 data = latest
                 draft = .init()
-                if let pending {
+                if let refusal {
+                    notice = refusal
+                } else if let pending {
                     if pending.receipt == nil {
                         notice = "提交结果未知。请核对最新状态，仅在条件仍匹配时同号重试。"
                     } else {
@@ -406,8 +459,9 @@ struct StudioPublicPanel: View {
                 guard live(expected) else { return }
                 data = nil
                 draft = .init()
-                notice = pending == nil ? "读取失败或数据不匹配，请刷新重试。"
+                let problem = pending == nil ? "读取失败或数据不匹配，请刷新重试。"
                     : "暂时无法核实变更结果，请刷新读回。未收到回执时可按原参数同号重试。"
+                notice = (refusal ?? "") + problem
             }
         }
     }

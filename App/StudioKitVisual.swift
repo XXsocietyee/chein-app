@@ -521,7 +521,7 @@ struct StudioKitVisualGame {
 @MainActor
 struct StudioKitVisual: View {
     let board: StudioKitBoard
-    let submit: ([String]) -> Void
+    let submit: (([String]) -> Void)?
 
     var body: some View {
         if let initial = StudioKitVisualGame(board: board) {
@@ -547,7 +547,7 @@ struct StudioKitVisual: View {
 @MainActor
 private struct StudioKitVisualSession: View {
     private let initial: StudioKitVisualGame
-    private let submit: ([String]) -> Void
+    private let submit: (([String]) -> Void)?
 
     @State private var game: StudioKitVisualGame
     @State private var showReference = false
@@ -555,7 +555,7 @@ private struct StudioKitVisualSession: View {
     @State private var showDescription = false
     @State private var useScratchGrid = false
 
-    init(initial: StudioKitVisualGame, submit: @escaping ([String]) -> Void) {
+    init(initial: StudioKitVisualGame, submit: (([String]) -> Void)?) {
         self.initial = initial
         self.submit = submit
         _game = State(initialValue: initial)
@@ -585,15 +585,17 @@ private struct StudioKitVisualSession: View {
 
             Divider()
 
-            Button {
-                guard let answer = game.answer else { return }
-                submit(answer)
-            } label: {
-                Label(submitTitle, systemImage: "checkmark.circle.fill")
-                    .frame(maxWidth: .infinity, minHeight: 36)
+            if let submit {
+                Button {
+                    guard let answer = game.answer else { return }
+                    submit(answer)
+                } label: {
+                    Label(submitTitle, systemImage: "checkmark.circle.fill")
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(game.answer == nil)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(game.answer == nil)
 
             Button {
                 game = initial

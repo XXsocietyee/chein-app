@@ -92,6 +92,64 @@ final class StudioPublicPanelTests: XCTestCase {
                                     at: now, requestId: id))
     }
 
+    func testFreshInvitationReadFollowsRevisionAndControlsPublishing() {
+        let source = release(listed: false)
+        let listed = StudioReleaseInfo(submissionId: submission, digest: digest,
+                                       revision: 4, listed: true, runs: nil, completed: nil)
+        let removed = StudioReleaseInfo(submissionId: submission, digest: digest,
+                                        revision: 5, listed: false, runs: nil, completed: nil)
+        let first = Model(info: listed, grant: grant(), review: review(.approved),
+                          pointer: pointer(current: false))
+        let next = Model(info: removed, grant: grant(), review: review(.approved),
+                         pointer: pointer(current: false))
+        XCTAssertTrue(first.matches(source, after: nil))
+        XCTAssertTrue(first.allows(.publish, at: now))
+        XCTAssertTrue(next.matches(source, after: listed))
+        XCTAssertFalse(next.allows(.publish, at: now))
+        XCTAssertFalse(first.matches(source, after: removed))
+        XCTAssertFalse(state().matches(source, after: nil))
+        for mismatch in [
+            StudioReleaseInfo(submissionId: otherSubmission, digest: digest, revision: 3,
+                              listed: false, runs: nil, completed: nil),
+            StudioReleaseInfo(submissionId: submission, digest: otherDigest, revision: 3,
+                              listed: false, runs: nil, completed: nil)
+        ] {
+            XCTAssertFalse(first.matches(mismatch, after: nil))
+        }
+    }
+
+    func testVisiblePointerNeedsMatchingLiveApprovalAndCannotConfirmHiddenPublish() throws {
+        XCTAssertTrue(state().matches(release(), after: nil))
+        XCTAssertFalse(state(listed: false).matches(release(listed: false), after: nil))
+        XCTAssertFalse(state(.revoked).matches(release(), after: nil))
+        XCTAssertFalse(state(grant: grant(.expired)).matches(release(), after: nil))
+        XCTAssertFalse(state(grant: grant(id: 8)).matches(release(), after: nil))
+        XCTAssertFalse(state(pointer: pointer(reviewId: 12)).matches(release(), after: nil))
+        var write = try attempt(.publish, on: state(pointer: pointer(current: false)))
+        let hidden = pointer(revision: 5, rollout: 1, region: "CN",
+                             reason: authorized.reason, visible: false)
+        write.receipt = .pointer(hidden)
+        XCTAssertTrue(state(pointer: hidden).valid)
+        XCTAssertFalse(write.verified(by: state(pointer: hidden)))
+    }
+
+    func testDefinitiveRefusalDoesNotClassifyLostReceiptsAsFailures() {
+        for code in [400, 403, 404, 409, 429] {
+            XCTAssertNotNil(Model.refusal(APIError.businessCode(code)))
+            XCTAssertNotNil(Model.refusal(APIError.httpStatus(code)))
+        }
+        XCTAssertNotNil(Model.refusal(APIError.businessCode(503)))
+        XCTAssertNil(Model.refusal(APIError.httpStatus(503)))
+        XCTAssertNil(Model.refusal(APIError.malformedResponse))
+        XCTAssertNil(Model.refusal(URLError(.timedOut)))
+    }
+
+    func testDirectoryReasonRejectsPrivateContactAndMultilineBeforeWrite() {
+        for reason in ["私信说明", "聊天记录", "微信号", "私聊", "甲\n乙"] {
+            XCTAssertNil(Model.cleanReason(reason), reason)
+        }
+    }
+
     func testSnapshotRequiresMatchingReviewAndAcceptsAnotherPublishedVersion() {
         let previous = state(pointer: pointer(current: false))
         XCTAssertTrue(previous.valid)
