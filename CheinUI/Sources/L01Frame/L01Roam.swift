@@ -194,8 +194,19 @@ struct RoamPage: View {
                     } else if shown == "passport-tile" {
                         VStack(alignment: .leading, spacing: 0) {
                             L01RoamIntroFogHead(skeleton: false)
-                            L01RoamIntroLetter()
-                            passport
+                            VStack(alignment: .leading, spacing: 0) {
+                                L01RoamIntroLetter()
+                                passport
+                            }
+                            .overlay(alignment: .top) {
+                                // `.xcx-open`: the 漫游记录 card held open over the page, under the fog header.
+                                if zoomHeld {
+                                    L01RoamIntroOpenCard()
+                                        .padding(.horizontal, CheinSpace.side)
+                                        .padding(.top, CheinRadius.s)
+                                        .transition(.opacity)
+                                }
+                            }
                         }
                         .transition(.opacity)
                     } else if live == nil && !session.firstPassport {
@@ -223,10 +234,7 @@ struct RoamPage: View {
             .animation(CheinMotion.sheet, value: passportOn)
             .ignoresSafeArea()
         }
-        .overlay {
-            // The held `passport-tile` card belongs to the 护照 segment only.
-            if !zoomHeld || passportOn { passportZoom }
-        }
+        .overlay { passportZoom }
         .sheet(item: entrySheet) { entry in
             L01RoamIntroEntrySheet(entry: entry, sourcesOpen: state == "entry-sources")
                 .environmentObject(session)
@@ -256,15 +264,8 @@ struct RoamPage: View {
             peekFolded = false
         }
         if next == "card-map" { cardID = 1 } else if next == "card-teams" { cardID = 2 }
-        if next == "passport-tile" {
-            zoomHeld = true
-            zoomTile = L01Fixtures.passportTiles.first
-            zoomOn = true
-        } else if zoomHeld {
-            zoomHeld = false
-            zoomOn = false
-            zoomTile = nil
-        }
+        zoomHeld = next == "passport-tile"
+
     }
 
     /// entry-activity / entry-joined / entry-team / entry-place / entry-sources: system sheets over the intro.
@@ -352,6 +353,11 @@ struct RoamPage: View {
     private var startPane: some View {
         modeCards
         Color.clear.frame(height: L01RoamMetric.mapWindow).accessibilityHidden(true)
+        if peekFolded {
+            // `.xcx-gap{flex:1}` + `.xcx-peek.fold`: the folded header keeps its place above the dock,
+            // the band's card height left as space above it.
+            Color.clear.frame(height: L01RoamMetric.cardHeight + CheinRadius.xs).accessibilityHidden(true)
+        }
         sectionHead
         if !peekFolded {
             Group {
@@ -853,9 +859,7 @@ struct RoamPage: View {
         taps += 1
         if zoomHeld {
             // `passport-tile`: the held card gives way and the tapped tile's page opens.
-            zoomHeld = false
-            zoomOn = false
-            zoomTile = nil
+            withAnimation(CheinMotion.push) { zoomHeld = false }
             session.open(tile.page, fromCard: true)
             return
         }

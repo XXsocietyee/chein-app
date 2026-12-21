@@ -47,6 +47,8 @@ enum L01RoamWalkTone {
 enum L01RoamWalkMetric {
     /// `.xcx-search` 44 pt, 14 pt corners; `.xcx-top` 12 pt under it, `.xcx-tip` 62 pt under it.
     static let search: CGFloat = 44
+    /// `state === 'search'` bottom sheet: Cancel bar, the field and 这附近没有搜到 (no keyboard until the field is tapped).
+    static let searchSheet: CGFloat = 164
     static let searchRadius: CGFloat = 14
     static let topGap: CGFloat = 12
     static let tipGap: CGFloat = 62
@@ -58,7 +60,6 @@ enum L01RoamWalkMetric {
     /// `.xcx-pcard` 23 rpx sides, 38 rpx corners.
     static let fogSide: CGFloat = 12
     static let fogRadius: CGFloat = 20
-    static let fogNumber: CGFloat = 33
     static let track: CGFloat = 4
     static let pill: CGFloat = 28
     /// `.xcx-pact i` 108 rpx, `.main i` 123 rpx, 123 rpx apart.
@@ -69,7 +70,7 @@ enum L01RoamWalkMetric {
     static let liveWidth: CGFloat = 225
     static let liveHeight: CGFloat = 107
     static let acRadius: CGFloat = 14
-    static let visitHeight: CGFloat = 206
+    static let visitHeight: CGFloat = 103
     /// `.xcx-shop img` 72 pt, `.xcx-shop` 18 pt corners.
     static let shopPhoto: CGFloat = 72
     static let shopRadius: CGFloat = 18
@@ -339,7 +340,7 @@ struct L01RoamTopCard: View {
 
     /// `.xcx-ac` over #111: 街道 tag and 40M, 山阴路, 到了这一站, then 正在确认打卡 / 打卡成功.
     private var visit: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 1) {
             Spacer(minLength: 0)
             HStack {
                 L01Text(CheinCopy(zh: "街道", en: "Street"))
@@ -365,7 +366,8 @@ struct L01RoamTopCard: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: L01RoamWalkMetric.visitHeight, alignment: .bottomLeading)
         .background(
             LinearGradient(colors: [CheinColor.ground, CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom),
@@ -517,7 +519,7 @@ struct L01RoamSearchSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: CheinSpace.titleToContent) {
+            VStack(spacing: CheinRadius.s) {
                 CheinTextField(
                     CheinCopy(zh: "路名、门牌号或店名", en: "Street, house number or shop").text(lang),
                     text: $query,
@@ -533,38 +535,31 @@ struct L01RoamSearchSheet: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
+            .padding(.top, CheinRadius.xs / 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(CheinPresentationSurface().ignoresSafeArea())
             .cheinSheetClose(CheinCopy(zh: "取消", en: "Cancel").text(lang), action: close)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(L01RoamWalkMetric.searchSheet)])
         .presentationDragIndicator(.visible)
         .presentationBackground { CheinPresentationSurface() }
-        .onAppear { focused = true }
     }
 }
 
 // MARK: - 取景 (cam)
 
-/// `state === 'cam'`: the system camera (UIImagePickerController) when this device has one; otherwise the prototype's
-/// 取景 viewfinder (正在打开相机 + shutter) with Close in the toolbar.
+/// `state === 'cam'`: the system camera (UIImagePickerController) in a full-screen cover when this device has one.
+/// Without a camera the screen draws `L01RoamCamFallback` over the map instead (no cover).
 struct L01RoamCamCover: ViewModifier {
     @Binding var isPresented: Bool
-    /// `OnbStampCameraAccess.current == .allowed`, read by the presenting screen.
-    let hasCamera: Bool
     let shot: (Bool) -> Void
 
     @ViewBuilder
     func body(content: Content) -> some View {
         #if os(iOS)
         content.fullScreenCover(isPresented: $isPresented) {
-            if hasCamera {
-                OnbStampCameraPicker { image in shot(image != nil) }
-                    .ignoresSafeArea()
-            } else {
-                L01RoamCamFallback(close: { shot(false) }, shoot: { shot(true) })
-            }
+            OnbStampCameraPicker { image in shot(image != nil) }
+                .ignoresSafeArea()
         }
         #else
         content
@@ -572,7 +567,8 @@ struct L01RoamCamCover: ViewModifier {
     }
 }
 
-/// `.xcx-cam`: dark rounded viewfinder, 正在打开相机, a 64 pt white-ring shutter.
+/// `.xcx-cam`: dark rounded viewfinder between the search pill and the bar, close top-left, 正在打开相机 centred,
+/// a 64 pt white-ring shutter near its bottom.
 struct L01RoamCamFallback: View {
     let close: () -> Void
     let shoot: () -> Void
@@ -580,35 +576,31 @@ struct L01RoamCamFallback: View {
     @State private var taps = 0
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottom) {
-                    CheinRadius.continuous(22)
-                        .fill(CheinColor.surface)
-                    L01Text(CheinCopy(zh: "正在打开相机", en: "Opening the camera"))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    Button {
-                        taps += 1
-                        shoot()
-                    } label: {
-                        Circle()
-                            .strokeBorder(L01RoamWalkTone.paper, lineWidth: 4)
-                            .frame(width: 64, height: 64)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(L01PressStyle(scale: 0.9))
-                    .accessibilityLabel(Text(CheinCopy(zh: "拍照", en: "Take photo").text(lang)))
-                    .padding(.bottom, 18)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinSpace.side)
+        ZStack(alignment: .bottom) {
+            CheinRadius.continuous(22)
+                .fill(CheinColor.surface)
+            L01Text(CheinCopy(zh: "正在打开相机", en: "Opening the camera"))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Button {
+                taps += 1
+                shoot()
+            } label: {
+                Circle()
+                    .strokeBorder(L01RoamWalkTone.paper, lineWidth: 4)
+                    .frame(width: 64, height: 64)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Circle())
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.ignoresSafeArea())
-            .cheinSheetClose(CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
+            .buttonStyle(L01PressStyle(scale: 0.9))
+            .accessibilityLabel(Text(CheinCopy(zh: "拍照", en: "Take photo").text(lang)))
+            .padding(.bottom, 18)
+        }
+        .overlay(alignment: .topLeading) {
+            CheinGlassClose(action: close)
+                .accessibilityLabel(Text(CheinCopy(zh: "关闭取景框", en: "Close the viewfinder").text(lang)))
+                .padding(CheinRadius.xs)
         }
         .cheinHaptic(.medium, trigger: taps)
     }

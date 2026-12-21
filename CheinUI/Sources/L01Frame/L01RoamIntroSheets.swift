@@ -97,6 +97,9 @@ enum L01RoamIntroMetric {
     /// `.xcx-empty` heights: 72 pt in the activity sheet, 180 pt in 官方活动任务.
     static let liveEmpty: CGFloat = 72
     static let tasksEmpty: CGFloat = 180
+    /// `.xcx-open`: min-height 320, picture 52 % of the 370 pt card.
+    static let openMin: CGFloat = 320
+    static let openArt: CGFloat = 192
     /// Place sheet pin disc.
     static let pinDisc: CGFloat = 32
 }
@@ -240,6 +243,31 @@ struct L01RoamIntroPassportLoading: View {
             .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading Roam Passport").text(lang)))
         }
         .padding(.bottom, CheinSpace.rowHeight + CheinSpace.titleToContent)
+    }
+}
+
+/// `.xcx-open` (`passport('passport-tile')`): the light 漫游记录 card, art centred, bold title and count under it.
+struct L01RoamIntroOpenCard: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            CheinPicture(L01Pictures.aPassportIcon("history"), mode: .fit)
+                .frame(width: L01RoamIntroMetric.openArt, height: L01RoamIntroMetric.openArt)
+                .padding(.bottom, CheinSpace.side)
+            L01Text(CheinCopy(zh: "漫游记录", en: "Roam history"))
+                .font(.chein(.title2, weight: .heavy))
+                .foregroundStyle(CheinColor.ground)
+            L01Text(CheinCopy(zh: "3 次已完成旅程", en: "3 journeys completed"))
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.ground.opacity(0.62))
+                .padding(.top, 6)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, minHeight: L01RoamIntroMetric.openMin)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.l)
+        .background(CheinPaper.stampPaper, in: CheinRadius.continuous(CheinRadius.l))
+        .accessibilityHidden(true)
     }
 }
 

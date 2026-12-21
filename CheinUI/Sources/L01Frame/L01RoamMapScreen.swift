@@ -33,10 +33,7 @@ struct L01RoamMapScreen: View {
         ZStack {
             L01RoamMapArt()
                 .ignoresSafeArea()
-                .modifier(L01RoamCamCover(isPresented: camShown, hasCamera: OnbStampCameraAccess.current == .allowed) { took in
-                    session.setState("roam", "map")
-                    if took { session.toast(CheinCopy(zh: "已拍摄", en: "Photo taken")) }
-                })
+                .modifier(L01RoamCamCover(isPresented: camShown) { took in camDone(took) })
             if shops {
                 // `.xcx-dim[data-state=map]`: tap the dimmed map to put the shop strip away.
                 Button { go("map") } label: {
@@ -49,9 +46,18 @@ struct L01RoamMapScreen: View {
             }
             VStack(spacing: 0) {
                 searchPill
-                topArea
-                Spacer(minLength: CheinSpace.side)
-                bottomArea
+                if camFallback {
+                    // `.xcx-cam` without a camera: the viewfinder card over the map, between the pill and the bar.
+                    L01RoamCamFallback(close: { camDone(false) }, shoot: { camDone(true) })
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
+                        .transition(.opacity)
+                    bar
+                } else {
+                    topArea
+                    Spacer(minLength: CheinSpace.side)
+                    bottomArea
+                }
             }
         }
         .animation(CheinMotion.glass, value: state)
@@ -68,9 +74,18 @@ struct L01RoamMapScreen: View {
 
     // MARK: presentation bindings
 
+    /// The system camera opens only when this device has one; otherwise `L01RoamCamFallback` is drawn over the map.
+    private var hasCamera: Bool { OnbStampCameraAccess.current == .allowed }
+    private var camFallback: Bool { state == "cam" && !hasCamera }
+
+    private func camDone(_ took: Bool) {
+        session.setState("roam", "map")
+        if took { session.toast(CheinCopy(zh: "已拍摄", en: "Photo taken")) }
+    }
+
     private var camShown: Binding<Bool> {
         Binding(
-            get: { state == "cam" },
+            get: { state == "cam" && hasCamera },
             set: { on in if !on && state == "cam" { session.setState("roam", "map") } }
         )
     }
@@ -377,14 +392,14 @@ struct L01RoamMapScreen: View {
     private func fogStat(_ value: String, _ label: CheinCopy, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 7) {
             Text(verbatim: value)
-                .font(.cheinNumber(L01RoamWalkMetric.fogNumber, relativeTo: .largeTitle, weight: .heavy))
+                .font(.chein(.largeTitle, weight: .heavy))
                 .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(L01RoamWalkTone.paper)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             L01Text(label)
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(L01RoamWalkTone.me)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .bottom))
