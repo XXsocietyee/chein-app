@@ -2,7 +2,7 @@ name: Host parity shots
 # Closes the loop for cloud UI lanes that cannot run a simulator: builds CheinHost on a macOS runner, captures every
 # page of the lanes this branch changed (all pages when CheinDesign changed or on manual dispatch with pages=all),
 # and uploads reference | native pairs as an artifact. Lanes download it with:
-#   gh run download <run-id> -n parity-pairs -D pairs/
+#   gh run download <run-id> -n parity-pairs -D pairs/   (or, from a cloud session: git fetch origin parity-pairs/<branch> && git checkout FETCH_HEAD -- . into an empty dir)
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
 on:
   push:
@@ -19,7 +19,7 @@ on:
         required: false
         default: 'no'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: host-parity-shots-${{ github.ref }}
   cancel-in-progress: true
@@ -137,6 +137,20 @@ jobs:
               out.save(f'pairs/{pid}.jpg', quality=80)
           print('pairs', len(os.listdir('pairs')))
           EOF
+      - name: Publish pairs to a git branch (cloud lanes cannot download artifacts)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          dest="parity-pairs/${{ github.ref_name }}"
+          rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg /tmp/pp/
+          cd /tmp/pp
+          git init -q && git checkout -q -b pairs
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          printf 'Pairs from run %s on %s @ %s\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" > README.txt
+          git add -A && git commit -qm "parity pairs ${{ github.ref_name }} @ ${{ github.sha }} (run ${{ github.run_id }})"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pairs:"refs/heads/$dest"
+          echo "pairs on branch $dest" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: parity-pairs
