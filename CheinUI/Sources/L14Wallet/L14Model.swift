@@ -120,6 +120,8 @@ struct L14PointGroup: Identifiable, Equatable {
     let id: String
     let month: CheinCopy
     var rows: [L14Point]
+    /// The month the group's rows share (`yyyy-MM` or "other"); `id` stays unique when a month repeats (QA-150).
+    var monthKey: String? = nil
 }
 
 struct L14Withdrawal: Identifiable, Equatable {

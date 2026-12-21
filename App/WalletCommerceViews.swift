@@ -709,7 +709,10 @@ extension EnvironmentValues {
         model.pager.rows.contains { pointsDelta($0).map { $0 != 0 } == true }
     }
     private var filtered: [WalletLedgerRow] {
-        let base = model.pager.rows.filter { row in
+        // QA-150: one row per ledger id; a next page that repeats rows (server ignoring pageNum) would give the lazy
+        // stack duplicate ids and blank the list at the bottom.
+        var seen = Set<WalletLedgerRow.ID>()
+        let base = model.pager.rows.filter { seen.insert($0.id).inserted }.filter { row in
             if points {
                 // rows.js visibleRows + filterRows: drop a 0 change; 获得 / 使用 follow the signed delta, not a raw type.
                 guard let delta = pointsDelta(row), delta != 0 else { return false }
