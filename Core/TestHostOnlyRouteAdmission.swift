@@ -38,7 +38,7 @@ public enum TestHostOnlyRouteAdmission {
              "api/studio/directory/change", "api/studio/directory/launch", "api/studio/publisher/apply", "api/studio/publisher/withdraw",
              "api/studio/preview", "api/studio/channel/start", "api/studio/channel/answer",
              "api/studio/releases/default", "api/studio/releases/launch-default", "api/studio/releases/observation",
-             "api/studio/releases/listing", "api/studio/releases/launch", "api/studio/sites/bind", "api/studio/retest/save",
+             "api/studio/releases/listing", "api/studio/releases/launch", "api/studio/sites/bind", "api/studio/sites/search", "api/studio/retest/save",
              "api/studio/channel/mute", "api/studio/channel/report",
              "api/studio/channel/signal", "api/studio/submissions/submit", "api/studio/submissions/revise", "api/studio/submissions/withdraw",
              "api/studio/vault/open", "api/studio/vault/save", "api/studio/vault/restore", "api/studio/vault/delete"]

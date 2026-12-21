@@ -4,6 +4,96 @@ import XCTest
 @testable import Questify
 
 final class StudioSiteBindingHoursTests: XCTestCase {
+    @MainActor func testReviewedPublicPlaceSearchOnlyUsesAuthorizedRequestAndForwardCursor() throws {
+        typealias Search = StudioSiteBindingRoute.Search
+        typealias Place = StudioPlacePage.Place
+        let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)!
+        let submission = UUID(), project = UUID(), scene = UUID()
+        let digest = String(repeating: "a", count: 64)
+        let input = Search(submissionId: submission, projectId: project, version: 3,
+                           sceneId: scene, city: "SH", query: "外滩", afterId: 100)
+        XCTAssertTrue(input.valid)
+        let request = try StudioRemoteRoute.site(.search(input)).request(baseURL: base, token: "unit")
+        let url = try XCTUnwrap(request.url)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(url, base.appendingPathComponent("api/studio/sites/search"))
+        XCTAssertNil(url.query)
+        XCTAssertNil(url.fragment)
+        XCTAssertFalse(try XCTUnwrap(url.absoluteString.removingPercentEncoding).contains(input.query))
+        XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        let previous = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = previous }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        try TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
+            try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
+            var changed = request
+            changed.httpBody = Data()
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(changed))
+        }
+
+        let body = try XCTUnwrap(request.httpBody)
+        XCTAssertEqual(try JSONDecoder().decode(Search.self, from: body), input)
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(Set(fields.keys), Set(["submissionId", "projectId", "version",
+                                              "sceneId", "city", "query", "afterId"]))
+        XCTAssertEqual(fields["query"] as? String, "外滩")
+        XCTAssertEqual(fields["afterId"] as? Int, 100)
+        var extra = request
+        fields["confirmVisit"] = true
+        extra.httpBody = try JSONSerialization.data(withJSONObject: fields)
+        XCTAssertFalse(StudioRemoteRoute.accepts(extra, baseURL: base))
+
+        let boundary = String(repeating: "\u{20000}", count: 48)
+        for city in ["SH", "BJ", "HZ", "CD", "XA", "CQ", "SZ", "GZ", "WH", "HK", "XM"] {
+            let first = Search(submissionId: submission, projectId: project, version: 3,
+                               sceneId: scene, city: city, query: boundary, afterId: nil)
+            XCTAssertTrue(first.valid, city)
+        }
+        let invalid: [(String, String, Int?)] = [
+            ("XX", "外滩", nil), ("sh", "外滩", nil), ("SH", "", nil),
+            ("SH", "\u{20000}", nil), ("SH", boundary + "路", nil),
+            ("SH", " 外滩", nil), ("SH", "外滩\u{3000}", nil),
+            ("SH", "外\n滩", nil), ("SH", "外\u{0000}滩", nil),
+            ("SH", "https://example.com", nil), ("SH", "test@example.com", nil),
+            ("SH", "13800138000", nil), ("SH", "外滩", 0), ("SH", "外滩", -1)
+        ]
+        for (city, query, cursor) in invalid {
+            let bad = Search(submissionId: submission, projectId: project, version: 3,
+                             sceneId: scene, city: city, query: query, afterId: cursor)
+            XCTAssertFalse(bad.valid)
+            var malformed = request
+            malformed.httpBody = try JSONEncoder().encode(bad)
+            XCTAssertFalse(StudioRemoteRoute.accepts(malformed, baseURL: base))
+        }
+
+        let places = (101...121).map { Place(placeId: $0, name: "外滩步道\($0)", address: "中山东一路") }
+        let a = places[0], b = places[1]
+        XCTAssertEqual(a.id, a.placeId)
+        let pages: [([Place], Int?, Bool)] = [
+            ([], 120, true), ([], nil, true), ([a, b], 120, true), ([a, b], nil, true),
+            (Array(places.prefix(20)), 120, true), (places, nil, false),
+            ([a, a], 120, false), ([b, a], 120, false),
+            ([Place(placeId: 100, name: "外滩", address: "中山东一路")], nil, false),
+            ([], 100, false), ([], 99, false), ([a, b], 101, false)
+        ]
+        for (items, next, expected) in pages {
+            let page = StudioPlacePage(submissionId: submission, digest: digest, sceneId: scene,
+                                       city: "SH", items: items, nextAfterId: next)
+            XCTAssertEqual(page.matches(input, digest: digest), expected,
+                           "ids=\(items.map(\.placeId)), next=\(String(describing: next))")
+        }
+        let mismatches: [(UUID, String, UUID, String)] = [
+            (UUID(), digest, scene, "SH"), (submission, String(repeating: "b", count: 64), scene, "SH"),
+            (submission, digest, UUID(), "SH"), (submission, digest, scene, "BJ")
+        ]
+        for (sid, hash, sceneId, city) in mismatches {
+            let page = StudioPlacePage(submissionId: sid, digest: hash, sceneId: sceneId,
+                                       city: city, items: [a], nextAfterId: nil)
+            XCTAssertFalse(page.matches(input, digest: digest))
+        }
+    }
+
     private typealias Command = StudioSiteBindingRoute.Command
     private let submission = UUID(), project = UUID(), scene = UUID(), binding = UUID()
 

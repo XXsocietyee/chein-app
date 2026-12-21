@@ -25,7 +25,60 @@ struct StudioLandmarks: Decodable {
     }
 }
 
+struct StudioPlacePage: Decodable {
+    struct Place: Decodable, Identifiable, Equatable {
+        let placeId: Int
+        let name, address: String
+        var id: Int { placeId }
+    }
+    let submissionId: UUID
+    let digest: String
+    let sceneId: UUID
+    let city: String
+    let items: [Place]
+    let nextAfterId: Int?
+
+    func matches(_ input: StudioSiteBindingRoute.Search, digest: String) -> Bool {
+        guard input.valid, submissionId == input.submissionId, sceneId == input.sceneId, self.digest == digest,
+              city == input.city, items.count <= 20 else { return false }
+        var last = input.afterId ?? 0
+        for item in items {
+            guard item.placeId > last,
+                  StudioSiteBindingRoute.Search.visible(item.name, limit: 128),
+                  StudioSiteBindingRoute.Search.visible(item.address, limit: 256),
+                  item.name.range(of: input.query, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil
+            else { return false }
+            last = item.placeId
+        }
+        // Invalid catalog entries are withheld. Even a page with no displayable rows may have a successor.
+        guard let nextAfterId else { return true }
+        return nextAfterId > (input.afterId ?? 0) && nextAfterId >= last
+    }
+}
+
 enum StudioSiteBindingRoute {
+    struct Search: Codable, Equatable {
+        let submissionId, projectId: UUID
+        let version: Int
+        let sceneId: UUID
+        let city, query: String
+        let afterId: Int?
+
+        static func visible(_ value: String, limit: Int) -> Bool {
+            guard (1...limit).contains(value.unicodeScalars.count),
+                  value == value.trimmingCharacters(in: .whitespacesAndNewlines),
+                  value.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil else { return false }
+            let normalized = value.precomposedStringWithCompatibilityMapping
+            return normalized.range(of: #"(?i)://|www\.|[<>@]|1[3-9][0-9]{9}|[0-9]{17}[0-9x]|(?:mailto|tel|data|file|javascript)\s*:"#,
+                                    options: .regularExpression) == nil
+        }
+
+        var valid: Bool {
+            (1...Int(Int32.max)).contains(version) && RoamCityGuideCatalog.cities.contains { $0.id == city } &&
+            (afterId ?? 1) > 0 && query.unicodeScalars.count >= 2 && Self.visible(query, limit: 48)
+        }
+    }
+
     struct Command: Codable {
         let submissionId: UUID
         let projectId: UUID
@@ -75,6 +128,7 @@ enum StudioSiteBindingRoute {
 
     case landmarks(UUID)
     case status(UUID, UUID, Int, UUID)
+    case search(Search)
     case bind(Command)
 
     func request(baseURL: URL, token: String) throws -> URLRequest {
@@ -88,6 +142,12 @@ enum StudioSiteBindingRoute {
             guard (1...Int(Int32.max)).contains(version) else { throw APIError.invalidRequest }
             path = "status?submissionId=\(submission)&projectId=\(project)&version=\(version)&sceneId=\(scene)"
             data = nil
+        case .search(let input):
+            guard input.valid else { throw APIError.invalidRequest }
+            path = "search"
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            data = try encoder.encode(input)
         case .bind(let command):
             guard command.valid else { throw APIError.invalidRequest }
             path = "bind"
@@ -124,6 +184,12 @@ enum StudioSiteBindingRoute {
                   let version = Int(q[2].value ?? ""), (1...Int(Int32.max)).contains(version),
                   let scene = UUID(uuidString: q[3].value ?? "") else { return nil }
             return .status(submission, project, version, scene)
+        }
+        if parts.path.hasSuffix("/api/studio/sites/search") {
+            guard parts.query == nil, request.httpMethod == "POST", let body = request.httpBody,
+                  body.count <= 1024, let input = try? JSONDecoder().decode(Search.self, from: body),
+                  input.valid else { return nil }
+            return .search(input)
         }
         guard parts.path.hasSuffix("/api/studio/sites/bind"), parts.query == nil, request.httpMethod == "POST",
               let data = request.httpBody, data.count <= 4096,
@@ -273,7 +339,10 @@ struct StudioReleaseSiteSource {
     @State private var sites: [Site] = []
     @State private var selected: Site?
     @State private var status: StudioSiteBindingStatus?
-    @State private var place = ""
+    @State private var city = "SH"
+    @State private var keyword = ""
+    @State private var results: StudioPlacePage?
+    @State private var place: StudioPlacePage.Place?
     @State private var observation = ""
     @State private var alternative = ""
     @State private var opensAt = ""
@@ -333,7 +402,7 @@ struct StudioReleaseSiteSource {
             }
         }
         if let feedback = value.feedback { Text(verbatim: feedback) }
-        TextField("公开目录地点编号", text: $place).keyboardType(.numberPad)
+        picker(site, value).disabled(pending != nil)
         TextField("公共观察点与安全站位", text: $observation)
         TextField("无障碍或室内替代方式", text: $alternative)
         TextField("每日开放时间（北京时间 HH:mm）", text: $opensAt)
@@ -352,9 +421,83 @@ struct StudioReleaseSiteSource {
         Text("关闭早于开放即跨夜。闭场日全天关闭，跨夜场次也不会延至次日。追加闭场日立即生效。重新提交候选会替换全部日期，需重新核验。")
         Text("请勿填写个人位置、联系方式或答案。")
         Button("提交候选地点核验") { prepare(site, value, archive: false) }
+            .disabled(place == nil || pending != nil)
             .accessibilityIdentifier("studio.site.bind")
         if value.bindingId != nil && value.mode != .archiveOnly {
             Button("改为仅查档") { prepare(site, value, archive: true) }
+        }
+    }
+
+    @ViewBuilder private func picker(_ site: Site, _ value: StudioSiteBindingStatus) -> some View {
+        if let place {
+            LabeledContent("已选地点", value: place.name)
+            Text(verbatim: place.address)
+        } else if let id = value.placeId {
+            LabeledContent("上次提交的地点编号", value: String(id))
+        }
+        Picker("地点城市", selection: $city) {
+            ForEach(RoamCityGuideCatalog.cities, id: \.id) { item in
+                Text(verbatim: item.name).tag(item.id)
+            }
+        }
+        .onChange(of: city) { _, _ in resetResults() }
+        TextField("输入公开地名，至少两个字", text: $keyword)
+            .autocorrectionDisabled()
+            .onChange(of: keyword) { _, _ in resetResults() }
+            .accessibilityIdentifier("studio.site.keyword")
+        let input = StudioSiteBindingRoute.Search(submissionId: receipt.submissionId, projectId: receipt.projectId,
+            version: receipt.version, sceneId: site.id, city: city,
+            query: keyword.trimmingCharacters(in: .whitespacesAndNewlines), afterId: nil)
+        Button("查找公开地点") { search(input) }
+            .disabled(!input.valid)
+            .accessibilityIdentifier("studio.site.search")
+        if let results {
+            if results.items.isEmpty { Text("本页没有可选地点") }
+            ForEach(results.items) { item in
+                Button {
+                    place = item
+                    self.results = nil
+                    message = ""
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: item.name)
+                        Text(verbatim: item.address).font(.caption)
+                    }
+                }
+                .accessibilityIdentifier("studio.site.choice.\(item.id)")
+            }
+            if let after = results.nextAfterId {
+                Button("下一页地点") {
+                    search(.init(submissionId: input.submissionId, projectId: input.projectId, version: input.version,
+                                 sceneId: input.sceneId, city: input.city, query: input.query, afterId: after))
+                }
+            }
+        }
+    }
+
+    private func resetResults() {
+        results = nil
+        place = nil
+        message = ""
+    }
+
+    private func search(_ input: StudioSiteBindingRoute.Search) {
+        guard input.valid, api.current, operation == nil, selected?.id == input.sceneId,
+              status?.sceneId == input.sceneId, receipt.status == .approved else { return }
+        message = ""
+        operation = Task {
+            defer { if !Task.isCancelled { operation = nil } }
+            do {
+                let page: StudioPlacePage = try await api.send(.site(.search(input)))
+                guard api.current, !Task.isCancelled, selected?.id == input.sceneId, city == input.city,
+                      keyword.trimmingCharacters(in: .whitespacesAndNewlines) == input.query else { return }
+                guard page.matches(input, digest: receipt.digest) else { throw APIError.malformedResponse }
+                results = page
+            } catch {
+                guard api.current, !Task.isCancelled, selected?.id == input.sceneId else { return }
+                results = nil
+                message = "未能核对地点，请确认本版站点和地名。"
+            }
         }
     }
 
@@ -381,6 +524,8 @@ struct StudioReleaseSiteSource {
 
     private func select(_ site: Site) {
         guard operation == nil, site.eligible, api.current else { return }
+        resetResults()
+        keyword = ""
         selected = site
         pending = nil
         let previous = status?.sceneId == site.id ? status : nil
@@ -397,13 +542,13 @@ struct StudioReleaseSiteSource {
             submissionId: receipt.submissionId, projectId: receipt.projectId, version: receipt.version, sceneId: site.id,
             requestId: UUID(), expectedRevision: value.bindingRevision,
             mode: archive ? "archiveOnly" : (closures ? "closures" : "candidate"),
-            placeId: candidate ? Int(place) : nil, observation: candidate ? observation : nil,
+            placeId: candidate ? place?.placeId : nil, observation: candidate ? observation : nil,
             accessibleAlternative: candidate ? alternative : nil, opensAt: candidate ? opensAt : nil,
             closesAt: candidate ? closesAt : nil, closedDates: archive || raw.isEmpty ? nil : dates)
         guard command.valid else {
             message = closures || (!raw.isEmpty && !StudioSiteBindingRoute.Command.validDates(dates, limit: 64))
                 ? "请填写有效闭场日，例如 2026-12-31。单次最多 64 天，日期不可重复。"
-                : "请填写目录编号、两项说明和开放时段，例如 22:00 到 02:00。"
+                : "请选择地点并填写两项说明和开放时段，例如 22:00 到 02:00。"
             return
         }
         submit(command)
@@ -431,7 +576,8 @@ struct StudioReleaseSiteSource {
                 }
                 pending = nil
                 status = result
-                place = result.placeId.map { String($0) } ?? ""
+                results = nil
+                if result.placeId != place?.placeId { place = nil }
                 observation = result.observation ?? ""
                 alternative = result.accessibleAlternative ?? ""
                 opensAt = result.opensAt ?? ""
@@ -445,7 +591,7 @@ struct StudioReleaseSiteSource {
                     message = "站点版本有变，请先刷新。"
                 case APIError.businessCode(400), APIError.businessCode(422):
                     pending = nil
-                    message = "请核对公开地点编号、站位和开放时段。"
+                    message = "请核对所选地点、站位和开放时段。"
                 case APIError.businessCode(404):
                     pending = nil
                     status = nil
@@ -464,7 +610,9 @@ struct StudioReleaseSiteSource {
         selected = nil
         status = nil
         pending = nil
-        place = ""
+        place = nil
+        keyword = ""
+        results = nil
         observation = ""
         alternative = ""
         opensAt = ""

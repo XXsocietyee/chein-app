@@ -672,7 +672,8 @@ enum StudioRemoteRoute {
         let route: Self
         let query = parts.queryItems ?? []
         switch url.lastPathComponent {
-        case "landmarks" where url.path.hasSuffix("/sites/landmarks"),
+        case "search" where url.path.hasSuffix("/sites/search"),
+             "landmarks" where url.path.hasSuffix("/sites/landmarks"),
              "bind" where url.path.hasSuffix("/sites/bind"), "status" where url.path.hasSuffix("/sites/status"):
             guard let binding = StudioSiteBindingRoute.parse(request) else { return false }
             route = .site(binding)
