@@ -1,6 +1,176 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "TEST 我的地点挑战" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST My site challenges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 我的地点挑战"
+          }
+        }
+      }
+    },
+    "按申请时间显示本人虚拟挑战记录（北京时间）。不证明到场，不产生奖励或经营权益。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My virtual challenges in Beijing time. These entries do not verify attendance or grant rewards or business rights."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按申请时间显示本人虚拟挑战记录（北京时间）。不证明到场，不产生奖励或经营权益。"
+          }
+        }
+      }
+    },
+    "刷新挑战记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh challenges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新挑战记录"
+          }
+        }
+      }
+    },
+    "还没有地点挑战记录。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No site challenges yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有地点挑战记录。"
+          }
+        }
+      }
+    },
+    "原始结果 · 取得当周优先" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original result · First that week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始结果 · 取得当周优先"
+          }
+        }
+      }
+    },
+    "原始结果 · 未取得当周优先" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original result · Later that week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始结果 · 未取得当周优先"
+          }
+        }
+      }
+    },
+    "加载更早记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load older results"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加载更早记录"
+          }
+        }
+      }
+    },
+    "确认提交本次异议？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit this appeal?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认提交本次异议？"
+          }
+        }
+      }
+    },
+    "已回读确认本人的异议状态。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your appeal status has been verified."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回读确认本人的异议状态。"
+          }
+        }
+      }
+    },
+    "记录已变更或不可用，请刷新。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record changed or unavailable. Refresh to check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录已变更或不可用，请刷新。"
+          }
+        }
+      }
+    },
     "请从正文和标题移除音视频引用或回执" : {
       "extractionState" : "manual",
       "localizations" : {

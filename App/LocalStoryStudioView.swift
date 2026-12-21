@@ -66,6 +66,11 @@ private struct StudioPlay: Identifiable {
                                     .id(vaultAPI.revision)
                             }
                             .accessibilityIdentifier("studio.cards.open")
+                            NavigationLink("TEST 我的地点挑战") {
+                                StudioSeasonHistory(session: vaultAPI.session, api: vaultAPI)
+                                    .id(vaultAPI.revision)
+                            }
+                            .accessibilityIdentifier("studio.season.history")
                             NavigationLink("TEST 我的作品举报") {
                                 StudioReleaseReportHistory(session: vaultAPI.session, api: vaultAPI)
                                     .id(vaultAPI.revision)

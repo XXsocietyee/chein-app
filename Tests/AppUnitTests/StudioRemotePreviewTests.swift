@@ -818,6 +818,59 @@ extension StudioRemotePreviewTests {
             .request(baseURL: base, token: "unit"))
     }
 
+    @MainActor func testHistoryPaginatesPersonalReceiptsWithoutReopeningAnExpiredRoom() async throws {
+        let start: Int64 = 316_800_000 + 2_000 * StudioSeason.week
+        let end = start + StudioSeason.week
+        let now = Date(timeIntervalSince1970: Double(end) / 1_000)
+        let old = StudioSeason.Receipt(claimId: UUID(), requestId: UUID(), roomId: UUID(), sceneId: UUID(),
+            seasonStart: start, expiresAt: end, won: true, appealStatus: nil, reason: nil, claimedAt: end - 1)
+        let page = StudioSeason.History(items: [old], hasMore: false)
+        XCTAssertTrue(page.valid(after: [], now: now))
+        XCTAssertFalse(page.valid(after: [old], now: now))
+        XCTAssertFalse(StudioSeason.History(items: [old], hasMore: true).valid(after: [], now: now))
+        XCTAssertFalse(old.matches(room: old.roomId, site: old.sceneId, start: start, request: old.requestId, now: now))
+        for invalid in [nil, start - 1, end] {
+            var changed = old
+            changed.claimedAt = invalid
+            XCTAssertFalse(changed.historical(at: now))
+            XCTAssertFalse(changed.follows(old))
+        }
+        let freshId = UUID()
+        let routes: [(StudioSeasonRoute, String, [String: String])] = [
+            (.history(before: nil), "history", [:]),
+            (.history(before: old.claimId), "history", ["before": old.claimId.uuidString]),
+            (.historyReceipt(old), "receipt", ["requestId": old.requestId.uuidString]),
+            (.historyAppeal(old, .order, request: freshId), "appeal",
+             ["claimId": old.claimId.uuidString, "reason": "ORDER", "requestId": freshId.uuidString])
+        ]
+        for (route, path, fields) in routes {
+            let request = try route.request(baseURL: base, token: "unit", now: now)
+            XCTAssertEqual(request.url, base.appendingPathComponent("api/studio/season/" + path))
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.httpBody, try JSONSerialization.data(withJSONObject: fields, options: .sortedKeys))
+            XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+        }
+        let _: StudioSeason.History = try await StudioSeasonRoute.history(before: nil)
+            .perform(baseURL: base, token: "unit") { request in
+                XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: self.base))
+                var altered = request
+                altered.url = self.base.appendingPathComponent("api/studio/season/claim")
+                XCTAssertFalse(StudioRemoteRoute.accepts(altered, baseURL: self.base))
+                altered = request
+                altered.httpBody = Data(#"{"memberId":1}"#.utf8)
+                XCTAssertFalse(StudioRemoteRoute.accepts(altered, baseURL: self.base))
+                return page
+            }
+        let pending = StudioSeason.Receipt(claimId: old.claimId, requestId: old.requestId,
+            roomId: old.roomId, sceneId: old.sceneId, seasonStart: start, expiresAt: end, won: true,
+            appealStatus: .pending, reason: .order, claimedAt: old.claimedAt)
+        XCTAssertTrue(pending.follows(old))
+        XCTAssertThrowsError(try StudioSeasonRoute.historyAppeal(pending, .eligibility, request: UUID())
+            .request(baseURL: base, token: "unit", now: now))
+        XCTAssertThrowsError(try StudioSeasonRoute.historyAppeal(old, .order, request: old.requestId)
+            .request(baseURL: base, token: "unit", now: now))
+    }
+
     private func expectRejection(_ state: StudioChannelState, pin: String?,
                                  file: StaticString = #filePath, line: UInt = #line) async {
         do {

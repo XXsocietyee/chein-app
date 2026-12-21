@@ -22,6 +22,14 @@ struct StudioSeason: Decodable, Equatable {
         let won: Bool
         let appealStatus: Appeal?
         let reason: Reason?
+        var claimedAt: Int64? = nil
+
+        func historical(at now: Date = .now) -> Bool {
+            guard let claimedAt, (appealStatus == nil) == (reason == nil),
+                  seasonStart <= claimedAt, claimedAt < expiresAt, Double(claimedAt) <= now.timeIntervalSince1970 * 1000
+            else { return false }
+            return StudioSeason.validWeek(start: seasonStart, end: expiresAt)
+        }
 
         func matches(room: UUID, site: UUID, start: Int64, request: UUID, now: Date = .now) -> Bool {
             roomId == room && sceneId == site && requestId == request && seasonStart == start &&
@@ -33,6 +41,7 @@ struct StudioSeason: Decodable, Equatable {
         func follows(_ prior: Self) -> Bool {
             claimId == prior.claimId && requestId == prior.requestId && roomId == prior.roomId &&
                 sceneId == prior.sceneId && seasonStart == prior.seasonStart && expiresAt == prior.expiresAt &&
+                (prior.claimedAt == nil || claimedAt == prior.claimedAt) &&
                 won == prior.won && (prior.reason == nil || reason == prior.reason) &&
                 (prior.appealStatus == nil || prior.appealStatus == appealStatus ||
                     (prior.appealStatus == .pending && appealStatus != nil))
@@ -44,11 +53,27 @@ struct StudioSeason: Decodable, Equatable {
 
     static let week: Int64 = 604_800_000
 
-    static func current(start: Int64, end: Int64, now: Date = .now) -> Bool {
+    static func validWeek(start: Int64, end: Int64) -> Bool {
         // 1970-01-05 00:00 UTC+8 was a Monday. Use a fixed zone, independent of device settings.
-        let ms = now.timeIntervalSince1970 * 1000
         return start > 0 && start <= Int64.max - week && start % week == 316_800_000 &&
-            end == start + week && Double(start) <= ms && ms < Double(end)
+            end == start + week
+    }
+
+    static func current(start: Int64, end: Int64, now: Date = .now) -> Bool {
+        let ms = now.timeIntervalSince1970 * 1000
+        return validWeek(start: start, end: end) && Double(start) <= ms && ms < Double(end)
+    }
+
+    struct History: Decodable {
+        let items: [Receipt]
+        let hasMore: Bool
+
+        func valid(after prior: [Receipt], now: Date = .now) -> Bool {
+            guard items.count <= 20, !hasMore || items.count == 20,
+                  items.allSatisfy({ $0.historical(at: now) }) else { return false }
+            let all = prior + items
+            return Set(all.map(\.claimId)).count == all.count && Set(all.map(\.requestId)).count == all.count
+        }
     }
 
     func valid(room: UUID, now: Date = .now) -> Bool {
@@ -70,7 +95,7 @@ struct StudioSeason: Decodable, Equatable {
     }
 }
 
-struct StudioSeasonRoute {
+enum StudioSeasonRoute {
     enum Action {
         case status
         case claim(StudioSeason.Site, start: Int64, request: UUID)
@@ -78,9 +103,14 @@ struct StudioSeasonRoute {
         case appeal(StudioSeason.Receipt, StudioSeason.Reason, request: UUID)
     }
 
-    let team: Int
-    let room: StudioChannelState
-    let action: Action
+    case ending(Int, StudioChannelState, Action)
+    case history(before: UUID?)
+    case historyReceipt(StudioSeason.Receipt)
+    case historyAppeal(StudioSeason.Receipt, StudioSeason.Reason, request: UUID)
+
+    init(team: Int, room: StudioChannelState, action: Action) {
+        self = .ending(team, room, action)
+    }
     @TaskLocal private static var approved: URLRequest?
 
     private struct Body: Encodable {
@@ -93,12 +123,38 @@ struct StudioSeasonRoute {
         var requestId: UUID?
         var claimId: UUID?
         var reason: StudioSeason.Reason?
+        var before: UUID?
     }
 
     func request(baseURL: URL, token: String, now: Date = .now) throws -> URLRequest {
-        guard baseURL.scheme == "https", AuthRequestBuilder.isValidToken(token), team > 0,
-              room.valid, room.finished, room.publication != nil, room.stationPack != nil,
-              (1...Int(Int32.max)).contains(room.revision) else { throw APIError.invalidRequest }
+        guard baseURL.scheme == "https", AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
+        var body = Body()
+        let path: String
+        switch self {
+        case .history(let before):
+            path = "history"
+            body.before = before
+        case .historyReceipt(let prior):
+            guard prior.historical(at: now) else { throw APIError.invalidRequest }
+            path = "receipt"
+            body.requestId = prior.requestId
+        case .historyAppeal(let prior, let reason, let request):
+            guard prior.historical(at: now), prior.appealStatus == nil,
+                  request != prior.requestId else { throw APIError.invalidRequest }
+            path = "appeal"
+            body.claimId = prior.claimId
+            body.reason = reason
+            body.requestId = request
+        case .ending(let team, let room, let action):
+            guard team > 0, room.valid, room.finished, room.publication != nil, room.stationPack != nil,
+                  (1...Int(Int32.max)).contains(room.revision) else { throw APIError.invalidRequest }
+            return try Self.endingRequest(baseURL: baseURL, token: token, team: team, room: room, action: action, now: now)
+        }
+        return try Self.post(path, body: body, baseURL: baseURL, token: token)
+    }
+
+    private static func endingRequest(baseURL: URL, token: String, team: Int, room: StudioChannelState,
+                                      action: Action, now: Date) throws -> URLRequest {
         var body = Body()
         let path: String
         switch action {
@@ -128,6 +184,10 @@ struct StudioSeasonRoute {
             body.reason = reason
             body.requestId = request
         }
+        return try Self.post(path, body: body, baseURL: baseURL, token: token)
+    }
+
+    private static func post(_ path: String, body: Body, baseURL: URL, token: String) throws -> URLRequest {
         let url = baseURL.appendingPathComponent("api/studio/season/" + path)
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         request.httpMethod = "POST"
@@ -145,8 +205,10 @@ struct StudioSeasonRoute {
                                         send: @MainActor (URLRequest) async throws -> T) async throws -> T {
         try Task.checkCancellation()
         let value = try request(baseURL: baseURL, token: token)
-        try await room.checkStation(pin: StudioDirectoryRoute.signingPin,
-            version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+        if case .ending(_, let room, _) = self {
+            try await room.checkStation(pin: StudioDirectoryRoute.signingPin,
+                version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+        }
         try Task.checkCancellation()
         return try await Self.$approved.withValue(value) { try await send(value) }
     }
@@ -157,6 +219,167 @@ struct StudioSeasonRoute {
               url.absoluteString == approved.url?.absoluteString, request.httpMethod == "POST",
               !request.httpShouldHandleCookies, request.httpBodyStream == nil else { return false }
         return request.httpBody == approved.httpBody && request.allHTTPHeaderFields == approved.allHTTPHeaderFields
+    }
+}
+
+@MainActor struct StudioSeasonHistory: View {
+    @ObservedObject var session: AppSession
+    let api: StudioRemoteAPI
+
+    private typealias Receipt = StudioSeason.Receipt
+    private struct Appeal {
+        let original: Receipt
+        let reason: StudioSeason.Reason
+        let request = UUID()
+    }
+    private struct Job {
+        let id = UUID()
+        var more = false
+        var appeal: Appeal?
+    }
+
+    @Environment(\.scenePhase) private var phase
+    @State private var records: [Receipt] = []
+    @State private var hasMore = false
+    @State private var confirmation: Appeal?
+    @State private var retry: Appeal?
+    @State private var job: Job?
+    @State private var notice: String?
+
+    private var active: Bool {
+        phase == .active && session === api.session && api.current && (session.account?.id ?? 0) > 0
+    }
+
+    var body: some View {
+        List {
+            if active {
+                Section("功能测试 · 待 UI 设计") {
+                    Text("按申请时间显示本人虚拟挑战记录（北京时间）。不证明到场，不产生奖励或经营权益。")
+                    if let notice { Text(verbatim: notice) }
+                    if job != nil { ProgressView() }
+                    else {
+                        if let retry {
+                            Button("核对并重试原请求") { job = Job(appeal: retry) }
+                        }
+                        Button("刷新挑战记录") { job = Job() }
+                        if records.isEmpty && notice == nil { Text("还没有地点挑战记录。") }
+                    }
+                }
+                ForEach(records, id: \.claimId) { record in
+                    Section {
+                        Text(record.won ? "原始结果 · 取得当周优先" : "原始结果 · 未取得当周优先")
+                        if let status = record.appealStatus {
+                            Text(record.reason == .order ? "异议原因 · 先后次序" : "异议原因 · 参与资格")
+                            switch status {
+                            case .pending: Text("异议待人工复核")
+                            case .upheld: Text("异议成立，原始次序不变")
+                            case .dismissed: Text("异议未成立")
+                            }
+                        } else {
+                            Menu("对本次记录提出异议") {
+                                Button("先后次序") { confirmation = Appeal(original: record, reason: .order) }
+                                Button("参与资格") { confirmation = Appeal(original: record, reason: .eligibility) }
+                            }
+                            .disabled(job != nil || retry != nil)
+                        }
+                    } header: { Text(verbatim: date(record)) }
+                }
+                if hasMore && job == nil && retry == nil {
+                    Button("加载更早记录") { job = Job(more: true) }
+                }
+            }
+        }
+        .privacySensitive()
+        .navigationTitle("TEST 我的地点挑战")
+        .confirmationDialog("确认提交本次异议？", isPresented: Binding(
+            get: { active && confirmation != nil }, set: { if !$0 { confirmation = nil } }
+        ), titleVisibility: .visible, presenting: confirmation) { appeal in
+            Button("确认提交") {
+                guard active, job == nil, retry == nil, records.contains(appeal.original) else { return }
+                job = Job(appeal: appeal)
+            }
+            Button("取消", role: .cancel) {}
+        } message: { appeal in
+            Text("\(date(appeal.original)) · \(appeal.reason == .order ? "先后次序" : "参与资格")。每条记录只能提出一次异议，人工复核不会改变原始次序。")
+        }
+        .task(id: job?.id) { if let job { await run(job) } }
+        .onChange(of: active, initial: true) { _, value in
+            clear()
+            if value { job = Job() }
+        }
+        .onDisappear { clear() }
+    }
+
+    private func date(_ record: Receipt) -> String {
+        guard let ms = record.claimedAt else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3_600)
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter.string(from: Date(timeIntervalSince1970: Double(ms) / 1_000))
+    }
+
+    private func clear() {
+        job = nil
+        retry = nil
+        confirmation = nil
+        records = []
+        hasMore = false
+        notice = nil
+    }
+
+    private func send<T: Decodable>(_ route: StudioSeasonRoute, id: UUID) async throws -> T {
+        guard active, job?.id == id, !Task.isCancelled else { throw CancellationError() }
+        let value: T = try await api.season(route)
+        guard active, job?.id == id, !Task.isCancelled else { throw CancellationError() }
+        return value
+    }
+
+    private func run(_ task: Job) async {
+        guard active, task.id == job?.id else { return }
+        defer { if task.id == job?.id { job = nil } }
+        notice = nil
+        do {
+            if let appeal = task.appeal {
+                guard let index = records.firstIndex(of: appeal.original) else { throw APIError.invalidRequest }
+                retry = appeal
+                let result = try await confirm(appeal, id: task.id)
+                guard active, job?.id == task.id else { return }
+                records[index] = result
+                notice = String(localized: "已回读确认本人的异议状态。")
+            } else {
+                let previous = task.more ? records : []
+                let page: StudioSeason.History = try await send(.history(before: previous.last?.claimId), id: task.id)
+                guard page.valid(after: previous) else { throw APIError.malformedResponse }
+                records = previous + page.items
+                hasMore = page.hasMore
+            }
+            retry = nil
+        } catch {
+            guard active, task.id == job?.id, !Task.isCancelled else { return }
+            switch error {
+            case APIError.businessCode(400), APIError.businessCode(403), APIError.businessCode(404),
+                 APIError.businessCode(409), APIError.httpStatus(400), APIError.httpStatus(403),
+                 APIError.httpStatus(404), APIError.httpStatus(409), APIError.invalidRequest:
+                clear()
+                notice = String(localized: "记录已变更或不可用，请刷新。")
+            default:
+                notice = retry == nil ? String(localized: "查询失败，请稍后再试。") :
+                    String(localized: "结果未确认，可用原请求核对并重试。")
+            }
+        }
+    }
+
+    private func confirm(_ appeal: Appeal, id: UUID) async throws -> Receipt {
+        // The history row may be old or have been appealed on another device. Read before every attempt.
+        let before: Receipt = try await send(.historyReceipt(appeal.original), id: id)
+        guard before.historical(), before.follows(appeal.original) else { throw APIError.malformedResponse }
+        if before.appealStatus != nil { return before }
+        let ack: Receipt = try await send(.historyAppeal(before, appeal.reason, request: appeal.request), id: id)
+        guard ack.historical(), ack.follows(before), ack.reason == appeal.reason else { throw APIError.malformedResponse }
+        let latest: Receipt = try await send(.historyReceipt(appeal.original), id: id)
+        guard latest.historical(), latest.follows(ack) else { throw APIError.malformedResponse }
+        return latest
     }
 }
 
