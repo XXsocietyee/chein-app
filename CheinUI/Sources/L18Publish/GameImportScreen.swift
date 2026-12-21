@@ -566,7 +566,7 @@ struct GameImportScreen: View {
                 CheinBackButton { leave() }
                 Spacer(minLength: 0)
                 // The signed-out gate has no form to explain (prototype nav: back only).
-                if phase != "signed-out" { CheinHelpButton { openHelp() } }
+                if phase != "signed-out" { L18IconButton(system: "questionmark.circle", label: CheinCopy(zh: "帮助", en: "Help")) { openHelp() } }
             }
             .padding(.horizontal, CheinRadius.xs)
             .frame(height: CheinHit.minimum)
@@ -615,7 +615,7 @@ struct GameImportScreen: View {
         .toolbar {
             if hasSystemBack {
                 ToolbarItem(placement: .l18Trail) {
-                    L18IconButton(system: "questionmark", label: CheinCopy(zh: "帮助", en: "Help")) { openHelp() }
+                    L18IconButton(system: "questionmark.circle", label: CheinCopy(zh: "帮助", en: "Help")) { openHelp() }
                 }
             }
         }

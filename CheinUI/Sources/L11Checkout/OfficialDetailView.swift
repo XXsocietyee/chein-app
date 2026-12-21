@@ -113,6 +113,12 @@ struct OfficialDetailView: View {
         } message: {
             Text(t("拨打「\(hostName.zh)」的电话？", "Call 「\(hostName.en)」?"))
         }
+        .task {
+            guard store.opensCheckInCodeOnAppear else { return }
+            store.opensCheckInCodeOnAppear = false
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            store.showsCheckInCode = true
+        }
         .task(id: store.checkIn != nil) {
             guard store.checkIn != nil else { return }
             clock = Date()
@@ -892,7 +898,8 @@ extension L11Store {
         value.checkedInAt = record
         checkIn = value
         clockShift = now.timeIntervalSinceNow
-        showsCheckInCode = state == "checkin-code"
+        showsCheckInCode = false
+        opensCheckInCodeOnAppear = state == "checkin-code"
         callingHost = state == "contact-host"
         contactedHost = state == "contact-host"
     }

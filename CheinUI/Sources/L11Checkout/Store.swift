@@ -99,6 +99,9 @@ final class L11Store {
     var clockShift: TimeInterval = 0
     /// 我的签到码 sheet (system sheet, full brightness while open).
     var showsCheckInCode = false
+    /// A seeded checkin-code state opens the sheet once the page is on screen (a sheet presented before the page is
+    /// in the window leaves a blank screen).
+    var opensCheckInCodeOnAppear = false
     /// 拨打「城瘾官方」的电话？ — the contact-the-host confirmation.
     var callingHost = false
     /// The host was contacted once: the 活动流程 strip moves on to 联系主办.
