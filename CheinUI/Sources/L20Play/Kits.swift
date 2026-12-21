@@ -1,6 +1,7 @@
 import CheinAssets
 import CheinDesign
 import CheinRoute
+import L19Games
 import PhotosUI
 import SwiftUI
 #if os(iOS)
@@ -94,7 +95,7 @@ fileprivate struct L20KitStardust: View {
     var body: some View {
         Canvas { context, size in
             let rect = CGRect(origin: .zero, size: size)
-            context.fill(Path(rect), with: .color(look.ground))
+            context.fill(Path(rect), with: .color(look.bg))
             context.fill(Path(rect), with: .radialGradient(
                 Gradient(colors: [look.accent.opacity(0.1), .clear]),
                 center: CGPoint(x: size.width / 2, y: 0), startRadius: 0, endRadius: size.width * 0.72))
