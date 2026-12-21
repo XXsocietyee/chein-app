@@ -56,6 +56,11 @@ private struct StudioPlay: Identifiable {
                                     .id(vaultAPI.revision)
                             }
                             .accessibilityIdentifier("studio.publisher.open")
+                            NavigationLink("TEST 我的作品举报") {
+                                StudioReleaseReportHistory(session: vaultAPI.session, api: vaultAPI)
+                                    .id(vaultAPI.revision)
+                            }
+                            .accessibilityIdentifier("studio.editionReport.history")
                         }
                         #endif
                         Button("从一句想法生成草稿") { creatingWithIdea = true }

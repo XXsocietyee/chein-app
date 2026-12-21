@@ -114,6 +114,14 @@ extension StudioChannelState {
                         }
                         .id("\(room.roomId).\(room.revision).\(room.scene)")
                     }
+                    if let edition = room.publication, room.stationPack != nil {
+                        StudioReleaseReportForm(api: api, work: edition.workId, revision: edition.revision,
+                                                team: source.teamID, room: room.roomId) {
+                            current && self.room?.roomId == room.roomId && self.room?.publication?.workId == edition.workId &&
+                                self.room?.publication?.revision == edition.revision && self.room?.stationPack != nil
+                        }
+                        .id("\(room.roomId).\(api.revision).report")
+                    }
                     if room.publication != nil, room.stationPack != nil,
                        room.finished || room.kind == .partners || room.kind == .fork || (room.kind == .field && room.field == "site") {
                         StudioPersonalMemoryPanel(api: api, team: source.teamID, room: room) {

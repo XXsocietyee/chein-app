@@ -40,6 +40,10 @@ import SwiftUI
                     }
                     .disabled(!StudioDirectoryRoute.canLaunch)
                     .accessibilityIdentifier("studio.directory.card")
+                    StudioReleaseReportForm(api: api, work: item.workId, revision: item.revision) {
+                        ready && cards.contains { $0.id == item.id && $0.revision == item.revision }
+                    }
+                    .id("\(item.workId).\(item.revision).\(api.revision)")
                 }
                 if let cursor {
                     Button("继续查看") { fetch(cursor) }
@@ -154,6 +158,180 @@ import SwiftUI
                 cursor = page.nextBeforeRevision
             } catch {
                 if current && !Task.isCancelled { failure = true }
+            }
+        }
+    }
+}
+/// Reuses the edition on the displayed card or the signed room. A later listing of the same story is a new target.
+@MainActor struct StudioReleaseReportForm: View {
+    let api: StudioRemoteAPI
+    let work: UUID
+    let revision: Int
+    var team: Int? = nil
+    var room: UUID? = nil
+    let current: () -> Bool
+    @Environment(\.scenePhase) private var phase
+    @State private var reason: StudioReleaseReport.Reason?
+    @State private var pending: StudioDirectoryRoute.Report?
+    @State private var receipt: StudioReleaseReport?
+    @State private var operation: Task<Void, Never>?
+    @State private var message = ""
+
+    private var ready: Bool { phase == .active && api.current && current() }
+
+    var body: some View {
+        DisclosureGroup("举报此公开版本") {
+            if ready {
+                if let receipt {
+                    StudioReportResult(row: receipt)
+                } else if let pending {
+                    Text(LocalizedStringKey(pending.reason.title))
+                    Button("按原编号重试") { check(pending) }
+                } else {
+                    Picker("举报原因", selection: $reason) {
+                        Text("请选择原因").tag(nil as StudioReleaseReport.Reason?)
+                        ForEach(StudioReleaseReport.Reason.allCases, id: \.self) { option in
+                            Text(LocalizedStringKey(option.title)).tag(Optional(option))
+                        }
+                    }
+                    if let reason {
+                        Button("确认提交举报", role: .destructive) {
+                            check(.init(workId: work, revision: revision, teamId: team, roomId: room,
+                                        reason: reason, requestId: UUID()))
+                        }
+                        .accessibilityIdentifier("studio.editionReport.submit")
+                    }
+                }
+                Button("查看本人处理结果") { check(nil) }
+                    .accessibilityIdentifier("studio.editionReport.read")
+                if operation != nil { ProgressView() }
+                if !message.isEmpty { Text(LocalizedStringKey(message)) }
+            }
+        }
+        .disabled(!ready || operation != nil)
+        .onChange(of: ready) { _, active in if !active { reset() } }
+        .onDisappear { reset() }
+    }
+
+    private func reset() {
+        operation?.cancel()
+        operation = nil
+        reason = nil
+        pending = nil
+        receipt = nil
+        message = ""
+    }
+
+    private func check(_ input: StudioDirectoryRoute.Report?) {
+        guard ready, operation == nil else { return }
+        if let input { pending = input }
+        message = ""
+        operation = Task {
+            defer { if !Task.isCancelled { operation = nil } }
+            guard ready, !Task.isCancelled else { return }
+            var posted = receipt
+            if let input {
+                do {
+                    let value: StudioReleaseReport = try await api.directory(.report(input))
+                    guard !Task.isCancelled, ready else { return }
+                    guard value.matches(work: work, revision: revision), value.reason == input.reason else {
+                        message = "回执与当前举报不符，请重新核对。"
+                        return
+                    }
+                    posted = value
+                } catch {
+                    // A lost response can still be reconciled by reading the only receipt for this member and edition.
+                }
+            }
+            guard ready, !Task.isCancelled else { return }
+            do {
+                let value: StudioReleaseReport = try await api.directory(.reportStatus(work, revision))
+                guard ready, !Task.isCancelled else { return }
+                guard value.matches(work: work, revision: revision, prior: posted) else {
+                    throw APIError.malformedResponse
+                }
+                if let pending, pending.reason != value.reason {
+                    message = "此版本已有其他原因的举报，以下为原记录。"
+                }
+                receipt = value
+                pending = nil
+                reason = nil
+            } catch APIError.businessCode(404) where pending == nil && receipt == nil {
+                if !Task.isCancelled && ready { message = "尚无本人举报记录。" }
+            } catch {
+                if !Task.isCancelled && ready { message = "未能核对结果，请查询本人记录。" }
+            }
+        }
+    }
+}
+
+private struct StudioReportResult: View {
+    let row: StudioReleaseReport
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(LocalizedStringKey(row.reason.title))
+            Text(LocalizedStringKey(row.status.title))
+            Text("目录修订 \(row.revision) · 单号尾码 \(String(row.id.uuidString.suffix(8)))").font(.caption)
+            if let reportedAt = row.reportedAt {
+                Text(Date(timeIntervalSince1970: Double(reportedAt) / 1000), format: .dateTime).font(.caption)
+            }
+        }
+    }
+}
+
+@MainActor struct StudioReleaseReportHistory: View {
+    @ObservedObject var session: AppSession
+    let api: StudioRemoteAPI
+    @Environment(\.scenePhase) private var phase
+    @State private var items: [StudioReleaseReport] = []
+    @State private var operation: Task<Void, Never>?
+    @State private var next: UUID?
+    @State private var message = ""
+    private var ready: Bool { phase == .active && session === api.session && api.current }
+
+    var body: some View {
+        List {
+            if ready {
+                Button("刷新举报记录") { fetch(nil) }
+                ForEach(items) { row in StudioReportResult(row: row) }
+                if let next { Button("继续查看") { fetch(next) } }
+                if operation != nil { ProgressView() }
+                if !message.isEmpty { Text(LocalizedStringKey(message)) }
+            }
+        }
+        .navigationTitle("我的作品举报")
+        .disabled(operation != nil)
+        .onChange(of: ready, initial: true) { _, active in
+            reset()
+            if active { fetch(nil) }
+        }
+        .onDisappear { reset() }
+    }
+
+    private func reset() {
+        operation?.cancel()
+        operation = nil
+        items = []
+        next = nil
+        message = ""
+    }
+
+    private func fetch(_ cursor: UUID?) {
+        guard ready, operation == nil, cursor == nil || cursor == next else { return }
+        if cursor == nil { reset() }
+        message = ""
+        operation = Task {
+            defer { if !Task.isCancelled { operation = nil } }
+            do {
+                let page: StudioReleaseReport.Page = try await api.directory(.reports(cursor))
+                guard !Task.isCancelled, ready else { return }
+                guard page.follows(items) else { throw APIError.malformedResponse }
+                items += page.items
+                next = page.hasMore ? page.items.last?.id : nil
+                if items.isEmpty { message = "尚无本人举报记录。" }
+            } catch {
+                if !Task.isCancelled && ready { message = "未能核对结果，请查询本人记录。" }
             }
         }
     }

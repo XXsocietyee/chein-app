@@ -29,6 +29,76 @@ final class StudioDirectoryTests: XCTestCase {
         }
     }
 
+    @MainActor func testEditionReportsRequireTheExactTestRequestAndRevision() throws {
+        let oldHost = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = oldHost }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        let room = UUID()
+        func report(team: Int?, room: UUID?, revision: Int = 3) -> StudioDirectoryRoute {
+            .report(.init(workId: work, revision: revision, teamId: team, roomId: room,
+                          reason: .unsafe, requestId: nonce))
+        }
+        for route in [report(team: nil, room: nil), report(team: 12, room: room),
+                      .reportStatus(work, 3), .reports(id), .reports(nil)] {
+            let request = try route.request(baseURL: base, token: "unit")
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+            XCTAssertEqual(request.httpBody, try route.request(baseURL: base, token: "unit").httpBody)
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+            TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
+                XCTAssertTrue(TestHostOnlyRouteAdmission.admitsStudioRequest(request))
+                var altered = request
+                altered.httpShouldHandleCookies = true
+                XCTAssertFalse(TestHostOnlyRouteAdmission.admitsStudioRequest(altered))
+                XCTAssertFalse(StudioRemoteRoute.accepts(altered, baseURL: base))
+            }
+            var extra = request
+            if let data = request.httpBody {
+                var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                XCTAssertEqual(fields["reason"] as? String, "UNSAFE_SITE")
+                let keys = ["reason", "requestId", "revision", "workId"] + (fields["roomId"] == nil ? [] : ["teamId", "roomId"])
+                XCTAssertEqual(Set(fields.keys), Set(keys))
+                fields["owner"] = 99
+                extra.httpBody = try JSONSerialization.data(withJSONObject: fields, options: .sortedKeys)
+            } else {
+                extra.url = try XCTUnwrap(request.url).appending(queryItems: [.init(name: "owner", value: "99")])
+            }
+            XCTAssertFalse(StudioRemoteRoute.accepts(extra, baseURL: base))
+        }
+        for route in [report(team: 1, room: nil), report(team: nil, room: room), report(team: 0, room: room),
+                      report(team: nil, room: nil, revision: 0), .reportStatus(work, Int.max), .reportStatus(work, -1)] {
+            XCTAssertThrowsError(try route.request(baseURL: base, token: "unit"))
+        }
+    }
+
+    @MainActor func testEditionReportReadbackRejectsSwappedVersionsAndRepeatedHistory() throws {
+        func item(_ status: StudioReleaseReport.Status, _ rev: Int, _ stamp: Int64? = nil,
+                  _ unique: UUID? = nil) -> StudioReleaseReport {
+            .init(reportId: unique ?? id, workId: work, revision: rev, reason: .rights,
+                  status: status, reportedAt: stamp)
+        }
+        let posted = item(.pending, 1)
+        let final = item(.revoked, 1)
+        XCTAssertTrue(final.matches(work: work, revision: 1, prior: posted))
+        XCTAssertFalse(posted.matches(work: work, revision: 1, prior: final))
+        XCTAssertFalse(item(.dismissed, 2).matches(work: work, revision: 1))
+        XCTAssertFalse(item(.stale, 1, nil, UUID()).matches(work: work, revision: 1, prior: posted))
+        XCTAssertFalse(final.matches(work: UUID(), revision: 1))
+        let history = item(.stale, 1, 123)
+        let page = StudioReleaseReport.Page(items: [history], hasMore: false)
+        XCTAssertTrue(page.follows([]))
+        XCTAssertFalse(page.follows([history]))
+        XCTAssertFalse(page.follows([item(.pending, 1, 120, UUID())]))
+        XCTAssertFalse(StudioReleaseReport.Page(items: [final], hasMore: false).follows([]))
+        XCTAssertFalse(StudioReleaseReport.Page(items: [history], hasMore: true).follows([]))
+        let rows = (1...20).map { item(.pending, $0, 123, UUID()) }
+        XCTAssertTrue(StudioReleaseReport.Page(items: rows, hasMore: true).follows([]))
+        let bytes = Data("""
+        {"code":200,"data":{"workId":"\(work)","revision":1,"reportId":"\(id)","status":"REVOKED","reason":"RIGHTS"}}
+        """.utf8)
+        let decoded: StudioReleaseReport = try StudioRemoteAPI.decode((bytes, 200))
+        XCTAssertEqual(decoded, final)
+    }
+
     func testReadRoutesAreCanonicalAndTrialCannotAliasOtherStatuses() throws {
         let reads: [(StudioDirectoryRoute, String)] = [
             (.trial(id), "trial/status?submissionId=\(id)"),

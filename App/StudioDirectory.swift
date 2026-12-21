@@ -45,6 +45,60 @@ enum StudioSigningError: Error {
     }
 }
 
+struct StudioReleaseReport: Decodable, Equatable, Identifiable {
+    enum Reason: String, Codable, CaseIterable {
+        case unsafe = "UNSAFE_SITE", inappropriate = "INAPPROPRIATE", privacy = "PRIVACY", rights = "RIGHTS", broken = "BROKEN"
+        var title: String {
+            switch self {
+            case .unsafe: "地点安全风险"
+            case .inappropriate: "内容不当"
+            case .privacy: "隐私风险"
+            case .rights: "权利争议"
+            case .broken: "无法游玩"
+            }
+        }
+    }
+    enum Status: String, Decodable {
+        case pending = "PENDING", dismissed = "DISMISSED", revoked = "REVOKED", stale = "STALE"
+        var title: String {
+            switch self {
+            case .pending: "待独立复核"
+            case .dismissed: "已驳回"
+            case .revoked: "已撤销该版公开许可"
+            case .stale: "原发行已失效，已归档"
+            }
+        }
+    }
+    let reportId, workId: UUID
+    let revision: Int
+    let reason: Reason
+    let status: Status
+    let reportedAt: Int64?
+    var id: UUID { reportId }
+
+    func matches(work: UUID, revision expected: Int, prior: Self? = nil) -> Bool {
+        guard workId == work, revision == expected, reportedAt == nil else { return false }
+        guard let prior else { return true }
+        return prior.reportId == reportId && prior.reason == reason &&
+            prior.workId == work && prior.revision == expected && (prior.status == .pending || status == prior.status)
+    }
+
+    struct Page: Decodable {
+        let items: [StudioReleaseReport]
+        let hasMore: Bool
+
+        func follows(_ earlier: [StudioReleaseReport]) -> Bool {
+            guard items.count <= 20, !hasMore || items.count == 20 else { return false }
+            var ids = Set(earlier.map(\.id))
+            var versions = Set(earlier.map { "\($0.workId):\($0.revision)" })
+            return items.allSatisfy {
+                (1...Int(Int32.max)).contains($0.revision) && ($0.reportedAt ?? 0) > 0 &&
+                ids.insert($0.id).inserted && versions.insert("\($0.workId):\($0.revision)").inserted
+            }
+        }
+    }
+}
+
 enum StudioDirectoryRoute {
     struct Apply: Codable, Equatable {
         let submissionId: UUID
@@ -67,6 +121,16 @@ enum StudioDirectoryRoute {
         let requestId: UUID
     }
     case review(UUID), apply(Apply), withdraw(Withdraw), pointer(UUID), change(Change)
+    case report(Report), reportStatus(UUID, Int), reports(UUID?)
+
+    struct Report: Codable, Equatable {
+        let workId: UUID
+        let revision: Int
+        let teamId: Int?
+        let roomId: UUID?
+        let reason: StudioReleaseReport.Reason
+        let requestId: UUID
+    }
     case trial(UUID), catalog, signing, browse(String, Int?), history(UUID, Int?), launch(Launch)
 
     struct Launch: Codable, Equatable {
@@ -200,6 +264,20 @@ extension StudioDirectoryRoute {
             guard StudioPublicPanelState.validRegion(region), (before ?? 1) > 0 else { throw APIError.invalidRequest }
             path = "directory/list?region=\(region)" + (before.map { "&beforeId=\($0)" } ?? "")
             body = nil
+        case .reports(let before):
+            path = "directory/reports" + (before.map { "?before=\($0)" } ?? "")
+            body = nil
+        case .reportStatus(let work, let revision):
+            guard (1...Int(Int32.max)).contains(revision) else { throw APIError.invalidRequest }
+            path = "directory/report?workId=\(work)&revision=\(revision)"
+            body = nil
+        case .report(let report):
+            guard (1...Int(Int32.max)).contains(report.revision),
+                  (report.roomId == nil) == (report.teamId == nil), (report.teamId ?? 1) > 0 else {
+                throw APIError.invalidRequest
+            }
+            path = "directory/report"
+            body = try encoder.encode(report)
         case .change(let change):
             guard studioDigest(change.digest), (0..<Int(Int32.max)).contains(change.expectedRevision),
                   change.reviewId > 0, StudioPublicPanelState.validRegion(change.region),
@@ -254,6 +332,14 @@ extension StudioDirectoryRoute {
             case "list": route = .browse(values.first ?? "", tail)
             case "apply": route = .apply(try decoder.decode(Apply.self, from: request.httpBody ?? Data()))
             case "withdraw": route = .withdraw(try decoder.decode(Withdraw.self, from: request.httpBody ?? Data()))
+            case "reports": route = .reports(id)
+            case "report":
+                if request.httpMethod == "GET" {
+                    guard let id, let tail else { return false }
+                    route = .reportStatus(id, tail)
+                } else {
+                    route = .report(try decoder.decode(Report.self, from: request.httpBody ?? Data()))
+                }
             case "change": route = .change(try decoder.decode(Change.self, from: request.httpBody ?? Data()))
             case "launch": route = .launch(try decoder.decode(Launch.self, from: request.httpBody ?? Data()))
             default: return false
