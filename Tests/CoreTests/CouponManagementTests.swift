@@ -48,8 +48,8 @@ import FoundationNetworking
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(payload["startTime"] as? String, "2026-10-04 09:30:00")
         XCTAssertEqual(payload["endTime"] as? String, "2026-10-04 18:45:00")
-        XCTAssertEqual(CouponValidityTime.display(draft.startTime!), "2026.10.04 09:30:00")
-        XCTAssertEqual(CouponValidityTime.display(payload["endTime"] as? String), "2026.10.04 18:45:00")
+        XCTAssertEqual(CouponValidityTime.display(draft.startTime!), "2026.10.04 09:30")
+        XCTAssertEqual(CouponValidityTime.display(payload["endTime"] as? String), "2026.10.04 18:45")
         draft.endTime = draft.startTime
         XCTAssertEqual(draft.blocker, "couponManagement.dateOrder")
         draft.endTime = draft.startTime!.addingTimeInterval(0.5)
@@ -81,7 +81,7 @@ import FoundationNetworking
         let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-03T16:15:00Z"))
         XCTAssertEqual(CouponValidityTime.wire(instant), "2026-10-04 00:15:00")
         XCTAssertEqual(CouponValidityTime.parse("2026-10-04 00:15:00"), instant)
-        XCTAssertEqual(CouponValidityTime.display("2028-02-29 23:59:59"), "2028.02.29 23:59:59")
+        XCTAssertEqual(CouponValidityTime.display("2028-02-29 23:59:59"), "2028.02.29 23:59")
         XCTAssertNil(CouponValidityTime.display(nil))
     }
     func testWireTypesValidationAndExactPublishFields() throws {
