@@ -412,13 +412,16 @@ struct L04Hexagon: Shape {
 }
 
 enum L04Entry: Equatable {
-    case local, session(String), missingRecord
+    case local, session(String), missingRecord, officialEvent
 
     static func resolve(_ id: String, hosted: Bool) -> Self {
         guard hosted else { return .local }
         // roam-passport and roam-history read live data through `L04PassportData` now.
         switch id {
         case "roam-record": return .missingRecord
+        // QA-259 (owner 12-19 #1): the 官方活动 tile opens the live official event (MP onPassportPlayTap('event')),
+        // never the checkout lane's id-less unavailable page.
+        case "official-detail": return .officialEvent
         default: return .local
         }
     }
@@ -443,6 +446,13 @@ struct L04Router: View {
                     .environment(\.cheinLocalBack, { close() })
             } else {
                 CheinBackButton { close() }
+            }
+        case .officialEvent:
+            if let sessionPage {
+                sessionPage(CheinSessionPage.roamOfficialEvent)
+                    .environment(\.cheinLocalBack, { close() })
+            } else {
+                localPage
             }
         case .missingRecord:
             if let sessionPage, let id = params["ts"], !id.isEmpty {

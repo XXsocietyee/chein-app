@@ -545,6 +545,7 @@
         "RoamNearbyPlayersReadAccessTests",
         "RoamOfficialTasksLifetimeTests",
         "RoamPOIActionTests",
+        "RoamPassportHistoryRowSourceTests",
         "RoamPassportServerHistoryHostTests",
         "RoamPassportToolsGrantScopeHostTests",
         "RoamPauseRouteOverviewViewTests",

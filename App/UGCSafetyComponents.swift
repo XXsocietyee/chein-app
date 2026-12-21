@@ -317,6 +317,8 @@ struct UGCReportSheet: View {
     @State private var errorKey: LocalizedStringKey?
     @State private var serverErrorMessage: String?
     @State private var completedMessage: String?
+    /// QA-256: the 补充说明 field's focus, so the keyboard Done and a scroll can put the keyboard away.
+    @FocusState private var detailsFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -373,9 +375,17 @@ struct UGCReportSheet: View {
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .padding(.vertical, CYSpacing.lg)
             }
+            // QA-256: dragging the form puts the keyboard away; the one primary is docked above the keyboard.
+            .scrollDismissesKeyboard(.interactively)
+            .cyBottomCTA { dockedPrimary }
             // Liquid Dark: the report form floats on the black canvas with its warm glow.
             .cyLiquidCanvas()
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("action.done") { detailsFocused = false }
+                        .accessibilityIdentifier("ugc.safety.keyboardDone")
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
                         dismiss()
@@ -403,9 +413,36 @@ struct UGCReportSheet: View {
                 detail: "ugc.safety.submitted.subtitle",
                 detailVerbatim: completedMessage?.isEmpty == false ? completedMessage : nil
             )
+        }
+    }
+
+    /// QA-256: 提交举报 (or 关闭 once sent) sits in the bottom inset, so it rides above the keyboard
+    /// instead of scrolling under it at the end of the form.
+    @ViewBuilder
+    private var dockedPrimary: some View {
+        if completedMessage != nil {
             primaryPill("ugc.safety.close") {
                 dismiss()
             }
+        } else {
+            if let serverErrorMessage, !serverErrorMessage.isEmpty {
+                Text(verbatim: serverErrorMessage)
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.dangerText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if let errorKey {
+                Text(errorKey, tableName: "UGCSafety")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.dangerText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            primaryPill("ugc.safety.submit", systemImage: "paperplane.fill") {
+                detailsFocused = false
+                Task { await submit() }
+            }
+            .disabled(submitting || selectedReason == nil)
+            .accessibilityLabel(Text("ugc.safety.submit", tableName: "UGCSafety"))
+            .accessibilityIdentifier("ugc.safety.submitReportButton")
         }
     }
 
@@ -459,6 +496,7 @@ struct UGCReportSheet: View {
                     axis: .vertical
                 )
                 .lineLimit(3...6)
+                .focused($detailsFocused)
                 // a11y-dt r3: the field had an empty label, so VoiceOver read only the placeholder.
                 .accessibilityLabel(Text("ugc.safety.detailsHeader", tableName: "UGCSafety"))
                 .padding(CYSpacing.md)
@@ -477,23 +515,6 @@ struct UGCReportSheet: View {
                 }
                 .accessibilityIdentifier("ugc.safety.alsoBlock")
             }
-
-            if let serverErrorMessage, !serverErrorMessage.isEmpty {
-                Text(verbatim: serverErrorMessage)
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.dangerText)
-            } else if let errorKey {
-                Text(errorKey, tableName: "UGCSafety")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.dangerText)
-            }
-
-            primaryPill("ugc.safety.submit", systemImage: "paperplane.fill") {
-                Task { await submit() }
-            }
-            .disabled(submitting || selectedReason == nil)
-            .accessibilityLabel(Text("ugc.safety.submit", tableName: "UGCSafety"))
-            .accessibilityIdentifier("ugc.safety.submitReportButton")
 
             Text("ugc.safety.moderation.footer", tableName: "UGCSafety")
                 .cyText(.caption)
@@ -559,8 +580,10 @@ struct UGCReportSheet: View {
             reasons: UGCReportReasonOption.fallbackTaxonomy
         )
         capabilities = loaded
-        if selectedReason == nil {
-            selectedReason = loaded.reasons.first
+        // QA-165: no reason is chosen for the reporter (the first one is 现实人身危险或违法行为); a choice that is
+        // no longer offered after a reload is cleared, and 提交举报 stays disabled until one is picked.
+        if let picked = selectedReason, !loaded.reasons.contains(picked) {
+            selectedReason = nil
         }
     }
 

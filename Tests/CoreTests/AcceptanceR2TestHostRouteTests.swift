@@ -99,4 +99,14 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
             XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(write))
         }
     }
+
+    /// QA-260: the finished-walk archive (ApiRoamController POST /api/roam/session/records) is a TEST-host signed-in route.
+    func testRoamSessionRecordsArchiveIsASignedInTestHostRoute() {
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "POST"))
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertTrue(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "POST"))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/roam/session/records", method: "GET"))
+        XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: ChinaReviewedRouteCapability.normalized("/api/roam/session/records")))
+    }
 }

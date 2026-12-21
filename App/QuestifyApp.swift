@@ -426,6 +426,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(NativeSessionServices(session: session))
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
+            // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
+            .onChange(of: session.account == nil) { _, signedOut in
+                if signedOut { open = nil }
+            }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
             .onChange(of: phase) { _, next in
@@ -551,6 +555,8 @@ extension MPParityRoute {
                     return AnyView(SessionTopicDetailView(id: id, session: session))
                 })
                 .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)
+        case CheinSessionPage.roamOfficialEvent:
+            RoamPassportOfficialEventEntry()
         case let record where record.hasPrefix("roam-record/"):
             // QA-063: 漫游记录 rows carry `server:<sessionId>` (api/roam/passport/history) or a local walk's ts.
             let id = String(record.dropFirst("roam-record/".count))

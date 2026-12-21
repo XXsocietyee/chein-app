@@ -130,6 +130,7 @@ import QuestifyCore
         if when.isEmpty, let date = record.recordedAt {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "zh_CN")
+            formatter.timeZone = RoamShanghaiCalendar.timeZone
             formatter.dateFormat = "M月d日"
             when = formatter.string(from: date)
         }

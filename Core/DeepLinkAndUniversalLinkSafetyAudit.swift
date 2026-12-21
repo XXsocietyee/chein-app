@@ -150,6 +150,21 @@ public enum DeepLinkAndUniversalLinkSafetyAudit {
 
     private static let closedCredentialQueryNames: Set<String> = ["password", "passwd", "pwd"]
 
+    /// QA-163 (OWNER-DECISIONS #5 #35 #41): the mini-program's withdrawal pages open the app's display-only 提现 page
+    /// (amounts and the counterpart's WeChat; no money moves in the app) and 提现记录. Only these exact `chein://mp`
+    /// paths, with no query, user, password, port or fragment, are exempt from the closed `withdraw` segment.
+    public static let displayOnlyWithdrawalPages: Set<String> = [
+        "/pages/coop/withdraw/index",
+        "/pages/coop/withdraw/records/index",
+    ]
+
+    public static func isDisplayOnlyWithdrawalLink(_ url: URL) -> Bool {
+        guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              CheinDeepLink.isPlayerScheme(c.scheme), c.host?.lowercased() == "mp",
+              c.user == nil, c.password == nil, c.port == nil, c.query == nil, c.fragment == nil else { return false }
+        return displayOnlyWithdrawalPages.contains(c.path)
+    }
+
     /// True when the URL is a payment screen, a password/login screen, or carries a URL password.
     /// Custom-scheme SDK callbacks are not matched unless their path, host label, or query names the same.
     public static func isPaymentOrPasswordRoute(_ url: URL) -> Bool {

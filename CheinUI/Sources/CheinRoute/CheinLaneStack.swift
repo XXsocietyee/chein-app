@@ -321,12 +321,17 @@ private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
         root
             .modifier(CheinChainedPush(path: $path, index: 0, page: page))
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
+            // QA-257: a hosted root that something pushed is a pushed page; the bar already shows the system back.
+            // A plain `navigationDestination` from a lane root carried `cheinPushedPage == false` up here, so the
+            // root (member 主页, a DM) drew its lane back too: two back buttons, two bars.
+            .environment(\.cheinPushedPage, pushed || rootPop != nil)
     }
 
     private var rootPop: (@MainActor @Sendable () -> Void)? {

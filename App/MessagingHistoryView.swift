@@ -97,6 +97,8 @@ struct MessagingHistoryView: View {
     @State private var safety: IMSafetyPresentation?
     /// Set by CheinUI hosts that draw no navigation bar (消息 stack): the chat then shows back + ⋯ in its own top row.
     @Environment(\.cheinLocalBack) private var hostBack
+    /// QA-257: a pushed chat has the system back; the host's back is only for a lane-root chat.
+    @Environment(\.cheinPushedPage) private var pushedPage
     /// design-r2-social P13: a card answer tapped in the transcript opens its page from here.
     @State private var cardRoute: MessagingCardRoute?
     /// pq-social (MP im/chat `reviewResult`, index.wxml:217): the system card whose 生成时记录 sheet is open in place.
@@ -376,19 +378,13 @@ struct MessagingHistoryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyHideTabBar()
+        // QA-257: one bar. A lane-root chat (no system back) puts the host's back in the same system bar as ⋯;
+        // a second hand-made bar under it repeated ⋯ and, on a pushed chat, the back.
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { moreControls }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if let hostBack {
-                HStack(spacing: CYDS.Space.x2) {
-                    CheinBackButton { hostBack() }
-                    Spacer(minLength: 0)
-                    moreControls
-                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                }
-                .padding(.horizontal, CYDS.Space.x2)
+            if let hostBack, !pushedPage {
+                ToolbarItem(placement: .topBarLeading) { CheinBackButton { hostBack() } }
             }
+            ToolbarItem(placement: .topBarTrailing) { moreControls }
         }
         .cySheet(item: $safety) { presentation in
             ChatSafetySheet(owner: presentation.owner) { action in

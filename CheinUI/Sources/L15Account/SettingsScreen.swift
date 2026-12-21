@@ -12,6 +12,7 @@ import AppKit
 struct SettingsScreen: View {
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinSetLang) private var setLang
+    @Environment(\.cheinFrameOpen) private var frameOpen
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var deck = LaneDeck()
     let state: String
@@ -152,7 +153,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var firstRow: some View {
         if phase == "signed-out" {
-            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person.fill", tint: .gray, action: { hub.go(CheinLink.to("login")) })
+            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person.fill", tint: .gray, action: openSignIn)
         } else if phase == "no-permission" {
             ZStack(alignment: .trailing) {
                 AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person.fill", tint: .gray, action: {
@@ -347,6 +348,17 @@ struct SettingsScreen: View {
             case .apply: hub.go(CheinLink.to("club-apply"))
             case .failed(let message): hub.say(C(message, message), haptic: .warning)
             }
+        }
+    }
+
+    /// QA-195: 登录 is the frame's page. Pushing it into this lane's stack built a second shell inside 设置 (and that shell
+    /// replayed the stale cold-launch link); the app shell opens it on its own stack, so a successful sign-in comes back here.
+    private func openSignIn() {
+        if let frameOpen {
+            hub.pulse(.selection)
+            frameOpen(CheinLink.to("login"))
+        } else {
+            hub.go(CheinLink.to("login"))
         }
     }
 
