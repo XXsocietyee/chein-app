@@ -1,5 +1,81 @@
 import CheinRoute
+import Combine
 import Foundation
+
+/// One signed-in editor visit. The app owns the scoped Keychain item. Mutations are
+/// synchronous on the main actor so other editor windows cannot interleave a save.
+@MainActor public final class L18TopicNotebook {
+    struct Entry: Codable, Equatable, Identifiable {
+        let id: UUID
+        let revision: UUID
+        let sequence: Int
+        let draft: TopicEditorScreen.Draft
+    }
+    private struct Archive: Codable {
+        let schema: Int
+        let entries: [Entry]
+    }
+    enum Failure: Error, Equatable { case expired, conflict, limit, invalid, unconfirmed }
+    private static let maxBytes = 512 * 1024
+    private static let maxDrafts = 8
+    let changes: AnyPublisher<Void, Never>
+    let current: () -> Bool
+    private let read: () throws -> Data?
+    private let replace: (Data?) throws -> Void
+
+    public init(changes: AnyPublisher<Void, Never>, current: @escaping () -> Bool,
+                read: @escaping () throws -> Data?, replace: @escaping (Data?) throws -> Void) {
+        self.changes = changes
+        self.current = current
+        self.read = read
+        self.replace = replace
+    }
+
+    func entries() throws -> [Entry] {
+        guard current() else { throw Failure.expired }
+        guard let bytes = try read() else { return [] }
+        return try decode(bytes)
+    }
+
+    private func decode(_ bytes: Data) throws -> [Entry] {
+        guard bytes.count <= Self.maxBytes else { throw Failure.limit }
+        let archive = try JSONDecoder().decode(Archive.self, from: bytes)
+        guard archive.schema == 1, archive.entries.count <= Self.maxDrafts,
+              Set(archive.entries.map(\.id)).count == archive.entries.count,
+              archive.entries.allSatisfy({ (40...1_000_000).contains($0.sequence) && $0.draft.canRestore })
+        else { throw Failure.invalid }
+        return archive.entries
+    }
+
+    func save(_ form: TopicEditorScreen.Draft, sequence: Int, replacing previous: Entry?) throws -> Entry {
+        var items = try entries()
+        if let previous {
+            guard let index = items.firstIndex(of: previous) else { throw Failure.conflict }
+            items.remove(at: index)
+        }
+        guard items.count < Self.maxDrafts else { throw Failure.limit }
+        let entry = Entry(id: previous?.id ?? UUID(), revision: UUID(), sequence: sequence,
+                          draft: form.localSnapshot)
+        items.insert(entry, at: 0)
+        try commit(items)
+        return entry
+    }
+
+    func delete(_ entry: Entry) throws {
+        var items = try entries()
+        guard let index = items.firstIndex(of: entry) else { throw Failure.conflict }
+        items.remove(at: index)
+        try commit(items)
+    }
+
+    private func commit(_ items: [Entry]) throws {
+        let bytes = try JSONEncoder().encode(Archive(schema: 1, entries: items))
+        guard try decode(bytes) == items else { throw Failure.invalid }
+        guard current() else { throw Failure.expired }
+        try replace(items.isEmpty ? nil : bytes)
+        guard try entries() == items else { throw Failure.unconfirmed }
+    }
+}
 
 /// Live data for the L18 publish pages (`publish-template`, `publish-activity`, `publish-topic`,
 /// `topic-pricing-partner`, `topic-merchant-info`, `topic-merchant-apply`).
@@ -10,6 +86,7 @@ import Foundation
 public protocol L18PublishData: AnyObject {
     /// True when the app has a signed-in account (the old screens' sign-in gate).
     var l18SignedIn: Bool { get }
+    func l18TopicNotebook() -> L18TopicNotebook?
 
     /// `api/activity/publish_precheck` (old `ActivityPublishPrecheckGate`).
     func l18ActivityAccess() async -> L18PublishAccess
@@ -71,6 +148,7 @@ public protocol L18PublishData: AnyObject {
 }
 
 extension L18PublishData {
+    public func l18TopicNotebook() -> L18TopicNotebook? { nil }
     public func l18TopicTemplates(_ query: String) async -> CheinLoad<[L18TopicTemplate]> { .empty }
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
@@ -474,7 +552,7 @@ public struct L18ActivityTicket: Sendable, Equatable {
 }
 
 /// One 活动地点 search result; the activity request sends `name` as `addressName`.
-public struct L18PublishPlace: Sendable, Hashable {
+public struct L18PublishPlace: Sendable, Hashable, Codable {
     public var name: String
     public let address: String
     public let latitude: Double?

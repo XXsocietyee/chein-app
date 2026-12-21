@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import SwiftUI
 import CheinDesign
 import CheinAssets
@@ -41,7 +42,14 @@ struct TopicEditorScreen: View {
     @State private var buzz = L18TopicEdBuzz()
     @State private var toastToken = 0
     @State private var busy: String?
-    @State private var draftTask: Task<Void, Never>?
+    @State private var notebook: L18TopicNotebook?
+    @State private var savedEntry: L18TopicNotebook.Entry?
+    @State private var recoverable: [L18TopicNotebook.Entry] = []
+    @State private var offerRestore = false
+    @State private var confirmExit = false
+    @State private var offerCopy = false
+    @State private var unconfirmed = false
+    @State private var expired = false
     @State private var menu: MenuKind?
     @State private var undo: CheinCopy?
     @State private var undoFloating = false
@@ -110,6 +118,53 @@ struct TopicEditorScreen: View {
     }
 
     var body: some View {
+        if expired || notebook?.current() == false ||
+            (!CheinData.samplesAllowed && (mode != .publish || state != "normal" || !usesLiveMedia)) {
+            CheinUnavailable(actionTitle: L18Copy.back) { l18Leave(popAction, dismiss) }
+        } else {
+            editor
+                .onAppear { openNotebook() }
+                .onReceive(notebook?.changes ?? Empty<Void, Never>().eraseToAnyPublisher()) { _ in
+                    guard notebook?.current() == false else { return }
+                    expired = true
+                    form = Draft()
+                    savedEntry = nil
+                    recoverable = []
+                    pushed = nil
+                    notebook = nil
+                }
+                .confirmationDialog(c("继续本机草稿？", "Continue a local draft?").text(lang),
+                                    isPresented: $offerRestore, titleVisibility: .visible) {
+                    ForEach(Array(recoverable.enumerated()), id: \.element.id) { i, entry in
+                        Button("\(i + 1) · " + (entry.draft.name.isEmpty ? c("未命名主题", "Untitled").text(lang) : entry.draft.name)) {
+                            restore(entry)
+                        }
+                    }
+                    Button(c("新建，保留已有草稿", "Start new and keep drafts").text(lang), role: .cancel) {}
+                } message: {
+                    Text(localNotice.text(lang))
+                }
+                .confirmationDialog(c("有未保存的修改", "Unsaved changes").text(lang),
+                                    isPresented: $confirmExit, titleVisibility: .visible) {
+                    Button(c("保存到本机并退出", "Save locally and exit").text(lang)) {
+                        if saveDraft() { l18Leave(popAction, dismiss) }
+                    }
+                    Button(c("放弃本次修改", "Discard changes").text(lang), role: .destructive) {
+                        l18Leave(popAction, dismiss)
+                    }
+                    Button(L18Copy.cancel.text(lang), role: .cancel) {}
+                } message: {
+                    Text(localNotice.text(lang))
+                }
+                .confirmationDialog(c("原草稿已修改或删除", "The original draft changed or was deleted").text(lang),
+                                    isPresented: $offerCopy, titleVisibility: .visible) {
+                    Button(c("另存为新草稿", "Save a new copy").text(lang)) { saveDraft(asCopy: true) }
+                    Button(L18Copy.cancel.text(lang), role: .cancel) {}
+                }
+        }
+    }
+
+    private var editor: some View {
         ZStack {
             if mode == .publish {
                 CheinAmbientGround().ignoresSafeArea()
@@ -157,6 +212,8 @@ struct TopicEditorScreen: View {
                                 detail: c("网络开小差了，内容没有丢失", "Network hiccup; your content isn’t lost")
                             )
                         }
+                    } else if live == "review" && usesLiveMedia {
+                        ScrollView { statusBanner }
                     } else if live == "step2" {
                         VStack(alignment: .leading, spacing: 0) {
                             if mode == .publish {
@@ -327,11 +384,18 @@ struct TopicEditorScreen: View {
                     live = "failed"
                     return
                 }
+                guard notebook?.current() == true, !form.requiresTemplateSelection else {
+                    live = "failed"
+                    liveFail = c("请确认账号并重新选择节点玩法。", "Check your account and reselect the games for your stops.")
+                    return
+                }
+                let submitted = form
                 let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
-                guard live == "submitting" else { return }
+                guard live == "submitting", notebook?.current() == true, form == submitted else { return }
                 applyTopicSubmit(result)
                 return
             }
+            guard CheinData.samplesAllowed, notebook == nil else { live = "failed"; return }
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             guard live == "submitting" else { return }
             form.saved = "saved"
@@ -339,10 +403,8 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
         }
-        .onDisappear { cancelDraftSave() }
-        .onChange(of: state) { _, next in cancelDraftSave(); live = next }
+        .onChange(of: state) { _, next in live = next }
         .onChange(of: live) { _, next in
-            cancelDraftSave()
             if next == "published" { soldLocked = true }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
@@ -355,15 +417,18 @@ struct TopicEditorScreen: View {
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
     }
 
-    /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
+    /// Discarding edits never removes an earlier saved revision.
     private func leave() {
-        cancelDraftSave()
+        if notebook?.current() == true, live != "review", live != "submitting",
+           (unconfirmed || form.localSnapshot != (savedEntry?.draft ?? Draft())) {
+            confirmExit = true
+            return
+        }
         l18Leave(popAction, dismiss)
     }
 
     /// Pushes another page the way the prototype's `data-push` / `P.nav.push` does.
     private func openPage(_ id: String, params: [String: String] = [:]) {
-        cancelDraftSave()
         opened = CheinLink.to(id)
         buzz.play(.light)
         pushed = L18Route(id, params: params)
@@ -395,7 +460,8 @@ struct TopicEditorScreen: View {
                 L18Label(copy: c("故事流", "Story flow"), style: .body, weight: .semibold, align: .center)
             }
             Spacer(minLength: CheinSpace.side)
-            if !["signed-out", "no-permission", "loading", "error", "step2"].contains(live) {
+            if !["signed-out", "no-permission", "loading", "error", "step2"].contains(live),
+               !(live == "review" && usesLiveMedia) {
                 L18IconButton(system: "eye", label: c("预览", "Preview"), glass: true) { openSheet(.preview) }
                 L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { menu = .more }
             } else {
@@ -484,6 +550,13 @@ struct TopicEditorScreen: View {
     }
 
     private var saveBadge: (CheinCopy, Color, Color)? {
+        if usesLiveMedia {
+            if live == "review" { return nil }
+            if !unconfirmed, savedEntry?.draft == form.localSnapshot {
+                return (c("本机已保存", "Saved locally"), CheinColor.success, CheinColor.success.opacity(0.16))
+            }
+            return (c("未保存", "Unsaved"), CheinColor.textSecondary, CheinColor.secondaryFill)
+        }
         if live == "draft" {
             return (c("草稿 · 已存云端", "Draft · saved to cloud"), CheinColor.accent, CheinColor.accent.opacity(0.18))
         }
@@ -1018,7 +1091,7 @@ struct TopicEditorScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(c("为什么会这样", "Why this happened").text(lang))
                 if failWhy {
-                    L18Label(copy: mode == .publish ? c("草稿仍在本机", "The draft is still on this device") : c("草稿已存本机，可稍后重试", "Draft saved on this device; try again later"), style: .footnote, color: CheinColor.textSecondary)
+                    L18Label(copy: saveBadge?.0 ?? c("未保存", "Unsaved"), style: .footnote, color: CheinColor.textSecondary)
                         .padding(.horizontal, CheinSpace.side)
                         .transition(.l18TopicInsert)
                 }
@@ -1084,7 +1157,7 @@ struct TopicEditorScreen: View {
             }
             .padding(.top, 4)
             .l18TopicRise(0)
-        } else if live == "draft" {
+        } else if live == "draft" && CheinData.samplesAllowed {
             L18TopicEdBanner(icon: "checkmark.circle", copy: c("草稿已保存到云端，不发布、不送审", "Draft saved to the cloud; not published or submitted for review"), tint: CheinColor.accent) {
                 L18TopicEdPill(title: c("我的项目", "My projects"), kind: .secondary, small: true) {
                     openPage("my-projects")
@@ -1123,8 +1196,10 @@ struct TopicEditorScreen: View {
             } else if live == "review" {
                 L18TopicEdTag(copy: c("审核中", "Under review"), icon: "clock", tone: .warn)
                 Spacer(minLength: CheinRadius.xs)
-                L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
-                    if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
+                if CheinData.samplesAllowed {
+                    L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
+                        if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
+                    }
                 }
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary) {
                     openPage("my-projects")
@@ -1150,8 +1225,8 @@ struct TopicEditorScreen: View {
                 if mode == .edit {
                     L18TopicEdPill(title: c("保存修改", "Save changes"), kind: .secondary) { askSave() }
                 } else {
-                    L18TopicEdPill(title: c("保存草稿", "Save draft"), kind: .secondary, busy: busy == "draft") { saveDraft() }
-                        .accessibilityLabel(c("保存草稿到云端，不发布", "Save the draft to the cloud without publishing").text(lang))
+                    L18TopicEdPill(title: c("保存到本机", "Save locally"), kind: .secondary) { saveDraft() }
+                        .accessibilityIdentifier("publish-topic.local.save")
                 }
                 L18TopicEdPill(title: c("下一步", "Next"), trailingIcon: "chevron.right", kind: .primary) { go("step3") }
                     .accessibilityLabel(c("下一步：票务设置", "Next: Ticket settings").text(lang))
@@ -1266,7 +1341,7 @@ struct TopicEditorScreen: View {
                         go("normal")
                     } else {
                         closeSheet()
-                        report(c("故事流已保存", "Story flow saved"))
+                        report(c("已更新故事流", "Story flow updated"))
                     }
                 }
             }
@@ -1295,7 +1370,7 @@ struct TopicEditorScreen: View {
                 HStack(spacing: 0) {
                     Text(c("草稿", "Draft").text(lang))
                         .foregroundStyle(CheinColor.warning)
-                    Text(" · " + (form.saved == "saved" ? c("已存云端", "Saved to cloud") : c("已存本机", "Saved on this device")).text(lang))
+                    Text(" · " + (saveBadge?.0 ?? c("未保存", "Unsaved")).text(lang))
                         .foregroundStyle(CheinColor.textTertiary)
                 }
                 .font(.chein(.footnote))
@@ -1874,9 +1949,10 @@ struct TopicEditorScreen: View {
                     navRow(
                         icon: "gift",
                         title: c("线索与物品", "Clues and items"),
-                        sub: form.saved.isEmpty ? c("保存为主题后，才能在这里添加线索与物品。", "Save as a theme to add clues and items here.") : nil
+                        sub: usesLiveMedia ? c("暂未开放", "Not available yet") : nil
                     ) {
-                        if form.saved.isEmpty { saveDraft() } else { report(c("线索与物品：已有 2 条线索", "Clues and items: 2 clues so far")) }
+                        if usesLiveMedia { report(c("暂未开放", "Not available yet")) }
+                        else { report(c("线索与物品：已有 2 条线索", "Clues and items: 2 clues so far")) }
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
@@ -1890,7 +1966,7 @@ struct TopicEditorScreen: View {
     // MARK: live data (L18PublishData)
 
     private var catOrder: [String] {
-        guard let liveCats else { return Self.catOrder }
+        guard let liveCats else { return usesLiveMedia ? [] : Self.catOrder }
         return liveCats.map { String($0.id) }
     }
 
@@ -1912,11 +1988,12 @@ struct TopicEditorScreen: View {
             live = "signed-out"
             return
         }
+        if live == "signed-out" { live = "normal" }
         var rows: [L18PublishOption] = []
         if case .loaded(let loaded) = await data.l18Options(.topicCategories) { rows = loaded }
+        guard !Task.isCancelled, notebook?.current() == true else { return }
+        // A delayed or unavailable category list must not erase a restored selection.
         liveCats = rows
-        let keys: [String] = rows.map { String($0.id) }
-        form.cats = form.cats.filter { keys.contains($0) }
     }
 
     /// 发布主题 with live data: covers are real uploads (the sample cover sheet is the prototype only).
@@ -2020,9 +2097,19 @@ struct TopicEditorScreen: View {
     private func applyTopicSubmit(_ result: L18TopicSubmitResult) {
         switch result {
         case .review:
-            form.saved = "saved"
             live = "review"
+            form.realName = ""
+            form.idNo = ""
             buzz.play(.success)
+            if let savedEntry, let notebook {
+                do {
+                    try notebook.delete(savedEntry)
+                    self.savedEntry = nil
+                } catch {
+                    report(c("已提交审核，本机草稿清除未确认", "Submitted. Local removal unconfirmed."))
+                    return
+                }
+            }
             report(c("已提交审核", "Submitted for review"))
             return
         case .signedOut:
@@ -3323,7 +3410,7 @@ struct TopicEditorScreen: View {
                 ]
                 : [
                     L18MenuItem(id: "preview", title: c("预览", "Preview")),
-                    L18MenuItem(id: "draft", title: c("保存草稿", "Save draft")),
+                    L18MenuItem(id: "draft", title: c("保存到本机", "Save locally")),
                     L18MenuItem(id: "template", title: c("从模板开始", "Start from a template")),
                     L18MenuItem(id: "clear", title: c("清空本地草稿", "Clear local drafts"), destructive: true)
                 ]
@@ -3411,7 +3498,20 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(c("已取消发布", "Unpublished"))
         case .clearDraft:
-            cancelDraftSave()
+            if let savedEntry {
+                guard let notebook else { return }
+                do { try notebook.delete(savedEntry) }
+                catch {
+                    report(c("无法确认删除，请重新打开核对", "Deletion unconfirmed. Reopen to check."))
+                    return
+                }
+            }
+            savedEntry = nil
+            unconfirmed = false
+            undo = nil
+            undoSnap = []
+            undoRoles = nil
+            undoIdents = nil
             closeSheet()
             withAnimation(CheinMotion.push) { form = mode == .edit ? Draft.project() : Draft() }
             scrollTarget = "fabu-name"
@@ -3499,6 +3599,10 @@ struct TopicEditorScreen: View {
         for (index, chapter) in form.chapters.enumerated() where chapter.nodes.isEmpty {
             let title = chTitle(chapter, index)
             list.append(Issue(key: "chapters", label: c("\(title.zh) 还没有节点", "\(title.en) has no stops yet"), whereText: c("创作 · 章节", "Create · Chapter")))
+        }
+        if usesLiveMedia && form.requiresTemplateSelection {
+            list.append(Issue(key: "chapters", label: c("请重新选择节点玩法", "Reselect your stop games"),
+                              whereText: c("创作 · 章节", "Create · Chapters")))
         }
         if form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
         if form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
@@ -3708,7 +3812,7 @@ struct TopicEditorScreen: View {
     private func askClear() {
         ask = L18Ask(
             title: c("清空本地草稿？", "Clear local drafts?"),
-            message: c("本机保存的内容会被清空，云端草稿不受影响。", "Content saved on this device will be cleared. Cloud drafts are not affected."),
+            message: c("只清除当前草稿和本次修改，其他本机及云端草稿不受影响。", "Clear only this draft and its edits. Other local and cloud drafts are unaffected."),
             confirm: c("清空", "Clear"),
             cancel: L18Copy.cancel,
             danger: true,
@@ -3727,30 +3831,59 @@ struct TopicEditorScreen: View {
         )
     }
 
-    private func cancelDraftSave() {
-        draftTask?.cancel()
-        draftTask = nil
-        if busy == "draft" { busy = nil }
+    private var localNotice: CheinCopy {
+        c("仅本机保存，不含实名和证件号。恢复后请重新选择节点玩法。", "Device only. ID details are excluded. Reselect stop games after restoring.")
     }
 
-    private func saveDraft() {
-        guard busy == nil else { return }
-        if sheet != nil || menu != nil {
+    private func openNotebook() {
+        guard !expired, notebook == nil, mode == .publish, state == "normal",
+              let data = CheinData.resolve(L18PublishData.self), data.l18SignedIn else { return }
+        guard let book = data.l18TopicNotebook() else {
+            report(c("本机保存不可用", "Local drafts unavailable"))
+            return
+        }
+        notebook = book
+        do {
+            recoverable = try book.entries()
+            offerRestore = !recoverable.isEmpty
+        } catch {
+            report(c("本机草稿暂时无法读取，原稿未改动", "Local drafts unavailable. No changes made."))
+        }
+    }
+
+    private func restore(_ entry: L18TopicNotebook.Entry) {
+        guard let notebook, let rows = try? notebook.entries(), rows.contains(entry) else {
+            report(c("草稿状态已变化，请重新打开核对", "Draft status changed. Reopen to check."))
+            return
+        }
+        form = entry.draft
+        seq = entry.sequence
+        savedEntry = entry
+        recoverable = []
+        report(localNotice)
+    }
+
+    @discardableResult private func saveDraft(asCopy: Bool = false) -> Bool {
+        guard let notebook, busy == nil, !mediaUploading, live != "submitting", live != "review" else {
+            report(c("暂时无法保存，请保留页面", "Cannot save now. Keep this editor open."))
+            return false
+        }
+        do {
+            savedEntry = try notebook.save(form, sequence: seq, replacing: asCopy ? nil : savedEntry)
+            unconfirmed = false
             closeSheet()
-        }
-        let snapshot = form
-        withAnimation(CheinMotion.glass) { busy = "draft" }
-        draftTask = Task { @MainActor [origin = live] in
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            guard !Task.isCancelled else { return }
-            draftTask = nil
-            withAnimation(CheinMotion.glass) { busy = nil }
-            guard live == origin, form == snapshot else { return }
             buzz.play(.success)
-            form.saved = "saved"
-            go("draft")
-            report(c("已保存草稿", "Draft saved"))
+            report(c("已存本机，不含实名和证件号", "Saved locally without ID details"))
+            return true
+        } catch L18TopicNotebook.Failure.conflict {
+            offerCopy = true
+        } catch L18TopicNotebook.Failure.limit {
+            report(c("本机草稿最多八份，请清理旧稿或缩短内容", "Up to eight drafts. Delete an old draft or shorten this one."))
+        } catch {
+            report(c("本机保存未确认，请勿退出", "Save unconfirmed. Keep this editor open."))
         }
+        unconfirmed = true
+        return false
     }
 
     /// A button that shows a spinner for a moment (`data-busy`), then lands with a success haptic.
@@ -4608,7 +4741,7 @@ struct TopicEditorScreen: View {
 }
 
 extension TopicEditorScreen {
-    struct Draft: Equatable {
+    struct Draft: Equatable, Codable {
         var name = ""
         var color = ""
         var desc = ""
@@ -4622,8 +4755,8 @@ extension TopicEditorScreen {
         var playMode = 1
         var castOn = false
         var castNamed = true
-        var idents: [Ident] = [Ident(id: "i1", name: "记者", note: "来调查钟楼停摆的真相")]
-        var cast: [Role] = Role.samples
+        var idents: [Ident] = []
+        var cast: [Role] = []
         var lookPreset = ""
         var lookStyle = 0
         var lookPalette = 0
@@ -4648,6 +4781,52 @@ extension TopicEditorScreen {
         var idNo = ""
         var saved = ""
 
+        // No identity fields, submission state, template reader scope or media playback state.
+        private enum CodingKeys: String, CodingKey {
+            case name, color, desc, plot, cats, coverV, coversH, audio, playMode, castOn, castNamed, idents, cast
+            case lookPreset, lookStyle, lookPalette, foreshadow, passRule, square, club, hours, nextStop, chapters
+            case mapSelection, tickets, startDate, endDate, recruitDate, merchantOpen, clubInvite, teamOn, teamWhen, teamMax
+        }
+
+        var localSnapshot: Draft {
+            var copy = self
+            copy.realName = ""
+            copy.idNo = ""
+            copy.saved = ""
+            for ci in chapters.indices {
+                for ni in chapters[ci].nodes.indices where chapters[ci].nodes[ni].selectedTemplate != nil {
+                    copy.chapters[ci].nodes[ni].selectedTemplate = nil
+                }
+                for bi in chapters[ci].blocks.indices where chapters[ci].blocks[bi].playing {
+                    copy.chapters[ci].blocks[bi].playing = false
+                }
+            }
+            return copy
+        }
+
+        var requiresTemplateSelection: Bool {
+            chapters.contains { $0.nodes.contains { !$0.game.isEmpty && $0.selectedTemplate == nil } }
+        }
+
+        @MainActor var canRestore: Bool {
+            guard TopicEditorScreen.hours.indices.contains(hours), TopicEditorScreen.nextStops.indices.contains(nextStop),
+                  TopicEditorScreen.paletteNames.indices.contains(lookPalette), lookStyle >= 0,
+                  cast.allSatisfy({ $0.color >= 0 }), (1...2).contains(playMode) else { return false }
+            for media in coversH + [coverV, audio] where media.contains("://") {
+                guard let url = URLComponents(string: media), url.user == nil, url.password == nil,
+                      url.query == nil, url.fragment == nil else { return false }
+            }
+            return chapters.allSatisfy { chapter in
+                chapter.nodes.allSatisfy { stop in
+                    guard (0...9).contains(stop.photos) else { return false }
+                    guard let place = stop.selectedPlace else { return true }
+                    guard let latitude = place.latitude, let longitude = place.longitude else { return false }
+                    return L18PublishPlace(name: place.name, address: place.address,
+                                           latitude: latitude, longitude: longitude) == place
+                }
+            }
+        }
+
         static func step2() -> Draft {
             var draft = Draft()
             draft.chapters = [Chapter.fresh(id: "ch-step", title: "第一章")]
@@ -4656,6 +4835,8 @@ extension TopicEditorScreen {
 
         static func project() -> Draft {
             var draft = Draft()
+            draft.idents = [Ident(id: "i1", name: "记者", note: "来调查钟楼停摆的真相")]
+            draft.cast = Role.samples
             draft.name = "城市线索路线"
             draft.desc = "沿着城市年轮，找到建筑细节与街区故事。4 小时 · 6 个节点，跟着线索走完整条路线。"
             draft.plot = "钟楼在 1937 年停摆，年份藏在老城厢的门牌里。"
@@ -4681,7 +4862,7 @@ extension TopicEditorScreen {
         }
     }
 
-    struct Chapter: Identifiable, Equatable {
+    struct Chapter: Identifiable, Equatable, Codable {
         var id: String
         var title: String
         var story: String
@@ -4725,7 +4906,10 @@ extension TopicEditorScreen {
         }
     }
 
-    struct Stop: Identifiable, Equatable {
+    struct Stop: Identifiable, Equatable, Codable {
+        private enum CodingKeys: String, CodingKey {
+            case id, name, addr, game, desc, visit, radius, photos, mapPoint, selectedPlace
+        }
         var id: String
         var name: String
         var addr: String
@@ -4739,16 +4923,17 @@ extension TopicEditorScreen {
         var selectedTemplate: L18TopicTemplate? = nil
     }
 
-    struct Block: Identifiable, Equatable {
+    struct Block: Identifiable, Equatable, Codable {
+        private enum CodingKeys: String, CodingKey { case id, type, text, node, img }
         var id: String
         var type: String
         var text: String
         var node: String
-        var playing: Bool
+        var playing: Bool = false
         var img: Int
     }
 
-    struct Ticket: Identifiable, Equatable {
+    struct Ticket: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var price: Int
@@ -4759,7 +4944,7 @@ extension TopicEditorScreen {
         var note: String
     }
 
-    struct Role: Identifiable, Equatable {
+    struct Role: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var identity: String
@@ -4774,7 +4959,7 @@ extension TopicEditorScreen {
         ]
     }
 
-    struct Ident: Identifiable, Equatable {
+    struct Ident: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var note: String

@@ -1,4 +1,5 @@
 import CheinRoute
+import Combine
 import Foundation
 import L18Publish
 import UIKit
@@ -34,6 +35,31 @@ final class L18PublishLive: L18PublishData {
     var l18Session: AppSession? { session }
 
     var l18SignedIn: Bool { session?.isSignedIn ?? false }
+
+    func l18TopicNotebook() -> L18TopicNotebook? {
+        guard let session, session.isSignedIn, let account = session.account, account.id > 0,
+              let scope = session.storageScope, let region = session.regionalConfiguration,
+              scope.matches(configuration: region) else { return nil }
+        let storage = session.composition.storage.projectEditStorage(scope: scope)
+        let member = account.id
+        let role = Data(account.effectiveRole.utf8)
+        let visit = session.projectEditorContextID
+        let key = "l18.topic.local.\(member).\(role.base64EncodedString())"
+        return L18TopicNotebook(
+            changes: session.objectWillChange.receive(on: RunLoop.main).eraseToAnyPublisher(),
+            current: { [weak session, weak self] in
+                guard let self, CheinData.resolve(L18PublishData.self) === self,
+                      let session, session.isSignedIn, session.projectEditorContextID == visit,
+                      let now = session.account, now.id == member, Data(now.effectiveRole.utf8) == role,
+                      session.storageScope == scope, let region = session.regionalConfiguration else { return false }
+                return scope.matches(configuration: region)
+            },
+            read: { try storage.read(key) },
+            replace: { bytes in
+                if let bytes { try storage.write(bytes, key: key) }
+                else { try storage.remove(key) }
+            })
+    }
 
     func l18ActivityAccess() async -> L18PublishAccess {
         guard let session, session.isSignedIn else { return .signedOut }
