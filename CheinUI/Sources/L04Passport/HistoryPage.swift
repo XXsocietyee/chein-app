@@ -52,12 +52,14 @@ struct HistoryPage: View {
                         }
                     }
                 } else if mode == "loading" {
+                    // Reference roam-history@loading: the centred reading line only.
                     Text(L04Copy.readingHistory.text(lang))
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .l04Wrap()
+                        .l04Wrap(.center)
+                        .frame(maxWidth: .infinity)
                         .padding(.horizontal, CheinSpace.side)
-                    skeleton
+                        .padding(.top, CheinSpace.side)
                 } else {
                     if mode == "partial" {
                         L04Hit(haptic: .light) {
@@ -160,42 +162,16 @@ struct HistoryPage: View {
         symbol: String?, title: CheinCopy, detail: CheinCopy? = nil,
         actionTitle: CheinCopy, action: @escaping () -> Void
     ) -> some View {
-        VStack(spacing: 14) {
-            // Prototype RJ.error has no glyph (title, detail, 重试); the sign-in gate keeps its lock.
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.chein(.title2, weight: .semibold))
-                    .frame(width: 56, height: 56)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                    .accessibilityHidden(true)
-            }
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .l04Wrap(.center)
-            if let detail {
-                Text(detail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap(.center)
-            }
-            L04Hit(haptic: .medium, action: action) {
-                Text(actionTitle.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .l04Wrap(.center)
-                    .padding(.horizontal, CheinRadius.card)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryFill, in: Capsule())
-            }
-            .padding(.top, 10)
-        }
-        .foregroundStyle(CheinColor.textPrimary)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinRadius.card)
-        .padding(.vertical, 32)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, 28)
+        // Reference roam-history@error: RJ.error, no glyph, no card; @signed-out: the halo box with its lock.
+        L04StateBox(
+            symbol: symbol ?? "exclamationmark.triangle",
+            title: title,
+            detail: detail,
+            actionTitle: actionTitle,
+            style: symbol == nil ? .plain : .halo,
+            action: action
+        )
+        .padding(.top, symbol == nil ? CheinSpace.rowHeight : 0)
     }
 
     /// `R4.stats([总距离 km, 次漫游, 用时], { cols: 3, cls: 'big' })`: 40 pt values. A reading the server did not

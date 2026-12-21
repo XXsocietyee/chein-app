@@ -122,11 +122,12 @@ struct MonthlyPage: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                if zero == false && mode != "loading" && mode != "signed-out" { hero }
+                // Reference tools-monthly-recap@error: the banner and chips only, no figures from a read that failed.
+                if zero == false && mode != "loading" && mode != "signed-out" && mode != "error" { hero }
                 chips
                 if zero == false && mode == "normal" && (weeks.max() ?? 0) > 0 { chart }
                 if mode == "normal" && zero == false { rows }
-                if (mode == "normal" || mode == "empty") && (zero || items.isEmpty) {
+                if (mode == "normal" || mode == "empty" || mode == "signed-out") && (zero || items.isEmpty || mode == "signed-out") {
                     Text(L04Copy.noneThisKind.text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -136,7 +137,8 @@ struct MonthlyPage: View {
                 }
                 // proto recaps.js: 更多回顾 → 本周城市日记 / 最近一局回顾. Review host only: neither page has a live
                 // reader yet, and owner decision 58 keeps the weekly diary unstarted.
-                if mode == "normal" && CheinData.showsSample("crew-diary") { L04MoreRecaps() }
+                // The 12-20 references keep 更多回顾 under every state (empty, loading, error, signed-out).
+                if CheinData.showsSample("crew-diary") { L04MoreRecaps() }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -561,7 +563,8 @@ struct GoalsPage: View {
     }
 
     private var listed: [L04Goal] {
-        if mode == "empty" || mode == "loading" || mode == "signed-out" { return [] }
+        // Reference tools-goals@error: the list stays empty under the banner.
+        if mode == "empty" || mode == "loading" || mode == "signed-out" || mode == "error" { return [] }
         return goals
     }
 
