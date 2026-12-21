@@ -33,6 +33,16 @@ struct RadioBeaconPuzzle {
     }
     private(set) var lit: [Signal] = []
     var solved: Bool { lit.count == target.count }
+    var litOrder: String? {
+        guard solved else { return nil }
+        return lit.map { signal in
+            switch signal {
+            case .lamp: "0"
+            case .bridge: "1"
+            case .rain: "2"
+            }
+        }.joined()
+    }
 
     mutating func tap(_ signal: Signal) -> Response {
         guard !solved else { return .finished }
@@ -84,11 +94,11 @@ struct RadioTuningFlight {
 
 @MainActor struct RadioSpatialGame: View {
     private let studio: Bool
-    let onSolved: () -> Void
+    let onSolved: (String) -> Void
     private enum Mode { case flat, authorizing, placing, placed, practice }
     @State private var puzzle: RadioBeaconPuzzle
 
-    init(studioPrompt: String? = nil, onSolved: @escaping () -> Void) {
+    init(studioPrompt: String? = nil, onSolved: @escaping (String) -> Void) {
         studio = studioPrompt != nil
         self.onSolved = onSolved
         _puzzle = State(initialValue: RadioBeaconPuzzle(studioPrompt: studioPrompt))
@@ -254,7 +264,7 @@ struct RadioTuningFlight {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             mode = .flat
             feedback = studio ? "三个信标顺序正确。" : "桥、雨、灯，三段录音已经接上。"
-            onSolved()
+            if let order = puzzle.litOrder { onSolved(order) }
         }
         if voiceOver { UIAccessibility.post(notification: .announcement, argument: feedback) }
     }

@@ -347,6 +347,8 @@ private struct StudioDocument: FileDocument {
     }
 
     var body: some View {
+        let issue = draft.issue
+        let unfinished = draft.writingIssues
         NavigationStack {
             Form {
                 Section("草稿") {
@@ -360,6 +362,17 @@ private struct StudioDocument: FileDocument {
                         Text("星尘").tag(StudioStory.Style.stardust)
                         Text("生存").tag(StudioStory.Style.survival)
                     }
+                    #if DEBUG
+                    if let next = unfinished.first {
+                        NavigationLink(value: next.id) {
+                            VStack(alignment: .leading) {
+                                Text("继续填写第 \(next.number) 场")
+                                Text(LocalizedStringKey(next.reason)).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityIdentifier("studio.nextUnfinished")
+                    }
+                    #endif
                 }
                 Section("场景") {
                     ForEach($draft.scenes) { $scene in
@@ -404,9 +417,8 @@ private struct StudioDocument: FileDocument {
                                     .accessibilityIdentifier("studio.compare.result")
                             }
                         }
-                        let unfinished = draft.scenes.indices.filter { draft.scenes[$0].issue != nil }
                         if !unfinished.isEmpty {
-                            Text(verbatim: "待填写　" + unfinished.map { String($0 + 1) }.joined(separator: "、"))
+                            Text(verbatim: "待填写　" + unfinished.map { String($0.number) }.joined(separator: "、"))
                         }
                         if forkCount > 0 {
                             Text("每段从共同选择开始。路线一、二只看最近的选择，共同场景两路都会经过。")
@@ -428,16 +440,24 @@ private struct StudioDocument: FileDocument {
                     }
                 }
                 Section {
-                    if let issue = draft.issue { Text(verbatim: issue).foregroundStyle(.secondary) }
+                    if let issue { Text(verbatim: issue).foregroundStyle(.secondary) }
                     Button("预览草稿") {
                         preview = StudioPlay(projectID: project.id, version: nil, story: draft, initial: StudioRun())
                     }
-                    .disabled(draft.issue != nil).accessibilityIdentifier("studio.preview")
+                    .disabled(issue != nil).accessibilityIdentifier("studio.preview")
                     Button("保存为本机试玩版") { save(freeze: true) }
-                        .disabled(draft.issue != nil).accessibilityIdentifier("studio.freeze")
+                        .disabled(issue != nil).accessibilityIdentifier("studio.freeze")
                     if project.adaptation == nil { StudioExportButton(story: draft, version: nil) }
                 }
             }
+            #if DEBUG
+            .navigationDestination(for: UUID.self) { id in
+                if let scene = Binding($draft[editing: id]) {
+                    StudioSceneEditor(scene: scene, previous: draft.scenes.prefix { $0.id != id })
+                        .id(id)
+                }
+            }
+            #endif
             .navigationTitle("编辑主题")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -907,7 +927,7 @@ struct StudioRecapView: View {
                     Text("未能打开本场互动，请重试。")
                 }
             case .field:
-                StudioFieldView(scene: scene) { submit(.field) }
+                StudioFieldView(scene: scene) { _ in submit(.field) }
             case .scratch:
                 CYScratchCard(coverLabel: "线索", onReveal: { _ in submit(.reveal) }) {
                     Text(verbatim: scene.items).font(.headline)

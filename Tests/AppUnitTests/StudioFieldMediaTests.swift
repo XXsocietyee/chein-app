@@ -284,6 +284,7 @@ final class StudioFieldMediaTests: XCTestCase {
         board.turn(2)
         XCTAssertTrue(board.solved)
         XCTAssertFalse(board.turn(0))
+        XCTAssertEqual(board.transcript, "002")
         XCTAssertTrue(StudioDialRound.validates("002"))
         XCTAssertTrue(StudioDialRound.validates("200"))
         for invalid in ["", "001", "0020", "02a", "００２", "3", String(repeating: "0", count: 24) + "002"] {
@@ -293,20 +294,21 @@ final class StudioFieldMediaTests: XCTestCase {
     }
 
     func testBridgeRequiresUnscoredSolvedTranscript() throws {
-        var solved = 0
+        var solved = [String]()
         func send(_ payload: [String: String]) throws {
             let data = try JSONSerialization.data(withJSONObject: [
                 "apiVersion": "1.0", "action": "submitResult", "payload": payload
             ] as [String: Any])
-            _ = StudioDialRound.receive(data) { solved += 1 }
+            _ = StudioDialRound.receive(data) { solved.append($0) }
         }
         try send(["passed": "true", "digest": "231"])
         try send(["passed": "false", "digest": "002"])
         try send(["passed": "true", "digest": "002", "score": "100"])
         try send(["passed": "true"])
-        XCTAssertEqual(solved, 0)
+        XCTAssertTrue(solved.isEmpty)
         try send(["passed": "true", "digest": "002"])
-        XCTAssertEqual(solved, 1)
+        try send(["passed": "true", "digest": "200"])
+        XCTAssertEqual(solved, ["002", "200"])
     }
 
     func testTranscriptUsesRightLeftCenterAndHasOneAnswerPerMoment() {
@@ -317,6 +319,29 @@ final class StudioFieldMediaTests: XCTestCase {
             XCTAssertEqual((0..<3).filter(observation.accepts), [[2], [0], [1]][observation.moment])
         }
         XCTAssertEqual(moments, [0, 1, 2])
+    }
+
+    func testFieldResultsMatchPublicPromptBytesAndOnlyCompletedInputs() {
+        for (prompt, code, index, digits) in [("检查接线盘", "120", 1, "3867"),
+                                             ("e\u{0301}👣开场", "102", 2, "4577"),
+                                             ("é👣开场", "021", 0, "4379")] {
+            var puzzle = RadioBeaconPuzzle(studioPrompt: prompt)
+            XCTAssertNil(puzzle.litOrder)
+            for signal in puzzle.target { _ = puzzle.tap(signal) }
+            XCTAssertEqual(puzzle.litOrder, code)
+            XCTAssertTrue(StudioTapeObservation(prompt: prompt).accepts(index))
+            XCTAssertEqual(StudioDuetChallenge(prompt: prompt).combined, digits)
+        }
+        for miss in [44.999, 55.001] {
+            var filter = RadioFilterRound()
+            XCTAssertFalse(filter.confirm(sample: miss))
+            XCTAssertNil(filter.solvedHundredths)
+        }
+        for (sample, expected) in [(45.0, "4500"), (48.237, "4824"), (55.0, "5500")] {
+            var filter = RadioFilterRound()
+            XCTAssertTrue(filter.confirm(sample: sample))
+            XCTAssertEqual(filter.solvedHundredths, expected)
+        }
     }
 
     func testBeaconNewOrderUsesPublicQuestionAndOriginalKeepsItsOrder() {

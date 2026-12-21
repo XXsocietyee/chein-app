@@ -1,6 +1,57 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "继续填写第 %lld 场" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue writing scene %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续填写第 %lld 场"
+          }
+        }
+      }
+    },
+    "请填写剧情" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the scene."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写剧情"
+          }
+        }
+      }
+    },
+    "请填写完成后的回应" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write what happens when the scene is complete."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写完成后的回应"
+          }
+        }
+      }
+    },
     "这些比例怎样计算" : {
       "extractionState" : "manual",
       "localizations" : {

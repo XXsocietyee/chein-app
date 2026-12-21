@@ -383,7 +383,7 @@ struct StudioClipStage: Hashable {
                     }
                     .id(stage)
                 }
-                StudioFieldView(scene: scene) { submit("field:" + scene.items, room) }
+                StudioFieldView(scene: scene) { submit($0, room) }
             }.buttonStyle(.borderless)
         } else if room.kind == .shake || room.kind == .scratch {
             StudioChannelGesture(room: room, revealed: $revealed, pulses: $pulses) { submit($0, room) }

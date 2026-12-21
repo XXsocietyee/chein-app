@@ -97,7 +97,9 @@ struct StudioFieldAttempt {
 /// The file can choose from reviewed native actions. It cannot supply code, URLs or scores.
 @MainActor struct StudioFieldView: View {
     let scene: StudioStory.Scene
-    let done: () -> Void
+    let done: (String) -> Void
+    private func acknowledge() { done("field:" + scene.items) }
+    private func answer(_ payload: String) { done("field:" + scene.items + ":" + payload) }
     @State private var raining = false
     @State private var ambient = RadioSound.Ambience.wind
     @State private var attempt = StudioFieldAttempt()
@@ -106,9 +108,9 @@ struct StudioFieldAttempt {
 
     @ViewBuilder var body: some View {
         switch scene.items {
-        case "site": StudioSiteView(scene: scene) { done() }
+        case "site": StudioSiteView(scene: scene) { acknowledge() }
         case "director":
-            StudioDirectionView(person: scene.clueA, evidence: scene.clueB, recommending: false, done: done)
+            StudioDirectionView(person: scene.clueA, evidence: scene.clueB, recommending: false, done: acknowledge)
         case "sound":
             Picker("环境声", selection: $ambient) {
                 ForEach(RadioSound.Ambience.allCases, id: \.rawValue) { item in
@@ -116,24 +118,24 @@ struct StudioFieldAttempt {
                 }
             }.pickerStyle(.segmented)
             RadioSoundControl(sound: .ambience(ambient)).id(ambient.rawValue)
-            Button("选用「\(ambient.rawValue)」", action: done).accessibilityIdentifier("studio.field.continue")
+            Button("选用「\(ambient.rawValue)」", action: acknowledge).accessibilityIdentifier("studio.field.continue")
         case "beacon", "filter", "duet", "dial": oneShot
         case "walk":
             Toggle("下雨或不便出门", isOn: $raining)
-            RadioWalk(raining: raining, brief: false, studio: true) { _ in done() }
+            RadioWalk(raining: raining, brief: false, studio: true) { _ in acknowledge() }
         case "clip":
             // Signed rooms include the equivalent text in the prompt. Local drafts keep it in clueB.
             if !scene.clueB.isEmpty { Text(verbatim: scene.clueB) }
-            Button("我已读完线索", action: done).accessibilityIdentifier("studio.field.continue")
-        case "tape": StudioFieldTape(prompt: scene.prompt, done: done).id(scene.prompt)
+            Button("我已读完线索", action: acknowledge).accessibilityIdentifier("studio.field.continue")
+        case "tape": StudioFieldTape(prompt: scene.prompt, done: answer).id(scene.prompt)
         default: Text("当前版本不支持这项互动。")
         }
     }
 
     private var oneShot: some View {
         let token = attempt.id
-        let finish = {
-            if attempt.consume(token, active: phase == .active, enabled: enabled) { done() }
+        let finish = { (payload: String) in
+            if attempt.consume(token, active: phase == .active, enabled: enabled) { answer(payload) }
         }
         return VStack(alignment: .leading, spacing: 12) {
             Group {

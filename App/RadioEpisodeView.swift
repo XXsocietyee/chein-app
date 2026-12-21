@@ -189,10 +189,10 @@ import SwiftUI
             case 3:
                 RadioQuestion(text: ["断电了", "仍有电"], answer: 1, error: "发射指示灯和录音电源是两件事。", hints: ["对照两次读数。","停播后仍有 12 伏。","选仍有电。"]) { run.solve(3) }
             case 4: RadioWalk(raining: run.raining, brief: run.minutes == 10) { run.solve(4, background: $0) }
-            case 5: RadioSpatialGame { run.solve(5) }
+            case 5: RadioSpatialGame { _ in run.solve(5) }
             case 6: RadioDial(edition: edition) { run.solve(6) }
             case 7: RadioPartners { run.solve(7, together: $0) }
-            case 8: RadioFilterGame { run.solve(8) }
+            case 8: RadioFilterGame { _ in run.solve(8) }
             case 9:
                 primary("只播报时，把十七秒留给城里", id: "radio.broadcast") { run.solve(9, choice: .broadcast) }
                 primary("停下节目，给阿禾留一封信", id: "radio.letter") { run.solve(9, choice: .letter) }

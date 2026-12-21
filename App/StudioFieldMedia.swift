@@ -6,13 +6,13 @@ import SwiftUI
 /// Shared by the native board and the receiver of the WebView move transcript.
 struct StudioDialRound {
     private(set) var angles = [0, 1, 2]
-    private(set) var moves = 0
+    private(set) var transcript = ""
     var solved: Bool { angles == [0, 0, 0] }
 
     @discardableResult mutating func turn(_ index: Int) -> Bool {
-        guard angles.indices.contains(index), !solved, moves < 24 else { return false }
+        guard angles.indices.contains(index), !solved, transcript.utf8.count < 24 else { return false }
         for slot in [index, (index + 1) % 3] { angles[slot] = (angles[slot] + 1) % 3 }
-        moves += 1
+        transcript += String(index)
         return true
     }
 
@@ -28,16 +28,16 @@ struct StudioDialRound {
     static let manifest = ExternalGameManifest(id: "studio.dial", name: "方向盘", version: "1.0.0",
         entry: "index.html", sha256: StudioFieldAsset.dial.metadata.sha256, signature: "")
 
-    static func receive(_ bytes: Data, solved: () -> Void) -> ExternalGameBridgeResponse {
+    static func receive(_ bytes: Data, solved: (String) -> Void) -> ExternalGameBridgeResponse {
         var progress = [String: String]()
         return ExternalGameBridgeHandler.handle(rawJSON: bytes, manifest: manifest, progressStore: &progress) { result in
-            if result.passed && result.score == nil && validates(result.digest) { solved() }
+            if result.passed, result.score == nil, let steps = result.digest, validates(steps) { solved(steps) }
         }
     }
 }
 
 @MainActor struct StudioFieldDial: View {
-    let done: () -> Void
+    let done: (String) -> Void
     @State private var entry: URL?
     @State private var native = false
     @State private var failed = false
@@ -59,17 +59,17 @@ struct StudioDialRound {
                     let position = ["左盘", "中盘", "右盘"][index]
                     let direction = ["向上", "右下", "左下"][round.angles[index]]
                     Button("\(position) · \(direction)") {
-                        if round.turn(index), round.solved { done() }
+                        if round.turn(index), round.solved { done(round.transcript) }
                     }.accessibilityIdentifier("studio.dial.\(index)")
                 }
-                if round.moves == 24 { Text("请重新排列后再试。") }
+                if round.transcript.utf8.count == 24 { Text("请重新排列后再试。") }
                 Button("重新排列") { round = StudioDialRound() }
             } else {
                 if let entry {
                     ExternalGameSandboxedWebView(entryURL: entry, packageRoot: entry.deletingLastPathComponent(),
                         manifest: StudioDialRound.manifest, onBridgeMessage: { bytes in
-                            StudioDialRound.receive(bytes) {
-                                if !native, !voiceOver, phase == .active, self.entry == entry { done() }
+                            StudioDialRound.receive(bytes) { steps in
+                                if !native, !voiceOver, phase == .active, self.entry == entry { done(steps) }
                             }
                         }, onFailure: {
                             guard self.entry == entry, !native else { return }
@@ -113,7 +113,7 @@ struct StudioTapeObservation {
 
 @MainActor struct StudioFieldTape: View {
     let prompt: String
-    let done: () -> Void
+    let done: (String) -> Void
     @State private var player: AVPlayer?
     @State private var transcript = false
     @State private var failed = false
@@ -155,7 +155,7 @@ struct StudioTapeObservation {
             }
             ForEach(0..<3, id: \.self) { index in
                 Button {
-                    if observation.accepts(index) { done() } else { wrong = true }
+                    if observation.accepts(index) { done(String(index)) } else { wrong = true }
                 } label: {
                     Text(verbatim: ["左 · 一道纹", "中 · 两道纹", "右 · 三道纹"][index])
                 }
@@ -197,7 +197,7 @@ struct StudioTapeObservation {
 
 @MainActor struct StudioFieldPartners: View {
     let challenge: StudioDuetChallenge
-    let done: () -> Void
+    let done: (String) -> Void
     @State private var linked = false
     @State private var sawTop = false
     @State private var sawBottom = false
@@ -211,7 +211,7 @@ struct StudioTapeObservation {
                 Text("附近双机").tag(true)
             }.pickerStyle(.segmented)
             if linked {
-                RadioDuet(challenge: challenge, onSolved: done)
+                RadioDuet(challenge: challenge) { done(challenge.combined) }
             } else {
                 if sawTop { Text("上半张 · \(challenge.top)") }
                 else { Button("展开上半张") { sawTop = true } }
@@ -225,7 +225,7 @@ struct StudioTapeObservation {
                             wrong = false
                         }
                     Button("核对记录") {
-                        if challenge.accepts(entry, sawTop: sawTop, sawBottom: sawBottom) { done() }
+                        if challenge.accepts(entry, sawTop: sawTop, sawBottom: sawBottom) { done(entry) }
                         else { wrong = true }
                     }.disabled(entry.count != 4)
                     if wrong { Text("先填上半张的两位数字，再填下半张。") }

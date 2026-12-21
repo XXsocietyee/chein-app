@@ -197,6 +197,75 @@ final class LocalStoryStudioTests: XCTestCase {
         XCTAssertEqual(StudioRevisionDiff(old: next, new: old).removed, 2)
     }
 
+    func testWritingQueueVisitsBothBranchesOfAnEmpty24SceneAdaptationInManuscriptOrder() throws {
+        let reference = try XCTUnwrap(StudioStory.examples.first { $0.scenes.count == 24 })
+        var draft = reference.emptyAdaptation()
+        let ids = draft.scenes.map(\.id)
+        XCTAssertEqual(draft.issue, "请填写主题名称")
+        XCTAssertEqual(draft.writingIssues.map(\.number), Array(1...24))
+        XCTAssertEqual(draft.writingIssues.map(\.id), ids)
+        XCTAssertEqual(draft.writingIssues.first?.reason, "请填写剧情和完成后的回应")
+        draft.title = "改编稿"
+        for (index, original) in reference.scenes.enumerated() {
+            let next = try XCTUnwrap(draft.writingIssues.first)
+            XCTAssertEqual(next.id, ids[index])
+            XCTAssertEqual(next.number, index + 1)
+            var edited = original
+            edited.id = next.id
+            if let source = draft.scenes[index].echo?.source { edited.echo?.source = source }
+            draft[editing: next.id] = edited
+            // The open editor can still edit the same scene after its last required field is filled.
+            draft[editing: next.id]?.hint = "补充提示"
+            XCTAssertEqual(draft.scenes[index].hint, "补充提示")
+        }
+        XCTAssertTrue(draft.writingIssues.isEmpty)
+        XCTAssertNil(draft.issue)
+        XCTAssertEqual(draft.differentSteps(from: reference), [])
+    }
+
+    func testWritingTargetSurvivesMovesAndRejectsDeletedOrAmbiguousIDs() throws {
+        var draft = StudioStory(title: "试写", style: .paper, scenes: [
+            .init(game: .shake, prompt: "", payoff: "收到"),
+            .init(game: .partners, prompt: "核对", items: "甲\n乙", payoff: "")
+        ])
+        let target = try XCTUnwrap(draft.writingIssues.first)
+        XCTAssertEqual(target.reason, "请填写剧情")
+        draft.scenes.swapAt(0, 1)
+        XCTAssertEqual(draft.writingIssues.first?.reason, "请填写完成后的回应")
+        XCTAssertEqual(draft.writingIssues.last?.number, 2)
+        draft[editing: target.id]?.prompt = "敲门"
+        XCTAssertEqual(draft.scenes.map(\.prompt), ["核对", "敲门"])
+        draft.scenes[0].payoff = "已核对"
+        XCTAssertEqual(draft.writingIssues.map(\.reason), ["两位玩家各需要一份线索"])
+
+        let deleted = draft.scenes.removeLast()
+        let remaining = draft.scenes[0]
+        draft[editing: target.id] = deleted
+        draft[editing: remaining.id] = deleted
+        XCTAssertNil(draft[editing: target.id])
+        XCTAssertEqual(draft.scenes, [remaining])
+        draft.scenes.append(remaining)
+        XCTAssertTrue(draft.writingIssues.isEmpty)
+        XCTAssertNil(draft[editing: remaining.id])
+        XCTAssertEqual(draft.issue, "场景编号重复")
+    }
+
+    func testWritingIssuesUseWholeStoryReceiptsAndLeaveRouteValidationIntact() {
+        let receipt = String(repeating: "b", count: 64)
+        var draft = StudioStory(title: "试写", style: .paper, scenes: [
+            .init(game: .shake, prompt: receipt, payoff: "完成"),
+            .init(game: .field, prompt: "倾听", items: "clip", payoff: "完成",
+                  clueA: "audio:7:1:" + receipt, clueB: "文字线索")
+        ])
+        XCTAssertNil(draft.scenes[0].issue)
+        XCTAssertEqual(draft.writingIssues.map(\.number), [1])
+        XCTAssertEqual(draft.writingIssues.first?.reason, "请从正文和标题移除音视频引用或回执")
+        draft.scenes[0].prompt = "摇动"
+        draft.scenes[0].route = .second
+        XCTAssertTrue(draft.writingIssues.isEmpty)
+        XCTAssertEqual(draft.issue, "第 1 场 · 要先放置分支选择")
+    }
+
     func testNewSubjectKeepsTheMechanicsAndDropsEveryAuthoredField() throws {
         let reference = try XCTUnwrap(StudioStory.examples.first { $0.scenes.count == 14 })
         var draft = reference.emptyAdaptation()

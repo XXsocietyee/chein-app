@@ -9,6 +9,10 @@ struct RadioFilterRound {
     static let band = 45.0...55.0
     private(set) var mode = Mode.sweeping
     private(set) var position = 0.0
+    var solvedHundredths: String? {
+        guard mode == .solved else { return nil }
+        return String(Int((position * 100).rounded()))
+    }
 
     mutating func setManual(_ enabled: Bool) {
         guard mode != .solved else { return }
@@ -44,7 +48,7 @@ struct RadioFilterRound {
 
 @MainActor struct RadioFilterGame: View {
     var studio = false
-    let onSolved: () -> Void
+    let onSolved: (String) -> Void
     @State private var round = RadioFilterRound()
     @State private var sweep: RadioFilterSweep?
     @State private var feedback = ""
@@ -190,7 +194,7 @@ struct RadioFilterRound {
         if restored {
             feedback = studio ? "杂音消失了。" : "电流声退了，最后十七秒的人声清晰了。"
             announce(feedback)
-            onSolved()
+            if let sample = round.solvedHundredths { onSolved(sample) }
         } else {
             let left = round.position < RadioFilterRound.band.lowerBound
             if round.mode == .manual {

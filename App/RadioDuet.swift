@@ -404,7 +404,9 @@ struct RadioDuet: View {
                 Text("23:17  两台机器对上了，没播出的录音可以恢复了。")
             }
             Button(challenge == nil ? "恢复录音" : "合并记录") {
-                guard !submitted, link.round?.solved == true else { return }
+                guard !submitted, let current = link.round, current.solved,
+                      current.room == round.room, current.role == round.role,
+                      current.challenge == challenge else { return }
                 submitted = true
                 onSolved()
             }

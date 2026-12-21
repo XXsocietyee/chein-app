@@ -96,7 +96,8 @@ struct StudioStory: Codable, Equatable {
         var issue: String? { issue(receipts: clipReceipt.map { [$0] } ?? []) }
 
         fileprivate func issue(receipts: Set<String>?) -> String? {
-            guard !prompt.studioBlank, !payoff.studioBlank else { return "请填写剧情和完成后的回应" }
+            if prompt.studioBlank { return payoff.studioBlank ? "请填写剧情和完成后的回应" : "请填写剧情" }
+            if payoff.studioBlank { return "请填写完成后的回应" }
             // Imported documents do not pass through replacingInteraction. Only clip.clueA
             // is structured media data, even if a different game ignores one of its fields.
             if let receipts {
@@ -161,6 +162,40 @@ struct StudioStory: Codable, Equatable {
             if let issue = scene.issue(receipts: receipts) { return "第 \(index + 1) 场 · " + issue }
         }
         return routeIssue
+    }
+
+    struct WritingIssue: Identifiable, Equatable {
+        let id: UUID
+        let number: Int
+        let reason: String
+    }
+
+    // Work in manuscript order, including both sides of every fork, even before a title is chosen.
+    var writingIssues: [WritingIssue] {
+        guard Set(scenes.map(\.id)).count == scenes.count else { return [] }
+        let receipts = Set(scenes.compactMap(\.clipReceipt))
+        return scenes.enumerated().compactMap { index, scene in
+            guard let reason = scene.issue(receipts: receipts) else { return nil }
+            return WritingIssue(id: scene.id, number: index + 1, reason: reason)
+        }
+    }
+
+    // A pushed editor follows one scene, never the moving first issue or an old list offset.
+    subscript(editing id: UUID) -> Scene? {
+        get {
+            guard let i = uniqueIndex(id) else { return nil }
+            return scenes[i]
+        }
+        set {
+            guard let newValue, newValue.id == id, let i = uniqueIndex(id) else { return }
+            scenes[i] = newValue
+        }
+    }
+
+    private func uniqueIndex(_ id: UUID) -> Int? {
+        guard let i = scenes.firstIndex(where: { $0.id == id }),
+              i == scenes.lastIndex(where: { $0.id == id }) else { return nil }
+        return i
     }
 
     static let maximumForks = 4
