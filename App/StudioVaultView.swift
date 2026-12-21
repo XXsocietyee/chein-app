@@ -62,6 +62,7 @@ struct StudioVaultVisit: Identifiable {
                         StudioReleaseLibrary(session: session, api: api)
                     }
                     .accessibilityIdentifier("studio.releases.mine")
+                    StudioPersonalMemoryPanel(api: api, team: nil, room: nil) { api.current }
                     Section {
                         Button("刷新云端版本") { perform(.open) }
                             .accessibilityIdentifier("studio.vault.refresh")

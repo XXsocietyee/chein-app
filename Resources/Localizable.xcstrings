@@ -1,6 +1,584 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "上次队伍完成过合作题。试着对读这一场，先把自己的线索读一遍。哪部分更值得核对？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your team solved a puzzle together last time. Read your clue aloud. What do you want to check with your partner?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次队伍完成过合作题。试着对读这一场，先把自己的线索读一遍。哪部分更值得核对？"
+          }
+        }
+      }
+    },
+    "说清已知的事" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say what you know"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说清已知的事"
+          }
+        }
+      }
+    },
+    "找出缺的一环" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find the missing link"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找出缺的一环"
+          }
+        }
+      }
+    },
+    "换成记录员的口吻，只复述一句能确认的事实。再听搭档怎么读，留意两句话是否指向同一件事。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As the note taker, repeat one fact you can confirm. Listen to your partner. Are you describing the same event?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换成记录员的口吻，只复述一句能确认的事实。再听搭档怎么读，留意两句话是否指向同一件事。"
+          }
+        }
+      }
+    },
+    "试当采访者，把缺口改写成一个问题。等搭档说完再判断，别替对方补上细节。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As the interviewer, turn the missing detail into a question. Let your partner finish before drawing a conclusion."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试当采访者，把缺口改写成一个问题。等搭档说完再判断，别替对方补上细节。"
+          }
+        }
+      }
+    },
+    "上次队伍走过分岔。先别选路，换一个人的眼光看这两个选项。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your team took a fork last time. Before you choose, consider both paths from another point of view."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次队伍走过分岔。先别选路，换一个人的眼光看这两个选项。"
+          }
+        }
+      }
+    },
+    "我是等候的人" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’m the one waiting"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我是等候的人"
+          }
+        }
+      }
+    },
+    "我是赶路的人" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’m on my way"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我是赶路的人"
+          }
+        }
+      }
+    },
+    "想象自己留在原处。两条路分别会让你等来什么消息？想好后再回主线选路。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagine staying here. What news might reach you from each path? Return to the story when you’re ready to choose."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想象自己留在原处。两条路分别会让你等来什么消息？想好后再回主线选路。"
+          }
+        }
+      }
+    },
+    "想象只能带走一件东西。沿两条路各走一步，哪一件最舍不得放下？回主线再决定。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagine you can take only one thing. Take a step down each path in your mind. What would you hate to leave behind? Return to the story to decide."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想象只能带走一件东西。沿两条路各走一步，哪一件最舍不得放下？回主线再决定。"
+          }
+        }
+      }
+    },
+    "上次队伍完成过地点题。试当档案员，留在原处读本场档案，想先查哪条线？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your team completed a location puzzle last time. Stay where you are and read this record as an archivist. What will you check first?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次队伍完成过地点题。试当档案员，留在原处读本场档案，想先查哪条线？"
+          }
+        }
+      }
+    },
+    "倒着读时间线" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the timeline backwards"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒着读时间线"
+          }
+        }
+      }
+    },
+    "追问记录来源" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trace the source"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追问记录来源"
+          }
+        }
+      }
+    },
+    "从末句往前找时间词。能分清哪件事先发生吗？没有时间标记的地方先留空。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start at the end and look for words that tell you when things happened. Can you put them in order? Leave gaps where the timing is unknown."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从末句往前找时间词。能分清哪件事先发生吗？没有时间标记的地方先留空。"
+          }
+        }
+      }
+    },
+    "挑一句描述，找出是谁留下的。区分亲眼所见和转述，没写来源就标作未知。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick one statement. Who left it? Separate firsthand accounts from hearsay. Mark any missing source as unknown."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挑一句描述，找出是谁留下的。区分亲眼所见和转述，没写来源就标作未知。"
+          }
+        }
+      }
+    },
+    "我的私密记忆 · 功能测试 · 待 UI 设计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My private memory · Functional test · UI pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的私密记忆 · 功能测试 · 待 UI 设计"
+          }
+        }
+      }
+    },
+    "已回读确认，记忆已保存。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved and verified."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回读确认，记忆已保存。"
+          }
+        }
+      }
+    },
+    "已回读确认，记忆已清除。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleared and verified."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回读确认，记忆已清除。"
+          }
+        }
+      }
+    },
+    "暂时无法读取，请刷新。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load your memory. Refresh to try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法读取，请刷新。"
+          }
+        }
+      }
+    },
+    "未能确认操作结果，请先刷新核对。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t confirm the result. Refresh to check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能确认操作结果，请先刷新核对。"
+          }
+        }
+      }
+    },
+    "刷新本人记忆" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh my memory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新本人记忆"
+          }
+        }
+      }
+    },
+    "清除我的私密记忆？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear my private memory?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除我的私密记忆？"
+          }
+        }
+      }
+    },
+    "确认清除" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm deletion"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认清除"
+          }
+        }
+      }
+    },
+    "只记队伍达成的类别，不代表你到访过或作过哪种选择。仅本人可见，不发给队伍或 AI，不影响主线。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This saves only the types of tasks your team completed. It records no personal visits or choices. Only you can see it. It stays out of team chat and AI and has no effect on the main story."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只记队伍达成的类别，不代表你到访过或作过哪种选择。仅本人可见，不发给队伍或 AI，不影响主线。"
+          }
+        }
+      }
+    },
+    "我的记忆" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My memory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的记忆"
+          }
+        }
+      }
+    },
+    "到期时间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expires"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到期时间"
+          }
+        }
+      }
+    },
+    "清除本人记忆" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear my memory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除本人记忆"
+          }
+        }
+      }
+    },
+    "暂无已保存的记忆。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No saved memory."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无已保存的记忆。"
+          }
+        }
+      }
+    },
+    "本局可保存的类别" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What I can save from this session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本局可保存的类别"
+          }
+        }
+      }
+    },
+    "我同意覆盖本人原有记忆，保存 24 小时" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I agree to replace my previous memory and save this one for 24 hours"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我同意覆盖本人原有记忆，保存 24 小时"
+          }
+        }
+      }
+    },
+    "保存本局记忆" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this memory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存本局记忆"
+          }
+        }
+      }
+    },
+    "队伍完成合作题" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team solved a cooperative puzzle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "队伍完成合作题"
+          }
+        }
+      }
+    },
+    "队伍完成分支选择" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team chose a story branch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "队伍完成分支选择"
+          }
+        }
+      }
+    },
+    "队伍完成地点题" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team completed a location puzzle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "队伍完成地点题"
+          }
+        }
+      }
+    },
     "试听草稿" : {
       "extractionState" : "manual",
       "localizations" : {

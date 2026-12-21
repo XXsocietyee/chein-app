@@ -623,6 +623,7 @@
         "StudioKitVisualTests",
         "StudioLookMatrixTests",
         "StudioPerformanceMeterTests",
+        "StudioPersonalMemoryTests",
         "StudioPublicPanelTests",
         "StudioPublisherGrantTests",
         "StudioRehearsalPlanTests",

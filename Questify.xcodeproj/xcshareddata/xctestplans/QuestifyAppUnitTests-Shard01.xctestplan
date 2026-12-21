@@ -631,6 +631,8 @@
         "StudioKitWordsTests",
         "StudioLookMatrixTests",
         "StudioPerformanceMeterTests",
+        "StudioPersonalMemoryPanelTests",
+        "StudioPersonalMemoryTests",
         "StudioPublisherGrantTests",
         "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",

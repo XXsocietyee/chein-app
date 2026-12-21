@@ -32,6 +32,7 @@ public enum TestHostOnlyRouteAdmission {
             "api/studio/sites/landmarks", "api/studio/submissions/history", "api/studio/submissions/compare"
         ] :
             ["api/studio/public-review/apply", "api/studio/public-review/withdraw", "api/studio/companion/act",
+            "api/studio/memory/read", "api/studio/memory/remember", "api/studio/memory/clear",
             "api/studio/crew/create", "api/studio/crew/join", "api/studio/crew/leave",
             "api/studio/crew/phrases/suggest", "api/studio/crew/phrases/send",
              "api/studio/directory/change", "api/studio/directory/launch", "api/studio/publisher/apply", "api/studio/publisher/withdraw",

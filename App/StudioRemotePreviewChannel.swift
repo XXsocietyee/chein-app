@@ -111,6 +111,14 @@ extension StudioChannelState {
                         }
                         .id("\(room.roomId).\(room.revision).\(room.scene)")
                     }
+                    if room.publication != nil, room.stationPack != nil,
+                       room.finished || room.kind == .partners || room.kind == .fork || (room.kind == .field && room.field == "site") {
+                        StudioPersonalMemoryPanel(api: api, team: source.teamID, room: room) {
+                            current && self.room?.roomId == room.roomId && self.room?.revision == room.revision &&
+                            self.room?.scene == room.scene && checkpoint.pending == nil && !storageFailed
+                        }
+                        .id("\(room.roomId).\(room.revision).\(room.scene).memory")
+                    }
                     StudioCompanionEntry(api: api, team: source.teamID, room: room, current: { current })
                         .id(room.roomId)
                     StudioSignalsPanel(room: room, coolingDown: cooldown != nil, reports: reports) { slot, kind in
