@@ -82,9 +82,9 @@ struct POIDetailPage: View {
         Group {
             switch shown {
             case "loading":
-                L03Skeleton(rows: 4)
+                L03Skeleton(kind: .detail)
             case "error":
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang), actionTitle: L03Text.retry.text(lang), icon: false) {
                     mode = "loading"
                     Task {
                         try? await Task.sleep(for: .milliseconds(700))

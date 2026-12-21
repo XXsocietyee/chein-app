@@ -741,15 +741,22 @@ struct L03StateBox: View {
     var actionTitle: String?
     var enabled = true
     var disabledReason: String?
+    /// The 12-20 error references (poi-detail, official-routes, official-route) show no icon above the title.
+    var icon = true
+    /// An auto-width capsule (`.state-box .btn{width:auto}`) instead of the full-width button.
+    var pill = false
     var action: (() -> Void)?
 
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
+            if icon {
+                Image(systemName: symbol)
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .background(CheinColor.surface, in: Circle())
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -763,7 +770,21 @@ struct L03StateBox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let actionTitle, let action {
-                CheinButton(actionTitle, enabled: enabled, disabledReason: disabledReason, action: action)
+                if pill {
+                    Button(action: action) {
+                        Text(actionTitle)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, CheinSpace.side + 2)
+                            .frame(minHeight: CheinHit.minimum - 4)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(L03PressStyle())
+                    .disabled(!enabled)
+                } else {
+                    CheinButton(actionTitle, enabled: enabled, disabledReason: disabledReason, action: action)
+                }
             }
         }
         .padding(CheinSpace.side)
@@ -772,18 +793,71 @@ struct L03StateBox: View {
 }
 
 struct L03Skeleton: View {
+    /// `rows`: plain bars. `routeCards`: the official-route card (170 pt cover, three lines, two chips) the 12-20
+    /// loading references show. `detail`: proto.js `ui.skeleton('detail')` (260 pt hero, two lines, two blocks).
+    enum Kind { case rows, routeCards, detail }
     var rows = 4
+    var kind: Kind = .rows
     @Environment(\.cheinLang) private var lang
 
+    private func bar(_ height: CGFloat, share: CGFloat = 1, radius: CGFloat = CheinRadius.xs) -> some View {
+        GeometryReader { geo in
+            CheinRadius.continuous(radius)
+                .fill(CheinColor.surface)
+                .frame(width: geo.size.width * share, height: height)
+        }
+        .frame(height: height)
+    }
+
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ForEach(0..<rows, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.m)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.fieldHeight)
+        Group {
+            switch kind {
+            case .rows:
+                VStack(spacing: CheinSpace.cardGap) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        CheinRadius.continuous(CheinRadius.m)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.fieldHeight)
+                    }
+                }
+                .padding(CheinSpace.side)
+            case .routeCards:
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: CheinRadius.s) {
+                            Rectangle().fill(CheinColor.surface.opacity(0.7)).frame(height: CheinSpace.rowHeight * 2.75)
+                            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                                bar(CheinRadius.s + 2, share: 0.55)
+                                bar(CheinRadius.s + 2)
+                                bar(CheinRadius.s + 2, share: 0.85)
+                                HStack(spacing: CheinRadius.xs) {
+                                    Capsule().fill(CheinColor.surface).frame(width: 60, height: 22)
+                                    Capsule().fill(CheinColor.surface).frame(width: 40, height: 22)
+                                }
+                            }
+                            .padding(.horizontal, CheinRadius.l)
+                            .padding(.bottom, CheinRadius.l)
+                        }
+                        .background(CheinColor.surface.opacity(0.35))
+                        .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    }
+                }
+                .padding(CheinSpace.side)
+            case .detail:
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    Rectangle().fill(CheinColor.surface.opacity(0.7)).frame(height: 260)
+                    VStack(alignment: .leading, spacing: CheinRadius.s) {
+                        bar(28, share: 0.7, radius: CheinRadius.s)
+                        bar(16, share: 0.5)
+                        CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: 120)
+                        CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: 120)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side - CheinRadius.s)
+                }
             }
         }
-        .padding(CheinSpace.side)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(L03Text.loading.text(lang))
     }
 }
@@ -1008,10 +1082,11 @@ struct L03IconButton: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(filled ? CheinColor.primaryText : CheinColor.textPrimary)
+                // Disabled reads as the grey `.btn[disabled]` (roam-start@no-permission reference), not a cream fill.
+                .foregroundStyle(!enabled ? CheinColor.textSecondary : filled ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .padding(.horizontal, CheinSpace.side)
-                .background(filled ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .background(filled && enabled ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(L03PressStyle())
             .disabled(!enabled)
