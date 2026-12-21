@@ -196,7 +196,9 @@ import Foundation
                 try storage.remove(key)
                 return Checkpoint(outcome: .confirmed)
             }
-            if binding == prior, record.progress.fits(state) {
+            if binding == prior {
+                // A newer build may have saved a selection this one cannot restore.
+                guard record.progress.fits(state) else { throw APIError.malformedResponse }
                 if let pending = record.pending {
                     guard pending.teamId == team, pending.roomId == binding.room,
                           pending.revision == binding.revision else { throw APIError.malformedResponse }

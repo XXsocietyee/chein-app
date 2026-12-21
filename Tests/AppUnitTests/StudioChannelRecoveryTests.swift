@@ -298,6 +298,16 @@ import XCTest
                                       authenticating: Data(key.utf8))
         backend.rows[key] = try XCTUnwrap(future.combined)
         expectProtected()
+
+        // An authenticated record can decode successfully but contain a now-unsupported draft.
+        let box = try AES.GCM.SealedBox(combined: XCTUnwrap(valid[key]))
+        let material = SymmetricKey(data: secret), scope = Data(key.utf8)
+        let data = try AES.GCM.open(box, using: material, authenticating: scope)
+        var decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        decoded["progress"] = ["order": ["旧选项"], "entry": "", "pulses": 0, "revealed": false] as [String: Any]
+        let changed = try JSONSerialization.data(withJSONObject: decoded)
+        backend.rows[key] = try XCTUnwrap(AES.GCM.seal(changed, using: material, authenticating: scope).combined)
+        expectProtected()
         backend.rows = valid
         XCTAssertThrowsError(try store.discardDamaged(evidence, verified: state()))
         XCTAssertEqual(try store.recover(state(), now: time).pending?.requestId, command.requestId)

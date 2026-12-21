@@ -85,6 +85,7 @@ struct StudioClipStage: Hashable {
     @State private var checkpoint = StudioChannelRecovery.Checkpoint()
     @State private var pendingEdit: Task<Void, Never>?
     @State private var storageFailed = false
+    @State private var kitRestoreID = UUID()
     @State private var damaged: StudioChannelRecovery.DamagedRecord?
     @State private var discardRequest: StudioChannelRecovery.DamagedRecord?
     @State private var retry: StudioRemoteRoute?
@@ -372,7 +373,7 @@ struct StudioClipStage: Hashable {
                 submit(answer, room)
             }
             .environment(\.studioKitSelection, kitSelection(for: room))
-            .id(board.challengeId).buttonStyle(.borderless)
+            .id(board.challengeId).id(kitRestoreID).buttonStyle(.borderless)
         } else if room.kind == .order {
             Text(order.joined(separator: " → "))
             ForEach(room.options ?? [], id: \.self) { option in
@@ -487,9 +488,12 @@ struct StudioClipStage: Hashable {
     }
 
     private func restore(_ state: StudioChannelState, readStarted: Date) {
+        let retryingStorage = storageFailed
         resetDraft()
         do {
             checkpoint = try journal().recover(state, readStarted: readStarted)
+            // The same challenge may still be mounted with an unsaved choice. Restore on appearance.
+            if retryingStorage, state.kit != nil { kitRestoreID = UUID() }
             let draft = checkpoint.progress
             order = draft.order
             siteEntry = draft.entry
