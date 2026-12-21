@@ -147,13 +147,8 @@ struct L19Stage: View {
             }
             .task(id: model.routeParams) { await model.loadLivePlay() }
         case "monopoly", "city-fog", "orienteering":
-            // GP-C (12-21): the three game modes are native (MapKit), no longer the embedded proto/games builds.
             if model.localGameAllowed {
-                switch model.pageID {
-                case "monopoly": L19MonopolyPage()
-                case "city-fog": L19CityFogPage()
-                default: L19OrienteeringPage()
-                }
+                L19GameShell()
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
