@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 extension AppSession {
@@ -12,13 +13,21 @@ extension AppSession {
             transport: runtimeHTTPTransport, gates: composition.merchantMarketingGates,
             locks: safetyDirectory("MerchantPredictionLocks").map { MerchantPredictionFileLocks(directory: $0) },
             currentSession: { [weak self] in
-                guard let self, let account = self.account, let token = self.token, let namespace = self.storageScope?.service else { return nil }
-                return try? MerchantMarketingScope(namespace: namespace, accountID: account.id, epoch: self.gate.currentStamp, token: token)
+                guard let self, let account = self.account, let token = self.token, let service = self.storageScope?.service else { return nil }
+                // QA-162: the storage service name (`questify.session.v2.<base64>`) is longer than the 64 bytes a marketing
+                // scope (and its prediction-lock directory name) allows, so the scope was always nil and 营销 / 预测 told a
+                // signed-in merchant to sign in. A stable digest of it keeps the namespace short and per-deployment.
+                return try? MerchantMarketingScope(namespace: Self.merchantMarketingNamespace(service), accountID: account.id,
+                                                   epoch: self.gate.currentStamp, token: token)
             }, onUnauthorized: { [weak self] captured in
                 guard let self, self.account?.id == captured.accountID, self.token == captured.token else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
         let model = MerchantMarketingCoordinator(service: service); retainedMarketing = model; return model
+    }
+    /// `mkt.` + the first 32 hex digits of SHA-256(storage service): 36 bytes, the same for a deployment across launches.
+    static func merchantMarketingNamespace(_ service: String) -> String {
+        "mkt." + SHA256.hash(data: Data(service.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
     }
     func prepareDoorRuntime() {
         guard retainedDoorQueue == nil, let configuration = regionalConfiguration?.apiConfiguration, let namespace = storageScope?.service,

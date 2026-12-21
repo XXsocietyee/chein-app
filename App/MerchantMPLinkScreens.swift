@@ -35,8 +35,11 @@ import SwiftUI
         Group {
             if let reader = session.merchantPredictionReader {
                 MerchantPredictionInboxView(reader: reader.isolatedReader(), settlement: session.merchantMarketingCoordinator.service)
-            } else {
+            } else if session.account == nil {
                 MerchantSignInState(title: "merchant.predict.signIn", identifier: "merchant.predict.link.signIn")
+            } else {
+                // QA-162: a signed-in merchant without the prediction read approval is not signed out; say it is unavailable.
+                RouteUnavailableState()
             }
         }
         .cyPushedChrome(domain: .merchant)
