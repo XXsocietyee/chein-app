@@ -701,8 +701,10 @@ extension EnvironmentValues {
     /// R11-PC-D-2: the income filter names the empty copy.
     private var incomeFilter: WalletIncomeFilter { if case .income(let filter) = kind { return filter }; return .all }
     /// A nil point change makes the whole list untrusted (rows.js normalizeRows returns null → 积分明细加载失败).
+    /// QA-150: the MP reads the list once, so that judgement is the first page's. A later page with an unreadable row
+    /// keeps the loaded rows on screen (the row itself is dropped by `filtered`) instead of blanking the page.
     private var pointsLedgerUntrusted: Bool {
-        points && model.pager.hasLoadedPage && model.pager.rows.contains { $0.changePoints == nil }
+        points && model.pager.hasLoadedPage && model.pager.rows.prefix(model.pager.firstPageCount).contains { $0.changePoints == nil }
     }
     /// Non-zero point changes. Zeros are hidden, including the empty-state decision (visibleRows).
     private var pointsHasVisibleRows: Bool {

@@ -470,6 +470,20 @@ private final class WalletRecordingTransport: HTTPTransport {
         XCTAssertTrue(fields(fake.requests[1]).contains("name=\"pageNum\"\r\n\r\n2"))
         XCTAssertTrue(fields(fake.requests[2]).contains("name=\"pageNum\"\r\n\r\n2"))
     }
+    /// QA-150: a server that ignores pageNum returns page 1 again; that ends the list and keeps the rows (no failure).
+    func testRepeatedNextPageEndsTheListAndKeepsRows() async throws {
+        let active = scope()
+        let fake = WalletRecordingTransport { _ in
+            (Data("{\"code\":200,\"data\":{\"rows\":[{\"id\":1,\"changePoints\":1}],\"total\":2}}".utf8), 200)
+        }
+        let reader = WalletCommerceReader(service: try service(fake)) { (active, "fake") }
+        let pager = WalletLedgerPager()
+        await pager.load(reader: reader, kind: .points)
+        XCTAssertEqual(pager.rows.map(\.id), [1]); XCTAssertTrue(pager.hasMore); XCTAssertEqual(pager.firstPageCount, 1)
+        await pager.load(reader: reader, kind: .points)
+        XCTAssertFalse(pager.failed); XCTAssertFalse(pager.hasMore)
+        XCTAssertEqual(pager.rows.map(\.id), [1]); XCTAssertTrue(pager.hasLoadedPage); XCTAssertEqual(pager.firstPageCount, 1)
+    }
     func testStaleReviewCannotDispatch() async throws {
         var active = scope(); let fake = WalletRecordingTransport(#"{"code":200}"#)
         let approval = try OperationEndpointApproval(baseURL: config().baseURL, namespace: active.namespace, accountID: active.accountID, paths: ["api/cart/delete"])

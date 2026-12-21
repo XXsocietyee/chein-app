@@ -65,7 +65,7 @@ struct L14PointsHistory: View {
                 selected: selected,
                 locked: locked,
                 compact: true
-            ) { session.pointFilter = $0 }
+            ) { session.choosePointFilter($0) }
             .padding(.horizontal, CheinSpace.side)
         }
     }
