@@ -234,6 +234,114 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertFalse(state.valid)
     }
 
+    func testDiscussionSendsOnlyOneBasedNumbersAndKeepsOriginalSignalWire() throws {
+        let id = UUID(), room = UUID()
+        func route(_ kind: String, _ option: Int? = nil) -> StudioRemoteRoute {
+            .signal(.init(teamId: 7, roomId: room, revision: 0, requestId: id, toSlot: 3, kind: kind, option: option))
+        }
+        for kind in ["thanks", "help", "hint", "ready"] {
+            let legacy = try route(kind).request(baseURL: base, token: "unit")
+            let data = try XCTUnwrap(legacy.httpBody)
+            let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(Set(fields.keys), ["teamId", "roomId", "revision", "requestId", "toSlot", "kind"])
+            XCTAssertTrue(StudioRemoteRoute.accepts(legacy, baseURL: base))
+        }
+        for kind in ["help", "hint", "ready"] {
+            for option in [1, 8] {
+                let command = route(kind, option)
+                var request = try command.request(baseURL: base, token: "unit")
+                XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+                let bytes = try XCTUnwrap(request.httpBody)
+                XCTAssertEqual(bytes, try command.request(baseURL: base, token: "unit").httpBody)
+                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+                XCTAssertEqual(Set(body.keys), ["teamId", "roomId", "revision", "requestId", "toSlot", "kind", "option"])
+                XCTAssertEqual(body["option"] as? Int, option)
+                XCTAssertEqual(body["requestId"] as? String, id.uuidString)
+                for wrong in ["null", "true", "\"1\"", "1.5", "0", "9", "1,\"option\":2", "1,\"text\":\"x\""] {
+                    let modified = String(decoding: bytes, as: UTF8.self)
+                        .replacingOccurrences(of: "\"option\":\(option)", with: "\"option\":\(wrong)")
+                    request.httpBody = Data(modified.utf8)
+                    XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base), wrong)
+                }
+            }
+        }
+        for bad in [route("thanks", 1), route("help", 0), route("hint", -1), route("ready", 9), route("ready", Int.max)] {
+            XCTAssertThrowsError(try bad.request(baseURL: base, token: "unit"))
+        }
+    }
+
+    func testDiscussionBindsPublicBoardRolesAndNeverConfirmsAnAnswer() throws {
+        let room = UUID(), id = UUID()
+        func board(_ options: [String] = ["桥", "灯"], revision: Int = 4, scene: Int = 5,
+                   game: String = "partners", waiting: Bool = false) -> StudioChannelState {
+            var value = StudioChannelState(roomId: room, revision: revision, scene: scene, game: game,
+                prompt: "对照", options: options, clue: "我的私有线索", waiting: waiting, finished: false,
+                feedback: nil, field: nil)
+            value.mySlot = 3
+            value.peers = [.init(slot: 1, role: "B"), .init(slot: 2, role: "B")]
+            value.signals = []
+            value.discussionEnabled = true
+            return value
+        }
+        var sender = board()
+        var request = StudioRemoteRoute.Signal(teamId: 6, roomId: room, revision: 4, requestId: id,
+                                               toSlot: 2, kind: "ready", option: 2)
+        XCTAssertTrue(sender.canDiscuss(request, team: 6, leader: true))
+        XCTAssertFalse(sender.canDiscuss(request, team: 7, leader: true))
+        XCTAssertFalse(sender.canDiscuss(request, team: 6, leader: false))
+        var legacy = board()
+        legacy.discussionEnabled = nil
+        XCTAssertTrue(legacy.valid)
+        XCTAssertFalse(legacy.canDiscuss(request, team: 6, leader: true))
+        legacy.discussionEnabled = false
+        XCTAssertFalse(legacy.canDiscuss(request, team: 6, leader: true))
+        XCTAssertFalse(board(revision: 5).canDiscuss(request, team: 6, leader: true))
+        XCTAssertFalse(board(game: "quiz").canDiscuss(request, team: 6, leader: true))
+        XCTAssertFalse(board(["桥", "桥"]).canDiscuss(request, team: 6, leader: true))
+        request.option = 3
+        XCTAssertFalse(sender.canDiscuss(request, team: 6, leader: true))
+        request.option = 2
+        let event = try JSONDecoder().decode(StudioChannelState.Interaction.self, from:
+            Data(#"{"id":"\#(id)","fromSlot":3,"toSlot":2,"kind":"ready","option":2,"scene":5}"#.utf8))
+        let route = StudioRemoteRoute.signal(request)
+        XCTAssertFalse(sender.follows(sender, for: route))
+        sender.signals = [event]
+        XCTAssertEqual(sender.discussionText(event, leader: true), "灯")
+        XCTAssertTrue(sender.follows(board(), for: route))
+        XCTAssertFalse(sender.follows(board(["灯", "桥"]), for: route))
+        XCTAssertFalse(sender.follows(board(), for: .answer(.init(teamId: 6, roomId: room, revision: 4,
+                                                                  requestId: id, answer: "灯"))))
+        var waiting = board(revision: 5, waiting: true)
+        waiting.signals = [event]
+        XCTAssertTrue(waiting.follows(sender, for: .state(6)))
+        XCTAssertFalse(waiting.follows(sender, for: route))
+        XCTAssertEqual(waiting.discussionText(event, leader: true), "灯")
+        var next = board(revision: 6, scene: 6)
+        next.signals = [event]
+        XCTAssertFalse(next.valid)
+        XCTAssertNil(next.discussionText(event, leader: true))
+
+        var recipient = board()
+        recipient.mySlot = 2
+        recipient.peers = [.init(slot: 1, role: "B"), .init(slot: 3, role: "A")]
+        recipient.signals = [event]
+        XCTAssertTrue(recipient.valid)
+        XCTAssertTrue(recipient.received(id))
+        XCTAssertNil(recipient.discussionOptions(with: 1, leader: false))
+        XCTAssertEqual(recipient.discussionOptions(with: 3, leader: false), ["桥", "灯"])
+        XCTAssertEqual(recipient.discussionText(event, leader: false), "灯")
+        XCTAssertNil(recipient.discussionText(event, leader: true))
+        recipient.muteRevision = 1
+        recipient.mutedSlots = [3]
+        XCTAssertFalse(recipient.valid)
+        XCTAssertFalse(recipient.received(id))
+        XCTAssertNil(recipient.discussionText(event, leader: false))
+        for (kind, option) in [("thanks", 1), ("help", 3), ("ready", 0)] {
+            sender.signals = [.init(id: id, fromSlot: 3, toSlot: 2, kind: kind, scene: 5, option: option)]
+            XCTAssertFalse(sender.valid)
+        }
+    }
+
     func testMuteAndReportRequireExactAuthenticatedTeamRoomAndSignal() throws {
         let room = UUID(), signal = UUID(), id = UUID()
         let mute = StudioRemoteRoute.Mute(teamId: 3, roomId: room, slot: 2, muted: true,

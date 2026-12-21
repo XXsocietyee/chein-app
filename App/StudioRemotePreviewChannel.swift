@@ -86,6 +86,7 @@ struct StudioClipStage: Hashable {
     @State private var pendingEdit: Task<Void, Never>?
     @State private var storageFailed = false
     @State private var retry: StudioRemoteRoute?
+    @State private var retryDiscussion: StudioChannelRecovery.Binding?
     @State private var operation: Task<Void, Never>?
 
     private var current: Bool {
@@ -181,13 +182,17 @@ struct StudioClipStage: Hashable {
                     }
                     StudioCompanionEntry(api: api, team: source.teamID, room: room, current: { current })
                         .id(room.roomId)
-                    StudioSignalsPanel(room: room, coolingDown: cooldown != nil, reports: reports) { slot, kind in
-                        guard self.room?.roomId == room.roomId, self.room?.revision == room.revision,
-                              self.room?.peers?.contains(where: { $0.slot == slot }) == true,
-                              self.room?.remainingSignals != 0, cooldown == nil else { return }
-                        perform(.signal(.init(teamId: source.teamID, roomId: room.roomId,
-                                              revision: room.revision, requestId: UUID(),
-                                              toSlot: slot, kind: kind)))
+                    StudioSignalsPanel(room: room, leader: leader, coolingDown: cooldown != nil, reports: reports) { slot, kind, option in
+                        guard let latest = self.room, latest.roomId == room.roomId, latest.revision == room.revision,
+                              latest.peers?.contains(where: { $0.slot == slot }) == true,
+                              latest.remainingSignals != 0, cooldown == nil else { return }
+                        let event = StudioRemoteRoute.Signal(teamId: source.teamID, roomId: room.roomId,
+                            revision: room.revision, requestId: UUID(), toSlot: slot, kind: kind, option: option)
+                        if option != nil {
+                            guard latest.canDiscuss(event, team: source.teamID, leader: leader),
+                                  StudioChannelRecovery.Binding(latest) == StudioChannelRecovery.Binding(room) else { return }
+                        }
+                        perform(.signal(event))
                     } mute: { slot, muted in
                         guard let revision = room.muteRevision, let latest = self.room,
                               latest.roomId == room.roomId, latest.muteRevision == revision,
@@ -204,7 +209,7 @@ struct StudioClipStage: Hashable {
                             perform(.signalReport(source.teamID, room.roomId, signal))
                         }
                     }
-                    .id(room.roomId)
+                    .id("\(room.roomId).\(room.revision).\(room.scene).signals")
                 }
                 if leader && retry == nil && room?.finished != false {
                     StudioDirectoryBrowser(session: session, api: api, teamId: source.teamID) {
@@ -477,6 +482,8 @@ struct StudioClipStage: Hashable {
         } else { saveEdits() }
         generation = UUID()
         message = ""
+        let discussion = retryDiscussion
+        retryDiscussion = nil
         retry = nil
         let previous = room
         operation = Task {
@@ -514,7 +521,29 @@ struct StudioClipStage: Hashable {
                 if case .start = route { invalidate(); return }
             }
             var retryRoute = route
+            var beforeCommand = previous
             do {
+                if case .signal(let event) = route, event.option != nil {
+                    let board: StudioChannelState
+                    if let previous { board = previous }
+                    else {
+                        // An unknown result retains only the exact request and a private in-memory
+                        // board binding. Do not replay after a room, role, option or revision change.
+                        guard let discussion else { return }
+                        let readStarted = Date()
+                        board = try await api.send(.state(source.teamID))
+                        guard current, !Task.isCancelled, scenePhase == .active else { return }
+                        guard board.valid else { throw APIError.malformedResponse }
+                        beforeCommand = board
+                        guard discussion == StudioChannelRecovery.Binding(board),
+                              board.canDiscuss(event, team: source.teamID, leader: leader) else {
+                            display(board, readStarted: readStarted)
+                            message = "场次或队友已有变化，未重发选项讨论。"
+                            return
+                        }
+                    }
+                    guard board.canDiscuss(event, team: source.teamID, leader: leader) else { return }
+                }
                 if let target = route.reportTarget {
                     guard target.teamId == source.teamID, previous?.roomId == target.roomId,
                           previous?.received(target.signalId) == true else { return }
@@ -546,7 +575,12 @@ struct StudioClipStage: Hashable {
                 let readStarted = Date()
                 let updated: StudioChannelState = try await api.send(route)
                 guard current, !Task.isCancelled else { return }
-                guard updated.follows(previous, for: route) else { throw APIError.malformedResponse }
+                if case .signal(let event) = route, event.option != nil,
+                   !updated.canDiscuss(event, team: source.teamID, leader: leader) || !updated.follows(beforeCommand, for: route) {
+                    await reread(previous: beforeCommand, generation: generation, note: "未确认选项讨论，请核对本场互动。")
+                    return
+                }
+                guard updated.follows(beforeCommand, for: route) else { throw APIError.malformedResponse }
                 if case .launchPublic(let launch) = route {
                     await reread(previous: updated, generation: generation, note: nil, launch: launch)
                     return
@@ -650,6 +684,9 @@ struct StudioClipStage: Hashable {
                         message = "未能确认开局结果，请先刷新本队试局。"
                     default:
                         retry = route
+                        if case .signal(let event) = route, event.option != nil {
+                            retryDiscussion = previous.map { StudioChannelRecovery.Binding($0) } ?? discussion
+                        }
                         message = "未能确认提交结果，请刷新或重试"
                     }
                 }
@@ -766,6 +803,7 @@ struct StudioClipStage: Hashable {
         copies = []
         resetDraft()
         retry = nil
+        retryDiscussion = nil
         leader = false
         message = "无法确认当前队伍成员身份"
     }
@@ -852,9 +890,10 @@ struct StudioClipStage: Hashable {
 /// P2 本局队友互动。仅供 TEST 试局使用，正式 UI 待设计。
 @MainActor private struct StudioSignalsPanel: View {
     let room: StudioChannelState
+    let leader: Bool
     let coolingDown: Bool
     let reports: [UUID: StudioSignalReceipt]
-    let send: (Int, String) -> Void
+    let send: (Int, String, Int?) -> Void
     let mute: (Int, Bool) -> Void
     let report: (UUID, StudioRemoteRoute.Report.Reason?) -> Void
     @State private var reporting: StudioChannelState.Interaction?
@@ -864,6 +903,15 @@ struct StudioClipStage: Hashable {
         case help
         case hint
         case ready
+
+        var discussionTitle: String? {
+            switch self {
+            case .thanks: return nil
+            case .ready: return String(localized: "我倾向此项")
+            case .help: return String(localized: "我对此项有疑问")
+            case .hint: return String(localized: "请帮我核对此项")
+            }
+        }
 
         var title: String {
             switch self {
@@ -889,7 +937,8 @@ struct StudioClipStage: Hashable {
     private var visibleSignals: [StudioChannelState.Interaction] {
         guard let mine = room.mySlot else { return [] }
         return (room.signals ?? []).filter {
-            $0.fromSlot == mine || $0.toSlot == mine
+            ($0.fromSlot == mine || $0.toSlot == mine) &&
+                ($0.option == nil || room.discussionText($0, leader: leader) != nil)
         }
     }
 
@@ -906,12 +955,29 @@ struct StudioClipStage: Hashable {
                 } else {
                     ForEach(recipients, id: \.slot) { peer in
                         Menu {
+                            if let board = room.discussionOptions(with: peer.slot, leader: leader) {
+                                ForEach(board.indices, id: \.self) { index in
+                                    Menu {
+                                        ForEach(availableKinds, id: \.rawValue) { kind in
+                                            if let title = kind.discussionTitle {
+                                                Button { send(peer.slot, kind.rawValue, index + 1) } label: {
+                                                    Text("\(title) · 发给 \(peer.slot) 号")
+                                                }
+                                                .accessibilityIdentifier("studio.channel.discuss.\(peer.slot).\(index + 1).\(kind.rawValue)")
+                                            }
+                                        }
+                                    } label: {
+                                        Text("第 \(index + 1) 项 · \(board[index])")
+                                    }
+                                }
+                                Divider()
+                            }
                             ForEach(availableKinds, id: \.rawValue) { kind in
                                 Button {
                                     guard peer.slot != mine,
                                           !room.finished || kind == .thanks
                                     else { return }
-                                    send(peer.slot, kind.rawValue)
+                                    send(peer.slot, kind.rawValue, nil)
                                 } label: {
                                     Text(verbatim: kind.title)
                                 }
@@ -937,9 +1003,13 @@ struct StudioClipStage: Hashable {
             } header: {
                 Text(verbatim: "本局队友互动")
             } footer: {
-                Text(verbatim: room.finished
-                     ? "本局已结束，仅可向队友送感谢星。"
-                     : "选择队友发送互动。求助和请提示仅表达请求，不会代替队友作答。")
+                if room.kind == .partners && room.discussionEnabled == true {
+                    Text("功能测试 · 待 UI 设计。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。")
+                } else {
+                    Text(verbatim: room.finished
+                         ? "本局已结束，仅可向队友送感谢星。"
+                         : "选择队友发送互动。求助和请提示仅表达请求，不会代替队友作答。")
+                }
             }
 
             if let muted = room.mutedSlots, !recipients.isEmpty {
@@ -962,12 +1032,16 @@ struct StudioClipStage: Hashable {
                     ForEach(visibleSignals, id: \.id) { signal in
                         let outgoing = signal.fromSlot == mine
                         let otherSlot = outgoing ? signal.toSlot : signal.fromSlot
-                        let title = SignalKind(rawValue: signal.kind)?.title ?? "互动"
+                        let kind = SignalKind(rawValue: signal.kind)
+                        let title = (signal.option == nil ? kind?.title : kind?.discussionTitle) ?? "互动"
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: outgoing
                                  ? "我 → \(otherSlot) 号席位 · \(title)"
                                  : "\(otherSlot) 号席位 → 我 · \(title)")
+                            if let number = signal.option, let text = room.discussionText(signal, leader: leader) {
+                                Text("第 \(number) 项 · \(text)")
+                            }
                             Text(verbatim: signal.scene == 0 ? "结束后" : "第 \(signal.scene) 场")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

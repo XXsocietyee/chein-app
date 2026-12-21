@@ -1,6 +1,142 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "我倾向此项" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I favor this option"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我倾向此项"
+          }
+        }
+      }
+    },
+    "我对此项有疑问" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I have doubts about this option"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我对此项有疑问"
+          }
+        }
+      }
+    },
+    "请帮我核对此项" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help me double-check this option"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请帮我核对此项"
+          }
+        }
+      }
+    },
+    "场次或队友已有变化，未重发选项讨论。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scene or team changed. The note was not resent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "场次或队友已有变化，未重发选项讨论。"
+          }
+        }
+      }
+    },
+    "未确认选项讨论，请核对本场互动。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This discussion is unconfirmed. Check this scene’s interactions."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未确认选项讨论，请核对本场互动。"
+          }
+        }
+      }
+    },
+    "功能测试 · 待 UI 设计。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test UI pending design. Pick a partner and an option to discuss. Each role answers independently. Notes disappear when the scene ends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "功能测试 · 待 UI 设计。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。"
+          }
+        }
+      }
+    },
+    "%@ · 发给 %lld 号" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Send to seat %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 发给 %lld 号"
+          }
+        }
+      }
+    },
+    "第 %lld 项 · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option %lld · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 项 · %@"
+          }
+        }
+      }
+    },
     "本场片段引用无效" : {
       "extractionState" : "manual",
       "localizations" : {

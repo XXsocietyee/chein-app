@@ -381,7 +381,14 @@ enum StudioRemoteRoute {
         let requestId: UUID
         let toSlot: Int
         let kind: String
+        var option: Int? = nil
         static let kinds = ["thanks", "help", "ready", "hint"]
+
+        static func allows(_ kind: String, option: Int?) -> Bool {
+            guard kinds.contains(kind) else { return false }
+            guard let option else { return true }
+            return kind != "thanks" && (1...8).contains(option)
+        }
     }
     struct Mute: Codable {
         let teamId: Int
@@ -595,8 +602,8 @@ enum StudioRemoteRoute {
             type = nil
             body = nil
         case .signal(let event):
-            guard event.teamId > 0, event.revision >= 0, event.toSlot > 0,
-                  Signal.kinds.contains(event.kind) else { throw APIError.invalidRequest }
+            guard event.teamId > 0, (0...Int(Int32.max)).contains(event.revision), event.toSlot > 0,
+                  Signal.allows(event.kind, option: event.option) else { throw APIError.invalidRequest }
             path = "channel/signal"
             type = "application/json"
             body = try Self.jsonBody(event)
@@ -898,7 +905,10 @@ struct StudioChannelState: Decodable {
     var directorB: String? = nil
 
     struct Peer: Decodable { let slot: Int, role: String }
-    struct Interaction: Decodable { let id: UUID, fromSlot: Int, toSlot: Int, kind: String, scene: Int }
+    struct Interaction: Decodable {
+        let id: UUID, fromSlot: Int, toSlot: Int, kind: String, scene: Int
+        var option: Int? = nil
+    }
     var mySlot: Int? = nil
     var peers: [Peer]? = nil
     var signals: [Interaction]? = nil
@@ -925,6 +935,7 @@ struct StudioChannelState: Decodable {
     var hint: String? = nil
     var lastRoute: StudioStory.Route? = nil
     var recap: StudioRecap? = nil
+    var discussionEnabled: Bool? = nil
 
     func checkStation(pin: String?, version: String) async throws {
         guard let releaseId else {
@@ -978,6 +989,41 @@ struct StudioChannelState: Decodable {
             $0.fromSlot != mySlot && mutedSlots?.contains($0.fromSlot) != true } == true
     }
 
+    // The server shuffles once per scene. Never derive candidate numbers from an
+    // author's ordering, the private clue, or the user's own answer.
+    private var discussionBoard: [String]? {
+        guard discussionEnabled == true, !finished, kind == .partners, (1...128).contains(scene), let options,
+              (2...8).contains(options.count), Set(options).count == options.count,
+              options.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { return nil }
+        return options
+    }
+
+    func discussionOptions(with slot: Int, leader: Bool) -> [String]? {
+        // Seats are sorted by member ID, not by role. A is the verified team leader.
+        guard let mySlot, slot != mySlot, let peers,
+              peers.filter({ $0.role == "A" }).count == (leader ? 0 : 1),
+              peers.contains(where: { $0.slot == slot && $0.role == (leader ? "B" : "A") })
+        else { return nil }
+        return discussionBoard
+    }
+
+    func canDiscuss(_ input: StudioRemoteRoute.Signal, team: Int, leader: Bool) -> Bool {
+        guard team == input.teamId, input.roomId == roomId, input.revision == revision,
+              let option = input.option, StudioRemoteRoute.Signal.allows(input.kind, option: option),
+              let board = discussionOptions(with: input.toSlot, leader: leader) else { return false }
+        return option <= board.count
+    }
+
+    func discussionText(_ event: Interaction, leader: Bool) -> String? {
+        guard let option = event.option, let mySlot, event.scene == scene,
+              StudioRemoteRoute.Signal.allows(event.kind, option: option),
+              event.fromSlot == mySlot || (event.toSlot == mySlot && received(event.id)),
+              let board = discussionOptions(with: event.fromSlot == mySlot ? event.toSlot : event.fromSlot, leader: leader),
+              option <= board.count else { return nil }
+        return board[option - 1]
+    }
+
     private var validSignals: Bool {
         if mySlot == nil && peers == nil && signals == nil {
             return remainingSignals == nil && mutedSlots == nil && muteRevision == nil
@@ -996,8 +1042,12 @@ struct StudioChannelState: Decodable {
             let mine = event.fromSlot == mySlot && slots.contains(event.toSlot)
             let theirs = event.toSlot == mySlot && slots.contains(event.fromSlot) &&
                 mutedSlots?.contains(event.fromSlot) != true
-            return (mine || theirs) && StudioRemoteRoute.Signal.kinds.contains(event.kind) &&
-                ((1...128).contains(event.scene) || (event.scene == 0 && event.kind == "thanks" && finished))
+            guard mine || theirs, StudioRemoteRoute.Signal.allows(event.kind, option: event.option) else { return false }
+            if let option = event.option {
+                guard event.scene == scene, let board = discussionBoard else { return false }
+                return option <= board.count
+            }
+            return (1...128).contains(event.scene) || (event.scene == 0 && event.kind == "thanks" && finished)
         }
     }
 
@@ -1074,6 +1124,13 @@ struct StudioChannelState: Decodable {
 
     func follows(_ previous: Self?, for route: StudioRemoteRoute) -> Bool {
         guard valid else { return false }
+        if let previous, roomId == previous.roomId, scene == previous.scene, previous.kind == .partners,
+           previous.discussionEnabled == true, discussionEnabled == true {
+            // Accept a partner's first turn, but never reinterpret a number against a swapped board.
+            guard kind == .partners, let options, let prior = previous.options,
+                  options.count == prior.count,
+                  zip(options, prior).allSatisfy({ $0.0.utf8.elementsEqual($0.1.utf8) }) else { return false }
+        }
         if let previous, roomId == previous.roomId,
            revision < previous.revision || releaseId != previous.releaseId ||
            (previous.style != nil && previous.style != style) ||
@@ -1105,6 +1162,16 @@ struct StudioChannelState: Decodable {
         case .start: return releaseId == nil
         case .state: return true
         case .signal(let input):
+            if let option = input.option {
+                guard let previous, roomId == input.roomId, roomId == previous.roomId,
+                      revision == input.revision, previous.revision == revision, previous.scene == scene,
+                      previous.mySlot == mySlot, previous.waiting == waiting,
+                      StudioRemoteRoute.Signal.allows(input.kind, option: option),
+                      let board = discussionBoard, option <= board.count,
+                      previous.discussionBoard != nil, let mySlot else { return false }
+                return signals?.contains { $0.fromSlot == mySlot && $0.toSlot == input.toSlot &&
+                    $0.kind == input.kind && $0.scene == scene && $0.option == option } == true
+            }
             return roomId == input.roomId && revision >= input.revision && mySlot != nil
         case .site, .releaseDefault, .setDefault, .releaseMine, .journey, .releaseInfo, .listing, .compare, .submissionHistory, .manuscript, .submissionStatus, .submit, .revise, .withdraw,
              .topics, .metrics, .retestPlan, .releaseRetestPlan, .retestSave, .preview, .vault: return false
