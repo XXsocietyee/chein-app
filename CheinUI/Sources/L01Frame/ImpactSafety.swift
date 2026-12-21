@@ -589,7 +589,7 @@ struct ImpactMonthPage: View {
     private var emptyBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: CheinSpace.side) {
-                CheinSeal("足", size: 56, rotation: -6).accessibilityHidden(true)
+                CheinSeal("足", size: 56, off: true).accessibilityHidden(true)
                 L01Text(CheinCopy(zh: "这个月还没有出门", en: "No walks yet this month"))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)

@@ -803,11 +803,13 @@ struct CrewDiaryPage: View {
         let rows = empty ? [] : (entries[day] ?? []).filter { sharing || $0.0 != "我" }
         if empty {
             VStack(spacing: 12) {
-                CheinSeal("游", size: 56)
+                CheinSeal("游", size: 56, off: true)
                 Text(t("这周还没人出门", "Nobody went out this week")).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
                 CheinCapsuleButton(club ? t("看看俱乐部活动", "See club events") : t("约小队出门", "Plan a walk with the crew"), kind: .secondary, haptic: .light) {
                     l05.open(club ? "club-detail" : "team-create")
                 }
+                // Reference crew-diary@empty: an auto-width secondary pill under a grey seal.
+                .fixedSize()
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
