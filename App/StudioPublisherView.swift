@@ -233,6 +233,14 @@ struct RetestTarget: Identifiable {
     var body: some View {
         List {
             if current {
+                if metrics == nil {
+                    Section("工作室作品 · 按开局房间统计") {
+                        NavigationLink("邀请与公开试局 · 分版查看") {
+                            StudioReleaseLibrary(session: session, api: api, reportsOnly: true)
+                        }
+                        .accessibilityIdentifier("studio.publisher.versions")
+                    }
+                }
                 Section {
                     if operation != nil { ProgressView() }
                     if !message.isEmpty { Text(verbatim: message) }
@@ -240,7 +248,7 @@ struct RetestTarget: Identifiable {
                         Button("返回主题列表") { self.metrics = nil; message = "" }
                         Button("刷新本主题数据") { load(.metrics(metrics.topicId)) }
                     } else {
-                        Button("刷新我的已发布主题") { load(.topics(before: nil)) }
+                        Button("刷新普通主题列表") { load(.topics(before: nil)) }
                             .accessibilityIdentifier("studio.publisher.refresh")
                     }
                 }
@@ -250,9 +258,9 @@ struct RetestTarget: Identifiable {
                                               title: "\(node.title) · #\(node.nodeId)")
                     }
                 } else {
-                    Section("本人已发布且在架的主题") {
+                    Section("普通在架主题 · 按参与者统计") {
                         if topics.isEmpty && operation == nil && message.isEmpty {
-                            Text("暂无已上架主题。")
+                            Text("暂无普通在架主题。")
                         }
                         ForEach(topics, id: \.topicId) { item in
                             Button { load(.metrics(item.topicId)) } label: {

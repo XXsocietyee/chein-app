@@ -1,6 +1,142 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "工作室作品 · 按开局房间统计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio works · By session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作室作品 · 按开局房间统计"
+          }
+        }
+      }
+    },
+    "邀请与公开试局 · 分版查看" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited and public sessions by version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请与公开试局 · 分版查看"
+          }
+        }
+      }
+    },
+    "刷新普通主题列表" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh standard themes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新普通主题列表"
+          }
+        }
+      }
+    },
+    "普通在架主题 · 按参与者统计" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listed standard themes · By participant"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通在架主题 · 按参与者统计"
+          }
+        }
+      }
+    },
+    "暂无普通在架主题。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No standard themes are currently listed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无普通在架主题。"
+          }
+        }
+      }
+    },
+    "暂无已审版本。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No approved versions yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无已审版本。"
+          }
+        }
+      }
+    },
+    "TEST 本版数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST · Version report"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 本版数据"
+          }
+        }
+      }
+    },
+    "TEST 工作室数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST · Studio reports"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 工作室数据"
+          }
+        }
+      }
+    },
     "设置 2～15 秒的保持时间。无障碍模式点按即可计时，无需持续按住或保持手机静止。" : {
       "extractionState" : "manual",
       "localizations" : {

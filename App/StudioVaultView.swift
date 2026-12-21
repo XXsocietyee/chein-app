@@ -519,9 +519,11 @@ private enum StudioReviewSelection: Identifiable {
 }
 
 /// Approved copies outlive the temporary vault. This directory never takes an owner ID from the user.
-@MainActor private struct StudioReleaseLibrary: View {
+@MainActor struct StudioReleaseLibrary: View {
     @ObservedObject var session: AppSession
     let api: StudioRemoteAPI
+    var reportsOnly = false
+    @State private var retest: RetestTarget?
     @Environment(\.dismiss) private var dismiss
     @State private var items: [StudioReleasePage.Item] = []
     @State private var more = false
@@ -532,29 +534,42 @@ private enum StudioReviewSelection: Identifiable {
         List {
             if api.current {
                 Section("功能测试 · 待 UI 设计") {
-                    Text("切换或回滚默认邀请码时，打开目标版本。仅限同一项目已上架的审核版本。")
+                    if !reportsOnly {
+                        Text("切换或回滚默认邀请码时，打开目标版本。仅限同一项目已上架的审核版本。")
+                    }
                     Button("刷新本人已审版本") { load(next: false) }
                     if operation != nil { ProgressView() }
                     if !message.isEmpty { Text(message) }
                 }
                 Section("已通过审核，含原云稿已过期的版本") {
+                    if items.isEmpty && operation == nil && message.isEmpty {
+                        Text("暂无已审版本。")
+                    }
                     ForEach(items) { item in
                         NavigationLink {
                             List {
                                 if api.current {
                                     Text(verbatim: "《\(item.title)》· 第 \(item.version) 版")
-                                    if let owner = session.account?.id, owner > 0 {
-                                        NavigationLink("管理本版现场站点") {
-                                            StudioReleaseSiteEntry(session: session, api: api, item: item, owner: owner)
-                                                .id(item.submissionId)
+                                    if reportsOnly {
+                                        StudioJourneyRows(session: session, api: api, submissionId: item.submissionId,
+                                                          digest: item.digest, loading: true, retest: $retest)
+                                    } else {
+                                        if let owner = session.account?.id, owner > 0 {
+                                            NavigationLink("管理本版现场站点") {
+                                                StudioReleaseSiteEntry(session: session, api: api, item: item, owner: owner)
+                                                    .id(item.submissionId)
+                                            }
+                                            .accessibilityIdentifier("studio.release.sites")
                                         }
-                                        .accessibilityIdentifier("studio.release.sites")
+                                        StudioReleaseControls(submissionId: item.submissionId, digest: item.digest,
+                                                              api: api, session: session, selectedVersion: item.version)
                                     }
-                                    StudioReleaseControls(submissionId: item.submissionId, digest: item.digest,
-                                                          api: api, session: session, selectedVersion: item.version)
                                 }
                             }
-                            .navigationTitle("TEST 版本管理")
+                            .navigationTitle(reportsOnly ? "TEST 本版数据" : "TEST 版本管理")
+                            .sheet(item: $retest) { target in
+                                StudioRetestEditor(session: session, api: api, target: target) { retest = nil }
+                            }
                             .privacySensitive()
                         } label: {
                             Text(verbatim: "《\(item.title)》· 第 \(item.version) 版 · #\(item.id)")
@@ -564,12 +579,12 @@ private enum StudioReviewSelection: Identifiable {
                 }
             }
         }
-        .navigationTitle("TEST 我的已审版本")
+        .navigationTitle(reportsOnly ? "TEST 工作室数据" : "TEST 我的已审版本")
         .disabled(operation != nil)
         .privacySensitive()
         .onAppear { if items.isEmpty { load(next: false) } }
         .onChange(of: api.current) { _, current in
-            if !current { operation?.cancel(); items = []; more = false; dismiss() }
+            if !current { operation?.cancel(); retest = nil; items = []; more = false; dismiss() }
         }
         .onDisappear { operation?.cancel(); operation = nil }
     }
@@ -603,7 +618,7 @@ private enum StudioReviewSelection: Identifiable {
     let api: StudioRemoteAPI
     let submissionId: UUID
     let digest: String
-    @State private var loading = false
+    @State var loading = false
     @State private var weeks: [StudioJourney.Week]?
     @State private var selected = 0
     @State private var failed = false
