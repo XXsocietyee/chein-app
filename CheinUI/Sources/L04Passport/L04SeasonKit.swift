@@ -284,12 +284,12 @@ struct L04SeasonSkeleton: View {
     var cells = 4
 
     var body: some View {
-        VStack(spacing: 24) {
+        // Reference passport-sets@loading / stamp-set@loading: the seal circle, then a three-up grid of seal circles.
+        VStack(spacing: 22) {
             Circle().fill(CheinColor.surface).frame(width: 168, height: 168)
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CheinColor.surface).frame(width: 160, height: 28)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 22) {
-                ForEach(0..<cells, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous).fill(CheinColor.surface).frame(height: 150)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 14) {
+                ForEach(0..<max(cells, 6), id: \.self) { _ in
+                    Circle().fill(CheinColor.surface).frame(width: 104, height: 104)
                 }
             }
             .padding(.horizontal, CheinSpace.side)

@@ -114,8 +114,39 @@ struct RoamNearbyPage: View {
                             }
                         }
                     }
+                    if shown == "error" {
+                        // Reference roam-nearby@error: one dark card under the filters, the map stays clear below.
+                        VStack(spacing: CheinSpace.cardGap) {
+                            Text(L03Text.nearbyFail.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .l03Fit()
+                            CheinButton(L03Text.retry.text(lang)) {
+                                if isLive {
+                                    Task { await loadLive() }
+                                } else {
+                                    mode = "loading"
+                                }
+                            }
+                        }
+                        .padding(CheinSpace.side)
+                        .frame(maxWidth: .infinity)
+                        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                        .padding(.horizontal, CheinSpace.side)
+                    }
                     Spacer(minLength: 0)
-                    if usesStrip {
+                    if shown == "loading" || shown == "error" {
+                        // Reference roam-nearby@loading / @error: no dock, only the 附近 corner pill over the map.
+                        corners
+                            .task(id: mode) {
+                                // Live reads leave `loading` themselves.
+                                guard mode == "loading", !isLive else { return }
+                                try? await Task.sleep(for: .milliseconds(700))
+                                guard !Task.isCancelled, mode == "loading" else { return }
+                                mode = "normal"
+                            }
+                    } else if usesStrip {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip

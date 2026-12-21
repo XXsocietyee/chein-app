@@ -276,7 +276,9 @@ final class L01Session: ObservableObject {
     func applyPageState(_ page: String, _ state: String) {
         switch page {
         case "login":
-            if state == "error" || state == "submitting" { loginPhone = "138 0000 0000" }
+            // Reference login@error: ten digits typed, so the 11-digit hint shows and 获取验证码 stays disabled.
+            if state == "error" { loginPhone = "138 0000 00" }
+            if state == "submitting" { loginPhone = "138 0000 0000" }
         case "widgets-gallery":
             switch state {
             case "dawn", "dusk", "night": widgetSky = state
@@ -1240,11 +1242,14 @@ struct L01SignedOut: View {
     var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps")
     @EnvironmentObject private var session: L01Session
 
+    /// Reference privacy-nearby@signed-out: the centred proto.js halo box with an auto-width 登录.
     var body: some View {
-        L01Empty(
+        L01ClubsStateBox(
+            symbol: "person",
             title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
             detail: detail,
-            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+            actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+            halo: true
         ) { session.open("login") }
     }
 }

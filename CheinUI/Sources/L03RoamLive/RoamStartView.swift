@@ -421,11 +421,16 @@ struct RoamStatusPanel: View {
     var body: some View {
         let locked = onPermission != nil
         VStack(spacing: 14) {
-            Image(systemName: locked ? "lock.fill" : "person.fill")
-                .font(.chein(.title2, weight: .semibold))
-                .frame(width: 56, height: 56)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
+            if locked {
+                Image(systemName: "lock.fill")
+                    .font(.chein(.title2, weight: .semibold))
+                    .frame(width: 56, height: 56)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .accessibilityHidden(true)
+            } else {
+                // Reference roam-start@signed-out: the proto.js halo tile, no card.
+                L03HaloTile(symbol: "person")
+            }
             Text((locked ? L03Text.locationOff : L03Text.signInTitle).text(lang))
                 .font(.chein(.title3, weight: .bold))
             Text((locked ? L03Text.locationFollow : L03Text.signInDetail).text(lang))
@@ -454,7 +459,7 @@ struct RoamStatusPanel: View {
         .padding(.horizontal, CheinRadius.card)
         .padding(.vertical, 32)
         .background(CheinColor.settingsGround.opacity(locked ? 0.75 : 0), in: CheinRadius.continuous(CheinRadius.card))
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(locked ? 0.1 : 0), lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
     }
 }

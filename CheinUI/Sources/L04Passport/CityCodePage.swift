@@ -146,7 +146,7 @@ struct CityCodePage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
-            L04StateBox(symbol: symbol, title: title, detail: detail, actionTitle: action, action: run)
+            L04StateBox(symbol: symbol, title: title, detail: detail, actionTitle: action, style: .halo, action: run)
             Spacer(minLength: 0)
         }
     }

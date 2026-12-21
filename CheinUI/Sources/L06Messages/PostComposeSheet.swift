@@ -155,6 +155,8 @@ struct PostComposeView: View {
                 ) { session.go("login") }
                 .accessibilityIdentifier("post-compose.signed-out")
             }
+            // Reference post-compose@signed-out: the page ground under the box, not a black sheet.
+            .background(CheinColor.ground.ignoresSafeArea())
         } else if phase == "success" || phase == "review" {
             done
         } else {

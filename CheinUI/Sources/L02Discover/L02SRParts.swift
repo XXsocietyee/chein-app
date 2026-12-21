@@ -184,12 +184,7 @@ struct L02SRStateBox: View {
 
     var body: some View {
         VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                .background(CheinColor.surface, in: Circle())
-                .accessibilityHidden(true)
+            L02HaloTile(symbol: symbol)
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -206,10 +201,6 @@ struct L02SRStateBox: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
         .padding(.vertical, CheinSpace.sectionTop + CheinSpace.cardGap / 8)
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
-        }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.sectionTop - CheinRadius.xs / 4)
     }

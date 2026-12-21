@@ -214,6 +214,11 @@ struct JourneyReportPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if blocked {
+                        // Reference journey-report@loading / @error / @signed-out: the 本局战报 head stays over the state.
+                        L05Text(copy: CheinCopy(zh: "本局战报", en: "Battle report"), style: .title3, weight: .bold, align: .center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, CheinRadius.xs)
+                            .accessibilityAddTraits(.isHeader)
                         blockedBody
                     } else {
                         reportBody
@@ -294,13 +299,8 @@ struct JourneyReportPage: View {
         busy: Bool = false, action: (() -> Void)? = nil
     ) -> some View {
         VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minWidth: CheinRadius.l * 2, minHeight: CheinRadius.l * 2)
-                .background(CheinColor.secondaryFill, in: Circle())
+            L05HaloTile(symbol: symbol)
                 .padding(.vertical, CheinSpace.sectionTop * 2)
-                .accessibilityHidden(true)
             L05Text(copy: title, style: .title3, weight: .bold, align: .center)
             if let actionTitle, let action {
                 if busy {

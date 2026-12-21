@@ -543,7 +543,9 @@ struct L02HomeFeed: View {
                     }
                 }
                 .padding(.horizontal, CheinSealMetric.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // minWidth 0: the two 228 pt stamps are wider than the screen; without it the row widened the
+                // whole page and pushed every section off the leading edge (home-feed@loading).
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .clipped()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
@@ -613,7 +615,22 @@ struct L02HomeFeed: View {
             session.open(CheinLink.to("activity-list"))
         }) {
             if loading {
-                G1CSkeletonBlock(height: CheinSealMetric.row * 3)
+                // Reference home-feed@loading: the 附近 card keeps three rows (thumb + two lines).
+                VStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        HStack(spacing: 12) {
+                            G1CSkeletonBlock(height: 44, radius: 8, width: 44)
+                            VStack(alignment: .leading, spacing: 6) {
+                                G1CSkeletonBlock(height: 12, radius: 4, width: 140)
+                                G1CSkeletonBlock(height: 10, radius: 4, width: 90)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(height: CheinSealMetric.row)
+                    }
+                }
+                .background(CheinColor.surface.opacity(0.5), in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSealMetric.side)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
             } else if isLive && nearbyTopics.isEmpty && upcomingItems.isEmpty {
