@@ -72,3 +72,10 @@ enum L03RoamLiveContract {
     #expect(L03WalkText.farHint(1_250, .zh) == "还差 1.2 公里才能打卡" || L03WalkText.farHint(1_250, .zh) == "还差 1.3 公里才能打卡")
     #expect(L03WalkText.farHint(42, .en) == "42 m to go before you can check in")
 }
+
+/// QA-260: 开始漫游's 今天 line is the Shanghai day. 2026-12-20 20:00 UTC is Dec 20 in California but Dec 21 in China.
+@Test func roamStartTodayIsTheShanghaiDay() {
+    let instant = Date(timeIntervalSince1970: 1_797_796_800)
+    #expect(L03StartLive.today(.zh, now: instant).contains("21"))
+    #expect(L03StartLive.today(.en, now: instant).contains("21"))
+}

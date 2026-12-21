@@ -352,6 +352,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
     @ViewBuilder private func routeDate(_ fact: RoamPassportHistoryFact) -> some View {
         if let date = sessionClock(fact) {
             Text(date, format: .dateTime.month().day().weekday(.abbreviated))
+                .environment(\.timeZone, RoamShanghaiCalendar.timeZone)
                 .cyText(.caption).foregroundStyle(CYColor.textSecondary)
         } else {
             Text("roamSub.w208.history.dateUnavailable").cyText(.caption).foregroundStyle(CYColor.textSecondary)
@@ -366,6 +367,8 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
                 Text(date, format: .dateTime.month().day().weekday(.abbreviated))
                 if let start = sessionStartText(fact) { Text(verbatim: "· " + start).monospacedDigit() }
             }
+            // QA-260: the walk's China day, as the 漫游记录 row shows it, never the phone's zone.
+            .environment(\.timeZone, RoamShanghaiCalendar.timeZone)
             .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
             .accessibilityElement(children: .combine)
         } else {
@@ -381,7 +384,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
     private func sessionStartText(_ fact: RoamPassportHistoryFact) -> String? {
         guard let date = fact.startedAt.flatMap(passportDate) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
+        calendar.timeZone = RoamShanghaiCalendar.timeZone
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         guard let hour = parts.hour, let minute = parts.minute else { return nil }
         return String(format: "%02d:%02d", hour, minute)

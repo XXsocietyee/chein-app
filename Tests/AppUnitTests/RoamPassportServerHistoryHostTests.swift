@@ -178,3 +178,21 @@ import UIKit
     @ObservedObject var phase:PassportHistoryTestPhase
     var body:some View {NavigationStack {RoamPassportHistoryView(reader:reader)}.environment(\.scenePhase,phase.value)}
 }
+
+/// QA-260: a server-listed 漫游记录 row opens that server record and shows the record page's start date and h:mm duration.
+@MainActor final class RoamPassportHistoryRowSourceTests: XCTestCase {
+    func testServerRowUsesTheServerRecordForIdDateAndDuration() throws {
+        let json = #"{"sessionId":"9001","startedAt":1797796800000,"finishedAt":1797800580000,"distanceM":2300,"shops":2}"#
+        let fact = try JSONDecoder().decode(RoamPassportHistoryFact.self, from: Data(json.utf8))
+        let run = L04PassportLive.run(fact, local: nil)
+        XCTAssertEqual(run.id, "server:9001")
+        XCTAssertEqual(run.recordedAtMs, 1_797_796_800_000)
+        XCTAssertEqual(run.duration, "1:03")
+        XCTAssertEqual(run.seconds, 3780)
+        XCTAssertEqual(L04PassportLive.clockText(59), "0:00")
+    }
+
+    func testShanghaiZoneIsTheChinaZone() {
+        XCTAssertEqual(RoamShanghaiCalendar.timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: 1_797_796_800)), 8 * 3600)
+    }
+}

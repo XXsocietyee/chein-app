@@ -367,11 +367,13 @@ enum L03StartLive {
         )
     }
 
-    static func today(_ lang: CheinLang) -> String {
+    /// QA-260: China roam content keeps the China calendar day (Asia/Shanghai), never the phone's zone.
+    static func today(_ lang: CheinLang, now: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)
         formatter.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "MMMd")
-        let date = formatter.string(from: Date())
+        let date = formatter.string(from: now)
         return lang == .en ? "Today " + date : "今天 " + date
     }
 }
