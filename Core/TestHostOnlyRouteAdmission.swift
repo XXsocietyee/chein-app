@@ -26,7 +26,7 @@ public enum TestHostOnlyRouteAdmission {
             "api/studio/channel/state", "api/studio/channel/report", "api/studio/vault/read", "api/studio/submissions/status", "api/studio/submissions/copy",
             "api/studio/trial/status", "api/studio/public-review/status", "api/studio/companion/state",
             "api/studio/crew/status", "api/studio/crew/phrases", "api/studio/catalog",
-            "api/studio/directory/list", "api/studio/directory/status", "api/studio/directory/history",
+            "api/studio/directory/signing", "api/studio/directory/list", "api/studio/directory/status", "api/studio/directory/history",
             "api/studio/publisher/status", "api/studio/publisher/topics", "api/studio/publisher/metrics", "api/studio/retest/plan",
             "api/studio/releases/default", "api/studio/releases/mine", "api/studio/releases/journey", "api/studio/releases/info", "api/studio/sites/status",
             "api/studio/sites/landmarks", "api/studio/submissions/history", "api/studio/submissions/compare"

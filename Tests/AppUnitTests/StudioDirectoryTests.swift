@@ -13,6 +13,22 @@ final class StudioDirectoryTests: XCTestCase {
         .init(workId: work, revision: revision, teamId: team, requestId: nonce, capabilities: capabilities)
     }
 
+    @MainActor func testSigningPreflightPassesTheInnerTransportOnlyForExactApprovedTestRequest() throws {
+        let request = try StudioDirectoryRoute.signing.request(baseURL: base, token: "unit")
+        let prior = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = prior }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        try TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
+            try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
+            var altered = request
+            altered.httpMethod = "POST"
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(altered))
+            TestHostOnlyRouteAdmission.testHostActive = false
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        }
+    }
+
     func testReadRoutesAreCanonicalAndTrialCannotAliasOtherStatuses() throws {
         let reads: [(StudioDirectoryRoute, String)] = [
             (.trial(id), "trial/status?submissionId=\(id)"),
