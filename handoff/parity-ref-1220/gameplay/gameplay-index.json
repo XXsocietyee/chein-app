@@ -1,0 +1,300 @@
+{
+ "states": [
+  {
+   "id": "play-session",
+   "states": [
+    "normal",
+    "nav",
+    "nav-arrive",
+    "nav-reroute",
+    "nav-weak",
+    "nav-paused",
+    "broadcast",
+    "team-broadcast",
+    "broadcast-off",
+    "menu",
+    "menu-free",
+    "contact",
+    "team-pos",
+    "board",
+    "board-empty",
+    "holding",
+    "station"
+   ]
+  },
+  {
+   "id": "play-kit",
+   "states": [
+    "qa",
+    "type",
+    "branch",
+    "hangman",
+    "sort",
+    "match",
+    "classify",
+    "accusation",
+    "estimate",
+    "random",
+    "bingo",
+    "note",
+    "pref",
+    "coop",
+    "board",
+    "photo",
+    "scan",
+    "reaction",
+    "stopwatch",
+    "countdown",
+    "walk",
+    "compass",
+    "d20",
+    "dice",
+    "coin"
+   ]
+  },
+  {
+   "id": "playkit-holder",
+   "states": [
+    "normal"
+   ]
+  },
+  {
+   "id": "poi-challenge",
+   "states": [
+    "photo",
+    "quiz",
+    "done",
+    "repeat",
+    "too-far",
+    "too-far-block",
+    "loading",
+    "error",
+    "missing-param",
+    "offline",
+    "offline-poi",
+    "node-offline",
+    "no-location",
+    "unconfigured",
+    "pending",
+    "wrong",
+    "photo-missing",
+    "photo-addr",
+    "photo-account",
+    "photo-check",
+    "signed-out"
+   ]
+  },
+  {
+   "id": "fe-play",
+   "states": [
+    "pack",
+    "dealt",
+    "station",
+    "station-done",
+    "all-done",
+    "empty",
+    "expired",
+    "loading",
+    "offline",
+    "signed-out"
+   ]
+  },
+  {
+   "id": "free-explore",
+   "states": [
+    "normal",
+    "loading",
+    "catalog",
+    "unsold",
+    "reserve",
+    "pending",
+    "swap-pending",
+    "review-pending",
+    "empty",
+    "error",
+    "signed-out",
+    "missing-param"
+   ]
+  },
+  {
+   "id": "orienteering",
+   "states": [
+    "normal",
+    "nav",
+    "nav-arrive",
+    "nav-reroute",
+    "nav-weak",
+    "nav-paused"
+   ]
+  },
+  {
+   "id": "orient-world",
+   "states": [
+    "normal"
+   ]
+  },
+  {
+   "id": "play-merchant",
+   "states": [
+    "normal",
+    "loading",
+    "arrived",
+    "photo",
+    "done",
+    "receipt-unknown",
+    "supply-exited",
+    "empty",
+    "signed-out"
+   ]
+  },
+  {
+   "id": "city-fog",
+   "states": [
+    "normal"
+   ]
+  },
+  {
+   "id": "monopoly",
+   "states": [
+    "normal",
+    "nav",
+    "nav-arrive",
+    "nav-reroute",
+    "nav-weak",
+    "nav-paused"
+   ]
+  },
+  {
+   "id": "xmas-intro",
+   "states": [
+    "normal",
+    "loading",
+    "empty"
+   ]
+  },
+  {
+   "id": "xmas-hunt",
+   "states": [
+    "normal",
+    "detail",
+    "book",
+    "flip",
+    "hunting",
+    "xmas-finale",
+    "map-failed",
+    "not-found"
+   ]
+  },
+  {
+   "id": "theme-picker",
+   "states": [
+    "normal",
+    "loading",
+    "empty",
+    "error",
+    "offline"
+   ]
+  },
+  {
+   "id": "theme-editor",
+   "states": [
+    "normal",
+    "submitting",
+    "success",
+    "error"
+   ]
+  },
+  {
+   "id": "play-hub",
+   "states": [
+    "normal",
+    "active",
+    "no-active",
+    "loading",
+    "signed-out"
+   ]
+  },
+  {
+   "id": "play-nav",
+   "states": [
+    "navigating",
+    "arrive",
+    "reroute",
+    "weak",
+    "paused"
+   ]
+  },
+  {
+   "id": "play-recap",
+   "states": [
+    "normal",
+    "explore",
+    "orient",
+    "score",
+    "monopoly"
+   ]
+  }
+ ],
+ "looks": [
+  [
+   "stardust",
+   "星尘"
+  ],
+  [
+   "paper",
+   "纸本"
+  ],
+  [
+   "survival",
+   "末世"
+  ],
+  [
+   "cyber",
+   "城市"
+  ]
+ ],
+ "fonts": [
+  "hand",
+  "song",
+  "kai",
+  "hei",
+  "mono"
+ ],
+ "palOrder": {
+  "stardust": [
+   "default",
+   "blue",
+   "red",
+   "yellow",
+   "white"
+  ],
+  "paper": [
+   "white",
+   "red",
+   "yellow",
+   "blue",
+   "default"
+  ],
+  "survival": [
+   "yellow",
+   "blue",
+   "default",
+   "red",
+   "white"
+  ],
+  "cyber": [
+   "white",
+   "blue",
+   "red",
+   "yellow",
+   "default"
+  ]
+ },
+ "themes": [
+  "一猫三主",
+  "迟到情书",
+  "七封信",
+  "爷爷的画",
+  "旧物罢工"
+ ]
+}
