@@ -250,7 +250,6 @@ struct L01RoamIntroPassportLoading: View {
 struct L01RoamIntroOpenCard: View {
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 0)
             CheinPicture(L01Pictures.aPassportIcon("history"), mode: .fit)
                 .frame(width: L01RoamIntroMetric.openArt, height: L01RoamIntroMetric.openArt)
                 .padding(.bottom, CheinSpace.side)
@@ -264,6 +263,7 @@ struct L01RoamIntroOpenCard: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, minHeight: L01RoamIntroMetric.openMin)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.l)
         .background(CheinPaper.stampPaper, in: CheinRadius.continuous(CheinRadius.l))

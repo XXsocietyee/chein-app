@@ -70,7 +70,7 @@ enum L01RoamWalkMetric {
     static let liveWidth: CGFloat = 225
     static let liveHeight: CGFloat = 107
     static let acRadius: CGFloat = 14
-    static let visitHeight: CGFloat = 103
+    static let visitHeight: CGFloat = 206
     /// `.xcx-shop img` 72 pt, `.xcx-shop` 18 pt corners.
     static let shopPhoto: CGFloat = 72
     static let shopRadius: CGFloat = 18
@@ -368,7 +368,7 @@ struct L01RoamTopCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: L01RoamWalkMetric.visitHeight, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, minHeight: L01RoamWalkMetric.visitHeight, maxHeight: L01RoamWalkMetric.visitHeight, alignment: .bottomLeading)
         .background(
             LinearGradient(colors: [CheinColor.ground, CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom),
             in: CheinRadius.continuous(L01RoamWalkMetric.acRadius)
