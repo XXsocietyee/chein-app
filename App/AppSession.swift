@@ -7645,7 +7645,7 @@ final class AppSession: ObservableObject {
         // silently restore a logged-out account at the next cold start.
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
-        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil
+        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()

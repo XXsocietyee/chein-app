@@ -23,14 +23,21 @@ import SwiftUI
 /// `onOpenURL`, once, after the session has restored, then runs `then` like the root intake does. The app registers
 /// `chein` in CFBundleURLTypes (P1-1); this hook stays for simulator checks without Safari. Release builds compile it to nothing.
 struct DebugOpenURLLaunchArgument: ViewModifier {
+    #if DEBUG
+    @MainActor static var consumed = false
+    #endif
     let session: AppSession
     var then: @MainActor () -> Void = {}
     func body(content: Content) -> some View {
         #if DEBUG
         content.task {
             let arguments = ProcessInfo.processInfo.arguments
-            guard let index = arguments.firstIndex(of: "--debug-open-url"), arguments.indices.contains(index + 1),
+            // QA-195: `.task` runs again whenever the shell remounts (sign-out, account switch), which re-opened a stale
+            // 活动详情 over 登录城瘾. The launch argument is consumed once per process.
+            guard !DebugOpenURLLaunchArgument.consumed,
+                  let index = arguments.firstIndex(of: "--debug-open-url"), arguments.indices.contains(index + 1),
                   let url = URL(string: arguments[index + 1]) else { return }
+            DebugOpenURLLaunchArgument.consumed = true
             for _ in 0..<60 where !session.restorationFinished { try? await Task.sleep(nanoseconds: 100_000_000) }
             let delay = arguments.firstIndex(of: "--debug-open-url-delay").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 0.8
             try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
