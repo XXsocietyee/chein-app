@@ -49,6 +49,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     /// CLB-r7-A-06 (MP js:2488): access/me delegatedRoleCount, shown as 「N 已委派」 beside 角色与权限.
     @State private var delegatedRoleCount = 0
     @State private var showsSettings = false
+    /// QA-185: the page a 俱乐部设置 row chose; pushed only after the sheet has dismissed, never behind it.
+    @State private var settingsNext: ClubDetailR8Route?
     @State private var groupCodeToast: LocalizedStringKey?
     /// CLB-r9-detail-01: the member whose public profile the avatar strip opened.
     @State private var stripProfileMemberID: Int?
@@ -172,12 +174,16 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     }
                 }
             }
-            .cySheet(isPresented: $showsSettings) {
+            .cySheet(isPresented: $showsSettings, onDismiss: {
+                guard let next = settingsNext else { return }
+                settingsNext = nil
+                r8Route = next
+            }) {
                 // CLB-G19: 改为转让主理人 beside 解散 in 危险操作 (owner only, as in the MP).
                 ClubGapSettingsSheet(clubName: club.name, canGovern: club.isOwner,
-                                     onEditClub: { r8Route = .workspace },
-                                     onTransferOwner: { r8Route = management?.governance == nil ? nil : .transferOwner },
-                                     onDissolveClub: { r8Route = .workspace })
+                                     onEditClub: { openFromSettings(.workspace) },
+                                     onTransferOwner: { if management?.governance != nil { openFromSettings(.transferOwner) } },
+                                     onDissolveClub: { openFromSettings(.workspace) })
                     // MP wxml:697-797 row gates: 查看客户 / 报名名册 owner or admin; 活动运营 owner or club:activity:manage;
                     // 角色与权限 owner or club:role:manage.
                     .clubTools(customers: settingsRoute(.customers, allowed: club.isOwner || club.viewerIsAdmin),
@@ -193,9 +199,9 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                         ClubDetailOpenSettingsSection(clubID: club.id, identity: reader.clubIdentity,
                                                       access: operations.access, coordinator: operations.coordinator)
                     } : nil)
-                    .clubMoreTools(publishTopic: club.isOwner ? { r8Route = .publish } : nil,
-                                   aiDesign: club.isOwner ? { r8Route = .aiDesign } : nil,
-                                   members: (club.isOwner || club.viewerIsAdmin) && management != nil ? { r8Route = .members } : nil,
+                    .clubMoreTools(publishTopic: club.isOwner ? { openFromSettings(.publish) } : nil,
+                                   aiDesign: club.isOwner ? { openFromSettings(.aiDesign) } : nil,
+                                   members: (club.isOwner || club.viewerIsAdmin) && management != nil ? { openFromSettings(.members) } : nil,
                                    pendingJoinRequests: club.pendingJoinRequestCount ?? 0)
                     .cySheet()
                     .task {
@@ -1050,7 +1056,14 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     /// CLB-G06: one settings-sheet row's route, or nil (row hidden) without governance or permission.
     private func settingsRoute(_ route: ClubDetailR8Route, allowed: Bool) -> (() -> Void)? {
         guard allowed, management?.governance != nil else { return nil }
-        return { r8Route = route }
+        return { openFromSettings(route) }
+    }
+    /// QA-185: a 俱乐部设置 row closes the sheet first; the page is pushed from the sheet's onDismiss.
+    /// Rows call `dismiss()` before their action, so `showsSettings` may already be false here; the sheet's
+    /// onDismiss still runs after this, once the sheet is gone.
+    private func openFromSettings(_ route: ClubDetailR8Route) {
+        settingsNext = route
+        showsSettings = false
     }
     /// CLB-r7-A-04: MP `chooseActivityTool` flags (detail js:1179-1215) from access/me.
     private func projectPermissions(_ club: ClubRecord) -> ClubManagedProjectPermissions {
