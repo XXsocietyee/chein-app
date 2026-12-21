@@ -165,7 +165,7 @@ struct TopicEditorScreen: View {
         }
     }
 
-    private var editor: some View {
+    private var editorContent: some View {
         ZStack {
             if mode == .publish {
                 CheinAmbientGround().ignoresSafeArea()
@@ -322,6 +322,10 @@ struct TopicEditorScreen: View {
         }
         .animation(CheinMotion.pop, value: toastToken)
         .l18TopicBuzz(buzz)
+    }
+
+    private var editor: some View {
+        editorContent
         .onChange(of: drag?.id) { old, new in
             if new != nil, old == nil {
                 holdAte = true
@@ -375,36 +379,7 @@ struct TopicEditorScreen: View {
             mediaItem = nil
             Task { @MainActor in await uploadLiveMedia(item) }
         }
-        .task(id: live) {
-            guard live == "submitting" else { return }
-            if let data = CheinData.resolve(L18PublishData.self) {
-                guard mode == .publish else {
-                    // 编辑主题 needs the topic's own edit-detail baseline (a topic id), which this entry
-                    // does not carry: never report 已提交审核 for changes that were not sent.
-                    liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
-                    buzz.play(.warning)
-                    live = "failed"
-                    return
-                }
-                guard notebook?.current() == true, !form.requiresTemplateSelection else {
-                    live = "failed"
-                    liveFail = c("请确认账号并重新选择节点玩法。", "Check your account and reselect the games for your stops.")
-                    return
-                }
-                let submitted = form
-                let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
-                guard live == "submitting", notebook?.current() == true, form == submitted else { return }
-                applyTopicSubmit(result)
-                return
-            }
-            guard CheinData.samplesAllowed, notebook == nil else { live = "failed"; return }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            guard live == "submitting" else { return }
-            form.saved = "saved"
-            live = "review"
-            buzz.play(.success)
-            report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
-        }
+        .task(id: live) { await submitIfNeeded() }
         .onChange(of: state) { _, next in live = next }
         .onChange(of: live) { _, next in
             audioChapter = nil
@@ -418,6 +393,37 @@ struct TopicEditorScreen: View {
         .l18Push($pushed)
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
+    }
+
+    private func submitIfNeeded() async {
+        guard live == "submitting" else { return }
+        if let data = CheinData.resolve(L18PublishData.self) {
+            guard mode == .publish else {
+                // 编辑主题 needs the topic's own edit-detail baseline (a topic id), which this entry
+                // does not carry: never report 已提交审核 for changes that were not sent.
+                liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
+                buzz.play(.warning)
+                live = "failed"
+                return
+            }
+            guard notebook?.current() == true, !form.requiresTemplateSelection else {
+                live = "failed"
+                liveFail = c("请确认账号并重新选择节点玩法。", "Check your account and reselect the games for your stops.")
+                return
+            }
+            let submitted = form
+            let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
+            guard !Task.isCancelled, live == "submitting", notebook?.current() == true, form == submitted else { return }
+            applyTopicSubmit(result)
+            return
+        }
+        guard CheinData.samplesAllowed, notebook == nil else { live = "failed"; return }
+        try? await Task.sleep(nanoseconds: 1_600_000_000)
+        guard !Task.isCancelled, live == "submitting", notebook == nil, CheinData.samplesAllowed else { return }
+        form.saved = "saved"
+        live = "review"
+        buzz.play(.success)
+        report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
     }
 
     /// Discarding edits never removes an earlier saved revision.

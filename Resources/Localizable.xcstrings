@@ -1,6 +1,159 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "这些比例怎样计算" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How these rates are calculated"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些比例怎样计算"
+          }
+        }
+      }
+    },
+    "按房间开局周统计。同局多人和重试只计一次，另开房间另计。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each room counts once in the week it opened, regardless of players or retries. Starting a new room counts again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按房间开局周统计。同局多人和重试只计一次，另开房间另计。"
+          }
+        }
+      }
+    },
+    "完成比例 = 完成全稿的房间 ÷ 本版开局房间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completion = rooms finishing the story ÷ rooms started on this version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成比例 = 完成全稿的房间 ÷ 本版开局房间"
+          }
+        }
+      }
+    },
+    "分场通过 = 通过该场的房间 ÷ 进入该场的房间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stage pass rate = rooms passing the stage ÷ rooms entering it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分场通过 = 通过该场的房间 ÷ 进入该场的房间"
+          }
+        }
+      }
+    },
+    "曾答错 = 有错答的房间 ÷ 有判题记录的房间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong answer rate = rooms with a wrong answer ÷ rooms with a judged response"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曾答错 = 有错答的房间 ÷ 有判题记录的房间"
+          }
+        }
+      }
+    },
+    "用时至少两分钟 = 用时满两分钟的房间 ÷ 有效计时且通过的房间。计时包含暂停，超过两小时不计。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two minutes or more = rooms taking at least two minutes ÷ rooms that passed with valid timing. Pauses count. Times over two hours are excluded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用时至少两分钟 = 用时满两分钟的房间 ÷ 有效计时且通过的房间。计时包含暂停，超过两小时不计。"
+          }
+        }
+      }
+    },
+    "离开意愿 = 报告想离开的房间 ÷ 报告过离开意愿或提示的房间。想离开不等于整队退出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intent to leave = rooms reporting an intent to leave ÷ rooms reporting that intent or a hint. The team may still have finished."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离开意愿 = 报告想离开的房间 ÷ 报告过离开意愿或提示的房间。想离开不等于整队退出。"
+          }
+        }
+      }
+    },
+    "二级提示 = 报告过二级提示的房间 ÷ 报告过任一级提示的房间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Second hint = rooms reporting a second hint ÷ rooms reporting any hint"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二级提示 = 报告过二级提示的房间 ÷ 报告过任一级提示的房间"
+          }
+        }
+      }
+    },
+    "分支未触发或报告太少时会显示“待积累”。缺少报告不算零次。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An unvisited branch or too few reports may show as pending. Missing reports do not count as zero."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分支未触发或报告太少时会显示“待积累”。缺少报告不算零次。"
+          }
+        }
+      }
+    },
     "仅可引用本人已审原创图片。观察时间取自素材来源声明，需在 30 天内。不上传照片或读取定位。" : {
       "extractionState" : "manual",
       "localizations" : {

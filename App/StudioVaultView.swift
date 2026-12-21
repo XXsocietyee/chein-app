@@ -717,10 +717,18 @@ private enum StudioReviewSelection: Identifiable {
                         LabeledContent("第 \(row.scene) 场通过比例", value: row.pass.label)
                     }
                 }
-                Text("曾答错按支持判题的记录房间计算。用时按已计时且通过的房间计算，包含暂停。离开意愿按自愿报告过任一动作的房间计算，不代表整队中退。二级提示按报告过玩法提示的房间计算。未采集和不足门槛的明细均不推算。")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text("按开局周分组，采用首次封存时的状态。完成比例按本版开局房间计算，各场通过比例按进入该场的房间计算。未到达的支线也可能显示“待积累”。")
-                    .font(.caption).foregroundStyle(.secondary)
+                DisclosureGroup("这些比例怎样计算") {
+                    Text("按房间开局周统计。同局多人和重试只计一次，另开房间另计。")
+                    Text("完成比例 = 完成全稿的房间 ÷ 本版开局房间")
+                    Text("分场通过 = 通过该场的房间 ÷ 进入该场的房间")
+                    Text("曾答错 = 有错答的房间 ÷ 有判题记录的房间")
+                    Text("用时至少两分钟 = 用时满两分钟的房间 ÷ 有效计时且通过的房间。计时包含暂停，超过两小时不计。")
+                    Text("离开意愿 = 报告想离开的房间 ÷ 报告过离开意愿或提示的房间。想离开不等于整队退出。")
+                    Text("二级提示 = 报告过二级提示的房间 ÷ 报告过任一级提示的房间")
+                    Text("分支未触发或报告太少时会显示“待积累”。缺少报告不算零次。")
+                }
+                .font(.callout)
+                .accessibilityIdentifier("studio.journey.formulas")
             }
         }
     }
