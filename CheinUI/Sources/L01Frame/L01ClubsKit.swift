@@ -176,12 +176,98 @@ extension View {
 
 /// `ui.skeleton('cards')` and `ui.skeleton('list')` from proto.js.
 struct L01ClubsSkeleton: View {
-    enum Kind { case cards, list }
+    /// `cards` / `list` are proto.js `ui.skeleton`; the rest are the page skeletons the 12-20 state references show.
+    enum Kind { case cards, list, clubCards, home, template, impactMonth, impactMemory }
     let kind: Kind
+
+    private func block(_ height: CGFloat, width: CGFloat? = nil, radius: CGFloat = CheinRadius.card) -> some View {
+        CheinRadius.continuous(radius)
+            .fill(CheinColor.surface)
+            .frame(width: width, height: height)
+            .l01ClubsShimmer()
+    }
+
+    /// Two 227 pt cards side by side, the second running off the trailing edge (a horizontal shelf).
+    private func columns(height: CGFloat) -> some View {
+        GeometryReader { geo in
+            HStack(spacing: CheinSpace.side - 1) {
+                block(height, width: (geo.size.width - CheinSpace.side) * 0.615)
+                block(height, width: (geo.size.width - CheinSpace.side) * 0.615)
+            }
+        }
+        .frame(height: height)
+        .clipped()
+    }
+
+    private var listRows: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(0..<5, id: \.self) { _ in
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    block(CheinSpace.rowHeight + 8, width: CheinSpace.rowHeight * 1.8, radius: CheinRadius.s)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        block(CheinSpace.side, radius: CheinRadius.s).padding(.trailing, CheinSpace.side * 3)
+                        block(CheinRadius.s, radius: CheinRadius.s).padding(.trailing, CheinSpace.rowHeight * 1.6)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, CheinRadius.s + 2)
+                }
+            }
+        }
+    }
 
     var body: some View {
         Group {
             switch kind {
+            case .clubCards:
+                VStack(spacing: CheinSpace.side) {
+                    ForEach(0..<3, id: \.self) { _ in block(CheinSpace.rowHeight * 3.55) }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            case .home:
+                VStack(spacing: CheinSpace.side) {
+                    block(CheinSpace.rowHeight * 4.8)
+                    block(CheinSpace.rowHeight - 9, radius: CheinSpace.rowHeight / 2)
+                    columns(height: CheinSpace.rowHeight * 4.7)
+                        .padding(.top, CheinSpace.side + CheinRadius.xs)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            case .template:
+                VStack(spacing: CheinRadius.s) {
+                    columns(height: CheinSpace.rowHeight * 4.85)
+                    VStack(spacing: 0) {
+                        ForEach(0..<3, id: \.self) { i in
+                            HStack(spacing: CheinRadius.s) {
+                                block(CheinSpace.rowHeight - 6, width: CheinSpace.rowHeight - 6, radius: CheinRadius.s)
+                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                    block(CheinRadius.s + 2, width: CheinSpace.rowHeight * 2.6, radius: CheinRadius.xs)
+                                    block(CheinRadius.s, width: CheinSpace.rowHeight * 1.7, radius: CheinRadius.xs)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, CheinRadius.s + 2)
+                            .overlay(alignment: .bottom) {
+                                if i < 2 { Rectangle().fill(CheinColor.secondaryFill.opacity(0.45)).frame(height: 0.5).padding(.leading, CheinSpace.rowHeight + 6) }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .background(CheinColor.surface.opacity(0.6), in: CheinRadius.continuous(CheinRadius.card))
+                }
+                .padding(.horizontal, CheinSpace.side)
+            case .impactMonth:
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    block(CheinSpace.rowHeight * 1.95, width: CheinSpace.rowHeight * 4.15)
+                    block(CheinSpace.rowHeight * 2.2)
+                    listRows
+                }
+                .padding(.horizontal, CheinSpace.side)
+            case .impactMemory:
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    block(CheinSpace.rowHeight * 6.1)
+                    block(CheinSpace.rowHeight * 0.58, radius: CheinRadius.s)
+                    listRows
+                }
+                .padding(.horizontal, CheinSpace.side)
             case .cards:
                 VStack(spacing: CheinRadius.s) {
                     ForEach(0..<3, id: \.self) { _ in
@@ -226,26 +312,32 @@ struct L01ClubsSkeleton: View {
     }
 }
 
-/// `stateBox` from proto.js: centred, hairline-bordered card with a round icon, bold title, grey detail
-/// and an auto-width white pill.
+/// `stateBox` as the 12-20 state references draw it: no card. `halo` is the proto.js `ui.*` box (64 pt raised
+/// tile inside two faint rings, bold 20 pt title, grey detail, white pill); without it the box is the page's
+/// own quiet variant (a plain grey glyph over the title, cream pill) that home / clubs / template / me use.
 struct L01ClubsStateBox: View {
     let symbol: String
     let title: CheinCopy
     var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
+    var halo = false
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
-    @Environment(\.displayScale) private var displayScale
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                .background(CheinColor.surface, in: Circle())
-                .accessibilityHidden(true)
+        VStack(spacing: 0) {
+            if halo {
+                L01HaloTile(symbol: symbol)
+                    .padding(.bottom, CheinRadius.card - 2)
+            } else {
+                Image(systemName: symbol)
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(height: CheinSpace.fieldHeight - 8)
+                    .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 2)
+                    .accessibilityHidden(true)
+            }
             L01Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -256,6 +348,7 @@ struct L01ClubsStateBox: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: CheinSpace.rowHeight * 4.4)
+                    .padding(.top, CheinRadius.xs)
             }
             if let actionTitle, let action {
                 Button {
@@ -263,44 +356,75 @@ struct L01ClubsStateBox: View {
                     action()
                 } label: {
                     Text(actionTitle.text(lang))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(halo ? .body : .subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                        .frame(minHeight: CheinHit.minimum)
+                        .frame(minHeight: halo ? CheinHit.minimum : CheinHit.minimum - 4)
                         .background(CheinColor.primaryFill, in: Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(L01PressStyle())
-                .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
+                .padding(.top, CheinRadius.card + 2)
                 .cheinHaptic(.medium, trigger: taps)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.side * 2 + CheinRadius.xs / 2)
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.secondaryFill, lineWidth: 1 / max(displayScale, 1))
-        }
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs + CheinRadius.xs / 4)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, halo ? CheinSpace.sectionTop : CheinSpace.sectionTop + CheinRadius.l)
+        .padding(.bottom, CheinSpace.sectionTop)
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
+    }
+}
+
+/// The proto.js state icon: a 64 pt raised tile with a hairline edge and a drop shadow, inside two faint rings.
+struct L01HaloTile: View {
+    let symbol: String
+    private static let tile: CGFloat = 64
+    private static let inner: CGFloat = 104
+    private static let outer: CGFloat = 148
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolVariant(.fill)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: Self.tile, height: Self.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.sheet], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.4), radius: 12, y: 8)
+            .background {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.07), lineWidth: 1)
+                        .frame(width: Self.inner, height: Self.inner)
+                    Circle().stroke(Color.white.opacity(0.035), lineWidth: 1)
+                        .frame(width: Self.outer, height: Self.outer)
+                }
+                .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
     }
 }
 
 /// `ui.signedOut` with the page's own detail line.
 struct L01ClubsSignedOut: View {
     var title: CheinCopy = CheinCopy(zh: "登录后查看", en: "Sign in to view")
-    let detail: CheinCopy
+    var detail: CheinCopy? = nil
+    var symbol = "person"
+    var halo = false
     @EnvironmentObject private var session: L01Session
 
     var body: some View {
         L01ClubsStateBox(
-            symbol: "person",
+            symbol: symbol,
             title: title,
             detail: detail,
-            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+            actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+            halo: halo
         ) { session.open("login") }
     }
 }

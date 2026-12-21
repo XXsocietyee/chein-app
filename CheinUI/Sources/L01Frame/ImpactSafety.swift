@@ -480,13 +480,14 @@ struct ImpactMonthPage: View {
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                 detail: CheinCopy(zh: "登录后查看你这个月走过的路线", en: "Sign in to see the routes you walked this month"),
-                actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+                halo: true
             ) { session.open("login") }
             .padding(.top, CheinSpace.sectionTop)
         } else {
             switch value {
             case .loading:
-                L01ClubsSkeleton(kind: .cards)
+                L01ClubsSkeleton(kind: .impactMonth)
                     .padding(.top, CheinSpace.titleToContent)
             case .empty:
                 emptyBody
@@ -496,7 +497,8 @@ struct ImpactMonthPage: View {
                     symbol: "wifi.exclamationmark",
                     title: CheinCopy(zh: "本月足迹加载失败", en: "Couldn't load this month"),
                     detail: CheinCopy(zh: copy.zh, en: copy.en),
-                    actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                    halo: true
                 ) { reloads += 1 }
                 .padding(.top, CheinSpace.sectionTop)
             case .loaded(let month):
@@ -538,21 +540,23 @@ struct ImpactMonthPage: View {
                     liveBody(live)
                 } else if state == "loading" {
                     // State gap (create area): the month is the player's own data; it loads, can fail, needs sign-in.
-                    L01ClubsSkeleton(kind: .cards)
+                    L01ClubsSkeleton(kind: .impactMonth)
                         .padding(.top, CheinSpace.titleToContent)
                 } else if state == "error" {
                     L01ClubsStateBox(
-                        symbol: "wifi.exclamationmark",
-                        title: CheinCopy(zh: "没有加载出来", en: "Couldn't load"),
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                        halo: true
                     ) { session.setState("impact-month", "normal") }
                 } else if state == "signed-out" {
                     L01ClubsStateBox(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                         detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
-                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                        actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+                        halo: true
                     ) { session.open("login") }
                 } else if state == "empty" {
                     emptyBody
@@ -1118,13 +1122,14 @@ struct ImpactMemoryPage: View {
                 .padding(.bottom, CheinSpace.side)
                 if state == "loading" {
                     // State gap (create area): the community map is fetched; a first open waits, a dropped network fails.
-                    L01ClubsSkeleton(kind: .cards)
+                    L01ClubsSkeleton(kind: .impactMemory)
                 } else if state == "error" {
                     L01ClubsStateBox(
-                        symbol: "wifi.exclamationmark",
-                        title: CheinCopy(zh: "没有加载出来", en: "Couldn't load"),
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                        halo: true
                     ) { session.setState("impact-memory", "normal") }
                 } else {
                     memoryBody
