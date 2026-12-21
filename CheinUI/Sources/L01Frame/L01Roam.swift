@@ -104,7 +104,19 @@ struct RoamPage: View {
     private var signedOut: Bool { shown == "signed-out" }
     private var passportOn: Bool { !signedOut && session.roamTab == 1 }
 
+    /// Prototype `xcx-roam-root.js` has three screens: the intro (tickets / passport), the walking map
+    /// (`MAP` states, `L01RoamMapScreen`) and the settle page (`SETTLE` states, `L01RoamSettleScreen`).
     var body: some View {
+        if L01RoamStates.map.contains(state) {
+            L01RoamMapScreen(state: state)
+        } else if L01RoamStates.settle.contains(state) {
+            L01RoamSettleScreen(state: state)
+        } else {
+            introBody
+        }
+    }
+
+    private var introBody: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 header
