@@ -1,4 +1,5 @@
 import Foundation
+import SceneKit
 import XCTest
 @testable import Questify
 
@@ -41,6 +42,49 @@ import XCTest
         XCTAssertEqual(upload.name, source.lastPathComponent)
         XCTAssertTrue(upload.data == original, "The original GLB, not the USDZ preview, goes to the server.")
         XCTAssertNotNil(TemplateScanModelStore(draftID: draft).existing("usdz"))
+        let reopened = try await TemplateScanModelPipeline.faceCount(candidate.localFile)
+        XCTAssertEqual(reopened, 1)
+    }
+
+    func testExportUsesIndependentNodeTreesWithoutMovingOrRewritingSourceMaterials() throws {
+        let scene = SCNScene()
+        let geometry = SCNBox(width: 2, height: 2, length: 2, chamferRadius: 0)
+        let material = SCNMaterial()
+        material.name = "paper"
+        geometry.materials = [material]
+        let group = SCNNode()
+        group.position = SCNVector3(2, 4, -3)
+        let nested = SCNNode(geometry: geometry)
+        nested.position = SCNVector3(1, 0, 0)
+        group.addChildNode(nested)
+        let other = SCNNode(geometry: geometry)
+        other.position = SCNVector3(7, 2, 1)
+        scene.rootNode.addChildNode(group)
+        scene.rootNode.addChildNode(other)
+
+        let first = TemplateScanModelPipeline.exportScene(scene)
+        let second = TemplateScanModelPipeline.exportScene(scene)
+        let prior = try XCTUnwrap(first.rootNode.childNodes.first)
+        let holder = try XCTUnwrap(second.rootNode.childNodes.first)
+        XCTAssertFalse(prior === holder)
+        XCTAssertTrue(holder.parent === second.rootNode)
+        XCTAssertEqual(holder.childNodes.count, 2)
+        let copy = try XCTUnwrap(holder.childNodes.first)
+        let leaf = try XCTUnwrap(copy.childNodes.first)
+        XCTAssertFalse(copy === group || copy === prior.childNodes.first)
+        XCTAssertFalse(leaf === nested || holder.childNodes.last === other)
+        XCTAssertTrue(copy.parent === holder && leaf.parent === copy)
+        XCTAssertEqual(leaf.position.x, 1)
+        XCTAssertEqual(leaf.geometry?.firstMaterial?.name, "paper")
+        XCTAssertEqual(holder.position.x, -5, accuracy: 0.001)
+        XCTAssertEqual(holder.position.y, -1, accuracy: 0.001)
+        XCTAssertEqual(holder.position.z, 1, accuracy: 0.001)
+        XCTAssertEqual(scene.rootNode.childNodes.count, 2)
+        XCTAssertTrue(group.parent === scene.rootNode && other.parent === scene.rootNode)
+        XCTAssertTrue(nested.parent === group)
+        XCTAssertTrue(nested.geometry === geometry && other.geometry === geometry)
+        XCTAssertTrue(geometry.firstMaterial === material)
+        XCTAssertEqual(material.name, "paper")
     }
 
     func testWrongTypeAndFakeGLBStopBeforeAnyDecode() async throws {
