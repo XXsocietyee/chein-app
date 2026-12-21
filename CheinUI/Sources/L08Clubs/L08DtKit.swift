@@ -43,6 +43,9 @@ struct L08DtPushedPage: View {
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
         .environment(\.cheinSystemBack, sessionBacked)
+        // QA-111 (NATIVE-RULES R1): this page is always a `navigationDestination` push, so the bar shows the system
+        // back and edge swipe. The page it hosts (member 主页, 客户, 主题详情 …) must not add its lane-root back too.
+        .environment(\.cheinPushedPage, true)
     }
 
     @ViewBuilder private var page: some View {

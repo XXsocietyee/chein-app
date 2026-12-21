@@ -148,7 +148,12 @@ public struct L02DiscoverScreen: View {
         case "official-inbox": L02OfficialInbox(state: frame.state)
         case "official-mine": L02OfficialMine(state: frame.state)
         case "official-organizer": L02OfficialOrganizer(state: frame.state)
-        case "merchant-intro": L02MerchantIntro(state: frame.state)
+        case "merchant-intro":
+            // QA-182 (OD #12, merchant side light): wherever it is pushed (设置 → 成为商家, 首页, 消息), the bar the
+            // page sits under draws its title and back in dark ink on the cream page; the window's status bar follows
+            // the page's cheinPageColorScheme(.light) (QA-193 mechanism, declared inside L02MerchantIntro).
+            L02MerchantIntro(state: frame.state)
+                .toolbarColorScheme(.light, for: .navigationBar)
         case "search": L02Search(state: frame.state)
         case "search-results": L02SearchResults(state: frame.state)
         case "search-map": L02SearchMap(state: frame.state)

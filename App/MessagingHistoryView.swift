@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 
 /// Retained by the history route. Binding is synchronous during rendering and
@@ -247,7 +248,8 @@ struct MessagingHistoryView: View {
         .background(CYDS.Tone.bg)
         // QA-168: the shell's tab dock steps aside while a chat is open, so the composer (bottom safe-area inset)
         // docks to the bottom edge / keyboard instead of sitting under the dock.
-        .preference(key: CheinHidesDock.self, value: true)
+        // QA-181: only while the chat is on screen; popping it brings the dock back.
+        .cheinHidesDockWhileVisible()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
             // MP im/chat/index.wxml:16-18: the conversation name is a fixed band under an empty bar.

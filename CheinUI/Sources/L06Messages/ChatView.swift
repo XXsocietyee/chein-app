@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 struct L06Bubble: Identifiable, Equatable {
@@ -81,7 +82,8 @@ struct L06ChatView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinAmbientGround().ignoresSafeArea())
         // QA-168: the shell's tab dock steps aside while a chat is open; the composer docks to the bottom / keyboard.
-        .preference(key: CheinHidesDock.self, value: true)
+        // QA-181: only while on screen, so popping the chat brings the dock back.
+        .cheinHidesDockWhileVisible()
         .overlay { recorderOverlay }
         .overlay { liftOverlay }
         .overlay { viewerOverlay }

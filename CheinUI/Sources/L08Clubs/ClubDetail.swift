@@ -107,6 +107,9 @@ struct ClubDetailPage: View {
     /// 分享出去的邀请页: the invite card (club-event) as a modal sheet (owner 12-19: invitations are never pages).
     @State private var inviteShown = false
     @State private var inviteNext: (page: String, state: String, params: [String: String])?
+    /// QA-185: a page chosen in a sheet (俱乐部设置 · 查看客户 / 报名名册 …) opens only after the sheet is gone, so it
+    /// never lands behind the sheet.
+    @State private var afterSheet: (() -> Void)?
 
     private var sheet: L08DetailSheet? {
         get { sheetPile.last }
@@ -118,6 +121,16 @@ struct ClubDetailPage: View {
                 sheetPile.removeAll()
             }
         }
+    }
+
+    /// QA-185: closes the sheet first, then pushes the page (system pattern: dismiss, then navigate).
+    private func goAfterSheet(_ page: String, state: String = "normal", params: [String: String] = [:]) {
+        guard !sheetPile.isEmpty else {
+            go(page, state: state, params: params)
+            return
+        }
+        afterSheet = { go(page, state: state, params: params) }
+        sheet = nil
     }
 
     private func popSheet() {
@@ -381,7 +394,11 @@ struct ClubDetailPage: View {
             .presentationBackground(CheinPaper.ground)
         }
         .cheinHaptic(.medium, trigger: holdPulse)
-        .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
+        .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0, onDismiss: {
+            let next = afterSheet
+            afterSheet = nil
+            next?()
+        }) { AnyView(sheetBody($0)) })
         .l08ReportReason($reporting, lang: lang) { person, reason in reportMember(person, reason: reason) }
         .l08ReportReason($reportingTarget, title: \.title, lang: lang) { ask, reason in liveReport(ask.target, note: reason) }
     }
@@ -2537,11 +2554,11 @@ struct ClubDetailPage: View {
                 L08SectionTitle(copy: CheinCopy(zh: "客户与项目", en: "Customers & projects"))
                 L08Group {
                     if p.customers {
-                        CheinRow(CheinCopy(zh: "查看客户", en: "View customer").text(lang), value: sampleValue(CheinCopy(zh: "41 人", en: "41 people").text(lang))) { go("club-customers", params: clubParams) }
-                        CheinRow(CheinCopy(zh: "报名名册", en: "Sign-up roster").text(lang), value: "\(club.topics)") { go("club-enroll", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "查看客户", en: "View customer").text(lang), value: sampleValue(CheinCopy(zh: "41 人", en: "41 people").text(lang))) { goAfterSheet("club-customers", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "报名名册", en: "Sign-up roster").text(lang), value: "\(club.topics)") { goAfterSheet("club-enroll", params: clubParams) }
                     }
                     if role.owner || p.activities {
-                        CheinRow(CheinCopy(zh: "活动运营", en: "Event operations").text(lang)) { go("club-event-ops", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "活动运营", en: "Event operations").text(lang)) { goAfterSheet("club-event-ops", params: clubParams) }
                     }
                     if projectToolsVisible {
                         CheinRow(CheinCopy(zh: "项目工具", en: "Project tools").text(lang)) { sheet = .projectTools }
@@ -2554,8 +2571,7 @@ struct ClubDetailPage: View {
                     }
                     if p.code && !full {
                         CheinRow(CheinCopy(zh: "出示团码", en: "Show group code").text(lang)) {
-                            sheet = nil
-                            go("club-group-code", state: "ready", params: clubParams)
+                            goAfterSheet("club-group-code", state: "ready", params: clubParams)
                         }
                     }
                 }
@@ -2565,25 +2581,25 @@ struct ClubDetailPage: View {
                 L08Group {
                     if full {
                         CheinRow(CheinCopy(zh: "入会申请", en: "Join request").text(lang), value: club.pending > 0 ? CheinCopy(zh: "\(club.pending) 条待处理", en: "\(club.pending) pending").text(lang) : nil) {
-                            go("club-join-requests", state: club.pending > 0 ? "normal" : "empty", params: clubParams)
+                            goAfterSheet("club-join-requests", state: club.pending > 0 ? "normal" : "empty", params: clubParams)
                         }
                     }
                     if full || p.members || p.roles {
                         CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people").text(lang)) {
-                            go("club-members", state: "manage", params: ["id": club.id])
+                            goAfterSheet("club-members", state: "manage", params: ["id": club.id])
                         }
                     }
                     if p.roles {
-                        CheinRow(CheinCopy(zh: "角色与权限", en: "Roles and permissions").text(lang), value: sampleValue("2")) { go("club-roles", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "角色与权限", en: "Roles and permissions").text(lang), value: sampleValue("2")) { goAfterSheet("club-roles", params: clubParams) }
                     }
                     if role.owner || p.govern {
-                        CheinRow(CheinCopy(zh: "成员治理", en: "Member governance").text(lang)) { go("club-governance", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "成员治理", en: "Member governance").text(lang)) { goAfterSheet("club-governance", params: clubParams) }
                     }
                     if full {
-                        CheinRow(CheinCopy(zh: "通知成员", en: "Notify members").text(lang)) { go("club-notify", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "通知成员", en: "Notify members").text(lang)) { goAfterSheet("club-notify", params: clubParams) }
                     }
                     if role.owner {
-                        CheinRow(CheinCopy(zh: "俱乐部勋章", en: "Club badges").text(lang)) { go("club-badges", params: clubParams) }
+                        CheinRow(CheinCopy(zh: "俱乐部勋章", en: "Club badges").text(lang)) { goAfterSheet("club-badges", params: clubParams) }
                     }
                 }
             }
@@ -2609,13 +2625,13 @@ struct ClubDetailPage: View {
                 }
                 L08SectionTitle(copy: CheinCopy(zh: "经营", en: "Business"))
                 L08Group {
-                    CheinRow(CheinCopy(zh: "俱乐部分润", en: "Club revenue share").text(lang), value: sampleValue("¥1,286.00")) { go("club-settlement", params: clubParams) }
+                    CheinRow(CheinCopy(zh: "俱乐部分润", en: "Club revenue share").text(lang), value: sampleValue("¥1,286.00")) { goAfterSheet("club-settlement", params: clubParams) }
                 }
             }
             if full {
                 L08SectionTitle(copy: CheinCopy(zh: "俱乐部资料", en: "Club profile"))
                 L08Group {
-                    CheinRow(CheinCopy(zh: "编辑资料", en: "Edit profile").text(lang)) { go("club-edit", params: ["id": club.id]) }
+                    CheinRow(CheinCopy(zh: "编辑资料", en: "Edit profile").text(lang)) { goAfterSheet("club-edit", params: ["id": club.id]) }
                 }
             }
         }
@@ -3959,6 +3975,8 @@ private struct L08DtScanWindow: View {
 private struct L08DetailSheetStack: ViewModifier {
     @Binding var pile: [L08DetailSheet]
     let depth: Int
+    /// Runs when the bottom sheet of the pile has finished dismissing (QA-185).
+    var onDismiss: (() -> Void)? = nil
     let content: (L08DetailSheet) -> AnyView
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -3967,7 +3985,7 @@ private struct L08DetailSheetStack: ViewModifier {
         view.sheet(item: Binding(
             get: { pile.indices.contains(depth) ? pile[depth] : nil },
             set: { if $0 == nil, pile.count > depth { pile.removeLast(pile.count - depth) } }
-        )) { item in
+        ), onDismiss: onDismiss) { item in
             content(item)
                 .cheinPresentation(item.kind)
                 .modifier(L08DetailSheetStack(pile: $pile, depth: depth + 1, content: content))

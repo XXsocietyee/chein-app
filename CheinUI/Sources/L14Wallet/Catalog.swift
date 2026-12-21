@@ -74,6 +74,7 @@ public enum L14Wallet {
 
 public struct L14Screen: View {
     @StateObject private var session: L14Session
+    @Environment(\.cheinPushedPage) private var pushed
 
     /// `params` mirrors the prototype's push params: `id` for invoice-detail / invoice-title-edit, `order` for
     /// invoice-apply (opened from an order, which then starts with that order ticked).
@@ -82,8 +83,17 @@ public struct L14Screen: View {
     }
 
     public var body: some View {
-        L14Host(session: session)
-            .environment(\.cheinLang, session.lang)
+        Group {
+            // QA-111 (NATIVE-RULES R1): pushed onto another lane's stack, whose bar has the system back, every wallet
+            // page is a system push and the wallet draws no back of its own. Elsewhere (the frame's own pages) it
+            // keeps its own nav row and edge swipe.
+            if pushed {
+                L14SystemStack(session: session, index: 0)
+            } else {
+                L14Host(session: session)
+            }
+        }
+        .environment(\.cheinLang, session.lang)
     }
 }
 

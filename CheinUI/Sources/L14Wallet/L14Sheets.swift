@@ -371,6 +371,8 @@ struct L14SheetStack: View {
 
 struct L14Host: View {
     @ObservedObject var session: L14Session
+    /// QA-111: the host stack's bar shows the system back for this page (`L14SystemStack`); no back or edge swipe here.
+    var systemBack = false
     @State private var collapsed = false
     @State private var backDrag: CGFloat = 0
     @State private var screenWidth: CGFloat = 1
@@ -421,7 +423,9 @@ struct L14Host: View {
         }
         .l14CounterpartContact(session: session, isPresented: session.sheet == nil || session.sheet == .more ? $session.showContact : .constant(false))
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.routes.count > 1) }
-        .onDisappear { session.newTitleDraft = nil }
+        // Under `L14SystemStack` this host leaves whenever a page is pushed over it (the new-title draft must survive);
+        // the session, and its draft, end with the wallet page there.
+        .onDisappear { if !systemBack { session.newTitleDraft = nil } }
         // Live data: each time a page comes to the top (push, back, first show) it re-reads its data.
         .task(id: session.route.token) { await session.liveLoad() }
         .coordinateSpace(name: "l14")
@@ -515,7 +519,7 @@ struct L14Host: View {
     }
 
     private var canSwipe: Bool {
-        session.routes.count > 1 && session.sheet == nil && session.dialog == nil && session.sheetBehind.isEmpty
+        !systemBack && session.routes.count > 1 && session.sheet == nil && session.dialog == nil && session.sheetBehind.isEmpty
             && !session.showContact && !innerNavigation
     }
 
@@ -530,7 +534,7 @@ struct L14Host: View {
                 .opacity(collapsed || session.route.hasInlineTitle ? 1 : 0)
                 .accessibilityHidden(!(collapsed || session.route.hasInlineTitle))
             HStack(spacing: 0) {
-                CheinBackButton { session.back() }
+                if !systemBack { CheinBackButton { session.back() } }
                 Spacer(minLength: 0)
                 trailing
             }
@@ -587,12 +591,13 @@ struct L14ParallaxModifier: ViewModifier {
 /// The previous page, drawn still under an edge swipe.
 struct L14PeekScreen: View {
     @ObservedObject var session: L14Session
+    var systemBack = false
 
     var body: some View {
         VStack(spacing: 0) {
             if !session.route.hasGrowthNavigation {
                 HStack(spacing: 0) {
-                    if session.routes.count > 1 {
+                    if session.routes.count > 1 && !systemBack {
                         CheinBackButton {}
                     }
                     Spacer(minLength: 0)
@@ -604,6 +609,54 @@ struct L14PeekScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background { session.route.pageGround }
+    }
+}
+
+/// QA-111 (NATIVE-RULES R1): the wallet pushed onto another lane's stack. That bar has the system back, so each
+/// wallet page (`routes[index]`) is its own system push: the system back and edge swipe pop exactly one page and
+/// trim `routes`, and the wallet draws no back of its own. A page under the top one is drawn from a copy of the
+/// session cut at that page, like the page under the frame's edge swipe (`L14PeekScreen`).
+struct L14SystemStack: View {
+    @ObservedObject var session: L14Session
+    let index: Int
+    @State private var below: L14Session?
+
+    var body: some View {
+        page
+            .navigationDestination(isPresented: shown) {
+                AnyView(L14SystemStack(session: session, index: index + 1))
+            }
+            .onChange(of: session.routes.count) { _, _ in below = covered ? snapshot : nil }
+    }
+
+    private var covered: Bool { index < session.routes.count - 1 }
+
+    @ViewBuilder private var page: some View {
+        if index < session.routes.count {
+            if covered {
+                L14PeekScreen(session: snapshot, systemBack: true)
+                    .allowsHitTesting(false)
+            } else {
+                L14Host(session: session, systemBack: true)
+            }
+        } else {
+            // Popped: only the ground is left while the system slide takes the page away.
+            session.route.pageGround.ignoresSafeArea()
+        }
+    }
+
+    /// The cached copy while it still shows this page; a fresh one for the frame the page is first covered.
+    private var snapshot: L14Session {
+        if let below, below.routes.count == index + 1, below.route.token == session.routes[index].token { return below }
+        return session.peek(keeping: index + 1) ?? session
+    }
+
+    private var shown: Binding<Bool> {
+        let session = session, index = index
+        return Binding(
+            get: { session.routes.count > index + 1 },
+            set: { if !$0 { session.popSystem(toCount: index + 1) } }
+        )
     }
 }
 

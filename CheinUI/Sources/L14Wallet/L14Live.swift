@@ -509,9 +509,15 @@ extension L14Session {
 
     // MARK: Points
 
+    /// QA-150: group and row ids are unique across the whole ledger. Rows keep the server order and adjacent rows of
+    /// one month form a group (MP rows.js groupByMonth), so a month can come back later (a back-dated row, or the
+    /// unreadable-time "other" bucket); keyed by month alone, that second group repeated an id, and when 加载更多
+    /// revealed it at the bottom of the list SwiftUI dropped the rows and the page went blank.
     private func l14PointGroups(_ rows: [L14WalletPoint]) -> [L14PointGroup] {
         var groups: [L14PointGroup] = []
+        var seenRows = Set<String>()
         for row in rows {
+            guard seenRows.insert(row.id).inserted else { continue }
             let point = L14Point(
                 id: row.id,
                 reason: CheinCopy(zh: row.reason, en: row.reason),
@@ -523,10 +529,10 @@ extension L14Session {
                 afterKnown: row.after != nil
             )
             let key = row.month.isEmpty ? "other" : row.month
-            if let last = groups.last, last.id == key {
+            if let last = groups.last, last.monthKey == key {
                 groups[groups.count - 1].rows.append(point)
             } else {
-                groups.append(L14PointGroup(id: key, month: l14MonthCopy(row.month), rows: [point]))
+                groups.append(L14PointGroup(id: key + "-" + String(groups.count), month: l14MonthCopy(row.month), rows: [point], monthKey: key))
             }
         }
         return groups

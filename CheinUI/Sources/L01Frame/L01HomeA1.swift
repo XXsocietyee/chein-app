@@ -579,6 +579,7 @@ final class L01HomeModel {
         async let near = data.l01HomeSection(.nearby)
         async let month = data.l01Month()
         async let counts = data.l01HomeCounts()
+        async let stamps = data.l01StampTotal()
         let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
         if Task.isCancelled { return }
         var next = L01HomeContent.empty
@@ -586,7 +587,7 @@ final class L01HomeModel {
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
-        next.pass = L01HomeContent.pass(month: monthLoad, city: city, nearby: next.nearby, lang: lang)
+        next.pass = L01HomeContent.pass(month: monthLoad, stamps: await stamps, city: city, nearby: next.nearby, lang: lang)
         content = next
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
         let failed: Bool = {
@@ -653,18 +654,24 @@ struct L01HomeContent: Equatable {
     )
 
     /// Live card from the monthly recap: this month's stamps as seals (first glyph of each record), padded to a full
-    /// row; 下一枚 is the nearest place on the 附近 list.
-    static func pass(month: CheinLoad<L01LiveMonth>, city: String, nearby: [L01LiveHomeCard], lang: CheinLang) -> L01HomePass {
+    /// row; 下一枚 is the nearest place on the 附近 list. QA-183: the count is the account's stamp total (the album the
+    /// passport opens), the same number 主页 shows; only when that read fails does it fall back to this month's count.
+    static func pass(month: CheinLoad<L01LiveMonth>, stamps: CheinLoad<Int>, city: String, nearby: [L01LiveHomeCard], lang: CheinLang) -> L01HomePass {
         var pass = empty.pass
         let nearest = nearby.first { $0.distance != nil }
         pass.next = nearest?.title
         pass.distance = nearest?.distance
+        var total: Int?
+        if case .loaded(let value) = stamps {
+            total = value
+            pass.count = value
+        }
         guard case .loaded(let value) = month else {
             pass.kicker = city
             return pass
         }
         pass.kicker = CheinCopy(zh: "\(value.month)月 · \(city)", en: "\(value.month)/\(value.year) · \(city)").text(lang)
-        pass.count = value.stamps
+        pass.count = total ?? value.stamps
         var seals: [L01HomeSeal] = value.items.prefix(12).compactMap { item in
             item.title.first.map { L01HomeSeal(glyph: String($0), stamped: true) }
         }

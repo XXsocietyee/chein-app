@@ -105,8 +105,6 @@ private struct L06RouteStack: View {
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.stack.count > 1) }
-        // QA-168: a pushed chat (DM or group) hides the shell dock; set here too, outside the navigation stack.
-        .background { Color.clear.preference(key: CheinHidesDock.self, value: ["im-chat", "channel-chat"].contains(session.stack.last?.pageID ?? "")) }
         .onAppear { session.lang = lang }
         .onChange(of: lang) { _, new in session.lang = new }
     }

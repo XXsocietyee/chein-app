@@ -91,13 +91,15 @@ public struct InvoiceLaunchOrder: Decodable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         orderId = try InvoiceLaunchWire.id(c, .orderId)
-        issuerId = try c.decodeIfPresent(InvoiceLaunchWire.ExactID.self, forKey: .issuerId)?.value
-        issuerName = try c.decodeIfPresent(String.self, forKey: .issuerName)
-        orderSource = try c.decodeIfPresent(String.self, forKey: .orderSource)
-        amount = try c.decode(Decimal.self, forKey: .amount)
-        orderTitle = try c.decodeIfPresent(String.self, forKey: .orderTitle)
-        ticketName = try c.decodeIfPresent(String.self, forKey: .ticketName)
-        paymentTime = try c.decodeIfPresent(InvoiceLaunchTime.self, forKey: .paymentTime)
+        // QA-180: display fields are read the way MP user-invoice.js `order()` reads them. Only the order
+        // id and the amount can fail a row; an unreadable issuer id is "no issuer" (MP `exactId` → '').
+        issuerId = InvoiceLaunchWire.optionalID(c, .issuerId)
+        issuerName = InvoiceLaunchWire.text(c, .issuerName)
+        orderSource = InvoiceLaunchWire.text(c, .orderSource)
+        amount = try InvoiceLaunchWire.amount(c, .amount)
+        orderTitle = InvoiceLaunchWire.text(c, .orderTitle)
+        ticketName = InvoiceLaunchWire.text(c, .ticketName)
+        paymentTime = InvoiceLaunchWire.time(c, .paymentTime)
     }
     func validate() throws {
         guard orderId > 0, orderSource == nil || orderSource == "registration",
@@ -142,6 +144,8 @@ public enum InvoiceLaunchTime: Decodable, Equatable {
     public init(from decoder: Decoder) throws {
         let value = try decoder.singleValueContainer()
         if let milliseconds = try? value.decode(Int64.self) { self = .epochMilliseconds(milliseconds) }
+        else if let milliseconds = try? value.decode(Double.self), milliseconds.isFinite,
+                abs(milliseconds) < 9.0e15 { self = .epochMilliseconds(Int64(milliseconds.rounded())) }
         else { self = .text(try value.decode(String.self)) }
     }
 }
@@ -179,24 +183,28 @@ public struct InvoiceLaunchApplication: Decodable, Equatable {
         requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
         applicationNo = try c.decode(String.self, forKey: .applicationNo)
         status = try c.decode(InvoiceLaunchStatus.self, forKey: .status)
-        titleType = try c.decode(String.self, forKey: .titleType)
-        titleName = try c.decode(String.self, forKey: .titleName)
+        // QA-180: MP user-invoice.js `application()` requires only id, status, requestId, applicationNo,
+        // totalAmount, orderCount and orders. Title and the other display fields are read leniently
+        // (`String(value.x || '')`), so a null / missing / numeric one no longer fails the whole detail.
+        titleType = InvoiceLaunchWire.text(c, .titleType) ?? ""
+        titleName = InvoiceLaunchWire.text(c, .titleName) ?? ""
         taxNoMasked = try c.decodeIfPresent(String.self, forKey: .taxNoMasked)
-        totalAmount = try c.decode(Decimal.self, forKey: .totalAmount)
+        totalAmount = try InvoiceLaunchWire.amount(c, .totalAmount)
         orderCount = try c.decode(Int.self, forKey: .orderCount)
-        provider = try c.decodeIfPresent(String.self, forKey: .provider)
-        invoiceNo = try c.decodeIfPresent(String.self, forKey: .invoiceNo)
-        rejectReason = try c.decodeIfPresent(String.self, forKey: .rejectReason)
-        issuedAt = try c.decodeIfPresent(InvoiceLaunchTime.self, forKey: .issuedAt)
-        createTime = try c.decodeIfPresent(InvoiceLaunchTime.self, forKey: .createTime)
+        provider = InvoiceLaunchWire.text(c, .provider)
+        invoiceNo = InvoiceLaunchWire.text(c, .invoiceNo)
+        rejectReason = InvoiceLaunchWire.text(c, .rejectReason)
+        issuedAt = InvoiceLaunchWire.time(c, .issuedAt)
+        createTime = InvoiceLaunchWire.time(c, .createTime)
         orders = try c.decode([InvoiceLaunchOrder].self, forKey: .orders)
-        replayed = try c.decodeIfPresent(Bool.self, forKey: .replayed)
-        issuerName = try c.decodeIfPresent(String.self, forKey: .issuerName)
-        reconciliationStatus = try c.decodeIfPresent(String.self, forKey: .reconciliationStatus)
+        replayed = try? c.decodeIfPresent(Bool.self, forKey: .replayed)
+        issuerName = InvoiceLaunchWire.text(c, .issuerName)
+        reconciliationStatus = InvoiceLaunchWire.text(c, .reconciliationStatus)
     }
     func validate(summary: Bool = false) throws {
-        guard id > 0, requestId.map(InvoiceLaunchWire.requestID) != false, !applicationNo.isEmpty, ["PERSONAL", "COMPANY"].contains(titleType),
-              !titleName.isEmpty, InvoiceLaunchWire.masked(taxNoMasked), !totalAmount.isNaN,
+        // Title type/name are display snapshots (MP shows '' and hides the type row); they never fail the read.
+        guard id > 0, requestId.map(InvoiceLaunchWire.requestID) != false, !applicationNo.isEmpty,
+              InvoiceLaunchWire.masked(taxNoMasked), !totalAmount.isNaN,
               orderCount > 0, (summary && orders.isEmpty || orders.count == orderCount),
               Set(orders.map(\.orderId)).count == orders.count else { throw InvoiceLaunchIssue.malformed }
         try orders.forEach { try $0.validate() }
@@ -266,6 +274,31 @@ enum InvoiceLaunchWire {
     }
     static func id<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) throws -> Int64 {
         try c.decode(ExactID.self, forKey: key).value
+    }
+    /// MP `value.x == null ? '' : exactId(value.x)`: an absent, null or unreadable id is no id.
+    static func optionalID<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> Int64? {
+        try? c.decodeIfPresent(ExactID.self, forKey: key)?.value
+    }
+    /// MP `String(value.x || '')`: text, or a number the server wrote as a number. Anything else is absent.
+    static func text<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> String? {
+        if let value = try? c.decodeIfPresent(String.self, forKey: key) { return value }
+        if let value = try? c.decodeIfPresent(Int64.self, forKey: key) { return String(value) }
+        if let value = try? c.decodeIfPresent(Decimal.self, forKey: key) { return NSDecimalNumber(decimal: value).stringValue }
+        return nil
+    }
+    /// A Jackson `Date` (epoch milliseconds or text). Anything unreadable shows no time instead of failing the read.
+    static func time<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> InvoiceLaunchTime? {
+        try? c.decodeIfPresent(InvoiceLaunchTime.self, forKey: key)
+    }
+    /// Server-owned money, as MP user-invoice.js accepts it: a JSON number, or the plain decimal text its
+    /// `/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/` check allows (`"12.34"`, `"0"`). Null, missing, `""` and any other
+    /// text still fail, so an unknown amount is never shown as 0.
+    static func amount<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) throws -> Decimal {
+        if let number = try? c.decode(Decimal.self, forKey: key) { return number }
+        let text = try c.decode(String.self, forKey: key)
+        guard text.range(of: "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,2})?$", options: .regularExpression) != nil,
+              let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { throw InvoiceLaunchIssue.malformed }
+        return value
     }
 
     static func requestID(_ value: String) -> Bool {
