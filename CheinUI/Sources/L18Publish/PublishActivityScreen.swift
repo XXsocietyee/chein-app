@@ -184,7 +184,8 @@ struct PublishActivityScreen: View {
         .accessibilityIdentifier(opened ?? "publish-activity")
         // Prototype r2 nav: the step name on the wizard, no title on the state screens.
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
-        .l18TitleMode(large: true)
+        // The state screens have no title, so no empty large-title band above them (12-21 pairs: ~30 pt low).
+        .l18TitleMode(large: wizardStates.contains(live))
         .l18EditorCancel(dirty: editing && dirty, shell: L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
