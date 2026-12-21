@@ -81,6 +81,7 @@ struct RoamNearbyPage: View {
                     // The empty strip (prototype `normal`) leaves the map empty around the viewer.
                     pins: isLive || (usesStrip && stripTeams.isEmpty) ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
                     showDot: shown != "no-permission" && shown != "signed-out",
+                    systemDot: isLive,
                     teams: usesStrip ? stripTeams : (showTeams ? teams : []),
                     liveCoordinate: { id in
                         guard let team = liveTeam(id), let lat = team.latitude, let lng = team.longitude else { return nil }
@@ -974,7 +975,7 @@ struct RoamNearbyPage: View {
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            CheinButton(L03Text.done.text(lang)) { sheet = nil }
+            // QA-240: Done is the header's system `.confirmationAction` only; no second 完成 under the options.
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1075,6 +1076,11 @@ struct L03NearbyMap: View {
     let radiusMeters: Double
     var pins: [L03POI] = []
     var showDot = true
+    /// QA-241: live maps show the viewer with the system user location. MapKit draws it in the map's own datum
+    /// (GCJ-02 inside mainland China), the datum the server's team and place coordinates are already in, so every point
+    /// on this map lines up. The drawn dot sat on `area`, the search centre (a GCJ-02 fix, a picked area or the
+    /// fallback point), which is not where the viewer is. Previews keep the drawn dot at the sample centre.
+    var systemDot = false
     var teams: [L03Team] = []
     /// A live team's own coordinate; teams without one are placed from their drawing position.
     var liveCoordinate: (String) -> CLLocationCoordinate2D? = { _ in nil }
@@ -1121,7 +1127,10 @@ struct L03NearbyMap: View {
                 }
                 .annotationTitles(.hidden)
             }
-            ForEach(showDot ? [0] : [], id: \.self) { _ in
+            if showDot && systemDot {
+                UserAnnotation()
+            }
+            ForEach(showDot && !systemDot ? [0] : [], id: \.self) { _ in
                 Annotation(L03NearbyCopy.nearby.text(lang), coordinate: area, anchor: .center) {
                     L03MapDot(scale: 1)
                         .allowsHitTesting(false)

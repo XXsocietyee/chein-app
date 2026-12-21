@@ -70,14 +70,16 @@ public struct IMSafetyMenu: Equatable {
     public let items: [Item]
     public init(conversation: MessagingConversation?, blockedByMe: Bool?) {
         if conversation?.kind == .system { items = [.hide]; return }
+        // QA-244: a group has no single peer to block, and leaving it is not 隐藏会话; its menu keeps 举报.
+        if conversation?.kind == .group { items = [.report]; return }
         items = [.report, blockedByMe == true ? .unblock : .block, .hide]
     }
 
     /// Chat `doReportPeer`. Kept off `Item` so existing menu switches stay exhaustive.
-    /// True for every non-system conversation. The F-agent inserts the row.
+    /// True for direct and merchant conversations. The F-agent inserts the row. A group has no single 对方 (QA-244).
     public static func offersPeerReport(conversation: MessagingConversation?) -> Bool {
         guard let conversation else { return false }
-        return conversation.kind != .system
+        return conversation.kind != .system && conversation.kind != .group
     }
 }
 
