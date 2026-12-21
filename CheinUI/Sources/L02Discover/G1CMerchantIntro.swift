@@ -133,9 +133,22 @@ struct G1CMerchantIntro: View {
     private var content: some View {
         switch current {
         case "loading":
+            // Reference merchant-intro@loading: one white card with three skeleton rows (block + two lines).
             VStack(spacing: 0) {
-                G1CSkeletonBlock(height: CheinSealMetric.row * 3, palette: m)
+                ForEach(0..<3, id: \.self) { _ in
+                    HStack(spacing: 12) {
+                        G1CSkeletonBlock(height: 40, radius: 10, width: 40, palette: m)
+                        VStack(alignment: .leading, spacing: 8) {
+                            G1CSkeletonBlock(height: 12, radius: 4, width: 150, palette: m)
+                            G1CSkeletonBlock(height: 10, radius: 4, width: 100, palette: m)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: CheinSealMetric.row)
+                }
             }
+            .background(m.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, G1CMIMetric.side)
             .padding(.top, CheinSealMetric.section)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))

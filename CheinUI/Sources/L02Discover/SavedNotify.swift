@@ -1138,7 +1138,7 @@ struct L02NotifySettings: View {
     private var gapState: some View {
         if live == "signed-out" {
             L02SNStateBox(
-                symbol: "lock",
+                symbol: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
                 detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Log in to choose which reminders you get").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
@@ -1154,9 +1154,20 @@ struct L02NotifySettings: View {
                 action: retry
             )
         } else {
+            // Reference notify-settings@loading: proto.js `ui.skeleton('list')`, a 112×70 block and two lines per row.
             VStack(spacing: CheinRadius.s) {
-                ForEach(0..<6, id: \.self) { _ in
-                    L02SNShimmer(height: CheinHit.minimum, radius: CheinRadius.s)
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(alignment: .top, spacing: CheinRadius.s) {
+                        L02SNShimmer(height: CheinSpace.rowHeight + 8, radius: CheinRadius.s)
+                            .frame(width: CheinSpace.rowHeight * 1.8)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            L02SNShimmer(height: CheinSpace.side, radius: CheinRadius.s)
+                                .padding(.trailing, CheinSpace.side * 3)
+                            L02SNShimmer(height: CheinRadius.s, radius: CheinRadius.s)
+                                .padding(.trailing, CheinSpace.rowHeight * 1.6)
+                        }
+                        .padding(.top, CheinRadius.s + 2)
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
