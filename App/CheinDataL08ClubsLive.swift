@@ -445,6 +445,60 @@ final class L08ClubsLive: L08ClubsData {
         }
     }
 
+    /// QA-243: 本团贡献榜 from `api/club/leaderboard` (MP detail js loadLeaderboard), folded by the same
+    /// `ClubInlineLeaderboardModel.fold` the native club page uses; copy and numbers as that page formats them.
+    func clubBoard(clubID: String, sort: Int) async -> CheinLoad<[L08LiveBoardRow]> {
+        guard let session, let id = Int(clubID), id > 0 else { return .failed(message: "") }
+        let access = session.clubGovernanceAccess
+        guard access.isConfigured else { return .failed(message: "") }
+        let sorts: [ClubInlineLeaderboardModel.Sort] = [.composite, .mileage, .duration]
+        let mode = sorts[min(max(sort, 0), sorts.count - 1)]
+        do {
+            let snapshot = try await access.read(.leaderboard, scope: ClubGovernanceScope(clubID: id),
+                                                 options: ["sortBy": .string(mode.rawValue)])
+            let values = snapshot.value.array ?? snapshot.value["rows"].array ?? []
+            let rows = ClubInlineLeaderboardModel.fold(values, myMemberID: session.account?.id)
+            guard !rows.isEmpty else { return .empty }
+            let zh = Locale(identifier: "zh_Hans_CN"), en = Locale(identifier: "en_US")
+            return .loaded(rows.map { row in
+                L08LiveBoardRow(id: row.id, memberID: row.memberID, rank: row.rank, name: row.nickname,
+                                avatarURL: row.avatar ?? "",
+                                detailZH: Self.boardMeta(row, locale: zh), detailEN: Self.boardMeta(row, locale: en),
+                                pointsZH: Self.boardPrimary(row, mode, locale: zh), pointsEN: Self.boardPrimary(row, mode, locale: en),
+                                me: row.isMe, hidden: row.hiddenCount)
+            })
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    private static func boardMileage(_ row: ClubInlineLeaderboardModel.Row, locale: Locale) -> String {
+        row.mileage.formatted(.number.precision(.fractionLength(1)).locale(locale)) + " km"
+    }
+
+    private static func boardDuration(_ row: ClubInlineLeaderboardModel.Row, locale: Locale) -> String {
+        guard row.durationMin > 0 else { return "—" }
+        let hours = row.durationMin / 60, minutes = row.durationMin % 60
+        return hours > 0 ? String(format: appLocalized("clubR8.lb.hoursMinutes %lld %lld", locale: locale), hours, minutes)
+            : String(format: appLocalized("clubR8.lb.minutes %lld", locale: locale), minutes)
+    }
+
+    private static func boardMeta(_ row: ClubInlineLeaderboardModel.Row, locale: Locale) -> String {
+        let mileage = boardMileage(row, locale: locale), duration = boardDuration(row, locale: locale)
+        return appLocalized("clubR8.lb.meta \(row.clearCount) \(mileage) \(duration)", locale: locale)
+    }
+
+    private static func boardPrimary(_ row: ClubInlineLeaderboardModel.Row, _ sort: ClubInlineLeaderboardModel.Sort,
+                                     locale: Locale) -> String {
+        switch sort {
+        case .mileage: return boardMileage(row, locale: locale)
+        case .duration: return boardDuration(row, locale: locale)
+        case .composite:
+            return String(format: appLocalized("clubR8.lb.points %@", locale: locale),
+                          row.score.formatted(.number.precision(.fractionLength(1)).locale(locale)))
+        }
+    }
+
     /// The level 主页 shows (CheinDataL01FrameLive profile: growth center, then play progress). Nil when neither answers.
     private func homeLevel(_ session: AppSession) async -> Int? {
         let reader = session.growthCenterReader
