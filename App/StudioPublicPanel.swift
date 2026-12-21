@@ -42,8 +42,9 @@ struct StudioPublicPanelState {
 
     /// The navigation argument pins the approved source, not its mutable invitation status.
     func matches(_ source: StudioReleaseInfo, after previous: StudioReleaseInfo?,
-                 priorReview: StudioPublicReview? = nil) -> Bool {
-        guard valid, info.matches(id: source.submissionId, digest: source.digest, after: source),
+                 priorReview: StudioPublicReview? = nil, priorPointer: StudioPublicPointer? = nil) -> Bool {
+        guard valid, pointer.follows(priorPointer),
+              info.matches(id: source.submissionId, digest: source.digest, after: source),
               review.matches(info, after: priorReview),
               info.matches(id: source.submissionId, digest: source.digest, after: previous) else { return false }
         if pointer.visible && pointer.submissionId == info.submissionId {
@@ -162,6 +163,7 @@ struct StudioPublicPanelState {
         func canSend(over latest: StudioPublicPanelState?, at now: Date) -> Bool {
             let current = latest ?? base
             guard receipt == nil, current.info == base.info,
+                  current.pointer.follows(base.pointer),
                   base.allows(action, at: now), current.allows(action, at: now) else { return false }
             switch action {
             case .apply:
@@ -180,7 +182,7 @@ struct StudioPublicPanelState {
 
         func verified(by read: StudioPublicPanelState) -> Bool {
             guard read.valid, read.info == base.info, read.review.matches(read.info, after: base.review),
-                  let receipt else { return false }
+                  read.pointer.follows(base.pointer), let receipt else { return false }
             switch (route, receipt) {
             case (.apply(let p), .review(let r)):
                 return r == read.review && r.status == .pending
@@ -241,6 +243,7 @@ struct StudioPublicPanel: View {
     @State private var data: Model?
     @State private var lastRelease: StudioReleaseInfo?
     @State private var lastReview: StudioPublicReview?
+    @State private var lastPointer: StudioPublicPointer?
     @State private var draft = Model.Draft()
     @State private var prompt: Model.Attempt?
     @State private var pending: Model.Attempt?
@@ -299,6 +302,17 @@ struct StudioPublicPanel: View {
                             Text("作品尚无公开版本")
                         }
                         LabeledContent("发布修订号", value: "\(data.pointer.revision)")
+                        if let rehearsal = data.pointer.rehearsal {
+                            DisclosureGroup("TEST 路线模拟") {
+                                Text("无需编程，系统会自动按路线模拟。共用场景按经过次数统计，不代表玩家作答、实地验证或评分。")
+                                LabeledContent("剧本场数", value: String(rehearsal.scenes))
+                                LabeledContent("模拟路线数", value: String(rehearsal.paths))
+                                LabeledContent("累计经过场次", value: String(rehearsal.visits))
+                                LabeledContent("其中合作场次", value: String(rehearsal.cooperative))
+                                LabeledContent("其中玩法库场次", value: String(rehearsal.kitBoards))
+                                LabeledContent("模拟回合数", value: String(rehearsal.turns))
+                            }
+                        }
                     }
                     Section("个人免费公开再审") {
                         TimelineView(.explicit([Date.distantPast, StudioPublisherGrant.date(data.grant.expiresAt ?? 0)])) { _ in
@@ -407,6 +421,7 @@ struct StudioPublicPanel: View {
         owner = nil
         lastRelease = nil
         lastReview = nil
+        lastPointer = nil
         data = nil
         pending = nil
         prompt = nil
@@ -471,10 +486,11 @@ struct StudioPublicPanel: View {
                 let release: StudioReleaseInfo = try await api.send(.releaseInfo(info.submissionId))
                 guard live(expected) else { return }
                 let latest = Model(info: release, grant: grant, review: review, pointer: pointer)
-                guard latest.matches(info, after: lastRelease, priorReview: lastReview)
+                guard latest.matches(info, after: lastRelease, priorReview: lastReview, priorPointer: lastPointer)
                 else { throw APIError.malformedResponse }
                 lastRelease = release
                 lastReview = review
+                lastPointer = pointer
                 data = latest
                 draft = .init()
                 if let refusal {

@@ -1,6 +1,142 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "TEST 路线模拟" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST route simulation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TEST 路线模拟"
+          }
+        }
+      }
+    },
+    "剧本场数" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scenes in story"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剧本场数"
+          }
+        }
+      }
+    },
+    "模拟路线数" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routes simulated"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模拟路线数"
+          }
+        }
+      }
+    },
+    "累计经过场次" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scene visits across routes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "累计经过场次"
+          }
+        }
+      }
+    },
+    "模拟回合数" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulated turns"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模拟回合数"
+          }
+        }
+      }
+    },
+    "其中合作场次" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooperative visits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中合作场次"
+          }
+        }
+      }
+    },
+    "其中玩法库场次" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game library visits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中玩法库场次"
+          }
+        }
+      }
+    },
+    "无需编程，系统会自动按路线模拟。共用场景按经过次数统计，不代表玩家作答、实地验证或评分。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routes are simulated automatically without writing code. Shared scenes count each time they appear. This does not confirm player answers, site visits or scores."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需编程，系统会自动按路线模拟。共用场景按经过次数统计，不代表玩家作答、实地验证或评分。"
+          }
+        }
+      }
+    },
     "按当前位置的近期天气设置雨天选项" : {
       "extractionState" : "manual",
       "localizations" : {

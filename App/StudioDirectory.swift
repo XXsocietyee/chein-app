@@ -15,12 +15,26 @@ struct StudioPublicReview: Decodable, Equatable {
     var appealOf: Int? = nil
 }
 struct StudioPublicPointer: Decodable, Equatable {
+    struct Rehearsal: Decodable, Equatable {
+        let revision, scenes, paths, visits, turns, cooperative, kitBoards: Int
+
+        var valid: Bool {
+            // Bound each operand before using it in arithmetic on untrusted response data.
+            (1...Int(Int32.max)).contains(revision) && (1...128).contains(scenes)
+                && [1, 2, 4, 8, 16].contains(paths)
+                && visits >= max(scenes, paths) && visits <= scenes * paths
+                && (0...visits).contains(cooperative) && (0...(visits - cooperative)).contains(kitBoards)
+                && turns == visits + cooperative
+        }
+    }
+
     let workId: UUID?
     let revision, version, rollout: Int
     let submissionId: UUID?
     let digest, region, reason: String
     let topicId, activityId, reviewId: Int?
     let visible: Bool
+    var rehearsal: Rehearsal? = nil
 }
 struct StudioSigningReadiness: Decodable {
     let proof: String
@@ -163,12 +177,23 @@ extension StudioPublicReview {
 }
 
 extension StudioPublicPointer {
+    // Visibility can change without a new publication. The frozen version and its walk cannot.
+    func follows(_ previous: Self?) -> Bool {
+        guard let previous, previous.workId != nil else { return true }
+        guard workId == previous.workId, revision >= previous.revision else { return false }
+        return revision != previous.revision || (submissionId == previous.submissionId
+            && version == previous.version && digest == previous.digest && rehearsal == previous.rehearsal)
+    }
+
     var valid: Bool {
+        if let rehearsal {
+            guard rollout > 0, rehearsal.revision == revision, rehearsal.valid else { return false }
+        }
         if revision == 0 {
             return workId == nil && submissionId == nil && version == 0 && digest.isEmpty && region == "CN"
                 && reason.isEmpty && topicId == nil && activityId == nil && reviewId == nil && rollout == 0 && !visible
         }
-        return workId != nil && submissionId != nil && revision > 0 && version > 0 && studioDigest(digest) &&
+        return workId != nil && submissionId != nil && (1...Int(Int32.max)).contains(revision) && version > 0 && studioDigest(digest) &&
             (topicId ?? 0) > 0 && (activityId ?? 0) > 0 && (reviewId ?? 0) > 0 &&
             (1...200).contains(reason.unicodeScalars.count) && StudioPublicPanelState.validRegion(region) &&
             (rollout == 0 ? !visible : StudioPublicPanelState.rollouts.contains(rollout))

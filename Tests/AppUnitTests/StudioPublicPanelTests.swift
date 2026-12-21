@@ -474,6 +474,84 @@ final class StudioPublicPanelTests: XCTestCase {
         XCTAssertFalse(publish.verified(by: state(review: review(.approved, id: 12), pointer: visible)))
     }
 
+    func testRehearsalWireAllowsLegacyAbsenceAndValidatesEveryHistoryEntry() throws {
+        func decode(_ extra: String) throws -> StudioPublicPointer {
+            let json = """
+            {"workId":"\(work)","submissionId":"\(submission)","digest":"\(digest)",
+             "revision":4,"version":2,"rollout":10,"region":"CN-310000","reason":"首轮发布",
+             "topicId":41,"activityId":83,"reviewId":11,"visible":true\(extra)}
+            """
+            return try JSONDecoder().decode(StudioPublicPointer.self, from: Data(json.utf8))
+        }
+        let legacy = try decode("")
+        XCTAssertEqual(legacy, pointer())
+        XCTAssertEqual(try decode(#","rehearsal":null"#), legacy)
+        XCTAssertThrowsError(try decode(#","rehearsal":{"revision":4}"#))
+        let checked = try decode(#","rehearsal":{"revision":4,"scenes":24,"paths":4,"visits":80,"turns":88,"cooperative":8,"kitBoards":24}"#)
+        let walk = try XCTUnwrap(checked.rehearsal)
+        XCTAssertEqual(walk, .init(revision: 4, scenes: 24, paths: 4, visits: 80,
+                                   turns: 88, cooperative: 8, kitBoards: 24))
+        XCTAssertTrue(state(pointer: checked).matches(release(), after: nil))
+        let removed = pointer(revision: 5, rollout: 0)
+        let history = StudioDirectoryHistory(items: [removed, checked, pointer(revision: 3)], nextBeforeRevision: nil)
+        XCTAssertTrue(history.matches(workId: work, before: nil))
+        var swapped = pointer(revision: 3)
+        swapped.rehearsal = checked.rehearsal
+        let invalid = StudioDirectoryHistory(items: [checked, swapped], nextBeforeRevision: nil)
+        XCTAssertFalse(invalid.matches(workId: work, before: nil))
+        XCTAssertFalse(state(pointer: legacy).matches(release(), after: release(), priorPointer: checked))
+        XCTAssertFalse(state(pointer: checked).matches(release(), after: release(), priorPointer: legacy))
+    }
+
+    func testRehearsalBoundsCannotOverflowOrDoubleCountScenes() {
+        func valid(scenes: Int = 24, paths: Int = 4, visits: Int = 80, turns: Int = 88,
+                   cooperative: Int = 8, kit: Int = 24, rollout: Int = 10) -> Bool {
+            var p = pointer(rollout: rollout, visible: false)
+            p.rehearsal = .init(revision: p.revision, scenes: scenes, paths: paths, visits: visits,
+                                turns: turns, cooperative: cooperative, kitBoards: kit)
+            return p.valid
+        }
+        XCTAssertTrue(valid())
+        XCTAssertTrue(valid(scenes: 1, paths: 1, visits: 1, turns: 1, cooperative: 0, kit: 1))
+        XCTAssertTrue(valid(scenes: 128, paths: 16, visits: 2048, turns: 2048, cooperative: 0, kit: 0))
+        XCTAssertFalse(valid(rollout: 0))
+        for n in [Int.min, 0, 129, Int.max] { XCTAssertFalse(valid(scenes: n)) }
+        for n in [Int.min, 0, 3, 32, Int.max] { XCTAssertFalse(valid(paths: n)) }
+        XCTAssertFalse(valid(visits: 23, turns: 31, kit: 1))
+        XCTAssertFalse(valid(visits: 97, turns: 105))
+        XCTAssertFalse(valid(visits: .max, turns: .max))
+        XCTAssertFalse(valid(turns: 87))
+        XCTAssertFalse(valid(turns: 79, cooperative: -1))
+        XCTAssertFalse(valid(cooperative: .max))
+        XCTAssertFalse(valid(kit: -1))
+        XCTAssertFalse(valid(kit: 73))
+        XCTAssertFalse(valid(kit: .max))
+    }
+
+    func testRehearsalBindsReceiptRefreshAndRetryToThePublicationRevision() throws {
+        let previous = pointer(current: false)
+        var write = try attempt(.publish, on: state(pointer: previous))
+        var next = pointer(revision: 5, rollout: 1, region: "CN", reason: authorized.reason)
+        next.rehearsal = .init(revision: 5, scenes: 3, paths: 2, visits: 4, turns: 5, cooperative: 1, kitBoards: 1)
+        write.receipt = .pointer(next)
+        let read = state(pointer: next)
+        XCTAssertTrue(read.matches(release(), after: release(), priorPointer: previous))
+        XCTAssertTrue(write.verified(by: read))
+        var swapped = next
+        swapped.rehearsal = .init(revision: 5, scenes: 3, paths: 2, visits: 4, turns: 5, cooperative: 1, kitBoards: 0)
+        XCTAssertTrue(swapped.valid)
+        XCTAssertFalse(write.verified(by: state(pointer: swapped)))
+        XCTAssertFalse(state(pointer: swapped).matches(release(), after: release(), priorPointer: next))
+        let removal = try attempt(.remove, on: read)
+        XCTAssertFalse(removal.canSend(over: state(pointer: swapped), at: now))
+        let removed = pointer(revision: 6, rollout: 0)
+        XCTAssertTrue(state(pointer: removed).matches(release(), after: release(), priorPointer: next))
+        XCTAssertFalse(read.matches(release(), after: release(), priorPointer: removed))
+        var relisted = pointer(current: false, revision: 7)
+        relisted.rehearsal = .init(revision: 7, scenes: 2, paths: 1, visits: 2, turns: 2, cooperative: 0, kitBoards: 2)
+        XCTAssertTrue(state(pointer: relisted).matches(release(), after: release(), priorPointer: removed))
+    }
+
     func testPointerReceiptRejectsConcurrentUpdatesAndWrongParameters() throws {
         let model = state(pointer: pointer(current: false))
         var draft = authorized
