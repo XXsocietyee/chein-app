@@ -47,6 +47,10 @@ public enum CheinSessionPage {
     /// `api/external-game/*`), opened from 导入游戏 in the publish menu and 我的模板.
     public static let externalGameImport = "external-game-import"
 
+    /// QA-259 (owner 12-19 #1): the roam passport 官方活动 tile. The host reads `api/official/active-for-roam`: one open
+    /// event opens its detail, otherwise the roam official-task list (MP pages/roam/index.js onPassportPlayTap).
+    public static let roamOfficialEvent = "roam-official-event"
+
     /// QA-175: 导入游戏 is a live page whenever live providers are registered (the session host renders it).
     public static var gameImportLive: Bool { CheinData.liveFlag }
 

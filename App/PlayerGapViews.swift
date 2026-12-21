@@ -237,6 +237,33 @@ struct OfficialRoamActiveCardView: View {
     }
 }
 
+/// QA-259 (owner 12-19 #1): the CheinUI roam passport 官方活动 tile (`CheinSessionPage.roamOfficialEvent`). As MP
+/// `pages/roam/index.js` onPassportPlayTap('event'): a live `api/official/active-for-roam` read; one open event opens its
+/// official detail (live `api/official/*` read), otherwise the roam official-task list.
+@MainActor struct RoamPassportOfficialEventEntry: View {
+    @EnvironmentObject private var session: AppSession
+    private enum Phase: Equatable { case loading, event(Int), list }
+    @State private var phase: Phase = .loading
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .event(let id):
+                MPReviewedPageScreen(page: "pages/activity/official-detail/index", query: ["id": String(id)])
+            case .list:
+                RoamOfficialTasksDestination(roamReader: session.roamExperienceReader)
+            }
+        }
+        .task(id: session.sessionRevision) {
+            let card = await session.playerGapService?.activeOfficialForRoam()
+            guard !Task.isCancelled else { return }
+            if let id = card?.eventID { phase = .event(id) } else { phase = .list }
+        }
+    }
+}
+
 // MARK: team
 
 /// l-misc team invite mini-program code. Only for a member of a recruiting team.
