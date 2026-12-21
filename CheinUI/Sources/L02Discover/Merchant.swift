@@ -44,11 +44,8 @@ struct L02MerchantIntro: View {
     let state: String
     @Environment(\.l02MerchantAccess) private var access
 
-    var body: some View {
-        page
-            // QA-193: 成为商家 is merchant side (light): the status bar and bar items must be dark.
-            .cheinPageColorScheme(.light)
-    }
+    // QA-193: 成为商家 is merchant side (light); `cheinMerchantSide()` below sets the status bar and bar items dark.
+    var body: some View { page }
 
     @ViewBuilder private var page: some View {
         if let previewState = access.previewState(state) {

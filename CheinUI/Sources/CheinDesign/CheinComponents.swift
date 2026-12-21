@@ -95,6 +95,8 @@ extension EnvironmentValues {
 public struct CheinBackButton: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSystemBack) private var systemBack
+    /// U10d: the chevron takes the page's ink (cream on the player side, dark ink on a merchant page).
+    @Environment(\.cheinPalette) private var palette
     private let action: () -> Void
     @State private var taps = 0
 
@@ -117,7 +119,7 @@ public struct CheinBackButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(CheinColor.textPrimary)
+        .foregroundStyle(palette.textPrimary)
         #if os(iOS)
         .accessibilityShowsLargeContentViewer()
         #endif

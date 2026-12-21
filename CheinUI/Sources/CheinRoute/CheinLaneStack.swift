@@ -56,9 +56,11 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// System sheets and covers start a new presentation: lanes inside them own their stack again.
+    /// System sheets and covers start a new presentation: lanes inside them own their stack again, and the presentation
+    /// takes the role of the page it shows (`cheinRolePresentation`; the presenting page's role until one asks).
     public func cheinOwnsNavigation() -> some View {
-        environment(\.cheinStackHost, nil)
+        cheinRolePresentation()
+            .environment(\.cheinStackHost, nil)
             .environment(\.cheinPushedPage, false)
     }
 }
@@ -252,6 +254,8 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
             .navigationDestination(for: CheinLaneEntry<Route>.self) { entry in
                 (host.page(entry.owner, route: entry.route) ?? AnyView(page(entry.route)))
                     .environment(\.cheinPushedPage, true)
+                    // U10d: each pushed page sets the window's scheme by its own role while it is on top.
+                    .cheinRoleBoundary()
             }
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
@@ -354,6 +358,7 @@ private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
                 .environment(\.cheinLocalBack, back)
                 .environment(\.cheinLanePop, nil)
                 .environment(\.cheinPushedPage, true)
+                .cheinRoleBoundary()
         }
     }
 
@@ -364,23 +369,5 @@ private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
 
     private static func pop(_ path: Binding<[Route]>, at index: Int) {
         if path.wrappedValue.count > index { path.wrappedValue = CheinLanePath.popped(path.wrappedValue, at: index) }
-    }
-}
-
-/// QA-193 (OWNER-DECISIONS-1219 #12, appearance fixed by role): the scheme the page on top asks the window for. The
-/// shell sets `.preferredColorScheme` at its root, and a parent's preference replaces its children's, so a merchant
-/// page's own `.preferredColorScheme(.light)` never reached the window (white status bar and bar items on a light
-/// page). A merchant page declares `.cheinPageColorScheme(.light)`; the shell applies it, player dark otherwise.
-public struct CheinPageColorSchemeKey: PreferenceKey {
-    public static let defaultValue: ColorScheme? = nil
-    public static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) {
-        value = nextValue() ?? value
-    }
-}
-
-extension View {
-    /// Asks the shell for `scheme` while this page is shown (nil: the shell's own role scheme).
-    public func cheinPageColorScheme(_ scheme: ColorScheme?) -> some View {
-        preference(key: CheinPageColorSchemeKey.self, value: scheme)
     }
 }

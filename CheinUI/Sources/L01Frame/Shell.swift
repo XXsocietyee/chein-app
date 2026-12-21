@@ -137,6 +137,8 @@ struct L01ShellBody: View {
                         .overlay { CheinColor.settingsGround.opacity(0.2 * (1 - travel)).ignoresSafeArea() }
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
+                        // U10d: the parallax page under the pushed one never sets the window's scheme.
+                        .cheinRoleCovered()
                 }
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.
