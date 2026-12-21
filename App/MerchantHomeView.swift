@@ -667,12 +667,14 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                 }
             }
             .cyPushedChrome(domain: .merchant)
+            .merchantSessionEnvironment(reader as? AppSession)
         }
         .navigationDestination(isPresented: $showsScan) {
             if let nativeVerificationDestination {
                 nativeVerificationDestination()
                     .onDisappear(perform: onChildReturn)
                     .cyPushedChrome(domain: .merchant)
+                    .merchantSessionEnvironment(reader as? AppSession)
             }
         }
         // G11: the pause confirm is the design-system centred modal (MP cy-modal), buttons pinned.
@@ -695,7 +697,10 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
             }
         }
         .navigationDestination(item: $moreDestination) { item in
+            // QA-196: 管理优惠券 / 收款账户 read `@EnvironmentObject AppSession`; a pushed page is built in the stack's
+            // environment, so the session is handed to it here, not assumed from the workbench's ancestors.
             moreDestinationView(item)
+                .merchantSessionEnvironment(reader as? AppSession)
         }
         .navigationDestination(for: MerchantWorkbenchBusinessRoute.self) { route in
             Group {
@@ -712,6 +717,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                 }
             }
             .cyPushedChrome(domain: .merchant)
+            .merchantSessionEnvironment(reader as? AppSession)
         }
         .refreshable {
             await refreshAccess()
@@ -1200,5 +1206,13 @@ private struct MerchantWorkbenchRevenueZone: View {
         .padding(CYSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(palette.bgSurface))
+    }
+}
+
+extension View {
+    /// QA-196: hands the live session to a page the merchant workbench pushes or presents. Fixture readers (not an
+    /// AppSession) leave the page as it was.
+    @ViewBuilder func merchantSessionEnvironment(_ session: AppSession?) -> some View {
+        if let session { environmentObject(session) } else { self }
     }
 }
