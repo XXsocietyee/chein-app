@@ -70,6 +70,14 @@ class G6Report(unittest.TestCase):
         self.assertIn('contentLimit = 2000', report)
         self.assertIn('[("type", type), ("contact", contact), ("orderId", orderId), ("content", content)]', report)
 
+    def test_asks_only_for_contact_data_the_app_declares(self):
+        report = read(REPORT)
+        self.assertIn('CheinCopy(zh: "手机号或邮箱", en: "Phone or email")', report)
+        self.assertNotIn('微信号', report)
+        declared = read('Resources/PrivacyInfo.xcprivacy')
+        for kind in ('PhoneNumber', 'EmailAddress', 'CustomerSupport'):
+            self.assertIn('NSPrivacyCollectedDataType' + kind, declared)
+
     def test_reasons_and_note_rule(self):
         report = read(REPORT)
         for zh, en in (('打不开', "Won't open"), ('卡住了', 'Got stuck'), ('画面不对', 'Looks wrong'),

@@ -76,8 +76,9 @@ enum ReviewedSupportTicketRoute {
 }
 
 @MainActor enum L19GameReportLiveRegistration {
-    /// Keep false until backend PR #438 (support tickets) is on master (coordinator decision 12-22). While it is false
-    /// no live sender is registered, so 报告游戏问题 is hidden in 关于 and on recover-web. Set it to true to show the form.
+    /// Keep false until BOTH are true (12-22): backend PR #438 (support tickets) is on master, and the privacy text about
+    /// problem reports is agreed by the lawyer and live. While it is false no live sender is registered, so 报告游戏问题
+    /// is hidden in 关于 and on recover-web.
     static let backendReady = false
 
     static func register(_ session: AppSession) {
