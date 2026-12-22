@@ -98,11 +98,8 @@ import SwiftUI
 
     private var confirmMessage: String {
         guard let level = confirmLevel, let row = model.row(level) else { return "" }
-        // r17 #9: seeing the answer always says this stop scores 0, free or charged.
-        if row.isAnswer { return appLocalized("playHelp.confirm.answer", locale: locale) }
-        return row.state == .cost
-            ? appLocalized("playHelp.confirm.cost \(row.cost)", locale: locale)
-            : appLocalized("playHelp.confirm.free", locale: locale)
+        // r17 #9: the price first when charged; the answer also says this stop scores 0.
+        return row.confirmText(locale: locale)
     }
 
     @ViewBuilder private var freeLeftFooter: some View {

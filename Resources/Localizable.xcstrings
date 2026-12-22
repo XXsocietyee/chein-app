@@ -324668,6 +324668,23 @@
         }
       }
     },
+    "playHelp.confirm.answerCost %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viewing uses %lld points. This stop scores 0"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看将消耗 %lld 积分，这一站记 0 分"
+          }
+        }
+      }
+    },
     "playHelp.direction": {
       "extractionState": "manual",
       "localizations": {

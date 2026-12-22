@@ -77,10 +77,33 @@ import XCTest
         model.noteWrong(2)
         XCTAssertTrue(model.pulse)
         XCTAssertTrue(model.row(1)?.needsConfirmation == true)
+        XCTAssertEqual(model.row(1)?.confirmMessage, .answerCost(30), "a paid answer names its price before charging")
         await model.use(1)
         XCTAssertEqual(confirmed, 1)
         XCTAssertEqual(plain, 0)
         model.clearPulse()
         XCTAssertFalse(model.pulse)
+    }
+
+    func testConfirmMessageAlwaysNamesThePriceBeforeCharging() async {
+        let view = #"{"runId":9,"nodeId":3,"enabled":true,"layers":[{"level":1,"type":"TEXT","usable":true,"unlocked":false,"free":true,"costPoints":0},{"level":2,"type":"TEXT","usable":true,"unlocked":true,"free":false,"costPoints":10},{"level":3,"type":"ANSWER","usable":true,"unlocked":false,"free":true,"costPoints":0}]}"#
+        let paid = #"{"runId":9,"nodeId":3,"enabled":true,"layers":[{"level":1,"type":"TEXT","usable":true,"unlocked":false,"free":false,"costPoints":10}]}"#
+        var plain = 0
+        func model(_ body: String) -> PlayHelpLadderModel {
+            let client = PlayHelpClient(identity: identity,
+                view: { .ok(self.wire(body)) },
+                use: { _, _ in plain += 1; return .unknown },
+                skip: { _ in .unknown }, receipt: { .unknown },
+                useConfirmed: { _, _ in .unknown })
+            return PlayHelpLadderModel(client: client, store: PlayHelpMemoryRequestStore(), makeRequestID: { "h2" })
+        }
+        let free = model(view)
+        await free.load()
+        XCTAssertEqual(free.row(1)?.confirmMessage, .free)
+        XCTAssertEqual(free.row(3)?.confirmMessage, .answer, "a free answer still says this stop scores 0")
+        let charged = model(paid)
+        await charged.load()
+        XCTAssertEqual(charged.row(1)?.confirmMessage, .cost(10))
+        XCTAssertEqual(plain, 0, "loading never charges")
     }
 }

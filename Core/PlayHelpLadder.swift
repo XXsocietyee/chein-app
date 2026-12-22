@@ -117,6 +117,17 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public var tappable: Bool { pending || state == .review || state == .free || state == .cost }
     /// First unlocks confirm; a re-view or a resend of the same request does not.
     public var needsConfirmation: Bool { !pending && (state == .free || state == .cost) }
+    /// What the first-unlock confirm says. A charged row always names its price before anything is charged;
+    /// the ANSWER level also says this stop scores 0 (r17 self-check: a paid 「看答案」 never charges unseen).
+    public enum ConfirmMessage: Equatable { case free, cost(Int), answer, answerCost(Int) }
+    public var confirmMessage: ConfirmMessage {
+        switch (isAnswer, state == .cost) {
+        case (true, true): return .answerCost(cost)
+        case (true, false): return .answer
+        case (false, true): return .cost(cost)
+        case (false, false): return .free
+        }
+    }
     public var typeLabelKey: String { "playHelp.type." + (PlayHelpProjection.renderable.contains(type) ? type.lowercased() : "other") }
 }
 

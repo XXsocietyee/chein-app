@@ -91,11 +91,8 @@ import SwiftUI
             if let level = confirmLevel, let row = model.row(level) {
                 CYModal(
                     title: appLocalized(String.LocalizationValue(stringLiteral: row.typeLabelKey), locale: locale),
-                    // r17 #9: seeing the answer always says this stop scores 0, free or charged.
-                    message: row.isAnswer ? appLocalized("playHelp.confirm.answer", locale: locale)
-                        : row.state == .cost
-                        ? appLocalized("playHelp.confirm.cost \(row.cost)", locale: locale)
-                        : appLocalized("playHelp.confirm.free", locale: locale),
+                    // r17 #9: the price first when charged; the answer also says this stop scores 0.
+                    message: row.confirmText(locale: locale),
                     cancelTitle: appLocalized("playHelp.cancel", locale: locale),
                     confirmTitle: appLocalized("playHelp.view", locale: locale),
                     confirmIdentifier: "playHelp.confirm",
@@ -357,6 +354,18 @@ import SwiftUI
             if let points { return Text("playHelp.points \(points)") }
             return Text(verbatim: "")
         case .detailMissing: return Text("playHelp.receipt.detailMissing")
+        }
+    }
+}
+
+extension PlayHelpRow {
+    /// First-unlock confirm text, shared by the play ladder and the native game hint sheet.
+    func confirmText(locale: Locale) -> String {
+        switch confirmMessage {
+        case .free: return appLocalized("playHelp.confirm.free", locale: locale)
+        case .cost(let points): return appLocalized("playHelp.confirm.cost \(points)", locale: locale)
+        case .answer: return appLocalized("playHelp.confirm.answer", locale: locale)
+        case .answerCost(let points): return appLocalized("playHelp.confirm.answerCost \(points)", locale: locale)
         }
     }
 }
