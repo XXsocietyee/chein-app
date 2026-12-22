@@ -2,18 +2,16 @@ import CheinRoute
 import L06Messages
 import SwiftUI
 
-/// Every lane's share sheet reaches 发给朋友 (L06Messages) through `cheinSendToChat`. `CheinAppRoot` installs it inside
-/// its language, so the picker reads the app's language.
+/// Every lane's share sheet reaches the friend picker (L06Messages) through `cheinSendToChat`. Only the builder is
+/// installed here: the page with the share sheet presents the picker, also inside a full-screen cover.
 struct U3SendToChatAppHost: ViewModifier {
-    @State private var item: U3SendToChatItem?
-
     func body(content: Content) -> some View {
-        content
-            .environment(\.cheinSendToChat, CheinSendToChatAction(isReady: { U3SendToChat.isReady }, open: { request in
-                item = Self.item(request)
-            }))
-            .u3SendToChat(item: $item)
+        content.environment(\.cheinSendToChat, Self.action)
     }
+
+    static let action = CheinSendToChatAction(isReady: { U3SendToChat.isReady }, picker: { request, say in
+        AnyView(U3SendToChat.picker(item(request), say: say))
+    })
 
     static func item(_ request: CheinSendToChatRequest) -> U3SendToChatItem {
         let kind: U3SendToChatKind

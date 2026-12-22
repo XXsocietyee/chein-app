@@ -1,11 +1,12 @@
 import SwiftUI
 import CheinDesign
 
-// u3 · 12-22: 发给朋友 from any lane's share sheet. The app root installs `cheinSendToChat`; the friend picker itself
-// lives in L06Messages. Not for share buttons inside games: nothing from inside a game leaves the game.
+// u3 · 12-22: 发给朋友 from any lane's share sheet. The app root installs `cheinSendToChat` with the friend picker of
+// L06Messages; the page that showed the share sheet presents it (`cheinShareSheet`), so it also opens on a page inside
+// a full-screen cover. Not for share buttons inside games: nothing from inside a game leaves the game.
 
 /// The one item a share sheet hands to 发给朋友.
-public struct CheinSendToChatRequest: Sendable, Equatable {
+public struct CheinSendToChatRequest: Sendable, Equatable, Identifiable {
     public enum Kind: String, Sendable { case theme, event, club }
 
     public let kind: Kind
@@ -36,14 +37,32 @@ public struct CheinSendToChatRequest: Sendable, Equatable {
 }
 
 /// What the app root installs. `isReady` is asked each time a share sheet is drawn: signed in, with chats to read.
+/// `picker` builds the friend picker for one request; it reports 已发送 and 链接已复制 through its second argument.
 public struct CheinSendToChatAction: Sendable {
+    public typealias Say = @MainActor (CheinCopy) -> Void
+
     public let isReady: @MainActor @Sendable () -> Bool
-    public let open: @MainActor @Sendable (CheinSendToChatRequest) -> Void
+    public let picker: @MainActor @Sendable (CheinSendToChatRequest, @escaping Say) -> AnyView
 
     public init(isReady: @escaping @MainActor @Sendable () -> Bool,
-                open: @escaping @MainActor @Sendable (CheinSendToChatRequest) -> Void) {
+                picker: @escaping @MainActor @Sendable (CheinSendToChatRequest, @escaping Say) -> AnyView) {
         self.isReady = isReady
-        self.open = open
+        self.picker = picker
+    }
+}
+
+/// From the share sheet to the picker: the choice waits while the share sheet closes, then the page opens the picker.
+struct CheinSendToChatHandover: Equatable {
+    private(set) var chosen: CheinSendToChatRequest?
+    /// The request the picker is open for; the picker sets it back to nil.
+    var open: CheinSendToChatRequest?
+
+    mutating func choose(_ request: CheinSendToChatRequest) { chosen = request }
+
+    mutating func shareSheetClosed() {
+        guard let chosen else { return }
+        self.chosen = nil
+        open = chosen
     }
 }
 
@@ -51,11 +70,35 @@ private enum CheinSendToChatKey: EnvironmentKey {
     static let defaultValue: CheinSendToChatAction? = nil
 }
 
+#if DEBUG
+private struct CheinTapsSendToFriendKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// CheinHost pictures only: 发给朋友 taps itself, so a picture can show the picker over the page.
+    public var cheinTapsSendToFriend: Bool {
+        get { self[CheinTapsSendToFriendKey.self] }
+        set { self[CheinTapsSendToFriendKey.self] = newValue }
+    }
+}
+#endif
+
+private struct CheinChooseFriendKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (CheinSendToChatRequest) -> Void)? = nil
+}
+
 extension EnvironmentValues {
     /// Nil where no app root is above the page (previews of one lane): the share sheet then has no 发给朋友.
     public var cheinSendToChat: CheinSendToChatAction? {
         get { self[CheinSendToChatKey.self] }
         set { self[CheinSendToChatKey.self] = newValue }
+    }
+
+    /// Set inside a sheet shown by `cheinShareSheet`; without it nothing could open the picker, so the tile is left out.
+    var cheinChooseFriend: (@MainActor @Sendable (CheinSendToChatRequest) -> Void)? {
+        get { self[CheinChooseFriendKey.self] }
+        set { self[CheinChooseFriendKey.self] = newValue }
     }
 }
 
@@ -66,32 +109,37 @@ public struct CheinShareFriendTarget: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSendToChat) private var sendToChat
-    @State private var chosen = false
+    @Environment(\.cheinChooseFriend) private var choose
+    #if DEBUG
+    @Environment(\.cheinTapsSendToFriend) private var tapsItself
+    #endif
 
     private let request: CheinSendToChatRequest?
     private let close: () -> Void
 
-    /// `close` closes the share sheet. The picker opens once this tile is off screen: the app root cannot present it
-    /// while the page's own sheet is still up.
+    /// `close` closes the share sheet; the page opens the picker once that sheet is gone.
     public init(_ request: CheinSendToChatRequest?, close: @escaping () -> Void) {
         self.request = request
         self.close = close
     }
 
     public var body: some View {
-        if let request, request.opensForFriend, let sendToChat, sendToChat.isReady() {
+        if let request, request.opensForFriend, let choose, let sendToChat, sendToChat.isReady() {
             Button {
-                chosen = true
+                choose(request)
                 close()
             } label: {
                 tile
             }
             .buttonStyle(.plain)
-            .onDisappear {
-                guard chosen else { return }
-                chosen = false
-                Task { @MainActor in sendToChat.open(request) }
+            #if DEBUG
+            .task {
+                guard tapsItself else { return }
+                try? await Task.sleep(for: .seconds(1))
+                choose(request)
+                close()
             }
+            #endif
         }
     }
 

@@ -9,8 +9,8 @@ import CheinRoute
 //                                          picture: .asset("midlife-day.jpg"), link: CheinShareLink.link("t/\(topicID)")) } label: { … }
 //     .u3SendToChat(item: $sendItem)
 //
-// Lanes that cannot import L06Messages put `CheinShareFriendTarget` (CheinRoute) in their share sheet; the app root
-// installs `cheinSendToChat` once (CheinApp/U3SendToChatAppHost.swift).
+// Lanes that cannot import L06Messages show `CheinShareSheet` with `cheinShareSheet` (CheinRoute): that page presents
+// the same picker, which the app root hands over once (CheinApp/U3SendToChatAppHost.swift).
 // Share buttons inside games and on export pages keep their own sheet: nothing from inside a game leaves the game.
 
 extension View {
@@ -25,6 +25,15 @@ extension View {
 @MainActor
 public enum U3SendToChat {
     public static var isReady: Bool { U3SendToChatSource.resolve()?.isSignedIn == true }
+
+    /// The picker for one item, without its presentation. `say` gets 已发送 and 链接已复制 for the page's toast.
+    public static func picker(_ item: U3SendToChatItem, say: @escaping @MainActor (CheinCopy) -> Void) -> some View {
+        U3SendToChatSheet(
+            model: U3SendToChatModel(item: item, data: U3SendToChatSource.resolve()),
+            onSent: { say(U3SendToChatCopy.sent) },
+            onCopied: { say(CheinShareTargets.copied) }
+        )
+    }
 }
 
 struct U3SendToChatPresenter: ViewModifier {
@@ -35,12 +44,8 @@ struct U3SendToChatPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $item) { item in
-                U3SendToChatSheet(
-                    model: U3SendToChatModel(item: item, data: U3SendToChatSource.resolve()),
-                    onSent: { toasts.append(CheinToast(title: U3SendToChatCopy.sent.text(lang), kind: .success)) },
-                    onCopied: { toasts.append(CheinToast(title: CheinShareTargets.copied.text(lang), kind: .success)) }
-                )
-                .cheinPresentation(.tall)
+                U3SendToChat.picker(item) { toasts.append(CheinToast(title: $0.text(lang), kind: .success)) }
+                    .cheinPresentation(.tall)
             }
             // The kit toast (success haptic included). 打开聊天 on it needs an action slot in CheinToast (PR: Needs).
             .overlay(alignment: .top) {

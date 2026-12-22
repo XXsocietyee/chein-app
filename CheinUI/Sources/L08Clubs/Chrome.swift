@@ -519,7 +519,7 @@ public struct L08Screen: View {
                 .overlay(alignment: .bottom) {
                     L08Banners()
                 }
-                .cheinSheet(isPresented: $session.sharePresented, kind: .medium) {
+                .cheinShareSheet(isPresented: $session.sharePresented) {
                     L08ShareSheet()
                         .environmentObject(session)
                 }
