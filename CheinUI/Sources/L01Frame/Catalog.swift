@@ -134,7 +134,8 @@ struct L01Screen: View {
             }
         case "safety-share": SafetySharePage(state: state)
         case "privacy-nearby": PrivacyNearbyPage(state: state)
-        case "widgets-gallery": WidgetsGalleryPage(state: state)
+        // The in-app gallery is gone: old links open 设置 with the 添加小组件 sheet.
+        case "widgets-gallery": CheinRoutedPage(id: "settings", state: "widget-howto")
         default: L01LinkedPage(id: id)
         }
     }

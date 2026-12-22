@@ -25,6 +25,8 @@ struct SettingsScreen: View {
     @State private var merchantEntry: L15SettingsMerchantEntry = .become
     @State private var presentedAudit = false
     @State private var choosingLanguage = false
+    /// 添加小组件: the short how-to sheet (U3WidgetHowto.swift).
+    @State private var widgetHowtoShown = false
     /// 护照 · N 枚印章 · Lv.N on the account row; nil until the live read returns (prototype figures without a source).
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
 
@@ -85,7 +87,7 @@ struct SettingsScreen: View {
                     AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                 }
                 AccountGroup(rise: 4) {
-                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
+                    AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", tint: .cyan, action: { widgetHowtoShown = true })
                     AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
@@ -147,7 +149,9 @@ struct SettingsScreen: View {
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
+        .u3WidgetHowtoSheet(isPresented: $widgetHowtoShown)
         .onAppear(perform: presentAuditIfNeeded)
+        .onAppear { if state == "widget-howto" { widgetHowtoShown = true } }
         .animation(CheinMotion.push, value: phase)
     }
 
