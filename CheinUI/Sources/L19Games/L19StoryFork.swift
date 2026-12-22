@@ -98,7 +98,7 @@ public struct L19StoryDecision: Sendable, Equatable {
     }
 }
 
-/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 走这边.
+/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 确认选择.
 struct L19StoryForkSheet: View {
     let stationID: Int
     /// CheinHost / previews only (`L19StoryHostPage`): a fixed read instead of the live one; nothing is sent.
@@ -126,29 +126,26 @@ struct L19StoryForkSheet: View {
         }
     }
 
+    /// proto play-story.js `.ps1` A1: the title is a normal centred title in the bar (`CheinSheetRoot`, inline), and
+    /// the sheet is as tall as its text, options and button (`cheinSheetBody` + `cheinPresentation(.medium)`): 16 pt
+    /// from the text to the options, 10 pt between options, 14 pt to the button, 16 pt under it. Twelve options or
+    /// large text outgrow the sheet: it then opens large and scrolls, the button last.
     private var card: some View {
-        CheinNavigationRoot {
-            ScrollView {
+        CheinSheetRoot {
+            VStack(alignment: .leading, spacing: 14) {
                 content
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
+                if case .loaded = load { footer }
             }
-            // 12 options scroll; the note and the one button stay reachable at every text size.
-            .safeAreaInset(edge: .bottom) {
-                if case .loaded = load {
-                    footer
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, 10)
-                        .background(CheinColor.sheet)
-                }
-            }
-            .background(CheinColor.sheet)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .cheinSheetBody()
+            .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { close }
             }
         }
-        .cheinOwnsNavigation()
+        .cheinPresentation(.medium)
         .task { await reload() }
         .sensoryFeedback(.success, trigger: moved)
     }
@@ -184,7 +181,7 @@ struct L19StoryForkSheet: View {
     }
 
     private func fork(_ read: L19StoryForkRead) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
             if !read.body.isEmpty {
                 L19Text(text: read.body)
             }
@@ -278,7 +275,7 @@ struct L19StoryForkSheet: View {
                 if note == nil { note = .unknown }
             case .card(locked: false):
                 if let pick, !read.options.contains(where: { $0.id == pick }) { self.pick = nil }
-                // One option is already selected: the player only taps 走这边 (as the mini-program).
+                // One option is already selected: the player only taps 确认选择 (as the mini-program).
                 if let only = Self.preselected(read) { pick = only }
             }
         }
@@ -437,8 +434,6 @@ struct L19StoryHostPage: View {
                     L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
                                       sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
                         .environmentObject(model)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
                 }
         } else {
             L19ChapterPage(chapter: model.state == "no-audio" || model.state == "chapter-no-audio"
