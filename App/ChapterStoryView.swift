@@ -1585,17 +1585,6 @@ struct ChapterStoryZoomedImage: Identifiable {
     }
 }
 
-/// F06 「到站自动播放」. The preference is read by playback when P2 wires `autoplaySelectedNarration`.
-public struct NarrationAutoplayToggle: View {
-    @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var enabled = PlatformNarrationAutoplayPreference.defaultValue
-    public init() {}
-    public var body: some View {
-        Toggle("platform.audio.autoplay", isOn: $enabled)
-            .font(.body)
-            .accessibilityIdentifier("platform.audio.autoplay")
-    }
-}
-
 /// 「延伸阅读」. Collapsed until the reader opens it. Shared with the journey ending chapter.
 public struct ChapterOptionalReadingCard: View {
     public let subtitle: String?
