@@ -54,4 +54,30 @@ final class PlayerZoneCoreTests: XCTestCase {
         // A day without a time keeps its digits in every zone.
         XCTAssertEqual(SquareListTime.absolute("2026-12-12", now: now, zone: newYork), "12月12日")
     }
+
+    // MARK: moments of a run (PostGameRunMemory.decode, shown on the journey report)
+
+    private let momentsJSON = Data(#"""
+    {"runId":77,"moments":[{"nodeId":11,"name":"桥","checkinTime":"2026-12-12 08:40:00"},
+                           {"nodeId":12,"name":"塔","checkinTime":"2026-12-12 13:30:00"}]}
+    """#.utf8)
+
+    func testRunMomentsNewYorkEveningAreOnThePhoneDayAndClock() throws {
+        let memory = try XCTUnwrap(PostGameRunMemory.decode(momentsJSON, zone: newYork))
+        // 08:40 Beijing is 19:40 on Dec 11 there; 13:30 Beijing is 00:30 on Dec 12, a new day.
+        XCTAssertEqual(memory.moments.map(\.dayText), ["2026.12.11", "2026.12.12"])
+        XCTAssertEqual(memory.moments.map(\.timeText), ["19:40", "00:30"])
+    }
+
+    func testRunMomentsShanghaiAreUnchanged() throws {
+        let memory = try XCTUnwrap(PostGameRunMemory.decode(momentsJSON, zone: shanghai))
+        XCTAssertEqual(memory.moments.map(\.dayText), ["2026.12.12", nil])
+        XCTAssertEqual(memory.moments.map(\.timeText), ["08:40", "13:30"])
+    }
+
+    func testPostGameServerDaysStayInBeijing() throws {
+        let at = try XCTUnwrap(IMInboxTime.parse("2026-12-12 08:40:00"))
+        XCTAssertEqual(PostGameText.beijingDay(at), "2026.12.12")
+        XCTAssertEqual(PostGameText.beijingClock(at), "08:40")
+    }
 }
