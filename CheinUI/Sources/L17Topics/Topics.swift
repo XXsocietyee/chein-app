@@ -178,6 +178,14 @@ struct L17SelfPlayPage: Identifiable {
 }
 
 struct L17TopicDetail: View {
+    /// r17-L24: the score's spoken line, with the review count when there is one; nil when no score is shown
+    /// (the live side sends 0 below three reviews).
+    static func ratingLabel(rating: Double, reviews: Int) -> CheinCopy? {
+        guard rating > 0 else { return nil }
+        let score = String(format: "%.1f", rating)
+        return reviews > 0 ? L17Copy("评分 \(score) · \(reviews) 条评价", "Rated \(score) · \(reviews) reviews") : L17Copy("评分 \(score)", "Rated \(score)")
+    }
+
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -889,10 +897,15 @@ struct L17TopicDetail: View {
                         Text(String(format: "%.1f", topic.rating))
                             .font(.chein(.subhead))
                             .monospacedDigit()
+                        // r17-L24: how many reviews the score stands on, when the server says.
+                        if topic.reviews > 0 {
+                            Text(L17Copy("· \(topic.reviews) 条评价", "· \(topic.reviews) reviews").text(lang))
+                                .font(.chein(.subhead))
+                        }
                     }
                     .foregroundStyle(CheinPaper.ink2)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(L17Copy("评分 \(String(format: "%.1f", topic.rating))", "Rated \(String(format: "%.1f", topic.rating))").text(lang)))
+                    .accessibilityLabel(Text((Self.ratingLabel(rating: topic.rating, reviews: topic.reviews) ?? L17Copy("", "")).text(lang)))
                 }
             }
             .padding(.top, 4)

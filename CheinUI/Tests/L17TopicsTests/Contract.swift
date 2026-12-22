@@ -76,3 +76,12 @@ enum L17TopicsContract {
     let cases: [(Double, String)] = [(0.85, "0.85"), (0.45, "0.45"), (3.9, "3.9"), (4.77, "4.77"), (2, "2")]
     for (km, text) in cases { #expect(L17Live.kilometres(km) == text) }
 }
+
+/// r17-L24: two reviews show no score (the live side sends 0), three show the score with the count, an unknown count
+/// shows the score alone.
+@Test func reviewScoreNeedsThreeReviewsAndCarriesTheCount() {
+    #expect(L17TopicDetail.ratingLabel(rating: 0, reviews: 2) == nil)
+    #expect(L17TopicDetail.ratingLabel(rating: 4.8, reviews: 3)?.zh == "评分 4.8 · 3 条评价")
+    #expect(L17TopicDetail.ratingLabel(rating: 4.8, reviews: 3)?.en == "Rated 4.8 · 3 reviews")
+    #expect(L17TopicDetail.ratingLabel(rating: 4.8, reviews: 0)?.zh == "评分 4.8")
+}
