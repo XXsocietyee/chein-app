@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// fix/1128c-ai-weather: one live-weather host for the roam map home, the roam browser map, live roam and the play
@@ -39,7 +40,9 @@ import SwiftUI
             map = await mapWeather(latitude: latitude, longitude: longitude, client: client, now: now)
         }
         var snapshot: PlayEnvironmentService.Snapshot?
-        if let topicID, topicID > 0, let client {
+        // 1.0: the theme environment is not served (`api/play/environment`, CheinUnservedFeature.playExtras); the served
+        // map weather and the device reading still set the scene.
+        if CheinUnservedFeature.playExtras.isShown, let topicID, topicID > 0, let client {
             snapshot = await environmentSnapshot(topicID: topicID, client: client, now: now)
         }
         var device: DeviceWeatherReading?

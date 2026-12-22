@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct PrivateHomeAccountLink: View {
@@ -97,10 +98,13 @@ import SwiftUI
                     CYPillButton("privateHome.retry", style: .secondary, systemImage: "arrow.clockwise") { Task { await model.retryExact() } }.accessibilityIdentifier("privateHome.retry").e1ActionRow()
                 }
             }
-            if let nativeHomeReturnSelection {
-                NativeHomeReturnRunSection(model: nativeHomeReturnSelection, home: model.phase == .ready ? model.home : nil)
-            } else {
-                HomeReturnSection(model: homeReturn, home: model.home)
+            // 1.0: 回家 is not served (`api/native/home/return*`, CheinUnservedFeature.returningHome): no section, no load.
+            if CheinUnservedFeature.returningHome.isShown {
+                if let nativeHomeReturnSelection {
+                    NativeHomeReturnRunSection(model: nativeHomeReturnSelection, home: model.phase == .ready ? model.home : nil)
+                } else {
+                    HomeReturnSection(model: homeReturn, home: model.home)
+                }
             }
         }
         .formStyle(.grouped).cyGroupedSurface()
@@ -108,7 +112,7 @@ import SwiftUI
         .scrollContentBackground(.hidden).cyLiquidCanvas()
         .cyHeroScreen().privacySensitive().accessibilityIdentifier("privateHome.host")
         .task { await model.load() }
-        .task { await nativeHomeReturnSelection?.load() }
+        .task { if CheinUnservedFeature.returningHome.isShown { await nativeHomeReturnSelection?.load() } }
         .cySheet(isPresented: Binding(get: { picker.isPresented }, set: { if !$0 { picker.close() } })) { Group {
             PrivateHomeMapPickerView(picker: picker, initialLabel: label)
                 .id(picker.selection.generation)

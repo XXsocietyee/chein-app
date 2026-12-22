@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -342,7 +343,9 @@ import UIKit
     }
     private func canOpenGameFacts(_ selection: MerchantGameFactsSelection) -> Bool {
         guard !loading, failure == nil, loadedKey == key, context.reader.isConfigured,
-              context.gameFactsDestination != nil, let home, let target else { return false }
+              // 1.0: the store game facts are merchant authoring, not served (CheinUnservedFeature.merchantAuthoring).
+              context.gameFactsDestination != nil, CheinUnservedFeature.merchantAuthoring.isShown,
+              let home, let target else { return false }
         return selection.matches(home: home, target: target, scope: context.reader.scope, snapshot: snapshotID)
     }
     private func isCurrentOwner(_ selection: PublicMerchantOwnerProfileSelection) -> Bool {

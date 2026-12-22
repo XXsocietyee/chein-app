@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 #if canImport(QuestifyCore)
 import QuestifyCore
@@ -13,6 +14,9 @@ extension AppSession {
     /// U08-03 / U08-04 client. Only the reviewed China deployment with the player-write grant has one; every request
     /// still passes the session transport's player-write lease. Other builds return nil and show no entry.
     var creatorStudioService: CreatorStudioService? {
+        // 1.0: maintenance and post-game outcome are not served (`api/creator/maintenance/*`,
+        // `api/creator/analytics/post-game-outcome`, CheinUnservedFeature.creatorWork). No service: no rows, no probes.
+        guard CheinUnservedFeature.creatorWork.isShown else { return nil }
         guard let reviewed = composition.reviewed, reviewed.playerWritesEnabled, reviewed.regional.market == .china,
               let api = reviewed.regional.apiConfiguration else { return nil }
         return CreatorStudioService(configuration: api, transport: runtimeHTTPTransport, token: { [weak self] in self?.token })

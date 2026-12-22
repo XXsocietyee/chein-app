@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 private struct AccountCollectionFavoritesGateKey: Hashable {
@@ -295,10 +296,14 @@ private struct AccountCollectionFavoriteCard: View {
     var body: some View {
         let saved = savedReader, renderedScope = saved.scope
         Section {
-            NavigationLink {
-                NonCashRewardsView(reader: reader, rewards: rewards, merchantHome: rewardMerchant, pledge: pledge).id(reader.scope)
-            } label: { Label("rewards.title", systemImage: "gift") }
-            .accessibilityIdentifier("rewards.open")
+            // 1.0: non-cash rewards and pledges are not served (`api/rewards/noncash/*`, `api/reward-pledge/*`,
+            // CheinUnservedFeature.moneyExtras); 我的收藏 below stays.
+            if CheinUnservedFeature.moneyExtras.isShown {
+                NavigationLink {
+                    NonCashRewardsView(reader: reader, rewards: rewards, merchantHome: rewardMerchant, pledge: pledge).id(reader.scope)
+                } label: { Label("rewards.title", systemImage: "gift") }
+                .accessibilityIdentifier("rewards.open")
+            }
             NavigationLink {
                 AccountCollectionFavoritesView(reader: saved, onOpenTopic: { id in
                     guard saved.isAuthenticated, saved.isConfigured, saved.scope == renderedScope else { return }
