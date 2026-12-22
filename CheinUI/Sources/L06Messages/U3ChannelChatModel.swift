@@ -288,6 +288,9 @@ struct U3ChannelChatSearchRow: Identifiable {
 enum U3ChannelChatNames {
     /// The drawing has no role tags: "群主·老陈" shows as "老陈".
     static func display(_ id: String) -> CheinCopy {
+        // A live chat's names come from the server, never from the sample people.
+        if let name = U3ChatLiveNames.name(id) { return CheinCopy(zh: name, en: name) }
+        if id.hasPrefix("u"), Int(id.dropFirst()) != nil { return CheinCopy(zh: "用户", en: "Member") }
         let base = L06People.name(id)
         let zh = base.zh.components(separatedBy: "·").last ?? base.zh
         return CheinCopy(zh: zh, en: base.en)

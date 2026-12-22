@@ -16,6 +16,7 @@ struct U3ChannelChatView: View {
     @Environment(\.cheinLang) var lang
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.openURL) var openURL
+    @Environment(\.scenePhase) var scenePhase
     let kind: L06ChatView.Kind
     let route: L06Route
     /// Hosted by a screen with its own bar (the game's left page, `U3TeamChat`): no bar items, no title.
@@ -24,6 +25,8 @@ struct U3ChannelChatView: View {
     let above: AnyView?
 
     @StateObject var model: L06ChatBox
+    /// The live conversation (`route.params["conversation"]`); off for samples and when nothing is registered.
+    @StateObject var live: U3ChatLiveStore
     @State var polls: [U3ChannelChatPoll] = []
     @State var queued: [(String, CheinCopy)] = []
     @State var pinnedID: String?
@@ -56,13 +59,17 @@ struct U3ChannelChatView: View {
         self.embedded = embedded
         self.above = above
         _model = StateObject(wrappedValue: L06ChatBox(kind: kind, state: route.state))
+        _live = StateObject(wrappedValue: U3ChatLiveStore(route: route))
     }
 
     var isGroup: Bool { kind == .room }
     /// A team's own chat. Leaving the chat is not leaving the team, so its info page links to team-detail.
     var isTeam: Bool { isGroup && (route.state == "team" || route.params["team"] != nil) }
     var phase: String { model.phase }
-    var items: [U3ChannelChatItem] { U3ChannelChatItem.merge(model.messages, polls: polls, cards: cards, photos: photos, queued: queued) }
+    var items: [U3ChannelChatItem] {
+        if live.isOn { return U3ChannelChatItem.merge(model.messages, polls: live.pollItems, queued: []) }
+        return U3ChannelChatItem.merge(model.messages, polls: polls, cards: cards, photos: photos, queued: queued)
+    }
 
     var body: some View {
         content
@@ -121,6 +128,7 @@ struct U3ChannelChatView: View {
                 titleVisibility: .visible
             ) {
                 Button(session.text(CheinCopy(zh: "拉黑", en: "Block")), role: .destructive) {
+                    if live.isOn { setLiveBlocked(true); return }
                     model.phase = "blocked"
                     session.toast("已拉黑", "Blocked", haptic: .success)
                 }
@@ -128,19 +136,37 @@ struct U3ChannelChatView: View {
                 Text(session.text(CheinCopy(zh: "拉黑后对方不能再给你发消息。", en: "They won't be able to message you.")))
             }
             .confirmationDialog(
-                session.text(CheinCopy(zh: "这条消息没有发出", en: "This message wasn't sent")),
+                session.text(failedTitle),
                 isPresented: Binding(get: { failedID != nil }, set: { if !$0 { failedID = nil } }),
                 titleVisibility: .visible
             ) {
-                Button(session.text(CheinCopy(zh: "重新发送", en: "Send again"))) {
-                    if let failedID { model.resend(failedID, session: session) }
+                Button(session.text(failedUnconfirmed ? CheinCopy(zh: "再查一次", en: "Check again") : CheinCopy(zh: "重新发送", en: "Send again"))) {
+                    guard let failedID else { return }
+                    if live.isOn {
+                        Task { @MainActor in await live.retry(failedID) }
+                    } else {
+                        model.resend(failedID, session: session)
+                    }
                 }
-                Button(session.text(CheinCopy(zh: "删除", en: "Delete")), role: .destructive) {
-                    if let failedID { model.messages.removeAll { $0.id == failedID } }
+                // A message that may still arrive stays on screen until it is checked.
+                if !failedUnconfirmed {
+                    Button(session.text(CheinCopy(zh: "删除", en: "Delete")), role: .destructive) {
+                        guard let failedID else { return }
+                        if live.isOn { live.discard(failedID) } else { model.messages.removeAll { $0.id == failedID } }
+                    }
+                }
+            } message: {
+                if failedUnconfirmed {
+                    Text(session.text(CheinCopy(zh: "还没收到服务器的答复，可能已经发出。再查一次会先确认，不会重复发送。", en: "The server hasn't answered yet; it may already be sent. Checking again confirms first and won't send it twice.")))
                 }
             }
             .sensoryFeedback(.success, trigger: voteTick)
             .onAppear(perform: bootstrap)
+            // New messages the old screen's way: re-read while visible and active; leaving or sign-out stops it.
+            .task(id: livePollKey) {
+                guard livePollKey != nil else { return }
+                await live.pollWhileVisible()
+            }
             .onChange(of: model.phase) { old, new in
                 if old == "offline", new != "offline" { flushQueue() }
             }
@@ -158,6 +184,12 @@ struct U3ChannelChatView: View {
     func bootstrap() {
         guard !loaded else { return }
         loaded = true
+        if live.isOn {
+            // A real conversation: no sample is seeded, also not after an error or an empty answer.
+            live.attach(model)
+            Task { @MainActor in await live.open() }
+            return
+        }
         model.bootstrap(session: session, catalogState: route.state, params: route.params)
         seedStates()
         // Opened from a search result: scroll to that message and flash it once.
@@ -238,17 +270,26 @@ struct U3ChannelChatView: View {
     }
 
     /// The captain manages the team on team-detail, not in its chat.
-    var isAdmin: Bool { isGroup && !isTeam && (["owner", "admin"].contains(model.role("me")) || model.serverID == "c1") }
+    var isAdmin: Bool {
+        if live.isOn { return false }
+        return isGroup && !isTeam && (["owner", "admin"].contains(model.role("me")) || model.serverID == "c1")
+    }
 
     // MARK: - Top bar (system back stays; the pill and picture are toolbar items)
 
     var titleText: CheinCopy {
         if model.peer == "sys" { return L06People.name("sys") }
+        if live.isOn { return live.title }
         return isGroup ? (model.serverID == "c1" && model.createdName == nil ? CheinCopy(zh: "外滩夜行", en: "Bund Night Walk") : model.roomName) : (model.requestName.map { CheinCopy(zh: $0, en: $0) } ?? U3ChannelChatNames.display(model.peer))
     }
 
     var subtitle: CheinCopy? {
         if phase == "offline" { return CheinCopy(zh: "等待网络…", en: "Waiting for network…") }
+        if live.isOn {
+            // The conversation payload has no member count.
+            if isGroup { return live.muted ? CheinCopy(zh: "已静音", en: "Muted") : nil }
+            return phase == "blocked" ? CheinCopy(zh: "已拉黑", en: "Blocked") : nil
+        }
         if isGroup { return CheinCopy(zh: "\(model.members.count) 人", en: "\(model.members.count) people") }
         if phase == "blocked" { return CheinCopy(zh: "已拉黑", en: "Blocked") }
         return nil
@@ -278,7 +319,7 @@ struct U3ChannelChatView: View {
             .background(.ultraThinMaterial, in: Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(model.peer == "sys")
+        .disabled(model.peer == "sys" || (isGroup && live.isOn))
         .accessibilityHint(session.text(isGroup ? CheinCopy(zh: "查看群信息", en: "Group info") : CheinCopy(zh: "查看主页", en: "Profile")))
     }
 
@@ -286,7 +327,9 @@ struct U3ChannelChatView: View {
     var picture: some View {
         if model.peer != "sys" {
             Button(action: openInfo) {
-                if isGroup {
+                if isGroup, live.isOn {
+                    U3ChannelChatFace(id: live.groupFaceID, size: CheinHit.minimum)
+                } else if isGroup {
                     CheinPicture("club_apply_hero.jpg")
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .clipShape(Circle())
@@ -300,6 +343,8 @@ struct U3ChannelChatView: View {
     }
 
     func openInfo() {
+        // channel-info has no live data yet: a live group's pill opens nothing rather than a sample page.
+        if isGroup, live.isOn { return }
         if isGroup {
             session.go("channel-info", state: isTeam ? "team" : "normal", context: ["channel": model.serverID])
         } else if model.peer != "sys" {
@@ -383,6 +428,10 @@ struct U3ChannelChatView: View {
                 Label(session.text(CheinCopy(zh: "消息加载失败", en: "Messages didn't load")), systemImage: "exclamationmark.triangle")
             } actions: {
                 Button(session.text(CheinCopy(zh: "重试", en: "Try again"))) {
+                    if live.isOn {
+                        Task { @MainActor in await live.open() }
+                        return
+                    }
                     loaded = false
                     model.phase = "normal"
                     bootstrapAgain()
@@ -409,10 +458,13 @@ struct U3ChannelChatView: View {
                 } description: {
                     Text(session.text(isGroup ? CheinCopy(zh: "发第一条消息吧", en: "Send the first message") : CheinCopy(zh: "打个招呼吧", en: "Say hello")))
                 } actions: {
-                    Button(session.text(CheinCopy(zh: "打个招呼", en: "Say hi"))) {
-                        model.send(text: isGroup ? CheinCopy(zh: "大家好", en: "Hi everyone") : CheinCopy(zh: "你好", en: "Hi"), session: session)
+                    if !live.isOn || (live.allowed.send && live.readOnlyLine == nil) {
+                        Button(session.text(CheinCopy(zh: "打个招呼", en: "Say hi"))) {
+                            let hello = isGroup ? CheinCopy(zh: "大家好", en: "Hi everyone") : CheinCopy(zh: "你好", en: "Hi")
+                            if live.isOn { sendLive(session.text(hello)) } else { model.send(text: hello, session: session) }
+                        }
+                        .buttonStyle(CheinButtonStyle(.primary))
                     }
-                    .buttonStyle(CheinButtonStyle(.primary))
                 }
             } else {
                 messageList
@@ -435,7 +487,8 @@ struct U3ChannelChatView: View {
                             HStack {
                                 Text(session.text(CheinCopy(zh: "我的举报", en: "My reports")))
                                 Spacer()
-                                Text(verbatim: "1").font(.chein(.caption, weight: .semibold)).monospacedDigit()
+                                // The sample's one new update; a live chat has no such count.
+                                if !live.isOn { Text(verbatim: "1").font(.chein(.caption, weight: .semibold)).monospacedDigit() }
                             }
                             .font(.chein(.body))
                             .padding(.horizontal, CheinSpace.side)
@@ -443,11 +496,11 @@ struct U3ChannelChatView: View {
                             .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(session.text(CheinCopy(zh: "我的举报，1 条新进度", en: "My reports, 1 update")))
+                        .accessibilityLabel(session.text(live.isOn ? CheinCopy(zh: "我的举报", en: "My reports") : CheinCopy(zh: "我的举报，1 条新进度", en: "My reports, 1 update")))
                         .padding(.bottom, 8)
                     }
                     let list = items
-                    let clocks = isGroup ? [:] : U3ChannelChatItem.clocks(list, stamps: stamps)
+                    let clocks = isGroup ? [:] : U3ChannelChatItem.clocks(list, stamps: live.isOn ? live.stamps : stamps)
                     ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
                         Group {
                             if isGroup { row(item, index: index, in: list) } else { directRow(item, clock: clocks[item.id] ?? "") }
@@ -510,6 +563,16 @@ struct U3ChannelChatView: View {
     /// Older history: the first visible message stays where it was (`keepTop`).
     func loadOlder() {
         guard !model.loadingEarlier else { return }
+        if live.isOn {
+            let top = model.messages.first?.id
+            Task { @MainActor in
+                model.keepTop = top
+                await live.loadOlder()
+                if !live.olderFailed { jumpID = top }
+                model.keepTop = nil
+            }
+            return
+        }
         let failOnce = phase == "load-more" && !model.loadFailed
         model.loadFailed = false
         model.loadingEarlier = true
@@ -598,8 +661,8 @@ struct U3ChannelChatView: View {
         U3ChannelChatRowActions(
             canPin: isGroup && isAdmin && U3ChannelChatCapability.pin,
             pinned: pinnedID == item.id,
-            canEdit: U3ChannelChatCapability.edit,
-            canRecall: U3ChannelChatCapability.recall,
+            canEdit: U3ChannelChatCapability.edit && !live.isOn,
+            canRecall: U3ChannelChatCapability.recall && !live.isOn,
             reply: { if case .bubble(let bubble) = item { editingID = nil; model.replyID = bubble.id; fieldFocused = true } },
             copy: {
                 if case .bubble(let bubble) = item {
@@ -621,7 +684,9 @@ struct U3ChannelChatView: View {
                     withAnimation(.smooth) { model.messages[index].kind = .recalled }
                 }
             },
-            report: { session.report(CheinCopy(zh: "消息", en: "message")) },
+            report: {
+                if live.isOn { reportLive(messageID: U3ChatLive.serverID(item.id)) } else { session.report(CheinCopy(zh: "消息", en: "message")) }
+            },
             openFailed: { failedID = item.id },
             vote: { index in vote(pollID: item.id, index: index) },
             openProfile: { session.go("friend-profile", context: ["person": item.author]) },
@@ -632,7 +697,11 @@ struct U3ChannelChatView: View {
             },
             closePoll: { closingPollID = item.id },
             openPhoto: { openPhoto(item.id) },
-            navigate: { navigate(item) }
+            navigate: { navigate(item) },
+            // Live: the send call has no reply field, and a report needs the report grant.
+            canReply: !live.isOn,
+            canReport: !live.isOn || live.allowed.report,
+            unconfirmed: live.unconfirmed.contains(item.id)
         )
     }
 
@@ -651,6 +720,17 @@ struct U3ChannelChatView: View {
     }
 
     func vote(pollID: String, index: Int) {
+        if live.isOn {
+            // Shown only after the server's read; nothing moves before.
+            Task { @MainActor in
+                if await live.vote(pollItemID: pollID, index: index) {
+                    voteTick += 1
+                } else {
+                    session.toast(CheinCopy(zh: "投票没有成功，请再试一次", en: "Your vote didn't go through. Try again"), haptic: .error)
+                }
+            }
+            return
+        }
         guard let at = polls.firstIndex(where: { $0.id == pollID }) else { return }
         let first = polls[at].mine == nil
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { polls[at].vote(index) }
@@ -658,6 +738,17 @@ struct U3ChannelChatView: View {
     }
 
     func open(_ item: U3ChannelChatItem) {
+        if live.isOn {
+            // A live card opens only what it names: a route or sign-up card its theme, a place card Maps.
+            guard case .bubble(let bubble) = item else { return }
+            switch bubble.kind {
+            case .location: navigate(item)
+            case .route, .card:
+                if let topic = bubble.topicID { session.go("topic-detail", context: ["topic": topic], zoom: true) }
+            default: break
+            }
+            return
+        }
         if case .card(let card) = item, let page = card.page {
             session.go(page, context: card.context)
             return
@@ -683,6 +774,7 @@ struct U3ChannelChatView: View {
         if !isGroup, U3ChannelChatCapability.requests, phase == "pending" || model.gateSent == true {
             return CheinCopy(zh: "对方接受后才能继续聊", en: "You can keep chatting once they accept")
         }
+        if live.isOn { return live.readOnlyLine }
         if isGroup, model.roomReadonly { return CheinCopy(zh: "只有管理员能发言", en: "Only admins can post") }
         return nil
     }
@@ -695,14 +787,16 @@ struct U3ChannelChatView: View {
             U3ChannelChatLine(text: session.text(CheinCopy(zh: "你已被禁言到今天 23:59", en: "You can't post until 23:59 today")), action: session.text(CheinCopy(zh: "申诉", en: "Appeal"))) { session.go("appeal") }
         } else if phase == "blocked" {
             U3ChannelChatLine(text: session.text(isGroup ? CheinCopy(zh: "你已拉黑对方", en: "You blocked this person") : CheinCopy(zh: "不可回复", en: "You can't reply")), action: session.text(CheinCopy(zh: "解除拉黑", en: "Unblock"))) {
-                session.ask(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), confirm: CheinCopy(zh: "解除拉黑", en: "Unblock")) { model.phase = "normal" }
+                session.ask(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), confirm: CheinCopy(zh: "解除拉黑", en: "Unblock")) {
+                    if live.isOn { setLiveBlocked(false) } else { model.phase = "normal" }
+                }
             }
         } else if !isGroup, !["loading", "error", "missing", "no-permission", "signed-out", "ended"].contains(phase) {
             U3ChannelChatDirectComposer(
                 draft: $model.draft,
                 focused: $fieldFocused,
                 barTitle: barTitle,
-                onPlus: { sheet = .send },
+                onPlus: plus,
                 onSend: send,
                 onCancelBar: {
                     if editingID != nil { model.draft = "" }
@@ -717,14 +811,14 @@ struct U3ChannelChatView: View {
                 barTitle: barTitle,
                 isGroup: isGroup,
                 slowLeft: slowLeft,
-                onPlus: { sheet = .send },
+                onPlus: plus,
                 onSend: send,
                 onCancelBar: {
                     if editingID != nil { model.draft = "" }
                     editingID = nil
                     model.replyID = nil
                 },
-                onMention: { if isGroup { sheet = .mention } }
+                onMention: { if isGroup, !live.isOn { sheet = .mention } }
             )
         }
     }
@@ -742,6 +836,11 @@ struct U3ChannelChatView: View {
     func send() {
         let value = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { fieldFocused = true; return }
+        if live.isOn {
+            model.draft = ""
+            sendLive(value)
+            return
+        }
         if slowLeft > 0 {
             session.toast(CheinCopy(zh: "还要等 \(slowLeft) 秒", en: "Wait \(slowLeft) s"), haptic: .warning)
             return
@@ -789,6 +888,9 @@ struct U3ChannelChatView: View {
         case .route(let topic):
             sheet = nil
             model.append(kind: .route, text: topic.title, detail: topic.detail, topicID: topic.id, session: session)
+        case .poll(let question, let options, let deadline) where live.isOn:
+            sheet = nil
+            createLivePoll(question: question, options: options, deadline: deadline)
         case .poll(let question, let options, let deadline):
             sheet = nil
             serial += 1
@@ -830,29 +932,45 @@ struct U3ChannelChatView: View {
     /// 更多: 免打扰, 查找聊天记录 (switch), 举报, 拉黑 — a system menu.
     var moreMenu: some View {
         Menu {
-            Button {
-                model.muted.toggle()
-                session.toast(model.muted ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已关闭免打扰", en: "Unmuted"), haptic: .light)
-            } label: {
-                Label(session.text(model.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Mute")), systemImage: model.muted ? "bell" : "bell.slash")
+            if !live.isOn || live.allowed.mute {
+                Button {
+                    if live.isOn { setLiveMuted(!model.muted); return }
+                    model.muted.toggle()
+                    session.toast(model.muted ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已关闭免打扰", en: "Unmuted"), haptic: .light)
+                } label: {
+                    Label(session.text(model.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Mute")), systemImage: model.muted ? "bell" : "bell.slash")
+                }
+                .disabled(live.busy)
             }
             if U3ChannelChatCapability.search, !searchRows.isEmpty {
                 Button { sheet = .search } label: {
                     Label(session.text(CheinCopy(zh: "查找聊天记录", en: "Search chat")), systemImage: "magnifyingglass")
                 }
             }
-            if model.peer != "sys" {
-                Button { session.report(CheinCopy(zh: "用户", en: "user")) } label: {
+            if model.peer != "sys", !live.isOn || live.allowed.report {
+                Button {
+                    if live.isOn { reportLive(messageID: nil) } else { session.report(CheinCopy(zh: "用户", en: "user")) }
+                } label: {
                     Label(session.text(CheinCopy(zh: "举报", en: "Report")), systemImage: "flag")
                 }
+            }
+            if model.peer != "sys", !live.isOn || live.allowed.block {
                 if phase == "blocked" {
-                    Button { model.phase = "normal" } label: {
+                    Button {
+                        if live.isOn { setLiveBlocked(false) } else { model.phase = "normal" }
+                    } label: {
                         Label(session.text(CheinCopy(zh: "解除拉黑", en: "Unblock")), systemImage: "hand.raised.slash")
                     }
                 } else {
                     Button(role: .destructive) { blockAsk = true } label: {
                         Label(session.text(CheinCopy(zh: "拉黑", en: "Block")), systemImage: "hand.raised")
                     }
+                }
+            }
+            // 不显示此聊天 hides the chat from this person's list only; the next message brings it back.
+            if live.isOn, live.allowed.hide {
+                Button { hideLive() } label: {
+                    Label(session.text(CheinCopy(zh: "不在列表显示", en: "Hide from list")), systemImage: "eye.slash")
                 }
             }
         } label: {
@@ -892,6 +1010,8 @@ struct U3ChannelChatView: View {
 
     /// A tap on a picture opens `chat-photos` (another lane) once it exists; until then the lane's own viewer.
     func openPhoto(_ id: String) {
+        // A live picture has no full-screen viewer here yet (the lane's viewer draws bundled pictures only).
+        if live.isOn { return }
         if CheinRoute.canOpen("chat-photos") || L06Messages.pages.contains(where: { $0.id == "chat-photos" }) {
             session.go("chat-photos", context: ["id": isGroup ? model.serverID : model.peer, "msg": id])
             return
@@ -925,11 +1045,138 @@ struct U3ChannelChatView: View {
     }
 
     func closePoll(_ id: String) {
+        if live.isOn {
+            Task { @MainActor in
+                if await live.closePoll(pollItemID: id) {
+                    session.bump(.success)
+                } else {
+                    session.toast(CheinCopy(zh: "投票没有结束，请再试一次", en: "The poll didn't end. Try again"), haptic: .error)
+                }
+            }
+            return
+        }
         guard let at = polls.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(reduceMotion ? nil : .smooth) { polls[at].closed = true }
         serial += 1
         model.messages.append(L06Bubble(id: "u3-poll-closed-\(serial)", author: "me", kind: .system, text: CheinCopy(zh: "你结束了投票", en: "You ended the poll")))
         session.bump(.success)
+    }
+
+    // MARK: - Live conversation
+
+    /// Keyed so the re-read loop runs only while the page is visible, the app is active and the chat is loaded;
+    /// a sign-out ends it (the store stops itself when the session key changes).
+    var livePollKey: String? {
+        guard live.isOn, scenePhase == .active, live.phase == .ready else { return nil }
+        return "\(live.conversationID)"
+    }
+
+    var failedUnconfirmed: Bool {
+        guard let failedID, live.isOn else { return false }
+        return live.sendState(failedID) == .notConfirmed
+    }
+
+    var failedTitle: CheinCopy {
+        failedUnconfirmed
+            ? CheinCopy(zh: "还没确认这条消息是否发出", en: "Not confirmed yet")
+            : CheinCopy(zh: "这条消息没有发出", en: "This message wasn't sent")
+    }
+
+    /// `+`: a live chat sends text, and a poll where the group allows one. Pictures and places are not connected yet.
+    func plus() {
+        guard live.isOn else { sheet = .send; return }
+        if isGroup, live.allowed.poll {
+            sheet = .poll
+        } else {
+            session.toast(CheinCopy(zh: "这里暂时只能发文字", en: "Only text can be sent here for now"), haptic: .warning)
+        }
+    }
+
+    /// Appears at once as sending; sent only with the server's answer.
+    func sendLive(_ text: String) {
+        Task { @MainActor in
+            switch await live.send(text) {
+            case .busy?:
+                if model.draft.isEmpty { model.draft = text }
+                session.toast(CheinCopy(zh: "上一条消息还没确认，先处理它", en: "Your last message isn't confirmed yet. Check it first"), haptic: .warning)
+            case .failed?:
+                session.toast(CheinCopy(zh: "没有发出，轻点消息旁的图标重试", en: "Not sent. Tap the icon beside it to try again"), haptic: .error)
+            case .notConfirmed?:
+                session.toast(CheinCopy(zh: "还没确认是否发出，轻点消息旁的图标再查一次", en: "Not confirmed yet. Tap the icon beside it to check again"), haptic: .warning)
+            case .closed?:
+                session.toast(CheinCopy(zh: "聊天已结束，消息没有发出", en: "The chat has ended. The message wasn't sent"), haptic: .error)
+            case .sent?:
+                session.bump(.light)
+            case nil:
+                if model.draft.isEmpty { model.draft = text }
+            }
+        }
+    }
+
+    func createLivePoll(question: CheinCopy, options: [CheinCopy], deadline: Date?) {
+        let lang = session.lang
+        Task { @MainActor in
+            let outcome = await live.createPoll(question: question.text(lang), options: options.map { $0.text(lang) }, deadline: deadline)
+            liveOutcome(outcome, done: CheinCopy(zh: "投票已发起", en: "Poll started"), failed: CheinCopy(zh: "投票没有发起", en: "The poll wasn't started"))
+        }
+    }
+
+    func setLiveMuted(_ value: Bool) {
+        Task { @MainActor in
+            let outcome = await live.setMuted(value)
+            liveOutcome(outcome,
+                        done: value ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已关闭免打扰", en: "Unmuted"),
+                        failed: value ? CheinCopy(zh: "免打扰没有开启", en: "Couldn't mute") : CheinCopy(zh: "免打扰没有关闭", en: "Couldn't unmute"))
+        }
+    }
+
+    func setLiveBlocked(_ value: Bool) {
+        Task { @MainActor in
+            let outcome = await live.setBlocked(value)
+            liveOutcome(outcome,
+                        done: value ? CheinCopy(zh: "已拉黑", en: "Blocked") : CheinCopy(zh: "已解除拉黑", en: "Unblocked"),
+                        failed: value ? CheinCopy(zh: "没有拉黑", en: "Couldn't block") : CheinCopy(zh: "没有解除拉黑", en: "Couldn't unblock"))
+        }
+    }
+
+    /// Asks first; the report goes out only after 举报 is tapped.
+    func reportLive(messageID: Int?) {
+        session.ask(CheinCopy(zh: "举报这条消息？", en: "Report this message?"),
+                    message: CheinCopy(zh: "平台会查看这条消息。对方不会知道是谁举报的。", en: "We'll review the message. They won't know who reported it."),
+                    confirm: CheinCopy(zh: "举报", en: "Report")) {
+            Task { @MainActor in
+                let outcome = await live.report(messageID: messageID)
+                liveOutcome(outcome, done: CheinCopy(zh: "已举报", en: "Reported"), failed: CheinCopy(zh: "举报没有发出", en: "The report wasn't sent"))
+            }
+        }
+    }
+
+    func hideLive() {
+        session.ask(CheinCopy(zh: "不在列表显示这个聊天？", en: "Hide this chat from your list?"),
+                    message: CheinCopy(zh: "只对你隐藏，消息不会被删除。对方再发消息时，聊天会回到列表。", en: "Only hidden for you; no messages are deleted. It comes back when they message you."),
+                    confirm: CheinCopy(zh: "不显示", en: "Hide")) {
+            Task { @MainActor in
+                let outcome = await live.hide()
+                liveOutcome(outcome, done: CheinCopy(zh: "已从列表隐藏", en: "Hidden from your list"), failed: CheinCopy(zh: "没有隐藏", en: "Couldn't hide"))
+                if outcome == .done { session.back() }
+            }
+        }
+    }
+
+    /// A success line only after the server answered; otherwise what happened, and nothing changed on screen.
+    func liveOutcome(_ outcome: U3ChatLiveOutcome, done: CheinCopy, failed: CheinCopy) {
+        switch outcome {
+        case .done:
+            session.toast(done, haptic: .success)
+        case .notConfirmed:
+            session.toast(CheinCopy(zh: "还没收到答复，稍后再看", en: "No answer yet. Check again later"), haptic: .warning)
+        case .notApplied:
+            session.toast(CheinCopy(zh: failed.zh + "，没有生效", en: failed.en + ". It didn't take effect"), haptic: .error)
+        case .failed:
+            session.toast(CheinCopy(zh: failed.zh + "，请再试一次", en: failed.en + ". Try again"), haptic: .error)
+        case .unavailable:
+            session.toast(CheinCopy(zh: "这里暂时不能这样做", en: "This isn't available here"), haptic: .warning)
+        }
     }
 }
 
