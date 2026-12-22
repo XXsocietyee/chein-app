@@ -89,6 +89,9 @@ enum L13Copy {
     static let addressCopied = CheinCopy(zh: "地址已复制", en: "Address copied")
     static let liveSupport = CheinCopy(zh: "在线客服", en: "Live support")
     static let liveSupportHours = CheinCopy(zh: "在消息里联系城瘾客服", en: "Message Chein support")
+    static let phoneSupport = CheinCopy(zh: "电话客服", en: "Phone support")
+    static let phoneNumber = CheinCopy(zh: CheinSupportLine.display, en: CheinSupportLine.display)
+    static let callUnavailable = CheinCopy(zh: "这台设备无法拨号，号码已复制", en: "This device can’t place calls. Number copied")
     static let complaint = CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")
     static let complaintDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in \"My complaints\" after submitting")
 
