@@ -60,7 +60,7 @@ struct ConsentRecordScreen: View {
 
     private var list: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(ConsentRecordMonths.group(items, now: Date()), id: \.key) { month in
+            ForEach(ConsentRecordMonths.group(items, now: Date(), zone: zone), id: \.key) { month in
                 Text(hub.text(month.title))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
@@ -105,7 +105,7 @@ struct ConsentRecordScreen: View {
         let version = item.version.allSatisfy(\.isNumber) ? C("第 \(item.version) 版", "Version \(item.version)") : C(item.version, item.version)
         var zh = version.zh, en = version.en
         if let date = item.date {
-            let day = ConsentRecordMonths.day(date)
+            let day = ConsentRecordMonths.day(date, zone: zone)
             zh += " · " + day.zh; en += " · " + day.en
         }
         if item.revoked { zh += " · 已撤回"; en += " · Withdrawn" }
@@ -152,6 +152,10 @@ struct ConsentRecordScreen: View {
             label.accessibilityElement(children: .combine)
         }
     }
+
+    /// An agreement is something the player did: live rows use the phone's zone (`CheinZone` rule 1). The sample rows
+    /// keep Shanghai, so their pictures do not change.
+    private var zone: TimeZone { PrivacyYourDataResolver.source == nil ? ConsentRecordMonths.sampleZone : CheinZone.player }
 
     // MARK: data
 
@@ -293,12 +297,16 @@ enum ConsentRecordMonths {
         static func == (lhs: Month, rhs: Month) -> Bool { lhs.key == rhs.key && lhs.items == rhs.items }
     }
 
-    static var calendar: Calendar {
-        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current; return c
-    }
+    /// The sample rows' zone (Shanghai), so the sample pictures stay the same on any machine.
+    static let sampleZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+
+    /// The samples' calendar.
+    static var calendar: Calendar { CheinZone.calendar(sampleZone) }
 
     /// Keeps the server's order (newest first). Rows without a date go to one group at the end, titled 日期未知.
-    static func group(_ items: [ConsentRecordItem], now: Date) -> [Month] {
+    /// Months are those of `zone`: the phone's for live rows.
+    static func group(_ items: [ConsentRecordItem], now: Date, zone: TimeZone = CheinZone.player) -> [Month] {
+        let calendar = CheinZone.calendar(zone)
         var order: [String] = []
         var buckets: [String: [ConsentRecordItem]] = [:]
         for item in items {
@@ -329,8 +337,8 @@ enum ConsentRecordMonths {
         return C("\(parts[0])年\(parts[1])月", "\(en) \(parts[0])")
     }
 
-    static func day(_ date: Date) -> CheinCopy {
-        let c = calendar.dateComponents([.month, .day], from: date)
+    static func day(_ date: Date, zone: TimeZone = CheinZone.player) -> CheinCopy {
+        let c = CheinZone.calendar(zone).dateComponents([.month, .day], from: date)
         let en = english.shortMonthSymbols[max(0, min(11, (c.month ?? 1) - 1))]
         return C("\(c.month ?? 0)月\(c.day ?? 0)日", "\(en) \(c.day ?? 0)")
     }
