@@ -659,6 +659,7 @@
         "TemplateTimerOutcomeEditorTests",
         "TemplateTimerRehearsalViewTests",
         "TestFlightInternalAndExternalSmokeSectionViewTests",
+        "ThemeLookVerdictContrastTests",
         "TicketWalletCoverURLTests",
         "TicketWalletListCompositionTests",
         "TicketWalletPlayEntryTests",

@@ -614,7 +614,7 @@ extension PlayKitScreen {
                               : (question.finished ? LocalizedStringKey("playkit.compare.outOfTries") : LocalizedStringKey("playkit.compare.incorrect")),
                           systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                         .font(.headline)
-                        .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
+                        .cyVerdictStyle(ok, success: CYColor.successText, danger: CYColor.dangerText)
                         .accessibilityIdentifier("playkit.compare.receipt")
                 }
                 if let issue {

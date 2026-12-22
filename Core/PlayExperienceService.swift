@@ -381,6 +381,9 @@ public struct PlayExperienceService {
         // WP-02: a chapter release refused with `intentNotExecuted` keeps that proof for the leader.
         let chapterCommand = configuration.baseURL.appendingPathComponent("api/club/lead/unlock-chapter") == route.url
         if code != 200, basicCommand || chapterCommand, let envelope, let refusal = PlayCommandRefusal(envelope: envelope), refusal.carriesContract { throw refusal }
+        // r17 #8: an advanced action refused for entitlement / run end keeps its machine code for the full-screen state.
+        if code != 200, configuration.baseURL.appendingPathComponent("api/play/advanced/action") == route.url, let envelope,
+           let refusal = PlayCommandRefusal(envelope: envelope), PlayBusinessRefusal.codes.contains(refusal.errorCode ?? "") { throw refusal }
         guard code == 200 else { throw PlayExperienceError.rejected(code, envelope?["msg"].text) }
         return envelope?["data"] ?? .null
     }
