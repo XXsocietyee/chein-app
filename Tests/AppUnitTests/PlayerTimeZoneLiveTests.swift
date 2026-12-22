@@ -34,3 +34,15 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L13LiveMap.playerTime("2026-12-12", zone: newYork) == "2026-12-12")
     #expect(L13LiveMap.playerTime("2026-12-12", zone: shanghai) == "2026-12-12")
 }
+
+/// The share text of a walk at 10:00 on Dec 11 in New York, read at 19:40 the same evening, when it is already
+/// 08:40 on Dec 12 in Beijing: the phone still says 今天; Beijing would say the walk was yesterday.
+@Test func shareTextOnANewYorkPhoneSaysTodayWhenBeijingIsTheNextDay() throws {
+    let record = try JSONDecoder().decode(RoamHistoryRecord.self, from: Data(#"{"ts":1797001200000}"#.utf8))
+    let copy = RoamShareAlbumGuideState.Copy(record: record)
+    let english = Locale(identifier: "en_US"), chinese = Locale(identifier: "zh_CN")
+    #expect(RoamShareAlbumGuideCopy.text(copy, locale: english, now: sentInTheEvening, zone: newYork).hasPrefix("Today"))
+    #expect(RoamShareAlbumGuideCopy.text(copy, locale: chinese, now: sentInTheEvening, zone: newYork).hasPrefix("今天"))
+    #expect(RoamShareAlbumGuideCopy.text(copy, locale: chinese, now: sentInTheEvening, zone: shanghai).hasPrefix("12月11日"))
+    #expect(RoamShareAlbumGuideCopy.text(copy, locale: english, now: sentInTheEvening, zone: shanghai).hasPrefix("Dec 11"))
+}
