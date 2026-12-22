@@ -142,7 +142,8 @@ final class Studio2PublicStore: ObservableObject {
                 share = read.release.rollout
             }
             if read.release.revision > 0, Studio2PublicLogic.validRegion(read.release.region) {
-                region = read.release.region
+                // An old `…0000` municipality code becomes its city code: the next change sends that.
+                region = Studio2PublicRegions.current(read.release.region)
             }
         }
     }
@@ -201,15 +202,15 @@ final class Studio2PublicStore: ObservableObject {
                                                  rollout: share, region: region, reason: clean)))
     }
 
-    /// 停止公开: share 0, same version and region, in any step. It must not depend on this version's review: it uses the
-    /// release's own review id. Without one it returns nil and the page shows the refused note (the server should
-    /// accept a stop without a review id: see Needs from the server).
+    /// 停止公开: share 0, same version, in any step, also after the permission or the review has ended. It never
+    /// depends on this version's review: it carries the release's own review id from the status answer, and when
+    /// that is missing it leaves the id out rather than inventing one (optional on the server: chengyin#478).
     func makeStop(reason: String) -> Studio2PublicWrite? {
-        guard let s = snapshot, Studio2PublicLogic.isOut(s), let clean = Studio2PublicLogic.cleanReason(reason),
-              let reviewId = s.release.reviewId, reviewId > 0 else { return nil }
+        guard let s = snapshot, Studio2PublicLogic.isOut(s), let clean = Studio2PublicLogic.cleanReason(reason) else { return nil }
+        let reviewId = s.release.reviewId.flatMap { $0 > 0 ? $0 : nil }
         return reuse(.change(Studio2PublicChange(requestId: UUID(), work: work, version: s.release.version,
-                                                 expectedRevision: s.release.revision, reviewId: reviewId,
-                                                 rollout: 0, region: s.release.region, reason: clean)))
+                                                 expectedRevision: s.release.revision, reviewId: reviewId, rollout: 0,
+                                                 region: Studio2PublicRegions.current(s.release.region), reason: clean)))
     }
 
     /// A retry of a write that did not land carries the same request id.

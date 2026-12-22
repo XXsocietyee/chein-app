@@ -554,7 +554,7 @@ struct Studio2PublicScreen: View {
         case .first, .same: return t("公开", "Make public")
         case .swap: return t("换成第 \(store.version) 版", "Switch to version \(store.version)")
         case .edit:
-            if store.region != s.release.region { return t("改范围", "Change who sees it") }
+            if store.region != Studio2PublicRegions.current(s.release.region) { return t("改范围", "Change who sees it") }
             return store.share > s.release.rollout ? t("放给更多人", "Show to more people") : t("放给少一点人", "Show to fewer people")
         }
     }

@@ -117,9 +117,18 @@ private func out(revision: Int = 2, version: Int = 3, rollout: Int = 10, region:
     #expect(Set(codes).count == codes.count)
     #expect(codes.allSatisfy(Studio2PublicLogic.validRegion))
     #expect(codes.first == "CN")
+    #expect(Studio2PublicRegions.name("CN-310100", english: false) == "上海")
+    // City level for every city, the four municipalities too (backend, 12-22).
+    for (city, code) in [("上海", "CN-310100"), ("北京", "CN-110100"), ("天津", "CN-120100"), ("重庆", "CN-500100")] {
+        #expect(Studio2PublicRegions.all.first(where: { $0.zh == city })?.code == code)
+    }
+    #expect(!codes.contains(where: { Studio2PublicRegions.legacy[$0] != nil }))
+    // An old municipality code still reads as its city and is sent as the city code.
     #expect(Studio2PublicRegions.name("CN-310000", english: false) == "上海")
+    #expect(Studio2PublicRegions.current("CN-500000") == "CN-500100")
+    #expect(Studio2PublicRegions.current("CN-440100") == "CN-440100")
     #expect(Studio2PublicRegions.name("CN-999999", english: false) == "其他地区")
-    #expect(Studio2PublicRegions.find("上").map(\.code) == ["CN-310000"])
+    #expect(Studio2PublicRegions.find("上").map(\.code) == ["CN-310100"])
     #expect(Studio2PublicRegions.find("").count == Studio2PublicRegions.all.count)
     #expect(Studio2PublicRegions.find("没有这个城市").isEmpty)
 }
@@ -304,6 +313,19 @@ private func store(_ source: FakeSource) async -> Studio2PublicStore {
 }
 
 @MainActor
+@Test func studio2PublicOldMunicipalityCodeReadsAsItsCity() async {
+    let source = FakeSource([snap(release: out(revision: 2, rollout: 10, region: "CN-310000"))])
+    let s = await store(source)
+    #expect(s.region == "CN-310100")
+    // Nothing to change until the author changes something.
+    #expect(s.snapshot.map { Studio2PublicLogic.change($0, version: 3, share: s.share, region: s.region) } == .same)
+    #expect(s.makeRelease(reason: "反馈不错，多放一些") == nil)
+    s.share = 25
+    guard let w = s.makeRelease(reason: "反馈不错，多放一些"), case .change(let c) = w else { Issue.record("no write"); return }
+    #expect(c.region == "CN-310100")
+}
+
+@MainActor
 @Test func studio2PublicOlderAnswerIsDropped() async {
     let source = FakeSource([snap(release: out(revision: 5))])
     let s = await store(source)
@@ -336,7 +358,8 @@ private func store(_ source: FakeSource) async -> Studio2PublicStore {
     let s = await store(source)
     #expect(s.makeStop(reason: "") == nil)
     guard let w = s.makeStop(reason: "要改故事"), case .change(let c) = w else { Issue.record("no write"); return }
-    #expect(c.rollout == 0 && c.version == 2 && c.region == "CN-310000" && c.expectedRevision == 2)
+    // Written with the old Shanghai code: the stop sends the city code.
+    #expect(c.rollout == 0 && c.version == 2 && c.region == "CN-310100" && c.expectedRevision == 2 && c.reviewId == 12)
 }
 
 @MainActor
@@ -347,11 +370,15 @@ private func store(_ source: FakeSource) async -> Studio2PublicStore {
     #expect(s.snapshot.map { Studio2PublicLogic.step($0, now: now) } == .check)
     guard let w = s.makeStop(reason: "要改故事"), case .change(let c) = w else { Issue.record("no stop"); return }
     #expect(c.version == 2 && c.rollout == 0 && c.reviewId == 12)
-    // A release without its review id cannot be stopped by this page yet: the page says so instead of nothing.
+    // Without the release's review id the stop is still sent, with the id left out (never invented).
     var bare = out(revision: 2, version: 2, rollout: 10)
     bare.reviewId = nil
-    let other = await store(FakeSource([snap(grant(), review(), release: bare)]))
-    #expect(other.makeStop(reason: "要改故事") == nil)
+    let other = await store(FakeSource([snap(grant(endsIn: -day), review(), release: bare)]))
+    guard let ws = other.makeStop(reason: "要改故事"), case .change(let stop) = ws else { Issue.record("no stop"); return }
+    #expect(stop.reviewId == nil && stop.rollout == 0)
+    let encoded = String(decoding: (try? JSONEncoder().encode(stop)) ?? Data(), as: UTF8.self)
+    #expect(!encoded.contains("reviewId"))
+    // A write the page cannot build at all shows the refused note, never nothing.
     other.refuse()
     #expect(other.note == .refused)
     #expect(other.success == nil)

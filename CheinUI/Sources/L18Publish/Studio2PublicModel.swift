@@ -170,7 +170,9 @@ public struct Studio2PublicChange: Equatable, Sendable, Codable {
     public var work: String
     public var version: Int
     public var expectedRevision: Int
-    public var reviewId: Int
+    /// The review the release stands on. For a stop it is the release's own id from the status answer; when that
+    /// is missing it is left out (not invented): the server is making it optional for a stop (chengyin#478).
+    public var reviewId: Int?
     public var rollout: Int
     public var region: String
     public var reason: String
@@ -330,7 +332,8 @@ enum Studio2PublicLogic {
     static func change(_ s: Studio2PublicSnapshot, version: Int, share: Int, region: String) -> Change {
         guard isOut(s) else { return .first }
         guard isMine(s, version: version) else { return .swap }
-        return share != s.release.rollout || region != s.release.region ? .edit : .same
+        // An old municipality code reads as its city: only a real change counts.
+        return share != s.release.rollout || region != Studio2PublicRegions.current(s.release.region) ? .edit : .same
     }
 
     // MARK: share, region, reason
@@ -398,7 +401,7 @@ enum Studio2PublicLogic {
             let r = read.release
             return r.revision == w.expectedRevision + 1 && r.version == w.version && r.rollout == w.rollout
                 && r.region == w.region && r.reason == w.reason && r.visible == (w.rollout > 0)
-                && r.reviewId.map { $0 == w.reviewId } != false
+                && (w.reviewId == nil || r.reviewId == nil || r.reviewId == w.reviewId)
         }
     }
 
