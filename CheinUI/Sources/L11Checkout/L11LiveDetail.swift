@@ -115,11 +115,20 @@ struct L11LiveDetailPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesTools { dock }
         }
-        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) { EmptyView() }
+        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) {
+            if !hidesTools { L11LiveShareButton(request: shareRequest) }
+        }
         .task(id: loads) { await load() }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
         }
+    }
+
+    /// 发给朋友 (u3 connect): only a loaded server read.
+    private var shareRequest: CheinSendToChatRequest? {
+        if isOfficial, case .read(.loaded(let value)) = official { return L11SendToChat.request(value) }
+        if !isOfficial, case .read(.loaded(let value)) = activity { return L11SendToChat.request(value) }
+        return nil
     }
 
     private func back() {
