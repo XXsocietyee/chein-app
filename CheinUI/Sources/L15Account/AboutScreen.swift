@@ -256,7 +256,7 @@ struct AboutScreen: View {
         hub.pulse(.light)
         if taps >= 5 {
             taps = 0
-            hub.say(C("【公司中文全称待填】 · 城瘾", "Shanghai Chengyin Technology Co., Ltd. · Chein"))
+            hub.say(C("上海城瘾科技有限公司 · 城瘾", "Shanghai Chengyin Technology Co., Ltd. · Chein"))
         }
     }
 
