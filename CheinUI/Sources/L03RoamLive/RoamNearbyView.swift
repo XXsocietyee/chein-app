@@ -507,11 +507,8 @@ struct RoamNearbyPage: View {
     @ViewBuilder private var strip: some View {
         if stripTeams.isEmpty {
             VStack(spacing: 6) {
-                // Kit/asset request: empty_state_figure.svg is not in CheinAssets; a symbol stands in.
-                Image(systemName: "figure.walk.circle")
-                    .font(.chein(.largeTitle))
-                    .imageScale(.large)
-                    .foregroundStyle(CheinColor.textSecondary)
+                // Prototype `.xcxn-empty img`: assets/xcx/empty_state_figure.svg, rasterised into CheinAssets.
+                CheinPicture("empty/empty_state_figure.png", mode: .fit)
                     .frame(width: 132, height: 120)
                     .accessibilityHidden(true)
                 Text(L03Text.noNodes.text(lang))
