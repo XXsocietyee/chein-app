@@ -115,8 +115,20 @@ struct L21StudioCard: View {
 enum L21StudioPrint {
     static let paper = CGSize(width: 105 * 72 / 25.4, height: 148 * 72 / 25.4)
 
-    @MainActor static func page(name: String, picture: CGImage?, code: String) -> some View {
+    /// What the printed and shared card depends on.
+    static func key(face: L21StudioCard.Face, hasPicture: Bool, lang: CheinLang) -> String {
+        let code: String
+        switch face {
+        case .code(let value): code = value
+        case .review: code = "review"
+        case .off: code = "off"
+        }
+        return [code, hasPicture ? "picture" : "-", lang.rawValue].joined(separator: "|")
+    }
+
+    @MainActor static func page(name: String, picture: CGImage?, code: String, lang: CheinLang) -> some View {
         L21StudioCard(name: name, picture: picture, face: .code(code), printing: true)
+            .environment(\.cheinLang, lang)
             .scaleEffect(1.12)
             .frame(width: paper.width, height: paper.height)
             .background(Color.white)
@@ -125,8 +137,8 @@ enum L21StudioPrint {
     }
 
     /// A one-page PDF at paper size (vector text, the picture as it is).
-    @MainActor static func pdf(name: String, picture: CGImage?, code: String) -> Data? {
-        let renderer = ImageRenderer(content: page(name: name, picture: picture, code: code))
+    @MainActor static func pdf(name: String, picture: CGImage?, code: String, lang: CheinLang) -> Data? {
+        let renderer = ImageRenderer(content: page(name: name, picture: picture, code: code, lang: lang))
         renderer.proposedSize = ProposedViewSize(width: paper.width, height: paper.height)
         let out = NSMutableData()
         var made = false

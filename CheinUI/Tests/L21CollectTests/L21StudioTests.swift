@@ -538,3 +538,12 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     #expect(first.draft.name == "别人的壶")
 }
 #endif
+
+// MARK: review 788 · 6 · the shared card follows the code
+
+@Test func theSharedCardIsRedrawnWhenTheCodeChanges() {
+    let before = L21StudioPrint.key(face: .code("AB3C9D"), hasPicture: true, lang: .zh)
+    #expect(before != L21StudioPrint.key(face: .code("XY7K2M"), hasPicture: true, lang: .zh))
+    #expect(before != L21StudioPrint.key(face: .code("AB3C9D"), hasPicture: true, lang: .en))
+    #expect(before == L21StudioPrint.key(face: .code("AB3C9D"), hasPicture: true, lang: .zh))
+}

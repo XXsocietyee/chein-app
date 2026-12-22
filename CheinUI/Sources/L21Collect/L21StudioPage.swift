@@ -537,6 +537,16 @@ struct L21StudioPage: View {
                 CheinCapsuleButton(t("再做一个", "Make another")) { flow.startAgain() }
             }
         }
+        // The shared card is drawn again whenever the code (换一个码), the picture or the language changes, so a
+        // shared PDF never carries a dead code; 分享 is there without printing first.
+        .task(id: L21StudioPrint.key(face: face, hasPicture: picture != nil, lang: lang)) {
+            if case .code(let code) = face {
+                let name = item?.name ?? flow.draft.name
+                shareFile = L21StudioPrint.pdf(name: name, picture: picture, code: code, lang: lang).map { L21StudioCardFile(pdf: $0, name: name) }
+            } else {
+                shareFile = nil
+            }
+        }
     }
 
     private func row(_ title: String, detail: String?) -> some View {
@@ -600,7 +610,7 @@ struct L21StudioPage: View {
 
     private func printCard(_ code: String) {
         let name = flow.item?.name ?? flow.draft.name
-        guard let pdf = L21StudioPrint.pdf(name: name, picture: picture, code: code) else {
+        guard let pdf = L21StudioPrint.pdf(name: name, picture: picture, code: code, lang: lang) else {
             flow.note = t("这张卡没做出来，再试一次", "The card couldn't be made; try again")
             return
         }
