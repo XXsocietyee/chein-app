@@ -265,7 +265,7 @@ struct PlayThemeMusicKey: Equatable {
                                 chapters: PlayChapterPickRow.rows(snapshot).map {
                                     NR2RouteFlyView.Chapter(id: $0.id, title: NR2StoryRoute.title($0.title), stops: $0.nodeCount)
                                 },
-                                tint: themeFacts?.look?.colors.a.swiftUIColor ?? .accentColor,
+                                tint: themeFacts?.look?.colors.a.swiftUIColor ?? CYColor.brand,
                                 serverKilometres: snapshot.result.totalMileageKm,
                                 totalTimeSeconds: snapshot.result.totalTimeSeconds,
                                 onGo: { nr2FlyGo = true })

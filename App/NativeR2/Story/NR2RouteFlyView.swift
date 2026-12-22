@@ -21,13 +21,15 @@ import MapKit
     let title: String
     let stops: [Stop]
     let chapters: [Chapter]
-    var tint: Color = .accentColor
+    var tint: Color = CYColor.brand
     /// r17-L31 `/api/play/nodes` `totalMileage` / `totalTime`: the card reads the server distance first, like `_routeKm`.
     var serverKilometres: Double? = nil
     var totalTimeSeconds: Double? = nil
     let onGo: () -> Void
     @State private var camera: MapCameraPosition = .automatic
     @State private var focused: Int?
+    /// Stop number badge: grows with Dynamic Type instead of a fixed 26 pt text frame (native-rules R4).
+    @ScaledMetric(relativeTo: .caption) private var badgeSize: CGFloat = 26
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
@@ -62,7 +64,7 @@ import MapKit
                     Text(verbatim: "\(stop.order)")
                         .font(.caption.bold()).monospacedDigit()
                         .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
+                        .frame(width: badgeSize, height: badgeSize)
                         .background(stop.id == focused ? tint : Color.secondary, in: Circle())
                         .overlay(Circle().stroke(.white, lineWidth: 2))
                         .accessibilityHidden(true)
@@ -105,8 +107,7 @@ import MapKit
             } label: {
                 Text("play.brief.go").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("play.nr2.routeFly.go")
         }
         .padding(16)
