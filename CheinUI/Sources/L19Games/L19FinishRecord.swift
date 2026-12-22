@@ -21,6 +21,27 @@ public struct L19FinishStamp: Sendable, Equatable {
     }
 }
 
+/// How one station ended, for the result grid; it says nothing about which station or what the answer was.
+public enum L19FinishCell: Sendable, Equatable, CaseIterable {
+    case perfect, hinted, revealed, skipped, done
+}
+
+/// One ending of the route. A run that has not reached it gives no title.
+public struct L19FinishEnding: Sendable, Equatable {
+    public let id: String
+    public let achieved: Bool
+    public let title: String?
+    /// Share of all players who reached it; nil while the server's sample is small.
+    public let sharePercent: Int?
+
+    public init(id: String, achieved: Bool, title: String?, sharePercent: Int?) {
+        self.id = id
+        self.achieved = achieved
+        self.title = title
+        self.sharePercent = sharePercent
+    }
+}
+
 public struct L19FinishRecord: Sendable, Equatable {
     public enum Outcome: Sendable, Equatable {
         case cleared, assisted, ended, inProgress
@@ -39,9 +60,18 @@ public struct L19FinishRecord: Sendable, Equatable {
     public let endingQuote: String?
     public let stamps: [L19FinishStamp]
     public let topicID: Int?
+    /// r17 L12, all from the server's report of a completed run: S / A / B, and the puzzle score behind it.
+    public let grade: String?
+    public let gradePercent: Int?
+    public let grid: [L19FinishCell]
+    /// The server's own share text for `grid`.
+    public let gridText: String?
+    public let endings: [L19FinishEnding]
 
     public init(outcome: Outcome, dateText: String?, stationsText: String?, elapsedText: String?, score: Int?, rank: Int?,
-                earnedXP: Int?, medalName: String?, endingQuote: String?, stamps: [L19FinishStamp], topicID: Int?) {
+                earnedXP: Int?, medalName: String?, endingQuote: String?, stamps: [L19FinishStamp], topicID: Int?,
+                grade: String? = nil, gradePercent: Int? = nil, grid: [L19FinishCell] = [], gridText: String? = nil,
+                endings: [L19FinishEnding] = []) {
         self.outcome = outcome
         self.dateText = dateText
         self.stationsText = stationsText
@@ -53,6 +83,11 @@ public struct L19FinishRecord: Sendable, Equatable {
         self.endingQuote = endingQuote
         self.stamps = stamps
         self.topicID = topicID
+        self.grade = grade
+        self.gradePercent = gradePercent
+        self.grid = grid
+        self.gridText = gridText
+        self.endings = endings
     }
 }
 
@@ -165,6 +200,21 @@ struct L19FinishRecordView: View {
                         L19Stat(value: "\(score)", label: L19Copy.puzzleScore.text(lang))
                     }
                 }
+                if let grade = record.grade {
+                    L19Card {
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                            L19Text(text: lang == .en ? "Route rating" : "路线评级", style: .body, weight: .semibold)
+                            L19Text(text: grade, style: .title2, weight: .bold, align: .trailing)
+                                .accessibilityIdentifier("play.finish.grade")
+                        }
+                        if let percent = record.gradePercent {
+                            L19Text(text: lang == .en ? "Puzzle score \(percent)%" : "谜题得分 \(percent)%", style: .footnote, color: CheinColor.textSecondary)
+                        }
+                    }
+                }
+                if let text = record.gridText, !record.grid.isEmpty {
+                    L19FinishGrid(cells: record.grid, text: text)
+                }
                 if record.earnedXP != nil || record.medalName != nil || record.rank != nil {
                     L19Card {
                         if let xp = record.earnedXP, xp > 0 {
@@ -198,6 +248,20 @@ struct L19FinishRecordView: View {
                         }
                     }
                 }
+                if !record.endings.isEmpty {
+                    let reached = record.endings.filter(\.achieved).count
+                    L19SectionTitle(text: (lang == .en ? "Endings" : "结局图鉴") + " \(reached)/\(record.endings.count)")
+                    ForEach(record.endings, id: \.id) { ending in
+                        HStack(alignment: .top, spacing: CheinSpace.side) {
+                            L19Text(text: ending.achieved ? (ending.title ?? (lang == .en ? "Reached" : "已达成")) : "？？？", style: .footnote,
+                                    color: ending.achieved ? CheinColor.textPrimary : CheinColor.textSecondary)
+                            if let share = ending.sharePercent {
+                                L19Text(text: lang == .en ? "\(share)% of players" : "\(share)% 玩家", style: .footnote, color: CheinColor.textSecondary, align: .trailing)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
                 CheinButton(L19Copy.myHistory.text(lang), kind: .secondary) { model.go("participation-list") }
                     .padding(.top, CheinSpace.side)
             }
@@ -220,5 +284,49 @@ struct L19FinishRecordView: View {
         if case .topic(let id) = L19PlayScope.from(params: model.routeParams) { scoped = id }
         guard let topic = record.topicID ?? scoped else { return nil }
         return CheinShareLink.link("pages/topic/index/index?id=\(topic)")
+    }
+}
+
+/// r17 L12: one square per station and the server's text to share. Sharing grants nothing.
+struct L19FinishGrid: View {
+    let cells: [L19FinishCell]
+    let text: String
+    @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 22
+
+    var body: some View {
+        L19Card {
+            HStack(spacing: CheinSpace.side) {
+                L19Text(text: lang == .en ? "Result" : "战绩", style: .body, weight: .semibold)
+                ShareLink(item: text) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                .accessibilityLabel(Text(lang == .en ? "Share result" : "分享战绩"))
+                .accessibilityIdentifier("play.finish.shareGrid")
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: CheinSpace.side / 2, alignment: .leading)],
+                      alignment: .leading, spacing: CheinSpace.side / 2) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                    RoundedRectangle(cornerRadius: side / 5, style: .continuous)
+                        .fill(Self.color(cell))
+                        .frame(width: side, height: side)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: text))
+        }
+    }
+
+    static func color(_ cell: L19FinishCell) -> Color {
+        switch cell {
+        case .perfect: return CheinColor.success
+        case .hinted: return CheinColor.warning
+        case .revealed: return CheinColor.destructive
+        case .skipped: return CheinColor.textSecondary
+        case .done: return CheinColor.textPrimary
+        }
     }
 }

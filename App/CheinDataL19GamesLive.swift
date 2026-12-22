@@ -292,7 +292,9 @@ import QuestifyCore
             canSubmit: runtime.map(Self.writesGranted) ?? false,
             submission: runtime.flatMap(Self.submission),
             retryAllowed: runtime?.canRetryExactBranch ?? false,
-            contentVersion: runtime?.contentVersion
+            contentVersion: runtime?.contentVersion,
+            playUntil: result.playUntilDate,
+            inGrace: result.playUntilInGrace == true
         )
     }
 

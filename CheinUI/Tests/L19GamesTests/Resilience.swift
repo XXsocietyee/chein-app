@@ -286,6 +286,14 @@ struct L19ResilienceTests {
         #expect(fake.answers == 0)
     }
 
+    @Test func theEndCountdownShowsOnlyInTheLastTwoHours() {
+        let now = Date(timeIntervalSince1970: 1000)
+        #expect(L19EndCountdown.minutesLeft(until: now.addingTimeInterval(30 * 60 + 1), now: now) == 31)
+        #expect(L19EndCountdown.minutesLeft(until: now.addingTimeInterval(3 * 3600), now: now) == nil)
+        #expect(L19EndCountdown.minutesLeft(until: now.addingTimeInterval(-1), now: now) == nil)
+        #expect(L19EndCountdown.minutesLeft(until: nil, now: now) == nil)
+    }
+
     // MARK: (5) sharing stopped
 
     @Test func sharingStoppedShowsItsScreen() {

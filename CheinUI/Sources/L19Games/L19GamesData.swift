@@ -224,6 +224,10 @@ public struct L19PlayRead: Sendable, Equatable {
     public let retryAllowed: Bool
     /// O5: the play's content version; a change mid-play asks the player before the run goes on.
     public let contentVersion: String?
+    /// r17 D8: when the server stops taking this activity run; nil for self-play and older servers.
+    public let playUntil: Date?
+    /// The activity has ended and this run, begun before that, is inside its grace period.
+    public let inGrace: Bool
 
     public init(
         scope: L19PlayScope,
@@ -238,7 +242,9 @@ public struct L19PlayRead: Sendable, Equatable {
         submission: L19Submission? = nil,
         rollSeed: String? = nil,
         retryAllowed: Bool = false,
-        contentVersion: String? = nil
+        contentVersion: String? = nil,
+        playUntil: Date? = nil,
+        inGrace: Bool = false
     ) {
         self.scope = scope
         self.title = title
@@ -253,6 +259,8 @@ public struct L19PlayRead: Sendable, Equatable {
         self.rollSeed = rollSeed
         self.retryAllowed = retryAllowed
         self.contentVersion = contentVersion
+        self.playUntil = playUntil
+        self.inGrace = inGrace
     }
 }
 

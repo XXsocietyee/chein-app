@@ -87,6 +87,11 @@ enum L19LiveCopy {
     static func answerIn(_ seconds: Int) -> CheinCopy {
         CheinCopy(zh: "\(seconds) 秒后再试", en: "Try again in \(seconds) s")
     }
+    static func endsIn(_ minutes: Int, inGrace: Bool) -> CheinCopy {
+        inGrace
+            ? CheinCopy(zh: "活动已结束 · 本局还可玩 \(minutes) 分钟", en: "Activity ended · \(minutes) min left for this run")
+            : CheinCopy(zh: "距活动结束 \(minutes) 分钟", en: "Activity ends in \(minutes) min")
+    }
     static let sending = CheinCopy(zh: "正在提交", en: "Sending")
     static let other = CheinCopy(zh: "这一站的玩法要在现场按提示完成", en: "Finish this stop on site, following its prompt")
     static let noCamera = CheinCopy(zh: "相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can type the on-site number")
