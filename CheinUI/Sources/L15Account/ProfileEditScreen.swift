@@ -1325,10 +1325,14 @@ struct ProfileKitForm: View {
             bioFocus = false
             hub.present(PrefsSheet(target: $prefs), full: false)
         }
-        CheinPickerField(hub.text(C("常驻城市", "Home city")), value: cityText) {
-            nickFocus = false
-            bioFocus = false
-            citySheet = true
+        // `saveProfile(name:intro:preferenceIDs:)` has no home-city field yet, so the live app hides it rather than
+        // accept a value it would drop. The sample path (previews / CheinHost) keeps the prototype form.
+        if L15ALive.data == nil {
+            CheinPickerField(hub.text(C("常驻城市", "Home city")), value: cityText) {
+                nickFocus = false
+                bioFocus = false
+                citySheet = true
+            }
         }
     }
 

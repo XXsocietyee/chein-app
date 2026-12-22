@@ -888,9 +888,11 @@ struct L17TopicDetail: View {
 
     /// The meetup block on the existing topic page: club · 本场, who goes, then the meetup actions (going) or the
     /// photo wall and the club calendar (ended).
+    /// The meetup content (club row, faces, guest count, photo wall) is prototype sample data with no live read
+    /// behind it, so it only draws on the sample path (previews / CheinHost), never for a signed-in user.
     @ViewBuilder
     private var clubBlock: some View {
-        if let clubMode {
+        if let clubMode, L17Data.showsSamples {
             let ended = clubMode == "club-ended"
             VStack(alignment: .leading, spacing: 8) {
                 Button(action: { session.go(CheinLink.to("club-detail"), params: clubParams) }) {

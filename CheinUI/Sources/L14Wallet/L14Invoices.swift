@@ -737,14 +737,18 @@ struct L14InvoiceTitleEdit: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
-                CheinTextField(
-                    session.t(L14Copy.receiveEmail),
-                    text: $email,
-                    helper: session.t(L14Copy.receiveEmailHint),
-                    rule: CheinFieldRule(required: false, pattern: .email),
-                    keyboard: .email,
-                    submitLabel: .done
-                )
+                // The title save has no email field yet, so the live app hides 接收邮箱 rather than accept a value it
+                // would drop. The sample path (previews / CheinHost) keeps the prototype form.
+                if !session.isLive {
+                    CheinTextField(
+                        session.t(L14Copy.receiveEmail),
+                        text: $email,
+                        helper: session.t(L14Copy.receiveEmailHint),
+                        rule: CheinFieldRule(required: false, pattern: .email),
+                        keyboard: .email,
+                        submitLabel: .done
+                    )
+                }
 
                 CheinToggleField(session.t(L14Copy.setDefault), isOn: Binding(get: { isDefault }, set: { [token = session.route.token] value in
                     isDefault = value

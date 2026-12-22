@@ -533,6 +533,9 @@ struct L13OrderDetailView: View {
         if live == "invoice-ing" { return .issuing }
         if live == "invoice-blocked" { return .blocked }
         if let server = order.invoice { return server }
+        // With a live provider the section shows only a status the server gave; the fallbacks below are the
+        // sample path's (previews / CheinHost), which would otherwise show a sample invoice on a real order.
+        if session.data != nil { return nil }
         if status == .refunding { return .paused }
         if status == .completed { return .issued }
         return .can
@@ -562,13 +565,18 @@ struct L13OrderDetailView: View {
                         }
                     }()
                     kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
+                    // The invoice number and request rows below point at sample invoices (i1 / i2 / i5); a live
+                    // order has no invoice id on it yet, so it shows the status and, when it can apply, 去申请.
+                    let sampleRows = session.data == nil
                     switch mode {
                     case .issued:
-                        kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
-                            session.copyOutcome(L13Copy.invoiceSample.zh, L13Copy.invoiceCopied)
-                        }
-                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                            session.go("invoice-detail", params: ["id": "i2"])
+                        if sampleRows {
+                            kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
+                                session.copyOutcome(L13Copy.invoiceSample.zh, L13Copy.invoiceCopied)
+                            }
+                            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                                session.go("invoice-detail", params: ["id": "i2"])
+                            }
                         }
                     case .can:
                         kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
@@ -576,12 +584,16 @@ struct L13OrderDetailView: View {
                             session.go("invoice-apply", params: ["order": order.id])
                         }
                     case .issuing:
-                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                            session.go("invoice-detail", params: ["id": "i1"])
+                        if sampleRows {
+                            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                                session.go("invoice-detail", params: ["id": "i1"])
+                            }
                         }
                     case .paused:
-                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                            session.go("invoice-detail", params: ["id": "i5"])
+                        if sampleRows {
+                            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                                session.go("invoice-detail", params: ["id": "i5"])
+                            }
                         }
                     case .blocked:
                         EmptyView()

@@ -470,22 +470,26 @@ struct AddressEditScreen: View {
             }
         )
         .disabled(boundPhone)
-        CheinPickerField(hub.text(C("与我的关系", "Relationship")), value: relationText) {
-            nameFocus = false
-            relationSheet = true
-        }
-        .cheinSheet(isPresented: $relationSheet, kind: .tall) {
-            CheinSearchSheet(
-                title: hub.text(C("与我的关系", "Relationship")),
-                options: Self.relations.map { CheinPickerOption(id: $0.zh, title: hub.text(C($0.zh, $0.en))) },
-                selectedID: relation.isEmpty ? nil : relation,
-                searchable: false
-            ) { option in
-                relation = option.id
-                relationSheet = false
+        // `saveParticipant(id:name:phone:)` has no relationship or default field yet, so the live app hides both
+        // rather than accept input it would drop. The sample path (previews / CheinHost) keeps the prototype form.
+        if L15ALive.data == nil {
+            CheinPickerField(hub.text(C("与我的关系", "Relationship")), value: relationText) {
+                nameFocus = false
+                relationSheet = true
             }
+            .cheinSheet(isPresented: $relationSheet, kind: .tall) {
+                CheinSearchSheet(
+                    title: hub.text(C("与我的关系", "Relationship")),
+                    options: Self.relations.map { CheinPickerOption(id: $0.zh, title: hub.text(C($0.zh, $0.en))) },
+                    selectedID: relation.isEmpty ? nil : relation,
+                    searchable: false
+                ) { option in
+                    relation = option.id
+                    relationSheet = false
+                }
+            }
+            CheinToggleField(hub.text(C("设为默认参与人", "Default participant")), subtitle: hub.text(C("报名时自动选中", "Picked automatically at sign-up")), isOn: $isDefault)
         }
-        CheinToggleField(hub.text(C("设为默认参与人", "Default participant")), subtitle: hub.text(C("报名时自动选中", "Picked automatically at sign-up")), isOn: $isDefault)
         Group {
             if phase == "submitting" {
                 AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
