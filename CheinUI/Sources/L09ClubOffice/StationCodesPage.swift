@@ -20,7 +20,7 @@ import UIKit
     enum Phase: Equatable { case loading, ready, error, notOpen, noPermission, missingParam }
 
     @Published var phase: Phase = .loading
-    @Published private(set) var set: StationCodesSet?
+    @Published private(set) var codes: StationCodesSet?
     @Published var size: StationCodesSize = .four
     @Published var leftOut: Set<String> = []
     @Published var sheet = 0
@@ -34,7 +34,7 @@ import UIKit
 
     init(source: StationCodesSource) { self.source = source }
 
-    var stations: [StationCodesStation] { set?.stations ?? [] }
+    var stations: [StationCodesStation] { codes?.stations ?? [] }
     var printCount: Int { StationCodesPrintList.stations(stations, leftOut: leftOut).count }
     var printSheets: Int { size.sheets(for: printCount) }
     /// Sheets in the preview: every code keeps its place, left-out ones stay dimmed so they can be tapped back.
@@ -42,7 +42,7 @@ import UIKit
 
     func load(sessionID: Int?) async {
         guard let sessionID else { phase = .missingParam; return }
-        phase = set == nil ? .loading : phase
+        phase = codes == nil ? .loading : phase
         apply(await source.stationCodes(sessionID: sessionID))
     }
 
@@ -58,8 +58,8 @@ import UIKit
             default: phase = .error
             }
         case .loaded(let value):
-            guard value.role.mayManage else { set = nil; phase = .noPermission; return }
-            set = value
+            guard value.role.mayManage else { codes = nil; phase = .noPermission; return }
+            codes = value
             leftOut = leftOut.filter { id in value.stations.contains { $0.id == id } }
             phase = value.stations.isEmpty ? .error : .ready
         }
@@ -67,13 +67,13 @@ import UIKit
 
     /// 换一套码. Only a confirmed new set from the server changes anything on screen.
     func renew() async -> Bool {
-        guard let current = set, !renewing else { return false }
+        guard let current = codes, !renewing else { return false }
         renewing = true
         defer { renewing = false }
         let result = await source.replaceStationCodes(sessionID: current.sessionID)
         guard case .loaded(let fresh) = result, fresh.role.mayManage else { return false }
         replaced.formUnion(current.stations.map(\.code))
-        set = fresh
+        codes = fresh
         check = StationCodesCheck()
         renewed = true
         return true
