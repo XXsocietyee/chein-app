@@ -19,6 +19,10 @@ on:
         description: 'yes = shoot the key non-normal states that have a reference (handoff/parity-ref-1220/states)'
         required: false
         default: 'no'
+      appearance:
+        description: 'System appearance of the simulator: dark (default) or light. Pages must look the same in both (player dark, merchant light by role); light pairs go to parity-pairs/<branch>-light'
+        required: false
+        default: 'dark'
       set:
         description: 'gameplay = shoot every gameplay reference in handoff/parity-ref-1220/gameplay (states + theme x look matrix) for the chosen lanes'
         required: false
@@ -28,7 +32,8 @@ permissions:
 concurrency:
   # Lane branches: a newer push supersedes the running shoot. ui/preview-1220 (integration) is never cancelled:
   # its runs queue (one running, the newest push pending), so every merge on it still gets a full set of pairs.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The system appearance is part of the group, so a light and a dark dispatch on the same branch run side by side.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/ui/preview-1220' }}
 jobs:
   shots:
@@ -76,8 +81,10 @@ jobs:
           fi
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "pages: $(echo $ids | wc -w)"
-      - name: Simulator (402x874 pt iPhone, dark)
+      - name: Simulator (402x874 pt iPhone, system appearance from the input, dark by default)
         id: sim
+        env:
+          INPUT_APPEARANCE: ${{ github.event.inputs.appearance }}
         run: |
           udid=$(python3 - <<'EOF'
           import json, subprocess
@@ -92,7 +99,10 @@ jobs:
           )
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl ui "$udid" appearance dark
+          case "$INPUT_APPEARANCE" in light) look=light ;; *) look=dark ;; esac
+          xcrun simctl ui "$udid" appearance "$look"
+          echo "system appearance: $(xcrun simctl ui "$udid" appearance)"
+          echo "appearance=$look" >> "$GITHUB_OUTPUT"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
@@ -168,16 +178,17 @@ jobs:
         run: |
           set -e
           dest="parity-pairs/${{ github.ref_name }}"
+          [ "${{ steps.sim.outputs.appearance }}" = "light" ] && dest="$dest-light"
           rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg /tmp/pp/
           cd /tmp/pp
           git init -q && git checkout -q -b pairs
           git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
-          printf 'Pairs from run %s on %s @ %s\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" > README.txt
+          printf 'Pairs from run %s on %s @ %s (system appearance %s)\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" "${{ steps.sim.outputs.appearance }}" > README.txt
           git add -A && git commit -qm "parity pairs ${{ github.ref_name }} @ ${{ github.sha }} (run ${{ github.run_id }})"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pairs:"refs/heads/$dest"
           echo "pairs on branch $dest" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: parity-pairs
+          name: ${{ steps.sim.outputs.appearance == 'light' && 'parity-pairs-light' || 'parity-pairs' }}
           path: pairs/
           retention-days: 7
