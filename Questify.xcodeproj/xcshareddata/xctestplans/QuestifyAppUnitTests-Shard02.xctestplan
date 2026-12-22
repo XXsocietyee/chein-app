@@ -204,6 +204,7 @@
         "K40NotificationLeaseTests",
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
+        "L18TemplateSaveTests",
         "LocationShareAndSideQuestViewTests",
         "MPFirstClubWriteRouteR10Tests",
         "MPFirstMerchantWriteRouteTests",
