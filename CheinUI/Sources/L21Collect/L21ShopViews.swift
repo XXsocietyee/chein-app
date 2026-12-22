@@ -31,7 +31,7 @@ struct L21ShopFindScreen: View {
     }
 
     var body: some View {
-        L21ShopPage(flow: flow, place: .find, close: { nav.close(rootCover: isRoot) })
+        L21ShopPage(flow: flow, place: .find, review: review, close: { nav.close(rootCover: isRoot) })
             .task {
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .find) {
                     flow.review(initial, item: item)
@@ -56,7 +56,7 @@ struct L21ShopItemScreen: View {
     }
 
     var body: some View {
-        L21ShopPage(flow: flow, place: .item, close: {})
+        L21ShopPage(flow: flow, place: .item, review: review, close: {})
             .task {
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .item) {
                     flow.reviewItem(initial, item: item)
@@ -109,6 +109,8 @@ extension L21ShopSources {
 private struct L21ShopPage: View {
     @ObservedObject var flow: L21ShopFlow
     let place: L21ShopPlace
+    /// Debug samples: no account is registered, the position may be read without the agreement step.
+    let review: Bool
     let close: () -> Void
     @State private var maps = false
     @State private var wherePlace = false
@@ -413,15 +415,25 @@ private struct L21ShopPage: View {
         taking = true
         Task {
             defer { taking = false }
-            #if canImport(CoreLocation)
-            let current = locator ?? L21ShopLocator()
-            locator = current
-            let fix = await current.fix()
-            #else
-            let fix = L21ShopFix.unavailable
-            #endif
-            await flow.take(with: fix)
+            await flow.take(with: await readPosition())
         }
+    }
+
+    /// One position, asked the same way as the rest of the app: the user agreement first (`Studio2Account`), then the
+    /// system. A no at either step is `.denied`, and the code page says why.
+    private func readPosition() async -> L21ShopFix {
+        if let gate = CheinData.resolve(Studio2Account.self) {
+            guard await gate.askForLocation() else { return .denied }
+        } else if !review {
+            return .denied
+        }
+        #if canImport(CoreLocation)
+        let current = locator ?? L21ShopLocator()
+        locator = current
+        return await current.fix()
+        #else
+        return .unavailable
+        #endif
     }
 
     private var takeButton: some View {
