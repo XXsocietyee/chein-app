@@ -126,6 +126,12 @@ import SwiftUI
                 if state.playKit["album"].object != nil {
                     Section { kitRow(.album, title: state.playKit["album"]["title"].text, recorded: state.playKit["album"]["done"].bool == true) }
                 }
+                if state.playKit["mixer"].object != nil {
+                    Section { kitRow(.mixer, title: state.playKit["mixer"]["title"].text, recorded: state.playKit["mixer"]["finished"].bool == true) }
+                }
+                if state.playKit["barter"].object != nil {
+                    Section { kitRow(.barter, title: state.playKit["barter"]["title"].text, recorded: state.playKit["barter"]["finished"].bool == true) }
+                }
                 // Existing non-screen kits remain explicitly distinct from this migration.
                 ForEach((state.playKit.object ?? [:]).keys.filter { PlayKitScreenKind(rawValue: $0) == nil && !PlayAdvancedKitSheet.ownKeys.contains($0) }.sorted(), id: \.self) { kind in
                     Section {
@@ -207,6 +213,32 @@ extension PlayAdvancedView {
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+        case .mixer:
+            Group {
+                if let segment = model.state?.playKit["mixer"], segment.object != nil {
+                    ScrollView {
+                        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                        PlayKitMixerView(projection: PlayKitMixerProjection(segment: segment), enabled: model.canInteract,
+                            submit: { payload in ownSheetWrite(kind: PlayKitMixerBarterWrites.mixerKind, action: PlayKitMixerBarterWrites.mixerAction, payload: payload) },
+                            close: { openKit = nil })
+                            .padding()
+                    }
+                } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
+            }
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+        case .barter:
+            Group {
+                if let segment = model.state?.playKit["barter"], segment.object != nil {
+                    ScrollView {
+                        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                        PlayKitBarterView(projection: PlayKitBarterProjection(segment: segment), enabled: model.canInteract,
+                            submit: { payload in ownSheetWrite(kind: PlayKitMixerBarterWrites.barterKind, action: PlayKitMixerBarterWrites.barterAction, payload: payload) },
+                            close: { openKit = nil })
+                            .padding()
+                    }
+                } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
+            }
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
         case .album:
             Group {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
@@ -235,6 +267,18 @@ extension PlayAdvancedView {
                 ) {
                     await model.submit(kind: PlayKitPublishedWrites.hangmanKind, action: PlayKitPublishedWrites.hangmanAction, detail: payload)
                 }
+            }
+        }
+    }
+
+    /// SUBMIT_MIXER / SUBMIT_BARTER through the same advanced action route as hangman. No new route.
+    private func ownSheetWrite(kind: String, action: String, payload: [String: PlayWireValue]) {
+        Task {
+            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/advanced/action"]
+            ) {
+                await model.submit(kind: kind, action: action, detail: payload)
             }
         }
     }
@@ -302,14 +346,16 @@ extension PlayAdvancedView {
 
 /// Which playkit sits in the sheet over the advanced pack.
 enum PlayAdvancedKitSheet: Identifiable, Equatable {
-    case screen(PlayKitScreenKind), hangman, album
+    case screen(PlayKitScreenKind), hangman, album, mixer, barter
     /// playKit keys with their own native sheet outside PlayKitScreenKind.
-    static let ownKeys: Set<String> = ["hangman", "album"]
+    static let ownKeys: Set<String> = ["hangman", "album", "mixer", "barter"]
     var key: String {
         switch self {
         case .screen(let kind): return kind.rawValue
         case .hangman: return "hangman"
         case .album: return "album"
+        case .mixer: return "mixer"
+        case .barter: return "barter"
         }
     }
     var id: String { key }
