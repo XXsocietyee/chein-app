@@ -167,7 +167,7 @@ enum PlayArrivalProjection {
                                   simulatedBySoftware: located.simulatedBySoftware)
         }
         guard request == generation, offer(for: nodeID) == kind else { phase = .idle; return }
-        await complete(nodeID: nodeID, evidence: evidence, context: context, start: start, request: request)
+        await complete(nodeID: nodeID, evidence: evidence, context: context, start: start, request: request, kind: kind)
     }
 
     /// MP fe-story-gate.js:34, :76-86: a story-locked free-exploration place unlocks by scanning its code
@@ -192,7 +192,7 @@ enum PlayArrivalProjection {
     }
 
     private func complete(nodeID: Int, evidence: PlayCompletionEvidence, context: PlayInteractionContext?,
-                          start: PlayRunStartRequest?, request: UInt64) async {
+                          start: PlayRunStartRequest?, request: UInt64, kind: Kind? = nil) async {
         let review: PlayCompletionReview
         do { review = try runtime.review(nodeID: nodeID, evidence: evidence, context: context, start: start) }
         catch { phase = .unavailable; return }

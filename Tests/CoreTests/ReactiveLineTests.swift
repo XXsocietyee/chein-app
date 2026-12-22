@@ -82,8 +82,12 @@ final class KitManifestDriftTests: XCTestCase {
     private static let laterAdded: [String: Set<String>] = [
         "predict": ["SKIP_CLOSED_PREDICT"], "photoCheck": [PlayKitInputContract.recordAction],
         "steps": sensor, "ballShake": sensor, "quietHold": sensor, "shout": sensor, "compass": sensor.union(["START_CHALLENGE"]),
-        "barter": ["SUBMIT_BARTER"], "mixer": ["SUBMIT_MIXER"]
+        "barter": ["SUBMIT_BARTER"], "mixer": ["SUBMIT_MIXER"],
+        // r17-L11 multi-slot accusation rides on qa.
+        "qa": ["SUBMIT_ACCUSATION"]
     ]
+    /// r17-L14 deduction kits (casebook / testimony / street sequence): in the app catalog, not yet in this backend copy.
+    private static let laterKits: Set<String> = ["casebook", "testimony", "streetSeq"]
     private static let laterRemoved: [String: Set<String>] = ["photoCheck": ["RECORD"]]
 
     func testActionCatalogMatchesManifest() throws {
@@ -91,7 +95,7 @@ final class KitManifestDriftTests: XCTestCase {
         let kits = try XCTUnwrap(m["kits"] as? [[String: Any]])
         let gaps = Set(try XCTUnwrap(m["appActionGaps"] as? [String])).subtracting(Self.closedGaps)
         let appOnly = Set(try XCTUnwrap(m["appOnlyActions"] as? [String]))
-        let expected = Set(kits.compactMap { $0["key"] as? String }).subtracting(gaps).union(appOnly)
+        let expected = Set(kits.compactMap { $0["key"] as? String }).subtracting(gaps).union(appOnly).union(Self.laterKits)
         XCTAssertEqual(Set(PlayKitActionCatalog.actions.keys), expected)
         for kit in kits {
             guard let key = kit["key"] as? String, let actions = kit["actions"] as? [String], let app = PlayKitActionCatalog.actions[key] else { continue }

@@ -72,7 +72,7 @@ import UIKit
                     .accessibilityIdentifier("playx.finishLoop.shareGrid")
                 Spacer()
                 Button {
-                    UIPasteboard.general.string = grid.text
+                    LocalPasteboard.copy(grid.text)
                     copied = true
                 } label: {
                     Label(copied ? LocalizedStringKey("playx.finishLoop.copied") : LocalizedStringKey("playx.finishLoop.copy"),

@@ -2157,6 +2157,7 @@ private struct PlayArrivalPurposeSheet: View {
                 }
                 NativeFreeExploreArchiveSections(model: model)
             }
+            .cheinListSkin()
             .accessibilityIdentifier("playx.offlineArchive")
         }
     }
