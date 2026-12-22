@@ -10,12 +10,12 @@ import pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LIFE = re.compile(r'^\s*\.(task|onAppear|onReceive)\b')
 # Per-file count of such Groups already on ui/preview-1220 (a ratchet: a file may only go down). Lower a count when a
-# view is fixed. App/PlayJourneyContentViews.swift (egg bubble: its tracking / tick tasks wait for the bubble they
-# produce) is a real pre-existing case, reported to the owner, not fixed here.
+# view is fixed. Audit of these: docs/delivery/r17-port/EMPTY-GROUP.md.
 KNOWN = {
     'App/ClubDetailQuickActions.swift': 1,
     'App/ClubMerchantDiscoveryView.swift': 1,
     'App/ClubOpsMemberActionCard.swift': 1,
+    'App/ClubPayoutReceiverView.swift': 1,
     'App/ClubPostDiscussion.swift': 1,
     'App/ClubPostPlayPreview.swift': 1,
     'App/ClubTopicDirectorOpsSections.swift': 1,
@@ -26,22 +26,22 @@ KNOWN = {
     'App/DesignSystem/CYBurst.swift': 1,
     'App/DiscoveryTemplateDetailView.swift': 1,
     'App/FreeExploreBundleReadEntry.swift': 1,
+    'App/IMCardPreviewViews.swift': 1,
     'App/MPGap/AccountPublish/AccountPublishR8Mounts.swift': 1,
     'App/MPGap/PlayerContent/PlayerContentRound2Views.swift': 1,
-    'App/MPGap/XmasHunt/XmasHuntEntry.swift': 1,
     'App/MPPassEntries.swift': 1,
     'App/MarketingConsentOfferRow.swift': 1,
     'App/MemberTemplateDetailView.swift': 1,
+    'App/MerchantCustomerDetailSections.swift': 1,
     'App/MerchantDecorR8Parity.swift': 2,
     'App/MerchantOperatorInvitationReceiptView.swift': 1,
     'App/MerchantWorkbenchProjectCards.swift': 1,
     'App/NativeAttributeAuthorConditionEditor.swift': 1,
-    'App/NativeR2/Games/NativeGameAnswerKits.swift': 1,
     'App/OfficialOrganizerConsoleView.swift': 1,
     'App/PlatformConsumerViews.swift': 1,
+    'App/PlayAreaPopupCloseSurfaces.swift': 1,
     'App/PlayCompletedHistorySection.swift': 1,
     'App/PlayCreatorTailViews.swift': 1,
-    'App/PlayJourneyContentViews.swift': 1,
     'App/PlayRuntimeGapViews.swift': 2,
     'App/PlayThemePresentation.swift': 1,
     'App/PlayerGapViews.swift': 5,
@@ -81,21 +81,22 @@ def close_of(lines, start):
 
 
 def may_be_empty(lines, i, k):
-    """The Group body is one top-level `if` chain without a final else."""
+    """The Group body is one top-level `if` chain that can draw nothing: no final else, or a branch that is only
+    `EmptyView()` (an EmptyView never appears either; checked with a small SwiftUI program on macOS)."""
     body = [l for l in lines[i + 1:k] if l.strip() and not l.strip().startswith('//')]
     if not body or not re.match(r'\s*if\b', body[0]):
         return False
-    depth = 0
+    depth, final_else, empty_branch = 0, False, False
     for n, line in enumerate(body):
         c = strip(line)
         if depth == 0 and n > 0 and not re.match(r'\s*\}?\s*else\b', c):
             return False  # a second top-level view: the Group is never empty
-        if depth == 0 and re.search(r'\belse\s*\{', c) and not re.search(r'\belse\s+if\b', c):
-            return False
-        if depth == 1 and re.match(r'\s*\}\s*else\s*\{', c):
-            return False
+        if re.search(r'\{\s*EmptyView\(\)\s*\}', c) or (depth >= 1 and c.strip() == 'EmptyView()'):
+            empty_branch = True
+        if re.search(r'\belse\s*\{', c) and not re.search(r'\belse\s+if\b', c) and depth <= 1:
+            final_else = True
         depth += c.count('{') - c.count('}')
-    return True
+    return empty_branch or not final_else
 
 
 def lifecycle_after(lines, k):

@@ -573,6 +573,7 @@ struct PlayThemeMusicKey: Equatable {
     }
     private var orientationList: some View {
         List { orientationSections(native: false) }
+        .modifier(PlayAmbientTasks(model: ambientModel))
         .refreshable { if model.available && model.phase != .submitting { await model.load() } }
         .toolbar { orientationToolbar }
         .accessibilityIdentifier("playx.overview")
@@ -1204,6 +1205,7 @@ struct PlayThemeMusicKey: Equatable {
                     }
                     orientationSections(native: true)
                 }
+                .modifier(PlayAmbientTasks(model: ambientModel))
                 .refreshable { if model.available && model.phase != .submitting { await model.load() } }
                 .toolbar { orientationToolbar }
                 // design-r2-play: the run screen's nav bar already reads 城市定向; the panel does not repeat it.
