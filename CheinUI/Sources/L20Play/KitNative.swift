@@ -299,6 +299,13 @@ final class KitPedometer: ObservableObject {
 
 // MARK: - Walked distance (CoreLocation)
 
+/// #613: the app reads location only while the usage agreement stands. The app sets `ensure` to
+/// `UsageConsentLocationGate.ensure()` (App/CheinDataL20PlayLive.swift), which shows the agreement first when it is
+/// missing. CheinHost, previews and package tests have no agreement and keep the default.
+@MainActor public enum L20LocationAgreement {
+    public static var ensure: @MainActor () async -> Bool = { true }
+}
+
 /// Metres walked since `start()` from location fixes — the walk kit's equal alternative when Motion & Fitness is
 /// refused or the device has no pedometer. Fixes worse than 25 m or jumps faster than a run are ignored.
 @MainActor
@@ -309,11 +316,25 @@ final class KitDistance: NSObject, ObservableObject {
     #if os(iOS)
     private var manager: CLLocationManager?
     private var last: CLLocation?
+    /// Bumped by `start()` and `stop()`, so an agreement answered after the kit stopped starts nothing.
+    private var attempt = 0
     #endif
 
     func start() {
         #if os(iOS)
         guard manager == nil else { return }
+        attempt += 1
+        let current = attempt
+        Task { [weak self] in
+            // A refusal leaves the kit as it was; the next tap asks again.
+            guard await L20LocationAgreement.ensure(), let self, self.attempt == current, self.manager == nil else { return }
+            self.begin()
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    private func begin() {
         let manager = CLLocationManager()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
@@ -330,11 +351,12 @@ final class KitDistance: NSObject, ObservableObject {
             running = true
             manager.startUpdatingLocation()
         }
-        #endif
     }
+    #endif
 
     func stop() {
         #if os(iOS)
+        attempt += 1
         manager?.stopUpdatingLocation()
         manager = nil
         last = nil

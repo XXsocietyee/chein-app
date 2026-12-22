@@ -44,6 +44,8 @@ import UIKit
     /// The player stopped this purpose on the privacy page: this run screen does not take location again by itself.
     private(set) var revoked = false
     private var lastWalked: Fix?
+    /// The screen asked to read before the person agreed; reading starts when they do.
+    private var waitsForAgreement = false
     private var lifecycleObservers: [NSObjectProtocol] = []
 
     init(tracker: SessionBackgroundLocationTracker = .shared) {
@@ -56,6 +58,9 @@ import UIKit
             },
             center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.applicationEnteredBackground() }
+            },
+            center.addObserver(forName: UsageConsentLocationGate.agreed, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if self?.waitsForAgreement == true { self?.start() } }
             }
         ]
     }
@@ -73,6 +78,7 @@ import UIKit
 
     static var currentAccess: Access {
         guard CLLocationManager.locationServicesEnabled() else { return .denied }
+        guard UsageConsentLocationGate.allows else { return .notDetermined }
         switch CLLocationManager().authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways: return .granted
         case .notDetermined: return .notDetermined
@@ -92,6 +98,7 @@ import UIKit
     /// Starts reading. No-op unless already authorized and in the foreground. Never requests authorization.
     func start() {
         access = Self.currentAccess
+        waitsForAgreement = !UsageConsentLocationGate.allows
         guard !revoked, !isHeld, access == .granted, UIApplication.shared.applicationState == .active else { return }
         detach()
         listenerID = tracker.addFixListener { [weak self] locations in self?.receive(locations) }
@@ -108,6 +115,7 @@ import UIKit
 
     /// Ends the session: the run ended or the play screen left.
     func stop() {
+        waitsForAgreement = false
         detach()
         tracker.ledger.release(holdKey)
     }

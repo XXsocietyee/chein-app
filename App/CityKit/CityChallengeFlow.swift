@@ -39,7 +39,8 @@ enum CityMomentRoute: Identifiable {
         task = Task { @MainActor in
             for index in 0..<4 {
                 if index > 0 { try? await Task.sleep(nanoseconds: 20_000_000_000) }
-                guard !Task.isCancelled else { break }
+                // The sheet's own first read asked already; a refusal ends the samples.
+                guard !Task.isCancelled, UsageConsentLocationGate.allows else { break }
                 if let fix = try? await captureFix() { fixes.append(fix); tick += 1 }
             }
             running = false
