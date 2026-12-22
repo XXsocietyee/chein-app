@@ -71,6 +71,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .frame: AnyView(L01FrameShell(page: id, state: state))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
+        case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,
@@ -83,7 +84,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
-            AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : [:]))
+            AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
         case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
@@ -253,6 +254,7 @@ public struct CheinAppRoot: View {
         if let destination {
             shell
                 .cheinCurrentAccount(account)
+                .u3PushAskHost(account: account?.id)
                 .environment(\.cheinOpenRequest, open)
                 .environment(\.cheinSessionPage, { path in
                     AnyView(CheinSessionDestination(path: path, content: destination(path)))

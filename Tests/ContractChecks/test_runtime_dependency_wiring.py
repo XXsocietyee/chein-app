@@ -96,5 +96,6 @@ class RuntimeDependencyWiringTests(unittest.TestCase):
             self.assertEqual(set(value['localizations']), {'en', 'zh-Hans'}); self.assertEqual(actual[key], value)
         self.assertEqual(self.read('Tests/CoreTests/RuntimeDependencyTests.swift').count('func test'), 8)
         self.assertEqual(self.read('Tests/CoreTests/NearbyMerchantCoordinatorTests.swift').count('func test'), 19)
-        self.assertEqual(self.read('Tests/AppUnitTests/RuntimeDependencyAppTests.swift').count('func test'), 17)
+        # 18: QA-093 (cf3e453ed) added testOnlyTheInnermostSheetHostPresentsDeviceSheets.
+        self.assertEqual(self.read('Tests/AppUnitTests/RuntimeDependencyAppTests.swift').count('func test'), 18)
 if __name__ == '__main__': unittest.main()

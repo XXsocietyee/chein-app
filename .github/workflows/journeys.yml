@@ -13,8 +13,16 @@ concurrency:
   group: journeys-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 jobs:
-  journeys:
+  # Lane branches need the label ci-mac on their PR (see mac-gate.yml); integration and release branches pass.
+  gate:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'journeys')
+    uses: ./.github/workflows/mac-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+  journeys:
+    needs: gate
+    if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 90
     steps:

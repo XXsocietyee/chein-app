@@ -78,6 +78,10 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
     public let signupCount: Int?
     /// MP wave2 (cc2e9485/898094d2) `/api/topic/list` discovery facts for the 首页 chips and stats line.
     public let feedFacts: HomeTopicFeedFacts
+    /// Club that owns the theme (`clubId`); nil when absent or 0.
+    public let clubID: Int?
+    /// Server mark `clubMemberOnly` (1 = only the club's members see it, 0 = public); nil when not sent, never 0.
+    public let clubMemberOnly: Int?
     public var favoriteCategoryText: String? {
         categoryNames.isEmpty ? nil : categoryNames.joined(separator: " · ")
     }
@@ -118,6 +122,8 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
         merchantName = Self.present(c.text("merchantName"))
         statusLabel = Self.present(c.text("statusLabel"))
         productType = c.int("productType")
+        clubID = c.int("clubId").flatMap { $0 > 0 ? $0 : nil }
+        clubMemberOnly = c.int("clubMemberOnly")
         signupCount = [c.int("signupCount"), c.int("enrollCount"), c.int("joinCount"), c.int("signUpCount")]
             .compactMap { $0 }.first { $0 > 0 }
         let difficulty = c.text("difficulty") ?? c.int("difficulty").map(String.init)
@@ -424,6 +430,8 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     /// PC-B-1-3: sale deadline (`saleEndAt`, backend `assertFreeTopicOpen`); nil falls back to `endDate`.
     public let saleEndAt: String?
     public let totalMileage: Double?
+    /// c1-P1-3: easy / medium / hard from `api/topic/info-to-user` (additive; nil on old servers).
+    public let difficulty: String?
     public let audioURL: String?
     public let audioDuration: Int?
     /// Authoritative full-route total; absent is unknown, never a visible-node count.
@@ -500,6 +508,7 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
         endDate = c.text("endDate")
         saleEndAt = c.text("saleEndAt")
         totalMileage = c.number("totalMileage")
+        difficulty = c.text("difficulty").flatMap { ["easy", "medium", "hard"].contains($0.lowercased()) ? $0.lowercased() : nil }
         audioURL = c.text("audioUrl")
         audioDuration = c.int("audioDuration")
         locationCount = c.int("locationCount").flatMap { $0 >= 0 ? $0 : nil }

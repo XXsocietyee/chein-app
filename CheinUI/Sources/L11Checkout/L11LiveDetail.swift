@@ -148,6 +148,22 @@ struct L11LiveDetailPage: View {
         reloading = false
     }
 
+    /// Reads the official event again without leaving the page: after a sign-in and after a settled sign-up.
+    private func refreshOfficial() async -> Bool {
+        guard let id else { return false }
+        let signedIn = data.isSignedIn
+        let result = await data.officialEvent(id: id)
+        guard case .loaded = result else { return false }
+        official = .read(result)
+        readAsSignedIn = signedIn
+        return true
+    }
+
+    private var officialSignup: L11LiveOfficialSignup? {
+        guard isOfficial, let id else { return nil }
+        return data.officialSignup(eventID: id) { await refreshOfficial() }
+    }
+
     private func retry() {
         guard !reloading else { return }
         reloading = true
@@ -196,7 +212,8 @@ struct L11LiveDetailPage: View {
             )
         default:
             if case .read(.loaded(let value)) = official, isOfficial {
-                L11LiveOfficialBody(event: value)
+                let signup = officialSignup
+                L11LiveOfficialBody(event: value, recovery: signup?.recovery, safety: signup?.safety)
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value)
             }
@@ -218,6 +235,18 @@ struct L11LiveDetailPage: View {
 
     @ViewBuilder
     private var dock: some View {
+        if isOfficial, action == L11LiveAction.signIn || action == L11LiveAction.signUp {
+            // The app draws this button: it signs in, sends the request and shows its progress in place.
+            if let signup = officialSignup {
+                L11Dock { signup.button }
+            }
+        } else {
+            actionDock
+        }
+    }
+
+    @ViewBuilder
+    private var actionDock: some View {
         switch action {
         case .signIn?:
             L11Dock {
@@ -240,6 +269,16 @@ struct L11LiveDetailPage: View {
             L11Dock {
                 L11DockButton(title: reason.text(lang), enabled: false) {}
                     .accessibilityIdentifier("activity.signup.unavailable")
+            }
+        case .notice(let sentence)?:
+            L11Dock {
+                Text(sentence.text(lang))
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityIdentifier("activity.signup.notice")
             }
         case nil:
             EmptyView()
@@ -387,14 +426,16 @@ struct L11LiveActivityBody: View {
 
 struct L11LiveOfficialBody: View {
     let event: L11LiveOfficialEvent
+    var recovery: AnyView?
+    var safety: AnyView?
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(event.title), title: event.title, sub: event.subtitle,
                          coverURL: event.coverURL) {
-                L11Kicker(status: L11LiveStageWord.word(event.stage, server: nil, lang: lang),
-                          tone: L11LiveStageWord.tone(event.stage),
+                L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
+                          tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
                           words: [t("城瘾官方", "Chein official")] + [event.city].compactMap { $0 })
             } meta: {
                 if let date = event.dateText {
@@ -408,6 +449,7 @@ struct L11LiveOfficialBody: View {
                     .padding(.top, 10)
                 }
             }
+            if let recovery { recovery }
             if let notice = event.notice {
                 L11StatusRow(symbol: event.stage == .paused ? "pause.circle" : "exclamationmark.triangle",
                              tint: CheinPaper.warn, title: notice)
@@ -437,8 +479,12 @@ struct L11LiveOfficialBody: View {
                     }
                 }
             }
+            if let safety { safety }
         }
     }
+
+    /// 已报名 replaces 报名中 / 即将开始 only; an ended or paused event keeps its own word.
+    private var showsSignedUp: Bool { event.signedUp && (event.stage == .open || event.stage == .upcoming) }
 
     private var stats: [CheinPaperStat] {
         var items: [CheinPaperStat] = []

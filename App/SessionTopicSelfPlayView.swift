@@ -9,8 +9,8 @@ import SwiftUI
         if let flow = session.topicSelfPlayFlow(topic: topic) {
             TopicSelfPlaySheet(flow: flow,
                 orders: { AnyView(ProfileOrdersView(reader: session.profileReader, lifecycleCoordinator: session.orderLifecycleCoordinator)) },
-                tickets: { AnyView(SessionTicketWalletHost(isPushed: true, focusTopicID: topic.id).environmentObject(session)) },
-                play: { AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topic.id)))) },
+                tickets: { AnyView(SessionTicketWalletHost(isPushed: true, focusTopicID: topic.id,
+                                                           preferRegistrationID: flow.registrationID).environmentObject(session)) },
                 consentService: { session.makePlayerContentRound4Service() },
                 loadQuote: { promo in
                     guard let token = session.token, AuthRequestBuilder.isValidToken(token),
@@ -36,6 +36,8 @@ import SwiftUI
                 .id(session.sessionRevision)
                 .onAppear {
                     flow.ticketAttribution = ticketSource?.topicID == topic.id ? ticketSource : nil
+                    // r17 L12: a server-lowered price is reviewed before paying only where purchases are on (off on iOS).
+                    flow.reviewsLoweredPrice = MPCommerceGate.purchasesEnabled
                     flow.onUsage = { [weak session, id = topic.id] in session?.recordUsage(.checkout($0, topicID: id)) }
                     if !countedOpen { countedOpen = true; session.recordUsage(.checkoutOpened(topicID: topic.id)) }
                 }

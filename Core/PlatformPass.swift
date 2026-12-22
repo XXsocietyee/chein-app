@@ -51,6 +51,8 @@ public struct PlatformPass: @unchecked Sendable {
     public static let productListPath = "api/marketing/product/list"
     public static let ordersPath = "api/marketing/product/orders"
     public static let giftsBoughtPath = "api/marketing/product/gifts/bought"
+    /// r17-L24 c8 P2-2: buyer-only, pending gifts; returns the same claim token (re-derived server-side, not re-issued).
+    public static func giftResendPath(_ giftID: String) -> String { "api/marketing/product/gifts/\(giftID)/resend" }
     public static let giftsReceivedPath = "api/marketing/product/gifts/received"
     public static let pointsPath = "api/user/info"
     /// Owner 2026-11-24: players may read platform-pass orders. This is a read, not a money write.
@@ -127,6 +129,16 @@ public struct PlatformPass: @unchecked Sendable {
         let bought = try await get(Self.giftsBoughtPath, query: [URLQueryItem(name: "limit", value: "20")], token: token)
         let received = try await get(Self.giftsReceivedPath, query: [URLQueryItem(name: "limit", value: "20")], token: token)
         return try PlatformPassGifts.decode(bought: bought, received: received)
+    }
+
+    /// r17-L24 c8 P2-2: `POST gifts/{giftId}/resend` → the same claim token as at purchase (not money; no new code issued).
+    /// Refusals (claimed / expired / not the buyer / cannot re-derive) surface as `APIError.businessCode`.
+    public func resendGift(giftID: String, token: String) async throws -> String {
+        guard let id = Int(giftID), id > 0, String(id) == giftID else { throw APIError.invalidRequest }
+        let object = try await postJSON(Self.giftResendPath(giftID), token: token, body: [:])
+        guard let data = PlatformPassJSON.dictionary(object["data"]),
+              let claim = PlatformPassJSON.text(data["claimToken"]), !claim.isEmpty else { throw APIError.malformedResponse }
+        return claim
     }
 
     /// GET `/api/marketing/product/{id}`, the detail read `market/pass` uses. Ids the route table would not
@@ -498,10 +510,14 @@ public struct PlatformPassQuote: Equatable, Sendable {
     public let cashUnavailableReason: String?
     /// `purchaseRoute` (2 ticket checkout, 3 extra seat). Nil when absent.
     public let purchaseRoute: Int?
+    /// r17-L05 ②: additive quote field. `iosBlocked` is true only when the request named `clientPlatform=ios` and iPhone
+    /// cash is not allowed (mini-program on iPhone); `cashUnavailableReason` may then be `IOS_CASH_UNAVAILABLE`.
+    /// This app sends no `clientPlatform` (its pay call sends none either, so the server's iPhone guard never applies).
+    public let iosBlocked: Bool
 
     public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int],
                 totalCashAmount: Double? = nil, totalPointsAmount: Double? = nil, cashUnavailableReason: String? = nil,
-                purchaseRoute: Int? = nil) {
+                purchaseRoute: Int? = nil, iosBlocked: Bool = false) {
         self.productID = productID
         self.quantity = quantity
         self.fulfillmentKind = fulfillmentKind
@@ -512,6 +528,13 @@ public struct PlatformPassQuote: Equatable, Sendable {
         self.totalPointsAmount = totalPointsAmount
         self.cashUnavailableReason = cashUnavailableReason
         self.purchaseRoute = purchaseRoute
+        self.iosBlocked = iosBlocked
+    }
+
+    /// Localization key for the cash reason shown before ordering; nil when cash is offered or the code is not mapped here.
+    public var cashReasonKey: String? {
+        if iosBlocked || cashUnavailableReason == "IOS_CASH_UNAVAILABLE" { return "mp.pass.buy.iosCash" }
+        return nil
     }
 
     static func decode(_ row: [String: Any], productID: String, fulfillmentKind: Int) -> PlatformPassQuote {
@@ -526,7 +549,8 @@ public struct PlatformPassQuote: Equatable, Sendable {
             totalCashAmount: PlatformPassJSON.number(row["totalCashAmount"]),
             totalPointsAmount: PlatformPassJSON.number(row["totalPointsAmount"]),
             cashUnavailableReason: PlatformPassJSON.text(row["cashUnavailableReason"]),
-            purchaseRoute: PlatformPassJSON.int(row["purchaseRoute"]))
+            purchaseRoute: PlatformPassJSON.int(row["purchaseRoute"]),
+            iosBlocked: (row["iosBlocked"] as? Bool) ?? false)
     }
 }
 
@@ -783,10 +807,15 @@ public struct PlatformPassProduct: Equatable, Sendable {
     public let productKind: Int
     public let validityKind: Int?
     public let validDays: Int?
+    /// r17-L24 c8 P1-4: server-computed sum of the covered topics' standalone prices; nil unless every topic has one.
+    public let standaloneTotal: Double?
+    /// r17-L24: `standaloneTotal − cashPrice`, sent only when positive (single-person multi-topic passes).
+    public let savingAmount: Double?
 
     public init(id: String, name: String, kind: String, city: String, validity: String, seats: String, price: String,
                 coverCount: Int, topics: [String], topicIDs: [String], giftOnly: Bool, isExtraSeat: Bool,
-                cashPrice: Double?, pointsPrice: Double?, productKind: Int, validityKind: Int?, validDays: Int?) {
+                cashPrice: Double?, pointsPrice: Double?, productKind: Int, validityKind: Int?, validDays: Int?,
+                standaloneTotal: Double? = nil, savingAmount: Double? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -804,6 +833,14 @@ public struct PlatformPassProduct: Equatable, Sendable {
         self.productKind = productKind
         self.validityKind = validityKind
         self.validDays = validDays
+        self.standaloneTotal = standaloneTotal
+        self.savingAmount = savingAmount
+    }
+
+    /// r17-L24 c8 P1-4: "单买 ¥87 · 省 ¥28", or empty when the server sent no saving. Never computed on device.
+    public var savingLine: String {
+        guard let total = standaloneTotal, let save = savingAmount, total > 0, save > 0 else { return "" }
+        return "单买 ¥" + PlatformPassNumber.plain(total) + " · 省 ¥" + PlatformPassNumber.plain(save)
     }
 
     static func decodeList(_ data: Any) throws -> [PlatformPassProduct] {
@@ -834,7 +871,9 @@ public struct PlatformPassProduct: Equatable, Sendable {
             pointsPrice: PlatformPassJSON.number(row["pointsPrice"]),
             productKind: kind,
             validityKind: PlatformPassJSON.int(row["validityKind"]),
-            validDays: PlatformPassJSON.int(row["validDays"]))
+            validDays: PlatformPassJSON.int(row["validDays"]),
+            standaloneTotal: PlatformPassJSON.number(row["standaloneTotal"]),
+            savingAmount: PlatformPassJSON.number(row["savingAmount"]))
     }
 
     private static func kindText(_ kind: Int) -> String {
@@ -1065,6 +1104,10 @@ public struct PlatformPassGift: Equatable, Sendable {
 
     /// MP giftRow `name`: the catalog product name, or empty (the row then leads with its state).
     public func name(nameByID: [String: String]) -> String { nameByID[productID] ?? "" }
+    /// r17-L24 c8 P2-2: server gift id, for `POST gifts/{id}/resend`.
+    public var giftID: String = ""
+    /// r17-L24: the buyer may resend the same claim link (bought side, pending, claim window still open).
+    public var resendable: Bool = false
 
     static func decodeList(_ data: Any, side: String) throws -> [PlatformPassGift] {
         guard let rows = PlatformPassJSON.rows(data) else { throw APIError.malformedResponse }
@@ -1086,10 +1129,14 @@ public struct PlatformPassGift: Equatable, Sendable {
         if side == "bought", status == 3 { state = "已撤销 · 退回给你" }
         let claimDay = status == 0 ? MPParityChinaClock.dotDay(PlatformPassJSON.text(row["claimExpiresAt"])) : ""
         let when = PlatformPassJSON.text(row["claimedAt"]) ?? PlatformPassJSON.text(row["createdAt"])
-        return PlatformPassGift(key: side + "-" + id, state: state,
-                                expires: claimDay.isEmpty ? "" : "领取截止 \(claimDay)",
-                                time: MPParityChinaClock.dotDay(when), claimReachable: false, claimDay: claimDay,
-                                productID: PlatformPassJSON.text(row["productId"]) ?? "")
+        var gift = PlatformPassGift(key: side + "-" + id, state: state,
+                                    expires: claimDay.isEmpty ? "" : "领取截止 \(claimDay)",
+                                    time: MPParityChinaClock.dotDay(when), claimReachable: false, claimDay: claimDay,
+                                    productID: PlatformPassJSON.text(row["productId"]) ?? "")
+        gift.giftID = id
+        gift.resendable = side == "bought" && status == 0
+            && !GrowthLines.claimWindowClosed(PlatformPassJSON.text(row["claimExpiresAt"]), now: Date())
+        return gift
     }
 }
 

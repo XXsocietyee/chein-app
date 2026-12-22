@@ -485,7 +485,7 @@ fileprivate struct FidCReleaseRow: View {
                     .contentTransition(.opacity)
             }
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
         .animation(CheinMotion.glass, value: open)
         .cheinHaptic(.selection, trigger: open)

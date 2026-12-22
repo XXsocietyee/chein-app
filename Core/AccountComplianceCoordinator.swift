@@ -88,9 +88,16 @@ public struct AccountMarketingReadIntent {
     /// P0-6: fresh Sign in with Apple proof for an APPLE (no phone) account. In memory only, cleared like reviewCode.
     private var reviewAppleProof: DeregistrationAppleProof?
     /// The verification proof the review step holds: an SMS code after a send, or a fresh Apple proof.
+    /// st-wechat-reconfirm: the one-time WeChat code of a signed-in reconfirmation. In memory only, cleared like reviewCode.
+    private var reviewWeChatCode: String?
     private var hasReviewProof: Bool { reviewAppleProof != nil || (state.smsSent && reviewCode != nil) }
+    /// st-wechat-reconfirm: the contract lane also accepts the WeChat code. The service lane (`apply`) keeps `hasReviewProof`,
+    /// so it can never submit with a WeChat code.
+    private var hasContractReviewProof: Bool { hasReviewProof || reviewWeChatCode != nil }
     /// The contract lane posts this proof itself; nil outside the review step.
     public var reviewedAppleProof: DeregistrationAppleProof? { state.step == .review ? reviewAppleProof : nil }
+    /// st-wechat-reconfirm: the contract lane posts this as the WeChat app code field; nil outside the review step.
+    public var reviewedWeChatAppCode: String? { state.step == .review ? reviewWeChatCode : nil }
     private var retainedNPCChatData: NPCChatDataCoordinator?
     /// Dormant: nil keeps NPC log deletion OFF; the service also needs its own endpoint approval.
     public var npcChatLogDeletion: NPCChatLogDeletionService?
@@ -98,7 +105,7 @@ public struct AccountMarketingReadIntent {
                 current: @escaping () -> ComplianceSession?, invalidateSession: @escaping (ComplianceSession) async -> Void) {
         self.service = service; self.auth = auth; self.effects = effects; self.current = current; self.invalidateSession = invalidateSession
     }
-    public func invalidate() { marketingPresentation = nil; marketingPresentationActive = false; marketingRunning = false; marketingSession = nil; marketingRevision = UUID(); deregistrationPresentation = nil; deregistrationPresentationActive = false; retainedNPCChatData?.invalidate(); retainedNPCChatData = nil; generation &+= 1; state = .init(); noticeAccepted = false; reviewSession = nil; reviewIssuance = nil; reviewCode = nil; reviewAppleProof = nil; requestID = UUID().uuidString.lowercased(); onChange?(state) }
+    public func invalidate() { marketingPresentation = nil; marketingPresentationActive = false; marketingRunning = false; marketingSession = nil; marketingRevision = UUID(); deregistrationPresentation = nil; deregistrationPresentationActive = false; retainedNPCChatData?.invalidate(); retainedNPCChatData = nil; generation &+= 1; state = .init(); noticeAccepted = false; reviewSession = nil; reviewIssuance = nil; reviewCode = nil; reviewAppleProof = nil; reviewWeChatCode = nil; requestID = UUID().uuidString.lowercased(); onChange?(state) }
     /// Signed-out sheet. The screen closes before sign-in; this only selects the step.
     public func noteSignedOut() {
         guard !state.busy else { return }
@@ -399,7 +406,7 @@ public struct AccountMarketingReadIntent {
             changed()
             return
         }
-        reviewCode = nil
+        reviewCode = nil; reviewWeChatCode = nil
         reviewAppleProof = proof
         reviewSession = current(); reviewIssuance = service.deregistrationOriginalRevision
         state.step = .review
@@ -413,9 +420,34 @@ public struct AccountMarketingReadIntent {
         state.error = cancelled ? nil : Self.appleReauthFailed
         changed()
     }
+    /// st-wechat-reconfirm: a WECHAT_APP account confirms with a one-time code from the signed-in WeChat reconfirmation.
+    /// Contract lane only (it alone sends the WeChat app code). Nothing is sent until apply; the code is never stored.
+    public func prepareWeChatAppReview(code: String, intent: AccountDeregistrationIntent? = nil) {
+        guard acceptsDeregistrationIntent(intent), !state.busy, noticeAccepted, state.localCancellationConsent.allowsNewConsent,
+              state.step == .verify, state.status?.verifiesWithWeChatApp == true else { return }
+        guard AccountDeleteApplyForm.printable(code, max: 4096) else {
+            reviewWeChatCode = nil
+            state.error = AccountDeleteRefusal.weChatAppFailedKey
+            changed()
+            return
+        }
+        reviewCode = nil; reviewAppleProof = nil
+        reviewWeChatCode = code
+        reviewSession = current(); reviewIssuance = service.deregistrationOriginalRevision
+        state.step = .review
+        state.error = nil
+        changed()
+    }
+    /// The WeChat reconfirmation ended without a code. Cancel in WeChat is silent; any other failure asks again.
+    public func noteWeChatAppReconfirmFailed(cancelled: Bool) {
+        guard !state.busy, state.step == .verify else { return }
+        reviewWeChatCode = nil
+        state.error = cancelled ? nil : AccountDeleteRefusal.weChatAppFailedKey
+        changed()
+    }
     public static let appleReauthFailed = "compliance.apple.reauthFailed"
     public static let appleReauthRejected = "compliance.apple.reauthRejected"
-    public func backToVerification() { guard !state.busy else { return }; reviewCode = nil; reviewAppleProof = nil; state.step = .verify; changed() }
+    public func backToVerification() { guard !state.busy else { return }; reviewCode = nil; reviewAppleProof = nil; reviewWeChatCode = nil; state.step = .verify; changed() }
     private func requireFreshLogin(_ session: ComplianceSession) async {
         // An accepted application revokes the submitting session. Preserve its journal for recovery.
         state.step = .freshLogin; state.busy = false; state.smsSent = false
@@ -430,7 +462,7 @@ public struct AccountMarketingReadIntent {
               reviewSession == current(), reviewIssuance == service.deregistrationOriginalRevision else { return }
         let code = reviewCode ?? ""
         let appleProof = reviewAppleProof
-        reviewCode = nil; reviewAppleProof = nil
+        reviewCode = nil; reviewAppleProof = nil; reviewWeChatCode = nil
         let issuance = service.deregistrationOriginalRevision
         await run(deregistration: true) { session, stamp in
             do {
@@ -515,7 +547,8 @@ public struct AccountMarketingReadIntent {
             changed()
             return
         case .eligible(let method):
-            guard method == .sms || method == .apple else { state.step = .verificationUnavailable; changed(); return }
+            // st-wechat-reconfirm: WECHAT_APP reaches here only when the precheck was read with WeChat ready on this phone.
+            guard method == .sms || method == .apple || method == .wechatApp else { state.step = .verificationUnavailable; changed(); return }
         }
         if let impact = result.impact {
             guard let session = current(), impact.valid(for: session.accountID), impact.confirmable else { state.step = .blocked; changed(); return }
@@ -525,7 +558,7 @@ public struct AccountMarketingReadIntent {
             return
         }
         guard result.eligible else { state.step = result.blocked ? .blocked : .unknown; changed(); return }
-        guard result.verificationAvailableOnThisDevice else { state.step = .verificationUnavailable; changed(); return }
+        guard result.verificationAvailableOnThisDevice || result.verifiesWithWeChatApp else { state.step = .verificationUnavailable; changed(); return }
         noticeAccepted = true
         state.step = .verify
         state.error = nil
@@ -548,7 +581,7 @@ public struct AccountMarketingReadIntent {
     }
     /// Records cancellation AGREE on the existing consent client, then returns. The apply body is sent by the view.
     public func prepareContractApplyConsent(recordNoticeConsent: Bool, expectedConsentVersion: String?, intent: AccountDeregistrationIntent? = nil) async -> Bool {
-        guard acceptsDeregistrationIntent(intent), noticeAccepted, state.step == .review, hasReviewProof,
+        guard acceptsDeregistrationIntent(intent), noticeAccepted, state.step == .review, hasContractReviewProof,
               state.localCancellationConsent.allowsNewConsent,
               reviewSession == current(), reviewIssuance == service.deregistrationOriginalRevision,
               let session = current() else { return false }
@@ -568,11 +601,11 @@ public struct AccountMarketingReadIntent {
     /// `refusal` is the server's explicit refusal text (wrong code, Apple identity mismatch): nothing was
     /// applied, so the screen returns to verification with a clear error instead of the unknown state.
     public func adoptContractApply(_ outcome: AccountPublishMPContract.DeregisterApplyOutcome?, refusal: String? = nil, intent: AccountDeregistrationIntent? = nil) async {
-        guard acceptsDeregistrationIntent(intent), noticeAccepted, state.step == .review, hasReviewProof,
+        guard acceptsDeregistrationIntent(intent), noticeAccepted, state.step == .review, hasContractReviewProof,
               let session = current(), session == reviewSession,
               reviewIssuance == service.deregistrationOriginalRevision else { return }
         let usedApple = reviewAppleProof != nil
-        reviewCode = nil; reviewAppleProof = nil
+        reviewCode = nil; reviewAppleProof = nil; reviewWeChatCode = nil
         if outcome == nil, let refusal {
             state.step = .verify
             state.smsSent = false

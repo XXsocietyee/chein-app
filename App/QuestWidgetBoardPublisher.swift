@@ -87,9 +87,10 @@ import QuestifyCore
     }
 
     /// Scene became active: open a page a control parked while running in the widget extension.
+    /// sys-shortcuts (review of #780): the intent inbox is the only reader of the parked route, whoever runs first;
+    /// the shell's `QuestAppIntentIntake` opens it as a native page.
     static func openParkedControlRoute() {
-        guard let pagePath = QuestWidgetStore.takePendingRoute() else { return }
-        MPNotificationTapRouter.shared.open(pagePath: pagePath)
+        QuestAppIntentInbox.shared.collectControls()
     }
 
     // MARK: Storage

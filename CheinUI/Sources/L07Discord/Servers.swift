@@ -196,7 +196,7 @@ struct DiscordServerCreatePage: View {
                         )
                     Image(systemName: "plus")
                         .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.primaryText)
                         .frame(width: CheinRadius.l, height: CheinRadius.l)
                         .background(CheinColor.accent, in: Circle())
                 }

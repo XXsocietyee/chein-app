@@ -22,6 +22,16 @@ import UIKit
     /// Streaming consumers of the held fixes (city orienteering distance). A listener only receives fixes while
     /// its owner's hold keeps the driver running; it never starts updates by itself.
     private var fixListeners: [UUID: ([CLLocation]) -> Void] = [:]
+    private var runsInBackground = false
+    private var powerObserver: NSObjectProtocol?
+
+    /// L33 (battery on the street): the foreground play hold only needs the arrival check's ≤80 m accuracy
+    /// (`PlayLocationMeasurement`), so in Low Power Mode it asks for ten-metre fixes instead of the best GPS.
+    /// Roam's background hold keeps the best accuracy for its walked trail. Updates stay continuous so the HUD's
+    /// 10-second freshness read (`PlayHUD`) keeps working; no distance filter is added.
+    static func desiredAccuracy(background: Bool, lowPower: Bool) -> CLLocationAccuracy {
+        !background && lowPower ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyBest
+    }
 
     init(makeManager: @escaping () -> CLLocationManager = { CLLocationManager() }) {
         self.makeManager = makeManager
@@ -34,7 +44,14 @@ import UIKit
         let manager = self.manager ?? makeManager()
         self.manager = manager
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.desiredAccuracy = Self.desiredAccuracy(background: background, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        runsInBackground = background
+        powerObserver = powerObserver ?? NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let manager = self.manager else { return }
+                manager.desiredAccuracy = Self.desiredAccuracy(background: self.runsInBackground, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+            }
+        }
         manager.activityType = .fitness
         manager.pausesLocationUpdatesAutomatically = false
         // Background flags only while a background-capable hold exists. Setting them without the
@@ -54,6 +71,8 @@ import UIKit
     }
 
     func stopUpdates() {
+        if let powerObserver { NotificationCenter.default.removeObserver(powerObserver) }
+        powerObserver = nil
         if let manager {
             manager.stopUpdatingLocation()
             manager.allowsBackgroundLocationUpdates = false

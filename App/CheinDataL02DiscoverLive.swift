@@ -44,6 +44,8 @@ import L02Discover
         let query = HomeFeedQuery(kind: kind == .activity ? .activities : .topics)
         do {
             let result = try await reader.page(query: query, number: page)
+            // sys-spotlight: the public theme pages just read feed iPhone search; no request of its own.
+            if kind == .topic { TopicSpotlightIndexer.shared.accept(page: result.number, items: result.items, hasMore: result.hasMore) }
             let rows = result.items.map { Self.card($0) }
             if rows.isEmpty && page == 1 { return .empty }
             return .loaded(L02LivePage(cards: rows, page: result.number, hasMore: result.hasMore && !rows.isEmpty))

@@ -180,6 +180,8 @@ public struct L15SettingsMediaPage: Sendable, Equatable {
 public enum L15SettingsDeregisterStage: Sendable, Equatable {
     /// Eligible: the form. `viaApple` = no bound phone, the account reconfirms with Sign in with Apple.
     case form(viaApple: Bool)
+    /// st-wechat-reconfirm: no bound phone, the signed-in member reconfirms with WeChat (WECHAT_APP).
+    case formViaWeChat
     case blocked(reasons: [String])
     /// Seven-day cooling-off. `executeAfter` is the server time text.
     case pending(executeAfter: String, ended: Bool)
@@ -319,6 +321,8 @@ public struct L15SettingsPassport: Sendable, Equatable {
     /// Submits with the SMS code (or Sign in with Apple when the stage is `.form(viaApple: true)`).
     func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage
     func deregisterCancel() async -> L15SettingsDeregisterStage
+    /// st-wechat-reconfirm: the delete page closed. A running WeChat confirmation ends and nothing more is sent.
+    func deregisterClosed()
 
     // 帖文处置与申诉
     func governanceRecords() async -> L15SettingsGovernanceRead
@@ -337,6 +341,7 @@ public struct L15SettingsPassport: Sendable, Equatable {
 }
 
 public extension L15SettingsData {
+    func deregisterClosed() {}
     func settingsHelpAvailable(_ route: String) -> Bool { true }
     func settingsMerchantEntry() -> L15SettingsMerchantEntry { .become }
     func settingsPassport() async -> L15SettingsPassport? { nil }

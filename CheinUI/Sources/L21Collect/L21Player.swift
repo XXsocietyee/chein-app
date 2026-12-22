@@ -342,178 +342,11 @@ struct L21RowsSheet: View {
 struct L21ItemPage: View {
     let state: String
     let itemID: String?
-    @State var confirmDelete = false
-    @State var maps = false
-    @State var toast: String?
-    @EnvironmentObject private var nav: L21Nav
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.cheinPalette) private var palette
-    @Environment(\.openURL) private var openURL
 
-    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
-    private var samples: Bool { L21Live.samples("sc-item") }
-    private var locked: Bool { state == "locked" || state == "locked-hidden" }
-
-    private static let stateItems = ["normal": "c1", "hidden": "c9", "limited": "c2", "locked": "c8", "locked-hidden": "c9"]
-
-    private var item: L21Item? { L21Sample.item(itemID ?? Self.stateItems[state]) }
-
+    // Drawn again in ui2-1222: a found item is the second form of sc-find, a missing one only its outline
+    // (L21ShopViews.swift).
     var body: some View {
-        ScrollView {
-            if samples, let item {
-                page(item)
-            } else {
-                CheinUnavailable()
-            }
-        }
-        .background(palette.ground.ignoresSafeArea())
-        .navigationTitle("")
-        .l21LargeTitle(false)
-        .toolbar {
-            ToolbarItem(placement: .navigation) { L21RootBackButton() }
-            if samples {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button(t("删除找到记录", "Delete find record"), role: .destructive) { confirmDelete = true }
-                        Button(t("举报问题", "Report a problem")) { nav.open("report") }
-                    } label: {
-                        Image(systemName: "ellipsis").foregroundStyle(palette.textPrimary)
-                    }
-                    .accessibilityLabel(Text(t("更多", "More")))
-                }
-            }
-        }
-        .cheinAlert(t("删除这条找到记录？", "Delete this find record?"),
-                    message: t("收藏品还在，只是不再显示你是哪天、在哪找到的", "The collectible stays; it just no longer shows when and where you found it."),
-                    isPresented: $confirmDelete,
-                    actions: [CheinPopupAction(t("删除", "Delete"), role: .destructive) { toast = t("已删除找到记录", "Find record deleted") }])
-        .l21Toast($toast)
-    }
-
-    private func page(_ item: L21Item) -> some View {
-        let hidden = item.rarity == .hidden
-        let foundAt: CheinCopy? = state == "hidden" ? CheinCopy(zh: "12月18日 20:31", en: "Dec 18 20:31") : item.found
-        let number: Int? = state == "hidden" ? 4 : item.number
-        return VStack(alignment: .leading, spacing: 0) {
-            hero(item, gold: hidden && !locked)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(locked ? "？？？" : item.name.text(lang))
-                    .font(.chein(.title1, weight: .bold))
-                    .foregroundStyle(palette.textPrimary)
-                    .l21Wrap()
-                    .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 6) {
-                    L21Chip.rarity(item.rarity, window: item.window, lang: lang)
-                    if !locked { L21Chip(title: t("已收下", "Collected"), tone: .green) }
-                }
-                .padding(.top, 10)
-                story(item)
-                    .padding(.top, 14)
-                if !(locked && hidden) { whereGroup(item) }
-                if !locked, let foundAt { whenGroup(foundAt, number: number) }
-                L21Foot(text: t("收藏品不能买卖或转让", "Collectibles can't be bought, sold or traded"))
-                    .padding(.top, 12)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, 18)
-            .padding(.bottom, 48)
-        }
-        .l21MapsSheet(isPresented: $maps, title: item.shop.text(lang), query: item.address.zh, lang: lang) { openURL($0) }
-    }
-
-    private func hero(_ item: L21Item, gold: Bool) -> some View {
-        ZStack(alignment: .bottom) {
-            RadialGradient(colors: [palette.raised, palette.ground], center: .init(x: 0.5, y: 0.45), startRadius: 0, endRadius: 300)
-            ZStack {
-                if !locked { L21Glow(gold: gold) }
-                L21Sticker(art: item.art, size: 190, silhouette: locked)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if !locked {
-                HStack(spacing: 10) {
-                    L21HeroPill(symbol: "camera.fill", title: t("在 AR 里看看", "View in AR")) {
-                        nav.open("sc-find", state: "already", params: ["id": item.id])
-                    }
-                    L21HeroPill(symbol: "sparkles", title: t("转一转", "Turn it")) {
-                        nav.open("sc-find", state: "object", params: ["id": item.id])
-                    }
-                }
-                .padding(.bottom, 16)
-            }
-        }
-        .frame(height: 320)
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder private func story(_ item: L21Item) -> some View {
-        if locked {
-            VStack(alignment: .leading, spacing: 4) {
-                if item.rarity == .hidden, let hint = item.hint {
-                    Text(hint.text(lang)).l21Wrap()
-                }
-                Text(t("找到后才能看到它的故事", "Find it to read its story")).l21Wrap()
-            }
-            .font(.chein(.body))
-            .foregroundStyle(palette.textSecondary)
-        } else {
-            Text(item.story.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(palette.textPrimary)
-                .lineSpacing(5)
-                .l21Wrap()
-        }
-    }
-
-    private func whereGroup(_ item: L21Item) -> some View {
-        let isShop = item.shop.zh == "河畔咖啡"
-        return VStack(alignment: .leading, spacing: 0) {
-            L21Label(text: locked ? t("在哪能找到", "Where to find it") : t("在哪找到的", "Where you found it"))
-            L21Group {
-                if isShop {
-                    L21Row(title: item.shop.text(lang), subtitle: item.address.text(lang), action: { nav.open("poi-detail", params: ["id": "m1"]) }) {
-                        CheinPicture(L21Sample.shopPicture)
-                            .frame(width: 40, height: 40)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                } else {
-                    L21Row(title: item.shop.text(lang), subtitle: item.address.text(lang)) { L21RowIcon(symbol: "mappin") }
-                }
-                L21Hairline(inset: 60)
-                L21Row(title: t("导航过去", "Directions"), action: { maps = true }) { L21RowIcon(symbol: "map") }
-            }
-        }
-    }
-
-    private func whenGroup(_ found: CheinCopy, number: Int?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L21Label(text: t("哪天找到的", "When you found it"))
-            L21Group {
-                L21Row(title: found.text(lang), subtitle: number.map { t("收藏编号 #\($0)", "Collector no. #\($0)") }) {
-                    L21RowIcon(symbol: "calendar")
-                }
-            }
-            L21Foot(text: t("只有你自己看得到。可以在右上角「…」里删掉这条找到记录", "Only you can see this. Delete the find record from … at the top right."))
-        }
-    }
-}
-
-/// `.sc-hero .pills button`.
-struct L21HeroPill: View {
-    let symbol: String
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 38)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.22), lineWidth: 0.5))
-        }
-        .buttonStyle(.cheinPill)
+        L21ShopItemScreen(state: state, itemID: itemID)
     }
 }
 
@@ -538,6 +371,9 @@ private struct L21PreviewStack<Content: View>: View {
 #Preview("sc-item limited") { L21PreviewStack { L21ItemPage(state: "limited", itemID: nil) } }
 #Preview("sc-item locked") { L21PreviewStack { L21ItemPage(state: "locked", itemID: nil) } }
 #Preview("sc-item locked-hidden") { L21PreviewStack { L21ItemPage(state: "locked-hidden", itemID: nil) } }
+#Preview("sc-item loading") { L21PreviewStack { L21ItemPage(state: "loading", itemID: nil) } }
+#Preview("sc-item offline") { L21PreviewStack { L21ItemPage(state: "offline", itemID: nil) } }
+#Preview("sc-item not-open") { L21PreviewStack { L21ItemPage(state: "not-open", itemID: nil) } }
 #endif
 
 /// The leading back at the lane's root (opened as a route from another lane or a link): a pushed page has the system

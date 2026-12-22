@@ -8,8 +8,8 @@ enum L01Fixtures {
         let sub: CheinCopy
         let tag: CheinCopy
         let meta: CheinCopy
-        /// Live cover (L01FrameData); nil for sample data.
-        var coverURL: String? = nil
+        /// QA-404: `.live` for server data (L01FrameData); `.sample` draws the bundled prototype picture.
+        var cover: L01Cover = .sample
     }
 
     struct Activity: Identifiable {
@@ -17,8 +17,8 @@ enum L01Fixtures {
         let title: CheinCopy
         let when: CheinCopy
         let place: CheinCopy
-        /// Live cover (L01FrameData); nil for sample data.
-        var coverURL: String? = nil
+        /// QA-404: `.live` for server data (L01FrameData); `.sample` draws the bundled prototype picture.
+        var cover: L01Cover = .sample
         /// `.xcx-ac .tag`: 城市定向 (blue) / 自由探索 (green `.free`); nil hides the chip.
         var tag: CheinCopy? = nil
         var tagFree = false
@@ -31,8 +31,8 @@ enum L01Fixtures {
         let members: Int
         let groups: Int
         let free: Bool
-        /// Live cover (L01FrameData); nil for sample data.
-        var coverURL: String? = nil
+        /// QA-404: `.live` for server data (L01FrameData); `.sample` draws the bundled prototype picture.
+        var cover: L01Cover = .sample
     }
 
     struct Post: Identifiable {

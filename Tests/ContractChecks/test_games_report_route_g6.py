@@ -34,11 +34,14 @@ class G6Route(unittest.TestCase):
     def test_route_admission(self):
         cap = code('Core/ChinaReviewedRouteCapability.swift')
         grant = block(cap, 'public static let supportTicketOwnerGrant: Set<String> = [', ']')
-        self.assertEqual(re.findall(r'"([^"]+)"', grant), ['/api/support/ticket'])
+        # st-support (客服记录) adds the two read projections to the same grant.
+        self.assertEqual(re.findall(r'"([^"]+)"', grant),
+                         ['/api/support/ticket', '/api/support/tickets/list', '/api/support/tickets/detail'])
         self.assertIn('if supportTicketOwnerGrant.contains(key) { return true }', cap)
         absent = block(cap, 'public static let backendAbsentGrantPaths: Set<String> = [', '\n    ]')
         self.assertNotIn('"/api/support/",', absent)
-        self.assertIn('"/api/support/tickets/",', absent)
+        self.assertNotIn('"/api/support/tickets/",', absent)
+        self.assertNotIn('"/api/support/tickets/list"', absent)
         self.assertIn('"/api/support/tickets": .missing', cap)
         composition = code('App/AppCompositionRoot.swift')
         self.assertIn('} else if ReviewedSupportTicketRoute.accepts(request, baseURL: api.baseURL) {', composition)

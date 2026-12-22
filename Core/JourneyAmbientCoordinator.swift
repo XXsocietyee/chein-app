@@ -39,6 +39,8 @@ public struct JourneyAmbientPosition {
 @MainActor @Observable public final class JourneyAmbientCoordinator {
     public let scope: PlaySessionScope
     public private(set) var line: String?
+    /// L13: the reactive line behind `line` (speaker / line identity), when the server sent one.
+    public private(set) var reactiveLine: ReactiveLine?
     public private(set) var eggBubble: JourneyEgg?
     public private(set) var collected: Set<Int> = []
     public private(set) var unknownCollections: Set<Int> = []
@@ -68,7 +70,7 @@ public struct JourneyAmbientPosition {
     public func synchronize() {
         guard identity != currentSession() else { return }
         generation &+= 1; lineGeneration &+= 1; identity = currentSession(); seen = []; loaded = false
-        line = nil; eggBubble = nil; lastEggAt = nil; bubbleUntil = nil; lineUntil = nil
+        line = nil; reactiveLine = nil; eggBubble = nil; lastEggAt = nil; bubbleUntil = nil; lineUntil = nil
         collected = []; unknownCollections = []; hits = []; navigationNode = nil; eggs = []; topicID = nil
     }
     public func project(eggs: [JourneyEgg], topicID: Int?) {
@@ -80,7 +82,7 @@ public struct JourneyAmbientPosition {
     public func tick(now: Date) {
         synchronize()
         if let end = bubbleUntil, now >= end { eggBubble = nil; bubbleUntil = nil }
-        if let end = lineUntil, now >= end { line = nil; lineUntil = nil }
+        if let end = lineUntil, now >= end { line = nil; reactiveLine = nil; lineUntil = nil }
     }
     public func track(source: any JourneyAmbientLocationSource) async {
         synchronize()
@@ -115,7 +117,7 @@ public struct JourneyAmbientPosition {
     public func navigationProgress(nodeID: Int, fraction: Double, now: Date) async {
         synchronize()
         guard nodeID > 0, fraction.isFinite, (0...1).contains(fraction), let session = identity else { return }
-        if navigationNode != nodeID { navigationNode = nodeID; hits = []; line = nil; lineGeneration &+= 1 }
+        if navigationNode != nodeID { navigationNode = nodeID; hits = []; line = nil; reactiveLine = nil; lineGeneration &+= 1 }
         let milestone: Int
         if fraction >= 0.9 && !hits.contains(90) { milestone = 90 }
         else if fraction >= 0.5 && !hits.contains(50) { milestone = 50 }
@@ -123,12 +125,12 @@ public struct JourneyAmbientPosition {
         hits.insert(milestone); lineGeneration &+= 1
         let stamp = generation, request = lineGeneration
         do {
-            let text = try await service.companion(scope: scope, token: session.token)
+            let fetched = try await service.companionReactiveLine(scope: scope, token: session.token)
             guard currentSession() == session, generation == stamp, lineGeneration == request else { synchronize(); return }
-            if let text { line = text; lineUntil = now.addingTimeInterval(3.5) }
+            if let fetched { line = fetched.bubbleText; reactiveLine = fetched; lineUntil = now.addingTimeInterval(3.5) }
         } catch { /* Ambient failure never interrupts navigation. */ }
     }
-    public func dismissBubble() { eggBubble = nil; line = nil }
+    public func dismissBubble() { eggBubble = nil; line = nil; reactiveLine = nil }
 }
 
 @MainActor public final class JourneyPersistentEggSeenStorage: JourneyEggSeenStorage {
