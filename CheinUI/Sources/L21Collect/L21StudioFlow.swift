@@ -75,14 +75,21 @@ import Foundation
         return canScan ? "intro" : "no-lidar"
     }
 
-    /// Text and times from the server item (a draft or a sent-back item), keeping what was typed on the phone.
+    /// A draft or sent-back item: everything comes back from the server (text, time, model and picture) unless the
+    /// phone already holds this item's draft (newer typing), which keeps its text and only takes the version.
     private func adopt(_ item: L21StudioItem) {
         if draft.itemID != item.id {
-            draft.itemID = item.id
-            if L21StudioText.count(draft.name) == 0 { draft.name = item.name }
-            if L21StudioText.count(draft.story) == 0 { draft.story = item.story }
+            let redo = draft.take(item, zone: zone, today: L21StudioDay(now(), in: zone))
+            if redo.contains(.model) {
+                note = lang("模型没通过，要重新做一个", "The model was refused; make a new one")
+            } else if redo.contains(.picture) {
+                note = lang("模型的小图没通过，要重新选模型", "The model's picture was refused; choose the model again")
+            }
+        } else {
+            draft.version = item.version
+            if draft.modelAssetID == nil, item.modelReview != "REJECTED" { draft.modelAssetID = item.modelAssetID }
+            if draft.thumbnailAssetID == nil, item.thumbnailReview != "REJECTED" { draft.thumbnailAssetID = item.thumbnailAssetID }
         }
-        draft.version = item.version
         save()
     }
 
@@ -100,21 +107,25 @@ import Foundation
         note = nil
         defer { busy = false; save() }
         // 1 · the model and one small picture of it. Capture pictures never go up.
-        if draft.modelAssetID == nil, let model = draft.model {
+        if draft.modelAssetID == nil || draft.thumbnailAssetID == nil, let model = draft.model {
             let url = L21StudioFiles.url(for: model.relativePath)
             guard L21StudioFiles.checkModel(name: url.lastPathComponent, bytes: model.bytes) == .fine else {
                 note = lang("这个文件超过 10 MB", "This file is over 10 MB"); return
             }
-            guard let picture = await thumbnail() else {
-                note = lang("这个文件做不出小图，换一个 USDZ", "No picture can be made from this file; use a USDZ"); return
+            if draft.thumbnailAssetID == nil {
+                guard let picture = await thumbnail() else {
+                    note = lang("这个文件做不出小图，换一个 USDZ", "No picture can be made from this file; use a USDZ"); return
+                }
+                switch await source.upload(picture, kind: .thumbnail) {
+                case .failed(let f): return fail(f)
+                case .done(let asset): draft.thumbnailAssetID = asset.assetID
+                }
             }
-            switch await source.upload(picture, kind: .thumbnail) {
-            case .failed(let f): return fail(f)
-            case .done(let asset): draft.thumbnailAssetID = asset.assetID
-            }
-            switch await source.upload(url, kind: .model) {
-            case .failed(let f): return fail(f)
-            case .done(let asset): draft.modelAssetID = asset.assetID
+            if draft.modelAssetID == nil {
+                switch await source.upload(url, kind: .model) {
+                case .failed(let f): return fail(f)
+                case .done(let asset): draft.modelAssetID = asset.assetID
+                }
             }
             save()
         }

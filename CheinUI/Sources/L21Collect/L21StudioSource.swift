@@ -69,6 +69,11 @@ struct L21StudioItem: Equatable, Sendable, Identifiable {
     /// Exactly what the server says; nil = not sent.
     var collectors: Int?
     var weekFinds: Int?
+    /// `model.assetId` / `thumbnail.assetId` and their `reviewState` (`HOLD` / `PENDING` / `APPROVED` / `REJECTED`).
+    var modelAssetID: Int?
+    var modelReview: String?
+    var thumbnailAssetID: Int?
+    var thumbnailReview: String?
 }
 
 struct L21StudioList: Equatable, Sendable {
@@ -150,6 +155,39 @@ struct L21StudioBody: Equatable, Sendable {
     }
 }
 
+extension L21StudioDraft {
+    /// What has to be made again after the review said no to a file.
+    enum Redo: Hashable, Sendable { case model, picture }
+
+    /// A draft or sent-back item from the server: everything the shop made comes back (text, time, model and picture),
+    /// except a file the review said no to.
+    mutating func take(_ item: L21StudioItem, zone: TimeZone, today: L21StudioDay) -> Set<Redo> {
+        itemID = item.id
+        version = item.version
+        pendingRequestID = nil
+        name = item.name
+        story = item.story
+        when = L21StudioWhen.taken(rarity: item.rarity, windowStart: item.windowStart, windowEnd: item.windowEnd,
+                                   fromMinute: item.fromMinute, toMinute: item.toMinute, hint: item.hiddenHint, zone: zone, today: today)
+        var redo: Set<Redo> = []
+        if item.modelReview == "REJECTED" || item.modelAssetID == nil {
+            // The picture is made from the model: a new model brings a new picture.
+            modelAssetID = nil
+            thumbnailAssetID = nil
+            if item.modelReview == "REJECTED" { redo.insert(.model) }
+        } else {
+            modelAssetID = item.modelAssetID
+            if item.thumbnailReview == "REJECTED" {
+                thumbnailAssetID = nil
+                redo.insert(.picture)
+            } else {
+                thumbnailAssetID = item.thumbnailAssetID
+            }
+        }
+        return redo
+    }
+}
+
 /// The live source until the app connects one: always "not open yet".
 @MainActor final class L21StudioNotOpen: L21StudioSource {
     func list() async -> L21StudioResult<L21StudioList> { .failed(.notOpen) }
@@ -190,7 +228,9 @@ enum L21StudioSources {
                       rarity: "HIDDEN", fromMinute: 1200, toMinute: 1440, hiddenHint: "有人在晚上 8 点以后见过它",
                       shopCode: status.showsCode ? "AB3C9D" : nil,
                       reviewReason: status == .rejected ? "故事里有优惠信息" : nil,
-                      collectors: status.showsNumbers ? 118 : nil, weekFinds: status.showsNumbers ? 23 : nil)
+                      collectors: status.showsNumbers ? 118 : nil, weekFinds: status.showsNumbers ? 23 : nil,
+                      modelAssetID: 100, modelReview: status == .review ? "HOLD" : "APPROVED",
+                      thumbnailAssetID: 101, thumbnailReview: "APPROVED")
     }
 
     private func wait() async { try? await Task.sleep(nanoseconds: 350_000_000) }
@@ -260,6 +300,7 @@ enum L21StudioSources {
         item.name = body.name; item.story = body.story; item.rarity = body.rarity
         item.windowStart = body.windowStart; item.windowEnd = body.windowEnd
         item.fromMinute = body.fromMinute; item.toMinute = body.toMinute; item.hiddenHint = body.hiddenHint ?? ""
+        item.modelAssetID = body.modelAssetID; item.thumbnailAssetID = body.thumbnailAssetID
     }
 
     private func move(_ id: Int, _ version: Int, from: Set<L21StudioStatus>, to: L21StudioStatus) async -> L21StudioResult<L21StudioItem> {

@@ -350,3 +350,50 @@ private func filledDraft() -> L21StudioDraft {
     #expect(paused.version == 6)
 }
 #endif
+
+// MARK: review 788 · 1 · sent back keeps the shop's work
+
+private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String = "APPROVED") -> L21StudioItem {
+    L21StudioItem(id: 42, status: .rejected, version: 7, name: "河畔铜壶", story: "老板从苏州河边的旧货摊淘来。",
+                  rarity: "HIDDEN", fromMinute: 1200, toMinute: 1440, hiddenHint: "晚上 8 点以后",
+                  reviewReason: "故事里有优惠信息", modelAssetID: 100, modelReview: modelReview,
+                  thumbnailAssetID: 101, thumbnailReview: thumbnailReview)
+}
+
+@Test func aSentBackItemBringsBackModelPictureAndTime() {
+    var draft = L21StudioDraft(today: L21StudioDay(year: 2026, month: 12, day: 22))
+    let redo = draft.take(sentBack(), zone: shanghai, today: L21StudioDay(year: 2026, month: 12, day: 22))
+    #expect(redo.isEmpty)
+    #expect(draft.itemID == 42)
+    #expect(draft.version == 7)
+    #expect(draft.modelAssetID == 100)
+    #expect(draft.thumbnailAssetID == 101)
+    #expect(draft.when.kind == .hours)
+    #expect(draft.when.fromHour == 20)
+    #expect(draft.when.toHour == 24)
+    #expect(draft.when.hint == "晚上 8 点以后")
+    // Nothing has to be made again: one sentence can be changed and sent.
+    #expect(draft.missing(now: date("2026-12-22T04:00:00Z"), zone: shanghai, hasShop: true).isEmpty)
+}
+
+@Test func aRefusedFileHasToBeMadeAgain() {
+    var draft = L21StudioDraft(today: L21StudioDay(year: 2026, month: 12, day: 22))
+    #expect(draft.take(sentBack(modelReview: "REJECTED"), zone: shanghai, today: draft.when.from) == [.model])
+    #expect(draft.modelAssetID == nil)
+    #expect(draft.missing(now: date("2026-12-22T04:00:00Z"), zone: shanghai, hasShop: true) == [.model])
+    var other = L21StudioDraft(today: L21StudioDay(year: 2026, month: 12, day: 22))
+    #expect(other.take(sentBack(thumbnailReview: "REJECTED"), zone: shanghai, today: other.when.from) == [.picture])
+    #expect(other.modelAssetID == 100)
+    #expect(other.thumbnailAssetID == nil)
+    #expect(other.missing(now: date("2026-12-22T04:00:00Z"), zone: shanghai, hasShop: true) == [.model])
+}
+
+@Test func aLimitedWindowComesBackAsTheSameDays() {
+    let when = L21StudioWhen.taken(rarity: "LIMITED", windowStart: date("2027-01-19T16:00:00Z"), windowEnd: date("2027-02-12T16:00:00Z"),
+                                   fromMinute: nil, toMinute: nil, hint: "", zone: shanghai, today: L21StudioDay(year: 2026, month: 12, day: 22))
+    #expect(when.kind == .days)
+    #expect(when.from == L21StudioDay(year: 2027, month: 1, day: 20))
+    #expect(when.to == L21StudioDay(year: 2027, month: 2, day: 12))
+    #expect(L21StudioWhen.taken(rarity: "COMMON", windowStart: nil, windowEnd: nil, fromMinute: nil, toMinute: nil, hint: "",
+                                zone: shanghai, today: when.from).kind == .always)
+}

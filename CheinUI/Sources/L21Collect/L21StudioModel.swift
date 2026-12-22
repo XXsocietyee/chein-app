@@ -226,6 +226,31 @@ struct L21StudioWhen: Codable, Equatable, Sendable {
         }
     }
 
+    /// The time as the server stored it (a sent-back or draft item): rarity, window, hidden rule and hint.
+    static func taken(rarity: String, windowStart: Date?, windowEnd: Date?, fromMinute: Int?, toMinute: Int?, hint: String,
+                      zone: TimeZone, today: L21StudioDay) -> L21StudioWhen {
+        var when = L21StudioWhen.starting(today: today)
+        switch rarity {
+        case "LIMITED":
+            when.kind = .days
+            if let start = windowStart, let end = windowEnd, end > start {
+                when.from = L21StudioDay(start, in: zone)
+                // The window ends at the midnight after the last day.
+                when.to = L21StudioDay(end.addingTimeInterval(-1), in: zone)
+            }
+        case "HIDDEN":
+            when.kind = .hours
+            if let from = fromMinute, let to = toMinute {
+                when.fromHour = min(max(from / 60, 0), 23)
+                when.toHour = min(max(to / 60, 1), 24)
+            }
+            when.hint = hint
+        default:
+            when.kind = .always
+        }
+        return when
+    }
+
     var rarity: String {
         switch kind {
         case .always: return "COMMON"
@@ -396,7 +421,8 @@ struct L21StudioDraft: Codable, Equatable, Sendable {
         if L21StudioText.count(name) == 0 { out.append(.name) }
         if L21StudioText.count(story) == 0 { out.append(.story) }
         if L21StudioText.count(name) > L21StudioText.nameLimit || L21StudioText.count(story) > L21StudioText.storyLimit { out.append(.tooLong) }
-        if model == nil && modelAssetID == nil { out.append(.model) }
+        // A model on the phone, or a model and its picture already on the server.
+        if model == nil && (modelAssetID == nil || thumbnailAssetID == nil) { out.append(.model) }
         if let issue = when.issue(now: now, zone: zone) { out.append(.when(issue)) }
         if !hasShop { out.append(.shop) }
         return out
