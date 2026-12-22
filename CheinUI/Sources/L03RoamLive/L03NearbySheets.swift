@@ -124,9 +124,10 @@ struct L03NearbyTeamSheet: View {
     private var noteFill: Color {
         switch join.tone {
         case .plain: CheinColor.secondaryFill
-        case .ok: CheinColor.success.opacity(0.14)
+        // Solid enough to hold on the glass sheet (reference roam-nearby@team-ticket: a dark-green filled banner).
+        case .ok: CheinColor.success.opacity(0.22)
         case .wait: CheinColor.warning.opacity(0.22)
-        case .bad: CheinColor.destructive.opacity(0.14)
+        case .bad: CheinColor.destructive.opacity(0.22)
         }
     }
 }
@@ -152,7 +153,8 @@ struct L03NearbyFailSheet: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Reference roam-nearby@fail: the content starts under the header, not centred in the detent.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -208,23 +210,7 @@ struct L03NearbyPlaceCard: View {
     // MARK: Front (`poi`)
 
     @ViewBuilder private var front: some View {
-        HStack(spacing: 6) {
-            Text(place.letter)
-                .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(minWidth: 24, minHeight: 24)
-                .background(CheinColor.success, in: Circle())
-                .accessibilityHidden(true)
-            Text(place.chip.text(lang))
-                .font(.chein(.subhead, weight: .heavy))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-        }
-        .padding(.leading, 4)
-        .padding(.trailing, CheinRadius.s)
-        .padding(.vertical, 4)
-        .background(CheinColor.secondaryFill, in: Capsule())
-        .frame(maxWidth: .infinity)
+        // Reference roam-nearby@poi: the 里 里弄建筑 chip is the map pin's label behind the card, not part of the card.
         Button { onStage("poi-back") } label: {
             L03Picture(place.image)
                 .frame(maxWidth: .infinity)

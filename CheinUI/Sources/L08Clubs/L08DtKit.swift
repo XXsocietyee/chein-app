@@ -82,6 +82,23 @@ struct L08DtPushedPage: View {
     }
 }
 
+// MARK: - club post author (帖文 avatar + name)
+
+/// QA-257: a club post's avatar and name open the same page. A live post with the author's member id opens that
+/// member's 主页 (as a members-tab row does); a sample post opens the prototype profile by name.
+enum L08PostAuthor {
+    static func memberID(of post: L08Post, live: Bool) -> String? {
+        guard live, let id = post.authorID, id > 0 else { return nil }
+        return String(id)
+    }
+
+    /// The avatar's +/✓ follow badge is a sample-only local toggle. Its 44 pt hit square sat over most of the 44 pt
+    /// avatar, so on a live post the avatar tap toggled the badge instead of opening the profile.
+    static func showsFollowBadge(_ post: L08Post, live: Bool) -> Bool {
+        !post.mine && !live
+    }
+}
+
 // MARK: - busy pill (A.busy: the label gives way to a spinner for 700–900 ms, then the action runs)
 
 struct L08DtBusyPill: View {
@@ -182,6 +199,7 @@ struct L08DtFillTabs: View {
 /// `.clubs-a-now .k i`: a 7 pt green dot that breathes (clubs-a-pulse 1.6 s, opacity 1 → .3).
 struct L08DtPulseDot: View {
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
@@ -189,6 +207,7 @@ struct L08DtPulseDot: View {
             .frame(width: 7, height: 7)
             .opacity(dim ? 0.3 : 1)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
             }
             .accessibilityHidden(true)

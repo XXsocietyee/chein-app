@@ -376,7 +376,7 @@ public struct ClubTabPageModel: Equatable, Sendable {
             return Int(parsed)
         default:
             let double = number.doubleValue
-            guard double.isFinite, double >= 0, double <= Double(Int.max) else { return nil }
+            guard double.isFinite, double >= 0, double < Double(Int.max) else { return nil }
             let whole = Int(double)
             guard Double(whole) == double else { return nil }
             return whole

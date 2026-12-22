@@ -121,6 +121,10 @@ struct PrivacyScreen: View {
                         detail: C("登录后管理定位与媒体授权", "Sign in to manage location and media permissions"),
                         actionTitle: C("登录", "Sign in")
                     ) { hub.go(CheinLink.to("login")) }
+                    // A guest can agree at first launch, so a guest can withdraw here too.
+                    if L15SettingsSource.data?.privacyConsentGranted == true {
+                        AccountGroup(rise: 1) { withdrawRow }
+                    }
                 } else if showsManage {
                     manageBody
                 }
@@ -162,7 +166,7 @@ struct PrivacyScreen: View {
     private var consentBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountGroup(rise: 0) {
-                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
+                purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or city orienteering run you started keeps recording with the screen locked, until you pause or finish the roam or the run ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
                 purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
                 purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
             }
@@ -256,7 +260,7 @@ struct PrivacyScreen: View {
             }
             .padding(.bottom, CheinRadius.s + 2)
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue)
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue)
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
@@ -346,8 +350,25 @@ struct PrivacyScreen: View {
                 AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: {
                     hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
                 })
+                withdrawRow
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    /// The agreement itself: what 同意并继续 gave, taken back on this phone.
+    private var withdrawRow: some View {
+        AccountRow(title: C("撤回同意", "Withdraw agreement"), systemImage: "hand.raised", showsChevron: false, destructive: true) {
+            deck.dialog(
+                C("撤回同意？", "Withdraw your agreement?"),
+                message: C("撤回后，除紧急求助外，App 不再读取你的位置，进行中的漫游会暂停，也不再发送使用统计。账号和内容不变；下次使用定位或登录时会再次询问。", "The app stops reading your location, except in an emergency request, pauses a roam in progress and stops sending usage statistics. Your account and content stay as they are. You'll be asked again when you use location or sign in."),
+                confirm: C("撤回", "Withdraw"),
+                destructive: true
+            ) {
+                L15SettingsSource.data?.privacyDecline()
+                hub.say(C("已撤回同意", "Agreement withdrawn"))
+                hub.back()
+            }
         }
     }
 
@@ -627,7 +648,7 @@ struct PrivacyScreen: View {
     private func askHomeCity() {
         deck.dialog(
             C("首页城市定位", "Home city location"),
-            message: C("精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。", "Your precise location is sent to Chein to determine your home city, then updates automatically; it isn’t used to sort nearby results."),
+            message: C("开启后，可在首页的城市菜单里用当前位置确定城市。位置只在本机匹配，不会上传，也不用于附近排序。", "When this is on, the city menu on Home can use your current location to set your city. Your location is matched on this iPhone, never uploaded, and not used to sort nearby results."),
             confirm: C("同意定位", "Allow location"),
             cancel: C("暂不定位", "Not now (location)")
         ) {

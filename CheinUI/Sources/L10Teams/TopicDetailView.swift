@@ -8,6 +8,7 @@ struct TopicDetailView: View {
     @EnvironmentObject private var session: L10Session
     /// QA-135: merchants and participants have no read on this page; the live app gets the empty model.
     @Environment(\.l10TopicConsole) private var console
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var phase: String
     @State private var coopOpen = true
@@ -954,7 +955,8 @@ struct TopicDetailView: View {
                     .offset(y: scanDown ? L10Layout.mark / 2 - CheinSpace.side : -(L10Layout.mark / 2 - CheinSpace.side))
                     .animation(CheinMotion.push.repeatForever(autoreverses: true), value: scanDown)
             }
-            .onAppear { scanDown = true }
+            // Reduce Motion: the scan line rests at the top edge instead of sweeping.
+            .onAppear { scanDown = !reduceMotion }
             .frame(width: L10Layout.mark, height: L10Layout.mark)
             .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.ink2))
             L10Text(copy: CheinCopy(zh: "对准玩家票夹里的核销码", en: "Scan the redemption code in the player's ticket wallet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)

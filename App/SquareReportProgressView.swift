@@ -1,13 +1,6 @@
 import SwiftUI
 
 func memberReportProgressText(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "MemberReportProgress") }
-struct MemberReportProgressTimeView: View {
-    let value: MemberReportProgressTime?
-    var body: some View {
-        if let text = value?.display() { Text(verbatim: text) }
-        else { memberReportProgressText("report.time.unknown") }
-    }
-}
 @MainActor struct SquareReportProgressView: View {
     @ObservedObject var session: AppSession
     @Environment(\.scenePhase) private var scene

@@ -134,34 +134,6 @@ extension AppCompositionRoot {
     }
 }
 
-/// U02-01 "采用条件": only rows backed by a server fact (mini r2-create b4-u02-01). No rows -> no section.
-@MainActor struct TopicTemplateAdoptionConditionsSection: View {
-    let delivery: TopicTemplateContentDelivery?
-    var canViewEvidence: Bool = false
-
-    var body: some View {
-        let rows = TopicTemplateAdoptionConditions.rows(delivery, canViewEvidence: canViewEvidence)
-        if !rows.isEmpty {
-            Section {
-                ForEach(rows) { row in
-                    LabeledContent {
-                        Text(row.value)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } label: {
-                        Text(row.label)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("topicTemplate.condition.\(row.key)")
-                }
-            } header: {
-                Text("u02.template.adoptionConditions")
-            }
-            .accessibilityIdentifier("topicTemplate.adoptionConditions")
-        }
-    }
-}
-
 /// U02-05 credit under a node image. Reads once per reference; nothing on failure.
 @MainActor struct TopicTemplateNodeCredit: View {
     let reference: String

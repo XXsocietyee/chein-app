@@ -10,6 +10,7 @@ import CheinRoute
         guard current !== session || !CheinData.isLive else { return }
         current = session
         CheinData.reset()
+        CheinAgeGateLive.install()
         L01FrameLiveRegistration.register(session)
         L02DiscoverLiveRegistration.register(session)
         L02DiscoverSocialLiveRegistration.register(session)
@@ -20,6 +21,7 @@ import CheinRoute
         L08ClubsLiveRegistration.register(session)
         L09ClubOfficeLiveRegistration.register(session)
         L10TeamsLiveRegistration.register(session)
+        L11CheckoutLiveRegistration.register(session)
         L12PassesLiveRegistration.register(session)
         L13OrdersLiveRegistration.register(session)
         L14WalletLiveRegistration.register(session)
@@ -27,11 +29,17 @@ import CheinRoute
         L15SettingsLiveRegistration.register(session)
         L16GrowthLiveRegistration.register(session)
         L17TopicsLiveRegistration.register(session)
+        CheinUsageLiveRegistration.register(session)
         L18PublishLiveRegistration.register(session)
         L20PlayLiveRegistration.register(session)
         CheinSafetyLiveRegistration.register(session)
         CheinCommunityLiveRegistration.register(session)
         L19FinishLiveRegistration.register(session)
+        L19GameReportLiveRegistration.register(session) // G6
+        #if DEBUG
+        // `--fixture-world`: fixture data sources for the non-game domains replace the live ones (handoff/fixtures).
+        CheinDataFixtureWorldRegistration.install()
+        #endif
     }
 
     static func clear() {

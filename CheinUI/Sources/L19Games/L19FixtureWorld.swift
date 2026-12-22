@@ -12,6 +12,8 @@ public enum L19FixtureWorld {
     nonisolated(unsafe) public private(set) static var tickets: [[String: String]] = []
     nonisolated(unsafe) public private(set) static var orders: [[String: String]] = []
     nonisolated(unsafe) public private(set) static var activePlayTitle: String?
+    /// The installed fixture's theme ids, in fixture order (empty when none is installed).
+    public static var themeIDs: [String] { themes?.map(\.id) ?? [] }
     /// The 25 playkit keys the fixture covers.
     nonisolated(unsafe) public private(set) static var kits: [String] = []
 
@@ -28,6 +30,27 @@ public enum L19FixtureWorld {
     public static var launchRequested: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("--fixture-world")
+        #else
+        return false
+        #endif
+    }
+
+    /// QA-290: the live app was launched with `--fixture-world` and the fixture is installed (Debug only; false in
+    /// Release). CheinHost installs the fixture without the argument, and unit tests never pass it, so neither sees true.
+    public static var opensPages: Bool {
+        #if DEBUG
+        return active && launchRequested
+        #else
+        return false
+        #endif
+    }
+
+    /// QA-290: the one check every gameplay redirect and preview gate shares. True only for a page hosted in the live
+    /// app's frame (`hosted`: `cheinSessionPage != nil`) while `fixture` is on; such a page renders its own native view
+    /// instead of redirecting to the live list it borrows. `fixture` defaults to `opensPages`; tests pass it explicitly.
+    public static func opensNative(hosted: Bool, fixture: Bool = opensPages) -> Bool {
+        #if DEBUG
+        return hosted && fixture
         #else
         return false
         #endif
@@ -62,7 +85,61 @@ public enum L19FixtureWorld {
         #endif
     }
 
-    /// Tests only.
+    /// `--fixture-reset`: start the fixture's story runs from the beginning instead of resuming them. Release: false.
+    public static var resetRequested: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--fixture-reset")
+        #else
+        return false
+        #endif
+    }
+
+    /// The fixture world's story rules for a theme's stations (in route order), so testers can exercise the D20
+    /// check, the backpack and item gates with `--fixture-world`: stop 1 gives a lucky sticker (+1 to every check),
+    /// stop 2 a brass key (+2 to climbing), stop 3 is a climb check against 12 (a critical success also gives a ticket),
+    /// stop 4 needs the key and uses it up, later stops give food and keepsakes. nil outside the fixture world.
+    static func storyRules(stopIDs: [String]) -> L19StoryRules? {
+        #if DEBUG
+        guard active, !stopIDs.isEmpty else { return nil }
+        return fixtureRules(stopIDs: stopIDs)
+        #else
+        return nil
+        #endif
+    }
+
+    #if DEBUG
+    /// The rules `storyRules` installs, without the fixture check (tests).
+    static func fixtureRules(stopIDs: [String]) -> L19StoryRules {
+        let items = [
+            L19ItemDef(id: "paw", zh: "猫爪贴纸", en: "A paw-print sticker", bonuses: ["*": 1]),
+            L19ItemDef(id: "key", zh: "铜钥匙", en: "A brass key", bonuses: ["climb": 2]),
+            L19ItemDef(id: "cake", zh: "一块桂花糕", en: "A piece of osmanthus cake", consumable: true),
+            L19ItemDef(id: "ticket", zh: "老电影票", en: "An old cinema ticket"),
+            L19ItemDef(id: "postcard", zh: "旧明信片", en: "An old postcard"),
+            L19ItemDef(id: "tea", zh: "一杯热茶", en: "A cup of hot tea", consumable: true),
+            L19ItemDef(id: "bookmark", zh: "梧桐叶书签", en: "A plane-leaf bookmark"),
+            L19ItemDef(id: "film", zh: "胶片一卷", en: "A roll of film"),
+        ]
+        let later = ["tea", "bookmark", "film", "cake"]
+        let stations = stopIDs.enumerated().map { index, id -> L19StationRule in
+            switch index {
+            case 0: return L19StationRule(stationID: id, grants: ["paw"])
+            case 1: return L19StationRule(stationID: id, grants: ["key"])
+            case 2:
+                let check = L19Check(id: "fixture.climb.\(id)", target: 12, tag: "climb", scenes: [
+                    .criticalSuccess: "top", .success: "peek", .failure: "detour", .criticalFailure: "slip",
+                ])
+                return L19StationRule(stationID: id, grants: ["cake"], check: check, criticalBonus: "ticket")
+            case 3: return L19StationRule(stationID: id, grants: ["postcard"], requires: ["key"], consumesRequired: true)
+            default: return L19StationRule(stationID: id, grants: [later[(index - 4) % later.count]])
+            }
+        }
+        return L19StoryRules(items: items, stations: stations, role: L19Role(id: "scout", bonuses: ["climb": 1]))
+    }
+    #endif
+
+    #if DEBUG
+    /// Tests only (Debug): removes an installed fixture so it cannot leak into other tests.
     static func reset() {
         themes = nil
         tickets = []
@@ -70,6 +147,7 @@ public enum L19FixtureWorld {
         activePlayTitle = nil
         kits = []
     }
+    #endif
 }
 
 // MARK: - The fixture's JSON shape

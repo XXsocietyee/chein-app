@@ -43,7 +43,7 @@ struct RoamMapPage: View {
     /// Live places around the roam area for the 地图内容 list (nil = not read yet).
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
     @State private var liveArea: String?
-    /// zz-invite-1219d.js: the received team invitation, a centred card over the map (opened from the pin).
+    /// zz-invite-1219d.js: the received team invitation, a system sheet over the map (opened from the pin).
     @State private var inviteOpen = false
     @State private var inviteSeeded = false
 
@@ -67,7 +67,7 @@ struct RoamMapPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             if shown == "loading" {
-                CheinColor.surface.overlay(CheinColor.textPrimary.opacity(0.1)).ignoresSafeArea()
+                CheinColor.ground.ignoresSafeArea()
                 VStack {
                     Spacer()
                     VStack(spacing: CheinRadius.s) {
@@ -163,10 +163,9 @@ struct RoamMapPage: View {
         .cheinHaptic(.selection, trigger: segmentTaps)
         .cheinHaptic(.medium, trigger: startTaps)
         .task {
-            // Prototype `later(root, openReceived, 600)`: the map settles with the pin, then the card opens over it.
+            // Reference roam-map@team-invite-open: the invite sheet is already up over the map (no scripted delay).
             guard state == "team-invite-open", !inviteSeeded, !isLive else { return }
             inviteSeeded = true
-            try? await Task.sleep(nanoseconds: 600_000_000)
             inviteOpen = true
         }
         .task {
@@ -296,7 +295,7 @@ struct RoamMapPage: View {
 
     /// `.ro-chip` (dark, 13 semibold, 12 pt sides) for 缩小 / 列表; the city pills keep the map glass.
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil, dark: Bool = false) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: dark ? 6 : 3) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.caption, weight: .semibold))
@@ -311,11 +310,12 @@ struct RoamMapPage: View {
             }
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinRadius.s)
-        .frame(minHeight: 32)
+        .padding(.horizontal, dark ? 14 : CheinRadius.s)
+        // Reference roam-map: 缩小 / 列表 are 42 pt dark rounded rects (radius 14); the city pills stay 32 pt capsules.
+        .frame(minHeight: dark ? 42 : 32)
         .background {
             if dark {
-                Capsule().fill(CheinColor.ground.opacity(0.72))
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CheinColor.ground.opacity(0.72))
             } else {
                 Capsule().fill(.ultraThinMaterial)
             }

@@ -1,0 +1,3 @@
+# T1 journey suite (wave-1224): maestro test maestro/journeys  (DEBUG build, see maestro/journeys/README.md)
+flows:
+  - "*.yaml"

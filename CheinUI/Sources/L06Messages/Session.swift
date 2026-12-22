@@ -362,12 +362,24 @@ struct L06ShareSheet: View {
         (CheinCopy(zh: "保存图片", en: "Save image"), CheinCopy(zh: "已保存到相册", en: "Saved to Photos"), "square.and.arrow.down")
     ]
 
+    /// Live sessions keep only 复制链接 (the configured share link); the other targets only toast a sample success.
+    private var shown: [(CheinCopy, CheinCopy, String)] {
+        CheinData.samplesAllowed ? targets : targets.filter { $0.0.zh == "复制链接" && CheinShareLink.isAvailable }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ForEach(Array(targets.enumerated()), id: \.offset) { _, target in
+            if shown.isEmpty {
+                L06Status(title: CheinCopy(zh: "暂时不能分享这条内容", en: "You can't share this right now"))
+            }
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, target in
                 Button {
-                    if target.0.zh == "复制链接" { L06Paste.copy(session.text(CheinCopy(zh: "城瘾", en: "Chein"))) }
-                    session.toast(target.1)
+                    if CheinData.samplesAllowed {
+                        if target.0.zh == "复制链接" { L06Paste.copy(session.text(CheinCopy(zh: "城瘾", en: "Chein"))) }
+                        session.toast(target.1)
+                    } else {
+                        session.copyLink()
+                    }
                     session.share = false
                 } label: {
                     HStack(spacing: CheinSpace.side) {

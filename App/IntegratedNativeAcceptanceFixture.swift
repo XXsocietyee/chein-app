@@ -299,15 +299,4 @@ import SwiftUI
     }
 }
 
-/// Readback only: no fixture navigation, authentication buttons or session shortcuts.
-@MainActor struct IntegratedNativeAcceptanceEvidence: View {
-    @ObservedObject var fixture: IntegratedNativeAcceptanceFixture
-    @ObservedObject var session: AppSession
-    var body: some View {
-        Text(verbatim: "Synthetic normal-root acceptance")
-            .cyText(.caption).frame(maxWidth: .infinity).background(.regularMaterial)
-            .accessibilityIdentifier("integratedAcceptance.evidence")
-            .accessibilityValue(Text(verbatim: fixture.evidence))
-    }
-}
 #endif

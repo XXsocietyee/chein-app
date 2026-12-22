@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 #if canImport(UIKit)
 import UIKit
@@ -54,6 +55,31 @@ enum L06PostComposeRules {
     static func cancelDecision(dirty: Bool) -> CancelDecision {
         dirty ? .confirmDiscard : .close
     }
+
+    /// O8: the done page after 发布 (proto channel/post.js `success` / `review`). A post is published first and
+    /// reviewed after; while it is reviewed the page says how long that usually takes.
+    struct DoneCopy: Equatable {
+        let bar: CheinCopy
+        let title: CheinCopy
+        let detail: CheinCopy
+    }
+
+    static func doneCopy(underReview: Bool) -> DoneCopy {
+        underReview
+            ? DoneCopy(bar: CheinCopy(zh: "已提交", en: "Submitted"),
+                       title: CheinCopy(zh: "内容审核中", en: "Content under review"),
+                       detail: CheinCopy(zh: "通常 10 分钟内完成", en: "Usually within 10 minutes"))
+            : DoneCopy(bar: CheinCopy(zh: "已发布", en: "Published"),
+                       title: CheinCopy(zh: "帖文已发布", en: "Post published"),
+                       detail: CheinCopy(zh: "已出现在帖文最上面", en: "Now at the top of Posts"))
+    }
+
+    /// 去广场看看 and 再发一条 (proto `gotoFeed` / `cmpAgain`).
+    static let visitFeed = CheinCopy(zh: "去广场看看", en: "Visit the Plaza")
+    static let postAgain = CheinCopy(zh: "再发一条", en: "Post another")
+
+    /// One toast for every delete path (proto post.js: 动态已删除).
+    static let deletedToast = CheinCopy(zh: "动态已删除", en: "Post deleted")
 
     static func remainingPhotoSlots(current: Int) -> Int {
         max(0, maxPhotos - current)

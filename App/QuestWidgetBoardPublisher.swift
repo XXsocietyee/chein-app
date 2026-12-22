@@ -67,26 +67,13 @@ import QuestifyCore
         }
     }
 
-    /// Signed out, or another account signed in: the widgets drop the previous account's titles and counts.
-    /// A restore (no account → account) keeps them; the screens overwrite them on their next read.
-    static func accountChanged(from previous: Int?, to current: Int?) {
-        guard previous != current, current == nil || previous != nil else { return }
-        clearAll()
-    }
-
-    static func clearAll() {
-        let sections: [(key: String, kind: String)] = [
-            (QuestWidgetStore.eventKey, QuestWidgetBoard.eventKind),
-            (QuestWidgetStore.roamDaysKey, QuestWidgetBoard.roamStreakKind),
-            (QuestWidgetStore.cityProgressKey, QuestWidgetBoard.cityProgressKind),
-            (QuestWidgetStore.communityKey, QuestWidgetBoard.communityKind),
-        ]
-        for section in sections {
-            let none: QuestWidgetBoard.Event? = nil
-            write(none, key: section.key, kind: section.kind)
-        }
-        if QuestWidgetStore.write(nil) { WidgetCenter.shared.reloadTimelines(ofKind: QuestWidgetStore.nextStopKind) }
-        QuestWidgetStore.setPendingRoute(nil)
+    /// Signed out, or another account signed in: the widgets and Lock Screen cards drop what the previous account left.
+    /// Restoring the same account keeps them; the screens overwrite them on their next read.
+    static func ownerChanged(to accountID: Int?, namespace: String, defaults: UserDefaults) {
+        guard QuestWidgetOwner.change(to: accountID, namespace: namespace, defaults: defaults) else { return }
+        for kind in QuestWidgetStore.clearAccountValues() { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        QuestLiveActivityCenter.shared.accountChanged()
+        QuestPlanActivityCenter.shared.accountChanged()
     }
 
     // MARK: Control Center controls (iOS 18)

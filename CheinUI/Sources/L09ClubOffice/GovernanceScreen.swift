@@ -166,6 +166,12 @@ struct GovernanceScreen: View {
                 pendingKind = nil
                 return
             }
+            // Hosted without a club to write to: never fake the write locally.
+            guard CheinData.samplesAllowed else {
+                office.report(CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"), .warning)
+                pendingKind = nil
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.settle)
             guard !Task.isCancelled else { return }
             switch kind {

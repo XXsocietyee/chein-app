@@ -378,6 +378,7 @@ struct L14Host: View {
     @State private var screenWidth: CGFloat = 1
     @State private var peek: L14Session?
     @State private var innerNavigation = false
+    @State private var titleHelp = false
 
     var body: some View {
         ZStack {
@@ -553,9 +554,10 @@ struct L14Host: View {
                 .accessibilityLabel(Text(session.t(L14Copy.invoiceTitles)))
         case "withdraw-apply":
             L14IconButton(system: "clock", label: session.t(L14Copy.withdrawHistory), glass: true) { session.go("withdraw-history") }
-        case "invoice-title-edit":
-            // Ref: round glass Help circle top-right (FORMS-REVOLUT §5); opens the support sheet.
-            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: true) { session.present(.support) }
+        case "invoice-title-edit" where L14InvoiceTitleEdit.formStates.contains(session.route.state):
+            // Ref: round glass Help circle top-right (FORMS-REVOLUT §5); proto forms-1219g help → 抬头怎么填 info sheet.
+            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: true) { titleHelp = true }
+                .cheinInfoSheet(isPresented: $titleHelp, title: session.t(L14Copy.titleHelpTitle), message: session.t(L14Copy.titleHelpBody), button: session.t(L14Copy.gotIt))
         default:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }

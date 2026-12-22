@@ -78,17 +78,6 @@ struct TemplateXbShareButton: View {
     }
 }
 
-/// 应用 label. The caller wraps it in a plain-style Button, so it carries the system bordered fill
-/// (secondary system fill + tint text) rather than any custom colour.
-struct TemplateXbApplyLabel: View {
-    var body: some View {
-        Text("templateAuthor.adopt").font(.body.weight(.semibold)).foregroundStyle(.tint)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Color(.tertiarySystemFill), in: Capsule())
-            .contentShape(Capsule())
-    }
-}
-
 struct TemplateXbTabs: View {
     @Binding var selection: TemplateDetailTab
     var body: some View {
@@ -219,21 +208,3 @@ struct TemplateChipFlow: Layout {
     }
 }
 
-/// Section title with a leading glyph, as the mini-program `xb-section-title` (MP icon art or SF Symbol + label).
-struct TemplateXbSectionTitle: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    var note: Text? = nil
-    /// MP `xb-section-ico` art; when set it replaces the SF Symbol.
-    var art: Image? = nil
-    var body: some View {
-        HStack(alignment: art == nil ? .firstTextBaseline : .center, spacing: CYSpacing.sm) {
-            if let art { art.resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true) }
-            else { Image(systemName: systemImage).foregroundStyle(.tint).accessibilityHidden(true) }
-            Text(title)
-            if let note { note.foregroundStyle(.secondary) }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}

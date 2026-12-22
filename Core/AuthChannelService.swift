@@ -16,6 +16,8 @@ public enum AuthChannelError: Error, Equatable {
         case "SMS_RATE_LIMITED": return .rateLimited
         case "SMS_DAILY_LIMIT": return .smsDailyLimit
         case "SMS_INTL_NOT_CONFIGURED": return .smsRegionUnavailable
+        // K2: backend format refusal (`^1\\d{10}$`) is the same user state as the local phone check.
+        case "SMS_INVALID_PHONE": return .invalidPhone
         default: return nil
         }
     }
@@ -49,6 +51,12 @@ public protocol AuthChannelServing {
     func loginWithApple(identityToken: String) async throws -> LoginResult
     /// P2-5: Apple returns the full name only on the first authorization; the backend names a new account from it.
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?) async throws -> LoginResult
+    /// `POST /api/login/apple/nonce`: a one-time 64-hex rawNonce, or nil when the backend does not offer it (404, refused
+    /// route, network, malformed). nil means "sign in without a nonce"; it never blocks Apple sign-in.
+    func appleLoginNonce() async -> String?
+    /// Same as the name variant, plus the rawNonce whose SHA-256 went into `request.nonce` and Apple's authorizationCode.
+    func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
+                        rawNonce: String?, authorizationCode: String?) async throws -> LoginResult
     func currentAccount(token: String) async throws -> Account
     func currentAccount(token: String, loginFallbackRole: String?) async throws -> Account
     /// Deregister posts the phone returned by `/api/user/info`, including a masked number.
@@ -58,6 +66,11 @@ public protocol AuthChannelServing {
 public extension AuthChannelServing {
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?) async throws -> LoginResult {
         try await loginWithApple(identityToken: identityToken)
+    }
+    func appleLoginNonce() async -> String? { nil }
+    func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
+                        rawNonce: String?, authorizationCode: String?) async throws -> LoginResult {
+        try await loginWithApple(identityToken: identityToken, givenName: givenName, familyName: familyName)
     }
     func currentAccount(token: String, loginFallbackRole: String?) async throws -> Account {
         try await currentAccount(token: token)
@@ -141,6 +154,43 @@ public struct AuthChannelService: AuthChannelServing {
         if let given = Self.appleNamePart(givenName) { fields["givenName"] = given }
         if let family = Self.appleNamePart(familyName) { fields["familyName"] = family }
         return try await login(.apple, fields: fields)
+    }
+    public func loginWithApple(identityToken: String, givenName: String?, familyName: String?,
+                               rawNonce: String?, authorizationCode: String?) async throws -> LoginResult {
+        guard AuthRequestBuilder.isValidToken(identityToken) else { throw AuthChannelError.invalidAppleCredential }
+        var fields = ["identityToken": identityToken]
+        if let given = Self.appleNamePart(givenName) { fields["givenName"] = given }
+        if let family = Self.appleNamePart(familyName) { fields["familyName"] = family }
+        if let rawNonce, Self.isAppleRawNonce(rawNonce) { fields["rawNonce"] = rawNonce }
+        if let code = authorizationCode?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !code.isEmpty, code.utf8.count <= 2048, AuthRequestBuilder.isValidToken(code) {
+            fields["authorizationCode"] = code
+        }
+        return try await login(.apple, fields: fields)
+    }
+    public func appleLoginNonce() async -> String? {
+        struct NonceEnvelope: Decodable {
+            struct Payload: Decodable { let rawNonce: String? }
+            let code: Int
+            let data: Payload?
+        }
+        do {
+            try Task.checkCancellation()
+            var request = try builder.make(.appleNonce)
+            // Sign-in waits on this; a slow or missing endpoint falls back to no nonce quickly.
+            request.timeoutInterval = 4
+            let (data, status) = try await transport.send(request)
+            guard (200..<300).contains(status),
+                  let body = try? JSONDecoder().decode(NonceEnvelope.self, from: data),
+                  body.code == 200, let raw = body.data?.rawNonce, Self.isAppleRawNonce(raw) else { return nil }
+            return raw
+        } catch {
+            return nil
+        }
+    }
+    /// Backend rawNonce shape: 64 lowercase hex characters.
+    static func isAppleRawNonce(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
     /// Trimmed, control characters removed, at most 30 characters (the backend cap); nil when empty.
     static func appleNamePart(_ value: String?) -> String? {

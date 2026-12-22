@@ -111,6 +111,7 @@ struct PrivacyProtectionView: View {
     /// MP disagreePrivacy: clears the stored choice, then leaves. Browsing stays available.
     private func declineAndLeave() {
         policy.decline()
+        UsageConsentLocationGate.stopSessions()
         granted = policy.granted
         dismiss()
     }
@@ -155,6 +156,7 @@ struct PrivacyProtectionView: View {
                 if granted {
                     Button(role: .destructive) {
                         policy.decline()
+                        UsageConsentLocationGate.stopSessions()
                         granted = policy.granted
                     } label: {
                         Text("compliance.revoke")
