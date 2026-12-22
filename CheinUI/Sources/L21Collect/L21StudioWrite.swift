@@ -311,9 +311,9 @@ struct L21StudioHours: View {
 
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
 
-    static func clock(_ hour: Int) -> String { "\(hour):00" }
+    nonisolated static func clock(_ hour: Int) -> String { "\(hour):00" }
 
-    static func label(from: Int, to: Int, english: Bool) -> String {
+    nonisolated static func label(from: Int, to: Int, english: Bool) -> String {
         if from < to { return english ? "\(clock(from)) to \(clock(to))" : "\(clock(from)) 到 \(clock(to))" }
         return english ? "\(clock(from)) to \(clock(to)) next day" : "\(clock(from)) 到 次日 \(clock(to))"
     }

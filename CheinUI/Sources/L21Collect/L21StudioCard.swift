@@ -148,7 +148,7 @@ enum L21StudioPrint {
     static func present(_ pdf: Data, jobName: String) -> Bool {
         #if canImport(UIKit) && os(iOS)
         guard UIPrintInteractionController.isPrintingAvailable else { return false }
-        let info = UIPrintInfo.printInfo()
+        let info = UIPrintInfo(dictionary: nil)
         info.outputType = .general
         info.jobName = jobName
         let controller = UIPrintInteractionController.shared
