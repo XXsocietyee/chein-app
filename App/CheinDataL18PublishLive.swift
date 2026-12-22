@@ -430,8 +430,9 @@ extension L18PublishLive {
             return await l18UploadTopicImage(image, field: .cover, session: session)
         case .topicGallery:
             return await l18UploadTopicImage(image, field: .gallery, session: session)
-        case .templatePicture:
-            // 创建玩法 pictures: `api/common/uploadOSS` as they are (MP temp `chooseImage`).
+        case .templatePicture, .storyPicture:
+            // 创建玩法 and 故事流 pictures: `api/common/uploadOSS` as they are (MP `chooseImage` → upload-client).
+            // An upload without an answer leaves at most an unused file; the author picks again.
             guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
             guard let jpeg = PlayerContentImageUploader.jpeg(from: image) else { return .failed(message: nil) }
             do {

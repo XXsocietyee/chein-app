@@ -317,6 +317,8 @@ public enum L18ImageUse: Sendable, Equatable {
     case merchantPhoto
     /// 创建玩法 pictures (cover, question image, badge, story): uploaded as they are (`image_free`, no crop).
     case templatePicture
+    /// 发布主题 故事流 pictures: the mini-program's plain upload (`api/common/uploadOSS`, `image_free`, no crop).
+    case storyPicture
 }
 
 /// The merchant's side of one topic (`api/project/home`, scope MERCHANT).

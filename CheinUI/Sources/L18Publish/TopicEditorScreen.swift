@@ -78,6 +78,12 @@ struct TopicEditorScreen: View {
     @State private var liveTemplates: [Studio2GameRef]?
     @State private var templatesFailed = false
     @State private var templateChecks: [Int: L18TopicTemplateCheck] = [:]
+    /// Live 故事流 pictures: the system photo picker, and each picked file kept in memory until its upload answers
+    /// (shown at once; retried from the block).
+    @State private var storyPicking = false
+    @State private var storyPickItem: PhotosPickerItem?
+    @State private var storyPickChapter = 0
+    @State private var storyFiles: [String: Data] = [:]
     @State private var dateEdit = DateEdit()
     @State private var pickSrc = 0
     @State private var pickSel: Int?
@@ -324,6 +330,12 @@ struct TopicEditorScreen: View {
             mediaItem = nil
             Task { @MainActor in await uploadLiveMedia(item) }
         }
+        .photosPicker(isPresented: $storyPicking, selection: $storyPickItem, matching: .images)
+        .onChange(of: storyPickItem) { _, item in
+            guard let item else { return }
+            storyPickItem = nil
+            Task { @MainActor in await addStoryPicture(item) }
+        }
         .task(id: live) {
             guard live == "submitting" else { return }
             if let data = CheinData.resolve(L18PublishData.self) {
@@ -353,7 +365,7 @@ struct TopicEditorScreen: View {
             cancelDraftSave()
             if next == "published" { soldLocked = true }
             // A signed-out page keeps nothing of the old account's templates.
-            if next == "signed-out" { liveTemplates = nil; templateChecks = [:] }
+            if next == "signed-out" { liveTemplates = nil; templateChecks = [:]; storyFiles = [:] }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
                 form.chapters = [Chapter.fresh(id: nid("ch"), title: "第一章")]
@@ -1394,6 +1406,12 @@ struct TopicEditorScreen: View {
             HStack(spacing: 0) {
                 storyAdd(c("段落", "Paragraph"), "text.alignleft") { addBlock(index, "text") }
                 storyAdd(c("图片", "Image"), "photo") {
+                    if livePublish {
+                        // Live: the system photo picker; no sample photos.
+                        storyPickChapter = index
+                        storyPicking = true
+                        return
+                    }
                     pickChapter = index
                     pickSel = nil
                     pickSrc = 0
@@ -1553,17 +1571,34 @@ struct TopicEditorScreen: View {
     private func blockBody(_ ci: Int, _ bi: Int, _ block: Block) -> some View {
         switch block.type {
         case "image":
-            CheinPicture(Self.coverAt(block.img))
+            storyPicture(block)
                 .frame(maxWidth: .infinity)
                 .frame(height: 190)
                 .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .overlay {
+                    if block.upload == "uploading" { ProgressView() }
+                }
             .accessibilityLabel(c("图片", "Image").text(lang))
+            if block.upload == "failed" {
+                Button {
+                    guard !holdAte else { return }
+                    Task { @MainActor in await uploadStoryPicture(block.id) }
+                } label: {
+                    L18Label(copy: c("图片上传失败，请重试", "Image upload failed. Try again."), style: .footnote, weight: .medium, color: CheinColor.destructive)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L18TopicEdPress())
+            }
+            // The story contract carries no caption on a picture: a live build does not offer one.
+            if !livePublish {
             TextField(c("图片说明（选填）", "Caption (optional)").text(lang), text: blockTextBinding(ci, bi), axis: .vertical)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
                 .accessibilityLabel(c("图片说明", "Image caption").text(lang))
+            }
         case "audio":
             HStack(spacing: CheinRadius.xs + 2) {
                 Button {
@@ -2875,6 +2910,65 @@ struct TopicEditorScreen: View {
     }
 
     private var livePublish: Bool { CheinData.resolve(L18PublishData.self) != nil }
+
+    /// A 故事流 picture: the uploaded URL, else the picked file while it uploads, else the prototype sample.
+    @ViewBuilder
+    private func storyPicture(_ block: Block) -> some View {
+        if !block.url.isEmpty {
+            L18LivePicture(path: block.url)
+        } else if let raw = storyFiles[block.id], let picked = UIImage(data: raw) {
+            Image(uiImage: picked)
+                .resizable()
+                .scaledToFill()
+        } else {
+            CheinPicture(Self.coverAt(block.img))
+        }
+    }
+
+    /// The picked photo goes into the flow at once, then uploads (`l18UploadImage(.storyPicture)`).
+    private func addStoryPicture(_ item: PhotosPickerItem) async {
+        let raw: Data? = try? await item.loadTransferable(type: Data.self)
+        guard let raw, !raw.isEmpty, form.chapters.indices.contains(storyPickChapter) else {
+            buzz.play(.warning)
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            return
+        }
+        let block = Block(id: nid("b"), type: "image", text: "", node: "", playing: false, img: 0, upload: "uploading")
+        storyFiles[block.id] = raw
+        withAnimation(CheinMotion.pop) { form.chapters[storyPickChapter].blocks.append(block) }
+        markDirty()
+        storyEndTick += 1
+        await uploadStoryPicture(block.id)
+    }
+
+    /// Uploads (or retries) one picture block. The answer lands on the block with that id, wherever it moved.
+    private func uploadStoryPicture(_ id: String) async {
+        guard let data = CheinData.resolve(L18PublishData.self), let raw = storyFiles[id] else { return }
+        setStoryBlock(id) { $0.upload = "uploading" }
+        let result: L18CoverUploadResult = await data.l18UploadImage(raw, use: .storyPicture)
+        switch result {
+        case .uploaded(let url):
+            setStoryBlock(id) { $0.url = url; $0.upload = "" }
+            storyFiles[id] = nil
+            markDirty()
+        case .signedOut:
+            setStoryBlock(id) { $0.upload = "failed" }
+            signInResume = live
+            live = "signed-out"
+        case .unavailable, .locked, .failed:
+            setStoryBlock(id) { $0.upload = "failed" }
+            buzz.play(.warning)
+        }
+    }
+
+    private func setStoryBlock(_ id: String, _ change: (inout Block) -> Void) {
+        for ci in form.chapters.indices {
+            if let bi = form.chapters[ci].blocks.firstIndex(where: { $0.id == id }) {
+                change(&form.chapters[ci].blocks[bi])
+                return
+            }
+        }
+    }
 
     private var locSheet: some View {
         let query = locQuery.trimmingCharacters(in: .whitespaces)
@@ -4963,6 +5057,8 @@ extension TopicEditorScreen {
         /// Branch options; dialogue speaker.
         var options: [String] = []
         var speaker: String = ""
+        /// Live picture / audio upload: "" (none or done), "uploading", "failed".
+        var upload: String = ""
     }
 
     struct Ticket: Identifiable, Equatable {
