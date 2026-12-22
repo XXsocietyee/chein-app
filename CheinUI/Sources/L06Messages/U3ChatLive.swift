@@ -295,7 +295,7 @@ public enum U3ChatLive {
     /// The page for a live conversation from the 消息 list, or nil when the live chat is not registered
     /// (the catalog then keeps the old screen).
     public static func entry(conversationID: Int) -> AnyView? {
-        guard conversationID > 0, let data, data.isSignedIn else { return nil }
+        guard conversationID > 0, let live = U3ChatLive.data, live.isSignedIn else { return nil }
         return AnyView(U3ChatLiveEntry(conversationID: conversationID))
     }
 

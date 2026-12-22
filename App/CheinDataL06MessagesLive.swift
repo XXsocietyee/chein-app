@@ -373,7 +373,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let captured = sessionKey
         guard let list = try? await session.messagingReader.messagingConversations(), still(captured) else { return nil }
         for row in list { rows[row.id] = row }
-        return rows[id].map(Self.conversation)
+        guard let row = rows[id] else { return nil }
+        return Self.conversation(row)
     }
 
     func latest(conversationID id: Int, fresh: Bool) async -> U3ChatLiveRead {
