@@ -42,13 +42,17 @@ USAGE_APIS: dict[str, str | None] = {
     "NSFaceIDUsageDescription": r"evaluatePolicy\(|deviceOwnerAuthenticationWithBiometrics",
     "NFCReaderUsageDescription": r"NFCNDEFReaderSession\b|NFCTagReaderSession\b",
     "NSHealthShareUsageDescription": r"HKHealthStore\b",
-    "NSLocalNetworkUsageDescription": r"NWBrowser\b|NetServiceBrowser\b",
+    "NSLocalNetworkUsageDescription": r"NWBrowser\b|NetServiceBrowser\b|MCNearbyServiceBrowser\b|MCNearbyServiceAdvertiser\b|MCSession\b",
     # Background location stays when-in-use (see tools/archive_unsigned.py); Always is never asked.
     "NSLocationAlwaysAndWhenInUseUsageDescription": None,
     "NSLocationAlwaysUsageDescription": None,
     # No tracking (PrivacyInfo.xcprivacy NSPrivacyTracking = false).
     "NSUserTrackingUsageDescription": None,
 }
+# City play (owner 12-22): features compiled only in Debug (CityPlaySwitch). Their keys are declared only with
+# `[config=Debug]` in Config/Base.xcconfig or in Config/Info.Debug.plist, never in the Release Info.plist.
+DEBUG_ONLY_KEYS = ("NSSpeechRecognitionUsageDescription", "NSLocalNetworkUsageDescription", "NSBonjourServices")
+DEBUG_PLIST_EXTRA = ("NSBonjourServices",)
 ATS_KEYS = (
     "NSAppTransportSecurity",
     "NSAllowsArbitraryLoads",
@@ -80,6 +84,43 @@ def declared_usage(root: Path) -> dict[str, str]:
     return keys
 
 
+def debug_only_failures(root: Path, catalog: dict) -> list[str]:
+    """Debug-only keys stay out of the Release Info.plist; the Debug plist adds only what it is allowed to."""
+    failures: list[str] = []
+    info = plistlib.loads((root / "Config/Info.plist").read_bytes())
+    base = (root / "Config/Base.xcconfig").read_text(encoding="utf-8")
+    debug_values: dict[str, str] = {}
+    for line in base.splitlines():
+        m = re.match(r"\s*INFOPLIST_KEY_(\w+)(\[config=Debug\])?\s*=\s*(.*)$", line)
+        if m and m.group(1) in DEBUG_ONLY_KEYS:
+            if not m.group(2):
+                failures.append(f"{m.group(1)} is Debug only: declare it with [config=Debug] in Config/Base.xcconfig")
+            else:
+                debug_values[m.group(1)] = m.group(3).strip()
+    for key in DEBUG_ONLY_KEYS:
+        if key in info:
+            failures.append(f"{key} is Debug only and must not be in Config/Info.plist (the Release Info.plist)")
+    debug_plist = root / "Config/Info.Debug.plist"
+    if debug_plist.is_file():
+        debug_info = plistlib.loads(debug_plist.read_bytes())
+        extra = {k: v for k, v in debug_info.items() if k not in info}
+        if set(extra) - set(DEBUG_PLIST_EXTRA):
+            failures.append(f"Config/Info.Debug.plist adds keys that are not Debug only: {sorted(set(extra) - set(DEBUG_PLIST_EXTRA))}")
+        if {k: v for k, v in debug_info.items() if k in info} != info or len(debug_info) - len(extra) != len(info):
+            failures.append("Config/Info.Debug.plist must be Config/Info.plist plus the Debug-only keys (it drifted)")
+        if "INFOPLIST_FILE[config=Debug] = Config/Info.Debug.plist" not in base:
+            failures.append("Config/Base.xcconfig must point only the Debug configuration at Config/Info.Debug.plist")
+    for key, value in sorted(debug_values.items()):
+        entry = catalog.get(key, {}).get("localizations", {})
+        for lang, minimum in (("en", MIN_EN), ("zh-Hans", MIN_ZH)):
+            text = entry.get(lang, {}).get("stringUnit", {}).get("value", "")
+            if len(text) < minimum or GENERIC.search(text):
+                failures.append(f"{key}: Debug text needs a specific {lang} localisation in Resources/InfoPlist.xcstrings")
+        if entry.get("en", {}).get("stringUnit", {}).get("value") not in (None, value):
+            failures.append(f"{key}: en catalog value differs from the Debug base string")
+    return failures
+
+
 def used_apis(root: Path) -> dict[str, list[str]]:
     patterns = {k: re.compile(v) for k, v in USAGE_APIS.items() if v}
     hits: dict[str, list[str]] = {k: [] for k in patterns}
@@ -101,6 +142,7 @@ def check(root: Path = ROOT) -> list[str]:
     declared = declared_usage(root)
     used = used_apis(root)
     catalog = json.loads((root / "Resources/InfoPlist.xcstrings").read_text(encoding="utf-8"))["strings"]
+    failures.extend(debug_only_failures(root, catalog))
 
     for key, where in sorted(used.items()):
         if key not in declared:
@@ -128,6 +170,8 @@ def check(root: Path = ROOT) -> list[str]:
     # ATS: no exception keys anywhere the Info.plist is assembled from.
     blobs = {
         "Config/Info.plist": (root / "Config/Info.plist").read_text(encoding="utf-8"),
+        **({"Config/Info.Debug.plist": (root / "Config/Info.Debug.plist").read_text(encoding="utf-8")}
+           if (root / "Config/Info.Debug.plist").is_file() else {}),
         "Questify.xcodeproj/project.pbxproj": (root / "Questify.xcodeproj/project.pbxproj").read_text(encoding="utf-8"),
     }
     for p in sorted((root / "Config").glob("*.xcconfig")):

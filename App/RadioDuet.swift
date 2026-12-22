@@ -2,7 +2,11 @@ import Foundation
 import CryptoKit
 import SwiftUI
 import CheinDesign
+#if DEBUG
+// 附近双机 is compiled only where CityPlaySwitch is on (Debug), so a Release app holds no MultipeerConnectivity
+// code and needs no local-network purpose string or Bonjour service. The pairing and round logic stay testable.
 import MultipeerConnectivity
+#endif
 
 /// Only the public scene question seeds this local puzzle. Never send the prompt,
 /// authored evidence, answers or a stable story identifier to nearby devices.
@@ -132,6 +136,7 @@ struct RadioDuetRound {
     }
 }
 
+#if DEBUG
 @MainActor
 final class RadioDuetLink: NSObject, ObservableObject {
     enum Phase { case idle, searching, connected, paused }
@@ -431,3 +436,4 @@ struct RadioDuet: View {
         }
     }
 }
+#endif

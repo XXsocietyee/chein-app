@@ -214,7 +214,7 @@ struct StudioTapeObservation {
                 }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             }
             if linked && CityPlaySwitch.admits(.nearbyDuet) {
-                RadioDuet(challenge: challenge) { done(challenge.combined) }
+                nearbyDuet
             } else {
                 if sawTop { Text("上半张 · \(challenge.top)") }
                 else { Button("展开上半张") { sawTop = true } }
@@ -235,5 +235,12 @@ struct StudioTapeObservation {
                 }
             }
         }
+    }
+
+    /// `RadioDuet` exists only in Debug (CityPlaySwitch); Release has an empty view here and never reaches it.
+    @ViewBuilder private var nearbyDuet: some View {
+        #if DEBUG
+        RadioDuet(challenge: challenge) { done(challenge.combined) }
+        #endif
     }
 }

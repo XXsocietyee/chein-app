@@ -287,7 +287,7 @@ struct RadioPartners: View {
                 }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             }
             if linked && CityPlaySwitch.admits(.nearbyDuet) {
-                RadioDuet { done(true) }
+                nearbyDuet
             } else {
                 Button(tape ? "母带背面 · 23" : "翻看母带") { tape = true }.accessibilityIdentifier("radio.tape")
                 Button(paper ? "播出单 · 17" : "展开播出单") { paper = true }.accessibilityIdentifier("radio.paper")
@@ -297,5 +297,12 @@ struct RadioPartners: View {
                 }
             }
         }.buttonStyle(.cheinSecondary)
+    }
+
+    /// `RadioDuet` exists only in Debug (CityPlaySwitch); Release has an empty view here and never reaches it.
+    @ViewBuilder private var nearbyDuet: some View {
+        #if DEBUG
+        RadioDuet { done(true) }
+        #endif
     }
 }

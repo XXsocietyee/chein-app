@@ -135,6 +135,23 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you choose nearby two-phone play in the radio story, this iPhone connects directly to a teammate's iPhone nearby to swap clues and short messages. Nothing goes through a server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在你选择电台剧情里的附近双机时使用：本机直接连接附近队友的 iPhone，交换线索和短消息，不经过服务器。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
