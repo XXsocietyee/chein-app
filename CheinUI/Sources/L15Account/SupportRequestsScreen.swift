@@ -66,7 +66,7 @@ private struct SupportRequestListScreen: View {
             .refreshable { await load(reset: true) }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if phase != .signedOut && phase != .off { writeButton }
+                if phase != .signedOut && phase != .off { SupportRequestsWriteButton() }
             }
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
@@ -120,32 +120,6 @@ private struct SupportRequestListScreen: View {
         }
     }
 
-    /// `.foot .wbtn`: white 52 pt capsule on a fade to black; opens the existing feedback form.
-    private var writeButton: some View {
-        Button {
-            hub.go(CheinLink.to("complaint"))
-        } label: {
-            Text(hub.text(C("写新的反馈", "New feedback")))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(SupportRequestsPalette.onInk)
-                .multilineTextAlignment(.center)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(SupportRequestsPalette.ink, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(AccountPressStyle())
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 28)
-        .padding(.bottom, 8)
-        .background(
-            LinearGradient(stops: [.init(color: SupportRequestsPalette.ground.opacity(0), location: 0),
-                                   .init(color: SupportRequestsPalette.ground, location: 0.32)],
-                           startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-        )
-    }
-
     private func load(reset: Bool) async {
         guard let data = SupportRequestsSource.data else {
             #if DEBUG
@@ -188,6 +162,37 @@ private struct SupportRequestListScreen: View {
         case .off: phase = .off
         case .failed: moreFailed = true
         }
+    }
+}
+
+/// `.foot .wbtn`: white 52 pt capsule on a fade to black; opens the existing feedback form (`complaint`).
+/// On C1, and on a 等你补充 request (C2), because the page itself cannot send anything.
+private struct SupportRequestsWriteButton: View {
+    @EnvironmentObject private var hub: AccountHub
+
+    var body: some View {
+        Button {
+            hub.go(CheinLink.to("complaint"))
+        } label: {
+            Text(hub.text(C("写新的反馈", "New feedback")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(SupportRequestsPalette.onInk)
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(SupportRequestsPalette.ink, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(AccountPressStyle())
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 28)
+        .padding(.bottom, 8)
+        .background(
+            LinearGradient(stops: [.init(color: SupportRequestsPalette.ground.opacity(0), location: 0),
+                                   .init(color: SupportRequestsPalette.ground, location: 0.32)],
+                           startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+        )
     }
 }
 
@@ -274,6 +279,10 @@ private struct SupportRequestDetailScreen: View {
             }
             .refreshable { await load() }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Review 12-22: 等你补充 asks for something this page cannot send, so it offers the feedback form.
+                if phase == .normal, detail?.summary.status == .pendingMember { SupportRequestsWriteButton() }
+            }
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         .task { await load() }
