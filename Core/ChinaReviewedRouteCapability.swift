@@ -504,12 +504,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/play/environment"
     ]
 
-    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): synced session, team vote, imposter mode and the
-    /// club director takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
+    /// r17 L15 team social layer (PlayerGapService.teamSocialPaths): team progress, team vote and the club director
+    /// takeover. Non-money; the server checks team membership / leader, and club EVENT_OPERATE.
     private static let teamSocialOwnerGrant: Set<String> = [
         "/api/team/social/state",
-        "/api/team/social/sync",
-        "/api/team/social/imposter",
         "/api/team/social/vote/open",
         "/api/team/social/vote/cast",
         "/api/team/social/vote/close",

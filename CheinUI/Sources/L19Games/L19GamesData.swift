@@ -331,6 +331,8 @@ public protocol L19GamesData: AnyObject {
     func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
     /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
     func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
+    /// r17 L15: the 队伍 button for a team run (it opens the teammates' read-only progress). Nil outside a team run.
+    func l19TeamEntry(scope: L19PlayScope) -> AnyView?
 }
 
 extension L19GamesData {
@@ -342,4 +344,5 @@ extension L19GamesData {
     public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
     public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
     public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
+    public func l19TeamEntry(scope: L19PlayScope) -> AnyView? { nil }
 }

@@ -323,6 +323,8 @@ public struct PlayKitAccusationProjection: Equatable {
     public let slots: [StatementSlot]
     /// r17 #12: after a wrong accusation, "N or fewer wrong" (1...3). Count only, never which slot.
     public let closeHint: Int?
+    /// r17 L15: the author turned on 全队投票 for this station (`accusation.teamVote`); off when absent.
+    public let teamVote: Bool
 
     /// The mini-program draws at most six notes on the board.
     public static let maxPins = 6
@@ -386,6 +388,7 @@ public struct PlayKitAccusationProjection: Equatable {
             return options.isEmpty ? nil : StatementSlot(id: id, label: row["label"].text ?? "", options: options)
         }
         closeHint = wrong ? PlayKitCloseHint.read(acc["closeHint"]) : nil
+        teamVote = acc["teamVote"].bool == true
     }
 
     /// True when every slot has a pick from its own options.

@@ -19,6 +19,8 @@ import QuestifyCore
     /// no entry card (reading it would start the playkit session, a write), its station card still opens the fork.
     private var endedForks: [L19PlayScope: Set<Int>] = [:]
     private var openForks: [L19PlayScope: Set<Int>] = [:]
+    /// r17 L15: one team coordinator per account and activity, shared by the 队伍 button and the station pages.
+    private var teams: [String: TeamSocialCoordinator] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -55,6 +57,8 @@ import QuestifyCore
 
     func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
         guard let session, scope.id > 0 else { return .empty }
+        // r17 R3B: a lone player's team poll stopped; every play read (a stop opened or closed) asks once more.
+        if let team = team(for: scope), team.alone { Task { await team.refresh() } }
         let core = Self.core(scope)
         if let runtime = session.playExperience(for: core) {
             await runtime.load()
@@ -124,7 +128,24 @@ import QuestifyCore
 
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
-        return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
+        // r17 L15: the accusation kits on this page read the team for 全队投票 and the team's pick.
+        return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID)
+            .environment(\.teamSocial, team(for: scope)))
+    }
+
+    func l19TeamEntry(scope: L19PlayScope) -> AnyView? {
+        team(for: scope).map { AnyView(TeamSocialL19Entry(model: $0)) }
+    }
+
+    /// Only an activity run can have a team, and only where the shipped composition built the player grant.
+    private func team(for scope: L19PlayScope) -> TeamSocialCoordinator? {
+        guard case .activity(let id) = scope, id > 0, let session, let account = l19AccountKey,
+              let service = session.playerGapService else { return nil }
+        let key = "\(account)|\(id)"
+        if let team = teams[key] { return team }
+        let team = TeamSocialCoordinator(service: service, activityID: id)
+        teams[key] = team
+        return team
     }
 
     // MARK: Fork (ui-1 play-story)

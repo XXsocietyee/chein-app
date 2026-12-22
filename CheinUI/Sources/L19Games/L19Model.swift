@@ -1092,6 +1092,12 @@ final class L19Session: ObservableObject {
         return CheinData.resolve(L19GamesData.self)?.l19StationPage(scope: scope, stationID: id)
     }
 
+    /// r17 L15: the app's 队伍 button for this run; nil outside a team run.
+    func liveTeamEntry() -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19TeamEntry(scope: scope)
+    }
+
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
     }

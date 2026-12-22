@@ -966,7 +966,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
 
     private var bar: some View {
         HStack(spacing: CYSpacing.md) {
-            if let team, team.state.isLeader, projection.suspects.count > 1 {
+            if let team, team.state.offersTeamVote(configured: projection.teamVote), projection.suspects.count > 1 {
                 CYPillButton("teamSocial.teamVote", style: .secondary) {
                     let options = projection.suspects.map { TeamSocialState.Option(id: $0.id, label: $0.name) }
                     Task { await team.openAccusation(options: options, nodeID: nil) }

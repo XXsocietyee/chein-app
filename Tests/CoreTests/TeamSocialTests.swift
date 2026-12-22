@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuestifyCore
 
-/// r17 L15 team social layer: routes, state decisions (same as the mini-program socialView), meeting point and
+/// r17 L15 team social layer: routes, state decisions (same as the mini-program socialView), team progress, meeting point and
 /// complementary clue pieces. One stub reply per route; method, path and body match the mini-program call.
 @MainActor final class TeamSocialTests: XCTestCase {
     private final class Stub: HTTPTransport, @unchecked Sendable {
@@ -26,7 +26,12 @@ import XCTest
     private func wire(_ json: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)) }
 
     func testEveryTeamSocialPathIsGrantedInChinaGate() {
-        XCTAssertEqual(PlayerGapService.teamSocialPaths.count, 7)
+        XCTAssertEqual(PlayerGapService.teamSocialPaths.count, 5)
+        XCTAssertFalse(PlayerGapService.teamSocialPaths.contains("api/team/social/sync"))
+        XCTAssertFalse(PlayerGapService.teamSocialPaths.contains("api/team/social/imposter"))
+        for gone in ["/api/team/social/sync", "/api/team/social/imposter"] {
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(gone), gone)
+        }
         for path in PlayerGapService.teamSocialPaths {
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
         }
@@ -34,20 +39,18 @@ import XCTest
 
     func testRequestsMatchMiniProgramShapes() async throws {
         let stub = Stub(); stub.replies = ["/state": (#"{"code":200,"data":{"available":false}}"#, 200),
-                                           "/sync": (#"{"code":200,"data":{"available":false}}"#, 200),
                                            "/vote/open": (#"{"code":200,"data":{"available":false}}"#, 200),
                                            "/vote/cast": (#"{"code":200,"data":{"available":false}}"#, 200),
                                            "/director": (#"{"code":200,"data":{"teams":[]}}"#, 200)]
         let service = make(stub)
         _ = await service.teamSocialState(activityID: 9)
         XCTAssertEqual(stub.last.httpMethod, "GET"); XCTAssertEqual(stub.last.url?.path, "/native/api/team/social/state")
-        XCTAssertEqual(stub.lastQuery, ["activityId": "9"])
-        _ = await service.teamSocialSync(activityID: 9, action: .lead, nodeID: 102)
-        XCTAssertEqual(stub.last.httpMethod, "POST")
-        XCTAssertEqual(stub.lastJSON["action"] as? String, "LEAD"); XCTAssertEqual(stub.lastJSON["nodeId"] as? Int, 102)
+        XCTAssertEqual(stub.lastQuery, ["activityId": "9"], "the 6 s poll never asks for progress")
+        _ = await service.teamSocialState(activityID: 9, progress: true)
+        XCTAssertEqual(stub.lastQuery, ["activityId": "9", "progress": "1"])
         _ = await service.teamSocialOpenVote(activityID: 9, kind: .accuse, nodeID: 102,
                                              options: [.init(id: "s1", label: "管家"), .init(id: "s2", label: "厨师")])
-        XCTAssertEqual(stub.lastJSON["kind"] as? String, "ACCUSE")
+        XCTAssertEqual(stub.last.httpMethod, "POST"); XCTAssertEqual(stub.lastJSON["kind"] as? String, "ACCUSE")
         XCTAssertEqual((stub.lastJSON["options"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["s1", "s2"])
         _ = await service.teamSocialCast(activityID: 9, voteID: "v1", choice: "s2")
         XCTAssertEqual(stub.lastJSON["voteId"] as? String, "v1"); XCTAssertEqual(stub.lastJSON["choice"] as? String, "s2")
@@ -55,73 +58,32 @@ import XCTest
         XCTAssertEqual(stub.lastJSON["action"] as? String, "ASSIGN"); XCTAssertEqual(stub.lastJSON["memberId"] as? Int, 73)
         // Locally invalid calls never reach the network.
         let count = stub.requests.count
-        _ = await service.teamSocialSync(activityID: 9, action: .lead, nodeID: nil)
         _ = await service.teamSocialOpenVote(activityID: 9, kind: .accuse, options: [.init(id: "s1", label: "管家")])
         XCTAssertEqual(stub.requests.count, count)
     }
 
-    func testSecretsFollowAndLeaderRules() throws {
+    func testSecretsAndLeaderRules() throws {
         XCTAssertFalse(try XCTUnwrap(TeamSocialState(try wire(#"{"available":false}"#))).available)
-        let imposter = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"memberCount":3,"sync":{"paused":true,"leaderName":"甲","leaderNodeId":102,"leaderNodeName":"钟楼"},"imposter":{"eligible":true,"on":true,"managed":false,"role":"IMPOSTER","goal":"坚持到终点都不被指认","revealed":false},"recap":[]}"#)))
+        let imposter = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"memberCount":3,"imposter":{"on":true,"managed":false,"role":"IMPOSTER","goal":"坚持到终点都不被指认","revealed":false},"recap":[]}"#)))
         XCTAssertEqual(imposter.imposterRole, .imposter); XCTAssertEqual(imposter.imposterGoal, "坚持到终点都不被指认")
-        XCTAssertTrue(imposter.blocksMember)
-        XCTAssertEqual(imposter.follow(currentNodeID: 101), 102); XCTAssertNil(imposter.follow(currentNodeID: 102))
-        XCTAssertFalse(imposter.canToggleImposter)
-        let leader = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"memberCount":3,"sync":{"paused":true,"leaderNodeId":102},"imposter":{"eligible":true,"on":true,"managed":false,"role":"CREW","revealed":false}}"#)))
+        XCTAssertFalse(imposter.canOpenImposterVote, "only the leader holds the meeting")
+        let leader = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"memberCount":3,"imposter":{"on":true,"managed":false,"role":"CREW","revealed":false}}"#)))
         XCTAssertNil(leader.imposterGoal, "crew never receives the goal")
-        XCTAssertFalse(leader.blocksMember, "the leader keeps playing to resume")
-        XCTAssertNil(leader.follow(currentNodeID: 101))
-        XCTAssertTrue(leader.canToggleImposter); XCTAssertTrue(leader.canOpenImposterVote)
-        let managed = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"sync":{},"imposter":{"eligible":true,"on":true,"managed":true},"vote":{"id":"v1","kind":"IMPOSTER","closed":false,"options":[{"id":"s0","label":"甲"}],"voted":1,"total":3}}"#)))
-        XCTAssertFalse(managed.canToggleImposter); XCTAssertFalse(managed.canOpenImposterVote); XCTAssertFalse(managed.canCloseVote)
+        XCTAssertTrue(leader.canOpenImposterVote)
+        let off = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"imposter":{"on":false,"role":"CREW","goal":"leak"}}"#)))
+        XCTAssertFalse(off.imposterOn); XCTAssertNil(off.imposterRole); XCTAssertNil(off.imposterGoal); XCTAssertFalse(off.canOpenImposterVote)
+        let managed = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"imposter":{"on":true,"managed":true},"vote":{"id":"v1","kind":"IMPOSTER","closed":false,"options":[{"id":"s0","label":"甲"}],"voted":1,"total":3}}"#)))
+        XCTAssertFalse(managed.canOpenImposterVote); XCTAssertFalse(managed.canCloseVote)
     }
 
-    func testPauseCoverRuleLiftsAfterFailedReadsAndNeverBlocksLeader() throws {
-        let member = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"sync":{"paused":true},"imposter":{}}"#)))
-        let leader = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"sync":{"paused":true},"imposter":{}}"#)))
-        let running = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"sync":{"paused":false},"imposter":{}}"#)))
-        XCTAssertEqual(TeamSocialState.pauseCoverFailedReadLimit, 3)
-        for failed in 0..<TeamSocialState.pauseCoverFailedReadLimit { XCTAssertTrue(member.coversMember(failedReads: failed), "\(failed)") }
-        XCTAssertFalse(member.coversMember(failedReads: 3))
-        XCTAssertFalse(member.coversMember(failedReads: 10))
-        for failed in 0...4 {
-            XCTAssertFalse(leader.coversMember(failedReads: failed), "the leader is never blocked")
-            XCTAssertFalse(running.coversMember(failedReads: failed))
-        }
-    }
-
-    func testCoordinatorCountsFailedReadsAndSlowsOrStopsPolling() async {
-        let stub = Stub()
-        let paused = #"{"code":200,"data":{"available":true,"isLeader":false,"sync":{"paused":true,"leaderName":"甲"},"imposter":{}}}"#
-        stub.replies = ["/state": (paused, 200)]
-        let model = TeamSocialCoordinator(service: make(stub), activityID: 9)
-        await model.refresh()
-        XCTAssertTrue(model.coversMember); XCTAssertEqual(model.failedReads, 0)
-        XCTAssertEqual(model.nextPollSeconds, PlayerGapService.teamSocialPollSeconds)
-        // The leader's phone is gone: no reply three times in a row lifts the cover.
-        stub.replies = [:]
-        await model.refresh(); await model.refresh()
-        XCTAssertTrue(model.coversMember, "two failed reads keep the cover")
-        await model.refresh()
-        XCTAssertEqual(model.failedReads, 3); XCTAssertFalse(model.coversMember)
-        // A malformed body counts as a failed read too.
-        stub.replies = ["/state": (#"{"code":200,"data":[]}"#, 200)]
-        await model.refresh()
-        XCTAssertFalse(model.coversMember); XCTAssertEqual(model.failedReads, 4)
-        // A good read that says paused brings the cover back.
-        stub.replies = ["/state": (paused, 200)]
-        await model.refresh()
-        XCTAssertEqual(model.failedReads, 0); XCTAssertTrue(model.coversMember)
-        // No team: once a minute.
-        stub.replies = ["/state": (#"{"code":200,"data":{"available":false}}"#, 200)]
-        await model.refresh()
-        XCTAssertFalse(model.coversMember)
-        XCTAssertEqual(model.nextPollSeconds, PlayerGapService.teamSocialNoTeamPollSeconds)
-        XCTAssertEqual(PlayerGapService.teamSocialNoTeamPollSeconds, 60)
-        // 401: stop until the screen opens again.
-        stub.replies = ["/state": (#"{"code":401}"#, 401)]
-        await model.refresh()
-        XCTAssertTrue(model.unauthorized); XCTAssertNil(model.nextPollSeconds); XCTAssertFalse(model.coversMember)
+    func testTeamVoteNeedsTheStationSettingAndTheLeader() throws {
+        let leader = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"imposter":{}}"#)))
+        let member = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"imposter":{}}"#)))
+        XCTAssertTrue(leader.offersTeamVote(configured: true)); XCTAssertFalse(leader.offersTeamVote(configured: false))
+        XCTAssertFalse(member.offersTeamVote(configured: true)); XCTAssertFalse(TeamSocialState.unavailable.offersTeamVote(configured: true))
+        let qa = try wire(#"{"mode":"PICK","options":[{"id":"s1","label":"管家"},{"id":"s2","label":"厨师"}]}"#)
+        XCTAssertTrue(PlayKitAccusationProjection(accusation: try wire(#"{"enabled":true,"teamVote":true,"suspects":[{"id":"s1"},{"id":"s2"}]}"#), qa: qa, clues: []).teamVote)
+        XCTAssertFalse(PlayKitAccusationProjection(accusation: try wire(#"{"enabled":true,"suspects":[{"id":"s1"},{"id":"s2"}]}"#), qa: qa, clues: []).teamVote, "off unless the author turns it on")
     }
 
     func testVoteRevealAndTeamPick() throws {
@@ -163,5 +125,42 @@ import XCTest
         let beat = try await service.teamBeat(scope: .activity(5), topicID: 12, nodeID: 34, token: "fixture-token")
         XCTAssertNil(beat.role); XCTAssertEqual(beat.rendezvous?.arrived, 1)
         XCTAssertEqual(stub.lastQuery, ["activityId": "5", "topicId": "12", "nodeId": "34", "social": "1"])
+    }
+
+    // MARK: owner 12-22 team progress (read-only)
+
+    private static let progress = #"{"available":true,"isLeader":false,"memberCount":3,"imposter":{},"members":[{"me":false,"leader":true,"name":"甲","avatar":"https://cdn.example/a.png","status":"ARRIVED","chapter":"第二章","station":"钟楼","done":3},{"me":true,"leader":false,"name":"乙","avatar":"http://cdn.example/b.png","status":"MOVING","station":"鼓楼","done":2},{"me":false,"leader":false,"name":"","status":"SLEEPING","done":0}]}"#
+
+    func testProgressRowsDecodeWithOptionalFields() throws {
+        let state = try XCTUnwrap(TeamSocialState(try wire(Self.progress)))
+        let rows = try XCTUnwrap(state.members)
+        XCTAssertEqual(rows.map(\.status), [.arrived, .moving, .notStarted], "an unknown status reads as not started")
+        XCTAssertEqual(rows[0].name, "甲"); XCTAssertTrue(rows[0].leader); XCTAssertEqual(rows[0].chapter, "第二章"); XCTAssertEqual(rows[0].done, 3)
+        XCTAssertEqual(rows[0].avatar?.absoluteString, "https://cdn.example/a.png"); XCTAssertNil(rows[1].avatar, "https only")
+        XCTAssertTrue(rows[1].me); XCTAssertNil(rows[1].chapter); XCTAssertEqual(rows[1].station, "鼓楼")
+        XCTAssertNil(rows[2].name); XCTAssertNil(rows[2].station)
+        XCTAssertNil(try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"imposter":{}}"#))).members, "no members without progress=1")
+        XCTAssertEqual(try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"members":[{"status":"DONE"}]}"#))).members?.first?.done, 0)
+    }
+
+    func testProgressIsAskedOnlyWithTheSheetOpenAndKeptAcrossPolls() async throws {
+        let stub = Stub(); stub.replies = ["/state": (#"{"code":200,"data":\#(Self.progress)}"#, 200)]
+        let model = TeamSocialCoordinator(service: make(stub), activityID: 9)
+        await model.refresh(progress: true)
+        XCTAssertEqual(stub.lastQuery["progress"], "1"); XCTAssertEqual(model.state.members?.count, 3)
+        stub.replies["/state"] = (#"{"code":200,"data":{"available":true,"isLeader":false,"memberCount":3,"imposter":{}}}"#, 200)
+        await model.refresh()
+        XCTAssertNil(stub.lastQuery["progress"]); XCTAssertEqual(model.state.members?.count, 3, "a poll without members keeps the last rows")
+        XCTAssertTrue(stub.requests.allSatisfy { $0.httpMethod == "GET" }, "nothing is written")
+    }
+
+    func testLonePlayerStopsPollingButAFailedReadDoesNot() async throws {
+        let stub = Stub()
+        let model = TeamSocialCoordinator(service: make(stub), activityID: 9)
+        await model.refresh(); XCTAssertFalse(model.alone, "offline is not alone")
+        stub.replies["/state"] = (#"{"code":200,"data":{"available":false}}"#, 200)
+        await model.refresh(); XCTAssertTrue(model.alone)
+        stub.replies["/state"] = (#"{"code":200,"data":\#(Self.progress)}"#, 200)
+        await model.refresh(); XCTAssertFalse(model.alone)
     }
 }

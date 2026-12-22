@@ -19,6 +19,14 @@ import XCTest
         func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .confirmed(next()) }
         func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
         func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19TeamEntry(scope: L19PlayScope) -> AnyView? { scope == .activity(7) ? AnyView(EmptyView()) : nil }
+    }
+
+    /// r17 L15: the shipped play page reaches the 队伍 button through this wrapper; a protocol default must not hide it.
+    func testTeamEntryPassesThroughToTheLivePlayPage() {
+        let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
+        XCTAssertNotNil(usage.l19TeamEntry(scope: .activity(7)))
+        XCTAssertNil(usage.l19TeamEntry(scope: .topic(12)))
     }
 
     private let scope = L19PlayScope.topic(12)

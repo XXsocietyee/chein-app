@@ -283,10 +283,10 @@ struct PlayThemeMusicKey: Equatable {
                 actionRead: routeActionRead ?? heldRouteActionRead)
                 .cyPushedChrome(domain: screenDomain)
         }
-        // r17 L15 team social layer: leader pause cover, follow the leader, the team panel and 全队投票 for the
-        // accusation kit. Nothing renders outside an activity or when the server says this player has no team.
+        // r17 L15 team social layer (owner 12-22): the read-only team sheet and 全队投票 for the accusation kit.
+        // Nothing renders outside an activity or when the server says this player has no team. Nothing here pauses a team.
         .modifier(TeamSocialHostModifier(activityID: { if case .activity(let id) = model.scope { return id }; return nil }(),
-                                         nodeID: selectedNode, onFollow: { selectedNode = $0 }, onLeave: { dismissPlay() }))
+                                         nodeID: selectedNode))
     }
     private func openGuide() { guideShown = true }
     /// The stop the play guide talks about: the current task stop of the live snapshot.

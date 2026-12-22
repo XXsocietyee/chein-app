@@ -1,11 +1,28 @@
 #!/usr/bin/env python3
-"""r17 L15 team social layer strings (complementary clues, meeting point, team panel, director takeover).
+"""r17 L15 team social layer strings (complementary clues, meeting point, team progress sheet, director takeover).
 Mirrors the mini-program copy in pages/playkit/utils/team-social.js and pages/play/utils/team-social.js.
 Idempotent: re-running rewrites the same values."""
 import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# Owner 12-22: no pause, follow-the-leader or imposter switch in play; their strings are removed from the catalog.
+REMOVED = (
+    'teamSocial.director.paused',
+    'teamSocial.director.resume',
+    'teamSocial.follow %@',
+    'teamSocial.followUnknown',
+    'teamSocial.imposter.off',
+    'teamSocial.imposter.on',
+    'teamSocial.pause',
+    'teamSocial.paused %@',
+    'teamSocial.pausedNoName',
+    'teamSocial.playOn',
+    'teamSocial.resume',
+    'teamSocial.pause.help',
+    'teamSocial.pause.leave',
+)
 
 # key: (en, zh-Hans)
 S = {
@@ -16,14 +33,13 @@ S = {
     'roleView.meet.timedOut': ("Time's up. Whoever is here can read on.", '等满时间了，先到的人先看'),
     'teamSocial.title': ('Team', '队伍'),
     'teamSocial.done': ('Done', '完成'),
-    'teamSocial.pause': ('Pause team', '全队暂停'),
-    'teamSocial.resume': ('Resume', '继续'),
-    'teamSocial.paused %@': ('Leader %@ paused. Wait for them to resume.', '领队 %@ 暂停了，等领队继续'),
-    'teamSocial.pausedNoName': ('The leader paused. Wait for them to resume.', '领队暂停了，等领队继续'),
-    'teamSocial.follow %@': ('Leader is at “%@” · Follow', '领队在「%@」· 跟上'),
-    'teamSocial.followUnknown': ('Leader is at another stop · Follow', '领队在另一站 · 跟上'),
-    'teamSocial.imposter.on': ('Turn on imposter mode', '开启内鬼模式'),
-    'teamSocial.imposter.off': ('Turn off imposter mode', '关闭内鬼模式'),
+    'teamSocial.teammate': ('Teammate', '队友'),
+    'teamSocial.leader': ('Leader', '队长'),
+    'teamSocial.status.arrived': ('Arrived', '已到'),
+    'teamSocial.status.moving': ('On the way', '在路上'),
+    'teamSocial.status.notStarted': ('Not started', '未出发'),
+    'teamSocial.status.done': ('Finished', '已走完'),
+    'teamSocial.stations %lld': ('%lld stops', '%lld 站'),
     'teamSocial.imposter.peek': ('Tap to see your role (keep it hidden)', '点一下看你的身份（别让队友看到）'),
     'teamSocial.imposter.you %@': ('You are the imposter: %@', '你是内鬼：%@'),
     'teamSocial.imposter.crew': ('You are crew. One teammate is the imposter.', '你是队员，队里藏着一名内鬼'),
@@ -49,13 +65,11 @@ S = {
     'teamSocial.director.cancel': ('Cancel', '取消'),
     'teamSocial.director.openVote': ('Hold vote', '开会投票'),
     'teamSocial.director.closeVote': ('Reveal', '公布'),
-    'teamSocial.director.resume': ('Unpause', '解除暂停'),
     'teamSocial.director.members %lld': ('%lld members', '%lld 人'),
     'teamSocial.director.imposter %@': ('Imposter: %@', '内鬼：%@'),
     'teamSocial.director.imposterOff': ('Imposter mode off', '内鬼模式未开'),
     'teamSocial.director.revealed': ('Revealed', '已揭晓'),
     'teamSocial.director.vote %lld %lld': ('Vote %1$lld/%2$lld', '投票 %1$lld/%2$lld'),
-    'teamSocial.director.paused': ('Paused', '已暂停'),
     'teamSocial.director.goalLine %@': ('Goal: %@', '目标：%@'),
     'teamSocial.director.assign %@': ('Make %@ the imposter', '指定%@为内鬼'),
 }
@@ -69,6 +83,8 @@ def main():
     path = ROOT / 'Resources/Localizable.xcstrings'
     catalog = json.loads(path.read_text(encoding='utf-8'))
     strings = catalog['strings']
+    for key in REMOVED:
+        strings.pop(key, None)
     for key, (en, zh) in S.items():
         if key in strings and 'localizations' in strings[key]:
             strings[key]['localizations']['en'] = unit(en)
