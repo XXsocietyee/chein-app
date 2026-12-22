@@ -390,7 +390,7 @@ struct PlayScanPage: View {
             camera
         } else {
             VStack(spacing: CheinSpace.side) {
-                Txt("相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can enter the on-site number", align: .center)
+                Txt("相机不可用，请输入现场编号", en: "Camera unavailable. Enter the on-site number", align: .center)
                 PButton("手动输入", en: "Enter manually", kind: .secondary) {
                     scanning = false
                     session.setState("manual")
@@ -423,7 +423,7 @@ struct PlayScanPage: View {
                 refusal = message.isEmpty ? nil : message
                 session.setState("invalid")
             case .pending:
-                session.report(L20Copy.both("已提交，等服务器确认。不会算失败，也不会重复提交", "Sent. Waiting for the server. It isn't a failure and won't be sent twice"), haptic: .warning)
+                session.report(L20Copy.both("已提交，等待确认", "Sent. Awaiting confirmation"), haptic: .warning)
             case .unavailable:
                 session.report(L20Copy.both("这一站现在不能扫码到达", "This stop can't take a code right now"), haptic: .warning)
             }

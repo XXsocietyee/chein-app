@@ -4,7 +4,7 @@ enum L20ENStatesPlay {
         "登录后开始挑战": "Log in to start the challenge",
         "完成挑战的勋章会放进你的徽章墙": "The medal you earn goes on your badge wall",
         "动作与健身权限未开启": "Motion & Fitness access is off",
-        "指南针、摇一摇和数步数要读手机的传感器。可以去设置里打开，也可以先用手动操作玩": "Compass, shake and step games read your phone's sensors. Turn access on in Settings, or play with manual controls for now",
+        "可去设置开启，或改用手动操作": "Turn it on in Settings, or use manual controls",
         "改用手动操作": "Use manual controls",
         "页面不存在": "This page doesn't exist",
         "离据点太远，请到店后再完成": "Too far from this point. Finish it in the store.",
