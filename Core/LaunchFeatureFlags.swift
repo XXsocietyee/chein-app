@@ -19,7 +19,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
                                    "appDiagnostics", "platformMetrics",
                                    // r17-L12 / L25: default-on 完成页「下一条路线」 kill switch.
-                                   "finishNextRoute"]
+                                   "finishNextRoute",
+                                   // BRIEF-5 city-channel: City Orienteering's own channel (people here, invites, team); off by default.
+                                   "playTogether"]
     /// Default-on flags (r17-L12): on unless the server sends an exact JSON `false`
     /// (mini-program `finish-route-recommendation.isEnabled`: `!(features && features.finishNextRoute === false)`).
     public static let defaultOnKeys: Set<String> = ["finishNextRoute"]
