@@ -131,6 +131,13 @@ import MapKit
                 }
             } else { CYEmptyState(systemImage: "questionmark.circle", "playMode.unavailable") }
         }
+        // L33 (mp: pages/play loadData keeps the route on an offline refresh): the last good read stays, read-only, with a retry.
+        .safeAreaInset(edge: .top) {
+            if model.showsLastGoodRead {
+                OfflineCapsule(onRetry: { if model.phase != .submitting { Task { await model.load() } } })
+                    .padding(.horizontal, CYSpacing.lg).accessibilityIdentifier("playx.lastGoodRead")
+            }
+        }
         .environment(\.questifyCast, castModel?.context)
         .privacySensitive()
         // P-049: the native r2 flows follow the system Light/Dark setting (player domain, system accent);
