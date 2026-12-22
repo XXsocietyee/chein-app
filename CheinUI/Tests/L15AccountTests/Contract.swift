@@ -17,6 +17,7 @@ enum L15AccountContract {
         "legal",
         "deregister",
         "my-data-copy",
+        "app-update",
         "support-requests",
         "age-gate",
         "minor-mode",

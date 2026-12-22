@@ -17,9 +17,24 @@ struct SupportRequestsScreen: View {
     var body: some View {
         if let number = params["no"], SupportRequestsRules.validNumber(number) {
             SupportRequestDetailScreen(number: number, state: state)
+        } else if let number = Self.sampleOne(state) {
+            SupportRequestDetailScreen(number: number, state: "normal")
         } else {
             SupportRequestListScreen(state: state)
         }
+    }
+}
+
+extension SupportRequestsScreen {
+    /// CheinHost `support-requests@steps` (proto C2, one request with its steps): the first sample request. Debug
+    /// samples only; a Release build has no such state and keeps the list.
+    @MainActor static func sampleOne(_ state: String) -> String? {
+        #if DEBUG
+        guard state == "steps", CheinData.samplesAllowed, SupportRequestsSource.data == nil else { return nil }
+        return SupportRequestsSample.rows().first?.number
+        #else
+        return nil
+        #endif
     }
 }
 

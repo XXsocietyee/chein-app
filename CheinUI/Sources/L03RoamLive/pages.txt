@@ -5,3 +5,4 @@ roam-nearby
 poi-detail
 official-routes
 official-route
+place-card
