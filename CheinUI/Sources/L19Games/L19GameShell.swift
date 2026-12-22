@@ -64,6 +64,31 @@ enum L19GameFile {
     }
 }
 
+/// 本地试玩 over a game that is not a real play, for the first seconds of a visit. Then the game stands alone as in the approved
+/// page: the label lay over the map's name and the pet's name. The list the games are opened from says 本地试玩 too.
+private struct L19LocalGameLabel: View {
+    @State private var shown = true
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if shown {
+            Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, CheinRadius.xs)
+                .background(.ultraThinMaterial, in: Capsule())
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.easeOut(duration: 0.3)) { shown = false }
+                }
+        }
+    }
+}
+
 struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinSessionPage) private var sessionPage
@@ -73,6 +98,7 @@ struct L19GameShell: View {
     @State private var gaveUp = false
     /// City Orienteering only: pauses the game while the channel page is open.
     @ObservedObject private var city = CheinCityShell.shared
+    @ObservedObject private var gameBack = L19GameBackState.shared
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -98,6 +124,15 @@ struct L19GameShell: View {
     private var showsTeamPanel: Bool {
         orientGame && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
     }
+
+    /// The back button lies over the game and there is no bar. Not under the audit overlay (review states of a real play), and
+    /// not without a game file: that page keeps the system's bar and back button.
+    private var floatsBack: Bool {
+        L19GameFile.url(for: model.pageID) != nil && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
+    }
+
+    /// The app's own pieces at the top start one row lower, below the back button.
+    private var rowInset: CGFloat { floatsBack ? CheinHit.minimum : 0 }
 
     private var monopolyNav: String? {
         guard model.pageID == "monopoly", let reviewPhase else { return nil }
@@ -149,7 +184,10 @@ struct L19GameShell: View {
             .cheinGround(.settings)
             .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
                                   asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav),
-                                  showsBack: true))
+                                  floats: floatsBack, gameHasBack: orientGame && gameBack.now.ownBack && !gaveUp))
+            #if os(iOS)
+            .toolbar(floatsBack ? .hidden : .automatic, for: .navigationBar)
+            #endif
             // zzz-1219c-play-menu.js: team-pos / board / station open their sheet on arrival (the 队伍 sheet owns the rest).
             .task(id: model.state) { model.openPlayMenuState() }
             // A game that gave up must not keep the next game of the same shell on the "missing" page.
@@ -198,6 +236,7 @@ struct L19GameShell: View {
             if let islandLive {
                 L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
                     .frame(maxWidth: .infinity)
+                    .padding(.top, rowInset)
             }
             if showsTeamPanel {
                 // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
@@ -209,14 +248,9 @@ struct L19GameShell: View {
                 }
             }
             if sessionPage != nil {
-                Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinRadius.xs)
-                    .background(.ultraThinMaterial, in: Capsule())
+                L19LocalGameLabel()
                     .padding(.leading, CheinRadius.s)
-                    .allowsHitTesting(false)
+                    .padding(.top, rowInset)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -471,6 +505,7 @@ private struct L19WebBox: UIViewRepresentable {
         // G3: continue the paused game where it was, without a reload.
         if let paused = L19GameKeeper.shared.resume(relay: context.coordinator) {
             l19Bind(paused, command: command)
+            L19GameBackRelay.continued(paused)
             return paused
         }
         context.coordinator.started = CheinPerf.begin(.startGame)
@@ -479,7 +514,7 @@ private struct L19WebBox: UIViewRepresentable {
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
         web.scrollView.contentInsetAdjustmentBehavior = .never
-        // The bar would dim the game's own first row (title, sound, music, bag).
+        // A bar would dim the game's own first row (title, sound, music, bag).
         if #available(iOS 26.0, *) { web.scrollView.topEdgeEffect.isHidden = true }
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
@@ -487,6 +522,7 @@ private struct L19WebBox: UIViewRepresentable {
         // The guard forwards to the relay, so the relay must be the delegate before it is installed.
         web.navigationDelegate = context.coordinator
         L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
+        L19GameBackRelay.attach(to: web.configuration.userContentController, pageID: pageID)
         L19GameKeeper.shared.adopt(web, relay: context.coordinator, pageID: pageID, navPhase: navPhase)
         L19GameGuard.install(on: web, game: url, giveUp: { [weak relay = context.coordinator] in relay?.giveUp() }) { [url, navPhase] in
             l19LoadGame($0, url: url, navPhase: navPhase)
@@ -515,6 +551,7 @@ private struct L19WebBox: UIViewRepresentable {
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
         L19GameMapsRelay.detach(from: controller)
+        L19GameBackRelay.detach(from: controller)
         if coordinator.picture != nil { controller.removeScriptMessageHandler(forName: L19GamePicture.channel) }
         coordinator.counter?.detach(from: controller)
     }
@@ -551,6 +588,7 @@ private struct L19WebBox: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         if let paused = L19GameKeeper.shared.resume(relay: context.coordinator) {
             l19Bind(paused, command: command)
+            L19GameBackRelay.continued(paused)
             return paused
         }
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
@@ -559,6 +597,7 @@ private struct L19WebBox: NSViewRepresentable {
         // The guard forwards to the relay, so the relay must be the delegate before it is installed.
         web.navigationDelegate = context.coordinator
         L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
+        L19GameBackRelay.attach(to: web.configuration.userContentController, pageID: pageID)
         L19GameKeeper.shared.adopt(web, relay: context.coordinator, pageID: pageID, navPhase: navPhase)
         L19GameGuard.install(on: web, game: url, giveUp: { [weak relay = context.coordinator] in relay?.giveUp() }) { [url, navPhase] in
             l19LoadGame($0, url: url, navPhase: navPhase)
@@ -582,6 +621,7 @@ private struct L19WebBox: NSViewRepresentable {
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
         L19GameMapsRelay.detach(from: controller)
+        L19GameBackRelay.detach(from: controller)
         coordinator.counter?.detach(from: controller)
     }
 }

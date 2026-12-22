@@ -93,17 +93,48 @@ class CityShell(unittest.TestCase):
         self.assertNotIn('gameClosed', body(code(BUTTON), 'struct L19CityChannelButton: View'))
 
     def test_the_frame_is_the_approved_one(self):
-        # proto/pages/core/zz-games.js: the game fills the screen, with one round back button over it
+        # proto/pages/core/zz-games.js and dist/index.html `.gm-back`: the game fills the screen, one round back button over it
         shell = code(SHELL)
         inset = body(shell, 'private var barInset: CGFloat')
         self.assertIn('model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0', inset)
         self.assertEqual(shell.count('.padding(.top, barInset)'), 1)
         self.assertIn('web.scrollView.topEdgeEffect.isHidden = true', shell)
-        self.assertIn('showsBack: true', body(shell, 'private var frame: some View'))
+        frame = body(shell, 'private var frame: some View')
+        self.assertIn('floats: floatsBack, gameHasBack: orientGame && gameBack.now.ownBack && !gaveUp', frame)
+        # a bar over the game takes the taps of the game's own first row
+        self.assertIn('.toolbar(floatsBack ? .hidden : .automatic, for: .navigationBar)', frame)
         close = body(code('CheinUI/Sources/L19Games/L19Chrome.swift'), 'struct L19RunClose: ViewModifier')
-        self.assertIn('systemImage: "chevron.backward"', close)
+        back = body(close, 'private var floatingBack: some View')
+        for word in ['if running, floats, !gameHasBack', 'CheinPaperGlassStyle()', '.padding(.leading, 12)', '.padding(.top, 56)']:
+            self.assertIn(word, back)
         # the system's back swipe would close the game when a map is dragged
         self.assertIn('.navigationBarBackButtonHidden(running)', close)
+
+    def test_one_back_arrow_at_a_time(self):
+        # the names the page script looks for exist in the owner's game; the script only reads the page
+        helper = code('CheinUI/Sources/L19Games/L19GameBack.swift')
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        self.assertIn("querySelectorAll('.tophd>.cb')", helper)
+        self.assertIn("class: 'cb ' + (cls || ''), onclick: on, 'aria-label': label", game)
+        arrows = re.findall(r"circleBtn\('back'", game)
+        rows = re.findall(r"h\('div', \{class: 'tophd(?: static)?'\}, circleBtn\('back'", game)
+        self.assertGreater(len(rows), 5)
+        self.assertEqual(len(arrows), len(rows), 'a back arrow of the game outside its first row')
+        self.assertIn("getElementById('side')", helper)
+        self.assertIn("side.classList.toggle('open')", game)
+        self.assertRegex(game, r'\.sidebtn\{display:none;position:fixed;right:12px;bottom:calc\(96px \+ env\(safe-area-inset-bottom,0px\)\);width:46px;height:46px')
+        for word in ['.click(', 'innerHTML', 'style.', '.remove(', 'classList.add', 'classList.toggle', 'appendChild']:
+            self.assertNotIn(word, helper)
+        shell = code(SHELL)
+        self.assertEqual(shell.count('L19GameBackRelay.attach('), 2)
+        self.assertEqual(shell.count('L19GameBackRelay.detach('), 2)
+        self.assertEqual(shell.count('L19GameBackRelay.continued('), 2)
+
+    def test_the_channel_button_stands_over_the_games_own(self):
+        corner = body(code(BUTTON), 'struct L19CityCorner: View')
+        for word in ['.padding(.trailing, 12)', '.padding(.bottom, 96 + 46 + 10)', 'alignment: .bottomTrailing', '.opacity(gameBack.now.panel ? 0 : 1)']:
+            self.assertIn(word, corner)
+        self.assertIn('.buttonStyle(CheinPaperGlassStyle())', body(code(BUTTON), 'struct L19CityChannelButton: View'))
 
     def test_the_close_rules_survive(self):
         shell = code(SHELL)

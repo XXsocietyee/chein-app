@@ -2,21 +2,30 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-/// Bottom leading over City Orienteering: the channel button and an arriving invite once the channel is available
-/// (`playTogether` is on), until then the 队伍 button.
+/// Over City Orienteering: the channel button and an arriving invite once the channel is available (`playTogether` is on),
+/// until then the 队伍 button.
 struct L19CityCorner: View {
     let pageID: String
     @ObservedObject private var play = L19CityPlay.shared
+    @ObservedObject private var gameBack = L19GameBackState.shared
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         if play.available {
             ZStack(alignment: .top) {
+                // One column with the game's own round button (`.sidebtn`: 46 pt, 12 from the right, 96 from the bottom), 10 pt
+                // above it. Bottom left would lie on the pet's text field. Hidden, not removed, while the game's panel is
+                // open: removing it means "the player left" (L19CityVisitMark).
                 L19CityChannelButton(pageID: pageID)
-                    .padding(.leading, 14)
-                    .padding(.bottom, CheinRadius.xs)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .opacity(gameBack.now.panel ? 0 : 1)
+                    .allowsHitTesting(!gameBack.now.panel)
+                    .accessibilityHidden(gameBack.now.panel)
+                    .padding(.trailing, 12)
+                    .padding(.bottom, 96 + 46 + 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 L19CityInviteNotice(visit: CheinCityShell.Visit(pageID: pageID, lang: lang))
+                    // Below the back button and the game's first row.
+                    .padding(.top, CheinHit.minimum)
             }
         } else {
             L19TeamPanelOverlay()
@@ -34,7 +43,6 @@ struct L19CityChannelButton: View {
     @State private var opensSignIn = false
     /// The channel closed for 登录; it opens again once the player has signed in.
     @State private var returnAfterSignIn: String?
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 48
     @Environment(\.cheinLang) private var lang
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cheinFrameOpen) private var frameOpen
@@ -56,8 +64,12 @@ struct L19CityChannelButton: View {
         Button {
             returnAfterSignIn = nil
             open = true
-        } label: { icon }
-            .buttonStyle(L19Press())
+        } label: {
+            // The size of the game's round button under it; the kit's style keeps at least 44 pt.
+            Image(systemName: "bubble.left.and.bubble.right").frame(width: 46, height: 46)
+        }
+            .buttonStyle(CheinPaperGlassStyle())
+            .overlay(alignment: .topTrailing) { number }
             .accessibilityLabel(Text(L19CityChannelCopy.channel.text(lang)))
             .accessibilityValue(badge.map { Text(verbatim: String($0)) } ?? Text(verbatim: ""))
             .background { L19CityVisitMark(pageID: pageID).accessibilityHidden(true) }
@@ -91,26 +103,19 @@ struct L19CityChannelButton: View {
         frameOpen?("login")
     }
 
-    private var icon: some View {
-        let side = max(size, CheinHit.minimum)
-        return Image(systemName: "person.2")
-            .font(.chein(.body, weight: .medium))
-            .foregroundStyle(Color.white)
-            .frame(width: side, height: side)
-            .background(L19TeamPanelPalette.control, in: Circle())
-            .overlay(alignment: .topTrailing) {
-                if let badge {
-                    Text(verbatim: badge > 99 ? "99+" : String(badge))
-                        .font(.chein(.caption, weight: .bold).monospacedDigit())
-                        .foregroundStyle(Color.black)
-                        .padding(.horizontal, 5)
-                        .frame(minWidth: 19, minHeight: 19)
-                        .background(Color.white, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.black, lineWidth: 2))
-                        .offset(x: 2, y: -3)
-                        .accessibilityHidden(true)
-                }
-            }
+    @ViewBuilder private var number: some View {
+        if let badge {
+            Text(verbatim: badge > 99 ? "99+" : String(badge))
+                .font(.chein(.caption, weight: .bold).monospacedDigit())
+                .foregroundStyle(Color.black)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 19, minHeight: 19)
+                .background(Color.white, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.black, lineWidth: 2))
+                .offset(x: 2, y: -3)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
