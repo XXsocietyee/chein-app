@@ -82,6 +82,16 @@ public struct L06MessagesScreen: View {
     }
 }
 
+/// Hands the pop of a hosted first page to the session, for a page that leaves by itself (隐藏会话, 返回).
+private struct L06LeavesHostedPage: ViewModifier {
+    @Environment(\.cheinLanePop) private var pop
+    let session: L06Session
+
+    func body(content: Content) -> some View {
+        content.onAppear { if let pop { session.leave = pop } }
+    }
+}
+
 @MainActor
 private struct L06RouteStack: View {
     @StateObject private var session: L06Session
@@ -103,6 +113,7 @@ private struct L06RouteStack: View {
         } chrome: { page in
             page
                 .overlay { L06Chrome() }
+                .modifier(L06LeavesHostedPage(session: session))
                 .environmentObject(session)
         }
         .environmentObject(session)

@@ -19,7 +19,6 @@ struct ChannelRoot: View {
     @ObservedObject private var store = L01ChanStore.shared
     @State private var lift: L01ChanLift?
     @State private var serverQuery = ""
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var dmQuery = ""
     @State private var openRow: String?
     @State private var switches = 0
@@ -42,7 +41,7 @@ struct ChannelRoot: View {
                     .padding(.top, CheinSpace.rowHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 } else if state == "loading" {
-                    loading
+                    L01ChanLoading()
                 } else {
                     VStack(spacing: 0) {
                         if session.channelFromClub { backBar }
@@ -97,132 +96,55 @@ struct ChannelRoot: View {
     // MARK: back bar (owner 12-12: channel opened from a club has a way back)
 
     private var backBar: some View {
-        HStack {
-            Button { session.open("clubs") } label: {
-                HStack(spacing: 2) {
-                    Image(systemName: "chevron.left")
-                        .font(.chein(.body, weight: .semibold))
-                    L01Text(CheinCopy(zh: "俱乐部", en: "Club"))
-                        .font(.chein(.body, weight: .medium))
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinRadius.xs)
-                .frame(minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(L01PressStyle(scale: 0.94))
-            .accessibilityLabel(Text(CheinCopy(zh: "返回俱乐部", en: "Back to club").text(lang)))
-            Spacer()
-        }
-        .padding(.horizontal, CheinRadius.xs)
-    }
-
-    // MARK: loading (discord.js inner(): 5 rail squares, banner block, 6 bars)
-
-    private var loading: some View {
-        HStack(alignment: .top, spacing: 0) {
-            VStack(spacing: CheinRadius.xs) {
-                ForEach(0..<5, id: \.self) { _ in
-                    CheinRadius.continuous(CheinRadius.card)
-                        .fill(CheinColor.surface)
-                        .frame(width: L01ChanMetric.icon, height: L01ChanMetric.icon)
-                }
-            }
-            .padding(.vertical, CheinRadius.xs)
-            .frame(width: L01ChanMetric.rail)
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                Rectangle()
-                    .fill(CheinColor.surface)
-                    .frame(height: L01ChanMetric.banner)
-                GeometryReader { geo in
-                    VStack(alignment: .leading, spacing: CheinRadius.s) {
-                        ForEach([0.6, 0.8, 0.7, 0.5, 0.75, 0.65], id: \.self) { width in
-                            CheinRadius.continuous(CheinRadius.xs)
-                                .fill(CheinColor.surface)
-                                .frame(width: geo.size.width * width, height: 18)
-                        }
-                    }
-                }
-                .padding(.horizontal, CheinRadius.s)
-                .padding(.top, CheinRadius.xs)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(CheinColor.surface.opacity(0.4))
-            .clipShape(L01ChanPanelShape())
-        }
-        .modifier(L01ChanShimmer())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        L01ChanBackBar(title: CheinCopy(zh: "俱乐部", en: "Club"), label: CheinCopy(zh: "返回俱乐部", en: "Back to club")) { session.open("clubs") }
     }
 
     // MARK: rail
 
     private var rail: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: CheinRadius.xs) {
-                L01ChanRailButton(
-                    content: .symbol("message.fill"),
-                    tint: CheinColor.secondaryFill,
-                    selected: selection == "dm",
-                    unread: dmUnread > 0,
-                    badge: dmUnread,
-                    muted: false,
-                    label: dmUnread > 0
-                        ? CheinCopy(zh: "消息，\(dmUnread) 条未读", en: "Messages, \(dmUnread) unread")
-                        : CheinCopy(zh: "消息", en: "Messages"),
-                    dm: true
-                ) { select("dm") }
-                Capsule()
-                    .fill(CheinColor.secondaryFill)
-                    .frame(width: 32, height: 2)
-                    .padding(.vertical, 2)
-                if state != "empty" {
-                    ForEach(session.visibleServers) { server in
-                        let sums = totals(server)
-                        let muted = session.mutedServers.contains(server.id)
-                        L01ChanRailButton(
-                            content: L01Pictures.cServerIcon(server.id).map { L01ChanRailButton.Face.picture($0) } ?? .mark(server.mark),
-                            tint: L01ChanLook.tint(server.id),
-                            selected: selection == server.id,
-                            unread: sums.unread > 0,
-                            badge: sums.mention,
-                            muted: muted,
-                            label: railLabel(server, sums),
-                            dm: false
-                        ) { select(server.id) }
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    }
+        L01ChanRail {
+            L01ChanRailMessages(selected: selection == "dm", unread: dmUnread) { select("dm") }
+            if state != "empty" {
+                ForEach(session.visibleServers) { server in
+                    let sums = totals(server)
+                    let muted = session.mutedServers.contains(server.id)
+                    L01ChanRailButton(
+                        content: L01Pictures.cServerIcon(server.id).map { L01ChanRailButton.Face.picture($0) } ?? .mark(server.mark),
+                        tint: L01ChanLook.tint(server.id),
+                        selected: selection == server.id,
+                        unread: sums.unread > 0,
+                        badge: sums.mention,
+                        muted: muted,
+                        label: railLabel(server, sums),
+                        dm: false
+                    ) { select(server.id) }
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
-                L01ChanRailButton(
-                    content: .symbol("plus"),
-                    tint: CheinColor.surface,
-                    selected: false,
-                    unread: false,
-                    badge: 0,
-                    muted: false,
-                    label: CheinCopy(zh: "创建或加入服务器", en: "Create or join a server"),
-                    dm: false,
-                    action: true
-                ) { session.open("dc-server-create") }
-                L01ChanRailButton(
-                    content: .symbol("safari"),
-                    tint: CheinColor.surface,
-                    selected: false,
-                    unread: false,
-                    badge: 0,
-                    muted: false,
-                    label: CheinCopy(zh: "发现俱乐部", en: "Discover clubs"),
-                    dm: false,
-                    action: true
-                ) { session.open("clubs") }
             }
-            .padding(.top, CheinRadius.xs)
-            .padding(.bottom, CheinSpace.rowHeight * 2)
-            .animation(reduce ? nil : CheinMotion.pop, value: session.leftServers)
+            L01ChanRailButton(
+                content: .symbol("plus"),
+                tint: CheinColor.surface,
+                selected: false,
+                unread: false,
+                badge: 0,
+                muted: false,
+                label: CheinCopy(zh: "创建或加入服务器", en: "Create or join a server"),
+                dm: false,
+                action: true
+            ) { session.open("dc-server-create") }
+            L01ChanRailButton(
+                content: .symbol("safari"),
+                tint: CheinColor.surface,
+                selected: false,
+                unread: false,
+                badge: 0,
+                muted: false,
+                label: CheinCopy(zh: "发现俱乐部", en: "Discover clubs"),
+                dm: false,
+                action: true
+            ) { session.open("clubs") }
         }
-        .frame(width: L01ChanMetric.rail)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(CheinCopy(zh: "服务器", en: "Server").text(lang)))
+        .animation(reduce ? nil : CheinMotion.pop, value: session.leftServers)
     }
 
     private func railLabel(_ server: L01Fixtures.Server, _ totals: (unread: Int, mention: Int)) -> CheinCopy {
@@ -289,19 +211,7 @@ struct ChannelRoot: View {
                     ? .opacity
                     : .asymmetric(insertion: .offset(x: 14).combined(with: .opacity), removal: .opacity))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(alignment: .top) {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                CheinColor.surface.opacity(0.56)
-            }
-            .clipShape(L01ChanPanelShape())
-            .overlay(L01ChanPanelShape().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        }
-        .clipShape(L01ChanPanelShape())
-        // ref handoff/parity-ref-1220/all/channel.jpg: the panel and its list run on under the dock (the dock is a
-        // bottom safe-area inset; every panel list already ends with dock-height padding), no hard edge above it.
-        .ignoresSafeArea(.container, edges: .bottom)
+        .modifier(L01ChanPanelFrame())
     }
 
     @ViewBuilder
@@ -378,57 +288,17 @@ struct ChannelRoot: View {
 
     private func banner(_ server: L01Fixtures.Server) -> some View {
         let muted = session.mutedServers.contains(server.id)
-        let tint = L01ChanLook.tint(server.id)
-        return ZStack(alignment: .bottomLeading) {
-            // `.dc-banner{background:center 30%/cover}` over the raised fill, then its ::before 5% → 72% scrim.
-            tint.opacity(0.35)
+        return L01ChanServerBanner(
+            name: server.name,
+            line: CheinCopy(zh: "\(server.online) 在线 · \(server.members) 位成员", en: "\(server.online) online · \(server.members) \(server.members == 1 ? "member" : "members")"),
+            online: true,
+            muted: muted,
+            tint: L01ChanLook.tint(server.id),
+            tap: { session.presentSheet(.server) },
+            menu: { present(L01ChanLift(frame: $0, preview: nil, title: nil, items: serverMenu(server))) }
+        ) {
             CheinPicture(L01Pictures.cServerBanner(server.id))
-                .accessibilityHidden(true)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.05), CheinColor.ground.opacity(0.72)], startPoint: .top, endPoint: .bottom)
-            HStack(alignment: .bottom, spacing: CheinRadius.xs) {
-                Button { session.presentSheet(.server) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            L01Text(server.name)
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .multilineTextAlignment(.leading)
-                            if muted {
-                                Image(systemName: "bell.slash.fill")
-                                    .font(.chein(.footnote, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.caption, weight: .bold))
-                                .foregroundStyle(CheinColor.textSecondary)
-                        }
-                        HStack(spacing: 6) {
-                            Circle().fill(CheinColor.success).frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            L01Text(CheinCopy(zh: "\(server.online) 在线 · \(server.members) 位成员", en: "\(server.online) online · \(server.members) \(server.members == 1 ? "member" : "members")"))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textSecondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L01PressStyle(scale: 0.97))
-                .accessibilityLabel(Text(CheinCopy(zh: "服务器信息", en: "Server info").text(lang)))
-                .accessibilityValue(Text(server.name.text(lang)))
-                L01ChanAnchor { frame in
-                    L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu")) {
-                        present(L01ChanLift(frame: frame(), preview: nil, title: nil, items: serverMenu(server)))
-                    }
-                }
-            }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.s)
-            .padding(.vertical, CheinRadius.s)
         }
-        .frame(height: L01ChanMetric.banner)
-        .clipped()
-        .animation(reduce ? nil : CheinMotion.pop, value: muted)
     }
 
     private func headerButtons(_ server: L01Fixtures.Server) -> some View {
@@ -483,45 +353,16 @@ struct ChannelRoot: View {
             return true
         }
         return VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 0) {
-                Button {
-                    folds += 1
-                    withAnimation(reduce ? nil : CheinMotion.push) {
-                        if session.closedRooms.contains(group.id) {
-                            session.closedRooms.remove(group.id)
-                        } else {
-                            session.closedRooms.insert(group.id)
-                        }
+            L01ChanCategoryHead(title: group.title, closed: closed, toggle: {
+                folds += 1
+                withAnimation(reduce ? nil : CheinMotion.push) {
+                    if session.closedRooms.contains(group.id) {
+                        session.closedRooms.remove(group.id)
+                    } else {
+                        session.closedRooms.insert(group.id)
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.down")
-                            .font(.chein(.caption, weight: .bold))
-                            .rotationEffect(.degrees(closed ? -90 : 0))
-                        L01Text(group.title)
-                            .font(.chein(.caption, weight: .bold))
-                            .tracking(0.6)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.leading, CheinRadius.s)
-                    // `.dc-cath`: 4 pt padding around a 12 px label (the tap area stays full width).
-                    .frame(maxWidth: .infinity, minHeight: CheinRadius.l, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(L01PressStyle(scale: 0.98))
-                .accessibilityValue(Text(closed
-                    ? CheinCopy(zh: "已收起", en: "Collapsed").text(lang)
-                    : CheinCopy(zh: "已展开", en: "Expanded").text(lang)))
-                L01IconButton(
-                    system: "plus",
-                    label: CheinCopy(zh: "在\(group.title.zh)中创建频道", en: "Create channel in \(group.title.en)")
-                ) { session.open("dc-channel-create") }
-                .foregroundStyle(CheinColor.textSecondary)
-                .scaleEffect(0.8)
-                .padding(.vertical, -CheinRadius.xs)
-                .padding(.trailing, CheinRadius.xs / 2)
-            }
+            }, add: { session.open("dc-channel-create") })
             ForEach(rooms) { room in
                 roomRow(room, closed: closed)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -562,44 +403,15 @@ struct ChannelRoot: View {
     }
 
     private func roomLabel(_ room: L01Fixtures.Room) -> some View {
-        let unread = roomUnread(room)
-        let mention = roomMention(room)
-        let symbol = room.kind == "announce" ? "megaphone.fill" : "number"
-        return HStack(spacing: CheinRadius.xs) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .medium))
-                .frame(width: 22)
-                .opacity(unread ? 1 : 0.75)
-            L01Text(room.name)
-                .font(.chein(.subhead, weight: unread ? .semibold : .medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if room.kind == "announce" {
-                Image(systemName: "lock.fill")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            if session.mutedRooms.contains(room.id) {
-                Image(systemName: "bell.slash")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            if mention > 0 {
-                L01ChanCount(value: mention, muted: false)
-                    .accessibilityLabel(Text(CheinCopy(zh: "\(mention) 条提及", en: "\(mention) mentions").text(lang)))
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
-        .foregroundStyle(unread || mention > 0 ? CheinColor.textPrimary : CheinColor.textSecondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, CheinRadius.xs)
-        .frame(minHeight: CheinSpace.side * 2 + 3)
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(CheinColor.textPrimary)
-                .frame(width: 4, height: unread ? 8 : 0)
-                .offset(x: -CheinRadius.xs)
-                .animation(reduce ? nil : CheinMotion.pop, value: unread)
-        }
+        L01ChanRoomLabel(
+            name: room.name,
+            symbol: room.kind == "announce" ? "megaphone.fill" : "number",
+            locked: room.kind == "announce",
+            muted: session.mutedRooms.contains(room.id),
+            unread: roomUnread(room),
+            count: roomMention(room),
+            countLabel: CheinCopy(zh: "\(roomMention(room)) 条提及", en: "\(roomMention(room)) mentions")
+        )
     }
 
     private func voiceRow(_ room: L01Fixtures.Room, closed: Bool) -> some View {
@@ -742,33 +554,11 @@ struct ChannelRoot: View {
             let haystack = [item.title.zh, item.title.en, item.body.zh, item.body.en].joined(separator: " ")
             return haystack.localizedCaseInsensitiveContains(query)
         }
-        let header = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
-            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                header {
-                    L01Text(CheinCopy(zh: "消息", en: "Messages"))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
-                    HStack(spacing: CheinRadius.xs) {
-                        L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
-                            session.open("im-new")
-                        }
-                        L01ChanAnchor { frame in
-                            L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                                present(L01ChanLift(frame: frame(), preview: nil, title: nil, items: messagesMore))
-                            }
-                        }
-                    }
-                    .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
+                L01ChanMessagesHead(write: { session.open("im-new") }) {
+                    present(L01ChanLift(frame: $0, preview: nil, title: nil, items: messagesMore))
                 }
-                .padding(.leading, CheinSpace.side)
-                .padding(.trailing, CheinRadius.s)
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, 2)
                 if state == "offline" {
                     L01ChanBanner(text: CheinCopy(zh: "网络未连接，显示的是缓存内容", en: "No connection; showing cached content"))
                         .padding(.horizontal, CheinRadius.s)
@@ -810,13 +600,6 @@ struct ChannelRoot: View {
                     .padding(.horizontal, CheinRadius.xs)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text(CheinCopy(zh: "消息", en: "Messages").text(lang)))
-                    L01Text(CheinCopy(zh: "左滑一行可标已读、免打扰或删除，长按查看更多操作", en: "Swipe a row left to mark read, mute or delete. Long-press for more."))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, 18)
                 }
             }
             .padding(.bottom, CheinSpace.rowHeight * 2 + CheinSpace.sectionTop)
@@ -857,101 +640,7 @@ struct ChannelRoot: View {
     }
 
     private func messageRow(_ item: L01ChanItem) -> some View {
-        let count = unreadCount(item)
-        let muted = isMuted(item)
-        let current = status(item)
-        let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-        let detail = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.xs))
-        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 11) {
-            ZStack(alignment: .bottomTrailing) {
-                if let symbol = item.symbol {
-                    Image(systemName: symbol)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(item.tint, in: Circle())
-                } else if let picture = item.picture {
-                    CheinPicture(picture)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .clipShape(Circle())
-                } else {
-                    L01ChanAvatar(glyph: item.glyph, tint: item.tint, size: CheinHit.minimum)
-                }
-                if let badge = item.badge {
-                    Image(systemName: badge)
-                        .font(.chein(.caption, weight: .bold))
-                        .imageScale(.small)
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: 20, height: 20)
-                        .background(item.badgeTint, in: Circle())
-                        .overlay(Circle().stroke(CheinColor.surface, lineWidth: 2.5))
-                        .offset(x: 3, y: 3)
-                }
-            }
-            .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                heading {
-                    Text(item.title.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let tag = item.tag {
-                        L01ChanTag(title: tag, symbol: item.kind == .sent || item.kind == .outvite ? "paperplane.fill" : nil, tone: .neutral)
-                    }
-                    if muted {
-                        Image(systemName: "bell.slash.fill")
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
-                    }
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
-                    Text(item.time.text(lang))
-                        .font(.chein(.caption).monospacedDigit())
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
-                }
-                detail {
-                    Text(item.body.text(lang))
-                        .font(.chein(.footnote))
-                        .lineSpacing(1.5)
-                        .foregroundStyle(count > 0 ? CheinColor.textSecondary : CheinColor.textTertiary)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    trailing(item, count: count, muted: muted, status: current)
-                }
-            }
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private func trailing(_ item: L01ChanItem, count: Int, muted: Bool, status: L01ChanStatus?) -> some View {
-        switch item.kind {
-        case .conv:
-            if count > 0 {
-                L01ChanCount(value: count, muted: muted)
-                    .transition(.scale.combined(with: .opacity))
-            }
-        case .note:
-            if count > 0 {
-                Circle()
-                    .fill(CheinColor.accent)
-                    .frame(width: 10, height: 10)
-                    .accessibilityLabel(Text(CheinCopy(zh: "未读", en: "Unread").text(lang)))
-                    .transition(.scale.combined(with: .opacity))
-            }
-        default:
-            if let status {
-                L01ChanStatusChip(status: status)
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
+        L01ChanMessageRow(item: item, count: unreadCount(item), muted: isMuted(item), status: status(item))
     }
 
     // MARK: message actions
@@ -1167,7 +856,7 @@ enum L01ChanSpace {
     static let name = "l01chan"
 }
 
-fileprivate enum L01ChanMetric {
+enum L01ChanMetric {
     /// `.dc-rail` 72 pt, `.dc-sv .ic` 48 pt, `.dc-banner` 128 pt.
     static let rail: CGFloat = 72
     static let icon: CGFloat = 48
@@ -1175,11 +864,11 @@ fileprivate enum L01ChanMetric {
     static let swipeWidth: CGFloat = 72
 }
 
-fileprivate enum L01ChanKind {
+enum L01ChanKind {
     case conv, note, invite, outvite, sent
 }
 
-fileprivate enum L01ChanStatus {
+enum L01ChanStatus {
     case read, delivered, sending, recalled, pending, failed, wait, accepted, declined
 
     var title: CheinCopy {
@@ -1206,7 +895,7 @@ fileprivate enum L01ChanStatus {
     }
 }
 
-fileprivate enum L01ChanTone {
+enum L01ChanTone {
     case neutral, wait, ok, no
 
     var fill: Color {
@@ -1228,7 +917,7 @@ fileprivate enum L01ChanTone {
     }
 }
 
-fileprivate struct L01ChanItem: Identifiable {
+struct L01ChanItem: Identifiable {
     let id: String
     let kind: L01ChanKind
     let title: CheinCopy
@@ -1246,10 +935,12 @@ fileprivate struct L01ChanItem: Identifiable {
     var status: L01ChanStatus? = nil
     /// The avatar photo when the person has one (`CH.people[k].avatar`, e.g. 城瘾Hub).
     var picture: String? = nil
+    /// The live person's picture; the letter stands in while it loads and when it fails.
+    var avatar: URL? = nil
 }
 
 /// Server and person looks. The prototype uses photos and hex tints; here every tint is a CheinColor token.
-fileprivate enum L01ChanLook {
+enum L01ChanLook {
     /// `.dc-boost` pink (#FF73FA). Not in CheinDesign (frozen); kept lane-local and only used by the boost bar.
     static let boostPink = Color(red: 1, green: 115 / 255, blue: 250 / 255)
 
@@ -1320,12 +1011,14 @@ fileprivate enum L01ChanFeed {
 
 // MARK: - Rail button (.dc-sv)
 
-fileprivate struct L01ChanRailButton: View {
+struct L01ChanRailButton: View {
     enum Face {
         case symbol(String)
         case mark(String)
         /// `.dc-sv .ic img` — the server photo, cover-cropped into the squircle.
         case picture(String)
+        /// A live server's own picture; its letter stands in while it loads and when it fails.
+        case remote(URL, mark: String)
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1405,18 +1098,25 @@ fileprivate struct L01ChanRailButton: View {
                 .font(.chein(.title3, weight: .semibold))
                 .foregroundStyle(dm && selected ? CheinColor.primaryText : (action ? CheinColor.success : CheinColor.textPrimary))
         case .mark(let mark):
-            Text(mark)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+            letter(mark)
+        case .remote(let url, let mark):
+            CheinRemotePicture(url: url) { _ in letter(mark) }
+                .frame(width: L01ChanMetric.icon, height: L01ChanMetric.icon)
         case .picture(let path):
             CheinPicture(path)
                 .frame(width: L01ChanMetric.icon, height: L01ChanMetric.icon)
         }
     }
+
+    private func letter(_ mark: String) -> some View {
+        Text(mark)
+            .font(.chein(.title3, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+    }
 }
 
 /// `.dc-sv:active .ic{transform:translateY(1px) scale(.94)}`.
-fileprivate struct L01ChanRailPress: ButtonStyle {
+struct L01ChanRailPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
@@ -1427,13 +1127,13 @@ fileprivate struct L01ChanRailPress: ButtonStyle {
 
 // MARK: - Small parts
 
-fileprivate struct L01ChanPanelShape: Shape {
+struct L01ChanPanelShape: Shape {
     func path(in rect: CGRect) -> Path {
         UnevenRoundedRectangle(topLeadingRadius: CheinRadius.card, style: .continuous).path(in: rect)
     }
 }
 
-fileprivate struct L01ChanCount: View {
+struct L01ChanCount: View {
     let value: Int
     let muted: Bool
 
@@ -1448,7 +1148,7 @@ fileprivate struct L01ChanCount: View {
     }
 }
 
-fileprivate struct L01ChanAvatar: View {
+struct L01ChanAvatar: View {
     let glyph: String
     let tint: Color
     let size: CGFloat
@@ -1463,7 +1163,7 @@ fileprivate struct L01ChanAvatar: View {
     }
 }
 
-fileprivate struct L01ChanTag: View {
+struct L01ChanTag: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var symbol: String? = nil
@@ -1486,7 +1186,7 @@ fileprivate struct L01ChanTag: View {
     }
 }
 
-fileprivate struct L01ChanStatusChip: View {
+struct L01ChanStatusChip: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let status: L01ChanStatus
     @Environment(\.cheinLang) private var lang
@@ -1512,7 +1212,7 @@ fileprivate struct L01ChanStatusChip: View {
     }
 }
 
-fileprivate struct L01ChanSpeaking: View {
+struct L01ChanSpeaking: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -1533,7 +1233,7 @@ fileprivate struct L01ChanSpeaking: View {
     }
 }
 
-fileprivate struct L01ChanProgress: View {
+struct L01ChanProgress: View {
     let fraction: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
@@ -1556,7 +1256,7 @@ fileprivate struct L01ChanProgress: View {
     }
 }
 
-fileprivate struct L01ChanBanner: View {
+struct L01ChanBanner: View {
     let text: CheinCopy
 
     var body: some View {
@@ -1575,7 +1275,7 @@ fileprivate struct L01ChanBanner: View {
     }
 }
 
-fileprivate struct L01ChanSearch: View {
+struct L01ChanSearch: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let placeholder: CheinCopy
     @Binding var text: String
@@ -1614,7 +1314,7 @@ fileprivate struct L01ChanSearch: View {
     }
 }
 
-fileprivate struct L01ChanGlassButton: View {
+struct L01ChanGlassButton: View {
     let symbol: String
     let label: CheinCopy
     let action: () -> Void
@@ -1641,7 +1341,7 @@ fileprivate struct L01ChanGlassButton: View {
 }
 
 /// `.dc-hbtns button`: 58 pt tiles, `:active` scale .94.
-fileprivate struct L01ChanTile: View {
+struct L01ChanTile: View {
     let symbol: String
     let title: CheinCopy
     let action: () -> Void
@@ -1675,7 +1375,7 @@ fileprivate struct L01ChanTile: View {
     }
 }
 
-fileprivate struct L01ChanPill: View {
+struct L01ChanPill: View {
     let title: CheinCopy
     var symbol: String? = nil
     let primary: Bool
@@ -1706,10 +1406,10 @@ fileprivate struct L01ChanPill: View {
 }
 
 /// `.state-box`: centred icon disc, bold title, grey detail, optional white pill.
-fileprivate struct L01ChanStateBox: View {
+struct L01ChanStateBox: View {
     let symbol: String
     let title: CheinCopy
-    let detail: CheinCopy
+    var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
 
@@ -1720,7 +1420,7 @@ fileprivate struct L01ChanStateBox: View {
 }
 
 /// `.dc-sk` shimmer, as a pulse that respects Reduce Motion.
-fileprivate struct L01ChanShimmer: ViewModifier {
+struct L01ChanShimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     func body(content: Content) -> some View {
@@ -1731,7 +1431,7 @@ fileprivate struct L01ChanShimmer: ViewModifier {
 }
 
 /// `.msgx-item` entrance: rows rise 8 pt and fade in, 28 ms apart (first 8 rows).
-fileprivate struct L01ChanEntrance<Content: View>: View {
+struct L01ChanEntrance<Content: View>: View {
     let delay: Double
     @ViewBuilder var content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -1777,7 +1477,7 @@ fileprivate final class L01ChanFrameBox: ObservableObject {
 }
 
 /// Ignore the release of a recognized hold, including when the menu closes a swipe strip.
-fileprivate struct L01ChanPress: ViewModifier {
+struct L01ChanPress: ViewModifier {
     @Binding var pressed: Bool
     let onTap: () -> Void
     let onHold: () -> Void
@@ -1826,7 +1526,7 @@ fileprivate struct L01ChanPress: ViewModifier {
 }
 
 /// A channel row: tap opens, a 0.48 s hold lifts it (`.lp-press` scale .97 while holding).
-fileprivate struct L01ChanRoomButton<Content: View>: View {
+struct L01ChanRoomButton<Content: View>: View {
     let onTap: () -> Void
     let onHold: () -> Void
     @ViewBuilder var content: () -> Content
@@ -2034,7 +1734,7 @@ struct L01ChanLiftLayer: View {
 }
 
 /// `.ctx-menu button:active{background:rgba(255,255,255,.1)}`.
-fileprivate struct L01ChanMenuPress: ButtonStyle {
+struct L01ChanMenuPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(configuration.isPressed ? CheinColor.secondaryFill : Color.clear)
@@ -2044,7 +1744,7 @@ fileprivate struct L01ChanMenuPress: ButtonStyle {
 
 // MARK: - Swipe row (zz-messages.js .msgx-item opts out of zz-ix.js via data-sw)
 
-fileprivate struct L01ChanAct: Identifiable {
+struct L01ChanAct: Identifiable {
     let id = UUID()
     let title: CheinCopy
     let symbol: String
@@ -2053,7 +1753,7 @@ fileprivate struct L01ChanAct: Identifiable {
 }
 
 /// A left drag only reveals actions. The user must choose one, even after a long pull.
-fileprivate struct L01ChanSwipeRow<Content: View>: View {
+struct L01ChanSwipeRow<Content: View>: View {
     let id: String
     let acts: [L01ChanAct]
     @Binding var openRow: String?
