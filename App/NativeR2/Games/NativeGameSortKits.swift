@@ -116,7 +116,7 @@ extension PlayKitScreen {
         if let feedback = nativeReasoningFeedback {
             Text(feedback.key)
                 .font(.body.weight(.bold))
-                .foregroundStyle(feedback.ok ? CYColor.successText : CYColor.dangerText)
+                .cyVerdictStyle(feedback.ok, success: CYColor.successText, danger: CYColor.dangerText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, CYSpacing.sm)
                 .padding(.horizontal, CYSpacing.md)
@@ -379,7 +379,7 @@ extension PlayKitScreen {
                     Label(ok ? LocalizedStringKey("playkit.classify.allRight") : LocalizedStringKey("playkit.classify.someWrong"),
                           systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                         .font(.headline)
-                        .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
+                        .cyVerdictStyle(ok, success: CYColor.successText, danger: CYColor.dangerText)
                         .accessibilityIdentifier("playkit.classify.verdict")
                 }
             }

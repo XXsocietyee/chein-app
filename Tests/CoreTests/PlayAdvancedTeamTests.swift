@@ -196,4 +196,24 @@ import XCTest
         current = try owner(2); transport.resumeResponse(); await read.value
         XCTAssertTrue(model.leaderboard.isEmpty); XCTAssertNil(model.leaderboardMetric); XCTAssertNil(model.teamProjection)
     }
+
+    // r17 #8: a lost entitlement is a full-screen state; an ordinary refusal stays inline.
+    func testLostEntitlementIsAFullScreenStateUntilClosedOrReadAgain() async throws {
+        let owner = try owner(); let transport = PlayRecoveryRecordingTransport(); prepare(transport)
+        let model = try make(transport, current: { owner }); await model.start(); model.beginTeamSurface()
+        transport.responses["/fixture/api/play/advanced/action"] = .reply(#"{"code":400,"msg":"当前报名资格已失效","errorCode":"QUALIFICATION_LOST"}"#, 200)
+        await model.submitTeamReview(try model.reviewTeamAction(.completeUnit))
+        XCTAssertEqual(model.refusal, PlayBusinessRefusal(tip: "当前报名资格已失效", next: .signup))
+        XCTAssertEqual(model.issue, .rejected(400, "当前报名资格已失效"))
+        model.dismissRefusal()
+        XCTAssertNil(model.refusal)
+    }
+    func testAnOrdinaryAdvancedRefusalStaysInline() async throws {
+        let owner = try owner(); let transport = PlayRecoveryRecordingTransport(); prepare(transport)
+        let model = try make(transport, current: { owner }); await model.start(); model.beginTeamSurface()
+        transport.responses["/fixture/api/play/advanced/action"] = .reply(#"{"code":400,"msg":"再看看","errorCode":"ROUND_CLOSED"}"#, 200)
+        await model.submitTeamReview(try model.reviewTeamAction(.completeUnit))
+        XCTAssertNil(model.refusal)
+        XCTAssertEqual(model.issue, .rejected(400, "再看看"))
+    }
 }

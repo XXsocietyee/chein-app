@@ -43,6 +43,7 @@ import SwiftUI
     @ViewBuilder var body: some View {
         Group {
             if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
+            else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal, close: { model.dismissRefusal(); dismiss() }) }
             else { currentContent }
         }
         // PLAY-r11-1: station 背景音乐 (`playKit.backgroundMusic`, MP pages/play/index.js:4175-4192, :1513-1518).
@@ -448,5 +449,23 @@ enum PlayAdvancedStatusWord {
         case "EXPIRED": return "playx.advanced.status.expired"
         default: return nil
         }
+    }
+}
+
+/// r17 #8: the full-screen state for a lost entitlement or a finished run (mini program `emptyTip` + `emptyKind`).
+/// Closing goes back to the station; the play-session list reads the server again and shows sign-up or the ending.
+struct PlayBusinessRefusalView: View {
+    let refusal: PlayBusinessRefusal
+    let close: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text(verbatim: refusal.tip) } icon: {
+                Image(systemName: refusal.next == .missing ? "flag.checkered" : "ticket")
+            }
+        } actions: {
+            CYPillButton("playx.refusal.close", action: close)
+                .accessibilityIdentifier("playx.refusal.close")
+        }
+        .accessibilityIdentifier("playx.refusal." + refusal.next.rawValue)
     }
 }

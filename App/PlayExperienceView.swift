@@ -3277,6 +3277,8 @@ struct PlayLeadGatherAvatars: View {
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval)
+                    // r17 #8: the station's D20 check (and its resend) runs here as on `SessionPlayRuntimeView`.
+                    .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
             }

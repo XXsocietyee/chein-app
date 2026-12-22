@@ -237,6 +237,10 @@ extension PlayExperienceService {
     public private(set) var pending: PlayAdvancedPending?
     public private(set) var phase = "idle"
     public private(set) var issue: PlayExperienceError?
+    /// r17 #8: the entitlement is gone or the run ended. The station shows it full screen; the journaled action keeps
+    /// its usual recovery, nothing is released because of it.
+    public private(set) var refusal: PlayBusinessRefusal?
+    public func dismissRefusal() { refusal = nil }
     public private(set) var leaderboard: [PlayWireValue] = []
     public private(set) var leaderboardPhase = "idle"
     public private(set) var playKitPresentation = AdvancedPlayKitPresentation(advancedOpen: true, playKitOpen: false)
@@ -833,7 +837,7 @@ extension PlayExperienceService {
             guard state.version >= (self.state?.version ?? state.version) else { throw PlayExperienceError.malformed }
         }
         if self.state?.version != state.version { clearAdvancedLeaderboard() }
-        self.state = state; issue = nil
+        self.state = state; issue = nil; refusal = nil
         if state.modInstallationRuntime != .null { modProofRequired = true }
         if modProofRequired && (modJournal == nil || (try? ModInstallationNativeRuntimeProof(state: state)) == nil) { issue = .persistenceUnavailable }
         if let record = modRecord, record.settled, (try? ModInstallationNativeRuntimeProof(state: state)) == record.proof {
@@ -847,6 +851,11 @@ extension PlayExperienceService {
     private func failure(_ error: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
         guard self.generation == generation else { return }
         guard currentSession() == session else { clearAdvancedLeaderboard(); self.state = nil; clearObjectCardReceipt(); phase = "stale"; return }
+        var error = error
+        if let refused = error as? PlayCommandRefusal {
+            refusal = PlayBusinessRefusal.state(errorCode: refused.errorCode, message: refused.message, selfPlay: activityID == 0)
+            error = PlayExperienceError.rejected(refused.code, refused.message) // Settled exactly like the plain rejection.
+        }
         issue = error as? PlayExperienceError ?? .unknownResult
         if modInstallationRecoveryRequired {
             clearAdvancedLeaderboard()

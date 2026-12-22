@@ -288,7 +288,8 @@ struct ProfileBadgesView: View {
         switch badge {
         case .identity: return ChannelCopy.text("勋章", "Badge", locale: locale)
         case .medal(let value):
-            return value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
+            return value.isStory ? ChannelCopy.text("剧情徽章", "Story badge", locale: locale)
+                : value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
                 : ChannelCopy.text("城市纪念章", "City medal", locale: locale)
         }
     }
@@ -379,7 +380,7 @@ enum ProfileBadgeSelection {
     var familyKey: LocalizedStringKey {
         switch self {
         case .identity: return "profile.badges.identities"
-        case .medal(let value): return value.isAchievement ? "profile.badges.achievements" : "profile.badges.medals"
+        case .medal(let value): return value.isStory ? "profile.badges.story" : value.isAchievement ? "profile.badges.achievements" : "profile.badges.medals"
         }
     }
 }
@@ -464,7 +465,8 @@ struct ProfileBadgeDetailView: View {
             let name = names[names.indices.contains(track) ? track : 0]
             return ChannelCopy.text(name.0, name.1, locale: locale)
         case .medal(let value):
-            return value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
+            return value.isStory ? ChannelCopy.text("剧情徽章", "Story badge", locale: locale)
+                : value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
                 : ChannelCopy.text("城市纪念章", "City medal", locale: locale)
         }
     }
