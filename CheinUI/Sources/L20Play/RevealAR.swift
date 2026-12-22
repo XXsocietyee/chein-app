@@ -392,7 +392,7 @@ struct RevealMarkerThumb: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { CheinColor.raised }
+                CheinAsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { CheinColor.raised }
             } else if sample {
                 CheinPicture(L20RevealSample.marker)
             } else {
@@ -431,7 +431,7 @@ struct RevealFlat: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { CheinColor.raised.aspectRatio(4 / 3, contentMode: .fit) }
+                CheinAsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { CheinColor.raised.aspectRatio(4 / 3, contentMode: .fit) }
             } else if sample {
                 CheinPicture(L20RevealSample.picture, mode: .fit)
                     .aspectRatio(16 / 9, contentMode: .fit)

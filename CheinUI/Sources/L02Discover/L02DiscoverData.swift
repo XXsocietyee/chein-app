@@ -485,7 +485,7 @@ struct L02LivePicture: View {
     var body: some View {
         if let url, let link = URL(string: url), link.scheme == "https" || link.scheme == "http" {
             Color.clear.overlay {
-                AsyncImage(url: link) { phase in
+                CheinAsyncImage(url: link) { phase in
                     if let image = phase.image {
                         image.resizable().aspectRatio(contentMode: .fill)
                     } else {

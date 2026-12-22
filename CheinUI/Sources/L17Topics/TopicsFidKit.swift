@@ -99,7 +99,7 @@ struct L17TdArt: View {
         ZStack {
             CheinColor.secondaryFill
             if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
-                AsyncImage(url: url) { phase in
+                CheinAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else if case .failure = phase, showsSymbol {
