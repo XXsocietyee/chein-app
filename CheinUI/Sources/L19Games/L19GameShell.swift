@@ -156,6 +156,8 @@ struct L19GameShell: View {
         .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost))
         // zzz-1219c-play-menu.js: menu / contact / holding / team-pos / board / station open their sheet on arrival.
         .task(id: model.state) { model.openPlayMenuState() }
+        // A game that gave up must not keep the next game of the same shell on the "missing" page.
+        .onChange(of: model.pageID) { gaveUp = false }
     }
 
     private func endNav() {
