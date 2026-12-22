@@ -96,7 +96,9 @@ struct MessagingMessageDetailView: View {
                             .accessibilityIdentifier("poll.messageEntry")
                         }
                     }
-                    if let notice = NativeChannelGovernanceNotice.parse(message: message, conversation: conversation, identity: identity) {
+                    // 1.0: moderation appeals are not served; the governance notice section is not drawn.
+                    if UnservedMessagesEntryGate.showsModerationAppeals,
+                       let notice = NativeChannelGovernanceNotice.parse(message: message, conversation: conversation, identity: identity) {
                         Section {
                             NavigationLink {
                                 if reader.identity == identity, currentSnapshot == message,
