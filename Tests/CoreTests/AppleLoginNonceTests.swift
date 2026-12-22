@@ -177,7 +177,7 @@ final class AppleLoginFormGateTests: XCTestCase {
     }
 
     func testEveryFormTheServiceSendsIsAccepted() async throws {
-        let transport = NonceFixtureTransport([(success, 200), (success, 200), (success, 200)])
+        let transport = NonceFixtureTransport([(success, 200), (success, 200), (success, 200), (success, 200)])
         let service = AuthChannelService(configuration: configuration, transport: transport)
         _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: "  Synthetic\n",
                                              familyName: "Fixture", rawNonce: nonce, authorizationCode: " c0de.synthetic ")
@@ -189,6 +189,10 @@ final class AppleLoginFormGateTests: XCTestCase {
         XCTAssertEqual(fields(of: transport.requests[1]), ["identityToken": "synthetic.apple.token"])
         XCTAssertEqual(fields(of: transport.requests[2])?["givenName"], String(repeating: "名", count: 30))
         XCTAssertEqual(fields(of: transport.requests[2])?["authorizationCode"]?.utf8.count, 2048)
+        // The cut at 30 characters lands on a space: the name is trimmed again, so the form still passes.
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: String(repeating: "x", count: 29) + " Synthetic",
+                                             familyName: nil, rawNonce: nil, authorizationCode: nil)
+        XCTAssertEqual(fields(of: transport.requests[3])?["givenName"], String(repeating: "x", count: 29))
     }
 
     func testUnknownMalformedOrDuplicateFieldsAreRefused() throws {

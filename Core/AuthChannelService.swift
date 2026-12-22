@@ -249,7 +249,8 @@ public struct AuthChannelService: AuthChannelServing {
         let cleaned = String(String.UnicodeScalarView(value.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return nil }
-        return String(cleaned.prefix(30))
+        // Trimmed again: the cut can end on a space, and the transport check admits only a value this rule leaves unchanged.
+        return String(cleaned.prefix(30)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
     private func login(_ endpoint: AuthEndpoint, fields: [String: String]) async throws -> LoginResult {
         let data = try await execute(endpoint, fields: fields)
