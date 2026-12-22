@@ -11,7 +11,7 @@ public enum L17Topics {
         CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out", "no-permission"]),
         CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out", "no-permission", "profit-empty", "profit-denied", "profit-error", "profit-login"]),
         CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected"]),
+        CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected", "report"]),
         CheinPageSpec(id: "topic-preview", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"]),

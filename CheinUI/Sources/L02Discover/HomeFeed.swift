@@ -583,7 +583,7 @@ struct L02HomeFeed: View {
         Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 CheinStamp(width: L02HFMetric.stampWidth, height: L02HFMetric.stampHeight) {
-                    L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
+                    L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id), title: topic.title.text(lang))
                 }
                 .padding(.bottom, 12)
                 CheinSealDot(

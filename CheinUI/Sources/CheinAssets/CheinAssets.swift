@@ -1,5 +1,6 @@
 import SwiftUI
 #if canImport(UIKit)
+import ImageIO
 import UIKit
 #endif
 
@@ -21,7 +22,35 @@ public enum CheinAssets {
         cache.setObject(decoded, forKey: key)
         return decoded
     }
+
+    private static let sizes = NSCache<NSString, NSValue>()
+
+    /// The picture's size from the file header, without decoding it (for layouts that need the aspect ratio first).
+    public static func pixelSize(_ path: String) -> CGSize? {
+        let key = path as NSString
+        if let hit = sizes.object(forKey: key) { return hit.cgSizeValue }
+        guard let url = fileURL(path),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (info[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+              let height = (info[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
+              width > 0, height > 0 else { return nil }
+        let turned = ((info[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) >= 5
+        let size = turned ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
+        sizes.setObject(NSValue(cgSize: size), forKey: key)
+        return size
+    }
     #endif
+
+    private static func fileURL(_ path: String) -> URL? {
+        // An empty name makes Bundle return the first file it finds.
+        guard !path.isEmpty else { return nil }
+        return Bundle.module.url(forResource: path, withExtension: nil, subdirectory: "assets")
+            ?? Bundle.module.url(forResource: "assets/" + path, withExtension: nil)
+    }
+
+    /// Whether the file is in the bundle. Unlike `exists` it does not read the picture, so a view can ask while drawing.
+    public static func isBundled(_ path: String) -> Bool { fileURL(path) != nil }
 
     public static func exists(_ path: String) -> Bool {
         #if canImport(UIKit)

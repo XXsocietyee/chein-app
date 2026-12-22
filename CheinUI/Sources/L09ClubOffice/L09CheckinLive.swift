@@ -108,13 +108,7 @@ struct L09CheckinRemoteImage<Fallback: View>: View {
 
     var body: some View {
         if let raw = url, raw.hasPrefix("http"), let link = URL(string: raw) {
-            CheinAsyncImage(url: link) { (phase: AsyncImagePhase) in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else {
-                    fallback()
-                }
-            }
+            CheinRemotePicture(url: link) { _ in fallback() }
         } else {
             fallback()
         }

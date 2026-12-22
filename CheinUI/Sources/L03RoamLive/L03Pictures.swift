@@ -13,8 +13,8 @@ struct L03Photo: View {
 
     private var ratio: CGFloat {
         #if canImport(UIKit)
-        if let image = CheinAssets.uiImage(path), image.size.height > 0 {
-            return image.size.width / image.size.height
+        if let size = CheinAssets.pixelSize(path) {
+            return size.width / size.height
         }
         #endif
         return 4.0 / 3.0

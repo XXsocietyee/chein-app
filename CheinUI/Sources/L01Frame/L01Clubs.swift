@@ -208,7 +208,7 @@ struct ClubsPage: View {
     private func clubRow(_ club: L01Fixtures.Club, sub: CheinCopy) -> CheinSealRowModel {
         CheinSealRowModel(
             id: club.id,
-            lead: .picture(AnyView(L01LivePicture(club.cover, sample: club.picture))),
+            lead: .picture(AnyView(L01LivePicture(club.cover, sample: club.picture, title: club.name.text(lang), symbol: "person.3"))),
             title: club.name.text(lang),
             subtitle: AnyView(Text(sub.text(lang)))
         ) {
@@ -384,7 +384,7 @@ private struct L01ClubsCard: View {
                 session.consumeTap { session.open("club-detail", params: ["id": club.id], fromCard: true) }
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    L01LivePicture(club.cover, sample: club.picture)
+                    L01LivePicture(club.cover, sample: club.picture, title: club.name.text(lang), symbol: "person.3")
                         .frame(maxWidth: .infinity)
                         .frame(height: L01ClubsMetric.cover)
                         .background(CheinSealTone.raised)
