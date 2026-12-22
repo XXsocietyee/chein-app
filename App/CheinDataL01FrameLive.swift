@@ -33,20 +33,12 @@ final class L01FrameLive: L01FrameData {
                 return .failed(message: "")
             }
         }
-        let home: ClubHome
-        do {
-            home = try await session.clubHome()
-        } catch {
-            return .failed(message: "")
-        }
+        async let homeRead = try? session.clubHome()
+        async let directoryRead = try? session.clubDirectory(name: nil)
+        guard let home: ClubHome = await homeRead else { return .failed(message: "") }
         // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there.
-        var directory: [ClubRecord] = home.nearby
-        do {
-            let listed: [ClubRecord] = try await session.clubDirectory(name: nil)
-            if !listed.isEmpty { directory = listed }
-        } catch {
-            directory = home.nearby
-        }
+        let listed: [ClubRecord] = await directoryRead ?? []
+        let directory: [ClubRecord] = listed.isEmpty ? home.nearby : listed
         var groups: [Int: Int] = [:]
         for event in home.events {
             groups[event.clubId, default: 0] += 1
@@ -117,24 +109,12 @@ final class L01FrameLive: L01FrameData {
 
     func l01Templates() async -> CheinLoad<L01LiveTemplates> {
         guard let session, session.isConfigured else { return .failed(message: "") }
-        let topics: [DiscoveryTopicTemplate]
-        do {
-            topics = try await session.discoveryTopicTemplates()
-        } catch {
-            return .failed(message: "")
-        }
-        var plays: [DiscoveryPlayTemplate] = []
-        do {
-            plays = try await session.discoveryPlayTemplates(keyword: "", packType: .single)
-        } catch {
-            plays = []
-        }
-        var categories: [DiscoveryCategory] = []
-        do {
-            categories = try await session.discoveryCategories(type: 4)
-        } catch {
-            categories = []
-        }
+        async let topicsRead = try? session.discoveryTopicTemplates()
+        async let playsRead = try? session.discoveryPlayTemplates(keyword: "", packType: .single)
+        async let categoriesRead = try? session.discoveryCategories(type: 4)
+        guard let topics: [DiscoveryTopicTemplate] = await topicsRead else { return .failed(message: "") }
+        let plays: [DiscoveryPlayTemplate] = await playsRead ?? []
+        let categories: [DiscoveryCategory] = await categoriesRead ?? []
         let value = L01LiveTemplates(
             themes: topics.map(L01FrameLive.theme),
             games: plays.map(L01FrameLive.game),
@@ -210,39 +190,30 @@ final class L01FrameLive: L01FrameData {
 
     func l01Roam() async -> CheinLoad<L01LiveRoam> {
         guard let session else { return .failed(message: "") }
-        var tickets: [L01LiveTemplate] = []
-        var ticketsRead = false
-        if session.isConfigured {
-            do {
-                let topics: [DiscoveryTopicTemplate] = try await session.discoveryTopicTemplates()
-                tickets = topics.prefix(3).map(L01FrameLive.theme)
-                ticketsRead = true
-            } catch {
-                tickets = []
-            }
+        async let topicsRead = roamTopics(session)
+        async let activitiesRead = try? session.activities(page: 1, keyword: "")
+        let topics: [DiscoveryTopicTemplate]? = await topicsRead
+        let rows: [ActivitySummary]? = await activitiesRead
+        guard topics != nil || rows != nil else { return .failed(message: "") }
+        let tickets: [L01LiveTemplate] = (topics ?? []).prefix(3).map(L01FrameLive.theme)
+        let activities: [L01LiveActivity] = (rows ?? []).prefix(6).map { row in
+            L01LiveActivity(
+                id: String(row.id),
+                title: row.name,
+                startDate: row.startDate ?? "",
+                place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
+                distanceMeters: row.distanceMeters,
+                coverURL: L01FrameLive.nonempty(row.imageURL),
+                productType: row.productType
+            )
         }
-        var activities: [L01LiveActivity] = []
-        var activitiesRead = false
-        do {
-            let rows: [ActivitySummary] = try await session.activities(page: 1, keyword: "")
-            activities = rows.prefix(6).map { row in
-                L01LiveActivity(
-                    id: String(row.id),
-                    title: row.name,
-                    startDate: row.startDate ?? "",
-                    place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
-                    distanceMeters: row.distanceMeters,
-                    coverURL: L01FrameLive.nonempty(row.imageURL),
-                    productType: row.productType
-                )
-            }
-            activitiesRead = true
-        } catch {
-            activities = []
-        }
-        guard ticketsRead || activitiesRead else { return .failed(message: "") }
         let value = L01LiveRoam(tickets: tickets, activities: activities)
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+    }
+
+    private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
+        guard session.isConfigured else { return nil }
+        return try? await session.discoveryTopicTemplates()
     }
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
@@ -285,16 +256,20 @@ final class L01FrameLive: L01FrameData {
 
     func l01HomeCounts() async -> L01LiveHomeCounts {
         guard let session, session.isSignedIn else { return L01LiveHomeCounts(unread: nil, tickets: nil) }
-        var unread: Int?
+        async let unread = unreadMessages(session)
+        async let tickets = usableTickets(session)
+        return await L01LiveHomeCounts(unread: unread, tickets: tickets)
+    }
+
+    private func unreadMessages(_ session: AppSession) async -> Int? {
         let inbox: MessagingSessionReader = session.messagingReader
-        if inbox.isConfigured, let rows = try? await inbox.messagingConversations() {
-            unread = rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
-        }
-        var tickets: Int?
-        if let wallet = try? await session.ticketWalletReader.ticketWallet() {
-            tickets = wallet.tickets.filter { $0.isWalletUsable }.count
-        }
-        return L01LiveHomeCounts(unread: unread, tickets: tickets)
+        guard inbox.isConfigured, let rows = try? await inbox.messagingConversations() else { return nil }
+        return rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
+    }
+
+    private func usableTickets(_ session: AppSession) async -> Int? {
+        guard let wallet = try? await session.ticketWalletReader.ticketWallet() else { return nil }
+        return wallet.tickets.filter { $0.isWalletUsable }.count
     }
 
     private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
@@ -371,25 +346,25 @@ final class L01FrameLive: L01FrameData {
     // MARK: 主页
 
     /// Same readers as 个人主页 (`socialAccountReader`), 成长中心 (`growthCenterReader`) and 我的订单
-    /// (`ownedOrderReader`, first page). A part that cannot be read stays nil; only a failure of all three fails.
+    /// (`ownedOrderReader`, first page) and the stamp total, read at the same time (`L01ProfileRead`). A part that cannot
+    /// be read stays nil; only a failure of all of them fails.
     func l01Profile() async -> CheinLoad<L01LiveProfile> {
         guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
-        var profile: SocialPublicProfile?
-        let accountReader: SocialAccountSessionReader = session.socialAccountReader
-        if accountReader.isConfigured, let read = try? await accountReader.publicProfile(memberID: owner), read.id == owner {
-            profile = read
-        }
-        var center: GrowthCenterRecord?
-        var progress: GrowthPlayProgress?
-        var rank: Int?
-        let growthReader = session.growthCenterReader
-        if growthReader.isAuthenticated, let overview = try? await growthReader.overview() {
-            center = overview.center.value
-            progress = overview.progress.value
-            rank = overview.rank.value?.me.rank
-        }
+        let read = await L01ProfileRead.parts(
+            isCurrent: { session.account?.id == owner },
+            hasGrowth: { (overview: GrowthCenterOverview) in overview.center.value != nil || overview.progress.value != nil },
+            profile: { await self.ownProfile(session, owner: owner) },
+            growth: { await self.growthOverview(session) },
+            orders: { try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) },
+            stamps: { await self.stampTotal() })
+        guard let read else { return .failed(message: "") }
+        let profile: SocialPublicProfile? = read.profile
+        let center: GrowthCenterRecord? = read.growth?.center.value
+        let progress: GrowthPlayProgress? = read.growth?.progress.value
+        let rank: Int? = read.growth?.rank.value?.me.rank
+        let stamps: Int? = read.stamps
         var orders: [L01LiveOrderCard]?
-        if let page = try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) {
+        if let page: ProfileOrderPage = read.orders {
             let now = Date()
             orders = page.rows.prefix(6).map { row in
                 let (status, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
@@ -404,9 +379,6 @@ final class L01FrameLive: L01FrameData {
                 )
             }
         }
-        let stamps: Int? = await stampTotal()
-        guard session.account?.id == owner else { return .failed(message: "") }
-        guard profile != nil || center != nil || progress != nil || orders != nil || stamps != nil else { return .failed(message: "") }
         return .loaded(L01LiveProfile(
             // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
             // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
@@ -424,6 +396,18 @@ final class L01FrameLive: L01FrameData {
             orders: orders,
             stamps: stamps
         ))
+    }
+
+    private func ownProfile(_ session: AppSession, owner: Int) async -> SocialPublicProfile? {
+        let reader: SocialAccountSessionReader = session.socialAccountReader
+        guard reader.isConfigured, let read = try? await reader.publicProfile(memberID: owner), read.id == owner else { return nil }
+        return read
+    }
+
+    private func growthOverview(_ session: AppSession) async -> GrowthCenterOverview? {
+        let reader = session.growthCenterReader
+        guard reader.isAuthenticated else { return nil }
+        return try? await reader.overview()
     }
 
     // MARK: 印章
@@ -456,14 +440,12 @@ final class L01FrameLive: L01FrameData {
     /// Same server summary as the 漫游护照 page (`roamPassportHistoryReader.summary()`) and the growth center.
     func l01Passport() async -> CheinLoad<L01LivePassport> {
         guard let session, session.account != nil else { return .failed(message: "") }
-        let summary: RoamPassportServerSummary? = try? await session.roamPassportHistoryReader.summary()
-        var center: GrowthCenterRecord?
-        var progress: GrowthPlayProgress?
-        let growth = session.growthCenterReader
-        if growth.isAuthenticated, let overview = try? await growth.overview() {
-            center = overview.center.value
-            progress = overview.progress.value
-        }
+        async let summaryRead = try? session.roamPassportHistoryReader.summary()
+        async let growthRead = growthOverview(session)
+        let summary: RoamPassportServerSummary? = await summaryRead
+        let overview: GrowthCenterOverview? = await growthRead
+        let center: GrowthCenterRecord? = overview?.center.value
+        let progress: GrowthPlayProgress? = overview?.progress.value
         guard summary != nil || center != nil || progress != nil else { return .failed(message: "") }
         return .loaded(L01LivePassport(
             trips: summary.map { Int(clamping: max($0.trips, 0)) },
@@ -496,6 +478,29 @@ final class L01FrameLive: L01FrameData {
         guard let text else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+/// The four reads behind 主页, started together. nil when the account changed while they ran (the result belongs to
+/// nobody) or when every part is missing; otherwise each part on its own may be nil.
+@MainActor
+enum L01ProfileRead {
+    static func parts<Profile, Growth, Orders>(
+        isCurrent: @MainActor () -> Bool,
+        hasGrowth: @MainActor (Growth) -> Bool,
+        profile: @escaping @MainActor () async -> Profile?,
+        growth: @escaping @MainActor () async -> Growth?,
+        orders: @escaping @MainActor () async -> Orders?,
+        stamps: @escaping @MainActor () async -> Int?
+    ) async -> (profile: Profile?, growth: Growth?, orders: Orders?, stamps: Int?)? {
+        async let profileRead = profile()
+        async let growthRead = growth()
+        async let ordersRead = orders()
+        async let stampsRead = stamps()
+        let read = await (profile: profileRead, growth: growthRead, orders: ordersRead, stamps: stampsRead)
+        guard isCurrent() else { return nil }
+        guard read.profile != nil || read.growth.map(hasGrowth) == true || read.orders != nil || read.stamps != nil else { return nil }
+        return read
     }
 }
 

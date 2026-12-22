@@ -191,6 +191,7 @@ public enum CheinApp {
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinLoginPhoneRegion = L01PhoneRegion
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {

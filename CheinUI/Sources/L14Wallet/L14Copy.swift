@@ -136,6 +136,7 @@ enum L14Copy {
     static let setDefault = CheinCopy(zh: "设为默认", en: "Set as default")
     static let saveResultUnconfirmed = CheinCopy(zh: "保存结果未确认", en: "Save result unconfirmed")
     static let dontSaveAgain = CheinCopy(zh: "确认前请勿重复保存", en: "Don’t save again before confirming")
+    static let titleSignIn = CheinCopy(zh: "登录后再保存", en: "Sign in, then save again")
     static let titleNotSaved = CheinCopy(zh: "发票抬头未保存", en: "Invoice title wasn't saved")
     static let networkRetry = CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
     static let needTax = CheinCopy(zh: "请填写正确的税号", en: "Enter a valid tax ID")

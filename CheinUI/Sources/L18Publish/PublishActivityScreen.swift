@@ -46,6 +46,7 @@ struct PublishActivityScreen: View {
     @State private var pendingDelete: UUID?
     @State private var flow = false
     @State private var submitToken = 0
+    @State private var signInResume: String?
     @State private var retrying = false
     @State private var catPick: [String] = []
     @State private var tplQuery = ""
@@ -165,6 +166,7 @@ struct PublishActivityScreen: View {
         .onChange(of: state) { _, new in apply(new); presentAudit(new) }
         .onAppear { presentAudit(live) }
         .task { await loadLive() }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: toastSeq) {
             guard toast != nil else { return }
@@ -1694,6 +1696,7 @@ struct PublishActivityScreen: View {
             lightTick += 1
             report(CheinCopy(zh: "封面已上传", en: "Cover uploaded"))
         case .signedOut:
+            signInResume = live
             live = "signed-out"
         case .unavailable:
             warnTick += 1
@@ -1808,6 +1811,7 @@ struct PublishActivityScreen: View {
             successTick += 1
             live = "review"
         case .signedOut:
+            signInResume = "step3"
             live = "signed-out"
         case .denied(let reason):
             denyReason = reason
