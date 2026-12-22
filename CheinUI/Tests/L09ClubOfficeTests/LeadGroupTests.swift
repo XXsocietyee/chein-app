@@ -55,15 +55,15 @@ private let people = [
 
 @Test func leadGroupMissingLine() {
     var roll = LeadGroupRoll(people: people)
-    #expect(roll.missingLine(.gather, lang: .zh) == "没到：周也、小满、阿宁")
-    #expect(roll.missingLine(.stop, lang: .zh) == "一个个点")
+    #expect(roll.missingLine(.gather, lang: .zh) == "未到：周也、小满、阿宁")
+    #expect(roll.missingLine(.stop, lang: .zh) == "未到：林然、乔乔、周也 等 5 人")
     roll.toggle("e", in: .gather)
-    #expect(roll.missingLine(.gather, lang: .zh) == "没到：周也、小满")
+    #expect(roll.missingLine(.gather, lang: .zh) == "未到：周也、小满")
     roll.toggle("c", in: .gather); roll.toggle("d", in: .gather)
-    #expect(roll.missingLine(.gather, lang: .zh) == "人齐了")
+    #expect(roll.missingLine(.gather, lang: .zh) == "已到齐")
     var many = LeadGroupRoll(people: people, here: [.gather: []])
     many.toggle("a", in: .gather)
-    #expect(many.missingLine(.gather, lang: .zh) == "没到：乔乔、周也、小满 等 4 人")
+    #expect(many.missingLine(.gather, lang: .zh) == "未到：乔乔、周也、小满 等 4 人")
 }
 
 @Test func leadGroupPendingChangesReapplyAfterReload() {
@@ -342,7 +342,7 @@ private let people = [
     source.offlineSends = 1
     await store.sendStop()
     #expect(store.stop == .failed)
-    await store.sendStop()          // 再发一次
+    await store.sendStop()          // 重试
     #expect(store.isStopped)
     #expect(source.sentIDs.count == 2)
     let first = source.sentIDs[0].replacingOccurrences(of: "offline:", with: "")

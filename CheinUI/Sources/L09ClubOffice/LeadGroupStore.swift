@@ -242,7 +242,7 @@ import SwiftUI
 
     // MARK: stop first
 
-    /// 原地等我. 再发一次 sends the same message (same id) until the server confirms it, so a first try that arrived but
+    /// 请原地等待 (the stop message). 重试 sends the same message (same id) until the server confirms it, so a first try that arrived but
     /// whose answer was lost is not delivered twice.
     func sendStop() async {
         guard stop != .sending else { return }
