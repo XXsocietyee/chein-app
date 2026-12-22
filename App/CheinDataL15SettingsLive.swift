@@ -257,8 +257,10 @@ import UIKit
     }
 
     /// MP disagreePrivacy: clears the stored choice; browsing stays available.
+    /// Withdrawing also ends the location sessions that are running.
     func privacyDecline() {
         UsageConsentEnvironment.policy.decline()
+        UsageConsentLocationGate.stopSessions()
     }
 
     func privacySettings() async -> L15SettingsPrivacy {
@@ -447,12 +449,18 @@ import UIKit
             return stage(coordinator)
         }
         if coordinator.state.status?.verifiesWithApple == true {
-            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run()
+            // st-account-delete: a fresh one-time nonce for every Apple request (also after any DEREGISTER_APPLE_*
+            // refusal, since the proof is cleared then). No nonce → nothing is sent; the button stays for a retry.
+            guard let rawNonce = await appleDeleteNonce() else {
+                return .failed(message: text(AccountDeleteRefusal.nonceUnavailableKey))
+            }
+            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run(rawNonce: rawNonce)
             guard let credential else {
                 coordinator.noteAppleReauthFailed(cancelled: true)
                 return .failed(message: text("compliance.apple.failedTitle"))
             }
-            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code, intent: intent)
+            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code,
+                                           rawNonce: rawNonce, intent: intent)
         } else {
             guard coordinator.state.smsSent else { return .failed(message: text("compliance.codeRequired")) }
             model.rememberContractCode(code)
@@ -467,6 +475,14 @@ import UIKit
             return .failed(message: text(error))
         }
         return stage(coordinator)
+    }
+
+    /// `POST /api/login/apple/nonce` on the app's own transport (route allowlist applies). Nil on any failure.
+    private func appleDeleteNonce() async -> String? {
+        guard let baseURL = session.regionalConfiguration?.apiConfiguration?.baseURL,
+              let request = try? AccountDeleteAppleNonce.request(baseURL: baseURL),
+              let (data, status) = try? await session.runtimeHTTPTransport.send(request) else { return nil }
+        return AccountDeleteAppleNonce.rawNonce(from: data, status: status)
     }
 
     func deregisterCancel() async -> L15SettingsDeregisterStage {
@@ -612,12 +628,14 @@ struct L15SettingsAppleCredential {
     private var continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>?
     private var retained: L15SettingsAppleReauth?
 
-    func run() async -> L15SettingsAppleCredential? {
+    /// `rawNonce` is hashed into `request.nonce` (SHA-256, lowercase hex); the raw value goes only to apply.
+    func run(rawNonce: String) async -> L15SettingsAppleCredential? {
         await withCheckedContinuation { (continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>) in
             self.continuation = continuation
             self.retained = self
             let request = ASAuthorizationAppleIDProvider().createRequest()
             request.requestedScopes = []
+            request.nonce = AccountDeleteAppleNonce.sha256Hex(rawNonce)
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self

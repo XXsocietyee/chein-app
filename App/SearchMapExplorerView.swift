@@ -102,7 +102,9 @@ import SwiftUI
                 if mode == .city { layerControls }
                 // burn6 (std §5): one white primary on screen — while a pin's card shows its own primary action,
                 // 搜索此区域 steps down to the stroked secondary.
-                Button { startLoad() } label: { Text("searchMap.searchArea").frame(maxWidth: .infinity) }
+                // QA-313: after the player moved the map, 搜索这一带 searches the moved map (the same confirmed read as
+                // 搜索当前地图区域); otherwise the shown area (the 首页 city centre).
+                Button { if !searchMovedMap() { startLoad() } } label: { Text("searchMap.searchArea").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(selectedPin == nil ? .primary : .secondary))
                     .disabled(area == nil || !reader.isConfigured || loading)
                     .accessibilityIdentifier("searchMap.searchArea")
@@ -330,8 +332,12 @@ import SwiftUI
         selectedPin = id
     }
     @ViewBuilder private var filterControls: some View {
-        Button { showsArea = true } label: { Label("searchMap.chooseArea", systemImage: "mappin.and.ellipse") }
-            .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.chooseArea")
+        // QA-313: the map opens on a city centre and moves with 搜索这一带; the typed-coordinates picker is only a
+        // fallback for a host that could not give the map any centre.
+        if area == nil {
+            Button { showsArea = true } label: { Label("searchMap.chooseArea", systemImage: "mappin.and.ellipse") }
+                .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.chooseArea")
+        }
         if mode == .city {
             Button { showsFilters = true } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }
                 .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.filters")
@@ -711,6 +717,21 @@ import SwiftUI
         // A removed object must not leave a stale selected card. Kept IDs render
         // the current shared list projection, preserving activity/topic separation.
         if let selectedPin, !pins.contains(where: { $0.id == selectedPin }) { self.selectedPin = nil }
+    }
+    /// QA-313: the moved map's centre (the viewport ticket), read exactly as 搜索当前地图区域 does. False when the map
+    /// was not moved or cannot be searched now, so the caller searches the shown area.
+    private func searchMovedMap() -> Bool {
+        let context = viewportContext
+        let active = refreshOwnerActive && scenePhase == .active
+        guard let ticket = viewportSelection.current(in: context),
+              viewportSelection.canSearch(ticket, context: context, readerConfigured: reader.isConfigured, active: active),
+              reader.isConfigured, active, !loading, !refresh.isLoading, !pagination.isLoading else { return false }
+        guard let center = viewportSelection.consume(ticket, context: viewportContext, readerConfigured: reader.isConfigured, active: active),
+              context == viewportContext else { viewportFailed = true; return true }
+        guard center.datum == .gcj02 else { viewportFailed = true; return true }
+        let chosen = RoamSearchArea(coordinate: center.coordinate, label: appLocalized("mapViewport.areaLabel", locale: locale))
+        area = chosen; startLoad(confirmedViewport: (center, ticket.viewport))
+        return true
     }
     private func startLoadMore() {
         guard mode == .city, reader.isConfigured, !loading, !refresh.isLoading, visibleCityResults != nil,

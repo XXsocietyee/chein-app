@@ -45,6 +45,11 @@ struct MarketPassScreen: View {
 
     private func loadLive() async {
         guard let data = L12Live.data else { return }
+        // QA-218: never a price or a buy button on iOS.
+        guard L12Live.passesSoldOnIOS else {
+            live = "not-open"
+            return
+        }
         guard let id = productID, !id.isEmpty else {
             live = "missing-param"
             return
@@ -142,6 +147,9 @@ struct MarketPassScreen: View {
                         .padding(.bottom, CheinSpace.sectionTop)
                     }
                     .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { payBar }
+                case "not-open":
+                    L12Unavailable(seal: "证", title: L12Copy.notOpen.text(lang), detail: L12Copy.notifyOpen.text(lang))
+                        .frame(maxHeight: .infinity, alignment: .top)
                 default:
                     EmptyView()
                 }

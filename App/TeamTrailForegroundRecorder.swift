@@ -20,6 +20,8 @@ import UIKit
 
     /// Permission and accuracy as the privacy state machine reads them.
     static var access: LocationAccess {
+        // #613: without the usage agreement location counts as not asked, so nothing starts and a running share ends.
+        guard UsageConsentLocationGate.allows else { return .notDetermined }
         let manager = CLLocationManager()
         return LocationAccess.make(servicesEnabled: CLLocationManager.locationServicesEnabled(),
                                    authorizationRawValue: manager.authorizationStatus.rawValue,
@@ -56,7 +58,7 @@ import UIKit
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard self.manager === manager else { return }
-        guard UIApplication.shared.applicationState == .active else { stop(); return }
+        guard UIApplication.shared.applicationState == .active, UsageConsentLocationGate.allows else { stop(); return }
         for location in locations where location.horizontalAccuracy >= 0 {
             guard let raw = RoamCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
                   let center = try? RuntimeLocationProjection.gcj02MapCenter(.init(coordinate: raw, datum: .wgs84)) else { continue }

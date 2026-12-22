@@ -359,6 +359,8 @@ public enum AccountPublishMPContract {
         public let status: String
         public let blockers: [String]
         public let verificationMethod: String
+        /// st-account-delete: true when the server sent `availableMethods`; apply then names the chosen `method`.
+        public var sendsMethod = false
     }
 
     public enum DeregisterApplyOutcome: Equatable, Sendable {
@@ -417,8 +419,11 @@ public enum AccountPublishMPContract {
     /// Exactly one proof: `smscode` (bound phone), `wxcode` (mini-program WeChat) or `identityToken`
     /// (+ optional `authorizationCode`) from a fresh Sign in with Apple — the backend field names of
     /// `ApiAccountDeregistrationController.apply`.
+    /// st-account-delete: an Apple proof also sends `rawNonce`; `method` is added only when given (the precheck sent
+    /// `availableMethods`). `AccountDeleteApplyForm.accepts` decides which of these sets may leave the phone.
     public static func deregisterApplyRequest(baseURL: URL, requestID: String, smsCode: String? = nil, wxCode: String? = nil,
-                                              appleProof: DeregistrationAppleProof? = nil, token: String? = nil) throws -> URLRequest {
+                                              appleProof: DeregistrationAppleProof? = nil, method: String? = nil,
+                                              token: String? = nil) throws -> URLRequest {
         guard !requestID.isEmpty else { throw APIError.invalidRequest }
         let sms = smsCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let wx = wxCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -431,8 +436,10 @@ public enum AccountPublishMPContract {
             fields.append(("wxcode", wx))
         } else if let appleProof {
             fields.append(("identityToken", appleProof.identityToken))
+            if let nonce = appleProof.rawNonce { fields.append(("rawNonce", nonce)) }
             if let code = appleProof.authorizationCode { fields.append(("authorizationCode", code)) }
         }
+        if let method { fields.append(("method", method)) }
         return try form(baseURL: baseURL, path: deregisterApplyPath, fields: fields, token: token)
     }
 
@@ -595,6 +602,17 @@ public enum AccountPublishMPContract {
         if status == "ELIGIBLE" && !blockers.isEmpty { return nil }
         if status == "BLOCKED" && blockers.isEmpty { return nil }
         let method: String
+        // st-account-delete: a present `availableMethods` list wins; the first method this phone can do, in the
+        // server's order. None → UNAVAILABLE (the page says where the account can be deleted instead).
+        if let list = object["availableMethods"], !(list is NSNull) {
+            let offered = AccountDeleteProofMethod.offered(availableMethods: list, verificationMethod: object["verificationMethod"])
+            var precheck = DeregisterPrecheck(
+                status: status,
+                blockers: blockers,
+                verificationMethod: status == "ELIGIBLE" ? (offered.first?.rawValue ?? "UNAVAILABLE") : "UNAVAILABLE")
+            precheck.sendsMethod = status == "ELIGIBLE" && !offered.isEmpty
+            return precheck
+        }
         if object["verificationMethod"] == nil || object["verificationMethod"] is NSNull {
             method = "SMS"
         } else if let raw = object["verificationMethod"] as? String, ["SMS", "WECHAT", "APPLE", "UNAVAILABLE"].contains(raw) {
