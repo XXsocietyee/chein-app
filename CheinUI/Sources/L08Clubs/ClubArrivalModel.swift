@@ -99,6 +99,49 @@ public protocol ClubArrivalSource: AnyObject {
     func checkIn(eventID: String, code: String) async -> ClubArrivalAnswer
 }
 
+/// The app's club-loop layer (`L08ClubLoopData`, App/CheinDataL08ClubLoopLive.swift): its switch, its check-in writes,
+/// and its own single when-in-use fix, so the page never reads a second position. Not a second data layer: an adapter.
+@MainActor
+final class ClubArrivalLoop: ClubArrivalSource {
+    let data: L08ClubLoopData
+
+    init(_ data: L08ClubLoopData) { self.data = data }
+
+    func isOpen() async -> Bool { await data.isOn(.meetupCheckin) }
+
+    /// The loop reads the fix itself; a position from the page is never sent twice.
+    func checkIn(eventID: String, position: ClubArrivalPosition) async -> ClubArrivalAnswer { await checkInHere(eventID: eventID) }
+
+    func checkInHere(eventID: String) async -> ClubArrivalAnswer {
+        guard let id = Int(eventID) else { return .notOpen }
+        return Self.answer(await data.checkIn(activityID: id))
+    }
+
+    func checkIn(eventID: String, code: String) async -> ClubArrivalAnswer {
+        guard let id = Int(eventID) else { return .notOpen }
+        return Self.answer(await data.checkIn(activityID: id, groupCode: code))
+    }
+
+    /// The loop's outcome → the page's answer. A yes needs the time and 第 N 次 from the server, or it is no yes.
+    static func answer(_ outcome: L08CheckinOutcome) -> ClubArrivalAnswer {
+        switch outcome {
+        case .checkedIn(let stamp):
+            guard let at = stamp.checkedInAt, let visits = stamp.inPersonCount else { return .failed }
+            return .stamped(ClubArrivalStamp(at: at, visits: visits, remainingToNext: stamp.remainingToNext, already: stamp.alreadyCheckedIn))
+        case .tooFar(let distance, _):
+            return .tooFar(metres: max(1, (distance ?? 201) - 200))
+        case .tooEarly(let opensAt, _): return .tooEarly(opensAt: opensAt)
+        // No permission or no fix (nothing was sent), or a fix worse than the server takes: the leader's code works.
+        case .noLocation, .inaccurate: return .positionUnclear
+        case .off: return .notOpen
+        case .signedOut: return .signedOut
+        case .rejected(let code, _): return ClubArrivalAnswer.from(errorCode: code)
+        // Sent but not confirmed (offline, malformed): claim nothing; the server is idempotent, so holding again is safe.
+        case .unknown: return .failed
+        }
+    }
+}
+
 /// The live answer today: the switch is off and nothing is sent.
 @MainActor
 final class ClubArrivalOff: ClubArrivalSource {
@@ -112,6 +155,7 @@ enum ClubArrivalSources {
     /// The registered source, the sample in previews and the review host, otherwise off.
     static func current(hosted: Bool) -> any ClubArrivalSource {
         if let live = CheinData.resolve(ClubArrivalSource.self) { return live }
+        if let loop = CheinData.resolve(L08ClubLoopData.self) { return ClubArrivalLoop(loop) }
         #if DEBUG
         if !hosted, CheinData.samplesAllowed { return ClubArrivalSample.shared }
         #endif
@@ -463,6 +507,7 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
 enum ClubArrivalCheck {
     static func run(source: any ClubArrivalSource, eventID: String) async -> ClubArrivalAnswer {
         if source is ClubArrivalOff { return .notOpen }
+        if let loop = source as? ClubArrivalLoop { return await loop.checkInHere(eventID: eventID) }
         #if DEBUG
         if source is ClubArrivalSample { return await source.checkIn(eventID: eventID, position: ClubArrivalPosition(latitude: 0, longitude: 0, accuracy: nil)) }
         #endif

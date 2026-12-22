@@ -261,3 +261,28 @@ private func sh(_ text: String) -> Date {
     #expect(ClubArrivalHold.target(pressing: false, canHold: false) == 0)
     #expect(ClubArrivalHold.target(pressing: false, canHold: true) == 0)
 }
+
+// MARK: the club-loop layer of batch 10
+
+@Test func loopOutcomesMapToAnswers() {
+    let at = Date(timeIntervalSince1970: 1_798_197_120)
+    func stamp(at: Date?, count: Int?) -> L08CheckinStamp {
+        L08CheckinStamp(activityID: 1, eventName: "", clubName: "", city: "", method: "SELF_GPS", distanceM: 37, accuracyM: 18,
+                        alreadyCheckedIn: false, checkedInAt: at, inPersonCount: count, remainingToNext: 3, newlyUnlocked: [])
+    }
+    let copy = CheinCopy(zh: "", en: "")
+    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: at, count: 7))) == .stamped(ClubArrivalStamp(at: at, visits: 7, remainingToNext: 3)))
+    // No time or no count from the server: no stamp.
+    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: nil, count: 7))) == .failed)
+    #expect(ClubArrivalLoop.answer(.checkedIn(stamp(at: at, count: nil))) == .failed)
+    #expect(ClubArrivalLoop.answer(.tooFar(distanceM: 1400, message: copy)) == .tooFar(metres: 1200))
+    #expect(ClubArrivalLoop.answer(.tooEarly(opensAt: at, message: copy)) == .tooEarly(opensAt: at))
+    #expect(ClubArrivalLoop.answer(.noLocation) == .positionUnclear)
+    #expect(ClubArrivalLoop.answer(.inaccurate(accuracyM: 350)) == .positionUnclear)
+    #expect(ClubArrivalLoop.answer(.off) == .notOpen)
+    #expect(ClubArrivalLoop.answer(.signedOut) == .signedOut)
+    #expect(ClubArrivalLoop.answer(.rejected(code: "CHECKIN_CODE_INVALID", message: copy)) == .wrongCode)
+    #expect(ClubArrivalLoop.answer(.rejected(code: "CHECKIN_NOT_ELIGIBLE", message: copy)) == .notSignedUp)
+    #expect(ClubArrivalLoop.answer(.rejected(code: "CHECKIN_CLOSED", message: copy)) == .ended)
+    #expect(ClubArrivalLoop.answer(.unknown(message: copy)) == .failed)
+}
