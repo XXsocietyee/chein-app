@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(QuestifyCore)
 import QuestifyCore
+#endif
 
 /// r17 #18 deduction kits, native. Same server contract as the mini program (`DeductionKits.java`):
 /// the server judges and keeps the answers; these views read `playKit.<kind>` and send one action at a time.
