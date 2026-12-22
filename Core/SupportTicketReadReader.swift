@@ -77,16 +77,21 @@ import FoundationNetworking
             if let api = error as? APIError,
                [APIError.unauthorized, .httpStatus(401), .httpStatus(403), .businessCode(401), .businessCode(403)].contains(api) { throw denied() }
             if error as? SupportTicketReadFailure == .denied { throw denied() }
+            if let api = error as? APIError, [APIError.httpStatus(404), .businessCode(404)].contains(api) { throw SupportTicketReadFailure.disabled }
             throw error
         }
         try Task.checkCancellation()
         guard isCurrent else { throw SupportTicketReadFailure.stale }
         if response.1 == 401 || response.1 == 403 { throw denied() }
+        // st-support: until backend #438 is deployed the route answers a plain 404. That is "not offered" (the entry
+        // hides), not an error. The lease is kept so the page works once the server has the route.
+        if response.1 == 404 { throw SupportTicketReadFailure.disabled }
         guard (200..<300).contains(response.1) else { throw SupportTicketReadFailure.unavailable }
         guard response.0.count <= Self.maximumBytes else { throw SupportTicketReadFailure.oversized }
         guard let text = String(data: response.0, encoding: .utf8), (try? ContentDraftJSON.parse(text)) != nil,
               let status = try? JSONDecoder().decode(Status.self, from: response.0) else { throw SupportTicketReadFailure.malformed }
         if status.code == 401 || status.code == 403 { throw denied() }
+        if status.code == 404 { throw SupportTicketReadFailure.disabled }
         // r463 CsTicketCapability throws this exact 409 reason when its read gate is withdrawn.
         if status.code == 409, (try? JSONDecoder().decode(CapabilityDenial.self, from: response.0).msg) == "CS_CAPABILITY_NOT_ENABLED" { throw denied() }
         guard status.code == 200 else { throw SupportTicketReadFailure.unavailable }

@@ -176,6 +176,18 @@ import FoundationNetworking
         await flow.loadHistory(try XCTUnwrap(flow.capture(visit))); f.wire.status = 500
         await flow.loadHistory(try XCTUnwrap(flow.capture(visit))); XCTAssertTrue(flow.tickets.isEmpty); XCTAssertFalse(flow.loaded); XCTAssertEqual(flow.failure, .unavailable)
     }
+    /// st-support: before backend #438 is deployed the route is a plain 404 — "not offered", never an error, lease kept.
+    func testPlain404MeansNotOfferedAndKeepsTheLease() async throws {
+        let f = try SupportR463Fixture(); f.wire.status = 404; f.wire.body = "{}"
+        do { _ = try await f.reader.history(); XCTFail() } catch { XCTAssertEqual(error as? SupportTicketReadFailure, .disabled) }
+        XCTAssertFalse(f.approval.revoked); XCTAssertFalse(f.approval.accessDenied)
+        f.wire.status = 200; f.wire.body = #"{"code":404,"msg":"Not Found"}"#
+        do { _ = try await f.reader.history(); XCTFail() } catch { XCTAssertEqual(error as? SupportTicketReadFailure, .disabled) }
+        f.wire.failure = APIError.httpStatus(404)
+        do { _ = try await f.reader.history(); XCTFail() } catch { XCTAssertEqual(error as? SupportTicketReadFailure, .disabled) }
+        f.wire.failure = nil; f.wire.status = 500; f.wire.body = "{}"
+        do { _ = try await f.reader.history(); XCTFail() } catch { XCTAssertEqual(error as? SupportTicketReadFailure, .unavailable) }
+    }
     func testCompleteHistoryDetailEventsAndSameTicketResumeClearsPrivateText() async throws {
         let f = try SupportR463Fixture(), flow = f.reader.makeCoordinator(), visit = flow.begin()
         await flow.loadHistory(try XCTUnwrap(flow.capture(visit)))

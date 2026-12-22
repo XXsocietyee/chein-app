@@ -187,9 +187,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/pay/", "/api/privacy/", "/api/progress/", "/api/reward-pledge/",
         "/api/rewards/", "/api/space/", "/api/ugc/",
         "/api/us/", "/api/welcome-screen/",
-        // G6 (games-1222): chengyin master serves POST /api/support/ticket (ApiSupportController); the plural
-        // tickets family still has no controller, so only it stays listed.
-        "/api/support/tickets/",
         // Single routes inside served families, or the bare family root.
         "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
         "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
@@ -237,9 +234,12 @@ public enum ChinaReviewedRouteCapability {
     /// `POST /api/support/ticket` (form `type`, `contact`, `orderId`, `content`; `SecurityConfig` permits guests) only
     /// stores a support ticket and returns its number. No money. The plural `/api/support/tickets` stays `.missing`.
     /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
-    /// The one support-ticket entry: 我的工单 (backend #438 `tickets/list`, `tickets/detail`) adds its routes here too.
+    /// The one support-ticket entry. st-support (ui-1 1222, 客服记录): backend #438 adds the two read-only POST
+    /// projections `tickets/list` and `tickets/detail` (`SupportTicketReadReader`). No money, no write. While the
+    /// server switch `supportTickets` is off they answer 409 `CS_CAPABILITY_NOT_ENABLED` and the entry stays hidden.
+    /// Every other `/api/support/tickets/*` child (request, reply, attachments) is in no grant and stays refused.
     public static let supportTicketOwnerGrant: Set<String> = [
-        "/api/support/ticket"
+        "/api/support/ticket", "/api/support/tickets/list", "/api/support/tickets/detail"
     ]
 
     /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
@@ -700,7 +700,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/v1/community/reference-options/{}", "/api/v1/community/reports", "/api/v1/community/media/register",
         "/api/topic/cover/selection/current", "/api/topic/cover/upload", "/api/topic/cover/selection",
         "/api/topic/cover/selection/status", "/api/topic/cover/{}/content",
-        "/api/support/tickets/list", "/api/support/tickets/detail",
         "/api/friend/directory", "/api/friend/directory/detail", "/api/friend/remark", "/api/friend/group/save",
         "/api/friend/group/delete", "/api/friend/metadata", "/api/friend/metadata/receipt", "/api/friend/group/list",
         "/api/friend/metadata/settle", "/api/friend/progress", "/api/friend/relationship", "/api/friend/removal/receipt",

@@ -101,7 +101,9 @@ public struct SupportTicketReadDetail: Decodable {
 public enum SupportTicketReadRoute: Equatable {
     case history(before: Int64), detail(number: String, after: Int64), timeline(number: String, before: Int64)
     public static let root = "api/support/tickets"
-    public static func validNumber(_ value: String) -> Bool { value.hasPrefix("CS") && value.utf8.count <= 24 && value.utf8.count > 2 && value.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 } }
+    /// st-support: backend #438 numbers start with `CK`; older tickets keep `CS`. Both are accepted, nothing else.
+    public static let numberPrefixes = ["CS", "CK"]
+    public static func validNumber(_ value: String) -> Bool { numberPrefixes.contains(where: { value.hasPrefix($0) }) && value.utf8.count <= 24 && value.utf8.count > 2 && value.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 } }
     public var capability: SupportTicketReadCapability { switch self { case .history: return .history; case .detail: return .detail; case .timeline: return .timeline } }
     public var path: String { Self.root + (capability == .history ? "/list" : "/detail") }
     public var isValid: Bool { switch self { case .history(let v): return v >= 0; case .detail(let n, let v), .timeline(let n, let v): return Self.validNumber(n) && v >= 0 } }
