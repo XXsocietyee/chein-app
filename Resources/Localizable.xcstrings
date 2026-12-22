@@ -443246,13 +443246,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leader %@ paused. Wait for them to resume."
+            "value": "Leader %@ paused"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "领队 %@ 暂停了，等领队继续"
+            "value": "领队 %@ 暂停了"
           }
         }
       }
@@ -443263,13 +443263,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The leader paused. Wait for them to resume."
+            "value": "The leader paused"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "领队暂停了，等领队继续"
+            "value": "领队暂停了"
           }
         }
       }
@@ -444358,6 +444358,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "举报%@内容不当"
+          }
+        }
+      }
+    },
+    "teamSocial.playOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep playing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
           }
         }
       }

@@ -42,6 +42,10 @@ public struct TeamSocialState: Equatable {
     public let isLeader: Bool
     public let memberCount: Int
     public let paused: Bool
+    /// One id per pause: a member's 继续 holds for this pause only. An older server sends none.
+    public let pauseID: String
+    /// This member's own station has a running server deadline, so the pause must not cover it.
+    public let stationTimed: Bool
     public let leaderName: String?
     public let leaderNodeID: Int?
     public let leaderNodeName: String?
@@ -61,7 +65,9 @@ public struct TeamSocialState: Equatable {
 
     init(available: Bool, isLeader: Bool, memberCount: Int, paused: Bool, leaderName: String?, leaderNodeID: Int?,
          leaderNodeName: String?, imposterEligible: Bool, imposterOn: Bool, imposterManaged: Bool,
-         imposterRole: ImposterRole?, imposterGoal: String?, imposterRevealed: Bool, vote: Vote?) {
+         imposterRole: ImposterRole?, imposterGoal: String?, imposterRevealed: Bool, vote: Vote?,
+         pauseID: String = "now", stationTimed: Bool = false) {
+        self.pauseID = pauseID; self.stationTimed = stationTimed
         self.available = available; self.isLeader = isLeader; self.memberCount = memberCount; self.paused = paused
         self.leaderName = leaderName; self.leaderNodeID = leaderNodeID; self.leaderNodeName = leaderNodeName
         self.imposterEligible = imposterEligible; self.imposterOn = imposterOn; self.imposterManaged = imposterManaged
@@ -118,7 +124,8 @@ public struct TeamSocialState: Equatable {
                   leaderNodeID: sync["leaderNodeId"].integer.flatMap { $0 > 0 ? $0 : nil }, leaderNodeName: text(sync["leaderNodeName"]),
                   imposterEligible: imp["eligible"].bool == true, imposterOn: on, imposterManaged: imp["managed"].bool == true,
                   imposterRole: on ? ImposterRole(rawValue: imp["role"].text ?? "") : nil,
-                  imposterGoal: on ? text(imp["goal"]) : nil, imposterRevealed: imp["revealed"].bool == true, vote: vote)
+                  imposterGoal: on ? text(imp["goal"]) : nil, imposterRevealed: imp["revealed"].bool == true, vote: vote,
+                  pauseID: text(sync["pauseId"]) ?? "now", stationTimed: sync["stationTimed"].bool == true)
     }
 
     // MARK: the same decisions as the mini-program socialView
@@ -128,8 +135,11 @@ public struct TeamSocialState: Equatable {
         guard available, !isLeader, let leaderNodeID, leaderNodeID != currentNodeID else { return nil }
         return leaderNodeID
     }
-    /// The pause cover blocks members only; the leader keeps playing to resume.
-    public var blocksMember: Bool { available && paused && !isLeader }
+    /// The pause cover blocks members only; the leader keeps playing to resume. It never covers a running timed
+    /// station, nor a pause this member already chose to play through (`playOn` = that pause's id).
+    public func coversMember(playOn: String?) -> Bool {
+        available && paused && !isLeader && !stationTimed && playOn != pauseID
+    }
     public var canToggleImposter: Bool { available && isLeader && imposterEligible && !imposterManaged }
     public var canOpenImposterVote: Bool {
         available && isLeader && imposterOn && !imposterRevealed && !imposterManaged && !(vote.map { !$0.closed } ?? false)
@@ -301,10 +311,24 @@ extension PlayerGapService {
     public private(set) var busy = false
     /// Server refusal text (or nil); the view shows it once.
     public private(set) var message: String?
+    /// The pause this member plays through on this phone. Kept across re-entry; a new pause has a new id.
+    private var playOn: String?
     private let service: PlayerGapService
+    private let defaults: UserDefaults
     private var lastLead: Int?
+    static let playOnKey = "teamSocial.playOnPauseID"
 
-    public init(service: PlayerGapService, activityID: Int) { self.service = service; self.activityID = activityID }
+    public init(service: PlayerGapService, activityID: Int, defaults: UserDefaults = .standard) {
+        self.service = service; self.activityID = activityID; self.defaults = defaults
+        playOn = defaults.string(forKey: Self.playOnKey)
+    }
+
+    public var showsPauseCover: Bool { state.coversMember(playOn: playOn) }
+    /// 继续 on the cover: only this phone goes on. Nothing is sent, so the team stays paused for the others.
+    public func playOnHere() {
+        playOn = state.pauseID
+        defaults.set(state.pauseID, forKey: Self.playOnKey)
+    }
 
     public func refresh() async { apply(await service.teamSocialState(activityID: activityID), write: false) }
 
