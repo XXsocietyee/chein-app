@@ -18,7 +18,8 @@ def uri(p):
 # The approved look comes from kits and late overrides all over pages/, so whole folders are taken, in manifest order.
 # Left out: lanes none of these pages use.
 SKIP = ('gameplay', 'studio', 'clubs-b', 'ticketing-b', 'roam-journey', 'bets-passport', 'scan-collectible', 'design-direction', 'widgets',
-        'impact', 'zz-bets-clubs', 'review', 'onboarding', 'zz-nav', 'zzz-integrate-1218', 'zzzzzz-u3')
+        'impact', 'zz-bets-clubs', 'review', 'onboarding', 'zz-nav', 'zzz-integrate-1218', 'zzzzzz-u3',
+        'ui1-place-card', 'ui1-play')
 MODULES = [f for f in json.loads(re.search(r'var files=(\[.*?\]);', (root / 'manifest.js').read_text()).group(1)) if f.split('/')[1] not in SKIP]
 PAGES = ['home', 'home-feed', 'me', 'login', 'settings', 'profile-edit', 'address-list', 'address-edit', 'privacy', 'legal', 'topic-detail',
          'checkout', 'checkout-success', 'im-chat', 'mp-checkout', 'mp-profile', 'mp-home']

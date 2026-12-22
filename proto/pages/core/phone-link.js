@@ -25,7 +25,7 @@
     joinMp: (m) => L(`${m} 已有一个城瘾账号。验证短信后，两个账号合并成一个：有内容的账号保留，空账号停用。`, `${m} already has an account. After an SMS code, the two become one: the account with content is kept, the empty one is closed.`),
     join: () => L('合并账号', 'Join accounts'),
     /* One title and message for 'both have content' and 'frozen or conflicting': the screen never says which case it is. */
-    review: () => L('这个号码需要客服处理', 'Support needs to look at this number'),
+    review: () => L('该号码需由客服处理', 'This number requires support'),
     reviewMsg: (pay) => (pay
       ? L('先付款，合并交给客服，两边都会保留。', 'Pay now; support will join the accounts. Both are kept.')
       : L('合并交给客服，两边都会保留。', 'Support will join the accounts. Both are kept.')),
@@ -36,8 +36,8 @@
     getCode: () => L('获取验证码', 'Get code'),
     enterCode: () => L('输入验证码', 'Enter the code'),
     wrong: () => L('验证码错误或已过期', 'The code is wrong or has expired.'),
-    tooMany: () => L('试了太多次，请 5 分钟后再试', 'Too many tries. Try again in 5 minutes.'),
-    daily: () => L('今日验证码发送次数已达上限，请明天再试。', 'You\u2019ve reached today\u2019s limit for verification codes. Try again tomorrow.'),
+    tooMany: () => L('尝试次数过多，请 5 分钟后重试', 'Too many attempts. Try again in 5 minutes.'),
+    daily: () => L('今日验证码已达上限，请明天重试', 'Daily code limit reached. Try again tomorrow.'),
     offline: () => L('网络错误，请重试', 'Network error. Try again.'),
     expired: () => L('确认已过期，请重新验证手机号', 'This took too long. Confirm your number again.'),
     linked: () => L('已绑定手机号', 'Phone number linked'),

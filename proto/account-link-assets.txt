@@ -35,3 +35,4 @@ assets/gameplay/map-9914601-dark.jpg
 assets/city-channel/story.jpg
 assets/home-search/fog.jpg
 assets/design-direction/dd-serif.woff2
+assets/member/st-devices/fe-night.jpg

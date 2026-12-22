@@ -23,7 +23,7 @@
     ['11', L('两个账号都有内容', 'Both have content'), [['', 'app', 'link-both'], [L('合并处理中', 'Joining'), 'app', 'link-joining', 'profile']]],
     [L('情况', 'Cases')],
     ['', L('验证码错误或过期', 'Wrong or expired code'), [['8', 'app', 'link-code-wrong'], ['4', 'mp', 'mp-code-wrong']]],
-    ['', L('试了太多次', 'Too many tries'), [['8', 'app', 'link-code-locked']]],
+    ['', L('尝试次数过多', 'Too many attempts'), [['8', 'app', 'link-code-locked']]],
     ['', L('今日次数用完', 'Too many codes today'), [['4', 'mp', 'mp-code-daily'], ['7', 'app', 'link-phone-daily'], ['8', 'app', 'link-code-daily']]],
     ['', L('没有网络', 'No connection'), [['2→3', 'mp', 'mp-offline'], ['4', 'mp', 'mp-code-offline'], ['8', 'app', 'link-code-offline']]],
     ['', L('号码没有账号', 'Number is free'), [['3', 'mp', 'mp-linked'], ['9', 'app', 'link-done']]],
