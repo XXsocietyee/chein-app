@@ -185,6 +185,8 @@ private struct DiscordEditor<Content: View, Footer: View>: View {
                         } action: { compact = $0 }
                     content()
                 }
+                // Room for the kit fade the footer lays over the last points (measured, so the footer stays put).
+                .padding(.bottom, CheinBottomFade.band(overlapping: CheinRadius.s))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .coordinateSpace(name: "discord-editor")
@@ -194,6 +196,7 @@ private struct DiscordEditor<Content: View, Footer: View>: View {
             footer()
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.s)
+                .cheinBottomFade(overlapping: CheinRadius.s, overlaysContent: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .discordChrome(title: compact ? title.text(lang) : "", large: false, showsBack: showsBack)

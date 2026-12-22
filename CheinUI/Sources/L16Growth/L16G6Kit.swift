@@ -430,10 +430,8 @@ struct L16DockPair: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.34))
-                .ignoresSafeArea(edges: .bottom)
-        }
+        // `L16Page` stacks the footer under its scroll view (which ends in 30 pt of padding): the fade lies over it.
+        .cheinBottomFade(overlapping: CheinSpace.side, overlaysContent: true)
     }
 }
 
