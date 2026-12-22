@@ -168,8 +168,9 @@ struct U3ChannelChatView: View {
                         }
                     }
                 }
-                // A message that may still arrive stays on screen until it is checked.
-                if !failedUnconfirmed {
+                // A message that may still arrive stays on screen until it is checked; a refused attachment the engine
+                // keeps stays too (it can only be sent again).
+                if !failedUnconfirmed, !live.isOn || live.canDiscard(failedID ?? "") {
                     Button(session.text(CheinCopy(zh: "删除", en: "Delete")), role: .destructive) {
                         guard let failedID else { return }
                         if live.isOn { live.discard(failedID) } else { model.messages.removeAll { $0.id == failedID } }
@@ -1210,7 +1211,8 @@ struct U3ChannelChatView: View {
     func reportLiveSend(_ result: U3ChatLiveSendResult?) {
         switch result {
             case .busy?:
-                session.toast(CheinCopy(zh: "上一条消息还没确认，先处理它", en: "Your last message isn't confirmed yet. Check it first"), haptic: .warning)
+                // Not confirmed, or a refused attachment the engine keeps: either way the last one comes first.
+                session.toast(CheinCopy(zh: "先处理上一条还没发出的消息", en: "Deal with your last unsent message first"), haptic: .warning)
             case .failed?:
                 session.toast(CheinCopy(zh: "没有发出，轻点消息旁的图标重试", en: "Not sent. Tap the icon beside it to try again"), haptic: .error)
             case .notConfirmed?:

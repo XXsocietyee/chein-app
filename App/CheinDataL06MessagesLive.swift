@@ -723,6 +723,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured,
               histories[id] != nil else { return U3ChatLiveSend(clientID: nil, result: .failed) }
         if Self.isOpen(owner.visibleState) { return U3ChatLiveSend(clientID: nil, result: .busy) }
+        // With a recovery journal the engine keeps a refused send (review(_:) is refused while it is .rejected,
+        // IMExpandedCoordinator.swift:505) and offers no way to let it go: the refused one has to be dealt with first.
+        if owner.usesOriginalRecovery, case .rejected(.send) = owner.visibleState { return U3ChatLiveSend(clientID: nil, result: .busy) }
         let captured = sessionKey
         var clientID: String?
         switch attachment {

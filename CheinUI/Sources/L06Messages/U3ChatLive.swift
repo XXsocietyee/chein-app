@@ -976,13 +976,20 @@ final class U3ChatLiveStore: ObservableObject {
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is
     /// not retried: see `needsChoosingAgain`.)
     func discard(_ localID: String) {
-        guard let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state == .failed else { return }
+        guard let index = pending.firstIndex(where: { $0.localID == localID }), canDiscard(localID) else { return }
         pending.remove(at: index)
         U3ChatLiveNames.localPictures[localID] = nil
         push()
     }
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
+
+    /// A failed row can go, except a refused attachment request: the engine keeps that one (it has no way to let a
+    /// refused send go), so it stays on screen to be sent again rather than blocking the chat unseen.
+    func canDiscard(_ localID: String) -> Bool {
+        guard let row = pending.first(where: { $0.localID == localID }), row.state == .failed else { return false }
+        return row.attachment == nil || row.clientID == nil
+    }
 
     /// A failed picture that never became a request (the upload failed): it can only be chosen again or deleted.
     func needsChoosingAgain(_ localID: String) -> Bool {

@@ -767,3 +767,19 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     _ = await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 3, title: "x")))
     #expect(store.needsChoosingAgain(store.pending[0].localID) == false)
 }
+
+@MainActor
+@Test func aRefusedAttachmentStaysAndTheNextOneWaits() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    // The provider answers .busy while the engine keeps the refused one.
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "r1", result: .failed), U3ChatLiveSend(clientID: nil, result: .busy)]
+    let (store, _) = await openStore(data)
+    _ = await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 3, title: "x")))
+    let refused = store.pending[0].localID
+    #expect(store.canDiscard(refused) == false)
+    store.discard(refused)
+    #expect(store.pending.count == 1)
+    #expect(await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 4, title: "y"))) == .busy)
+    #expect(store.pending.map(\.localID) == [refused])
+}
