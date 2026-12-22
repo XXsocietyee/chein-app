@@ -276,6 +276,10 @@ public enum PlayKitInputContract {
             try validateAlbum(action: action, payload: payload, segment: segment)
             return
         }
+        if let deduction = DeductionKitKind(rawValue: kind) {
+            try DeductionKitContract.validate(kind: deduction, action: action, payload: payload, segment: segment)
+            return
+        }
         guard let kind = PlayKitScreenKind(rawValue: kind) else { return } // Other existing kits keep their established boundary.
         guard segment.object != nil, !PlayKitScreenProjection(kind: kind, segment: segment).complete else { throw PlayExperienceError.invalidAction }
         let keys = Set(payload.keys)
