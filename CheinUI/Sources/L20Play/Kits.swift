@@ -79,6 +79,8 @@ private struct PlayKitGallery: View {
             }
         }
         .animation(CheinMotion.glass, value: id)
+        // A note about the last kit never covers the next one.
+        .onChange(of: id) { _, _ in session.outcome = nil }
     }
 
     private func step(_ delta: Int) {

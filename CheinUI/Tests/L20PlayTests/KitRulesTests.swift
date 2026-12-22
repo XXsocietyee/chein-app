@@ -86,3 +86,17 @@ private let kitAnswers = [0, 1, 0]
         }
     }
 }
+
+// QA-332: a note goes away by itself; a newer one keeps its own time on screen.
+@Test func outcomeExpiresOnlyForItsOwnReport() {
+    let session = L20Session(pageID: "play-kit", state: "type")
+    session.report("先写下答案")
+    let first = session.outcomeID
+    session.report("先写下答案")
+    #expect(session.outcomeID == first + 1)
+    session.expireOutcome(first)
+    #expect(session.outcome != nil)
+    session.expireOutcome(session.outcomeID)
+    #expect(session.outcome == nil)
+    #expect(L20Session.outcomeSeconds >= 2 && L20Session.outcomeSeconds <= 3)
+}
