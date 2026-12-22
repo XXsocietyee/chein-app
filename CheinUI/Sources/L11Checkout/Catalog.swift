@@ -12,7 +12,7 @@ public enum L11Checkout {
         CheinPageSpec(
             id: "official-detail",
             title: "官方活动",
-            states: ["normal", "joined", "ended", "loading", "error", "refreshing", "missing", "unavailable", "network", "data", "paused", "settling", "offline", "invalid", "soon", "wait-start", "unsupported", "theme", "explore", "blocked", "policy", "recovery", "organizer", "collective", "collective-plain", "topic-miss"]
+            states: ["normal", "joined", "ended", "loading", "error", "refreshing", "missing", "unavailable", "network", "data", "paused", "settling", "offline", "invalid", "soon", "wait-start", "unsupported", "theme", "explore", "blocked", "policy", "recovery", "organizer", "collective", "collective-plain", "topic-miss"] + (CheinFeature.v4Review1219 ? L11CheckinV4.states : [])
         ),
         CheinPageSpec(
             id: "checkout",

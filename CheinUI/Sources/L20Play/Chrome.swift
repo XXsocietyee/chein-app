@@ -82,6 +82,7 @@ enum L20Dialog: Identifiable {
 enum L20Sheet: Identifiable, Equatable {
     case share
     case appeal
+    case appealReason
     case whyArrive
     case appealPhoto
     case broadcast
@@ -108,6 +109,7 @@ enum L20Sheet: Identifiable, Equatable {
         switch self {
         case .share: return "share"
         case .appeal: return "appeal"
+        case .appealReason: return "appeal-reason"
         case .whyArrive: return "why"
         case .appealPhoto: return "appeal-photo"
         case .broadcast: return "broadcast"
@@ -1029,7 +1031,7 @@ private struct PlaySheetLevel: View {
                     .id("\(depth)-\(sheet.id)")
                     .overlay { next }
             } else {
-                CheinSheetHost(kind: .tall, onClose: { if depth == layers.count - 1 { session.sheet = nil } }) {
+                CheinSheetHost(kind: sheet == .appealReason ? .medium : .tall, onClose: { if depth == layers.count - 1 { session.sheet = nil } }) {
                     L20SheetHost(sheet: sheet)
                         .environmentObject(session)
                         .overlay { next.environmentObject(session) }
@@ -1191,6 +1193,7 @@ struct L20SheetHost: View {
             switch sheet {
             case .share: ShareSheet()
             case .appeal: AppealSheet()
+            case .appealReason: AppealReasonSheet()
             case .whyArrive: WhyArriveSheet()
             case .appealPhoto: AppealPhotoSheet()
             case .broadcast: LeadBroadcastSheet()

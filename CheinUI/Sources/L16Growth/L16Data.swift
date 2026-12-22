@@ -40,6 +40,9 @@ struct L16AppealItem: Identifiable {
     let decided: Bool
     let result: CheinCopy?
     let session: String
+    /// v4: a row that opens another page (到达申诉 → play-arrive) instead of orient-score.
+    var push: String? = nil
+    var pushState: String = "normal"
 }
 
 struct L16InvitePerson: Identifiable {

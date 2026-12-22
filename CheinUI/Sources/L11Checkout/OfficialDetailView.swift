@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 private struct L11Mission: Identifiable {
     let id: Int
@@ -19,9 +20,14 @@ struct OfficialDetailView: View {
     @State private var joining = false
     @State private var reloading = false
     @State private var policyOn = false
+    @Environment(\.openURL) private var openURL
+    // v4 check-in flow (CheinFeature.v4Review1219): 我的签到码 C sheet, 联系主办 A alert, live attendance.
+    @State private var showsCode = false
+    @State private var asksCall = false
+    @State private var liveAttendance: L11Attendance?
 
     private var state: String { store.officialState }
-    private var joined: Bool { ["joined", "wait-start", "theme", "explore", "unsupported"].contains(state) }
+    private var joined: Bool { ["joined", "wait-start", "theme", "explore", "unsupported"].contains(state) || L11CheckinV4.isCheckinState(state) }
     private var ended: Bool { state == "ended" || state == "offline" }
     private var shell: Bool { ["loading", "error", "missing", "unavailable", "network", "data"].contains(state) }
     private var showsContent: Bool { !shell }
@@ -69,6 +75,30 @@ struct OfficialDetailView: View {
         .safeAreaInset(edge: .bottom) {
             if showsContent { bar } else { EmptyView() }
         }
+        .sheet(isPresented: $showsCode) {
+            if let attendance {
+                L11CheckinCodeSheet(
+                    attendance: attendance,
+                    refresh: { await loadAttendance() },
+                    rotate: { await rotateCode() },
+                    simulateScan: liveProvider == nil ? simulateScan : nil,
+                    toast: { store.toast($0) }
+                )
+                .cheinOwnsNavigation()
+            }
+        }
+        .alert("", isPresented: $asksCall) {
+            Button(t("取消", "Cancel"), role: .cancel) {}
+            Button(t("拨打", "Call")) { Task { await dialHost() } }
+        } message: {
+            Text(t("拨打「\(attendance?.hostName ?? "城瘾官方")」的电话？", "Call 「\(attendance?.hostName ?? "Chein Official")」?"))
+        }
+        .task(id: "\(state)|\(store.officialEventID ?? "")") {
+            guard L11CheckinV4.shows(state) else { return }
+            await loadAttendance()
+            if state == "checkin-code" { showsCode = true }
+            if state == "contact-host" { asksCall = true }
+        }
         .l11Nav(title: "", showsTitle: false, overImage: showsContent, back: { store.pop() }) {
             if showsContent {
                 L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
@@ -111,6 +141,15 @@ struct OfficialDetailView: View {
             hero
             stats
             intro
+            if L11CheckinV4.shows(state), let attendance {
+                L11EventFlowStrip(step: L11CheckinV4.step(state))
+                L11AttendanceSections(
+                    attendance: attendance,
+                    onNavigate: navigateToMeeting,
+                    onCall: { asksCall = true },
+                    onCheckinRow: { tapCheckinRow(attendance) }
+                )
+            }
             if state == "recovery" { recoveryCard }
             if state == "collective" || state == "collective-plain" { collectiveCard }
             if state == "organizer" { organizerCard }
@@ -610,6 +649,8 @@ struct OfficialDetailView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+            } else if L11CheckinV4.isCheckinState(state) {
+                checkinCTA
             } else if state == "theme" {
                 CheinButton(t("完成绑定主题后自动同步", "Syncs automatically after the linked theme is done")) {
                     store.go(CheinLink.to("topic-detail"))
@@ -650,6 +691,104 @@ struct OfficialDetailView: View {
         .background(
             LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
         )
+    }
+
+    // MARK: v4 check-in flow
+
+    private var liveProvider: L11AttendanceData? {
+        guard L11CheckinV4.enabled, store.officialEventID?.isEmpty == false else { return nil }
+        return CheinData.resolve(L11AttendanceData.self)
+    }
+
+    /// Live rows when the event id and provider exist; the Debug sample otherwise (never in Release: the flag is off).
+    private var attendance: L11Attendance? {
+        if liveProvider != nil { return liveAttendance }
+        return CheinData.showsSample("official-detail") ? L11Attendance.sample(state) : nil
+    }
+
+    private func loadAttendance() async {
+        guard let provider = liveProvider, let id = store.officialEventID else { return }
+        if case .loaded(let value) = await provider.attendance(eventID: id) { liveAttendance = value }
+    }
+
+    private func rotateCode() async -> L11AttendanceWrite {
+        guard let provider = liveProvider, let id = store.officialEventID else { return .applied }
+        let result = await provider.rotateCode(eventID: id)
+        await loadAttendance()
+        return result
+    }
+
+    private func dialHost() async {
+        guard let provider = liveProvider, let id = store.officialEventID else {
+            store.toast(t("正在打开拨号；平台无法判断接听或救援是否受理", "Opening the dialler; the platform cannot tell whether the call is answered or help accepted"))
+            return
+        }
+        guard let url = await provider.dialURL(eventID: id) else {
+            store.toast(t("拨号未完成，请重试", "The call did not start. Try again."), haptic: .warning)
+            return
+        }
+        openURL(url)
+    }
+
+    private func navigateToMeeting() {
+        if let url = attendance?.mapsURL {
+            openURL(url)
+        } else {
+            store.toast(t("打开地图导航到老码头广场", "Opening Maps to Old Dock Square"))
+        }
+    }
+
+    private func tapCheckinRow(_ attendance: L11Attendance) {
+        switch attendance.chip {
+        case .open?: openCode()
+        case .opensAt(let at)?: store.toast(t("签到 \(at) 开放", "Check-in opens at \(at)"))
+        case .closed?: store.toast(t("签到已截止", "Check-in has closed"))
+        case .done(let at)?: store.toast(t("已签到 · \(at)", "Checked in · \(at)"))
+        case nil: break
+        }
+    }
+
+    /// Debug sample only (prototype 「模拟主办已扫码」).
+    private func simulateScan() {
+        showsCode = false
+        store.officialState = "checked-in"
+        store.toast(t("已签到", "Checked in"), haptic: .success)
+    }
+
+    /// MP `showCode`: claim the credential first when there is none (the MP's own `attendance-claim` command).
+    private func openCode() {
+        if let provider = liveProvider, let id = store.officialEventID, liveAttendance?.hasCredential == false {
+            Task {
+                _ = await provider.claimCode(eventID: id)
+                await loadAttendance()
+                showsCode = true
+            }
+            return
+        }
+        showsCode = true
+    }
+
+    /// Prototype CTA: 开局 after check-in or after the window closes (开局不需要先签到); 出示我的签到码 while open.
+    @ViewBuilder
+    private var checkinCTA: some View {
+        switch state {
+        case "checked-in", "checkin-closed", "contact-host":
+            CheinButton(t("开局", "Start")) {
+                store.go(CheinLink.to("play-session"))
+            }
+        case "checkin-open", "checkin-code":
+            CheinButton(t("出示我的签到码", "Show my check-in code")) { openCode() }
+        default:
+            VStack(alignment: .center, spacing: CheinRadius.xs) {
+                CheinButton(t("签到 18:30 开放", "Check-in opens at 18:30"), enabled: false) {}
+                Text(t("开局不需要先签到；签到仅记录到场", "You can start without checking in; check-in only records attendance"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+        }
     }
 
     private var lockedCTA: String? {
