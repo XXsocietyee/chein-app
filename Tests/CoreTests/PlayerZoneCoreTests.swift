@@ -133,4 +133,17 @@ final class PlayerZoneCoreTests: XCTestCase {
                        ["2026-12-12 08:40", "2026-12-12 08:41", "2026-12-12 13:30", "2026-12-12 13:31"])
         XCTAssertEqual(row.sourcePaymentTimeText(zone: shanghai), "2026-12-12 08:41")
     }
+
+    // MARK: badge earned (GrowthCenterFormatting.badgeMoment, the growth page's badge day)
+
+    func testBadgeEarnedNewYorkEveningIsThePhoneDay() {
+        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2026-12-12 08:40:00", zone: newYork), "2026-12-11 19:40")
+        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2026-12-12T08:40:00", zone: newYork), "2026-12-11 19:40")
+        XCTAssertNil(GrowthCenterFormatting.badgeMoment("2026-12-12T08:40:00Z", zone: newYork))
+    }
+
+    func testBadgeEarnedShanghaiIsUnchanged() {
+        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2026-12-12 08:40:00", zone: shanghai), "2026-12-12 08:40")
+        XCTAssertEqual(GrowthCenterFormatting.badgeMoment("2026-12-12T08:40:00", zone: shanghai), "2026-12-12 08:40")
+    }
 }
