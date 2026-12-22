@@ -161,8 +161,19 @@ enum L18RootParams {
 
 @MainActor
 public enum CheinApp {
+    private static var installedLang: CheinLang?
+
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
+        // PERF-1224: CheinAppRoot.init runs on every parent body pass (scene phase, avatar, open request); the routing
+        // closures only depend on `lang`, so re-installing them for the same language is skipped.
+        guard installedLang != lang else { return }
+        let first = installedLang == nil
+        installedLang = lang
+        if first {
+            // PERF-1224: register the 1.4 MB display-serif face off the main thread instead of on the first serif title.
+            Task.detached(priority: .userInitiated) { CheinFontWarmup.prewarm() }
+        }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
