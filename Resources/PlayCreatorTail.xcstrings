@@ -1353,13 +1353,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request did not run: the expected chapter has changed. End it, then check the current chapter before acting again."
+            "value": "The request didn't go through: the chapter has changed. End it, then check the current chapter before acting again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原操作未执行：期望章节已变化。确认结束原意图，再检查当前章节后操作。"
+            "value": "操作未执行：章节已变化。请先结束这次请求，再检查当前章节后操作。"
           }
         }
       }
@@ -1370,13 +1370,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The chapter release result isn't confirmed. Tapping again only checks the original request."
+            "value": "The chapter release isn't confirmed yet. Tapping again only checks the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "章节放行结果待确认，再点放行只查询原命令"
+            "value": "章节放行结果待确认，再点放行只会查询结果"
           }
         }
       }
@@ -1591,13 +1591,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End the original request"
+            "value": "End request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束原意图"
+            "value": "结束请求"
           }
         }
       }

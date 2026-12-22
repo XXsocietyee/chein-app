@@ -93018,13 +93018,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID %@. Check the result first, or try again safely."
+            "value": "Reference number %@. Check the result first, or submit again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留幂等号 %@，请先查询原回执或安全重试。"
+            "value": "编号 %@。请先查询结果，或重新提交。"
           }
         }
       }
@@ -117461,13 +117461,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求 ID"
+            "value": "编号"
           }
         }
       }
@@ -401130,13 +401130,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request now refers to a different version. Your original request hasn't changed."
+            "value": "This request now refers to a different version. Your earlier request hasn't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该申请现在对应另一版内容，你的原申请没有被修改。"
+            "value": "该申请现在对应另一版内容，你之前的申请没有被修改。"
           }
         }
       }
@@ -401595,13 +401595,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request number"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请编号"
+            "value": "编号"
           }
         }
       }
