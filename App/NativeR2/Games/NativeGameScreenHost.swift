@@ -306,6 +306,8 @@ extension PlayKitScreen {
                     Text(fallback).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
                 }
+                // r17-L19: 现场观察 / 知识题 / 线索推理 under the kicker, when the author set it.
+                if let source = answerSource { PlayKitAnswerSourceLabel(source: source, kind: kind) }
                 if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
                     nativeTitleText.cyText(.pageTitle)
                         .foregroundStyle(CYDS.Tone.text)
