@@ -84,13 +84,13 @@ struct MerchantGamePlayerView: View {
                 }
                 copy("A publication or NPC reply is not proof of game completion, rewards or redemption. Safety exits remain controlled by the server.", "发布内容或 NPC 回复不代表通关、奖励或核销。安全退出仍由服务端决定。")
             }
-            Section(header: copy("Original request result", "原请求结果")) {
+            Section(header: copy("Request result", "请求结果")) {
                 if let pending = coordinator.pending {
-                    LabeledContent { Text(verbatim: pending.operationID.uuidString) } label: { copy("Original request ID", "原请求编号") }
-                    copy("Reads the stored result only. It does not resend a question or call AI.", "只读取已存结果，不重新发送问题或调用 AI。")
-                    Button { Task { await coordinator.readOriginal() } } label: { copy("Read original result", "读取原结果") }
+                    LabeledContent { Text(verbatim: pending.operationID.uuidString) } label: { copy("Reference number", "编号") }
+                    copy("Shows the saved result only. It doesn't send the question again or call AI.", "只显示已保存的结果，不会重新发送问题或调用 AI。")
+                    Button { Task { await coordinator.readOriginal() } } label: { copy("Check result", "查询结果") }
                         .accessibilityIdentifier("merchant.game.player.readOriginal")
-                } else if !coordinator.busy && coordinator.failure == nil { (coordinator.acknowledged ? copy("The terminal result was read and its local pending marker was closed. No new request was sent.", "已回读终态并关闭本地待确认记录，没有发送新请求。") : copy("No pending request is recorded for this account and store.", "当前账号在本店没有待确认请求。")) }
+                } else if !coordinator.busy && coordinator.failure == nil { (coordinator.acknowledged ? copy("The final result was checked and the pending record on this device was closed. No new request was sent.", "已查询最终结果并关闭此设备上的待确认记录，没有发送新请求。") : copy("No pending request is recorded for this account and store.", "当前账号在本店没有待确认请求。")) }
                 if let result = coordinator.original {
                     status(result)
                     if !result.safeText.isEmpty { Text(verbatim: result.safeText).cyText(.body).lineSpacing(4).textSelection(.enabled).accessibilityIdentifier("merchant.game.player.originalText") }
@@ -138,11 +138,11 @@ struct MerchantGamePlayerView: View {
         dismiss()
     }
     private func status(_ result: MerchantGamePlayerOriginal) -> Text {
-        if result.retryable { return copy("The original request remains retryable. Keep its pending record; this read does not retry or send a replacement.", "原请求仍可重试，请保留待确认记录。此次回读不会重试或发送替代请求。") }
-        if result.outcome == "PROCESSING" { return copy("The original request is still unresolved. Keep its ID; do not send a replacement.", "原请求仍待确认，请保留原编号，不要用新请求替代。") }
+        if result.retryable { return copy("This request can still be submitted again. Keep its pending record; checking doesn't resubmit it or send a new one.", "此请求仍可重新提交，请保留待确认记录。查询不会重新提交，也不会发送新请求。") }
+        if result.outcome == "PROCESSING" { return copy("Not confirmed yet. Keep its reference number; don't send a new request.", "结果待确认，请保留编号，不要发送新请求。") }
         if result.errorCode == "MERCHANT_ENVIRONMENT_EXIT" { return copy("Original fixed safety exit", "原请求的固定安全退出") }
-        if result.succeeded { return copy("Original NPC reply is available", "原 NPC 回复已回读") }
-        return copy("The original request ended without success.", "原请求已结束，但并未成功。")
+        if result.succeeded { return copy("NPC reply available", "NPC 回复已收到") }
+        return copy("The request ended without success.", "请求已结束，但未成功。")
     }
     private func message(_ failure: MerchantGamePlayerFailure) -> Text {
         switch failure {

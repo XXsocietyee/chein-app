@@ -40,7 +40,7 @@ struct ModCompositionInstallationReceiptView: View {
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            line(systemImage: "number", text: copy("原请求 ", "Original request ") + shown(part.requestId))
+            line(systemImage: "number", text: copy("编号 ", "Reference number ") + shown(part.requestId))
             line(systemImage: "checkmark.seal", text: copy("原许可 ", "Original license ") + shown(part.licenseId))
             line(systemImage: "number", text: shown(part.contentHash))
             line(systemImage: "cpu", text: shown(part.compilerVersion) + " / " + shown(part.compiledHash))

@@ -23,7 +23,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只核对原请求的完整创建回执，不代表当前排期。不会重新创建或解除原请求锁。"
+            "value": "只查询这组活动首次创建的结果，不代表当前排期，也不会重新创建。"
           }
         },
         "en": {
@@ -55,7 +55,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法核对。原请求仍保持锁定。"
+            "value": "暂时无法查询结果，确认前此系列保持锁定。"
           }
         },
         "en": {
@@ -71,7 +71,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未保留完整原请求，结果仍未知。不能生成新请求代替核对。"
+            "value": "这次请求未完整保存，结果无法确认。发送新请求也无法确认。"
           }
         },
         "en": {
@@ -103,7 +103,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已找到原请求的完整创建回执。"
+            "value": "系列已创建。"
           }
         },
         "en": {
@@ -151,7 +151,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在核对原请求…"
+            "value": "正在查询创建结果…"
           }
         },
         "en": {

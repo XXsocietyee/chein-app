@@ -23508,7 +23508,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成"
+            "value": "答案已通过"
           }
         }
       }
@@ -23524,7 +23524,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已保留，等待该原局的回执读取权限。"
+            "value": "答案已保留，本局暂时无法查询结果。"
           }
         }
       }
@@ -23540,7 +23540,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求未通过"
+            "value": "答案未通过"
           }
         }
       }
@@ -23604,7 +23604,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安全存储暂不可用，原请求不会被替换。"
+            "value": "此设备暂时无法查询答案，不会重复提交。"
           }
         }
       }
@@ -23636,7 +23636,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求恢复未就绪"
+            "value": "暂时无法查询答案"
           }
         }
       }
@@ -68047,7 +68047,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求暂无法查询，请勿重复发送"
+            "value": "暂时无法查询邀请，请勿重复发送"
           }
         }
       }
@@ -68081,7 +68081,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "待确认的邀请"
           }
         }
       }
@@ -93018,13 +93018,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID %@. Check the result first, or try again safely."
+            "value": "Reference number %@. Check the result first, or submit again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留幂等号 %@，请先查询原回执或安全重试。"
+            "value": "编号 %@。请先查询结果，或重新提交。"
           }
         }
       }
@@ -93035,13 +93035,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uploading proof (locked against duplicates) · Request %@"
+            "value": "Uploading proof · Reference number %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在上传凭证并防重锁定 · 请求号 %@"
+            "value": "正在上传凭证 · 编号 %@"
           }
         }
       }
@@ -113102,13 +113102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original prepare result is not confirmed. The original identity is kept."
+            "value": "Not confirmed yet. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原准备结果尚未确认。保留原身份；原输入仍在本页时可明确继续原起草。"
+            "value": "准备结果待确认，填写的内容已保留。"
           }
         }
       }
@@ -117461,13 +117461,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求 ID"
+            "value": "编号"
           }
         }
       }
@@ -121420,13 +121420,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试原请求"
+            "value": "重新提交"
           }
         }
       }
@@ -121596,7 +121596,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知。请先检查会话，再决定是否重试原请求。"
+            "value": "结果待确认。请先查看会话，再决定是否重新提交。"
           }
         }
       }
@@ -146875,13 +146875,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use at most 100 characters; some symbols count as two. Your input is kept."
+            "value": "Use at most 100 characters; some symbols count as two. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最多100个字符，部分符号计为两个字符；已保留原输入。"
+            "value": "最多100个字符，部分符号计为两个字符；填写的内容已保留。"
           }
         }
       }
@@ -146891,13 +146891,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use at most 500 characters; some symbols count as two. Your input is kept."
+            "value": "Use at most 500 characters; some symbols count as two. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最多500个字符，部分符号计为两个字符；已保留原输入。"
+            "value": "最多500个字符，部分符号计为两个字符；填写的内容已保留。"
           }
         }
       }
@@ -169556,13 +169556,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy Original Request ID"
+            "value": "Copy reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制原请求号"
+            "value": "复制编号"
           }
         }
       }
@@ -183027,13 +183027,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry sends the same question with its original request ID."
+            "value": "Submitting again sends the same question with the same reference number."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试会使用原请求编号发送同一条问题。"
+            "value": "重新提交会使用同一编号发送同一个问题。"
           }
         }
       }
@@ -187771,7 +187771,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完整冻结条款比较暂不可知。旧响应或旧记录没有这些详情，不代表权益相同或全权；不能据此确认新的升级。已存在的原请求仍可只读恢复。"
+            "value": "完整条款比较暂不可用。旧记录没有这些详情，不代表权益相同或全权；不能据此确认新的升级。已有的请求仍可查看。"
           }
         }
       }
@@ -210595,13 +210595,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unknown. Check the same request."
+            "value": "Not confirmed yet. Check the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，请查询原请求。"
+            "value": "结果待确认，请查询结果。"
           }
         }
       }
@@ -211270,13 +211270,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service result is unknown. Only this exact request can be retried; a new sample stays locked."
+            "value": "Not confirmed yet. Only the same request can be submitted again; a new sample stays locked."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务结果尚不确定。只能重试原请求，暂不能创建新样本。"
+            "value": "结果待确认。只能重新提交同一请求，暂不能创建新样本。"
           }
         }
       }
@@ -225675,13 +225675,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server may already be processing this request, and charges may still apply. Its result is unknown. Retry keeps the same request and question; no new send is started automatically."
+            "value": "This request may already be in progress, and charges may still apply. It isn't confirmed yet. Submitting again uses the same request and question; nothing is sent again automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器可能已在处理此请求，仍可能产生费用，结果尚未确定。重试沿用原请求和问题，不会自动重新发送。"
+            "value": "请求可能已在处理中，仍可能产生费用，结果待确认。重新提交会使用同一请求和问题，不会自动重新发送。"
           }
         }
       }
@@ -258873,13 +258873,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request couldn't be saved, so nothing was sent"
+            "value": "Couldn't save, so nothing was sent"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存原请求，暂不提交"
+            "value": "保存失败，内容未提交"
           }
         }
       }
@@ -357760,13 +357760,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected, not run yet"
+            "value": "Selected, not carried out yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已选定，尚未执行"
+            "value": "已选定，待执行"
           }
         }
       }
@@ -358427,7 +358427,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止等待仅作用于本机，服务器可能已收到请求。确认重试将使用原请求编号，并不代表先前请求已撤销。"
+            "value": "停止等待仅作用于本机，店铺可能已收到请求。重新提交会使用同一编号，并不代表先前请求已撤销。"
           }
         }
       }
@@ -363065,13 +363065,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We haven’t confirmed the result yet. Request %@"
+            "value": "Not confirmed yet · Reference number %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果还没核对。请求号 %@"
+            "value": "结果待确认 · 编号 %@"
           }
         }
       }
@@ -363150,13 +363150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Still not confirmed. Request %@"
+            "value": "Still not confirmed · Reference number %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对后仍未知。请求号 %@"
+            "value": "仍待确认 · 编号 %@"
           }
         }
       }
@@ -400926,13 +400926,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request now refers to a different version. Your original request hasn't changed."
+            "value": "This request now refers to a different version. Your earlier request hasn't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该申请现在对应另一版内容，你的原申请没有被修改。"
+            "value": "该申请现在对应另一版内容，你之前的申请没有被修改。"
           }
         }
       }
@@ -401391,13 +401391,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request number"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请编号"
+            "value": "编号"
           }
         }
       }
@@ -405944,13 +405944,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "UNKNOWN: only re-read by the original UUID; the offer disappearing, being disabled or having an identical reason cannot prove this request succeeded, and it isn't resent."
+            "value": "Not confirmed yet: only the result is checked. The offer disappearing, being disabled or an identical reason can’t prove the request succeeded, and it isn’t resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "UNKNOWN：仅按原 UUID 回读；当前消失/停用/原因相同不能证明本请求成功，不重发。"
+            "value": "结果待确认：只查询结果；供给消失、停用或原因相同都不能证明请求成功，不会重复提交。"
           }
         }
       }
@@ -414097,7 +414097,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用刚读取的原队伍与版本；结果不明时只查询原请求。"
+            "value": "使用刚读取的队伍与版本；结果待确认时只查询报名结果，不会重复提交。"
           }
         }
       }
@@ -415213,13 +415213,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The full comparison for a single version exceeds what can be saved; terms were not truncated and no difference is falsely claimed. This upgrade cannot be confirmed now, and the original selection and request are kept."
+            "value": "The full comparison for this version is too large to save. Terms weren't cut, and no difference is assumed. This upgrade can't be confirmed now; your earlier selection and request are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "单个版本的完整比较超出可保存范围，未截断条款或冒认无差异；当前无法确认此升级，原选择与原请求仍保留。"
+            "value": "单个版本的完整比较过大，无法保存；条款未被截断，也不视为无差异。当前无法确认此升级，之前的选择与请求仍保留。"
           }
         }
       }
@@ -415247,13 +415247,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical original result, not reconfirmed this time; shown only, and the original request is not cleared."
+            "value": "Earlier result, not reconfirmed this time. Shown only; the request isn’t cleared."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "历史原结果，本次尚未重新确认；只展示，不清除原请求。"
+            "value": "之前的结果，本次尚未重新确认；仅显示，不会清除请求。"
           }
         }
       }
@@ -415825,13 +415825,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original post-submission notification chain is still scheduled by the original writer; this receipt doesn't prove notifications were delivered or that refunds, replacements or re-approval are complete."
+            "value": "Notifications after submitting are still sent as usual. This result doesn’t prove notifications were delivered or that refunds, replacements or re-approval are complete."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原提交后通知链仍由原 writer 安排；本回执不证明通知已送达，不证明退款/补位/重新批准完成。"
+            "value": "提交后的通知仍会照常发送；此结果不代表通知已送达，也不代表退款、补位或重新批准已完成。"
           }
         }
       }
@@ -415842,13 +415842,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading the original withdrawal result hasn't been separately authorized, or the current merchant identity is unconfirmed. The old lock and original request are kept and no withdrawal is sent."
+            "value": "You can’t check the withdrawal result yet, or your merchant identity isn’t confirmed. The request is kept and no withdrawal is sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原撤回结果读取尚未获独立授权，或当前商家身份未确认。旧锁和原请求保留，不发送撤回。"
+            "value": "暂无权查询退出结果，或当前商家身份未确认。请求保留，不会发送退出。"
           }
         }
       }
@@ -416267,13 +416267,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your action"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }
@@ -416307,7 +416307,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成，请重新读取参与信息。"
+            "value": "报名已完成，请重新读取参与信息。"
           }
         }
       }
@@ -416341,7 +416341,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求未获接受，请重新读取参与信息。"
+            "value": "报名未通过，请重新读取参与信息。"
           }
         }
       }
@@ -416358,7 +416358,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果"
+            "value": "报名结果"
           }
         }
       }
@@ -416409,7 +416409,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求读取暂不可用。"
+            "value": "暂时无法查询报名结果。"
           }
         }
       }
@@ -416732,7 +416732,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "参与信息暂不可用，请保留原请求记录。"
+            "value": "参与信息暂不可用，报名内容已保留。"
           }
         }
       }
@@ -416862,13 +416862,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This UUID is saved atomically before sending. If the result is unknown, only re-read; the offer disappearing, status 0, an identical reason or a notification appearing cannot replace the receipt."
+            "value": "The request is saved before sending. If it isn’t confirmed, only the result is checked; the offer disappearing, being disabled, an identical reason or a notification can’t replace the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发送前先原子保存此 UUID。结果未知只回读；当前供给消失、status 0、原因相同或通知出现均不能替代回执。"
+            "value": "发送前会先保存此请求。结果待确认时只查询结果；供给消失、已停用、原因相同或收到通知都不能代替结果。"
           }
         }
       }
@@ -416981,13 +416981,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only re-read the original withdrawal result and current offer"
+            "value": "Check withdrawal result and current offer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只回读原退出结果与当前供给"
+            "value": "查询退出结果与当前供给"
           }
         }
       }
@@ -417032,13 +417032,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only your own persisted original request is read. An old lock without a UUID remains UNKNOWN; the withdrawal is not resent."
+            "value": "Shows only your saved requests. An older request without a reference number stays unconfirmed; the withdrawal isn’t resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只读取本人持久原请求。旧锁没有 UUID 时仍为 UNKNOWN；不重新发送退出。"
+            "value": "只显示你保存的请求。较早的请求没有编号时仍为待确认；不会重新发送退出。"
           }
         }
       }
@@ -417049,13 +417049,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the saved request is sent again with the same number; no new check is created."
+            "value": "Submits the same request again with the same reference number. No new check is created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只重发已保存的请求和编号，不会创建新的检定。"
+            "value": "会用同一编号重新提交，不会创建新的检定。"
           }
         }
       }
@@ -417185,13 +417185,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical original result for the same UUID"
+            "value": "Earlier result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同 UUID 历史原结果"
+            "value": "之前的结果"
           }
         }
       }
@@ -419004,13 +419004,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Being currently disabled, expired or withdrawn does not mean some UNKNOWN UUID succeeded. The current state does not trigger automatic reapplication or re-onboarding."
+            "value": "Being disabled, expired or withdrawn now doesn’t mean an unconfirmed request succeeded. The current state doesn’t reapply or re-onboard automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前已停用、过期或退出，不等于某个 UNKNOWN UUID 已成功。当前状态不会触发自动重新申请/入驻。"
+            "value": "当前已停用、过期或退出，不代表待确认的请求已成功。当前状态不会自动重新申请或入驻。"
           }
         }
       }
@@ -421639,13 +421639,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check status"
+            "value": "Check sign-up result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原结果"
+            "value": "查询报名结果"
           }
         }
       }
@@ -421741,13 +421741,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking read authorization for the original request…"
+            "value": "Checking access…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对原请求读取授权…"
+            "value": "正在确认查询权限…"
           }
         }
       }
@@ -422234,13 +422234,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follows the original project's save / same-request recovery / publish and real new-game initialization. Old games get no extra resources and no balance migration; original spending, skill points, specialties and TEAM writers are all unchanged; the stage morale floor is used only by the original STAGE_REST writer with an explicitly frozen value. The character page separately reads your own original game's current resources, and check results show the balance saved with that original request."
+            "value": "Saving, submitting again, publishing and starting a new game all follow this project’s settings. Games already started get no extra resources and no balance transfer; spent resources, skill points, specialties and team data stay unchanged; the stage morale floor uses a fixed value only during a stage rest. The character page shows your current game’s resources, and check results show the balance saved when you submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "沿原项目保存／同请求恢复／发布及真实新局初始化。旧局不补资源、不迁移余额；原消费、技能点、专长及TEAM写端均不改；阶段士气保底只由原STAGE_REST写端使用明确冻结值。角色页另读本人原局当前资源，检定结果展示该原请求已保存余额。"
+            "value": "保存、重新提交、发布和新开一局都沿用此项目的设置。已开始的局不会补发资源，也不会迁移余额；已消耗的资源、技能点、专长和队伍数据不变；阶段士气保底只在阶段休整时使用固定值。角色页显示本人当前局的资源，检定结果显示提交时保存的余额。"
           }
         }
       }
@@ -423186,13 +423186,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm retry"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认重试"
+            "value": "重新提交"
           }
         }
       }
@@ -424620,7 +424620,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请保留原请求记录。此入口不会重新提交。"
+            "value": "报名内容已保留，此页不会重新提交。"
           }
         }
       }
@@ -425175,13 +425175,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the comparison saved at the original selection, not current authorization or proof of a successful install. Continuing uses only the original selection and original request."
+            "value": "This is the comparison saved when you chose, not current authorization or proof of a successful install. Continuing uses only that selection and request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里是原选择时保存的比较，不是当前授权或安装成功证明。继续只使用原选择与原请求。"
+            "value": "这里是选择时保存的比较，不代表当前授权或安装成功。继续时只使用当时的选择与请求。"
           }
         }
       }
@@ -425243,13 +425243,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdrawal follows the original merchant permissions and original chapter lifecycle and isn't mixed with circle pause; a price lock doesn't itself forbid original withdrawal, and settled/closed or unknown lifecycles are still rejected by the original writer."
+            "value": "Withdrawal follows merchant permissions and the chapter’s status, separate from a circle pause. A price lock alone doesn’t block withdrawal; it’s still refused when settled, closed or the status is unknown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出沿原商家权限与原章节生命周期，不混圈层暂停；锁价本身不禁止原退出，结算/关闭或未知生命周期仍由原 writer 拒绝。"
+            "value": "退出遵循商家权限与章节状态，与圈层暂停无关；锁价本身不禁止退出，已结算、已关闭或状态未知时仍会被拒绝。"
           }
         }
       }
@@ -425702,13 +425702,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Re-check local original request"
+            "value": "Check requests on this device again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新核对本地原请求"
+            "value": "重新查询此设备上的请求"
           }
         }
       }
@@ -425872,13 +425872,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the same request"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试同一请求"
+            "value": "重新提交"
           }
         }
       }
@@ -425889,13 +425889,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the same request?"
+            "value": "Submit again?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试同一请求？"
+            "value": "重新提交？"
           }
         }
       }

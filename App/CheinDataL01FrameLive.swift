@@ -71,6 +71,11 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 帖文
 
+    /// The server refused a guest, or did so a moment ago (`SquareSessionReader.guestHold`).
+    static func needsSignIn(_ error: Error) -> Bool {
+        error as? APIError == .unauthorized || error as? SquareReadFailure == .signInRequired
+    }
+
     func l01Posts() async -> CheinLoad<[L01LivePost]> {
         guard let session else { return .failed(message: "") }
         let reader = session.squareReader
@@ -79,7 +84,7 @@ final class L01FrameLive: L01FrameData {
         do {
             page = try await reader.squareFeed(query: SquareQuery(mode: .latest), cursor: nil)
         } catch {
-            return .failed(message: "")
+            return .failed(message: session.account == nil && Self.needsSignIn(error) ? L01LiveFail.signedOut : "")
         }
         let viewer: Int? = session.account?.id
         let posts: [L01LivePost] = page.items

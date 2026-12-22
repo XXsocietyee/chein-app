@@ -184,23 +184,40 @@ final class SquareTests: XCTestCase {
         do { _ = try await reader.squareFeed(query: .init(mode: .featured), cursor: nil); XCTFail() } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
         XCTAssertEqual(expired, 0); XCTAssertFalse(reader.isSignedIn)
     }
-    /// QA-121: LATEST before the session exists is refused locally; repeated appears send nothing.
-    @MainActor func testGuestLatestFeedIsRefusedWithoutARequest() async throws {
+    /// QA-406, owner decision PG-001: a guest reads the public feed, without an Authorization header.
+    @MainActor func testGuestReadsTheLatestFeed() async throws {
+        let t = SquareTransport(#"{"code":200,"data":{"items":[],"hasMore":false}}"#)
+        let reader = SquareSessionReader(service: try service(t), currentSession: { nil })
+        _ = try await reader.squareFeed(query: .init(), cursor: nil)
+        _ = try await reader.relationCreativeSquare(cursor: nil)
+        XCTAssertEqual(t.requests.count, 2)
+        XCTAssertTrue(t.requests.allSatisfy { $0.url?.path.hasSuffix("/api/v1/community/feeds/LATEST") == true })
+        XCTAssertTrue(t.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+    }
+    /// QA-121: a server that refuses guests is asked once a minute, however often a screen appears.
+    @MainActor func testARefusedGuestAsksOnceAMinuteAndASignInAtOnce() async throws {
         let t = SquareTransport(#"{"code":401}"#)
         var session: SquareReadSession?
-        let reader = SquareSessionReader(service: try service(t), currentSession: { session })
+        var clock = Date(timeIntervalSince1970: 0)
+        let reader = SquareSessionReader(service: try service(t), currentSession: { session }, now: { clock })
+        do { _ = try await reader.squareFeed(query: .init(), cursor: nil); XCTFail() }
+        catch { XCTAssertEqual(error as? APIError, .unauthorized) }
         for _ in 0..<14 {
             do { _ = try await reader.squareFeed(query: .init(), cursor: nil); XCTFail() }
             catch { XCTAssertEqual(error as? SquareReadFailure, .signInRequired) }
         }
         do { _ = try await reader.relationCreativeSquare(cursor: nil); XCTFail() }
         catch { XCTAssertEqual(error as? SquareReadFailure, .signInRequired) }
-        XCTAssertTrue(t.requests.isEmpty)
+        XCTAssertEqual(t.requests.count, 1)
+        clock += SquareSessionReader.guestHold
+        do { _ = try await reader.squareFeed(query: .init(), cursor: nil); XCTFail() }
+        catch { XCTAssertEqual(error as? APIError, .unauthorized) }
+        XCTAssertEqual(t.requests.count, 2)
         session = try SquareReadSession(accountID: 1, epoch: 1, token: "synthetic")
         t.response = #"{"code":200,"data":{"items":[],"hasMore":false}}"#
         _ = try await reader.squareFeed(query: .init(), cursor: nil)
-        XCTAssertEqual(t.requests.count, 1)
-        XCTAssertEqual(t.requests.first?.url?.path.hasSuffix("/api/v1/community/feeds/LATEST"), true)
+        XCTAssertEqual(t.requests.count, 3)
+        XCTAssertEqual(t.requests.last?.url?.path.hasSuffix("/api/v1/community/feeds/LATEST"), true)
     }
     @MainActor func testMatchingUnauthorizedExpiresCapturedAccountOnly() async throws {
         let session = try SquareReadSession(accountID: 1, epoch: 2, token: "synthetic")

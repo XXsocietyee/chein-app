@@ -192,7 +192,7 @@ public enum PublishingWriteOutcome: Equatable { case acknowledged, rejected(Stri
                 try store.saveStateRequest(.init(ownerKey: saved.ownerKey, title: saved.title, resource: saved.resource, action: saved.action,
                     submit: saved.submit, receipt: receipt), expected: saved, session: review.session)
                 guard receipt.terminal else { return .unknown }; try journal.clear(record)
-                return receipt.applied ? .acknowledged : .rejected(receipt.originalResult?.object?["msg"]?.text ?? "原请求未改变目标状态")
+                return receipt.applied ? .acknowledged : .rejected(receipt.originalResult?.object?["msg"]?.text ?? "未生效，目标状态未改变")
             }
             return .unknown
         } catch { return .unknown }

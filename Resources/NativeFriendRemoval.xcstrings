@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终结原请求…"
+            "value": "关闭此删除请求…"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是原请求回执，不代表当前好友状态。"
+            "value": "这是之前的请求，不代表当前好友状态。"
           }
         }
       }
@@ -332,7 +332,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终结此原请求？"
+            "value": "关闭此删除请求？"
           }
         }
       }
@@ -348,7 +348,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认终结原请求"
+            "value": "关闭请求"
           }
         }
       }

@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only your own on-site tasks. This isn’t a team timeline and doesn’t show where you are now. Nothing here is replayed, and no points, rewards or store rights are given."
+            "value": "Only your own on-site tasks. This isn’t a team timeline and doesn’t show where you are now. Nothing here is repeated, and no points, rewards or store rights are given."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅查看本人原现场任务记录，不是队友时间线，也不证明当前到场。不重放动作、不扣发积分或授予经营权。"
+            "value": "仅显示你本人的现场任务，不是队友时间线，也不代表你当前的位置。此处不会重复任何操作，也不会扣除或发放积分、奖励或经营权。"
           }
         }
       }
@@ -500,13 +500,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求标识"
+            "value": "编号"
           }
         }
       }
@@ -540,7 +540,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求回执"
+            "value": "请求状态"
           }
         }
       }
@@ -574,7 +574,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已有确定回执。"
+            "value": "请求已完成。"
           }
         }
       }

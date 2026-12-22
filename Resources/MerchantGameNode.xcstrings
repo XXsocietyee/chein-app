@@ -2966,13 +2966,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retrying with the original request number…"
+            "value": "Submitting again…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在用原请求号重试…"
+            "value": "正在重新提交…"
           }
         }
       }
