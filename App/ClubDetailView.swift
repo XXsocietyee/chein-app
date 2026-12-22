@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor
@@ -752,7 +753,10 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("club.channels.discordEntry")
                 }
-                NativeChannelManagementClubEntry(club: club, session: session)
+                // 1.0: channel management (roles, audit, moderation, webhooks, friend invites, notify defaults) is not served.
+                if CheinUnservedFeature.channelManagement.isShown {
+                    NativeChannelManagementClubEntry(club: club, session: session)
+                }
             }
         }
         // pq-club (MP detail wxml:78 「退出」全仓只有这一个入口): 退出 moved from the end of 概览 to the header's

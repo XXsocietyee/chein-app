@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct SessionTeamHomeView: View {
@@ -6,7 +7,7 @@ import SwiftUI
     @State private var recoveryWriter: TeamCommandWriter?
     var body: some View {
         TeamHomeView(coordinator: session.makeTeamCoordinator(), makeCoordinator: { session.makeTeamCoordinator() }, onLogin: { login = true }, nearbyDestination: { teams in AnyView(SessionNearbyTeamsView(context: session.nearbyTeamQueryContext, joinedTeams: teams)) }, onOpenInvitation: { session.receiveNativeIntent(.teamInvitation($0)) })
-            .environment(\.teamChannelManagementHooks, session.normalTeamChannelManagementHooks)
+            .environment(\.teamChannelManagementHooks, CheinUnservedFeature.channelManagement.isShown ? session.normalTeamChannelManagementHooks : nil)
             .environment(\.teamOrientBoardAccess, session.teamOrientBoardAccess)
             .environment(\.teamCommandWriter, recoveryWriter)
             .id(session.teamViewIdentity)
@@ -24,7 +25,7 @@ import SwiftUI
     @State private var recoveryWriter: TeamCommandWriter?
     var body: some View {
         TeamDetailView(lookup: lookup, coordinator: session.makeTeamCoordinator(), makeCoordinator: { session.makeTeamCoordinator() }, onLogin: { login = true }).id(session.teamViewIdentity)
-            .environment(\.teamChannelManagementHooks, session.normalTeamChannelManagementHooks)
+            .environment(\.teamChannelManagementHooks, CheinUnservedFeature.channelManagement.isShown ? session.normalTeamChannelManagementHooks : nil)
             .environment(\.teamOrientBoardAccess, session.teamOrientBoardAccess)
             .environment(\.teamCommandWriter, recoveryWriter)
             .onAppear { if recoveryWriter == nil { recoveryWriter = session.teamRecoveryWriter() } }
