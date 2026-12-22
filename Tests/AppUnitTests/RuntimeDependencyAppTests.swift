@@ -1,6 +1,7 @@
 import XCTest
 import CoreLocation
 import UIKit
+import SwiftUI
 @testable import Questify
 
 @MainActor final class RuntimeDependencyAppTests: XCTestCase {
@@ -404,4 +405,97 @@ import UIKit
         let model = try XCTUnwrap(session.nearbyMerchantCoordinator); await model.search(purposeAccepted: true)
         XCTAssertNil(session.account); XCTAssertTrue(model.rows.isEmpty)
     }
+
+    // MARK: QA-410 pushed play pages get the play page's run values
+
+    private func qa410Values() throws -> PlayPushedRuntimeValues {
+        let session = AppSession(runtimeDependencies: .dormant)
+        let owner = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic-qa410", token: "synthetic-token")
+        let native = NativePlatformRuntime(owner: owner, acceptance: NativePlatformAcceptance(), service: QA410NativeServiceStub(),
+            current: { owner }, makePedometer: { QA410PedometerStub() }, assertion: QA410AssertionStub(), reminders: QA410RemindersStub())
+        return PlayPushedRuntimeValues(nativePlatform: native,
+            runtimeGap: PlayRuntimeGapProduction(session: session, scope: .topic(71), topicID: 71), themeReplay: QA410ReplayStub())
+    }
+
+    func testPushedRuntimeValuesWriteAllThreeAndLeaveAMissingOneNil() throws {
+        let values = try qa410Values()
+        var all = EnvironmentValues()
+        values.apply(to: &all)
+        XCTAssertTrue(all.nativePlatformRuntime === values.nativePlatform)
+        XCTAssertTrue(all.playRuntimeGap === values.runtimeGap)
+        XCTAssertTrue(all.playThemeReplay === values.themeReplay)
+        XCTAssertEqual(all.playPushedRuntime, values)
+
+        var partial = EnvironmentValues()
+        PlayPushedRuntimeValues(nativePlatform: nil, runtimeGap: values.runtimeGap, themeReplay: nil).apply(to: &partial)
+        XCTAssertNil(partial.nativePlatformRuntime)
+        XCTAssertTrue(partial.playRuntimeGap === values.runtimeGap)
+        XCTAssertNil(partial.playThemeReplay)
+
+        var none = EnvironmentValues()
+        PlayPushedRuntimeValues().apply(to: &none)
+        XCTAssertNil(none.nativePlatformRuntime); XCTAssertNil(none.playRuntimeGap); XCTAssertNil(none.playThemeReplay)
+    }
+
+    func testPushedRuntimeModifierHandsTheValuesToItsContent() throws {
+        let values = try qa410Values()
+        let sceneWindow: HostedNavigationSceneWindow
+        do { sceneWindow = try HostedNavigationSceneWindow() } catch { throw XCTSkip("needs one foreground-active scene") }
+        let given = QA410EnvironmentProbe.Box(), bare = QA410EnvironmentProbe.Box(), partial = QA410EnvironmentProbe.Box()
+        let host = UIHostingController(rootView: VStack {
+            QA410EnvironmentProbe(box: given).playPushedRuntime(values)
+            QA410EnvironmentProbe(box: bare)
+            QA410EnvironmentProbe(box: partial).playPushedRuntime(PlayPushedRuntimeValues(themeReplay: values.themeReplay))
+        })
+        sceneWindow.window.rootViewController = host; sceneWindow.window.makeKeyAndVisible(); host.view.layoutIfNeeded()
+        XCTAssertEqual(given.seen, values)
+        XCTAssertEqual(bare.seen, PlayPushedRuntimeValues())
+        XCTAssertNil(partial.seen?.nativePlatform); XCTAssertNil(partial.seen?.runtimeGap)
+        XCTAssertTrue(partial.seen?.themeReplay === values.themeReplay)
+        sceneWindow.window.rootViewController = nil
+    }
+}
+
+@MainActor private struct QA410EnvironmentProbe: View {
+    @MainActor final class Box { var seen: PlayPushedRuntimeValues? }
+    let box: Box
+    @Environment(\.playPushedRuntime) private var values
+    var body: some View {
+        box.seen = values
+        return Color.clear.frame(width: 1, height: 1)
+    }
+}
+
+@MainActor private final class QA410ReplayStub: PlayThemeReplayBinding {
+    var allowed: Bool { false }
+    var showsUnknown: Bool { false }
+    func focus(sessionID: Int) async -> Bool { false }
+    func replay() async -> Bool { false }
+}
+
+@MainActor private struct QA410NativeServiceStub: NativePlatformServing {
+    func action(_ pending: NativePlatformPending) async throws -> PlayAdvancedState { throw NativePlatformIssue.disabled }
+    func timeWindow(activityID: Int, topicID: Int, nodeID: Int) async throws -> NativeTimeWindow { throw NativePlatformIssue.disabled }
+}
+
+@MainActor private final class QA410PedometerStub: NativePedometerProviding {
+    var permission: NativePlatformPermission { .unsupported }
+    func read(from: Date, to: Date) async throws -> NativePedometerReading { throw NativePlatformIssue.disabled }
+    func cancel() {}
+}
+
+@MainActor private final class QA410AssertionStub: NativeStepAssertionProviding {
+    var deviceKeyID: String { "" }
+    var supported: Bool { false }
+    func assertion(clientData: Data) async throws -> String { throw NativePlatformIssue.disabled }
+    func cancel() {}
+}
+
+@MainActor private final class QA410RemindersStub: NativeLocalReminderProviding {
+    func permission() async -> NativePlatformPermission { .unsupported }
+    func requestPermission() async throws -> NativePlatformPermission { throw NativePlatformIssue.disabled }
+    func pending() async -> [NativeLocalReminder] { [] }
+    func replace(_ reminder: NativeLocalReminder, title: String, body: String) async throws { throw NativePlatformIssue.disabled }
+    func cancel(identifier: String) {}
+    func cancelAllOwned(owner: String) {}
 }
