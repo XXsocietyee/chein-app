@@ -47,7 +47,7 @@ struct TemplateRoot: View {
             tag: CheinCopy(zh: item.tagZh, en: item.tagEn),
             meta: CheinCopy(zh: item.metaZh, en: item.metaEn)
         )
-        topic.coverURL = item.coverURL
+        topic.cover = .live(url: item.coverURL)
         return topic
     }
 
@@ -245,7 +245,7 @@ struct TemplateRoot: View {
             Button { session.consumeTap { session.open(page, params: ["id": topic.id], fromCard: true) } } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     CheinStamp(width: L01TplMetric.stampWidth, height: L01TplMetric.stampHeight) {
-                        L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL)
+                        L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, cover: topic.cover)
                     }
                     .padding(.bottom, CheinRadius.s - 2)
                     .accessibilityHidden(true)
@@ -382,7 +382,7 @@ struct TemplateRoot: View {
         let page = L01TemplateCard.detailPage(theme: theme)
         return CheinSealRowModel(
             id: topic.id,
-            lead: .picture(AnyView(L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL))),
+            lead: .picture(AnyView(L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, cover: topic.cover))),
             title: topic.title.text(lang),
             subtitle: AnyView(Text(tagMeta(topic))),
             value: price(topic)
@@ -443,12 +443,12 @@ enum L01TplTint {
 struct L01TplCover: View {
     let tint: Color
     var picture: String? = nil
-    /// Live cover (L01FrameData) over the prototype picture.
-    var coverURL: String? = nil
+    /// QA-404: a live topic's cover replaces the prototype picture (neutral fill while it loads or when missing).
+    var cover: L01Cover = .sample
 
     var body: some View {
         if let picture {
-            L01LivePicture(local: picture, url: coverURL)
+            L01LivePicture(cover, sample: picture)
                 .accessibilityHidden(true)
         } else {
             wash
