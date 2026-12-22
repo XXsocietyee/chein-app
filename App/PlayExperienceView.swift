@@ -831,7 +831,13 @@ import MapKit
             model: model, titleKey: key, subtitle: [topic, earned].compactMap { $0 }.joined(separator: " · "),
             medals: medals, shareText: appLocalized("medalScreen.shareText \(topic ?? title)", locale: locale),
             walkedMeters: cityLocation.walkedMeters, reportDestination: cityReportDestination,
+            finishLoop: finishLoop, routeDestination: finishRouteDestination,
             onClose: { finishScreen = false })
+    }
+    /// r17 L12: finish loop from the finish report read (completed runs only).
+    private var finishLoop: PostGameFinishLoop? {
+        if case .ready(let report)? = finishReport?.phase { return report.finishLoop }
+        return nil
     }
     private var cityReportDestination: AnyView? {
         guard mpParity.journeyReport != nil, let snapshot = model.snapshot else { return nil }
@@ -890,6 +896,9 @@ import MapKit
                             .accessibilityAddTraits(.updatesFrequently)
                             .accessibilityIdentifier("playx.run.clock")
                     }.foregroundStyle(.white)
+                }
+                if let result = model.snapshot?.result, result.selfPlay != true {
+                    PlayEndCountdownCapsule(until: PlayEndCountdown.date(result.playUntil), inGrace: result.playUntilInGrace == true)
                 }
                 Spacer(minLength: CYSpacing.sm)
                 if !model.unresolved, model.interactionContext != nil, let snapshot = model.snapshot,
@@ -1014,8 +1023,9 @@ import MapKit
             CYStoryStat(key: "medalScreen.stat.time", value: Self.finishClockText(model.clock.elapsedSeconds), systemImage: "stopwatch"),
             CYStoryStat(key: "medalScreen.stat.nodes", value: done.flatMap { nodes.isEmpty ? nil : "\($0)/\(nodes.count)" }, systemImage: "book"),
         ].filter { $0.value != nil }
+        // r17 L12: the spoiler-free grid text is the share text when the server sent one (sharing grants nothing).
         CYMedalScreen(items: medals, title: title, subtitle: subtitle, stats: stats,
-                      shareText: appLocalized("medalScreen.shareText \(topic ?? title)", locale: locale),
+                      shareText: finishLoop?.grid?.text ?? appLocalized("medalScreen.shareText \(topic ?? title)", locale: locale),
                       secondaryTitle: "medalScreen.records",
                       onClose: { finishScreen = false })
     }

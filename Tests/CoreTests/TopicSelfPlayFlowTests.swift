@@ -98,6 +98,22 @@ import FoundationNetworking
         XCTAssertEqual(flow.phase, .paymentUnavailable); XCTAssertEqual(flow.registrationID, 701)
         XCTAssertFalse(flow.canCreate); XCTAssertFalse(client.calls.contains("params"))
     }
+    /// r17 L12: a server-lowered amount (second route within 48 h) is shown for review; nothing is paid yet.
+    func testServerLoweredPriceGoesToReviewBeforePayment() async throws {
+        let client = try Client(), journal = Journal(), provider = Provider()
+        client.fresh = try Self.topic(price: 29); client.orderValue = try Self.order(registration: 1, amount: 23)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 29), client: client, provider: provider, journal: journal)
+        await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertEqual(flow.paymentReview?.price, 23); XCTAssertEqual(flow.phase, .paymentUnavailable)
+        XCTAssertTrue(provider.registrationIDs.isEmpty)
+    }
+    func testServerRaisedPriceStaysUnknown() async throws {
+        let client = try Client(), journal = Journal(), provider = Provider()
+        client.fresh = try Self.topic(price: 29); client.orderValue = try Self.order(registration: 1, amount: 39)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 29), client: client, provider: provider, journal: journal)
+        await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertNil(flow.paymentReview); XCTAssertEqual(flow.phase, .unknown); XCTAssertTrue(provider.registrationIDs.isEmpty)
+    }
     func testRuntimeBodyGuardRejectsActivityAndConsentVersionInjection() throws {
         let base = URL(string: "https://example.com/scoped/")!
         var body: [String: ProjectEditJSON] = ["ownerType": .number(2), "ownerId": .number(77), "realName": .string("Synthetic"), "phone": .string("13800000000"), "isUsePoint": .number(0), "payChannel": .string("APP"), "requestId": .string("test")]

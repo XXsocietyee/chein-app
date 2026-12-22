@@ -54,6 +54,8 @@ public struct PostGameRunReport: Equatable, Sendable {
     public let startModeText: String?
     /// Theme/activity backpack item count (`rewardsScope == TOPIC_ACTIVITY`). Never "earned this run".
     public let backpackItems: Int?
+    /// r17 L12 finish loop (rating, result grid, ending gallery, next route). Completed runs only.
+    public var finishLoop: PostGameFinishLoop? = nil
 
     public var showsAssistedCount: Bool { assistedCount > 0 }
     public var showsStartMode: Bool { startModeText != nil }
@@ -117,7 +119,7 @@ public struct PostGameRunReport: Equatable, Sendable {
             let seconds = Int(closeAt.timeIntervalSince(startedAt).rounded())
             return (1...(7 * 24 * 3600)).contains(seconds) ? seconds : nil
         }()
-        return PostGameRunReport(
+        var report = PostGameRunReport(
             completion: PostGameJSON.string(object["completionKind"]).flatMap(PostGameCompletion.init(rawValue:))
                 ?? PostGameJSON.string(object["runState"]).flatMap(PostGameCompletion.init(rawValue:)),
             runState: PostGameJSON.string(object["runState"]),
@@ -131,7 +133,12 @@ public struct PostGameRunReport: Equatable, Sendable {
             rankScore: ranked == nil ? nil : PostGameJSON.int(rank["score"]),
             nodes: nodes, assistedCount: nodes.filter { $0.mode != nil }.count,
             startModeText: Self.label(forStartMode: object["runStartMode"]), backpackItems: items)
+        report.finishLoop = PostGameRunReport.finishLoopAllowed(report) ? PostGameFinishLoop.decode(object) : nil
+        return report
     }
+
+    /// The server sends the finish loop only for a completed run; a stray field on another run is ignored.
+    static func finishLoopAllowed(_ report: PostGameRunReport) -> Bool { report.runState == "COMPLETED" }
 }
 
 /// `finish-result.js resolveFinishResult`: the finish-screen result word comes from the server report.

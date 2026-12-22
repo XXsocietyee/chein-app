@@ -323,12 +323,18 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let altStations: [PlayAltStation]
     /// Only an explicit `true` hides chapter progress. Missing or a non-bool stays nil.
     public let perkOnly: Bool?
+    /// r17 D8: activity run may play until this server time (activity end, or end + grace when the run began before
+    /// the end). Kept verbatim; only `PlayEndCountdown` reads it. Self-play and old servers leave it nil.
+    public let playUntil: String?
+    /// r17 D8: the activity has ended and this run is inside its grace period.
+    public let playUntilInGrace: Bool?
     private enum CodingKeys: String, CodingKey {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
         case topicAiGenerated, productType, topicCover
         case lookJSON = "look_json"
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly
+        case playUntil, playUntilInGrace
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -363,6 +369,8 @@ public struct PlayNodesResult: Decodable, Equatable {
         runStartMode = (try? c.decodeIfPresent(PlayRunStartMode.self, forKey: .runStartMode)) ?? nil
         altStations = PlayAltStation.unique(from: (try? c.decodeIfPresent(PlayWireValue.self, forKey: .altStations)) ?? nil)
         perkOnly = (try? c.decodeIfPresent(Bool.self, forKey: .perkOnly)) ?? nil
+        playUntil = (try? c.decodeIfPresent(String.self, forKey: .playUntil)) ?? nil
+        playUntilInGrace = (try? c.decodeIfPresent(Bool.self, forKey: .playUntilInGrace)) ?? nil
         guard Set(nodes.map(\.id)).count == nodes.count, Set(chapters.map(\.id)).count == chapters.count,
               total.map({ $0 >= 0 }) ?? true, doneCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
     }
