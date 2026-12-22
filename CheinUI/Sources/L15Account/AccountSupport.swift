@@ -162,6 +162,26 @@ struct AccountHeroTitle: ViewModifier {
     }
 }
 
+/// When the proto `.rise` entrance runs and when it must be over. Rows are never left hidden: Reduce Motion shows
+/// them at once, and an entrance that did not end (the page left, or another presentation took the frame) ends
+/// shown without animation.
+enum AccountRiseTiming {
+    /// The stagger counts at most ten groups.
+    static let lastStep = 9
+    /// `CheinMotion.pop` (0.36 s response) has settled well within this after its delay.
+    static let springSettle: TimeInterval = 0.8
+
+    static func delay(_ index: Int) -> TimeInterval {
+        AccountMetrics.riseStep * Double(min(max(index, 0), lastStep))
+    }
+
+    /// By then every group of a page has finished its entrance.
+    static var settled: TimeInterval { delay(lastStep) + springSettle }
+
+    /// Reduce Motion: no entrance, the group is there from the first frame.
+    static func startsShown(reduceMotion: Bool) -> Bool { reduceMotion }
+}
+
 /// proto `.rise`: cards and groups float up 14 pt and fade in, 40 ms apart.
 struct AccountRise: ViewModifier {
     let index: Int
@@ -169,16 +189,34 @@ struct AccountRise: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let visible = shown || AccountRiseTiming.startsShown(reduceMotion: reduceMotion)
         content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : AccountMetrics.riseLift)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.985)
+            .opacity(visible ? 1 : 0)
+            .offset(y: visible || reduceMotion ? 0 : AccountMetrics.riseLift)
+            .scaleEffect(visible || reduceMotion ? 1 : 0.985)
             .onAppear {
                 guard !shown else { return }
-                withAnimation(CheinMotion.pop.delay(AccountMetrics.riseStep * Double(min(max(index, 0), 9)))) {
+                guard !reduceMotion else { show(); return }
+                withAnimation(CheinMotion.pop.delay(AccountRiseTiming.delay(index))) {
                     shown = true
                 }
             }
+            // An interrupted entrance (the page went away before it ran) ends with the group shown.
+            .onDisappear { show() }
+            .task {
+                // Safety net: whatever happened to the animated change, the group is shown once the entrance is over.
+                try? await Task.sleep(for: .seconds(AccountRiseTiming.settled))
+                guard !Task.isCancelled else { return }
+                show()
+            }
+    }
+
+    /// Shows the group at once, without animation.
+    private func show() {
+        guard !shown else { return }
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain) { shown = true }
     }
 }
 
