@@ -127,7 +127,8 @@ struct L19GameShell: View {
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID), !gaveUp {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
-                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true })
+                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true },
+                          pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
@@ -344,6 +345,8 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     var started: CheinPerfInterval?
     /// O5: the game's web content crashed or the game file failed to load. Called once per load.
     var failed: () -> Void = {}
+    /// G1/G2: share or save a game picture (L19GamePicture.swift); nil where the page gets no picture script.
+    var picture: L19GamePictureRelay?
     private var reported = false
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
@@ -447,10 +450,13 @@ private struct L19WebBox: UIViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    var pictureGame: String? = nil
+    var onPicture: (CheinCopy, CheinHaptic?) -> Void = { _, _ in }
 
     func makeCoordinator() -> L19GameHapticRelay {
         let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
         relay.failed = onFailure
+        if let pictureGame { relay.picture = L19GamePictureRelay(game: pictureGame, report: onPicture) }
         return relay
     }
 
@@ -475,6 +481,7 @@ private struct L19WebBox: UIViewRepresentable {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
         context.coordinator.failed = onFailure
+        context.coordinator.picture?.report = onPicture
         l19Bind(uiView, command: command)
     }
 
@@ -486,6 +493,7 @@ private struct L19WebBox: UIViewRepresentable {
         let controller = uiView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        if coordinator.picture != nil { controller.removeScriptMessageHandler(forName: L19GamePicture.channel) }
     }
 }
 #elseif os(macOS)
@@ -498,6 +506,9 @@ private struct L19WebBox: NSViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    /// G1/G2 are iPhone only; the shared call site passes them here too.
+    var pictureGame: String? = nil
+    var onPicture: (CheinCopy, CheinHaptic?) -> Void = { _, _ in }
 
     func makeCoordinator() -> L19GameHapticRelay {
         let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
@@ -574,6 +585,7 @@ private extension L19WebBox {
         }
         configuration.userContentController.add(relay, name: L19GameHaptic.channel)
         configuration.userContentController.add(relay, name: L19GameNav.channel)
+        relay.picture?.attach(to: configuration)
         return configuration
     }
 }
