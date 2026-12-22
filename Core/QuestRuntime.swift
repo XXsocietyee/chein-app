@@ -125,15 +125,22 @@ public struct QuestRuntime {
             guard case .string(let text) = fields.removeValue(forKey: Data(name.utf8)) else { return false }
             return !text.isEmpty
         }
-        guard case .number = fields.removeValue(forKey: Data("revision".utf8)),
+        // The app decodes these as Int / Int64 and only projects a visit whose revision and expiry
+        // are positive, so a signed 0, negative, fractional or oversized value is never a valid visit.
+        func takePositiveInteger(_ name: String) -> Bool {
+            guard case .number(let negative, let digits, let exponent) = fields.removeValue(forKey: Data(name.utf8))
+            else { return false }
+            return !negative && digits != "0" && exponent >= 0 && digits.count + exponent <= 18
+        }
+        guard takePositiveInteger("revision"),
               ["landmark", "address", "observation", "alternative"].allSatisfy(takeText) else { return false }
         if fields.isEmpty { return true }
-        if let until = fields.removeValue(forKey: Data("openUntil".utf8)) {
-            guard case .number = until else { return false }
+        if fields[Data("openUntil".utf8)] != nil {
+            guard takePositiveInteger("openUntil") else { return false }
             return fields.isEmpty
         }
         guard takeText("safetyNotice"), takeText("indoorAlternative"),
-              case .number = fields.removeValue(forKey: Data("verifiedUntil".utf8)) else { return false }
+              takePositiveInteger("verifiedUntil") else { return false }
         return fields.isEmpty
     }
 

@@ -429,6 +429,13 @@ import UIKit
         let presentedSubmission = submission
         let submissionIncarnation = model.editorIncarnation
         let copiedTarget = copiedCoordinator
+        // Split for the type-checker (B2 1224): one chain took ~1.2s at -warn-long-function-bodies=200.
+        let canvasView = pageCanvas(opening: opening, issueRows: issueRows)
+        let chromed = pageChrome(canvasView, opening: opening)
+        let observed = pageObservers(chromed, modePresentation: modePresentation, copiedTarget: copiedTarget)
+        pagePresentations(observed, modePresentation: modePresentation, coverPresentation: coverPresentation, releasePresentation: releasePresentation, reviewRequestPresentation: reviewRequestPresentation, presentedSubmission: presentedSubmission, submissionIncarnation: submissionIncarnation)
+    }
+    private func pageCanvas(opening: ProjectEditStarterController.Lease?, issueRows: [ProjectEditIssueNavigation.Row]) -> some View {
         ZStack {
             CYDS.Tone.bg.ignoresSafeArea()
             VStack(spacing: 0) {
@@ -501,6 +508,9 @@ import UIKit
                 )
             }
         }
+    }
+    private func pageChrome<V: View>(_ content: V, opening: ProjectEditStarterController.Lease?) -> some View {
+        content
         .disabled(model.busy)
         .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: model.draft.chapters.map(\.id))
         .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: model.draft.tickets.map(\.id))
@@ -566,6 +576,9 @@ import UIKit
         .modifier(ProjectRuntimeEndingsHost(model: model, isPresented: $runtimeEndingsOpen,
                                             rootRequestID: issueNavigation.rootRequest?.id,
                                             rootAnchor: issueNavigation.rootRequest?.capture.location.anchor))
+    }
+    private func pageObservers<V: View>(_ content: V, modePresentation: ProjectEditModeReviewController.Presentation?, copiedTarget: ProjectEditCoordinator?) -> some View {
+        content
         .onChange(of: model.topicDetailAsk) { _, _ in topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil) }
         .onChange(of: model.revision) { _, _ in
             if model.coordinator.state == .acknowledged, let next = model.submittedHandoff, next.id != handledSubmission {
@@ -615,6 +628,9 @@ import UIKit
                 publisherHost(destination.receipt.resource)
             } else { Text("discovery.templateSessionChanged") }
         }
+    }
+    private func pagePresentations<V: View>(_ content: V, modePresentation: ProjectEditModeReviewController.Presentation?, coverPresentation: OwnedTopicCoverAuthorPresentation.Presentation?, releasePresentation: ApprovedReleaseAuthorPresentation.Presentation?, reviewRequestPresentation: ApprovedTopicReviewPresentation.Presentation?, presentedSubmission: PublishingSubmissionHandoff?, submissionIncarnation: UUID) -> some View {
+        content
         .cySheet(item: modeReview.binding(modePresentation)) { original in
             ProjectEditModeReviewSheet(controller: modeReview, original: original, finished: { created in
                 copiedCoordinator = created; showingCopy = true; modeCopyFailed = false

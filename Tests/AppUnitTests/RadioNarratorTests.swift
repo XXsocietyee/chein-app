@@ -116,6 +116,33 @@ final class RadioNarratorTests: XCTestCase {
         XCTAssertNil(RadioNarrator.intent(for: "我想问问人声和设备"))
     }
 
+    // Runs on every host: when the system model rejects the request (ModelManagerServices 1026, an
+    // unsupported locale or feature, a transport failure) or answers outside the schema, the player
+    // gets the authored rules cue at once instead of waiting out the deadline.
+    func testModelFailureOrUnsupportedAnswerKeepsAuthoredFallbackWithoutWaiting() async {
+        let base = RadioNarrator.fallback(raining: true, minutes: 35, evidenceCount: 1)
+        let manager = NSError(domain: "ModelManagerServices.ModelManagerError", code: 1026)
+        let failures: [NSError] = [
+            manager,
+            NSError(domain: "FoundationModels.LanguageModelSession.GenerationError", code: -1,
+                    userInfo: [NSMultipleUnderlyingErrorsKey: [manager]]),
+            NSError(domain: NSCocoaErrorDomain, code: CocoaError.featureUnsupported.rawValue),
+            NSError(domain: NSURLErrorDomain, code: NSURLErrorUnsupportedURL)
+        ]
+        for failure in failures {
+            let started = ContinuousClock.now
+            let cue = await RadioNarrator.select(base, deadline: .seconds(30)) { _ in throw failure }
+            XCTAssertEqual(cue, base, failure.domain)
+            XCTAssertFalse(cue.usedModel)
+            XCTAssertEqual(cue.sourceLabel, "本地规则选线 · 剧本对白")
+            XCTAssertLessThan(ContinuousClock.now - started, .seconds(10), "fallback waited for the deadline")
+        }
+        for answer in [("unsupported", "direct"), ("voice", "unsupported"), ("", "")] {
+            let cue = await RadioNarrator.select(base, deadline: .seconds(30)) { _ in answer }
+            XCTAssertEqual(cue, base, "\(answer)")
+        }
+    }
+
     #if targetEnvironment(simulator)
     // Only classify the independent system probe, never errors from the game's own request.
     private static func modelManagerProbeFailed(_ error: Error, depth: Int = 0) -> Bool {
@@ -138,6 +165,11 @@ final class RadioNarratorTests: XCTestCase {
         XCTAssertFalse(Self.modelManagerProbeFailed(wrap([manager, unrelated])))
         XCTAssertFalse(Self.modelManagerProbeFailed(wrap([])))
         XCTAssertFalse(Self.modelManagerProbeFailed(NSError(domain: manager.domain, code: 1025)))
+        // A single nested cause can also arrive through NSUnderlyingErrorKey.
+        let single = NSError(domain: "FoundationModels.LanguageModelSession.GenerationError", code: -1,
+                             userInfo: [NSUnderlyingErrorKey: manager])
+        XCTAssertTrue(Self.modelManagerProbeFailed(single))
+        XCTAssertTrue(Self.modelManagerProbeFailed(manager))
     }
     #endif
 
@@ -154,6 +186,9 @@ final class RadioNarratorTests: XCTestCase {
                 probeError = nil
             } catch LanguageModelSession.GenerationError.assetsUnavailable(_) {
                 probeError = "model assets unavailable"
+            } catch LanguageModelSession.GenerationError.unsupportedLanguageOrLocale(_) {
+                // Availability and supportsLocale can both pass while the hosted session refuses zh-Hans.
+                probeError = "unsupported language or locale"
             } catch {
                 guard Self.modelManagerProbeFailed(error) else { throw error }
                 probeError = "ModelManagerServices 1026"
