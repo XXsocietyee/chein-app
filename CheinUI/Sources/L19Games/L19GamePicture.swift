@@ -29,8 +29,8 @@ enum L19GamePicture {
     /// A data URL longer than this is refused (the page checks the same limit before posting).
     static let maxDataURLLength = 12 * 1024 * 1024
 
-    static let failed = CheinCopy(zh: "没能生成图片，请再试一次", en: "Couldn't make the picture. Try again")
-    static let notSaved = CheinCopy(zh: "没有保存，请再试一次", en: "Not saved. Try again")
+    static let failed = CheinCopy(zh: "图片生成失败", en: "Picture not created")
+    static let notSaved = CheinCopy(zh: "保存失败", en: "Not saved")
 
     enum Kind: String, Sendable, Equatable {
         case share
