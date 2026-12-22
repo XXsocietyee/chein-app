@@ -68,6 +68,7 @@
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CheinCommunityLiveResultTests",
+        "CheinUsageLiveTests",
         "CityAcquisitionNormalEntryTests",
         "CityMonoRulesTests",
         "CityOrientationPlaceFactsTests",

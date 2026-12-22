@@ -1025,6 +1025,15 @@
       "deletion": "Scoped per realm and viewer; not cleared on logout; deleting the app removes it"
     },
     {
+      "file": "Core/UsageMoments.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Per account (usage_moments_sent_v1:<account>), the last 200 order and walk ids whose completion was already counted, so a read-back is not counted twice; ids only, never sent as properties",
+      "retention": "Device-local; the oldest entry is dropped after 200",
+      "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
       "file": "App/PlayKitRealityModel.swift",
       "kinds": [
         "file"
