@@ -1,0 +1,193 @@
+import CheinDesign
+import Foundation
+import Testing
+@testable import L09ClubOffice
+
+// lead-group (带队): the rules behind the page.
+
+private let people = [
+    LeadGroupPerson(id: "a", name: "林然", selfCheckedIn: true),
+    LeadGroupPerson(id: "b", name: "乔乔", selfCheckedIn: true),
+    LeadGroupPerson(id: "c", name: "周也", selfCheckedIn: false),
+    LeadGroupPerson(id: "d", name: "小满", selfCheckedIn: false),
+    LeadGroupPerson(id: "e", name: "阿宁", selfCheckedIn: false),
+]
+
+// MARK: three independent counts
+
+@Test func leadGroupCountsAreIndependent() {
+    var roll = LeadGroupRoll(people: people)
+    roll.toggle("c", in: .gather)
+    roll.toggle("a", in: .stop)
+    #expect(roll.present(.gather) == 3)
+    #expect(roll.present(.stop) == 1)
+    #expect(roll.present(.end) == 0)
+    roll.reset(.stop)
+    #expect(roll.present(.stop) == 0)
+    #expect(roll.present(.gather) == 3)
+    for p in people { roll.toggle(p.id, in: .end) }
+    #expect(roll.allHere(.end))
+    #expect(!roll.allHere(.gather))
+}
+
+@Test func leadGroupSelfCheckInsAreMarkedAndCanBeCorrected() {
+    var roll = LeadGroupRoll(people: people)
+    #expect(roll.isHere("a", in: .gather))
+    #expect(roll.isMarkedSelf(people[0], in: .gather))
+    // Self check-ins count for 集合 only.
+    #expect(!roll.isHere("a", in: .stop))
+    #expect(!roll.isMarkedSelf(people[0], in: .stop))
+    // The leader can correct a self check-in.
+    let now = roll.toggle("a", in: .gather)
+    #expect(now == false)
+    #expect(!roll.isHere("a", in: .gather))
+    // 重新点 goes back to the self check-ins.
+    roll.reset(.gather)
+    #expect(roll.isHere("a", in: .gather) && roll.isHere("b", in: .gather) && !roll.isHere("c", in: .gather))
+}
+
+@Test func leadGroupServerStateIsKept() {
+    let roll = LeadGroupRoll(people: people, here: [.gather: ["c"], .stop: ["a", "b"]])
+    #expect(roll.present(.gather) == 1)
+    #expect(roll.present(.stop) == 2)
+    #expect(roll.present(.end) == 0)
+}
+
+@Test func leadGroupMissingLine() {
+    var roll = LeadGroupRoll(people: people)
+    #expect(roll.missingLine(.gather, lang: .zh) == "没到：周也、小满、阿宁")
+    #expect(roll.missingLine(.stop, lang: .zh) == "一个个点")
+    roll.toggle("e", in: .gather)
+    #expect(roll.missingLine(.gather, lang: .zh) == "没到：周也、小满")
+    roll.toggle("c", in: .gather); roll.toggle("d", in: .gather)
+    #expect(roll.missingLine(.gather, lang: .zh) == "人齐了")
+    var many = LeadGroupRoll(people: people, here: [.gather: []])
+    many.toggle("a", in: .gather)
+    #expect(many.missingLine(.gather, lang: .zh) == "没到：乔乔、周也、小满 等 4 人")
+}
+
+@Test func leadGroupPendingChangesReapplyAfterReload() {
+    var roll = LeadGroupRoll(people: people, here: [.gather: ["a"]])
+    roll.apply(.mark(count: .gather, personID: "c", here: true))
+    roll.apply(.mark(count: .gather, personID: "a", here: false))
+    #expect(roll.isHere("c", in: .gather) && !roll.isHere("a", in: .gather))
+}
+
+// MARK: outbox: once and in order
+
+@Test @MainActor func leadGroupOutboxSendsOnceInOrder() async {
+    var box = LeadGroupOutbox()
+    box.add(.mark(count: .gather, personID: "c", here: true), id: "1")
+    box.add(.step(stepID: "s1", done: true), id: "2")
+    box.add(.countDone(count: .gather, present: 5, total: 5, reason: nil), id: "3")
+    #expect(box.pending.map(\.seq) == [1, 2, 3])
+
+    // Offline after the first: only "1" leaves, the rest wait in order.
+    var sent: [String] = []
+    var (delivered, last) = await LeadGroupFlush.run(box) { item in
+        sent.append(item.id)
+        return sent.count == 1 ? .sent(recipients: nil) : .offline
+    }
+    for id in delivered { box.delivered(id) }
+    #expect(last == .offline)
+    #expect(box.pending.map(\.id) == ["2", "3"])
+
+    // A change made while offline goes behind the waiting ones.
+    box.add(.step(stepID: "s2", done: true), id: "4")
+
+    // Back online: the rest, in order; nothing twice.
+    var wire: [String] = []
+    (delivered, last) = await LeadGroupFlush.run(box) { item in
+        wire.append(item.id)
+        return .sent(recipients: nil)
+    }
+    for id in delivered { box.delivered(id) }
+    #expect(wire == ["2", "3", "4"])
+    #expect(box.isEmpty)
+    #expect(last == .sent(recipients: nil))
+    // The ids the server saw across both rounds: each once.
+    let all = sent.filter { $0 == "1" } + wire
+    #expect(Set(all).count == all.count)
+}
+
+@Test func leadGroupOutboxIgnoresAStaleDelivery() {
+    var box = LeadGroupOutbox()
+    box.add(.stop, id: "x")
+    box.add(.resume, id: "y")
+    box.delivered("y")
+    #expect(box.pending.map(\.id) == ["x", "y"])
+    box.delivered("x")
+    #expect(box.pending.map(\.id) == ["y"])
+}
+
+@Test func leadGroupOutboxSurvivesEncoding() throws {
+    var box = LeadGroupOutbox()
+    box.add(.countDone(count: .end, present: 11, total: 12, reason: .leftEarly), id: "1")
+    let data = try JSONEncoder().encode(box)
+    var back = try JSONDecoder().decode(LeadGroupOutbox.self, from: data)
+    #expect(back == box)
+    // The sequence continues after a restart.
+    let next = back.add(.resume, id: "2")
+    #expect(next.seq == 2)
+    // Only ids and counts: no name is stored.
+    let text = String(decoding: data, as: UTF8.self)
+    #expect(!text.contains("林然"))
+}
+
+// MARK: the evening
+
+@Test func leadGroupMinutesLeftAcrossMidnight() {
+    let m = { (s: String) in LeadGroupClock.minutes(s)! }
+    #expect(LeadGroupClock.minutesLeft(now: m("19:24"), at: m("19:30")) == 6)
+    #expect(LeadGroupClock.minutesLeft(now: m("23:50"), at: m("00:10")) == 20)
+    #expect(LeadGroupClock.minutesLeft(now: m("00:05"), at: m("23:55")) == 0)
+    #expect(LeadGroupClock.minutesLeft(now: m("19:35"), at: m("19:30")) == 0)
+    #expect(LeadGroupClock.minutesLeft(now: m("21:00"), at: m("21:00")) == 0)
+    #expect(LeadGroupClock.minutesLeft(now: m("18:40"), at: m("19:00")) == 20)
+    #expect(LeadGroupClock.minutes("24:00") == nil)
+    #expect(LeadGroupClock.minutes("7") == nil)
+}
+
+@Test func leadGroupTapChecksOffAndUndoes() {
+    #expect(LeadGroupClock.tap(2, done: 2) == 3)   // the current line
+    #expect(LeadGroupClock.tap(4, done: 2) == 5)   // a later line takes the ones before it
+    #expect(LeadGroupClock.tap(1, done: 3) == 1)   // tap a done line again: undone
+    #expect(LeadGroupClock.tap(0, done: 1) == 0)
+}
+
+// MARK: emergency numbers
+
+@Test func leadGroupEmergencyTable() {
+    #expect(LeadGroupEmergency.numbers(region: "CN").map(\.digits) == ["120", "110"])
+    #expect(LeadGroupEmergency.numbers(region: "cn").map(\.digits) == ["120", "110"])
+    #expect(LeadGroupEmergency.numbers(region: "US").map(\.digits) == ["911"])
+    #expect(LeadGroupEmergency.numbers(region: "HK").map(\.digits) == ["999"])
+    #expect(LeadGroupEmergency.numbers(region: "JP").map(\.digits) == ["119", "110"])
+    // Not in the table: 112 only where it is valid.
+    #expect(LeadGroupEmergency.numbers(region: "DE").map(\.digits) == ["112"])
+    #expect(LeadGroupEmergency.numbers(region: "FR").map(\.digits) == ["112"])
+    // Otherwise nothing is guessed: the page shows only the duty phone.
+    #expect(LeadGroupEmergency.numbers(region: "ZZ").isEmpty)
+    #expect(LeadGroupEmergency.numbers(region: "BR").isEmpty)
+    #expect(LeadGroupEmergency.numbers(region: nil).isEmpty)
+    #expect(LeadGroupEmergency.numbers(region: "").isEmpty)
+    // Every number in the table is digits only.
+    for (_, list) in LeadGroupEmergency.table {
+        for n in list { #expect(n.digits.allSatisfy(\.isNumber)) }
+    }
+}
+
+@Test func leadGroupTelURLKeepsDigitsOnly() {
+    #expect(LeadGroupEmergency.telURL("120")?.absoluteString == "tel:120")
+    #expect(LeadGroupEmergency.telURL("+86 21-1234 5678")?.absoluteString == "tel:+862112345678")
+    #expect(LeadGroupEmergency.telURL("—") == nil)
+}
+
+// MARK: page
+
+@Test func leadGroupDeclaresThePrototypeStates() {
+    #expect(LeadGroupScreen.states == [
+        "normal", "all-here", "last-count", "plan", "plan-done", "before-start", "stop", "holding", "stopped",
+        "stop-failed", "no-duty-phone", "offline", "no-permission", "signed-out", "loading", "error", "not-open",
+    ])
+}
