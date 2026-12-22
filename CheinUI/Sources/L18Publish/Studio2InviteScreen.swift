@@ -39,12 +39,9 @@ struct Studio2InviteScreen: View {
                     }
                 }
             }
-            // Author look: light ground, white round buttons, black primary (AGENT-RULES · Look). The app is dark by
-            // default, so the page asks for light everywhere: status bar, bar buttons, menus, alerts, keyboard.
-            .environment(\.colorScheme, .light)
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
+            // Author look: light palette and ground, white round buttons, black primary (AGENT-RULES · Look). The
+            // merchant side asks for light everywhere: status bar, bar buttons, menus, alerts, keyboard.
+            .studio2AuthorSide()
             .l18Push($pushed)
             .task { await model.load() }
             .onChange(of: scenePhase) { _, phase in
@@ -67,26 +64,26 @@ struct Studio2InviteScreen: View {
         case .notOpen:
             CheinUnavailable(.notOpen, actionTitle: CheinCopy(zh: "返回", en: "Back")) { leave() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(.background.secondary)
         case .signedOut:
-            unavailable(title: t("登录后请人试玩", "Sign in to invite"), symbol: "person.crop.circle", action: t("登录", "Sign in")) {
+            L18Cuv(
+                icon: "person.crop.circle",
+                title: CheinCopy(zh: "登录后请人试玩", en: "Sign in to invite"),
+                button: CheinCopy(zh: "登录", en: "Sign in")
+            ) {
                 pushed = L18Route("login")
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         case .failed:
-            unavailable(title: t("无法载入邀请", "Unable to load invite"), symbol: "exclamationmark.triangle", action: t("重试", "Try again")) {
+            L18Cuv.error(
+                CheinCopy(zh: "无法载入邀请", en: "Unable to load invite"),
+                icon: "exclamationmark.triangle",
+                detail: nil,
+                button: CheinCopy(zh: "重试", en: "Try again")
+            ) {
                 Task { await model.load() }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private func unavailable(title: String, symbol: String, action: String, run: @escaping () -> Void) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } actions: {
-            Button(action, action: run)
-                .buttonStyle(.cheinPrimary)
-        }
-        .background(.background.secondary)
     }
 
     private func leave() { l18Leave(popAction, dismiss) }
@@ -100,6 +97,11 @@ private struct Studio2InviteAuthorPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinPalette) private var palette
+    /// `.shr span` 50 pt round share target, larger with Dynamic Type.
+    @ScaledMetric(relativeTo: .body) private var targetSide: CGFloat = 50
+    /// `.avs > *` 38 pt faces, larger with Dynamic Type.
+    @ScaledMetric(relativeTo: .subheadline) private var faceSide: CGFloat = 38
     @State private var notice: CheinCopy?
     @State private var noticeTick = 0
 
@@ -122,11 +124,10 @@ private struct Studio2InviteAuthorPage: View {
                 shareRow
                 group
             }
-            .padding(.horizontal, CheinSpace.side - 2)
-            .padding(.top, CheinRadius.s)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.fieldGap)
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(.background.secondary)
         .safeAreaInset(edge: .bottom) { startBar }
         .overlay(alignment: .bottom) {
             if let notice {
@@ -158,7 +159,8 @@ private struct Studio2InviteAuthorPage: View {
             back
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.3) : .spring(response: 0.7, dampingFraction: 0.86), value: showsQR)
-        .shadow(color: .black.opacity(0.2), radius: 25, y: 22)
+        // `.sd` 0 22px 50px rgba(0,0,0,.22): the card's lift on the light ground.
+        .shadow(color: palette.textPrimary.opacity(0.22), radius: 25, y: 22)
     }
 
     private var front: some View {
@@ -181,8 +183,8 @@ private struct Studio2InviteAuthorPage: View {
                 }
                 .padding(.leading, CheinSpace.side + 2)
                 .padding(.trailing, CheinRadius.xs)
-                .frame(minHeight: 68)
-                .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .frame(minHeight: Self.codeHeight)
+                .background(palette.primaryText.opacity(0.11), in: CheinRadius.continuous(CheinRadius.fieldArea))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -200,7 +202,7 @@ private struct Studio2InviteAuthorPage: View {
                      : model.isExpired ? t("已过期", "Expired")
                      : Studio2InviteRules.expiryText(lobby.expiresAt, now: model.now, english: lang == .en))
                 .font(.chein(.footnote))
-                .foregroundStyle(Color.white.opacity(0.62))
+                .foregroundStyle(palette.primaryText.opacity(0.62))
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinRadius.s)
                 if model.isDead {
@@ -216,10 +218,14 @@ private struct Studio2InviteAuthorPage: View {
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black)
-        .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        // The black card is the primary fill; everything on it is drawn in `primaryText`.
+        .background(palette.primaryFill)
+        .foregroundStyle(palette.primaryText)
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
     }
+
+    /// `.cod` height 68: the code field on the card.
+    private static let codeHeight: CGFloat = 68
 
     private func codeAction(_ title: String, run: @escaping () async -> Void) -> some View {
         Button {
@@ -228,7 +234,7 @@ private struct Studio2InviteAuthorPage: View {
             Text(title).font(.chein(.footnote, weight: .semibold))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white)
+        .foregroundStyle(palette.primaryText)
         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
         .disabled(model.working)
@@ -240,13 +246,13 @@ private struct Studio2InviteAuthorPage: View {
             AsyncImage(url: lobby.coverURL) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                Color.gray.opacity(0.35)
+                palette.systemFillStrong
             }
             .frame(maxWidth: .infinity)
             .frame(height: 222)
             .clipped()
             .overlay {
-                LinearGradient(colors: [.black.opacity(0), .black], startPoint: UnitPoint(x: 0.5, y: 0.4), endPoint: .bottom)
+                LinearGradient(colors: [palette.primaryFill.opacity(0), palette.primaryFill], startPoint: UnitPoint(x: 0.5, y: 0.4), endPoint: .bottom)
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -256,7 +262,7 @@ private struct Studio2InviteAuthorPage: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(t("第 \(lobby.version) 版 · 未上线", "Version \(lobby.version) · Not published"))
                     .font(.chein(.footnote))
-                    .foregroundStyle(Color.white.opacity(0.75))
+                    .foregroundStyle(palette.primaryText.opacity(0.75))
             }
             .padding(.horizontal, CheinSpace.side + 2)
             .padding(.bottom, CheinRadius.xs)
@@ -273,9 +279,9 @@ private struct Studio2InviteAuthorPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white)
-        .foregroundStyle(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(palette.surface)
+        .foregroundStyle(palette.textPrimary)
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
     }
 
     // MARK: share row
@@ -371,14 +377,14 @@ private struct Studio2InviteAuthorPage: View {
         VStack(spacing: 7) {
             Image(systemName: symbol)
                 .font(.chein(.body))
-                .foregroundStyle(selected ? Color.white : Color.primary)
-                .frame(width: 50, height: 50)
-                .background(selected ? Color.black : Color.white, in: Circle())
-                .shadow(color: .black.opacity(0.07), radius: 9, y: 6)
+                .foregroundStyle(selected ? palette.primaryText : palette.textPrimary)
+                .frame(width: targetSide, height: targetSide)
+                .background(selected ? palette.primaryFill : palette.surface, in: Circle())
+                .shadow(color: palette.textPrimary.opacity(0.07), radius: 9, y: 6)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.chein(.caption))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -403,7 +409,7 @@ private struct Studio2InviteAuthorPage: View {
             let faces = Studio2InviteRules.faces(lobby.people)
             HStack(spacing: -9) {
                 ForEach(faces.shown) { person in
-                    Studio2InviteAvatar(person: person, size: 38)
+                    Studio2InviteAvatar(person: person, size: faceSide)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.2).combined(with: .opacity))
                 }
                 if faces.more > 0 {
@@ -412,21 +418,23 @@ private struct Studio2InviteAuthorPage: View {
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .padding(.horizontal, CheinRadius.xs)
-                        .frame(minWidth: 38, minHeight: 38)
-                        .background(Color.gray.opacity(0.25), in: Capsule())
-                        .overlay(Capsule().stroke(.background.secondary, lineWidth: 2.5))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(minWidth: faceSide, minHeight: faceSide)
+                        .background(palette.strong, in: Capsule())
+                        .overlay(Capsule().stroke(palette.ground, lineWidth: 2.5))
                 } else if !lobby.isFull {
                     Image(systemName: "plus")
                         .font(.chein(.footnote))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 38, height: 38)
-                        .background(Color.gray.opacity(0.18), in: Circle())
-                        .overlay(Circle().stroke(.background.secondary, lineWidth: 2.5))
+                        .foregroundStyle(palette.textTertiary)
+                        .frame(width: faceSide, height: faceSide)
+                        .background(palette.raised, in: Circle())
+                        .overlay(Circle().stroke(palette.ground, lineWidth: 2.5))
                 }
             }
             .accessibilityHidden(true)
             Text(seatLine)
                 .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, CheinRadius.xs - 2)
@@ -446,9 +454,9 @@ private struct Studio2InviteAuthorPage: View {
         }
         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         .disabled(!lobby.canStart || model.starting)
-        .padding(.horizontal, CheinSpace.side - 2)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.xs)
-        .background(.background.secondary)
+        .background(palette.ground)
     }
 
     // MARK: feedback
@@ -503,6 +511,20 @@ struct Studio2InviteAvatar: View {
     var size: CGFloat
     var me = false
 
+    @Environment(\.cheinPalette) private var palette
+
+    /// A face without a photo: the author side draws it black (`.avs > *` #111), the player side dark grey
+    /// (`.jn .avs > i` #3a3a3d); "me" is the white primary on the player side.
+    private var fill: Color {
+        if me { return palette.primaryFill }
+        return palette.side == .player ? palette.strong : palette.primaryFill
+    }
+
+    private var ink: Color {
+        if me { return palette.primaryText }
+        return palette.side == .player ? palette.textPrimary : palette.primaryText
+    }
+
     var body: some View {
         Group {
             if let url = person.avatarURL {
@@ -513,29 +535,31 @@ struct Studio2InviteAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .overlay(Circle().stroke(.background.secondary, lineWidth: 2.5))
+        .overlay(Circle().stroke(palette.ground, lineWidth: 2.5))
     }
 
     private var initial: some View {
         Text(verbatim: person.initial)
             .font(.chein(.footnote, weight: .bold))
-            .foregroundStyle(me ? Color.black : Color.white)
+            .foregroundStyle(ink)
             .frame(width: size, height: size)
-            .background(me ? Color.white : Color.black)
+            .background(fill)
     }
 }
 
 private struct Studio2InviteSkeleton: View {
+    @Environment(\.cheinPalette) private var palette
+
     var body: some View {
+        // `.skl` 372 pt card and `.skl.s2` 70 pt share row, #e6e7e7 on the ground.
         VStack(spacing: CheinSpace.cardGap) {
-            RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.quaternary).frame(height: 372)
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.quaternary).frame(height: 70)
+            CheinRadius.continuous(CheinRadius.l).fill(palette.raised).frame(height: 372)
+            CheinRadius.continuous(CheinRadius.fieldArea).fill(palette.raised).frame(height: 70)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, CheinSpace.side - 2)
-        .padding(.top, CheinRadius.s)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinFormMetrics.fieldGap)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background.secondary)
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: "…"))
         .accessibilityAddTraits(.updatesFrequently)
