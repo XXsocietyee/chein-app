@@ -1,5 +1,9 @@
 import CryptoKit
+#if canImport(Darwin)
 import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 import Foundation
 import zlib
 
@@ -916,3 +920,18 @@ private enum QmodZip {
         return UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8) | (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
     }
 }
+
+#if !canImport(Darwin) && canImport(Glibc)
+// Linux test build only: the same POSIX calls under the names this file uses on Apple systems.
+private enum Darwin {
+    static func open(_ path: UnsafePointer<CChar>, _ flags: Int32) -> Int32 { Glibc.open(path, flags) }
+    static func close(_ fd: Int32) { _ = Glibc.close(fd) }
+    static func fstat(_ fd: Int32, _ info: UnsafeMutablePointer<stat>) -> Int32 { Glibc.fstat(fd, info) }
+    static func lstat(_ path: UnsafePointer<CChar>, _ info: UnsafeMutablePointer<stat>) -> Int32 { Glibc.lstat(path, info) }
+    static func read(_ fd: Int32, _ buffer: UnsafeMutableRawPointer, _ count: Int) -> Int { Glibc.read(fd, buffer, count) }
+}
+
+private extension stat {
+    var st_mtimespec: timespec { st_mtim }
+}
+#endif

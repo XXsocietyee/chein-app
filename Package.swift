@@ -7,6 +7,7 @@ var coreExclude: [String] = []
 var testExclude: [String] = []
 var packageDependencies: [Package.Dependency] = []
 var extraTargets: [Target] = []
+var swiftSettings: [SwiftSetting] = []
 
 #if os(Linux)
 // Linux only (CI early signal, see Tests/LinuxShims/README.md). On macOS and in Xcode none of
@@ -17,8 +18,11 @@ extraTargets = [
     .target(name: "Combine", path: "Tests/LinuxShims/Combine"),
     .target(name: "os", path: "Tests/LinuxShims/os"),
     .systemLibrary(name: "zlib", path: "Tests/LinuxShims/zlib"),
+    .target(name: "LinuxPrelude", dependencies: ["Combine"], path: "Tests/LinuxShims/LinuxPrelude"),
 ]
-coreDependencies = ["CryptoKit", "Combine", "os", "zlib"]
+coreDependencies = ["CryptoKit", "Combine", "os", "zlib", "LinuxPrelude"]
+// What Apple's Foundation re-exports (Combine, CoreFoundation, URLRequest and friends), in every file.
+swiftSettings = [.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "LinuxPrelude"])]
 coreExclude = LinuxShimLists.coreExclude
 testExclude = LinuxShimLists.testExclude
 #endif
@@ -29,8 +33,8 @@ let package = Package(
     products: [.library(name: "QuestifyCore", targets: ["QuestifyCore"])],
     dependencies: packageDependencies,
     targets: [
-        .target(name: "QuestifyCore", dependencies: coreDependencies, path: "Core", exclude: coreExclude),
-        .testTarget(name: "QuestifyCoreTests", dependencies: ["QuestifyCore"] + coreDependencies, path: "Tests/CoreTests", exclude: testExclude)
+        .target(name: "QuestifyCore", dependencies: coreDependencies, path: "Core", exclude: coreExclude, swiftSettings: swiftSettings),
+        .testTarget(name: "QuestifyCoreTests", dependencies: ["QuestifyCore"] + coreDependencies, path: "Tests/CoreTests", exclude: testExclude, swiftSettings: swiftSettings)
     ] + extraTargets
 )
 
@@ -38,6 +42,7 @@ let package = Package(
 /// Files left out of the Linux build only, one reason each. Never used on macOS.
 enum LinuxShimLists {
     static let coreExclude: [String] = [
+        "KeychainItemProtection.swift",  // Keychain constants (Security); used only by App/, nothing in Core or its tests
     ]
     static let testExclude: [String] = [
     ]
