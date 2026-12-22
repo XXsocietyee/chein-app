@@ -1,6 +1,6 @@
 # App Store submission: Chein / 城瘾 1.0
 
-One file for the person who fills in App Store Connect. Checked on 2026-12-22 against `ui/preview-1220` at `ab92f222b`. Server facts come from the `master` branch of the server repo (the deployed line), read the same day.
+One file for the person who fills in App Store Connect. Checked on 2026-12-22 against `ui/preview-1220` at `ab92f222b`. The points about password sign-in, phone model, guest reading and game import were read in batch 20 (`ui/batch-1222-b20` at `ef835e659`), which is not in `ui/preview-1220` yet. Server facts come from the `master` branch of the server repo (the deployed line), read the same day.
 
 **Do not submit yet.** The open points are in the owner's own list, outside this repo. Parts 4 and 8 moved there.
 
@@ -146,7 +146,7 @@ Every row marked Yes is **linked to the person** and **not used for tracking**.
 | Product interaction | Yes | **Analytics**, App Functionality | Usage events: page opened, search sent, play started and so on. Only after consent and sign-in. | `App/PlayerParityBViews.swift:23-45` | `api/analytics/events/batch` |
 | Other data types | Yes | App Functionality | Chinese ID card number, only when a host registers to publish | `Core/PublisherIdentityRegistration.swift:30` | `api/publisher/identity` |
 | Fitness (steps) | Declared, but **not collected in this build** | App Functionality | The step reader exists but is never switched on: `App/ReviewedPlayerWriteLeases.swift:1805` does not pass a value for it | `App/IPhonePedometerProvider.swift:17` | none |
-| Other data types: phone model and iOS version | **Yes, as soon as PR #718 is in.** Not sent before that. | App Functionality | Sign-in sends the model name (for example "iPhone 17") and the iOS version, for the list of signed-in devices. Not the name you gave your phone, and no device number. | PR #718, `SignInDeviceFields` | the sign-in routes; the list needs server PR #470 |
+| Other data types: phone model and iOS version | **Yes** | App Functionality | Every sign-in (Apple, SMS code, password) sends the model name (for example "iPhone 17") and the iOS version, for the list of signed-in devices. Not the name you gave your phone, and no device number. | `SignInDeviceFields` in `Core/AuthChannelService.swift` (PR #718, batch 20) | the sign-in routes; the list needs server PR #470 |
 | Device ID | Declared, but **not collected in this build** | App Functionality | The device check is part of the same switched-off step feature | `App/AppAttestStepAssertionProvider.swift` | the enrolment route is marked missing: `Core/ChinaReviewedRouteCapability.swift:1626` |
 | Crash, performance, other diagnostics | **No for this build** | – | iOS crash reports are kept on the phone. The upload stops because its route is not allowed. | `App/PlatformTelemetryWiring.swift:41-49` | `api/app/diagnostics` (not on the deployed server) |
 | Push token | Not collected | – | The app never asks Apple for one: the upload route is not allowed | `Core/DevicePushTokenUpload.swift:17` | none |
@@ -170,7 +170,7 @@ For the first submission, keep Fitness and Device ID ticked, so that App Store C
 
 `Resources/PrivacyInfo.xcprivacy` lists 17 types. Two do not happen in this build: Fitness (`:139`) and Device ID (`:151`). Diagnostics are not listed, which is right **only while the upload stays closed**. If the server flag `appDiagnostics` and the route are opened, add Crash Data, Performance Data and Other Diagnostic Data to both places first. Mark them linked, because the upload carries the person's sign-in.
 
-Phone model and iOS version (PR #718) belong to Other Data Types. That type is already in the privacy file (`:218`), linked and for App Functionality. The answer in App Store Connect stays the same, but the note above that entry names only the ID card number. PR #718 should add the phone model and iOS version to the note. The privacy policy must name them too.
+Phone model and iOS version (PR #718, batch 20) belong to Other Data Types. That type is already in the privacy file (`:218`), linked and for App Functionality. The answer in App Store Connect stays the same, but the note above that entry names only the ID card number. Batch 20 does not change that note; add the phone model and iOS version to it in a later code change. The privacy policy must name them too.
 
 User ID lists only App Functionality (`:25`). Usage events also carry it, so add Analytics there in the next code change. Until then, tick both in App Store Connect.
 
@@ -205,10 +205,10 @@ ADULTS ONLY
 The app is for people 18 and older. The first sign-in action on a device asks "Are you 18 or older?". Choosing "under 18" closes sign-in on that device.
 
 LOOK AROUND WITHOUT AN ACCOUNT, FROM ANY COUNTRY
-On first launch the app shows a privacy notice. You can decline and still look around. Home, search, topics, official events and the city map can be read without an account. You do not need to be in China to read them.
+On first launch the app shows a privacy notice. You can decline and still look around. Home, search, topics, official events, the city map and the Square (posts and comments) can be read without an account. Posting, liking, commenting and messaging need sign-in. You do not need to be in China to read them.
 
 SIGN IN
-Use the review account in the App Review Information fields. Other people sign in with Apple, or with a mainland China (+86) phone number and an SMS code. There is no password sign-in and no WeChat sign-in in this version.
+Use the review account in the App Review Information fields. Other people sign in with Apple, or with a mainland China (+86) phone number and an SMS code. [PASSWORD SENTENCE: choose one below] There is no WeChat sign-in in this version.
 
 ROUTES AND PLACES
 Routes are made for real places. Today they are in Chinese cities. The first routes in the United States are published right after approval; they are content on our server and need no app update.
@@ -237,6 +237,7 @@ On other storefronts the app sells nothing. Tickets in the app are for events at
 
 NOT AVAILABLE IN THIS VERSION
 The app file contains three small HTML games: City Monopoly, City Mist and City Orienteering (the HTML version). They are not available in this version. A link to one of them shows "Not available yet". No server setting switches them on; that needs a new version of the app, which we would submit for review.
+Importing outside games is also not available in this version.
 
 USER CONTENT (1.2)
 Report: use the "..." menu on a post, comment, club, topic or chat. Block: in the same menus. Blocked content is hidden at once. The list of blocked people is under Messages > "..." > Blocked. Texts and pictures are checked by the server, and reports go to our team.
@@ -247,6 +248,13 @@ Me > Settings > Delete account. The person confirms with an SMS code or with App
 CONTACT
 Me > Settings > About > Contact us shows the support phone number.
 ```
+
+**Password sentence.** Use the version that matches the server switch `passwordSignIn` on the day of submission, and remove the words in square brackets:
+
+- Switch off: `There is no password sign-in in this version.`
+- Switch on: `Members with a +86 number who set a password in Settings can also sign in with that number and password.`
+
+Do not change the switch while Apple reviews the app, or the note becomes wrong.
 
 Sign-in fields: **the owner enters a review account in App Store Connect.** Never put it in this repo.
 
@@ -348,7 +356,9 @@ Use 1 to 10 pictures for each size, without transparency. Do each set in Chinese
 | `QUESTIFY_CITY_GAMES_PREVIEW` (three HTML games) | NO | YES | NO, `Config/Release.xcconfig:15`; YES only through the channel above |
 | `v1NoPurchase` (no buying, payout, withdrawal) | true | true | true, `Core/ReleaseCommerce.swift`. The US passes get their own list of countries and do not change this switch. |
 | Passes sold on iOS | US storefront only | US storefront only | false everywhere, `CheinUI/Sources/L12Passes/L12PassesData.swift:334`. The server switch for Apple passes decides as well: first the review account, after the US routes are live everyone. |
-| Password sign-in | Off | Off | Off outside Debug, `App/AppSession.swift:1094` |
+| Sign-in with phone number and password | OWNER decides | Same | No build switch. The button appears only for +86 and only when the server sends `passwordSignIn: true` (PR #848, batch 20: `App/AppSession+PasswordSignIn.swift`). The review notes must match. |
+| Old sign-in with username and password | Off | Off | Off outside Debug, `App/AppSession.swift:1094` |
+| Import game | Hidden | Shown | Follows `QUESTIFY_CITY_GAMES_PREVIEW` (PR #823, batch 20: `CheinUI/Sources/CheinRoute/CheinRoute.swift`, `gameImportLive`) |
 | Outside games | Off | Off | Off, `App/ReviewedAreaSwitch.swift` (`externalGames`) |
 | Teen access | Off | Off | Off, `App/CheinAgeGateLive.swift:10-15`, `Core/AgePolicy.swift` |
 | `QUESTIFY_WECHAT_SDK_APPROVED` | 0 | 0 | 0, `Config/Base.xcconfig:66` |
@@ -371,7 +381,7 @@ The live values of server flags are UNKNOWN. Read them on the server before the 
 
 ## 9. What was checked
 
-Run on Linux on 2026-12-22, on the commit above:
+Run on Linux on 2026-12-22, on `ab92f222b`. **To do:** when batch 20 is in `ui/preview-1220`, run this list again, write the new commit here and at the top, and correct the line numbers in this file.
 
 | Check | Result |
 |---|---|
