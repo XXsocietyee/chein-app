@@ -44,7 +44,7 @@ enum NativeGameKits {
         .mixer: ["SUBMIT_MIXER"]
     ]
     static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
-        if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
+        if accusation { return kind == .qa && PlayKitPublishedWrites.isAccusation(action) }
         return directActions[kind]?.contains(action) == true
     }
     /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
@@ -669,6 +669,7 @@ extension PlayKitScreen {
     }
 
     @ViewBuilder var nativeOutcomeExtras: some View {
+        PlayKitCloseHintLine(count: projection.closeHint)
         if kind == .qa, let answer = raw["answerId"].text, !answer.isEmpty, projection.complete {
             LabeledContent {
                 Text(verbatim: projection.options.first { $0.id == answer }?.label ?? answer)
