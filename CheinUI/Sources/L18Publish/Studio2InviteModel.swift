@@ -123,7 +123,7 @@ public struct Studio2InviteLobby: Equatable, Sendable {
 
     /// 开始试玩 turns black once one friend is there, whether or not the code is withdrawn.
     public var canStart: Bool { !friends.isEmpty }
-    /// 人满了: the version has all its testers.
+    /// 已满: the version has all its testers.
     public var isFull: Bool { friends.count >= Studio2InviteRules.maxTesters }
     public var openPlaces: Int { max(0, Studio2InviteRules.maxTesters - friends.count) }
     /// The code has run out (`expiresAt` passed) without being withdrawn.
@@ -544,7 +544,7 @@ final class Studio2InviteModel: ObservableObject {
             flipped = false
             stop()
         } else {
-            notice = CheinCopy(zh: "没有收回，请重试", en: "Not withdrawn. Try again")
+            notice = CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
         }
     }
 
@@ -561,8 +561,8 @@ final class Studio2InviteModel: ObservableObject {
             tick()
         } else {
             notice = dead
-                ? CheinCopy(zh: "没有换成，请重试", en: "No new code. Try again")
-                : CheinCopy(zh: "没有延长，请重试", en: "Not extended. Try again")
+                ? CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
+                : CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
         }
     }
 
@@ -575,7 +575,7 @@ final class Studio2InviteModel: ObservableObject {
             stop()
             return true
         }
-        notice = CheinCopy(zh: "没有开始，请重试", en: "Not started. Try again")
+        notice = CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
         return false
     }
 }
@@ -588,7 +588,7 @@ final class Studio2InviteJoinModel: ObservableObject {
         case notOpen
         /// 这个码不能用了: wrong, expired or withdrawn (one server answer).
         case unusable
-        /// 试得太多了: 15 minutes before the next try.
+        /// 尝试次数过多: 15 minutes before the next try.
         case blocked
         case failed
     }
@@ -650,7 +650,7 @@ final class Studio2InviteJoinModel: ObservableObject {
         case .notOpen:
             phase = .notOpen
         case .failed:
-            notice = CheinCopy(zh: "没有加入，请重试", en: "Not joined. Try again")
+            notice = CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
         }
         self.invitation = invitation
     }
@@ -663,7 +663,7 @@ final class Studio2InviteJoinModel: ObservableObject {
             invitation.joined = false
             self.invitation = invitation
         } else {
-            notice = CheinCopy(zh: "没有退出，请重试", en: "Not left. Try again")
+            notice = CheinCopy(zh: "未成功，请重试", en: "Failed. Try again")
         }
     }
 }
