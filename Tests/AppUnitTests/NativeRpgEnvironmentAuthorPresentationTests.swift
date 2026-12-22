@@ -7,7 +7,8 @@ final class NativeRpgEnvironmentAuthorPresentationTests: XCTestCase {
     private let zh = NativeRpgEnvironmentAuthorPresentation(locale: Locale(identifier: "zh-Hans"))
     func testKnownStatesHaveBothPackagedLanguages() {
         for (source, key) in NativeRpgEnvironmentAuthorPresentation.keys {
-            XCTAssertEqual(zh.message(source), source)
+            XCTAssertEqual(zh.message(source), zh.text(key))
+            XCTAssertNotEqual(zh.text(key), key)
             XCTAssertNotEqual(en.message(source), source)
             XCTAssertNotEqual(en.message(source), key)
         }
