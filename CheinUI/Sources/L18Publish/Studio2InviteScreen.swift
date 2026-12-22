@@ -30,6 +30,8 @@ struct Studio2InviteScreen: View {
             .navigationTitle(t("请人试玩", "Invite"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            // Dark clock, signal and battery on the light ground (design review on #680).
+            .toolbarColorScheme(.light, for: .navigationBar)
             #endif
             .toolbar {
                 if !hasSystemBack {
