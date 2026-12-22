@@ -194,13 +194,15 @@ struct U3ImListView: View {
                 ForEach(listed) { c in
                     U3ImListRow(conv: c) { open(c) }
                         .u3ImListPlainRow()
-                        .swipeActions(edge: .trailing, allowsFullSwipe: canAct) {
+                        .swipeActions(edge: .trailing, allowsFullSwipe: canAct && c.canRemove) {
                             if canAct {
                                 // Trailing edge, outermost first: 移除 · 免打扰 · 标已读 read right to left.
-                                Button { askRemove(c) } label: {
-                                    Label(CheinCopy(zh: "移除", en: "Remove").text(lang), systemImage: "trash")
+                                if c.canRemove {
+                                    Button { askRemove(c) } label: {
+                                        Label(CheinCopy(zh: "移除", en: "Remove").text(lang), systemImage: "trash")
+                                    }
+                                    .tint(CheinColor.destructive)
                                 }
-                                .tint(CheinColor.destructive)
                                 Button { toggleMute(c) } label: {
                                     Label((c.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Mute")).text(lang),
                                           systemImage: c.muted ? "bell" : "bell.slash")
@@ -470,7 +472,7 @@ struct U3ImListView: View {
                             official: c.kind == .system, last: CheinCopy(zh: "", en: ""),
                             time: c.lastAt.map { L06IMListClock.label($0) } ?? CheinCopy(zh: "", en: ""),
                             at: c.lastAt ?? .distantPast, unread: c.unread, muted: c.muted,
-                            route: L06IMListRoute(page: "im-chat", context: context))
+                            route: L06IMListRoute(page: "im-chat", context: context), canRemove: c.canRemove)
     }
 
     // MARK: actions

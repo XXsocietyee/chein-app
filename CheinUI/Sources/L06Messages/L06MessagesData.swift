@@ -22,10 +22,13 @@ public struct L06LiveConversation: Sendable, Identifiable {
     public let isRequest: Bool
     /// The counterparty's picture, only an address `IMRemoteAvatar.url` accepts; nil draws the letter.
     public let avatar: URL?
+    /// Core's menu offers 移除 (hide from my list) for this chat and the server path is issued. False hides the swipe.
+    public let canRemove: Bool
 
     public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool, isRequest: Bool = false,
-                avatar: URL? = nil) {
+                avatar: URL? = nil, canRemove: Bool = true) {
         self.avatar = avatar
+        self.canRemove = canRemove
         self.id = id
         self.kind = kind
         self.title = title

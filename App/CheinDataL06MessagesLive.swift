@@ -40,7 +40,12 @@ final class L06MessagesLive: L06MessagesData {
         do {
             let rows: [MessagingConversation] = try await reader.messagingConversations()
             if rows.isEmpty { return .empty }
-            let mapped: [L06LiveConversation] = rows.map { Self.conversation($0) }
+            // 移除 only where Core's menu offers hide (not for groups, QA-244) and the path is issued.
+            let mapped: [L06LiveConversation] = rows.map { row in
+                let hide = IMSafetyMenu(conversation: row, blockedByMe: nil).items.contains(.hide)
+                    && session.imSafetyCoordinator(for: row.id)?.permits(.hide(conversationID: row.id)) == true
+                return Self.conversation(row, canRemove: hide)
+            }
             return .loaded(mapped)
         } catch {
             return .failed(message: "")
@@ -52,7 +57,7 @@ final class L06MessagesLive: L06MessagesData {
         return session.socialConversationDestination(conversationID)
     }
 
-    private static func conversation(_ row: MessagingConversation) -> L06LiveConversation {
+    private static func conversation(_ row: MessagingConversation, canRemove: Bool) -> L06LiveConversation {
         let kind: L06LiveConversationKind
         switch row.kind {
         case .direct: kind = .direct
@@ -67,7 +72,7 @@ final class L06MessagesLive: L06MessagesData {
         let avatar: URL? = kind == .system ? nil : IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar)
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
-                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false, avatar: avatar)
+                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false, avatar: avatar, canRemove: canRemove)
     }
 
     // MARK: post-detail

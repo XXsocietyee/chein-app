@@ -234,6 +234,8 @@ struct U3ImListConv: Identifiable {
     var unread: Int
     var muted: Bool
     var route: L06IMListRoute
+    /// 移除 is offered (live: only where Core's menu has hide). No swipe that always fails.
+    var canRemove = true
 }
 
 /// A co-operation invitation, received (收件箱) or sent (发件箱).

@@ -233,3 +233,12 @@ private actor Asked {
     #expect(!text.finished)
     #expect(text.stopOutcome == .timedOut)
 }
+
+// MARK: - 移除 only where Core's menu offers hide
+
+@MainActor @Test func removeIsOfferedOnlyWhereTheServerCanHide() {
+    let group = L06LiveConversation(id: 5, kind: .group, title: "三队", peerID: nil, lastAt: nil, unread: 0, muted: false, canRemove: false)
+    #expect(U3ImListView.liveConv(group).canRemove == false)
+    let direct = L06LiveConversation(id: 6, kind: .direct, title: "阿柚", peerID: 9, lastAt: nil, unread: 0, muted: false)
+    #expect(U3ImListView.liveConv(direct).canRemove)
+}
