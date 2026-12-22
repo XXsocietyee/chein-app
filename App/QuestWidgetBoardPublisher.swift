@@ -74,6 +74,7 @@ import QuestifyCore
         for kind in QuestWidgetStore.clearAccountValues() { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
         QuestLiveActivityCenter.shared.accountChanged()
         QuestPlanActivityCenter.shared.accountChanged()
+        CityIslandModel.shared.accountChanged()
     }
 
     // MARK: Control Center controls (iOS 18)

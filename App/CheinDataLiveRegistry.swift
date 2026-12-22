@@ -27,6 +27,7 @@ import CheinRoute
         L14WalletLiveRegistration.register(session)
         L15AccountProfileLiveRegistration.register(session)
         L15SettingsLiveRegistration.register(session)
+        PrivacyYourDataLiveRegistration.register(session)
         L16GrowthLiveRegistration.register(session)
         L17TopicsLiveRegistration.register(session)
         CheinUsageLiveRegistration.register(session)
