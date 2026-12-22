@@ -81,17 +81,21 @@
   /* ---------------- look: prototype tokens only (black, white, grey; red for errors) ---------------- */
   const st = document.createElement('style'); st.id = 'phone-link-css';
   st.textContent = `
-.lk{--bg:#1B1611;--ink:#F2EBDF;--ink2:#B3A797;--ink3:#9C9081;--ph:#8C8070;--accent:#FF6F61;position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;background:var(--bg);color:var(--ink);text-align:left}
+/* neutral palette of the linking form; the confirm card sits outside it and takes the colours only while the form is open */
+.lk,.lk-push,.phone:has(.sheet.on .lk)>.fk-ov{--bg:#1C1C1E;--ink:#FFFFFF;--ink2:#AEAEB2;--ink3:#AEAEB2;--ph:#AEAEB2;--accent:#FFFFFF;--fk-fill:#2C2C2E;--fk-fill-f:#3A3A3C;--fk-fill-e:#3A1714;--fk-err:#FF6961;--fk-pri:#FFFFFF;--fk-on-pri:#000000;--fk-sec:#2C2C2E;--fk-dis:#3A3A3C;--fk-on-dis:#AEAEB2;--fk-glass:#1C1C1E;--fk-clear-x:#3A3A3C;--fk-info-x:#1C1C1E}
+.phone:has(.sheet.on .lk)>.fk-kb{background:#2B2B2D}
+.phone:has(.sheet.on .lk)>.fk-kb .k:not(.e){background:#6B6B6E;color:#FFFFFF}
+.lk{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;background:var(--bg);color:var(--ink);text-align:left}
 .lk::-webkit-scrollbar{display:none}
 .lk-bar{flex:none;display:flex;align-items:center;min-height:44px;margin:20px 16px 8px}
-.lk-bar button{height:44px;min-width:44px;border:0;border-radius:22px;background:rgba(118,104,88,.32);color:var(--ink);font:600 17px var(--sys);display:grid;place-items:center;padding:0;cursor:pointer}
+.lk-bar button{height:44px;min-width:44px;border:0;border-radius:22px;background:var(--fk-sec);color:var(--ink);font:600 17px var(--sys);display:grid;place-items:center;padding:0;cursor:pointer}
 .lk-bar button.tx{padding:0 16px}
 .lk-bar svg{width:21px;height:21px}
 .lk>.fk{flex:1 0 auto}
 .lk .fk .lt{padding:0}
 .lk .fk-f.fixed{cursor:default;opacity:1}.lk .fk-f.fixed .fk-cv{display:none}
 .lk .fk-otp input:disabled{opacity:1;-webkit-text-fill-color:currentColor}
-.lk .fk-rs button{min-height:44px}
+.lk .fk-rs button{min-height:44px;opacity:1}
 .lk.fk-kbup .fk-dock{bottom:291px}
 .lk.fk-kbup>.fk{padding-bottom:291px}
 .phone:has(.sheet.on .lk)>.fk-kb{z-index:61;transition:transform .32s var(--spring),filter .25s}
@@ -108,10 +112,10 @@
 .c7-toast.lk-say{width:max-content;max-width:300px;padding-top:10px;padding-bottom:10px}.c7-toast.lk-say>span{white-space:normal}
 .dialog:has([data-lkd]) p{text-wrap:pretty}
 .sheet:has(.lk-mount){overflow:hidden;padding:0!important}
-.sheet:has(.lk-mount)>.grab,.lk-push .grab{display:block!important;position:absolute;left:50%;top:6px;transform:translateX(-50%);margin:0!important;padding:0!important;width:36px!important;height:5px!important;border-radius:3px;background:rgba(242,235,223,.28)!important;z-index:3}
+.sheet:has(.lk-mount)>.grab,.lk-push .grab{display:block!important;position:absolute;left:50%;top:6px;transform:translateX(-50%);margin:0!important;padding:0!important;width:36px!important;height:5px!important;border-radius:3px;background:rgba(255,255,255,.3)!important;z-index:3}
 .sheet:has(.lk-mount)>.grab::before,.sheet:has(.lk-mount)>.grab::after,.lk-push .grab::before,.lk-push .grab::after{display:none!important}
 .lk-mount{position:absolute;inset:0;animation:none!important;border-radius:38px 38px 0 0;overflow:hidden}
-.lk-push{position:absolute;left:0;right:0;top:0;bottom:0;z-index:8;background:#1B1611;transform:translateX(100%);transition:transform .34s cubic-bezier(.2,.85,.25,1);border-radius:38px 38px 0 0;overflow:hidden}
+.lk-push{position:absolute;left:0;right:0;top:0;bottom:0;z-index:8;background:var(--bg);transform:translateX(100%);transition:transform .34s cubic-bezier(.2,.85,.25,1);border-radius:38px 38px 0 0;overflow:hidden}
 .lk-push.in{transform:none}
 .sheet.lk-hold{overflow:hidden}
 .phone:has(#stack>.screen[data-page^="mp-"]:last-child) .tabbar{visibility:hidden}
@@ -156,7 +160,10 @@
       const otp = lk.querySelector('[data-fk-otp]'); if (otp) otp.dataset.auto = 'off'; // the sixth digit runs submit() below
       if (S.locked() && code) { otp.querySelectorAll('input').forEach((i) => { i.disabled = true; }); lk.querySelector('[data-fk-resend]').disabled = true; }
       K.bind(lk);
-      if (f.focus && !f.busy) { const i = lk.querySelector('[data-fk-autofocus]'); if (i) i.focus({ preventScroll: true }); } else K.kbHide(lk);
+      if (f.focus && !f.busy) { const i = lk.querySelector('[data-fk-autofocus]'); if (i) i.focus({ preventScroll: true });
+        // a field that was just replaced still hides the kit's keyboard 60 ms after its blur: show it again
+        const at = lk; setTimeout(() => { const e = document.activeElement; if (live && at === lk && lk.contains(e) && e.matches('input')) e.dispatchEvent(new FocusEvent('focus')); }, 100);
+      } else K.kbHide(lk);
     };
     const toCode = () => { Object.assign(f, { step: 'code', code: '', err: '', focus: true, busy: false, resendAt: Date.now() + 60000 }); draw(); };
     const send = () => { f.busy = true; f.focus = false; draw(); setTimeout(() => { if (!live) return; f.busy = false; f.err = S.offline ? T.offline() : S.daily ? T.daily() : ''; if (f.err) draw(); else toCode(); }, 700); };
