@@ -204,7 +204,7 @@ enum L21Cabinet {
         let format = DateFormatter()
         format.timeZone = timeZone
         format.locale = Locale(identifier: english ? "en_US" : "zh_CN")
-        format.setLocalizedDateFormatFromTemplate(english ? "MMMd" : "Md")
+        format.setLocalizedDateFormatFromTemplate("MMMd") // 12月18日, Dec 18: as the approved page writes it
         return format.string(from: date)
     }
 
