@@ -219,9 +219,12 @@ struct L17TopicDetail: View {
     @State private var livePhase = "loading"
     @State private var countedOpen = false
 
+    /// The states an opener may ask for on a server topic. QA-371: a club meetup opens the same live topic, so it reads too.
+    private static let liveStates: Set<String> = ["normal", "route", "club-session", "club-ended"]
+
     /// True for a server topic while a provider is registered (prototype preview states keep the samples).
     private var liveMode: Bool {
-        L17Live.isLive && L17Live.serverID(topicID) != nil && ["normal", "route"].contains(session.pageState)
+        L17Live.isLive && L17Live.serverID(topicID) != nil && Self.liveStates.contains(session.pageState)
     }
 
     /// topic.js `topicOf(params)`: the tapped topic, else t1.
@@ -229,10 +232,11 @@ struct L17TopicDetail: View {
     private var state: String {
         if liveMode {
             guard livePhase == "normal" else { return livePhase }
-            return L17LiveCache.topicStates[topicID] ?? session.pageState
+            // Only the read says whether this viewer is signed up. `club-session` alone must not show a bought ticket.
+            return L17LiveCache.topicStates[topicID] ?? (session.pageState == "route" ? "route" : "normal")
         }
         // With a live provider, a sample id (or the t1 fallback) must not render the sample topic as real content.
-        if L17Live.isLive && ["normal", "route"].contains(session.pageState) { return "missing-param" }
+        if L17Live.isLive && Self.liveStates.contains(session.pageState) { return "missing-param" }
         return topic.id == topicID ? session.pageState : "missing-param"
     }
 
