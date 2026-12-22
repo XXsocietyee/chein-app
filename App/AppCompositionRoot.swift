@@ -2785,6 +2785,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         let auth = authPaths.contains(url)
         let appleAuth = url == api.url(for: .apple), weChatAuth = url == api.url(for: .wechatApp) // P0-5: same one-field form shape
         let appleNonceAuth = url == api.url(for: .appleNonce)
+        let passwordAuth = url == api.url(for: .phonePassword)
         let publicHome = PublicMerchantHomeCompositionScope.accepts(request, baseURL: api.baseURL)
         let roamShareSnapshot = ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL)
         let publicTopicsRoute = ClubPublicTopicsRoute(request: request, baseURL: api.baseURL)
@@ -2818,6 +2819,13 @@ extension KeychainTokenStore: AppTokenStorage {}
                   : deployment.appleSignInApproved && Self.acceptsAppleLogin(request, configuration: api) else { throw APIError.notConfigured }
         } else if appleNonceAuth {
             guard deployment.appleSignInApproved, AuthChannelService.isAppleNonceRequest(request, configuration: api) else { throw APIError.notConfigured }
+        } else if passwordAuth {
+            // chengyin docs/api/password-sign-in.md: the phone sign-in's own condition, and exactly `phone` and `password`.
+            guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
+                  PasswordSignInContract.acceptsSignIn(request, configuration: api) else { throw APIError.notConfigured }
+        } else if PasswordSignInContract.acceptsMember(request, configuration: api, token: captured.token) {
+            guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
+                  captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if let rewardPledgeOperation {
             guard captured.isSignedInContentViewer, rewardPledgePermit(rewardPledgeOperation) else { throw APIError.notConfigured }
             let permit = rewardPledgePermit
@@ -3727,7 +3735,7 @@ extension KeychainTokenStore: AppTokenStorage {}
                   captured.isPublicTemplateViewer,
                   PublicPlayTemplateReadRoute.accepts(request, baseURL: api.baseURL) || reads.contains(where: { api.baseURL.appendingPathComponent($0) == url }) else { throw APIError.notConfigured }
         }
-        if !auth && !appleAuth && !weChatAuth && !appleNonceAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
+        if !auth && !appleAuth && !weChatAuth && !appleNonceAuth && !passwordAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
         try Task.checkCancellation()
         guard current() == captured, readApprovalStillValid?() != false else { throw CancellationError() }
         do {

@@ -3444,6 +3444,7 @@ final class AppSession: ObservableObject {
         guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
     }
     lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
+    lazy var loginPasswordFlow: LoginPasswordFlow = makeLoginPasswordFlow()
     func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
         try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }

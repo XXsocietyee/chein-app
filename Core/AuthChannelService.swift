@@ -9,6 +9,9 @@ public enum AuthChannelError: Error, Equatable {
     case smsDailyLimit, smsRegionUnavailable
     /// `api/login/phone` refused the code: backend `error("验证码错误或已过期")` (ApiLoginController.loginPhone).
     case codeRejected
+    /// `api/login/password` (chengyin `docs/api/password-sign-in.md`), by `errorCode` only.
+    case passwordIncorrect, passwordLocked(retryAfterSeconds: Int), passwordSignInDisabled, passwordSignInUnavailable
+    case accountFrozen, accountDeleted
     public static let codeRejectedMessage = "验证码错误或已过期"
     /// Maps the backend envelope `errorCode` (sent with code 500) to a typed SMS failure; nil keeps the generic path.
     public static func sms(errorCode: String?) -> AuthChannelError? {
@@ -48,6 +51,8 @@ public enum AuthChannelInput {
 public protocol AuthChannelServing {
     func sendSMSCode(phone: String) async throws
     func loginWithPhone(phone: String, code: String) async throws -> LoginResult
+    /// `POST /api/login/password`: the same answer as the code sign-in. One request, never repeated by itself.
+    func loginWithPassword(phone: String, password: String) async throws -> LoginResult
     func loginWithApple(identityToken: String) async throws -> LoginResult
     /// P2-5: Apple returns the full name only on the first authorization; the backend names a new account from it.
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?) async throws -> LoginResult
@@ -64,6 +69,7 @@ public protocol AuthChannelServing {
 }
 
 public extension AuthChannelServing {
+    func loginWithPassword(phone: String, password: String) async throws -> LoginResult { throw APIError.notConfigured }
     func loginWithApple(identityToken: String, givenName: String?, familyName: String?) async throws -> LoginResult {
         try await loginWithApple(identityToken: identityToken)
     }
@@ -101,7 +107,10 @@ public struct AuthChannelService: AuthChannelServing {
     private struct StatusEnvelope: Decodable { let code: Int; let errorCode: String?; let msg: String? }
     private func execute(_ endpoint: AuthEndpoint, fields: [String: String]) async throws -> Data {
         try Task.checkCancellation()
-        let request = try builder.make(endpoint, fields: fields)
+        return try await execute(endpoint, request: builder.make(endpoint, fields: fields))
+    }
+    private func execute(_ endpoint: AuthEndpoint, request: URLRequest) async throws -> Data {
+        try Task.checkCancellation()
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
         if status == 401 { throw APIError.unauthorized }
@@ -110,6 +119,7 @@ public struct AuthChannelService: AuthChannelServing {
         let body: StatusEnvelope
         do { body = try JSONDecoder().decode(StatusEnvelope.self, from: data) }
         catch { throw APIError.malformedResponse }
+        if endpoint == .phonePassword, body.code != 200, let typed = PasswordSignInContract.signInError(errorCode: body.errorCode, data: data) { throw typed }
         if body.code == 401 { throw APIError.unauthorized }
         if body.code == 429 { throw AuthChannelError.rateLimited }
         if body.code != 200, let typed = AuthChannelError.sms(errorCode: body.errorCode) { throw typed }
@@ -141,6 +151,10 @@ public struct AuthChannelService: AuthChannelServing {
     }
     public func loginWithPhone(phone: String, code: String) async throws -> LoginResult {
         try await login(.phone, fields: ["phone": AuthChannelInput.phone(phone), "code": AuthChannelInput.code(code)])
+    }
+    public func loginWithPassword(phone: String, password: String) async throws -> LoginResult {
+        let request = try PasswordSignInContract.signInRequest(configuration: builder.configuration, phone: phone, password: password)
+        return try Self.loginResult(await execute(.phonePassword, request: request))
     }
     public func loginWithApple(identityToken: String) async throws -> LoginResult {
         try await loginWithApple(identityToken: identityToken, givenName: nil, familyName: nil)
@@ -253,7 +267,9 @@ public struct AuthChannelService: AuthChannelServing {
         return String(cleaned.prefix(30)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
     private func login(_ endpoint: AuthEndpoint, fields: [String: String]) async throws -> LoginResult {
-        let data = try await execute(endpoint, fields: fields)
+        try Self.loginResult(await execute(endpoint, fields: fields))
+    }
+    private static func loginResult(_ data: Data) throws -> LoginResult {
         let body: Envelope
         do { body = try JSONDecoder().decode(Envelope.self, from: data) }
         catch { throw APIError.malformedResponse }

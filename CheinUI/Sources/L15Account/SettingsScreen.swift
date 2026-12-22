@@ -31,6 +31,8 @@ struct SettingsScreen: View {
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
     /// st-update D2: 登录的设备 and 客服记录, hidden until the server offers them.
     @State private var entries = L15SettingsEntries()
+    /// 登录密码: nil hides the row.
+    @State private var loginPassword: L15LoginPasswordStatus?
 
     init(state: String) {
         self.state = state
@@ -66,6 +68,10 @@ struct SettingsScreen: View {
                         if showsEntry(entries.devices, L15SettingsEntries.devicesPage) {
                             AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
                                 .accessibilityIdentifier("settings.signedInDevices")
+                        }
+                        if let loginPassword, showsAccountEntry {
+                            AccountRow(title: LoginPasswordCopy.title, value: loginPassword.isSet ? LoginPasswordCopy.set : LoginPasswordCopy.notSet, systemImage: "key.fill", tint: .gray, action: { hub.go(L15LoginPassword.page) })
+                                .accessibilityIdentifier("settings.loginPassword")
                         }
                         // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
                         if L15SettingsSource.data == nil {
@@ -143,6 +149,13 @@ struct SettingsScreen: View {
         .task(id: phase == "signed-out") {
             let read = await L15SettingsEntriesSource.load()
             withAnimation(CheinMotion.pop) { entries = read }
+        }
+        // Read again when the page is back on top, so the value follows a new password.
+        .task(id: "\(phase == "signed-out")|\(hub.stack.last?.pageID == L15LoginPassword.page)") {
+            guard hub.stack.last?.pageID != L15LoginPassword.page else { return }
+            let read = await L15LoginPassword.status(state: state)
+            guard !Task.isCancelled else { return }
+            withAnimation(CheinMotion.pop) { loginPassword = read }
         }
         .task(id: refreshingPermission) {
             guard refreshingPermission else { return }
@@ -334,8 +347,11 @@ struct SettingsScreen: View {
 
     /// st-update D2: signed in (this page's phase and the live session) and the server offers the feature.
     private func showsEntry(_ offer: L15SettingsEntryOffer, _ page: String) -> Bool {
-        let signedIn = phase != "signed-out" && phase != "no-permission" && (L15SettingsSource.data?.isSignedIn ?? true)
-        return L15SettingsEntries.shows(offer, signedIn: signedIn, pageRegistered: L15SettingsEntriesSource.registered(page))
+        L15SettingsEntries.shows(offer, signedIn: showsAccountEntry, pageRegistered: L15SettingsEntriesSource.registered(page))
+    }
+
+    private var showsAccountEntry: Bool {
+        phase != "signed-out" && phase != "no-permission" && (L15SettingsSource.data?.isSignedIn ?? true)
     }
 
     private func loadLive() async {

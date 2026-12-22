@@ -5,6 +5,7 @@ follow-list
 address-list
 address-edit
 settings
+login-password
 about
 marketing
 privacy

@@ -32,6 +32,7 @@ import CheinRoute
         L15AccountProfileLiveRegistration.register(session)
         L15SettingsLiveRegistration.register(session)
         SupportRequestsLiveRegistration.register(session) // st-support: 客服记录
+        L15LoginPasswordLive.register(session) // 设置 → 登录密码
         PrivacyYourDataLiveRegistration.register(session)
         L16GrowthLiveRegistration.register(session)
         L17TopicsLiveRegistration.register(session)
