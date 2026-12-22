@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+import CheinAssets
 
 /// Hosted live 发起组队: the viewer's own team-open registrations, sizes from the server (at most
 /// `L10TeamLimits.maxMembers`), then /api/team/create. Same form-kit layout as the `team-create` preview.
@@ -271,9 +272,12 @@ struct TeamDetailLiveView: View {
     @State private var confirmLeave = false
     @State private var leaving = false
     @State private var message: String?
+    @State private var inviteOpen = false
 
     var body: some View {
-        L10Scaffold(title: title, collapsesTitle: true, teamPage: true, trailing: AnyView(toolbarCircles)) {
+        // Team page phase 1: back only (no title), the route cover behind the page when the server sent one.
+        L10Scaffold(title: isLoaded ? nil : title, collapsesTitle: true, teamPage: true,
+                    backdrop: loadedTeam?.cover.map { AnyView(L10TeamCoverBackdrop(url: $0)) }) {
             VStack(alignment: .leading, spacing: 0) {
                 if isLoaded {
                     content
@@ -300,6 +304,11 @@ struct TeamDetailLiveView: View {
                     },
                     onCancel: { confirmLeave = false }
                 )
+            }
+            if inviteOpen, let team = loadedTeam, let code = team.inviteCode {
+                L10SheetChrome(onDismiss: { inviteOpen = false }) {
+                    L10TeamInviteSheet(title: team.title, code: code)
+                }
             }
         }
         .task(id: teamID) { await reload() }
@@ -352,98 +361,89 @@ struct TeamDetailLiveView: View {
         }
     }
 
-    /// ＋ shares the team's join code through the system share sheet (R13); nothing when the read has no code.
-    @ViewBuilder private var toolbarCircles: some View {
-        if let team = loadedTeam, let code = team.inviteCode {
-            ShareLink(item: CheinCopy(zh: "加入我的队伍「\(team.title)」，加入码 \(code)", en: "Join my team \(team.title) — code \(code)").text(lang)) {
-                Image(systemName: "plus")
-            }
-            .buttonStyle(CheinPaperCircleStyle())
-            .accessibilityLabel(Text(L10Word.invite.text(lang)))
-        } else {
-            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        }
-    }
-
     private var loadedTeam: L10TeamDetailData? {
         if case .loaded(let team) = load { return team }
         return nil
     }
 
+    /// MP `STATUS_TEXT`; an older server without a status keeps the count-based label.
     private func statusCopy(_ team: L10TeamDetailData) -> CheinCopy {
-        if let joined = team.joinedCount, let max = team.maxMembers, max > 0, joined >= max {
-            return CheinCopy(zh: "已满员", en: "Full")
+        switch team.status {
+        case .recruiting: return CheinCopy(zh: "招募中", en: "Recruiting")
+        case .full: return CheinCopy(zh: "已满员", en: "Full")
+        case .inProgress: return CheinCopy(zh: "进行中", en: "In progress")
+        case .ended: return CheinCopy(zh: "已结束", en: "Ended")
+        case .disbanded: return CheinCopy(zh: "已解散", en: "Disbanded")
+        case .unknown:
+            if let joined = team.joinedCount, let max = team.maxMembers, max > 0, joined >= max {
+                return CheinCopy(zh: "已满员", en: "Full")
+            }
+            return CheinCopy(zh: "招募中", en: "Recruiting")
         }
-        return CheinCopy(zh: "招募中", en: "Recruiting")
     }
 
+    private func recruiting(_ team: L10TeamDetailData) -> Bool {
+        team.status == .recruiting || (team.status == .unknown && statusCopy(team).zh == "招募中")
+    }
+
+    /// Team page phase 1 (brief §3.1): name, status and time; 队伍详情 with the invite entry; 已加入 N/M; one plain row per
+    /// member; then the two actions side by side. No seat card, no code chip, no stat columns.
     @ViewBuilder
     private func detail(_ team: L10TeamDetailData) -> some View {
-        let capacity = team.maxMembers ?? max(team.members.count, team.joinedCount ?? 0)
         let joined = team.joinedCount ?? team.members.count
-        let open = max(0, capacity - joined)
-        L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team), live: open > 0)
-        L10TeamSeatsCard(
-            seats: team.members.map { member in
-                L10TeamSeat(
-                    id: "m\(member.id)",
-                    name: member.name,
-                    role: member.captain ? CheinCopy(zh: "队长", en: "Captain") : CheinCopy(zh: "队员", en: "Member"),
-                    captain: member.captain
-                )
-            } + (0..<min(open, L10TeamLimits.maxMembers)).map { L10TeamSeat(id: "open\($0)", name: "") },
-            stats: [
-                L10TeamStat(id: "joined", value: team.maxMembers == nil ? "\(joined)" : "\(joined)/\(capacity)", label: CheinCopy(zh: "已加入", en: "Joined")),
-                L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
-                            meter: capacity > 0 ? Double(joined) / Double(capacity) : nil)
-            ]
-        )
-        .padding(.top, 20)
-        if let code = team.inviteCode {
-            L10TeamSectionTitle(title: L10Word.joinCodeLabel)
-            L10TeamCard {
-                HStack {
-                    Text(code)
-                        .font(.chein(.title2, weight: .bold))
-                        .monospaced()
+        let canInvite = recruiting(team) && team.inviteCode != nil
+        L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team), live: team.status == .recruiting || team.status == .full,
+                          policy: team.timeText.map { CheinCopy(zh: $0, en: $0) })
+        HStack(spacing: 6) {
+            L10TeamSectionTitle(title: CheinCopy(zh: "队伍详情", en: "Team details"))
+            if canInvite {
+                Button { inviteOpen = true } label: {
+                    Image(systemName: "qrcode")
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
-                        .textSelection(.enabled)
-                    Spacer(minLength: 0)
-                    L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
-                        L10Pasteboard.copy(code)
-                        session.say(L10Word.codeCopied, lang)
-                    }
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
-                .padding(16)
+                .buttonStyle(L10Press())
+                .accessibilityLabel(Text(CheinCopy(zh: "队伍二维码与加入码", en: "Team QR code and join code").text(lang)))
+                .accessibilityIdentifier("l10.team-detail.invite")
             }
+            Spacer(minLength: 0)
         }
-        L10TeamSectionTitle(title: CheinCopy(zh: "队伍成员", en: "Team members"))
-        L10TeamCard {
+        if let max = team.maxMembers, max > 0 {
+            L10Text(copy: CheinCopy(zh: "已加入 \(joined)/\(max)", en: "\(joined)/\(max) joined"), style: .footnote, color: CheinPaper.ink2)
+                .padding(.horizontal, CheinSpace.side)
+        }
+        VStack(spacing: 0) {
             if team.members.isEmpty {
-                L10Text(copy: CheinCopy(zh: "队员名单没读到", en: "Member list unavailable"), style: .footnote, color: CheinPaper.ink3)
+                L10Text(copy: CheinCopy(zh: "还没有队员", en: "No members yet"), style: .footnote, color: CheinPaper.ink3)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+                    .padding(.vertical, 12)
             }
             ForEach(team.members) { member in
-                L10TeamPersonRow(name: member.name, under: {
-                    L10TeamTag(title: member.captain ? CheinCopy(zh: "队长", en: "Captain") : CheinCopy(zh: "队员", en: "Member"))
-                }, trailing: { EmptyView() })
+                L10TeamMemberLine(member: member)
                 if member.id != team.members.last?.id { L10TeamDivider() }
             }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 8)
         if let message {
             L10InlineError(title: CheinCopy(zh: message, en: message))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.cardGap)
         }
-        if team.canLeave {
-            L10TeamLeaveBar(
-                leaveTitle: CheinCopy(zh: "退出队伍", en: "Leave team"),
-                leaving: leaving,
-                onLeave: { confirmLeave = true },
-                onOrders: { router.to(CheinLink.to("order-list")) }
-            )
-            .accessibilityIdentifier("l10.team-detail.leave")
+        if canInvite || team.canLeave {
+            HStack(spacing: 10) {
+                if canInvite {
+                    L10TeamActionButton(title: CheinCopy(zh: "邀请队友", en: "Invite teammates")) { inviteOpen = true }
+                        .accessibilityIdentifier("l10.team-detail.inviteButton")
+                }
+                if team.canLeave {
+                    L10TeamActionButton(title: CheinCopy(zh: "退出队伍", en: "Leave team"), busy: leaving) { confirmLeave = true }
+                        .accessibilityIdentifier("l10.team-detail.leave")
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
         }
     }
 
@@ -470,5 +470,140 @@ struct TeamDetailLiveView: View {
         }
         message = L10LiveCopy.writeFailure(result).text(lang)
         session.feel(result == .unknown ? .warning : .error)
+    }
+}
+
+/// Team page phase 1 background: the route cover, filled, fixed, blurred 3 pt and scaled 1.03 to hide the blurred edge,
+/// under the brief's dark gradient (rgb 4,8,14 at .40 → .76). A failed load leaves the plain ground.
+struct L10TeamCoverBackdrop: View {
+    let url: URL
+
+    var body: some View {
+        GeometryReader { proxy in
+            CheinAsyncImage(url: url) { phase in
+                if case .success(let image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    CheinPaper.ground
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .blur(radius: 3)
+            .scaleEffect(1.03)
+            .clipped()
+            .overlay {
+                LinearGradient(stops: [
+                    .init(color: Self.shade.opacity(0.40), location: 0),
+                    .init(color: Self.shade.opacity(0.42), location: 0.13),
+                    .init(color: Self.shade.opacity(0.60), location: 0.24),
+                    .init(color: Self.shade.opacity(0.68), location: 0.39),
+                    .init(color: Self.shade.opacity(0.76), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .background(CheinPaper.ground)
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private static let shade = Color(red: 4 / 255, green: 8 / 255, blue: 14 / 255)
+}
+
+/// One member row (brief §3.1 item 6): avatar, name, 队长 tag; no card behind it.
+struct L10TeamMemberLine: View {
+    let member: L10TeamMemberData
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Group {
+                if let url = member.avatar {
+                    CheinAsyncImage(url: url) { phase in
+                        if case .success(let image) = phase { image.resizable().scaledToFill() } else { L10Avatar(name: member.name, diameter: 38) }
+                    }
+                } else {
+                    L10Avatar(name: member.name, diameter: 38)
+                }
+            }
+            .frame(width: 38, height: 38)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+            Text(member.name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player").text(lang) : member.name)
+                .font(.chein(.body, weight: .medium))
+                .foregroundStyle(CheinPaper.ink)
+                .lineLimit(1)
+            if member.captain {
+                L10TeamTag(title: CheinCopy(zh: "队长", en: "Captain"))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The team page's capsule action (the leave bar's style), side by side in pairs.
+struct L10TeamActionButton: View {
+    let title: CheinCopy
+    var busy = false
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if busy { ProgressView().tint(CheinPaper.ink) } else { Text(title.text(lang)) }
+            }
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinPaper.ink.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(CheinPaper.line, lineWidth: 0.5))
+        }
+        .buttonStyle(L10Press())
+        .disabled(busy)
+    }
+}
+
+/// 邀请队友 / the QR icon: the join code (tap to copy) and the system share sheet. The server QR image and 下载 come
+/// with the invite-qrcode read in the next step.
+struct L10TeamInviteSheet: View {
+    let title: String
+    let code: String
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L10Session
+
+    var body: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            L10SheetTitle(title: CheinCopy(zh: "邀请队友", en: "Invite teammates"))
+            Button {
+                L10Pasteboard.copy(code)
+                session.say(L10Word.codeCopied, lang)
+            } label: {
+                VStack(spacing: 6) {
+                    Text(code)
+                        .font(.chein(.title2, weight: .bold))
+                        .monospaced()
+                        .foregroundStyle(CheinPaper.ink)
+                    L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinPaper.ink3)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+            }
+            .buttonStyle(L10Press())
+            .accessibilityIdentifier("l10.team-invite.code")
+            ShareLink(item: CheinCopy(zh: "加入我的队伍「\(title)」，加入码 \(code)", en: "Join my team \(title) — code \(code)").text(lang)) {
+                Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinPaper.ink.opacity(0.08), in: Capsule())
+            }
+            .accessibilityIdentifier("l10.team-invite.share")
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 }

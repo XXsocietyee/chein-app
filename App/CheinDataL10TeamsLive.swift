@@ -363,7 +363,7 @@ final class L10TeamsLive: L10TeamsData {
             return coordinator.readFailure == .network ? .failed(message: "team.network") : .empty
         }
         let members: [L10TeamMemberData] = detail.members.filter(\.identified).map {
-            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain)
+            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain, avatar: Self.httpsImage($0.memberAvatar))
         }
         let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
         return .loaded(L10TeamDetailData(
@@ -374,8 +374,33 @@ final class L10TeamsLive: L10TeamsData {
             inviteCode: detail.joined == true ? detail.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 } : nil,
             members: members,
             leader: detail.leader == true,
-            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail)
+            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail),
+            cover: Self.httpsImage(detail.topic?.cover),
+            status: Self.status(detail.team.status),
+            timeText: detail.team.expireTime.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         ))
+    }
+
+    static func status(_ status: TeamStatus) -> L10TeamStatus {
+        switch status {
+        case .recruiting: return .recruiting
+        case .full: return .full
+        case .inProgress: return .inProgress
+        case .ended: return .ended
+        case .disbanded: return .disbanded
+        case .unknown: return .unknown
+        }
+    }
+
+    /// MP `app.getImgUrl` for team pictures: backend OSS links stored as `http://` are read over https; anything that
+    /// is not a plain https URL is dropped (same rule as the ticket wallet cover).
+    static func httpsImage(_ raw: String?) -> URL? {
+        guard var text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        if text.hasPrefix("//") { text = "https:" + text }
+        if text.lowercased().hasPrefix("http://") { text = "https://" + text.dropFirst("http://".count) }
+        guard text.utf8.count <= 512, !text.contains(where: \.isWhitespace), let url = URL(string: text),
+              url.scheme == "https", let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        return url
     }
 
     func leaveTeam(id: Int) async -> L10TeamWriteResult {

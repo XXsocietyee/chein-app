@@ -208,12 +208,20 @@ public struct L10TeamMemberData: Sendable, Equatable, Identifiable {
     public let id: Int
     public let name: String
     public let captain: Bool
+    /// https only; nil draws the initial.
+    public let avatar: URL?
 
-    public init(id: Int, name: String, captain: Bool) {
+    public init(id: Int, name: String, captain: Bool, avatar: URL? = nil) {
         self.id = id
         self.name = name
         self.captain = captain
+        self.avatar = avatar
     }
+}
+
+/// `team.status` (0 招募中, 1 已满员, 2 进行中, 3 已结束, 4 已解散); `unknown` for anything else.
+public enum L10TeamStatus: Sendable, Equatable {
+    case recruiting, full, inProgress, ended, disbanded, unknown
 }
 
 /// /api/team/info for one of the viewer's teams.
@@ -228,9 +236,18 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let leader: Bool
     /// The viewer may leave now (a member of a recruiting or full team).
     public let canLeave: Bool
+    /// Team page phase 1: the route cover behind the page (https only). Nil keeps the plain ground.
+    public let cover: URL?
+    public let status: L10TeamStatus
+    /// The server's own time line for the team (`expireTime`), shown as sent; nil when absent.
+    public let timeText: String?
 
     public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
-                members: [L10TeamMemberData], leader: Bool, canLeave: Bool) {
+                members: [L10TeamMemberData], leader: Bool, canLeave: Bool,
+                cover: URL? = nil, status: L10TeamStatus = .unknown, timeText: String? = nil) {
+        self.cover = cover
+        self.status = status
+        self.timeText = timeText
         self.id = id
         self.title = title
         self.joinedCount = joinedCount
