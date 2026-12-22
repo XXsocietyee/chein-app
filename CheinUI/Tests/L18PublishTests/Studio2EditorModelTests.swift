@@ -224,7 +224,10 @@ private func flowDraft() -> Studio2Draft {
 
 @Test func studio2EditorFlowSummaryWalksBetweenPlaces() {
     let metres = Studio2EditorFlow.walkMetres(flowDraft())
-    #expect(metres > 550 && metres < 650)
+    // Along the street grid (north-south plus east-west), so longer than the straight line between the two places.
+    let places = flowDraft().chapters.compactMap(\.place)
+    #expect(metres > places[0].metres(to: places[1]))
+    #expect(metres > 600 && metres < 660)
     #expect(metres == Studio2Place.routeMetres(flowDraft().chapters.compactMap(\.place)))
     #expect(Studio2EditorFlow.summary(flowDraft(), en: false) == "3 章 · 2 个地点 · 步行约 0.6 公里")
 }
