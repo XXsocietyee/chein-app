@@ -1605,13 +1605,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求编号"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }

@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Purchase doesn't publish content or start a run. Your purchased version and license scope remain frozen."
+            "value": "Purchase doesn’t publish content or start a run. Your purchased version and license scope stay fixed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "购买不等于发布或开局。版本与授权范围保持冻结。"
+            "value": "购买不等于发布或开局。所购版本与授权范围保持不变。"
           }
         }
       }
@@ -296,13 +296,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server order"
+            "value": "Order"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端订单"
+            "value": "订单"
           }
         }
       }
@@ -313,13 +313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My persistent licenses"
+            "value": "My licenses"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我的持久授权"
+            "value": "我的长期授权"
           }
         }
       }
@@ -364,13 +364,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm this price, pinned version and frozen terms?"
+            "value": "Confirm this price, version and terms?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认当前价目、固定版本和条款？"
+            "value": "确认当前价格、版本和条款？"
           }
         }
       }
@@ -432,13 +432,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is not confirmed. The original request is retained. Recover it rather than purchasing again."
+            "value": "Not confirmed yet. Check the result instead of buying again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果尚未确认。保留原请求，请查回，不要重新购买。"
+            "value": "结果待确认，请查询结果，不要重新购买。"
           }
         }
       }
@@ -449,13 +449,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is still unresolved. No new order or payment was submitted, and no license was inferred."
+            "value": "Still not confirmed. No new order or payment was made, and no license was assumed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求仍待核实。没有重新下单、付款或推断已授权。"
+            "value": "结果仍待确认。没有重新下单或付款，也未视为已获授权。"
           }
         }
       }
@@ -466,13 +466,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment outcome is unknown. Recover the retained original order; a new payment order will not be created."
+            "value": "Payment not confirmed yet. Your order is kept; check the result. No new payment will be created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支付结果未知。原订单保留，请查回；不会再次创建支付单。"
+            "value": "支付结果待确认。订单已保留，请查询结果；不会再次创建支付单。"
           }
         }
       }
@@ -551,13 +551,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown; recover original order"
+            "value": "Not confirmed yet; check the order"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，请查回原订单"
+            "value": "结果待确认，请查询订单"
           }
         }
       }
@@ -687,13 +687,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server license is confirmed. Apple transaction acknowledgment is still pending; recover the original order before starting another purchase."
+            "value": "Your license is confirmed. The Apple transaction is still being finalized; restore the original order before making another purchase."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端授权已核实，Apple 交易完成确认仍待恢复。请先查回原订单，再发起其他购买。"
+            "value": "授权已确认，Apple 交易仍待完成确认。请先找回原订单，再进行其他购买。"
           }
         }
       }
@@ -948,7 +948,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看原授权快照"
+            "value": "查看原授权"
           }
         }
       }
@@ -1078,13 +1078,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }
@@ -1197,13 +1197,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This receipt shows your acquired version and original terms, not the current catalog offer. A later price change does not change this receipt."
+            "value": "This record shows the version and terms when you got it, not the current catalog offer. A later price change doesn’t change it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此快照显示本人取得时的版本与原条款，不使用当前目录报价。之后改价不会改写此记录。"
+            "value": "此记录显示你取得时的版本与条款，而非当前目录价格。之后改价不会改变此记录。"
           }
         }
       }
@@ -1214,13 +1214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original license snapshot"
+            "value": "Original license record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原授权快照"
+            "value": "原授权记录"
           }
         }
       }
@@ -1265,13 +1265,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Status explanation from the service"
+            "value": "Status explanation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端状态说明"
+            "value": "状态说明"
           }
         }
       }
@@ -1282,13 +1282,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service has not provided a status explanation. Do not assume the reason or that an ongoing run has been canceled."
+            "value": "No status reason was given. Don’t assume a reason, or that a run in progress was canceled."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端未提供状态原因，不能据此推断原因或认定正在进行的玩法已取消。"
+            "value": "暂未提供状态原因，请勿据此推断原因，也不代表进行中的游戏已取消。"
           }
         }
       }
@@ -1418,13 +1418,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My durable licenses"
+            "value": "My licenses"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我的持久许可证"
+            "value": "我的长期授权"
           }
         }
       }
@@ -1435,13 +1435,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Licenses, packages, versions and rights follow the original frozen records. Viewing does not purchase, recover payment or install automatically. An older license does not cover a newer version."
+            "value": "Licenses, packages, versions and rights follow the records from purchase. Viewing doesn’t buy, restore a payment or install anything. An older license doesn’t cover a newer version."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "许可、包、版本与权利以原冻结记录为准。查看不会购买、恢复支付或自动安装；旧许可不自动覆盖新版。"
+            "value": "授权、玩法包、版本与权利以购买时的记录为准。查看不会购买、恢复付款或自动安装；旧授权不自动覆盖新版本。"
           }
         }
       }

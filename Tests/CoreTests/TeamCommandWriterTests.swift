@@ -37,10 +37,10 @@ final class TeamCommandWriterTests: XCTestCase {
     }
 
     @MainActor func testQueryAndCancelUseTheSavedCommandAndClearOnlyOnTerminalState() async throws {
-        XCTAssertEqual(TeamCommandRecoveryCopy.query, "查询原请求")
-        XCTAssertEqual(TeamCommandRecoveryCopy.retry, "按原输入重试")
-        XCTAssertEqual(TeamCommandRecoveryCopy.abort, "终止尚未执行的请求")
-        XCTAssertEqual(TeamCommandRecoveryCopy.abortNote, "终止只针对未执行的原请求；已经提交的业务不会撤销。")
+        XCTAssertEqual(TeamCommandRecoveryCopy.query, "查询结果")
+        XCTAssertEqual(TeamCommandRecoveryCopy.retry, "重新提交")
+        XCTAssertEqual(TeamCommandRecoveryCopy.abort, "取消请求")
+        XCTAssertEqual(TeamCommandRecoveryCopy.abortNote, "已完成的操作不会撤销。")
         let base = try XCTUnwrap(URL(string: "https://example.test/prod-api/"))
         let approval = try OperationEndpointApproval(baseURL: base, namespace: "team", accountID: 7, paths: TeamCommandWriter.paths)
         let wire = TeamCommandRecorder()

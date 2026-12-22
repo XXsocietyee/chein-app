@@ -12,7 +12,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求记录，不代表当前任务资格。"
+            "value": "上次答题结果，不代表现在能否再答。"
           }
         }
       }
@@ -28,7 +28,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果暂不可用。"
+            "value": "结果暂不可用。"
           }
         }
       }
@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新失败，下面仍显示先前已核实的原请求记录。"
+            "value": "刷新失败，下面显示上次已确认的结果。"
           }
         }
       }
@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看原请求结果"
+            "value": "查看答题结果"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }
@@ -92,7 +92,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅读取本账号的原请求，不重试任务，不产生费用、积分或奖励。"
+            "value": "仅显示你的答案，不会重新提交，也不会产生费用、积分或奖励。"
           }
         }
       }
@@ -182,13 +182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果"
+            "value": "结果编号"
           }
         }
       }
@@ -252,7 +252,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次原请求已通过任务。"
+            "value": "已通过。"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次原请求已用尽尝试次数。"
+            "value": "尝试次数已用完。"
           }
         }
       }

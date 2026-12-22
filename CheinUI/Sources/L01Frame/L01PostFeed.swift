@@ -115,9 +115,9 @@ struct PostFeedPage: View {
     @Environment(\.cheinLang) private var lang
     /// zz-bg.js: 帖文 shares the player's 主页 background (`own() || profile-hero.jpg`).
     @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
+    @Environment(\.cheinMe) private var me
     /// Live feed (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
-    @State private var live: CheinLoad<[L01LivePost]>? = nil
-    @State private var liveSignedIn = true
+    @State private var live: CheinLoad<[L01LivePost]>? = L01Live.provider == nil ? nil : .loading
     @State private var reloads = 0
     @State private var reloading = false
     @ObservedObject private var blocked = CheinBlocked.shared
@@ -134,9 +134,15 @@ struct PostFeedPage: View {
         }
     }
 
+    /// Guests read the feed; the sign-in message is only for a server that refuses them (MP pages/talent/list).
     private var signedOut: Bool {
-        if live != nil && !liveSignedIn { return true }
+        if let live { return Self.isRefused(live) }
         return source.profileState(state) == "signed-out"
+    }
+
+    static func isRefused(_ live: CheinLoad<[L01LivePost]>) -> Bool {
+        if case .failed(let message) = live { return message == L01LiveFail.signedOut }
+        return false
     }
 
     static func card(_ post: L01LivePost) -> L01Fixtures.FeedCard {
@@ -169,12 +175,10 @@ struct PostFeedPage: View {
             live = nil
             return
         }
-        liveSignedIn = provider.l01IsSignedIn
-        guard liveSignedIn else {
-            live = .empty
-            return
+        switch live {
+        case .loaded, .empty: reloading = true
+        case nil, .loading, .failed: live = .loading
         }
-        if live == nil { live = .loading } else { reloading = true }
         let result = await provider.l01Posts()
         guard !Task.isCancelled else { return }
         reloading = false
@@ -220,7 +224,8 @@ struct PostFeedPage: View {
             }
         }
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
-        .task(id: reloads) { await load() }
+        // Signing in or out reads again: likes and own posts belong to the person.
+        .task(id: "\(reloads) \(me != nil)") { await load() }
         .task(id: state) {
             guard live == nil, state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
@@ -797,75 +802,107 @@ struct L01ThreadCard: View {
 
     // MARK: actions
 
+    /// One line; at larger text sizes more lines when one is too narrow, so no icon covers a count.
     private var actions: some View {
-        HStack(spacing: CheinRadius.xs / 4) {
-            actButton(
-                symbol: liked ? "heart.fill" : "heart",
-                count: likeCount,
-                label: CheinCopy(zh: "赞", en: "Like"),
-                tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
-                pop: likeTicks,
-                spin: false
-            ) {
-                if card.liveID != nil {
-                    toggleLiveLike()
-                    return
+        Group {
+            if typeSize >= .xLarge {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CheinRadius.xs / 4) { likeAct; replyAct; repostAct; shareAct }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: CheinRadius.xs / 4) { likeAct; replyAct }
+                        HStack(spacing: CheinRadius.xs / 4) { repostAct; shareAct }
+                    }
+                    VStack(alignment: .leading, spacing: 0) { likeAct; replyAct; repostAct; shareAct }
                 }
-                let was = liked
-                session.toggleLike(card.id)
-                lightTicks += 1
-                if !was { likeTicks += 1 }
+            } else {
+                HStack(spacing: CheinRadius.xs / 4) { likeAct; replyAct; repostAct; shareAct }
             }
-            actButton(
-                symbol: "bubble.right",
-                count: l01FeedCount(card.comments, lang),
-                label: CheinCopy(zh: "回复", en: "Reply"),
-                tint: CheinColor.textSecondary,
-                pop: 0,
-                spin: false
-            ) {
-                session.open("post-detail", params: card.detailParams, fromCard: true)
-            }
-            actButton(
-                symbol: "arrow.2.squarepath",
-                count: card.reposts < 0 ? "" : l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
-                label: CheinCopy(zh: "转发", en: "Repost"),
-                tint: reposted ? CheinColor.success : CheinColor.textSecondary,
-                pop: repostTicks,
-                spin: true
-            ) {
-                if card.liveID != nil, !CheinData.samplesAllowed {
-                    // F10: no repost endpoint for live posts; don't mark it reposted locally.
-                    session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
-                } else if reposted {
-                    session.toggleRepost(card.id)
-                } else {
-                    session.reposted.insert(card.id)
-                    repostTicks += 1
-                    session.menu = session.threadRepostMenu()
-                }
-            }
-            actButton(
-                symbol: "paperplane",
-                count: l01FeedCount(card.shares, lang),
-                label: CheinCopy(zh: "分享", en: "Share"),
-                tint: CheinColor.textSecondary,
-                pop: 0,
-                spin: false
-            ) {
-                session.presentShare()
-            }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, -CheinRadius.xs)
         .padding(.top, CheinRadius.xs / 8)
     }
 
+    private var likeAct: some View {
+        actButton(
+            symbol: liked ? "heart.fill" : "heart",
+            count: likeCount,
+            label: CheinCopy(zh: "赞", en: "Like"),
+            tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
+            pop: likeTicks,
+            spin: false
+        ) {
+            if card.liveID != nil {
+                toggleLiveLike()
+                return
+            }
+            let was = liked
+            session.toggleLike(card.id)
+            lightTicks += 1
+            if !was { likeTicks += 1 }
+        }
+    }
+
+    private var replyAct: some View {
+        actButton(
+            symbol: "bubble.right",
+            count: l01FeedCount(card.comments, lang),
+            label: CheinCopy(zh: "回复", en: "Reply"),
+            tint: CheinColor.textSecondary,
+            pop: 0,
+            spin: false
+        ) {
+            session.open("post-detail", params: card.detailParams, fromCard: true)
+        }
+    }
+
+    private var repostAct: some View {
+        actButton(
+            symbol: "arrow.2.squarepath",
+            count: card.reposts < 0 ? "" : l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
+            label: CheinCopy(zh: "转发", en: "Repost"),
+            tint: reposted ? CheinColor.success : CheinColor.textSecondary,
+            pop: repostTicks,
+            spin: true
+        ) {
+            if card.liveID != nil, !CheinData.samplesAllowed {
+                // F10: no repost endpoint for live posts; don't mark it reposted locally.
+                session.toast(CheinCopy(zh: "暂时不能转发", en: "Reposting isn't available right now"))
+            } else if reposted {
+                session.toggleRepost(card.id)
+            } else {
+                session.reposted.insert(card.id)
+                repostTicks += 1
+                session.menu = session.threadRepostMenu()
+            }
+        }
+    }
+
+    private var shareAct: some View {
+        actButton(
+            symbol: "paperplane",
+            count: l01FeedCount(card.shares, lang),
+            label: CheinCopy(zh: "分享", en: "Share"),
+            tint: CheinColor.textSecondary,
+            pop: 0,
+            spin: false
+        ) {
+            session.presentShare()
+        }
+    }
+
     // MARK: live post writes (MP 广场: like, delete, report, block)
+
+    /// A guest reads; what needs an account opens sign-in, as on the signed-out post page.
+    private func asksSignIn() -> Bool {
+        guard card.liveID != nil, L01Live.isGuest else { return false }
+        session.open("login")
+        return true
+    }
 
     /// The heart and count change only after the server confirms the like.
     private func toggleLiveLike() {
-        guard let id = card.liveID, !liking else { return }
+        guard let id = card.liveID, !liking, !asksSignIn() else { return }
         guard let community = CheinCommunity.data else {
             session.toast(CheinCopy(zh: "暂时无法点赞", en: "Liking isn't available right now"))
             return
@@ -911,6 +948,7 @@ struct L01ThreadCard: View {
                 return L01MenuItem(symbol: "hand.raised", title: CheinCopy(zh: "屏蔽", en: "Block")) { askBlock() }
             case .report:
                 return L01MenuItem(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [session] in
+                    guard !asksSignIn() else { return }
                     let reasons = reportMenu(id)
                     // The system menu has to finish closing before the next one can present.
                     Task { @MainActor in
@@ -945,6 +983,7 @@ struct L01ThreadCard: View {
     }
 
     private func askBlock() {
+        guard !asksSignIn() else { return }
         guard let member = card.authorID, let safety = CheinSafety.data else {
             session.toast(CheinCopy(zh: "这里暂时还不能屏蔽", en: "Blocking isn't available here yet"))
             return

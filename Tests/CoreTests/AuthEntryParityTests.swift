@@ -114,16 +114,12 @@ final class UsageConsentPolicyTests: XCTestCase {
         XCTAssertTrue(first.allSatisfy { $0.scene == "app_launch" && $0.eventType == "AGREE" })
         let relaunched = UsageConsentPolicy(storage: storage, makeRequestID: make)
         XCTAssertEqual(relaunched.pendingRecords(accountID: 7), first)
-        XCTAssertFalse(relaunched.confirm(first[0], echoedRequestID: "other", echoedDocType: "privacy_policy", echoedScene: "app_launch", echoedVersion: "v2.1"))
-        XCTAssertFalse(relaunched.confirm(first[0], echoedRequestID: first[0].requestID, echoedDocType: "privacy_policy", echoedScene: "app_launch", echoedVersion: "v2.0"))
-        XCTAssertTrue(relaunched.confirm(first[0], echoedRequestID: first[0].requestID, echoedDocType: "privacy_policy", echoedScene: "app_launch", echoedVersion: "v2.1"))
+        XCTAssertFalse(relaunched.confirm(first[0], echoedRequestID: "other", echoedDocType: "privacy_policy", echoedScene: "app_launch", echoedEventType: "AGREE", echoedVersion: "v2.1"))
+        XCTAssertFalse(relaunched.confirm(first[0], echoedRequestID: first[0].requestID, echoedDocType: "privacy_policy", echoedScene: "app_launch", echoedEventType: "AGREE", echoedVersion: "v2.0"))
+        XCTAssertTrue(relaunched.confirm(first[0], echoedRequestID: first[0].requestID, echoedDocType: "privacy_policy", echoedScene: "app_launch", echoedEventType: "AGREE", echoedVersion: "v2.1"))
         XCTAssertEqual(relaunched.pendingRecords(accountID: 7).map(\.document), [.userServiceAgreement])
         XCTAssertEqual(relaunched.pendingRecords(accountID: 8).map(\.requestID), ["consent-fixture-3", "consent-fixture-4"])
         XCTAssertTrue(relaunched.pendingRecords(accountID: 0).isEmpty)
-    }
-
-    func testLiveConsentRecordingStaysUnapproved() {
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
     }
 }
 

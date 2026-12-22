@@ -25,6 +25,16 @@ enum UsageConsentEnvironment {
 #endif
         return UsageConsentPolicy(storage: UserDefaultsUsageConsentStorage())
     }
+
+    /// True while `policy` is one of the in-memory test choices above. No person made it, so it is never sent.
+    static var isFixture: Bool {
+#if DEBUG
+        return ProcessInfo.processInfo.arguments.count > 1
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+#else
+        return false
+#endif
+    }
 }
 
 #if DEBUG
@@ -234,8 +244,10 @@ private struct UsageConsentLaunchGate: ViewModifier {
             .cySheet(isPresented: $presented) { Group {
                 UsageConsentGateView(market: market, includesLocation: true, onAgree: {
                     try? policy.agree(agreementChecked: true); presented = false
+                    UsageConsentRecording.send()
                 }, onDecline: {
-                    policy.decline(); presented = false; onDecline()
+                    policy.decline(accountID: UsageConsentRecording.accountID); presented = false; onDecline()
+                    UsageConsentRecording.send()
                 })
                 }
                 .presentationDetents([.large])
@@ -343,9 +355,11 @@ private struct UsageConsentLocationSheet: View {
                     UsageConsentGateView(market: RegionalLaunchConfiguration.market, includesLocation: true, onAgree: {
                         try? UsageConsentEnvironment.policy.agree(agreementChecked: true)
                         presented = false
+                        UsageConsentRecording.send()
                     }, onDecline: {
-                        UsageConsentEnvironment.policy.decline()
+                        UsageConsentEnvironment.policy.decline(accountID: UsageConsentRecording.accountID)
                         presented = false
+                        UsageConsentRecording.send()
                     })
                 }
                 .presentationDetents([.large])

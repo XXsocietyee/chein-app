@@ -199,7 +199,7 @@ import FoundationNetworking
         let f=try ReviewC6Fixture(),s=try f.snapshot(),old=try XCTUnwrap(f.key(s)),flow=ProfileCurrentReviewFlow()
         var current=old;f.wire.suspendNext=true
         let task=Task { @MainActor in await flow.load(reader:f.reader,snapshot:s,key:old,currentKey:{current}) }
-        for _ in 0..<2000 { if f.wire.waiter != nil { break };await Task.yield() }
+        await waitUntil("f.wire.waiter is set") { f.wire.waiter != nil }
         guard let waiter=f.wire.waiter else { task.cancel();XCTFail("Synthetic continuation did not start");return }
         current=try XCTUnwrap(f.key(s,read:2));f.wire.bytes=Data(#"{"code":200,"data":{"available":false}}"#.utf8)
         await flow.load(reader:f.reader,snapshot:s,key:current,currentKey:{current})
@@ -212,7 +212,7 @@ import FoundationNetworking
         let task=Task { @MainActor in
             do {_=try await f.reader.read(snapshot:s,key:key,isCurrent:{true});XCTFail()}catch{}
         }
-        for _ in 0..<2000 { if f.wire.waiter != nil { break };await Task.yield() }
+        await waitUntil("f.wire.waiter is set") { f.wire.waiter != nil }
         guard let waiter=f.wire.waiter else { task.cancel();XCTFail("Synthetic continuation did not start");return }
         let new=try ProfileCurrentReviewReadApproval(context:XCTUnwrap(f.context),viewerRevision:3,expiresAt:Date().addingTimeInterval(600))
         f.reader.retire();f.approval=new;waiter.resume(returning:(Data(),401));await task.value

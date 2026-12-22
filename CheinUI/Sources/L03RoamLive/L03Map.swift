@@ -484,7 +484,6 @@ struct L03RoamPinSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: poi.name.text(lang), close: onClose)
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -539,7 +538,7 @@ struct L03RoamPinSheet: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(poi.name.text(lang), close: onClose)
     }
 }
 
@@ -561,7 +560,6 @@ struct L03ShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.share.text(lang), close: onClose)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
@@ -592,7 +590,7 @@ struct L03ShareSheet: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03Text.share.text(lang), close: onClose)
     }
 }
 
@@ -768,8 +766,7 @@ private struct L03StackLevel<Item: Identifiable, Content: View, Above: View>: Vi
                     get: { stack.items.indices.contains(index) ? stack.items[index] : nil },
                     set: { if $0 == nil, stack.items.count == index + 1 { stack.onPop() } }
                 )) { item in
-                    L03SheetNav { stack.content(item) }
-                        .cheinPresentation(stack.tall(item) ? .tall : .medium)
+                    L03SheetHost(tall: stack.tall(item)) { stack.content(item) }
                         .overlay { L03StackLevel(stack: stack, index: index + 1) }
                 }
         }

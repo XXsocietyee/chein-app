@@ -75,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result is unconfirmed. Keep the original request and read it again; do not resubmit."
+            "value": "Not confirmed yet. Check the result; don't submit again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未确认，请保留原请求回读，不重复提交。"
+            "value": "结果待确认，请查询结果，不要重复提交。"
           }
         }
       }
@@ -390,13 +390,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回读原锚点保存请求"
+            "value": "查看锚点保存结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original anchor save request"
+            "value": "Check anchor save result"
           }
         }
       }
@@ -406,13 +406,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未确认，保留原请求；不自动重发。"
+            "value": "结果待确认，请求已保留，不会自动重复提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unconfirmed. Keep the original request; it won't be resent own."
+            "value": "Not confirmed yet. The request is kept and won't be resent automatically."
           }
         }
       }
@@ -422,13 +422,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原保存请求已受理；当前配置另行回读，不代表核销资格。"
+            "value": "保存已受理；当前配置另行刷新，不代表核销资格。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save accepted. Not a redeem right."
+            "value": "Save accepted. This doesn’t grant redemption."
           }
         }
       }
@@ -678,13 +678,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "补证结果未确认，保留原请求，不自动重发。"
+            "value": "补充材料的结果待确认，请求已保留，不会自动重复提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The extra-evidence result is unconfirmed. Keep the original request; won't resent own."
+            "value": "The extra evidence isn't confirmed yet. The request is kept and won't be resent automatically."
           }
         }
       }
@@ -886,13 +886,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片请求结果未知，保留原身份并回读；重新选择必须为同一原图，不另起请求。"
+            "value": "图片结果待确认，请查询结果；如需重新选择，必须是同一张图片，不会另起请求。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The image request result is unknown. Retain the original request identity and check its result. If you select the image again, it must be the same original image; do not start a new request."
+            "value": "The image isn't confirmed yet. Check the result. If you choose again, it must be the same image; no new request is started."
           }
         }
       }
@@ -1103,13 +1103,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original approval request ID"
+            "value": "Approval reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原批准请求号"
+            "value": "审批编号"
           }
         }
       }

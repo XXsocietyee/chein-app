@@ -15,6 +15,7 @@ struct L01MeLive: View {
     let account: L01CurrentAccount
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var live: CheinLoad<L01LiveProfile> = .loading
     /// Set only while the pass is for sale to this member (US App Store).
     @State private var pass: CheinPassEntry?
@@ -112,15 +113,15 @@ struct L01MeLive: View {
         )
     }
 
-    /// `A1.stats(…, { cols: 4 })`. 关注 / 粉丝 stay counts: the server has no follow-list route yet.
+    /// `A1.stats(…, { cols: 4 })`. 关注 / 粉丝 open the account's own lists.
     private var stats: [CheinPaperStat] {
         let day = lang == .en ? "d" : "天"
         let piece = lang == .en ? "" : "枚"
         // QA-183: the account's stamp total (the album the passport opens), the same number 首页 shows.
         let stamps = number(profile?.stamps ?? profile?.stampBook?.stamped)
         return [
-            CheinPaperStat(t("关注", "Following"), value: number(profile?.following)),
-            CheinPaperStat(t("粉丝", "Followers"), value: number(profile?.followers)),
+            CheinPaperStat(t("关注", "Following"), value: number(profile?.following)) { session.open("follow-list") },
+            CheinPaperStat(t("粉丝", "Followers"), value: number(profile?.followers)) { session.open("follow-list", params: ["tab": "1"]) },
             CheinPaperStat(t("连续探索", "Streak"), value: number(profile?.streakDays), unit: day) { session.open("growth") },
             CheinPaperStat(t("印章", "Stamps"), value: stamps, unit: piece) { session.open("roam-passport") }
         ]
@@ -228,7 +229,10 @@ struct L01MeLive: View {
                     Text(verbatim: "Lv.\(number(profile?.level))")
                 }
             }
-            HStack(alignment: .top, spacing: 10) {
+            let tiles = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            tiles {
                 L01MeTile(
                     title: CheinCopy(zh: "积分", en: "Points"),
                     value: CheinCopy(zh: number(profile?.points), en: number(profile?.points)),

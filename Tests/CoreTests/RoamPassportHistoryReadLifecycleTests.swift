@@ -58,7 +58,7 @@ import FoundationNetworking
             for status in [200,401] {
                 let rig = try PassportReadRig(); rig.wire.hold = true
                 let task = Task { try await rig.reader.page(before:nil) }
-                for _ in 0..<200 where rig.wire.pending == nil { await Task.yield() }
+                await waitUntil("rig.wire.pending is set") { rig.wire.pending != nil }
                 _ = try XCTUnwrap(rig.wire.pending)
                 switch change {
                 case "revoke":rig.access?.revoke()
@@ -76,7 +76,7 @@ import FoundationNetworking
     func testCancelledReadCannotPublishOrExpireOwner() async throws {
         let rig = try PassportReadRig(); rig.wire.hold=true
         let task=Task {try await rig.reader.page(before:nil)}
-        for _ in 0..<200 where rig.wire.pending == nil {await Task.yield()}
+        await waitUntil("rig.wire.pending is set") { rig.wire.pending != nil }
         _ = try XCTUnwrap(rig.wire.pending)
         task.cancel();rig.wire.finish(status:401)
         do {_ = try await task.value;XCTFail()}catch {XCTAssertTrue(error is CancellationError)}
@@ -126,13 +126,13 @@ import FoundationNetworking
         let rig=try PassportReadRig(),local=PassportLocalReader(identity:rig.reader.identity)
         let detail=RoamPassportRecordCoordinator(reader:rig.reader,sessionID:"8",localReader:local);detail.activate();rig.wire.hold=true
         let task=Task {await detail.read(detail.intent())}
-        for _ in 0..<200 where rig.wire.pending == nil {await Task.yield()}
+        await waitUntil("rig.wire.pending is set") { rig.wire.pending != nil }
         _ = try XCTUnwrap(rig.wire.pending)
         detail.suspend();rig.wire.finish(status:200);await task.value
         XCTAssertNil(detail.fact);XCTAssertEqual(local.reads,0)
         let list=RoamPassportHistoryCoordinator(reader:rig.reader);list.activate()
         let listTask=Task {await list.read(list.intent(.refresh))}
-        for _ in 0..<200 where rig.wire.pending == nil {await Task.yield()}
+        await waitUntil("rig.wire.pending is set") { rig.wire.pending != nil }
         _ = try XCTUnwrap(rig.wire.pending)
         list.suspend();rig.wire.finish(status:200);await listTask.value
         XCTAssertTrue(list.items.isEmpty);XCTAssertNil(list.summary)

@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Durable use of the purchased version"
+            "value": "Long-term use of the purchased version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "持久使用所购版本"
+            "value": "长期使用所购版本"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen content hash"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结内容哈希"
+            "value": "内容校验码"
           }
         }
       }
@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The purchased version does not expire with an AI subscription. Its frozen scope still applies; suspension or lawful revocation can restrict use. Copyright, resale and all future versions are not included automatically."
+            "value": "The purchased version doesn’t expire with an AI subscription, and the scope at purchase still applies. Suspension or lawful revocation can restrict use. Copyright, resale and all future versions aren’t included automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所购版本不会随 AI 订阅到期而失效，仍受冻结范围约束；暂停或合法撤权可能限制使用，不自动包含著作权、转售权或未来全部版本。"
+            "value": "所购版本不会随 AI 订阅到期而失效，仍按购买时的范围使用；暂停或依法撤销可能限制使用，不自动包含著作权、转售权或未来所有版本。"
           }
         }
       }
@@ -294,13 +294,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms version"
+            "value": "Terms version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款版本"
+            "value": "条款版本"
           }
         }
       }
@@ -310,13 +310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms hash"
+            "value": "Terms checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款哈希"
+            "value": "条款校验码"
           }
         }
       }
@@ -454,13 +454,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen license terms"
+            "value": "License terms at purchase"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结许可条款"
+            "value": "购买时的许可条款"
           }
         }
       }
@@ -550,13 +550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explicitly unlimited in the frozen terms"
+            "value": "Explicitly unlimited in the terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款明确不限数量"
+            "value": "条款明确不限数量"
           }
         }
       }
@@ -646,13 +646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowed by the frozen terms"
+            "value": "Allowed by the terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款允许"
+            "value": "条款允许"
           }
         }
       }
@@ -662,13 +662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prohibited by the frozen terms"
+            "value": "Prohibited by the terms"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款禁止"
+            "value": "条款禁止"
           }
         }
       }

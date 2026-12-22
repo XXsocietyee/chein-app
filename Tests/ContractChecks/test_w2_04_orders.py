@@ -142,7 +142,7 @@ class W204OrderParityChecks(unittest.TestCase):
         timeline = read('Core/ProfileOrderTimeline.swift')
         for text in ['if paymentStatus == 2 {', '} else if state == .cancelled {', 'if state == .refunding || state == .refunded {',
                      'manualRefundCaseStatus == "NO_REFUND" || manualRefundCaseStatus == "MANUAL_REFUND_EVIDENCE_VERIFIED"',
-                     'verificationStatus == 1 ? OrderLifecycleTime.display(verificationTime) : nil']:
+                     'verificationStatus == 1 ? OrderLifecycleTime.display(verificationTime, zone: zone) : nil']:
             self.assertIn(text, timeline)
         catalog = json.loads(read('Resources/Localizable.xcstrings'))['strings']
         zh = lambda key: catalog[key]['localizations']['zh-Hans']['stringUnit']['value']

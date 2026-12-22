@@ -54,7 +54,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本流程记录服务端挑战、本人提交和本店员工确认。商户确认不等于传感器证明，不自动通过任务、占领、扣积分或发奖。"
+            "value": "你领取到店码并提交，由门店员工确认你在店。这不是定位核验，也不会完成任务、占领点位、扣积分或发奖。"
           }
         },
         "en": {
@@ -86,7 +86,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原冻结发布与轮次"
+            "value": "轮次与规则"
           }
         },
         "en": {
@@ -294,7 +294,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端有效期截止"
+            "value": "到店码有效期至"
           }
         },
         "en": {
@@ -390,13 +390,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只处理本店原冻结点位和当前本人提交。核对现场当事人展示的本次码并填写实际理由；不能给自己或所在队伍作证，不能代玩家提交。"
+            "value": "只处理本店点位和玩家本人的提交。当面核对对方出示的到店码，并填写实际理由；不能为自己或所在队伍确认，也不能代玩家提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review only your store’s frozen points and personally submitted claims. Check the person’s presented code in person and record an actual reason. Do not attest for yourself or your own team, or submit for a player."
+            "value": "Review only your store’s spots and claims players submitted themselves. Check the code the person shows you in person and record the actual reason. Don’t confirm for yourself or your own team, or submit for a player."
           }
         }
       }
@@ -406,13 +406,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无当前可核验的本人提交。过期、缺映射、暂停或权限不足不会被当作成功。"
+            "value": "暂无待核验的提交。过期、暂停或权限不足的提交不算通过。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No currently reviewable personal submission. Expiry, missing bindings, pauses or missing authority are not success."
+            "value": "Nothing to review right now. Expired, paused or unauthorized claims don’t count as confirmed."
           }
         }
       }
@@ -438,13 +438,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求标识"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -550,7 +550,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原始权威证据记录"
+            "value": "到店记录"
           }
         },
         "en": {
@@ -566,7 +566,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知时只查询原请求，不重新签发、提交或确认。"
+            "value": "结果待确认时请查询结果，不要重新申请或提交。"
           }
         },
         "en": {
@@ -582,7 +582,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求结果"
+            "value": "查询结果"
           }
         },
         "en": {
@@ -598,7 +598,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已记录，不代表到场或任务已自动成功。"
+            "value": "已收到请求，工作人员确认后才算到场。"
           }
         },
         "en": {
@@ -614,7 +614,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求明确拒绝，未执行该效果。"
+            "value": "请求未通过，未作任何更改。"
           }
         },
         "en": {
@@ -758,7 +758,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按当前已批准窗口和次数，申请一个仅供本人在此门店使用的服务端挑战。此操作尚不证明到场。"
+            "value": "领取一个仅限你本人在本店使用的到店码。每轮可领次数有限，到店码会过期；领取后还未完成到店确认。"
           }
         },
         "en": {
@@ -998,7 +998,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取后端原始事实后继续。"
+            "value": "刷新后继续。"
           }
         },
         "en": {
@@ -1046,7 +1046,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取当前服务端状态。"
+            "value": "已是最新状态。"
           }
         },
         "en": {
@@ -1062,7 +1062,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果尚未知，禁止重发。"
+            "value": "结果待确认，请不要重复提交。"
           }
         },
         "en": {
@@ -1078,7 +1078,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先读取尚未确认的原请求。"
+            "value": "请先查询上次请求的结果。"
           }
         },
         "en": {
@@ -1094,7 +1094,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取原请求回执和当前状态。"
+            "value": "请求和状态已加载。"
           }
         },
         "en": {
@@ -1110,7 +1110,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求被明确拒绝，请重新读取再决定。"
+            "value": "请求未通过，请刷新后再决定。"
           }
         },
         "en": {
@@ -1228,7 +1228,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新挑战当前不可提交。请检查队伍参与、门店可用性、挑战时限及次数，已有证据仍可回读。"
+            "value": "暂时无法领取新到店码。请检查队伍是否参与、门店是否营业，以及本轮剩余次数。已有到店记录仍可查看。"
           }
         }
       }

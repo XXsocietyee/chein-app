@@ -82,7 +82,7 @@ import XCTest
             return service.answer(filter, cursor: cursor)
         }
         let old = Task { await flow.load() }
-        for _ in 0..<100 where suspended == nil { await Task.yield() }
+        await waitUntil("suspended is set") { suspended != nil }
         await flow.select(.init(section: .recent)); suspended?.resume(returning: service.answer(.init(), cursor: nil)); await old.value
         XCTAssertEqual(flow.filter.section, .recent); XCTAssertEqual(flow.phase, .ready)
     }
@@ -108,7 +108,7 @@ import XCTest
         var suspended: CheckedContinuation<NativeFriendDirectoryDetail, Error>?
         service.detailHandler = { _ in try await withCheckedThrowingContinuation { suspended = $0 } }
         let pending = Task { await flow.load() }
-        for _ in 0..<100 where suspended == nil { await Task.yield() }
+        await waitUntil("suspended is set") { suspended != nil }
         flow.invalidate(); suspended?.resume(returning: .init(viewerID: 2, item: service.item(9), conversationID: 80)); await pending.value
         XCTAssertNil(flow.detail); XCTAssertFalse(flow.canOpen)
         service.detailHandler = nil; await flow.load(); XCTAssertTrue(flow.canOpen)
@@ -157,7 +157,7 @@ import XCTest
         var held: CheckedContinuation<NativeFriendDirectoryDetail, Error>?
         service.detailHandler = { _ in try await withCheckedThrowingContinuation { held = $0 } }
         let pending = Task { await live.load() }
-        for _ in 0..<100 where held == nil { await Task.yield() }
+        await waitUntil("held is set") { held != nil }
         service.authorized = false
         try await Task.sleep(nanoseconds: 300_000_000)
         held?.resume(returning: .init(viewerID: 2, item: service.item(9), conversationID: 80))
@@ -201,7 +201,7 @@ import XCTest
         var held: CheckedContinuation<NativeFriendDirectoryDetail, Error>?
         service.detailHandler = { _ in try await withCheckedThrowingContinuation { held = $0 } }
         let old = Task { await detail.existingConversation() }
-        for _ in 0..<100 where held == nil { await Task.yield() }
+        await waitUntil("held is set") { held != nil }
         service.detailHandler = nil; await detail.load()
         held?.resume(returning: .init(viewerID: 2, item: service.item(9), conversationID: 90))
         let result = await old.value
@@ -214,7 +214,7 @@ import XCTest
         var held: CheckedContinuation<NativeFriendDirectoryDetail, Error>?
         service.detailHandler = { _ in try await withCheckedThrowingContinuation { held = $0 } }
         let pending = Task { await flow.currentFriend() }
-        for _ in 0..<100 where held == nil { await Task.yield() }
+        await waitUntil("held is set") { held != nil }
         flow.invalidate(); held?.resume(returning: .init(viewerID: 2, item: service.item(9), conversationID: 80))
         let result = await pending.value
         XCTAssertNil(result); XCTAssertNil(flow.detail)

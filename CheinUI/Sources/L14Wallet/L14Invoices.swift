@@ -17,7 +17,7 @@ struct L14InvoiceList: View {
                 L14StateBox.invoicesClosed(session)
             case "loading":
                 // proto: seg + `.r2-pad` (28) + `R2.skeleton('list')` (8 pt top of its own).
-                VStack(alignment: .leading, spacing: CheinPaperMetric.side) {
+                VStack(alignment: .leading, spacing: CheinRadius.card) {
                     filter(selected: 0, locked: true)
                     L14Skeleton(label: session.t(L14Copy.loadingMore))
                 }
@@ -666,7 +666,7 @@ struct L14InvoiceTitleEdit: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.count < 2 || trimmed.count > nameCap { return L14Copy.needName }
         if !taxOK || taxError != nil { return L14Copy.needTax }
-        if !email.isEmpty, !CheinFieldRule(required: false, pattern: .email).isValid(email) { return CheinCopy(zh: "邮箱格式不对", en: "Check the email address") }
+        if !email.isEmpty, !CheinFieldRule(required: false, pattern: .email).isValid(email) { return CheinCopy(zh: "邮箱格式有误", en: "Check the email address") }
         return nil
     }
 

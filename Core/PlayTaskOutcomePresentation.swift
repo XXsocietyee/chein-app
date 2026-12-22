@@ -48,3 +48,28 @@ public struct PlayTaskOutcomePresentation: Equatable {
         self.nextNodeID = nextNodeID; self.nextNodeName = nextNodeName
     }
 }
+
+extension PlayTaskOutcomePresentation {
+    /// QA-095: the stop page shows the result card only when there is something to report: a submission is
+    /// running, the outcome is unknown, failed or needs a readback, there is an issue or a submit recovery for this
+    /// stop, or the stop is done. An open, untouched stop starts with its story and task instead.
+    /// `recordedDone` is the server's done flag for the stop, so a re-read of a done stop keeps the card.
+    /// `hasNode` false (no read yet, a reload, or the stop is missing): the card and its 刷新 stay, whatever the state.
+    public static func showsCard(state: State, unresolved: Bool, hasIssue: Bool, hasRecovery: Bool, recordedDone: Bool,
+                                 hasNode: Bool) -> Bool {
+        if !hasNode { return true }
+        if unresolved || hasIssue || hasRecovery || recordedDone { return true }
+        switch state {
+        case .submitting, .needsReadback, .unknown, .failed, .completed:
+            return true
+        case .awaitingRead, .loading, .reviewing, .pending, .locked, .unavailable:
+            return false
+        }
+    }
+
+    /// The stop page says 这个任务已不可用 only when a read succeeded and the stop isn't in it: never while a read is due
+    /// or running, and never after a failed or unknown read, when nobody knows yet.
+    public static func showsNodeUnavailable(state: State, hasNode: Bool) -> Bool {
+        return !hasNode && state == .unavailable
+    }
+}

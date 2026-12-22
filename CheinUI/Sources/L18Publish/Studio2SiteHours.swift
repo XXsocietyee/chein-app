@@ -5,7 +5,7 @@ import SwiftUI
 
 /// studio2-site · 几点到才开门 (spec §st phone S2). Seven bars, one per weekday; the line is when the player arrives.
 /// Dragging it (or the stepper beside it, or VoiceOver's adjust) turns the days that are closed then grey, and the
-/// title names them. Below: 非营业时间到访 (optional), 等候位置, 轮椅通行. 保存 keeps it; going back keeps it too.
+/// title names them. Below: 备选地点 (optional), 等候位置, 轮椅通行. 保存 keeps it; going back keeps it too.
 struct Studio2SiteHoursPage: View {
     @ObservedObject var model: Studio2SiteModel
     let chapterID: String
@@ -71,8 +71,8 @@ struct Studio2SiteHoursPage: View {
                 }
                 // Proto `.lst`: icon, label, value on the right; 54 pt rows with hairlines.
                 Studio2Card {
-                    Studio2SiteInfoRow(title: t("非营业时间到访", "Outside opening hours"), symbol: "umbrella") {
-                        TextField(t("非营业时间到访", "Outside opening hours"), text: $hours.rainPlace, prompt: Text(t("选填", "Optional")))
+                    Studio2SiteInfoRow(title: t("备选地点", "Backup place"), symbol: "umbrella") {
+                        TextField(t("备选地点", "Backup place"), text: $hours.rainPlace, prompt: Text(t("选填", "Optional")))
                             .multilineTextAlignment(.trailing)
                     }
                     Studio2SiteInfoRow(title: t("等候位置", "Waiting spot"), symbol: "figure.stand", separator: true) {

@@ -505,7 +505,7 @@ struct OfficialRoutePage: View {
         }
         // F10: a live stop without coordinates can't be handed to a map app; say so instead of "opening".
         if isLive {
-            chrome.say(CheinCopy(zh: "这个站点暂时没有位置", en: "This stop has no location yet"), lang)
+            chrome.say(CheinCopy(zh: "该站点暂无位置信息", en: "No location for this stop yet"), lang)
             return
         }
         menu = L03Menu(title: title, items: [

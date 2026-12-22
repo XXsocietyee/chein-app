@@ -724,7 +724,7 @@ enum L03Text {
     static let previewLead = CheinCopy(zh: "探索者 正在夜行，和你共享了实时路线。", en: "Explorer is walking at night and shared their live route with you.")
     static let previewETA = CheinCopy(zh: "预计 21:40 到达外滩源。", en: "Expected at the Bund Origin around 21:40.")
     static let previewBattery = CheinCopy(zh: "手机电量 64%。", en: "Battery 64%.")
-    static let privacyFoot = CheinCopy(zh: "城瘾不会把你的位置给其他任何人。共享结束后，这段路线 24 小时内从服务器删除。", en: "Chein never gives your location to anyone else. When sharing ends, the route is deleted from our servers within 24 hours.")
+    static let privacyFoot = CheinCopy(zh: "位置仅对所选联系人可见。共享结束后，本次路线在 24 小时内删除。", en: "Only the contacts you choose can see your location. The route is deleted within 24 hours after sharing ends.")
     static let contactsBook = CheinCopy(zh: "通讯录", en: "Contacts")
     static let addContact = CheinCopy(zh: "添加联系人", en: "Add a contact")
     static let gotThere = CheinCopy(zh: "我已安全到达", en: "I got there safely")

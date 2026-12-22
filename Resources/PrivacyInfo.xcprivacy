@@ -210,6 +210,7 @@
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
                 <string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+                <string>NSPrivacyCollectedDataTypePurposeProductPersonalization</string>
             </array>
         </dict>
         <!-- Resident ID number (idCard) for the China real-name publisher registration in Core/PublisherIdentityRegistration.swift. -->

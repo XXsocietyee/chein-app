@@ -252,7 +252,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原项目写入已确认。以下审核与媒体记录关联本次请求，不代表项目已获批准或上线。"
+            "value": "项目已保存。以下审核与媒体检查针对本次提交，不代表已通过或上线。"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "后续处理记录暂不可用，已确认的原项目写入事实仍保留。"
+            "value": "暂时无法查看审核状态，项目仍已保存。"
           }
         }
       }
@@ -364,7 +364,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次回执未返回审核操作记录。"
+            "value": "暂无审核步骤。"
           }
         }
       }
@@ -380,7 +380,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次回执未返回关联审核记录。"
+            "value": "暂无审核记录。"
           }
         }
       }
@@ -396,7 +396,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次回执未返回媒体记录。"
+            "value": "暂无媒体检查记录。"
           }
         }
       }
@@ -748,7 +748,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原送检回执已登记"
+            "value": "已送检"
           }
         }
       }

@@ -812,7 +812,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款状态待回读"
+            "value": "退款状态确认中"
           }
         }
       }

@@ -146,7 +146,7 @@ import XCTest
         }
     }
     private func suspendedTarget(_ h: WalkingCameraHarness) async throws -> CheckedContinuation<AuthorizedWalkingTarget, Error> {
-        for _ in 0..<100 { if h.targets.pending != nil { break }; await Task.yield() }
+        await waitUntil("h.targets.pending is set") { h.targets.pending != nil }
         return try XCTUnwrap(h.targets.pending)
     }
     private func renewedTarget(_ h: WalkingCameraHarness, lifetime: Double) throws -> AuthorizedWalkingTarget {

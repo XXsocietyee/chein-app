@@ -421,7 +421,7 @@ import SwiftUI
                 }
                 if flow.unknown {
                     Button { Task { await flow.retry(client: client(), applied: applied) } } label: {
-                        Text(verbatim: CYKitCopy(locale: locale)("Retry the same action", "重试原操作"))
+                        Text(verbatim: CYKitCopy(locale: locale)("Submit again", "重新提交"))
                     }.disabled(flow.busy).accessibilityIdentifier("play.gameplay.retry")
                 }
             }

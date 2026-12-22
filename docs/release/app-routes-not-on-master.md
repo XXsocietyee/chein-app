@@ -5,6 +5,7 @@ For the backend lead. Generated from source on the release route review 12-22; n
 - Server side: chengyin `origin/master` **`ebff74be80efde11523f51e900a09b373ed8b0a8`**, exported with `tools/export_server_routes.py` into `Tests/ContractChecks/server-routes-master.json`.
 - App side: every Swift string literal in `App/`, `Core/` and `CheinUI/Sources/` that is an API path, with interpolation counted as one segment. Literals that end in `/` are prefixes, not routes. The literal has no HTTP method, so a path counts as served when master maps it with any method.
 - `Tests/ContractChecks/check_release_routes.py` counts these literals: 547 in total, including 61 that only appear in route tables. The number may only go down.
+- Refresh 12-22 b: chengyin master **`d498bc17a0df919bd03edd68be787027958a1a3a`** (server #438) serves `GET /api/user/follow-list`, `GET /api/native/blacklist/list|current|receipt`, `POST /api/native/blacklist/unblock|settle` and `POST /api/support/tickets/list|detail`. Their rows are removed below: 541 literals now (the batch had reached 549 with #815 and #820), 480 with a caller, 59 only in route tables.
 
 ## How to read the columns
 - **Release**: yes when at least one calling file is compiled into a Release build, meaning it is outside `#if DEBUG` and not in the Release `EXCLUDED_SOURCE_FILE_NAMES`. It says the code can run in Release, not that a screen is wired to it.
@@ -15,7 +16,7 @@ For the backend lead. Generated from source on the release route review 12-22; n
 - **Player**: ★ marks a route whose Release caller is not merchant, creator, admin, payment or diagnostics code, so it is likely on a page a normal player reaches. This is a heuristic from the feature family and the calling file name; please confirm per screen.
 - **Callers**: at most 3 files are listed.
 
-486 routes with a caller: 485 can run in Release, 394 are marked ★, 19 are **may be sent**.
+480 routes with a caller: 479 can run in Release, 388 are marked ★, 19 are **may be sent**. (Before the 12-22 b refresh: 486 / 485 / 394 / 19.)
 
 The callers are often audit, allow-list or contract files rather than screens, and those do not count towards ★.
 
@@ -35,16 +36,19 @@ The callers are often audit, allow-list or contract files rather than screens, a
 | `/api/member/attributes/ledger` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/CityGameHTTPService.swift`, `Core/CityMonopolyService.swift` |
 | `/api/member/titles/equip` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/CityGameHTTPService.swift`, `Core/CityMonopolyService.swift` |
 | `/api/user/deregister/result` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/DeregistrationStatusRules.swift` |
-| `/api/user/follow-list` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/ProfileFollowListService.swift` |
 | `/api/user/sms/send` |  | yes | refused before sending (marked missing): entry hidden or "not available" | `App/RegionalEndpointAllowlistSectionView.swift`, `Core/RegionalEndpointAllowlistAudit.swift` |
 
-## Account and sign-in (3)
+## Account and sign-in (7)
 
 | route | player | Release | user sees | callers |
 |---|---|---|---|---|
 | `/api/account/phone/link` | ★ | yes | **may be sent (in a production grant): master answers 404, page error state** | `Core/AccountPhoneLink.swift` |
 | `/api/account/phone/link/confirm` | ★ | yes | **may be sent (in a production grant): master answers 404, page error state** | `Core/AccountPhoneLink.swift` |
 | `/api/login/apple/nonce` | ★ | yes | **may be sent (in a production grant): master answers 404, page error state** | `Core/APIConfiguration.swift`, `Core/AccountComplianceContracts.swift` |
+| `/api/login/password` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/APIConfiguration.swift` |
+| `/api/user/login-password/status` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/PasswordSignIn.swift` |
+| `/api/user/login-password/send-code` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/PasswordSignIn.swift` |
+| `/api/user/login-password/set` | ★ | yes | nothing: called only while the server flag `passwordSignIn` is on (server branch `feature/password-sign-in-1222`) | `Core/PasswordSignIn.swift` |
 
 ## Account and sign-in (US) (3)
 
@@ -161,11 +165,6 @@ The callers are often audit, allow-list or contract files rather than screens, a
 | `/api/im/webhook` |  | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeWebhookRuntimeRoute.swift` |
 | `/api/im/webhook/context` |  | yes | refused before sending (marked missing): entry hidden or "not available" | `App/BeGapImDesk.swift`, `App/NativeWebhookRuntimeConfiguration.swift`, `Core/NativeWebhookFinalForwardTransport.swift`, … |
 | `/api/im/webhook/subscriptions` |  | yes | refused before sending (marked missing): entry hidden or "not available" | `App/BeGapImDesk.swift` |
-| `/api/native/blacklist/current` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeBlacklistService.swift` |
-| `/api/native/blacklist/list` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `App/ReviewedPlayerWriteLeases.swift`, `Core/NativeBlacklistService.swift` |
-| `/api/native/blacklist/receipt` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeBlacklistService.swift` |
-| `/api/native/blacklist/settle` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeBlacklistService.swift` |
-| `/api/native/blacklist/unblock` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeBlacklistService.swift` |
 | `/api/native/channels/read-through` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeChannelService.swift` |
 | `/api/native/device/enroll` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeEnrollmentService.swift` |
 | `/api/native/device/enrollment-challenge` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/NativeEnrollmentService.swift` |
@@ -608,8 +607,8 @@ The callers are often audit, allow-list or contract files rather than screens, a
 
 | route | player | Release | user sees | callers |
 |---|---|---|---|---|
-| `/api/privacy/analytics/set` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/PrivacyAnalyticsPreference.swift` |
-| `/api/privacy/analytics/state` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/PrivacyAnalyticsPreference.swift` |
+| `/api/privacy/analytics/set` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
+| `/api/privacy/analytics/state` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
 | `/api/privacy/data-copy/download` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/request` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/status` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
@@ -726,8 +725,8 @@ The callers are often audit, allow-list or contract files rather than screens, a
 | `/api/workshop/purchased/professional-targets/detail` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/WorkshopPaidProfessionalService.swift` |
 | `/api/workshop/purchased/professional-targets/list` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `Core/WorkshopPaidProfessionalService.swift` |
 
-## Only in route tables, no caller (61)
+## Only in route tables, no caller (59)
 
 These rows are in `ChinaReviewedRouteCapability`, `RePoint10Routes` or the TEST-only list, and no app code names them. The table refuses them, so the user sees nothing.
 
-`/api/cart`, `/api/cart/add`, `/api/channel-platform/admission/requests`, `/api/channel-platform/governance/moderation/requests`, `/api/channel-platform/governance/reports/requests`, `/api/channel-platform/governance/requests`, `/api/channel-platform/requests`, `/api/channel/{}/board/{}/detail`, `/api/channel/{}/board/{}/me/best`, `/api/channel/{}/board/{}/me/recent`, `/api/channel/{}/board/{}/top`, `/api/channels/{}/member-state`, `/api/club/update`, `/api/coop/candidates/reject`, `/api/im/appeals/{}`, `/api/im/chain`, `/api/im/channel`, `/api/im/file/delete`, `/api/im/file/message`, `/api/im/moderation`, `/api/im/notification-requests`, `/api/im/roles/{}`, `/api/im/video/delete`, `/api/im/video/message`, `/api/im/voice/delete`, `/api/im/voice/message`, `/api/im/webhook/endpoints`, `/api/im/webhook/endpoints/{}`, `/api/im/webhook/endpoints/{}/logs`, `/api/im/webhook/endpoints/{}/rotate-token`, `/api/im/webhook/subscriptions/{}`, `/api/im/webhook/subscriptions/{}/deliveries`, `/api/im/webhook/subscriptions/{}/deliveries/{}/retry`, `/api/im/webhook/subscriptions/{}/rotate-secret`, `/api/im/webhook/subscriptions/{}/test`, `/api/invoice`, `/api/location-share/personal/context`, `/api/location-share/personal/grants`, `/api/location-share/personal/grants/{}/observations`, `/api/location-share/personal/owned`, `/api/location-share/personal/received`, `/api/location-share/personal/received/events`, `/api/location-share/personal/requests/{}`, `/api/location-share/personal/requests/{}/revoke`, `/api/merchant`, `/api/merchant/offer-withdrawal/request/current`, `/api/merchant/offer-withdrawal/request/result`, `/api/merchant/offer-withdrawal/request/withdraw`, `/api/mod-commerce/native-transactions/restore`, `/api/mod-commerce/orders`, `/api/native/home/return/account`, `/api/native/home/return/policy`, `/api/native/home/return/receipt`, `/api/native/home/return/restore`, `/api/native/home/return/runs`, `/api/native/home/return/verify`, `/api/official/v2/events/{}`, `/api/rewards/noncash/{}`, `/api/support/tickets/detail`, `/api/support/tickets/list`, `/api/topic/detail`
+`/api/cart`, `/api/cart/add`, `/api/channel-platform/admission/requests`, `/api/channel-platform/governance/moderation/requests`, `/api/channel-platform/governance/reports/requests`, `/api/channel-platform/governance/requests`, `/api/channel-platform/requests`, `/api/channel/{}/board/{}/detail`, `/api/channel/{}/board/{}/me/best`, `/api/channel/{}/board/{}/me/recent`, `/api/channel/{}/board/{}/top`, `/api/channels/{}/member-state`, `/api/club/update`, `/api/coop/candidates/reject`, `/api/im/appeals/{}`, `/api/im/chain`, `/api/im/channel`, `/api/im/file/delete`, `/api/im/file/message`, `/api/im/moderation`, `/api/im/notification-requests`, `/api/im/roles/{}`, `/api/im/video/delete`, `/api/im/video/message`, `/api/im/voice/delete`, `/api/im/voice/message`, `/api/im/webhook/endpoints`, `/api/im/webhook/endpoints/{}`, `/api/im/webhook/endpoints/{}/logs`, `/api/im/webhook/endpoints/{}/rotate-token`, `/api/im/webhook/subscriptions/{}`, `/api/im/webhook/subscriptions/{}/deliveries`, `/api/im/webhook/subscriptions/{}/deliveries/{}/retry`, `/api/im/webhook/subscriptions/{}/rotate-secret`, `/api/im/webhook/subscriptions/{}/test`, `/api/invoice`, `/api/location-share/personal/context`, `/api/location-share/personal/grants`, `/api/location-share/personal/grants/{}/observations`, `/api/location-share/personal/owned`, `/api/location-share/personal/received`, `/api/location-share/personal/received/events`, `/api/location-share/personal/requests/{}`, `/api/location-share/personal/requests/{}/revoke`, `/api/merchant`, `/api/merchant/offer-withdrawal/request/current`, `/api/merchant/offer-withdrawal/request/result`, `/api/merchant/offer-withdrawal/request/withdraw`, `/api/mod-commerce/native-transactions/restore`, `/api/mod-commerce/orders`, `/api/native/home/return/account`, `/api/native/home/return/policy`, `/api/native/home/return/receipt`, `/api/native/home/return/restore`, `/api/native/home/return/runs`, `/api/native/home/return/verify`, `/api/official/v2/events/{}`, `/api/rewards/noncash/{}`, `/api/topic/detail`

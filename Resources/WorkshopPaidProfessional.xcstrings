@@ -486,13 +486,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前草稿校验值"
+            "value": "当前草稿校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current draft hash"
+            "value": "Current draft checksum"
           }
         }
       }
@@ -518,13 +518,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所购冻结版本"
+            "value": "所购版本"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Purchased frozen version"
+            "value": "Purchased version"
           }
         }
       }
@@ -534,13 +534,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原文校验值"
+            "value": "原文校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source hash"
+            "value": "Source checksum"
           }
         }
       }
@@ -550,13 +550,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款版本"
+            "value": "条款版本"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms version"
+            "value": "Terms version"
           }
         }
       }
@@ -566,13 +566,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款校验值"
+            "value": "条款校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms hash"
+            "value": "Terms checksum"
           }
         }
       }
@@ -662,13 +662,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求编号"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -726,13 +726,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "创建时草稿校验值"
+            "value": "创建时的草稿校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Draft hash at creation"
+            "value": "Draft checksum at creation"
           }
         }
       }

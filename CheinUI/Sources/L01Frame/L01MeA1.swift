@@ -126,27 +126,20 @@ struct L01MeA1Strip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    ForEach(Array(seals.prefix(8).enumerated()), id: \.offset) { i, seal in
-                        L01A1Seal(glyph: seal.glyph, size: 24, rotation: seal.stamped ? L01MeA1.angles[i % 12] : 0, off: !seal.stamped)
+            // Beside the seals when the title fits there, under them when it does not (long titles, large text).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    row.frame(maxWidth: .infinity, alignment: .leading)
+                    words.fixedSize()
+                    chevron
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    row
+                    HStack(spacing: 12) {
+                        words.frame(maxWidth: .infinity, alignment: .leading)
+                        chevron
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: title)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                    Text(verbatim: "\(stamped) / \(seals.count)")
-                        .font(.chein(.footnote))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinPaper.ink2)
-                }
-                .fixedSize()
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink3)
-                    .accessibilityHidden(true)
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 16)
@@ -158,6 +151,34 @@ struct L01MeA1Strip: View {
         .accessibilityLabel(Text("\(title) \(stamped) / \(seals.count)"))
         .accessibilityAddTraits(.isButton)
         .padding(.horizontal, CheinPaper.side)
+    }
+
+    private var row: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(seals.prefix(8).enumerated()), id: \.offset) { i, seal in
+                L01A1Seal(glyph: seal.glyph, size: 24, rotation: seal.stamped ? L01MeA1.angles[i % 12] : 0, off: !seal.stamped)
+            }
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+            Text(verbatim: "\(stamped) / \(seals.count)")
+                .font(.chein(.footnote))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink2)
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink3)
+            .accessibilityHidden(true)
     }
 }
 

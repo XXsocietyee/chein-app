@@ -13,7 +13,7 @@ struct L19CityCorner: View {
     var body: some View {
         if play.available {
             ZStack(alignment: .top) {
-                // Hidden, not removed, while the game's panel is open: removing it means "the player left" (L19CityVisitMark).
+                // Hidden, not removed, while a sheet or the panel of the game is open: removing it means "the player left" (L19CityVisitMark).
                 L19CityChannelButton(pageID: pageID)
                     .opacity(gameBack.now.panel ? 0 : 1)
                     .allowsHitTesting(!gameBack.now.panel)

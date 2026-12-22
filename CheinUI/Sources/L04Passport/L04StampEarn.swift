@@ -56,7 +56,7 @@ struct L04StampEarnPage: View {
                     }
                     Spacer(minLength: 16)
                     actions
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, 40)
                 }
             } else {

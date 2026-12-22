@@ -9,8 +9,19 @@ import CheinRoute
 enum U3ChatPhotosCapability {
     /// 撤回 in the viewer's ⋯ menu — needs `api/im/recall` (draft server PR `im-dm-gate-group-extras`).
     static var recall: Bool { CheinData.samplesAllowed }
-    /// 发给朋友: hidden until `send-to-chat` can be opened, so the button never ends on an empty page.
-    static var sendToChat: Bool { CheinData.samplesAllowed || CheinRoute.canOpen("send-to-chat") }
+    /// 发给朋友 opens the lane's own picker. Off in the live app: a chat picture is not forwarded in 1.0.
+    static var sendToChat: Bool { CheinData.samplesAllowed }
+
+    /// The picker's item for one picture; nil when it is neither bundled nor https.
+    static func sendItem(_ item: U3ChatPhotosItem, title: String) -> U3SendToChatItem? {
+        let picture: U3SendToChatPicture?
+        switch item.picture {
+        case .asset(let path): picture = U3SendToChatPicture.parse(path)
+        case .remote(let url, _): picture = U3SendToChatPicture.parse(url.absoluteString)
+        }
+        guard let picture, !item.id.isEmpty else { return nil }
+        return U3SendToChatItem(kind: .photo, id: item.id, title: title, picture: picture)
+    }
 }
 
 /// Where a picture comes from: a bundled prototype picture (previews, CheinHost, tests) or the server.

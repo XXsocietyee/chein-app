@@ -110,8 +110,11 @@ public struct IMSilentRefreshPresentation: Equatable, Sendable {
 
 /// Mini-program `fmtTime` (list) and `fmtAbs` (chat dividers). Server wall-clock
 /// strings without an offset are anchored to China time (+08:00), as
-/// utils/datetime `parseChinaString` does; calendar comparisons use that zone,
-/// never the device zone. Unparseable values produce no text instead of a guess.
+/// utils/datetime `parseChinaString` does (reading stays Beijing). Chat dividers
+/// (`dividerText`, `dividers`) are a message the player got, so they are shown on the
+/// phone's clock (`zone`, by default the phone's; Beijing time on a phone in China gives
+/// the same text). `listText` is only drawn by the old inbox row, which no shipped page
+/// opens, and keeps China time. Unparseable values produce no text instead of a guess.
 public enum IMInboxTime {
     public enum ListText: Equatable {
         case justNow
@@ -128,9 +131,11 @@ public enum IMInboxTime {
     }
 
     public static let chinaZone = TimeZone(secondsFromGMT: 8 * 3600)!
-    private static var calendar: Calendar {
+    private static var calendar: Calendar { zoneCalendar(chinaZone) }
+    /// Built per call: `zone` may be the phone's, which can change while the app runs.
+    private static func zoneCalendar(_ zone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = chinaZone
+        calendar.timeZone = zone
         return calendar
     }
 
@@ -163,15 +168,15 @@ public enum IMInboxTime {
         if diff < 60 { return .justNow }
         if diff < 3600 { return .minutesAgo(Int(diff / 60)) }
         let calendar = calendar
-        if calendar.isDate(date, inSameDayAs: now) { return .clock(clock(date)) }
+        if calendar.isDate(date, inSameDayAs: now) { return .clock(clock(date, calendar)) }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return .yesterday }
         if diff < 7 * 86400 { return .weekday(calendar.component(.weekday, from: date) - 1) }
         return .monthDay(month: calendar.component(.month, from: date), day: calendar.component(.day, from: date))
     }
 
-    public static func dividerText(_ date: Date, now: Date) -> DividerText {
-        let calendar = calendar
-        let hm = clock(date)
+    public static func dividerText(_ date: Date, now: Date, zone: TimeZone = .autoupdatingCurrent) -> DividerText {
+        let calendar = zoneCalendar(zone)
+        let hm = clock(date, calendar)
         if calendar.isDate(date, inSameDayAs: now) { return .today(clock: hm) }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return .yesterday(clock: hm) }
         return .date(month: calendar.component(.month, from: date), day: calendar.component(.day, from: date), clock: hm)
@@ -180,20 +185,19 @@ public enum IMInboxTime {
     /// Chat `decorate`: a divider precedes the first message and any message more
     /// than five minutes after the previous one. Messages without a parseable
     /// time never get a divider and do not reset the previous anchor to zero.
-    public static func dividers(for messages: [MessagingMessage], now: Date) -> [Int: DividerText] {
+    public static func dividers(for messages: [MessagingMessage], now: Date, zone: TimeZone = .autoupdatingCurrent) -> [Int: DividerText] {
         var result: [Int: DividerText] = [:]
         var last: Date?
         for message in messages {
             guard let date = parse(message.createdAt) else { continue }
-            if last == nil || date.timeIntervalSince(last!) > 5 * 60 { result[message.id] = dividerText(date, now: now) }
+            if last == nil || date.timeIntervalSince(last!) > 5 * 60 { result[message.id] = dividerText(date, now: now, zone: zone) }
             last = date
         }
         return result
     }
 
-    private static func clock(_ date: Date) -> String {
-        let calendar = calendar
-        return String(format: "%02d:%02d", calendar.component(.hour, from: date), calendar.component(.minute, from: date))
+    private static func clock(_ date: Date, _ calendar: Calendar) -> String {
+        String(format: "%02d:%02d", calendar.component(.hour, from: date), calendar.component(.minute, from: date))
     }
 }
 

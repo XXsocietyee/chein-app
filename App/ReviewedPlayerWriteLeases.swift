@@ -485,6 +485,9 @@ extension ReviewedProductionFormMutationRoute {
             guard let number = object[key] as? NSNumber, number.doubleValue <= 0 || paymentsOpen else { return false }
         }
         guard let channel = object["payChannel"] else { return true }
+        // Owner 2026-12-22 (US): the start without contact details names `APP` too, but only an order of 0 is created
+        // for it, so it is no payment. Exactly that body, nothing else.
+        if TopicSelfPlayStartIntent.accepts(body) { return true }
         return paymentsOpen && (channel as? String) == "APP"
     }
 

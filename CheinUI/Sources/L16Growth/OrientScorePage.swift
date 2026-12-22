@@ -580,7 +580,7 @@ struct OrientScorePage: View {
                 L16CompactButton(title: CheinCopy(zh: "请人工核对", en: "Please verify manually").text(lang)) {
                     bus.ask(L16DialogSpec(
                         title: CheinCopy(zh: "提交历史操作人工核对", en: "Submit past actions for manual review"),
-                        message: CheinCopy(zh: "将本局历史待办交给计分审核人员核对。登记不会重放原操作，也不会解除原待办。", en: "Hands this round's historical to-dos to scoring reviewers for checking. Logging doesn't replay the original action or clear the original to-do."),
+                        message: CheinCopy(zh: "将本局待处理的操作交给计分审核人员核对。登记不会重新提交该操作，也不会清除待处理项。", en: "Send this round's pending action to scoring review. Filing it doesn't submit the action again or clear the pending item."),
                         confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                         onConfirm: {
                             done += 1

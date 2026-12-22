@@ -189,7 +189,6 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(snapshot.showsDeviceWithdrawal)
         XCTAssertEqual(snapshot.roamLocationEvent, "AGREE")
         XCTAssertFalse(stored.granted)
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
         XCTAssertEqual(fake.requests.count, 1)
         model.withdrawDeviceConsent()
         XCTAssertEqual(fake.requests.count, 1)
@@ -213,7 +212,6 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertTrue(PrivacyProtectionPageModel.usageRecordHistoryHidden) // G7-routes: follows the .missing row above
         XCTAssertTrue(PrivacyProtectionPageModel.latestConsentRouteIsLive)

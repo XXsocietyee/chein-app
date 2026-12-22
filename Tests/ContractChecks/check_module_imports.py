@@ -2,7 +2,7 @@
 """Fails when a file uses a public type of a CheinUI module without importing that module.
 
 Xcode reports this only after a full build ("cannot find type 'X' in scope"), and one such file hides every later error.
-Reads CheinUI/Sources, App, Core, LiveActivityWidget and Tests/AppUnitTests as text; takes a few seconds.
+Reads CheinUI/Sources, CheinUI/Tests, App, Core, LiveActivityWidget and Tests/AppUnitTests as text; takes a few seconds.
 Usage: check_module_imports.py [repo root]
 """
 import collections
@@ -12,6 +12,7 @@ import re
 import sys
 
 SOURCES = "CheinUI/Sources"
+TESTS = "CheinUI/Tests"
 OTHERS = ("App", "Core", "LiveActivityWidget", "Tests/AppUnitTests")
 DECLARATION = re.compile(
     r"^\s*(?:@[A-Za-z]+(?:\([^)]*\))?\s+)*(?:(public|package|open)\s+)?(?:final\s+|indirect\s+|nonisolated\s+)*"
@@ -35,12 +36,13 @@ def strip(source):
 def missing_imports(sources):
     """{path: source} -> {path: sorted ["Type (Module)"]}. A CheinUI path is CheinUI/Sources/<Module>/..."""
     text = {path: strip(source) for path, source in sources.items()}
-    module = {path: path.split("/")[2] if path.startswith(SOURCES + "/") else None for path in text}
+    # A test target counts as a module of its own: its types reach only its own files.
+    module = {path: path.split("/")[2] if path.startswith((SOURCES + "/", TESTS + "/")) else None for path in text}
     public, own, outside, reexports = (collections.defaultdict(set) for _ in range(4))
     for path, source in text.items():
         for access, name in DECLARATION.findall(source):
             own[module[path]].add(name)
-            if module[path] and access in ("public", "open"):
+            if path.startswith(SOURCES + "/") and access in ("public", "open"):
                 public[name].add(module[path])
         if module[path]:
             reexports[module[path]].update(REEXPORT.findall(source))
@@ -64,7 +66,7 @@ def missing_imports(sources):
 
 def main(root):
     os.chdir(root)
-    paths = [p for d in (SOURCES,) + OTHERS for p in glob.glob(d + "/**/*.swift", recursive=True)]
+    paths = [p for d in (SOURCES, TESTS) + OTHERS for p in glob.glob(d + "/**/*.swift", recursive=True)]
     if not paths:
         sys.exit("no Swift files found: run this from the repo root")
     sources = {}

@@ -164,6 +164,9 @@ public enum PlayDeviceOutput: Equatable {
     private let filter: ((Data, PlayPhotoFilter) throws -> Data)?
     private let upload: ((Data, String, PlayDeviceContext) async throws -> String)?
     private let provider: any PlayDeviceProviding
+    /// QA-093: read-only, so a page pushed over the play page can find the provider whose camera / library sheets
+    /// it must host, instead of relying on an environment value the pushed page never receives.
+    public var deviceProvider: any PlayDeviceProviding { provider }
     private let current: () -> PlayDeviceContext?
     public let readLifetimeID: String?
     private var generation: UInt64 = 0

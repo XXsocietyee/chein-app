@@ -1,5 +1,6 @@
 import XCTest
 import CoreLocation
+import UIKit
 @testable import Questify
 
 @MainActor final class RuntimeDependencyAppTests: XCTestCase {
@@ -70,6 +71,51 @@ import CoreLocation
         XCTAssertTrue(provider.presentsSheets(page))
         provider.leaveSheetHost(page)
         XCTAssertFalse(provider.presentsSheets(page))
+    }
+    /// QA-093: a page covered by a push leaves after the pushed page appeared; the library capture started on the pushed
+    /// page keeps waiting, and ends only when that page itself leaves.
+    func testCoveredHostLeavingKeepsTheLibraryCaptureOfThePushedHost() async throws {
+        try XCTSkipUnless(UIApplication.shared.applicationState == .active, "the library capture needs an active test host app")
+        let native = PlayNativeDeviceProvider(grants: [.photo])
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "fixture", token: "synthetic")
+        let context = try PlayDeviceContext(session: session, scope: .topic(4), nodeID: 8)
+        let covered = UUID(), pushed = UUID()
+        native.enterSheetHost(covered); native.enterSheetHost(pushed)
+        let capture = Task { () -> Bool in
+            do { _ = try await native.captureLibraryPhoto(context: context); return false } catch { return error is CancellationError }
+        }
+        for _ in 0..<100 where !native.showingLibraryPicker { await Task.yield() }
+        XCTAssertTrue(native.showingLibraryPicker); XCTAssertTrue(native.presentsSheets(pushed))
+        native.leaveSheetHost(covered)
+        XCTAssertTrue(native.showingLibraryPicker); XCTAssertTrue(native.runsCaptureForAnotherHost(covered))
+        native.leaveSheetHost(pushed)
+        XCTAssertFalse(native.showingLibraryPicker); XCTAssertFalse(native.runsCaptureForAnotherHost(covered))
+        let endedWithCancellation = await capture.value
+        XCTAssertTrue(endedWithCancellation)
+    }
+    /// QA-093: with no mounted host nobody presents the library; the capture fails at once and the button works again.
+    func testLibraryCaptureWithoutHostFailsAtOnceAndLeavesCoordinatorIdle() async throws {
+        let native = PlayNativeDeviceProvider(grants: [.photo])
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "fixture", token: "synthetic")
+        let context = try PlayDeviceContext(session: session, scope: .topic(4), nodeID: 8)
+        do { _ = try await native.captureLibraryPhoto(context: context); XCTFail() }
+        catch { XCTAssertEqual(error as? PlayExperienceError, .unsupported) }
+        XCTAssertFalse(native.showingLibraryPicker)
+        let device = PlayDeviceCaptureCoordinator(provider: RuntimePlayDeviceProvider(native: native, location: RuntimeAppTestLocation(), grants: [.photo], isCurrent: { true }),
+                                                  current: { context })
+        XCTAssertTrue(device.supportsLibraryPhotos)
+        await device.capture(.photo, usePhotoLibrary: true)
+        XCTAssertEqual(device.issue, .unsupported); XCTAssertFalse(device.busy); XCTAssertNil(device.output)
+        XCTAssertFalse(native.showingLibraryPicker); XCTAssertFalse(native.runsCaptureForAnotherHost(UUID()))
+    }
+    /// QA-093: a pushed page finds the host provider from its own capture coordinator, not from the page under it.
+    func testCaptureCoordinatorHandsOutTheSessionNativeProvider() {
+        let native = PlayNativeDeviceProvider(grants: [.photo, .scan])
+        let scoped = PlayDeviceCaptureCoordinator(provider: RuntimePlayDeviceProvider(native: native, location: RuntimeAppTestLocation(), grants: [.photo], isCurrent: { true }),
+                                                  current: { nil })
+        XCTAssertTrue(scoped.nativeDeviceHost === native)
+        XCTAssertTrue(PlayDeviceCaptureCoordinator(provider: native, current: { nil }).nativeDeviceHost === native)
+        XCTAssertNil(PlayDeviceCaptureCoordinator(current: { nil }).nativeDeviceHost)
     }
 
     func testScopedDeviceWrapperCannotElevateNativeProvider() {

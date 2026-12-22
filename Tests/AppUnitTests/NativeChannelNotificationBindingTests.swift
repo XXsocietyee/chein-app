@@ -183,12 +183,12 @@ extension NativeChannelNotificationBindingTests {
         let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")
         // ds-consistency r3 run 96: "Loading X" reads 正在加载X (no MP 读取 wording for this screen).
         let states: [(NativeChannelNotificationState, String)] = [
-            (.loading, "正在加载通知设置"), (.saving, "正在保存原请求"), (.checkingReceipt, "正在核对原请求回执"),
-            (.outcomeUnknown, "结果待确认。保留了原请求，请先核对回执。"),
-            (.pending, "原请求仍在处理中，请稍后查询。"), (.applied, "原请求已保存，已重新读取当前设置。"),
-            (.appliedRedacted, "原请求已完成；当前权限已变化，历史结果已隐藏。"),
-            (.refreshFailed, "原请求已完成，但当前设置读取失败，请刷新。"),
-            (.persistenceFailed, "原请求本地存储失败。结果尚未完成核对，请重试读取。"),
+            (.loading, "正在加载通知设置"), (.saving, "正在保存…"), (.checkingReceipt, "正在查询结果…"),
+            (.outcomeUnknown, "结果待确认，填写的内容已保留。请先查询结果。"),
+            (.pending, "仍在保存中，请稍后查询。"), (.applied, "已保存，设置已更新。"),
+            (.appliedRedacted, "已保存；你的权限已变化，详情已隐藏。"),
+            (.refreshFailed, "已保存，但最新设置加载失败，请刷新。"),
+            (.persistenceFailed, "此设备无法保存修改，结果待确认，请再次查询。"),
             (.accessClosed, "当前无法访问通知设置，请返回并重新进入。"),
             (.failed(.invalidInput), "请检查时间、时区与通知选项。")]
         for (state, chinese) in states {
@@ -211,7 +211,7 @@ extension NativeChannelNotificationBindingTests {
         }
         // ds-consistency r3 run 94: house failure words (Couldn't load ↔ 加载失败), same wording as d7.channelNotify.error.read.
         XCTAssertEqual(NativeChannelNotificationPresentation.state(.failed(unknown), locale: Locale(identifier: "zh-Hans")), "设置加载失败，请重试。")
-        XCTAssertEqual(NativeChannelNotificationPresentation.failureDetail(conflict, state: .outcomeUnknown, locale: Locale(identifier: "zh-Hans")), "设置已被另一端更新，请读取当前设置并先核对原请求。")
+        XCTAssertEqual(NativeChannelNotificationPresentation.failureDetail(conflict, state: .outcomeUnknown, locale: Locale(identifier: "zh-Hans")), "设置已在其他设备上更新，请刷新后查询你的修改是否已保存。")
     }
     func testNotificationPermissionUnknownAndQuietAuthorizationStayDistinct() {
         let locale = Locale(identifier: "en")
@@ -229,6 +229,6 @@ extension NativeChannelNotificationBindingTests {
             XCTAssertNotEqual(NativeChannelNotificationPresentation.level(.inherit, locale: locale), NativeChannelNotificationPresentation.level(.nothing, locale: locale))
         }
         let english = NativeChannelNotificationPresentation.localized("notification.recovery.confirm", locale: Locale(identifier: "en"))
-        XCTAssertTrue(english.contains("original receipt")); XCTAssertTrue(english.contains("permission is still valid"))
+        XCTAssertTrue(english.contains("checks the result")); XCTAssertTrue(english.contains("still have access"))
     }
 }

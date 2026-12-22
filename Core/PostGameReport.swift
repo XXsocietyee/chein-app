@@ -208,7 +208,8 @@ public struct PostGameRunMemory: Equatable, Sendable {
         /// https only.
         public let pictureURL: URL?
         public let checkinTime: Date?
-        /// Beijing day, written only when it changes from the previous moment.
+        /// The day on the phone's clock (rule 1: a stop the player reached), written only when it changes from the
+        /// previous moment.
         public let dayText: String?
         public let timeText: String?
     }
@@ -224,19 +225,20 @@ public struct PostGameRunMemory: Equatable, Sendable {
     public var hasPhotos: Bool { moments.contains { $0.pictureURL != nil } }
     public var isEmpty: Bool { moments.isEmpty && companions == nil }
 
-    public static func decode(_ data: Data?) -> PostGameRunMemory? {
+    /// `zone`: where `dayText` and `timeText` are shown, by default the phone's zone. The server text is read in Beijing.
+    public static func decode(_ data: Data?, zone: TimeZone = .autoupdatingCurrent) -> PostGameRunMemory? {
         guard let object = PostGameJSON.object(data) else { return nil }
         var previousDay: String?
         let moments = (object["moments"] as? [Any] ?? []).enumerated().compactMap { index, value -> Moment? in
             guard let row = value as? [String: Any] else { return nil }
             let at = PostGameJSON.date(row["checkinTime"])
-            let day = at.map { PostGameText.beijingDay($0) }
+            let day = at.map { PostGameText.day($0, in: zone) }
             let shownDay = day != nil && day != previousDay ? day : nil
             previousDay = day
             let id = PostGameJSON.id(row["nodeId"]) ?? "moment-\(index)"
             return Moment(id: id, name: PostGameJSON.string(row["name"]), text: PostGameJSON.string(row["fragmentText"]),
                           pictureURL: PostGameJSON.httpsURL(row["picUrl"]), checkinTime: at, dayText: shownDay,
-                          timeText: at.map { PostGameText.beijingClock($0) })
+                          timeText: at.map { PostGameText.clock($0, in: zone) })
         }
         let participants = PostGameJSON.int(object["participantCount"])
         return PostGameRunMemory(runID: PostGameJSON.id(object["runId"]), moments: moments, companions: participants.flatMap { $0 > 1 ? $0 : nil },
@@ -352,20 +354,27 @@ public enum PostGameText {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
     }
 
-    /// Server times are shown in Beijing time, not the phone's zone.
-    public static func beijingDay(_ date: Date) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+    /// Server days and windows (report date, rank window, invite and seat deadlines) are shown in Beijing time.
+    public static func beijingDay(_ date: Date) -> String { day(date, in: beijing) }
+
+    public static func beijingClock(_ date: Date) -> String { clock(date, in: beijing) }
+
+    /// `yyyy.MM.dd` in `zone`: the phone's zone for what happened to the player (a run's moments).
+    public static func day(_ date: Date, in zone: TimeZone) -> String {
+        let c = zoneCalendar(zone).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d.%02d.%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    public static func beijingClock(_ date: Date) -> String {
-        let c = calendar.dateComponents([.hour, .minute], from: date)
+    /// `HH:mm` in `zone`.
+    public static func clock(_ date: Date, in zone: TimeZone) -> String {
+        let c = zoneCalendar(zone).dateComponents([.hour, .minute], from: date)
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
-    private static var calendar: Calendar {
+    /// Built per call: `zone` may be the phone's, which can change while the app runs.
+    private static func zoneCalendar(_ zone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = beijing
+        calendar.timeZone = zone
         return calendar
     }
 }

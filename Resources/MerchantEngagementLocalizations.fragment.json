@@ -212,13 +212,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Clear this response from the screen"
+          "value": "Clear this result from the screen"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "清除此页回执"
+          "value": "清除此页结果"
         }
       }
     }
@@ -420,13 +420,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Use this contact response once"
+          "value": "Use this contact number once"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "使用此联系回执一次"
+          "value": "使用此联系号码一次"
         }
       }
     }
@@ -516,13 +516,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "A one-use contact response was received."
+          "value": "A one-time contact number was received."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "已收到一次性联系号码回执。"
+          "value": "已收到一次性联系号码。"
         }
       }
     }
@@ -996,13 +996,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Evidence upload receipt received."
+          "value": "Evidence uploaded."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "已收到凭证上传回执。"
+          "value": "凭证已上传。"
         }
       }
     }
@@ -1108,13 +1108,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Frozen action review"
+          "value": "Locked action preview"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "冻结操作预览"
+          "value": "已锁定的操作预览"
         }
       }
     }
@@ -1684,13 +1684,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The segment-save response was received."
+          "value": "Segment saved."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "已收到保存分群回执。"
+          "value": "分群已保存。"
         }
       }
     }
@@ -2148,13 +2148,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The server has not supplied the full message and frozen recipient list needed for a send review. Dispatch and retry remain unavailable."
+          "value": "The full message and recipient list aren’t available yet, so sending and resending are off for now."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "服务端尚未提供发送审核所需的完整消息与冻结收件人名单，暂不支持发送或重试。"
+          "value": "暂未获得完整消息和收件人名单，暂不能发送或重新发送。"
         }
       }
     }

@@ -53,6 +53,11 @@ CLASSIFIED = {
     "App/HomeSearchTabParityViews.swift": "gated",         # merchant root mode + banner list
     # App/QuestifyApp.swift: no merchant/coop entry since the 12-16 retirement (native root only); an entry added
     # back there is caught by test_no_unclassified_merchant_or_coop_entry_point.
+    # Moved out of App/QuestifyApp.swift by #800. It only hands destinations to pages that are merchant-only or gated
+    # themselves, and 申请入驻 (MerchantOnboardingView) asks PlayerLaunch.merchantCenterEnabled right there.
+    "App/NativeSessionServices.swift": "gated",
+    # Two retired pages/coop/withdraw links open the player's own 提现 pages (withdraw-apply, withdraw-history), QA-163.
+    "App/NativeSessionLinkIntake.swift": "player-money",
     "App/ProjectOwnedContentViews.swift": "gated",         # 我的项目 › 查看申请 (received coop applies)
     "App/IMCoopInviteStripFactory.swift": "gated",         # 消息 coop invite strip
     "App/ClubDetailR8Mounts.swift": "gated",               # club coop pool (可对接的活动 / 我的合作)
@@ -112,11 +117,12 @@ class PlayerReleaseGateContracts(unittest.TestCase):
         self.assertIn("receiveAppLink(destination)", entry)
         self.assertIn("case .entry(let intent): receiveNativeIntent(intent)", read("App/AppSession+AppLinks.swift"))
         # UI-3 (12-22): push taps no longer hand an intent to a router session (none was installed since 12-16, so
-        # they opened nothing). They open a page of the new screens from a fixed table with no merchant or coop page;
-        # every other path, a hidden merchant/coop one included, opens 首页.
+        # they opened nothing). They open a page of the new screens from a fixed table with no merchant or coop page
+        # (a team invitation opens the player's 消息); every other path, a hidden merchant/coop one included, opens 首页.
         taps = entry.split("enum NotificationTapPage {", 1)[1]
         self.assertNotIn("receiveNativeIntent", taps)
-        self.assertNotRegex(taps.lower(), r'"[^"]*(merchant|coop)[^"]*"')
+        self.assertNotRegex(taps.lower(), r'"[^"\n]*(merchant|coop)[^"\n]*"')
+        self.assertIn('IslandRoutes.coopInvitePage: Row(page: "im-list")', taps)
         self.assertIn("return CheinOpenRequest(page: home)", taps)
         scan = read("Core/ScanPayload.swift")
         self.assertEqual(scan.count(".entry(PlayerLaunch.gate(intent))"), 2)
@@ -148,14 +154,17 @@ class PlayerReleaseGateContracts(unittest.TestCase):
                 "if showsMerchant && PlayerLaunch.merchantCenterEnabled && themeDomain != .player { merchantSection }",
                 "if WelcomeView.showsMerchantChoice && PlayerLaunch.merchantCenterEnabled {",
             ],
-            "App/WelcomeView.swift": ["if Self.showsMerchantChoice && PlayerLaunch.merchantCenterEnabled {"],
+            # The merchant choice itself is gone from the welcome page; the switch AccountView asks stays off.
+            "App/WelcomeView.swift": ["static let showsMerchantChoice = false"],
             "App/SettingsAccountEntries.swift": ["if PlayerLaunch.merchantCenterEnabled { // Lane G: 成为商家"],
-            "App/SettingsView.swift": ['if PlayerLaunch.merchantCenterEnabled && session.account?.effectiveRole == "merchant" { Section {'],
+            "App/SettingsView.swift": [
+                'if PlayerLaunch.merchantCenterEnabled && session.account?.effectiveRole == "merchant" {\n            ProfileSettingsMPCellList('],
             "App/SessionHomeFeedView.swift": ['case "merchant_apply" where PlayerLaunch.merchantCenterEnabled:'],
-            "App/QuestifyApp.swift": [r"\.merchantGateActions, PlayerLaunch.merchantCenterEnabled ? MerchantGateActions("],
+            "App/NativeSessionServices.swift": [r"\.merchantGateActions, PlayerLaunch.merchantCenterEnabled ? MerchantGateActions("],
             "App/ProjectOwnedContentViews.swift": [r"\.myProjectReceivedApplies, PlayerLaunch.merchantCenterEnabled ? {"],
             "App/IMCoopInviteStripFactory.swift": ["guard PlayerLaunch.merchantCenterEnabled, let reader else { return nil }"],
-            "App/PlayerJourneyViews.swift": ["if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor"],
+            "App/PlayerJourneyViews.swift": [
+                'if PlayerLaunch.merchantCenterEnabled {\n                Button("participation.editMerchantApply") {'],
             "App/ClubTopicDirectorMount.swift": ["if PlayerLaunch.merchantCenterEnabled, merchantHoldBlocked, let topicID {"],
             "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": [
                 "guard PlayerLaunch.merchantCenterEnabled, isMerchant, let viewer = session.account?.id else { return false }"],
@@ -170,8 +179,9 @@ class PlayerReleaseGateContracts(unittest.TestCase):
         self.assertIn("if PlayerLaunch.merchantCenterEnabled {", pool)
         gov = read("App/ClubGovernanceViews.swift")
         # CLB-r9-topic-detail-02: 承接审核 moved from the toolbar ClubGapTopicMoreMenu into the 更多 sheet; same gate.
-        undertake = gov.split('Button("club.director.reviewUndertake")', 1)[0].rsplit("\n", 2)[-2]
-        self.assertIn('if PlayerLaunch.merchantCenterEnabled, stats["canReviewChapterApplications"] == .bool(true) {', undertake)
+        # Between the gate and the button there is only the row's divider.
+        self.assertRegex(gov, r'if PlayerLaunch\.merchantCenterEnabled, stats\["canReviewChapterApplications"\] == \.bool\(true\) \{[^\n]*\n'
+                              r'(?:\s*Divider\(\)[^\n]*\n)?\s*Button\("club\.director\.reviewUndertake"\)')
         self.assertEqual(gov.count('Button("club.director.reviewUndertake")'), 1)
         self.assertNotIn("ClubGapTopicMoreMenu(", gov)
         self.assertIn("if PlayerLaunch.merchantCenterEnabled, let topicID = scope.topicID, stats[\"canReviewChapterApplications\"]", gov)

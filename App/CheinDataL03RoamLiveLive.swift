@@ -148,7 +148,7 @@ import QuestifyCore
         var when: String = record.date ?? record.dateLine ?? ""
         if when.isEmpty, let date = record.recordedAt {
             var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
-            style.timeZone = RoamShanghaiCalendar.timeZone
+            style.timeZone = CheinZone.player // a past walk of the player (CheinZone rule 1)
             when = date.formatted(style.locale(cheinLiveLocale))
         }
         let km: Double = (record.distance ?? 0).isFinite ? max(0, record.distance ?? 0) : 0
@@ -331,6 +331,20 @@ import QuestifyCore
         CheinData.register(L03RoamWalkData.self, walk)
         // roam-session map: the 漫游 tab's MapKit map, fed by the same recorder (fog = this walk's tiles).
         CheinData.register(L03RoamMapSurface.self, walk)
+        // place-card (#650): 收藏 through the POI detail's favourite call, 谁来过 through the roam card's visitors read.
+        CheinData.register(PlaceCardFavouriteData.self, PlaceCardFavouriteLive(
+            available: { [weak session] in session?.makeRoamPOIActions() != nil },
+            toggle: { [weak session] poiID in
+                guard let actions = session?.makeRoamPOIActions() else { throw CancellationError() }
+                return try await actions.toggleFavorite(poiID)
+            }
+        ))
+        CheinData.register(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { [weak session] roamID in
+            guard let client = session?.playerCapabilityClient() else { return nil }
+            let source = RoamPlayerExtrasService.VisitorSource(sourceType: 1, sourceID: roamID)
+            guard let row = await RoamPlayerExtrasService(client: client).visitors(for: [source])[source] else { return nil }
+            return PlaceCardVisitors(faces: row.faces, total: row.total)
+        })
     }
 }
 

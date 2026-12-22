@@ -112,7 +112,7 @@ def check_privacy(failures):
             failures.append("collected type is not linked: " + name)
         purposes = ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
         if name == "NSPrivacyCollectedDataTypeProductInteraction":  # usage events
-            purposes.append("NSPrivacyCollectedDataTypePurposeAnalytics")
+            purposes += ["NSPrivacyCollectedDataTypePurposeAnalytics", "NSPrivacyCollectedDataTypePurposeProductPersonalization"]
         if item["NSPrivacyCollectedDataTypePurposes"] != purposes:
             failures.append("collected type purpose is not the declared one: " + name)
     vendor = plistlib.loads((ROOT / "Vendor/GLTFKit2/GLTFKit2/PrivacyInfo.xcprivacy").read_bytes())

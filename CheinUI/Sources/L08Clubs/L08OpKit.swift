@@ -261,6 +261,7 @@ struct L08OpInlineErr: View {
 /// `.btn.danger`: a red-tinted full-width pill with red ink (not a solid red slab). Press is a light impact.
 struct L08OpDangerPill: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.isEnabled) private var isEnabled
     let title: CheinCopy
     let action: () -> Void
     @State private var taps = 0
@@ -276,6 +277,8 @@ struct L08OpDangerPill: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.destructive.opacity(0.16), in: Capsule())
                 .contentShape(Capsule())
+                // Disabled (nothing chosen yet) reads dimmed; enabled pills look as before.
+                .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(L08OpPressStyle(scale: 0.97))
         .cheinHaptic(.light, trigger: taps)

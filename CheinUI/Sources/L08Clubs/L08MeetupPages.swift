@@ -416,7 +416,10 @@ struct ClubEventPage: View {
     }
 }
 
-// MARK: - club-calendar (俱乐部日历) — reference parity-ref-1220/all/club-calendar.jpg
+// MARK: - club-calendar (俱乐部日历) — ui2-1222 round 5: the dates are the pictures (ClubDatesViews.swift)
+//
+// Keeps the data loading, the routes and the .ics writer. There is no calendar feed, so the page never says
+// 订阅 / 已订阅: the add sheet hands the ticked events to the system calendar (Apple's own Add All screen).
 
 struct ClubCalendarPage: View {
     let state: String
@@ -429,55 +432,98 @@ struct ClubCalendarPage: View {
     @State private var shown: String = ""
     @State private var board: L08MeetLive.Board?
     @Environment(\.l08Root) private var isRoot
-    @State private var subShown = false
-    @State private var unsubAsked = false
-    @State private var alerts = true
+    @State private var addShown = false
+    @State private var picks: Set<String> = []
+    @State private var pendingAdd: [ClubDatesItem] = []
     @State private var preview: URL?
-    @State private var calendarFile: URL?
-    @AppStorage("l08.calendar.subscribed") private var subscribedClubs: String = ""
+    /// `POST /api/club/calendar/sessions` by month when the app registers `ClubDatesSessionsData`; empty: club-events.
+    @State private var sessionMonths: [String: [ClubDatesItem]] = [:]
+    @State private var monthOrder: [String] = []
+    /// The month of the event that was opened: coming back reads only that month again.
+    @State private var returningMonth: String?
+
+    private var sessionItems: [ClubDatesItem]? {
+        monthOrder.isEmpty ? nil : monthOrder.flatMap { sessionMonths[$0] ?? [] }
+    }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var current: String {
         // Live, before the first read lands: the skeleton, never the head with the fixture club.
         if case .live = source, board == nil, shown.isEmpty { return "loading" }
-        return shown.isEmpty ? state : shown
+        let value = shown.isEmpty ? state : shown
+        // Old state ids: `subscribed` shows the same page as normal; `add` and `past` are the normal page too.
+        return ["subscribed", "add", "past"].contains(value) ? "normal" : value
     }
 
     private var club: L08MeetClub { board?.club ?? L08MeetFixture.club }
-    private var upcoming: [L08MeetEvent] {
-        if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming }
-        return board?.upcoming ?? []
+    private var upcoming: [ClubDatesItem] {
+        #if DEBUG
+        if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.upcoming }
+        #endif
+        if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
+        if let sessionItems { return sessionItems.filter { !$0.event.ended } }
+        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0) }
     }
-    private var past: [L08MeetEvent] {
-        if case .sample = source { return current == "empty" ? [] : L08MeetFixture.past }
-        return board?.past ?? []
+    private var past: [ClubDatesItem] {
+        #if DEBUG
+        if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.past }
+        #endif
+        if case .sample = source { return current == "empty" ? [] : L08MeetFixture.past.map { ClubDatesItem(event: $0) } }
+        if let sessionItems { return sessionItems.filter { $0.event.ended } }
+        // The club-events feed does not say whether I was there: `attended` stays nil (grey, no word).
+        return (board?.past ?? []).map { ClubDatesItem(event: $0) }
     }
-
-    private var subscribed: Bool {
-        if case .sample = source { return current == "subscribed" }
-        return subscribedClubs.split(separator: ",").contains(Substring(club.id))
+    private var now: Date {
+        #if DEBUG
+        if case .sample = source { return ClubDatesFixture.now }
+        #endif
+        return Date()
     }
+    private var canAddAny: Bool { current == "normal" && upcoming.contains(where: ClubDatesRules.canAdd) }
 
     var body: some View {
         page
             .background(CheinPaper.ground.ignoresSafeArea())
             .navigationTitle(CheinCopy(zh: "俱乐部日历", en: "Club calendar").text(lang))
-            .l08LargeTitle()
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 if !isRoot || CheinRoute.hasExit {
                     ToolbarItem(placement: .l08Lead) { L08Back { session.back() } }
                 }
+                if !["loading", "gone"].contains(current) {
+                    ToolbarItem(placement: .principal) { ClubDatesClubButton(club: club) { openClub() } }
+                }
+                if canAddAny {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { openAdd() } label: {
+                            Image(systemName: "calendar.badge.plus")
+                        }
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加到日历", en: "Add to Calendar").text(lang)))
+                    }
+                }
             }
-            .task(id: clubID) { await load() }
+            .task(id: clubID) {
+                // The old page kept a "subscribed" flag after only opening a file; it is gone, and so is its value.
+                UserDefaults.standard.removeObject(forKey: "l08.calendar.subscribed")
+                await load()
+            }
             .refreshable { await load() }
-            .sheet(isPresented: $subShown) { subscribeSheet }
-            .confirmationDialog(CheinCopy(zh: "取消订阅俱乐部日历？", en: "Unsubscribe from the club calendar?").text(lang),
-                                isPresented: $unsubAsked, titleVisibility: .visible) {
-                Button(CheinCopy(zh: "取消订阅", en: "Unsubscribe").text(lang), role: .destructive) { unsubscribe() }
+            .onAppear { if state == "add", canAddAny { openAdd() } }
+            .sheet(isPresented: $addShown, onDismiss: handOver) {
+                ClubDatesAddSheet(items: upcoming, picks: $picks, onClose: { addShown = false }) { chosen in
+                    pendingAdd = chosen
+                    addShown = false
+                }
             }
             #if canImport(QuickLook) && os(iOS)
             .quickLookPreview($preview)
             #endif
+            .environment(\.colorScheme, .dark)
+            .cheinPageColorScheme(.dark)
+            .cheinRoleBoundary(fixed: .dark)
+            .preferredColorScheme(.dark)
     }
 
     private func load() async {
@@ -486,11 +532,52 @@ struct ClubCalendarPage: View {
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
+            if let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
+                await loadSessions(calendar, clubID: value.club.id)
+                return
+            }
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : "normal"
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
-        case .failed: shown = "error"
+        case .failed:
+            // A failed refresh keeps the calendar on screen; the error page is only for the first read.
+            if board == nil { shown = "error" }
         }
+    }
+
+    /// The calendar months, all at the same time and kept in month order. Coming back from an event reads only that
+    /// event's month. A failed refresh keeps the list on screen; with nothing on screen yet, no half list either.
+    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
+        let now = Date()
+        let first = monthOrder.isEmpty
+        var months = ClubDatesSessions.months(around: now)
+        if let month = returningMonth, !first, monthOrder.contains(month) { months = [month] }
+        returningMonth = nil
+        let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
+            for (index, month) in months.enumerated() {
+                group.addTask { @MainActor in
+                    let load = await calendar.clubDatesSessions(clubID: clubID, month: month)
+                    return (index, ClubDatesSessions.read(load, clubID: clubID, month: month))
+                }
+            }
+            var out: [Int: ClubDatesMonthRead] = [:]
+            for await (index, read) in group { out[index] = read }
+            return out
+        }
+        var next = sessionMonths
+        for (index, month) in months.enumerated() {
+            switch reads[index] ?? .failed(nil) {
+            case .rows(let rows): next[month] = rows.compactMap { ClubDatesSessions.item($0, now: now) }
+            case .empty: next[month] = []
+            case .failed(let message):
+                if first { shown = ClubDatesSessions.state(for: message) }
+                return
+            }
+        }
+        sessionMonths = next
+        if first { monthOrder = months }
+        let all = monthOrder.flatMap { next[$0] ?? [] }
+        shown = all.isEmpty ? "empty" : "normal"
     }
 
     @ViewBuilder private var page: some View {
@@ -498,230 +585,69 @@ struct ClubCalendarPage: View {
         case .unavailable:
             ScrollView { CheinUnavailable() }
         default:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    switch current {
-                    case "loading":
-                        L08MeetSkeleton()
-                    case "signed-out":
-                        L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看俱乐部日历", en: "Log in to see the club calendar"))
-                    case "gone":
-                        L08StateBox(symbol: "calendar", title: CheinCopy(zh: "俱乐部不存在或已解散", en: "This club no longer exists"))
-                    case "error":
-                        L08StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "日历没能加载", en: "Couldn't load the calendar"),
-                                    primary: CheinCopy(zh: "重试", en: "Retry"), onPrimary: { Task { await load() } })
-                    default:
-                        head
-                        if upcoming.isEmpty && past.isEmpty {
-                            // c7 `ui.empty`: icon tile on rings, one action (订阅俱乐部日历 until subscribed).
-                            L08StateTile(
-                                symbol: "calendar",
-                                title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet"),
-                                detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here"),
-                                primary: subscribed ? nil : CheinCopy(zh: "订阅俱乐部日历", en: "Subscribe to the club calendar"),
-                                onPrimary: { subShown = true }
-                            )
-                        } else {
-                            if !upcoming.isEmpty {
-                                L08MeetHeader(title: CheinCopy(zh: "接下来", en: "Coming up"),
-                                              trailing: CheinCopy(zh: "\(upcoming.count) 场", en: "\(upcoming.count)"))
-                                rows(upcoming)
-                            }
-                            if !past.isEmpty {
-                                L08MeetHeader(title: CheinCopy(zh: "过去的活动", en: "Past events"),
-                                              trailing: CheinCopy(zh: "\(past.count) 场", en: "\(past.count)"))
-                                rows(past)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        switch current {
+                        case "loading":
+                            L08MeetSkeleton()
+                        case "signed-out":
+                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                                        primary: CheinCopy(zh: "登录", en: "Log in"),
+                                        onPrimary: { session.open(CheinLink.to("login"), params: ["back": "club-calendar"]) })
+                        case "gone":
+                            L08StateBox(symbol: "calendar", title: CheinCopy(zh: "俱乐部不存在", en: "Club not found"))
+                        case "members-only":
+                            L08StateBox(symbol: "lock", title: CheinCopy(zh: "仅限成员", en: "Members only"),
+                                        primary: CheinCopy(zh: "查看俱乐部", en: "View club"), onPrimary: { openClub() })
+                        case "error":
+                            L08StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                                        primary: CheinCopy(zh: "重试", en: "Retry"), onPrimary: { Task { await load() } })
+                        default:
+                            if upcoming.isEmpty && past.isEmpty {
+                                ClubDatesEmpty()
+                            } else {
+                                ClubDatesBoard(upcoming: upcoming, past: past, now: now) { openEvent($0) }
+                                    .padding(.top, 8)
                             }
                         }
                     }
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
-            }
-        }
-    }
-
-    private var head: some View {
-        HStack(spacing: 14) {
-            Button { session.open("club-detail", state: "normal", clubID: club.id, params: ["id": club.id]) } label: {
-                L08Thumb(path: club.logo, width: 52, height: 52, radius: 14)
-            }
-            .buttonStyle(L08PressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "打开\(club.name.zh)", en: "Open \(club.name.en)").text(lang)))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(club.name.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink2)
-                if subscribed {
-                    CheinPaperDot(CheinCopy(zh: "已订阅", en: "Subscribed").text(lang), color: CheinPaper.jade)
-                } else {
-                    Text(headLine.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink3)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button { subShown = true } label: {
-                Text(subscribed ? CheinCopy(zh: "已订阅", en: "Subscribed").text(lang) : CheinCopy(zh: "订阅", en: "Subscribe").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(subscribed ? CheinPaper.ink : CheinPaper.onPrimary)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 36)
-                    .background(subscribed ? CheinPaper.raised : CheinPaper.primary, in: Capsule())
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(CheinPressStyle(.pill))
-        }
-        .padding(CheinSpace.side)
-        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 8)
-    }
-
-    private var headLine: CheinCopy {
-        if let cadence = club.cadence {
-            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: (club.members == 1 ? "1 member" : "\(club.members) members") + " · \(cadence.en)")
-        }
-        return CheinCopy(zh: "\(club.members) 名成员", en: club.members == 1 ? "1 member" : "\(club.members) members")
-    }
-
-    private func rows(_ events: [L08MeetEvent]) -> some View {
-        L08Group {
-            ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
-                Button { openEvent(event) } label: {
-                    HStack(spacing: 14) {
-                        L08MeetDateTile(month: event.month, day: event.day)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(event.title.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinPaper.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(event.rowLine.text(lang))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinPaper.ink3)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if let reply = event.reply {
-                            CheinPaperDot(reply == .going ? CheinCopy(zh: "我去", en: "Going").text(lang) : CheinCopy(zh: "感兴趣", en: "Interested").text(lang),
-                                          color: reply == .going ? CheinPaper.jade : CheinPaper.coral)
-                        }
-                        Image(systemName: "chevron.right")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinPaper.ink3)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-                    .overlay(alignment: .top) { if index > 0 { CheinPaperHairline(inset: 76) } }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(CheinPaperRowPress())
-                .contextMenu {
-                    Button { openEvent(event) } label: { Label(CheinCopy(zh: "查看活动", en: "View event").text(lang), systemImage: "calendar") }
-                    if !event.ended, event.start != nil {
-                        Button { exportICS([event]) } label: { Label(CheinCopy(zh: "加到日历", en: "Add to Calendar").text(lang), systemImage: "calendar.badge.plus") }
-                    }
+                .onAppear {
+                    if state == "past" { reader.scrollTo(ClubDatesBoard.pastAnchor, anchor: .top) }
                 }
             }
         }
     }
 
-    private func openEvent(_ event: L08MeetEvent) {
-        session.open("topic-detail", state: event.topicState, clubID: club.id,
-                     params: ["id": event.id, "via": "session", "clubId": club.id])
+    private func openClub() {
+        session.open("club-detail", state: "normal", clubID: club.id, params: ["id": club.id])
     }
 
-    // MARK: subscribe
-
-    private var subscribeSheet: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    L08Group {
-                        CheinPaperRow(
-                            CheinCopy(zh: "订阅到 iOS 日历", en: "Add to iOS Calendar").text(lang),
-                            subtitle: subscribeDetail.text(lang),
-                            action: subscribe
-                        ) { CheinPaperLeadIcon("calendar", tint: CheinPaper.accent) }
-                        if let file = calendarFile {
-                            ShareLink(item: file) {
-                                CheinPaperRow(CheinCopy(zh: "分享日历文件", en: "Share calendar file").text(lang), chevron: false, separator: 70) {
-                                    CheinPaperLeadIcon("square.and.arrow.up", tint: CheinPaper.ink)
-                                }
-                            }
-                            .buttonStyle(CheinPaperRowPress())
-                        }
-                        if case .sample = source {
-                            HStack(spacing: 14) {
-                                CheinPaperLeadIcon("bell", tint: CheinPaper.ink)
-                                Toggle(CheinCopy(zh: "新活动通知", en: "New event alerts").text(lang), isOn: $alerts)
-                                    .toggleStyle(.chein)
-                                    .font(.chein(.body, weight: .medium))
-                                    .foregroundStyle(CheinPaper.ink)
-                            }
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 68)
-                            .overlay(alignment: .top) { CheinPaperHairline(inset: 70) }
-                        }
-                    }
-                    if subscribed {
-                        L08DangerButton(title: CheinCopy(zh: "取消订阅", en: "Unsubscribe")) {
-                            unsubAsked = true
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.side)
-                    }
-                }
-                .padding(.top, 8)
-            }
-            .background(CheinPaper.ground.ignoresSafeArea())
-            .navigationTitle(CheinCopy(zh: "订阅俱乐部日历", en: "Subscribe to the club calendar").text(lang))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { L08MeetClose(lang: lang) { subShown = false } }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinPaper.ground)
-        .onAppear { calendarFile = writeICS(upcoming) }
+    /// One event page: the existing route to `club-event` with this event's id (review on #792).
+    private func openEvent(_ item: ClubDatesItem) {
+        returningMonth = ClubDatesSessions.readMonth(of: item.id, in: sessionMonths)
+        session.open("club-event", state: ClubDatesRules.eventState(item), clubID: club.id,
+                     params: ["eventId": item.event.id, "clubId": club.id])
     }
 
-    private var subscribeDetail: CheinCopy {
-        if case .sample = source { return CheinCopy(zh: "新活动自动同步", en: "New events sync automatically") }
-        let count = upcoming.filter { $0.start != nil }.count
-        return CheinCopy(zh: "添加接下来的 \(count) 场", en: "Adds the next \(count) events")
+    private func openAdd() {
+        picks = ClubDatesRules.initialPicks(upcoming)
+        pendingAdd = []
+        addShown = true
     }
 
-    private func subscribe() {
-        subShown = false
-        if case .sample = source {
-            shown = "subscribed"
-            session.say(CheinCopy(zh: "已订阅俱乐部日历", en: "Subscribed to the club calendar"))
-            return
-        }
-        exportICS(upcoming)
-        var ids = Set(subscribedClubs.split(separator: ",").map(String.init))
-        ids.insert(club.id)
-        subscribedClubs = ids.sorted().joined(separator: ",")
+    /// After the sheet is gone: the system calendar preview of the ticked events (Quick Look shows Apple's "Add All").
+    private func handOver() {
+        let chosen = pendingAdd
+        pendingAdd = []
+        guard !chosen.isEmpty else { return }
+        exportICS(chosen.map(\.event))
     }
 
-    private func unsubscribe() {
-        subShown = false
-        if case .sample = source {
-            shown = "normal"
-        } else {
-            subscribedClubs = subscribedClubs.split(separator: ",").map(String.init).filter { $0 != club.id }.joined(separator: ",")
-        }
-        session.say(CheinCopy(zh: "已取消订阅", en: "Unsubscribed"))
-    }
-
-    /// The system calendar preview of an .ics file (Quick Look shows Apple's "Add All").
     private func exportICS(_ events: [L08MeetEvent]) {
         guard let url = writeICS(events) else {
-            session.say(CheinCopy(zh: "这些活动还没有确定时间", en: "These events have no time yet"))
+            session.say(CheinCopy(zh: "时间待定", en: "Time to be announced"))
             return
         }
         preview = url
@@ -1194,7 +1120,8 @@ private struct L08MeetStampCover: View {
 #Preview("club-event error") { L08Screen(pageID: "club-event", state: "error") }
 
 #Preview("club-calendar normal") { L08Screen(pageID: "club-calendar", state: "normal") }
-#Preview("club-calendar subscribed") { L08Screen(pageID: "club-calendar", state: "subscribed") }
+#Preview("club-calendar add") { L08Screen(pageID: "club-calendar", state: "add") }
+#Preview("club-calendar past") { L08Screen(pageID: "club-calendar", state: "past") }
 #Preview("club-calendar empty") { L08Screen(pageID: "club-calendar", state: "empty") }
 #Preview("club-calendar loading") { L08Screen(pageID: "club-calendar", state: "loading") }
 

@@ -285,7 +285,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已发送请求但未取得确切结果（%@）。请勿重复发送，只能按完整目标回读核实。"
+            "value": "邀请已发送，但暂未确认结果（%@）。请勿重复发送，请查看状态。"
           }
         }
       }
@@ -353,7 +353,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "补位邀请已回读确认（状态 PENDING，申请 %lld）。"
+            "value": "补位邀请已发送，等待对方回应（申请 %lld）。"
           }
         }
       }

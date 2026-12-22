@@ -1121,22 +1121,6 @@
  "/api/mod-upgrade": [
   "App/ReviewedPlayerWriteLeases.swift"
  ],
- "/api/native/blacklist/current": [
-  "Core/NativeBlacklistService.swift"
- ],
- "/api/native/blacklist/list": [
-  "App/ReviewedPlayerWriteLeases.swift",
-  "Core/NativeBlacklistService.swift"
- ],
- "/api/native/blacklist/receipt": [
-  "Core/NativeBlacklistService.swift"
- ],
- "/api/native/blacklist/settle": [
-  "Core/NativeBlacklistService.swift"
- ],
- "/api/native/blacklist/unblock": [
-  "Core/NativeBlacklistService.swift"
- ],
  "/api/native/channels/read-through": [
   "Core/NativeChannelService.swift"
  ],
@@ -1209,12 +1193,6 @@
  ],
  "/api/play/route-action": [
   "App/PlayRouteMapView.swift"
- ],
- "/api/privacy/analytics/set": [
-  "Core/PrivacyAnalyticsPreference.swift"
- ],
- "/api/privacy/analytics/state": [
-  "Core/PrivacyAnalyticsPreference.swift"
  ],
  "/api/privacy/data-copy/download": [
   "CheinUI/Sources/L15Account/MyDataCopyModel.swift"
@@ -1468,9 +1446,6 @@
  ],
  "/api/user/deregister/result": [
   "Core/DeregistrationStatusRules.swift"
- ],
- "/api/user/follow-list": [
-  "Core/ProfileFollowListService.swift"
  ],
  "/api/user/sms/send": [
   "App/RegionalEndpointAllowlistSectionView.swift",

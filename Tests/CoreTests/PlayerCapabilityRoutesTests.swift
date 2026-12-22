@@ -230,7 +230,7 @@ final class PlayerCapabilityRoutesTests: XCTestCase {
         var cleared = false
         let outcome = await TemplateAdoptionService(client: client(stub)).adopt(sourceID: 17, owner: 7, scope: "",
             load: { record }, save: { _ in }, clear: { cleared = true })
-        XCTAssertEqual(outcome, .rejected("原采用被拒绝：来源已改变或下架，请重新选择"))
+        XCTAssertEqual(outcome, .rejected("采用未通过：来源已更改或下架，请重新选择"))
         XCTAssertTrue(cleared)
         XCTAssertEqual(path(stub), "api/template/adoption-receipt")
         XCTAssertEqual(stub.query("requestId"), "adopt_1_x")

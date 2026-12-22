@@ -75,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version 1 contains only nodes, regions and authorization duration, without entrances. Viewing preserves the original content and existing sessions. A new declaration is used only after explicit upgrade, save and the original review."
+            "value": "Version 1 contains only nodes, regions and authorization duration, without entrances. Viewing doesn’t change the original content or games already started. New settings apply only after you upgrade, save and pass review."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原 v1 只含节点/地区与授权时长，不含入口。查看不会改写旧 hash/旧局；只有明确升级、保存并经原审核后才使用新声明。"
+            "value": "第 1 版只包含节点、地区和授权时长，不含入口。查看不会改动原内容或已开始的游戏；只有明确升级、保存并通过审核后才使用新设置。"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This page does not save to the server, request permissions or enable location. The original save, review, publication and navigation authorization still apply. New entrances are not added to existing sessions. If an entrance changes or review is withdrawn, the original source must be read again explicitly; no automatic rerouting or task completion occurs."
+            "value": "This page doesn’t save to the platform, request permissions or turn on location. Saving, review, publishing and navigation authorization still apply. New entrances aren’t added to games already started. If an entrance changes or a review is withdrawn, refresh manually; there’s no automatic rerouting or task completion."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不在此保存服务器、申请新权限或启用定位。仍需原保存/审核/发布及原导航许可；旧局不会补入新入口。入口变更或撤审使旧导航来源不可确认时，只能显式回读，不自动绕路或完成任务。"
+            "value": "此页不会保存到平台、申请新权限或开启定位，仍需保存、审核、发布并获得导航授权。已开始的游戏不会加入新入口。入口变更或审核撤回后，须手动刷新，不会自动改道或完成任务。"
           }
         }
       }

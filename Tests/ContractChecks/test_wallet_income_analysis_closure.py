@@ -60,7 +60,7 @@ class WalletIncomeAnalysisClosureContracts(unittest.TestCase):
   self.assertEqual(en('withdrawal'),'Withdrawal request debits')
   self.assertEqual(en('source.invitation'),'Merchant referral')
   self.assertIn('not complete account income',en('noPayout'))
-  self.assertIn('not an atomic snapshot',en('slice'))
+  self.assertIn('aren’t from a single point in time',en('slice'))
  def testLocalLayoutReplacesMissingHistoricalHelpers(self):
   s=self.src('App/WalletIncomeAnalysisView.swift')
   self.assertNotIn('.walletContentList()',s);self.assertNotIn('WalletReadOnlyDetailStyle()',s)

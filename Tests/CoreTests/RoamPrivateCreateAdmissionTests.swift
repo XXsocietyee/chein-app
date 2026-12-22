@@ -124,7 +124,7 @@ import FoundationNetworking
     func testAlreadyDispatchedCreateStillRetainsLockWhenGrantIsRevoked() async throws {
         let r = try PrivateCreateAdmissionRig(); r.access = try r.grantAll(); r.wire.hold = true
         let task = Task { try await r.reader.createCapsule(r.capsule) }
-        for _ in 0..<200 { if r.wire.pending != nil { break }; await Task.yield() }
+        await waitUntil("r.wire.pending is set") { r.wire.pending != nil }
         let held = try XCTUnwrap(r.wire.pending); r.wire.pending = nil
         XCTAssertNotNil(try r.journal.entry(kind: .capsuleCreate, scope: r.scope))
         r.access?.revoke(); held.resume(returning: (try r.wire.reply(capsule: true), 200))

@@ -94,7 +94,7 @@ public struct L11CheckoutRoot: View {
 
     public var body: some View {
         if previewEnabled {
-            L11CheckoutPreview(pageID: pageID, state: state, params: params)
+            preview
         } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
             // QA-201: the event pages read the server (guests too); a field it does not send stays hidden.
             L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data)
@@ -104,6 +104,19 @@ public struct L11CheckoutRoot: View {
         } else {
             L11UnavailableCheckout(pageID: pageID)
         }
+    }
+
+    @ViewBuilder private var preview: some View {
+        #if DEBUG
+        if L11ShareSample.states.contains(state) {
+            L11CheckoutPreview(pageID: pageID, state: "normal", params: params)
+                .modifier(L11ShareSample(official: pageID == "official-detail", state: state))
+        } else {
+            L11CheckoutPreview(pageID: pageID, state: state, params: params)
+        }
+        #else
+        L11CheckoutPreview(pageID: pageID, state: state, params: params)
+        #endif
     }
 }
 

@@ -42,6 +42,16 @@ on:
         description: 'Branches with the HTML halves of pages newer than native/launch-1217 (same folders), space-separated; empty = the lanes'' branches named in the "Compose pairs" step'
         required: false
         default: ''
+      runner:
+        description: 'macOS runner. macos-26-intel is free sooner but about twice as slow; use it when no normal Mac comes'
+        required: false
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
+      wait:
+        description: 'Least number of seconds before each picture (0 = the usual 3 or 9). 12 is for pages that draw late'
+        required: false
+        default: '0'
 permissions:
   contents: write
 concurrency:
@@ -60,8 +70,8 @@ jobs:
   shots:
     needs: gate
     if: needs.gate.outputs.mac == 'true'
-    runs-on: macos-26
-    timeout-minutes: 100
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 180 || 100 }}
     strategy:
       fail-fast: false
       # states=all: the account runs ~2 macOS jobs at a time, so the 8 shards go two at a time instead of flooding the queue.
@@ -152,14 +162,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: DerivedData-Host
-          key: host-dd-${{ runner.os }}-${{ github.sha }}
-          restore-keys: host-dd-${{ runner.os }}-
+          key: host-dd-${{ runner.os }}${{ runner.arch == 'X64' && '-intel' || '' }}-${{ github.sha }}
+          restore-keys: host-dd-${{ runner.os }}${{ runner.arch == 'X64' && '-intel' || '' }}-
       - name: Build CheinHost
         run: |
           set -o pipefail
           xcodebuild -project CheinHost/CheinHost.xcodeproj -scheme CheinHost -configuration Debug \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData-Host \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
             | tee host.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" host.log
       - name: Errors (one per line)
@@ -167,6 +177,8 @@ jobs:
         run: |
           grep -oE "(CheinUI|CheinHost)/[^ ]*: error: .*" host.log | sort -u | head -200 || true
       - name: Shoot pages
+        env:
+          INPUT_WAIT: ${{ github.event.inputs.wait || '0' }}
         run: |
           udid=${{ steps.sim.outputs.udid }}
           langarg=""; [ "${{ github.event.inputs.lang }}" = "en" ] && langarg="--en"
@@ -178,31 +190,47 @@ jobs:
           xcrun simctl io "$udid" screenshot --type=png gate/springboard.png >/dev/null 2>&1 || true
           # Warm-up: the first cold launch renders blank/dimmed, so launch once and discard it.
           xcrun simctl launch "$udid" "$bid" --page home --state normal >/dev/null 2>&1 || true
-          sleep 8
-          for spec in ${{ steps.pick.outputs.ids }}; do
-            look=""; base=$spec; [[ "$spec" == *~* ]] && { look=${spec#*~}; base=${spec%%~*}; }
+          # An Intel Mac draws slower: twice the time before each shot.
+          slow=1; [ "$(uname -m)" = x86_64 ] && slow=2
+          sleep $((8 * slow))
+          # shoot <spec> <seconds>: open the page fresh, wait, take the picture.
+          shoot() {
+            local spec=$1 look="" base=$1 id st
+            [[ "$spec" == *~* ]] && { look=${spec#*~}; base=${spec%%~*}; }
             id=${base%%@*}; st=normal; [[ "$base" == *@* ]] && st=${base#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
+            echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $spec" >> gate/times.txt
             if [ -n "$look" ]; then
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; return 0; }
             else
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; return 0; }
             fi
-            # The embedded games (play-session / orienteering / monopoly / city-fog) load a 1.5 MB page + assets in a WKWebView,
-            # and their review sheets present after it: give them longer before the shot.
-            case "$id" in play-session|orienteering|monopoly|city-fog) sleep 9 ;; *) sleep 3 ;; esac
+            sleep $(($2 * slow))
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
+          }
+          least=0; [[ "$INPUT_WAIT" =~ ^[0-9]{1,2}$ ]] && least=$((10#$INPUT_WAIT))
+          for spec in ${{ steps.pick.outputs.ids }}; do
+            # The embedded games (play-session / orienteering / orient-world / monopoly / city-fog) load a 1.5 MB page + assets
+            # in a WKWebView, and their review sheets present after it: give them longer before the shot.
+            case "${spec%%[@~]*}" in play-session|orienteering|orient-world|monopoly|city-fog) secs=9 ;; *) secs=3 ;; esac
+            [ "$least" -gt "$secs" ] && secs=$least
+            shoot "$spec" "$secs"
           done
+          # A page that draws late looks like a blank one: open the missing and blank ones once more and wait 12 s.
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow || true
+          python3 tools/parity/check_blank.py blanks --shots native --specs specs.txt > gate/again.txt || true
+          for spec in $(cat gate/again.txt); do echo "again after 12 s: $spec"; shoot "$spec" 12; done
           echo "shots: $(ls native | wc -l)"
       - name: Compose pairs (reference | native)
         if: env.ALL_STATES == ''
         env:
-          REF_BRANCHES: ${{ github.event.inputs.refs || 'shots/ui1-refs-1222 shots/ui1-channel-lobby-1222 parity-ref/ui2-1222' }}
+          REF_BRANCHES: ${{ github.event.inputs.refs || 'shots/ui1-refs-1222 shots/ui1-channel-lobby-1222 parity-ref/ui3-1222 parity-ref/ui2-1222' }}
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
-          # native/launch-1217 first; pages approved after it have their reference on the branches in REF_BRANCHES (same folders).
+          # The branches in REF_BRANCHES first: they hold the pages approved after native/launch-1217 (same folders). The first
+          # hit wins, so parity-ref/ui2-1222, which also carries the whole older set, comes last of them.
           srcs=""
-          for b in native/launch-1217 $REF_BRANCHES; do
+          for b in $REF_BRANCHES native/launch-1217; do
             git fetch --no-tags --depth=1 origin "$b" 2>/dev/null && srcs="$srcs $(git rev-parse FETCH_HEAD)" || echo "::warning::no reference branch $b"
           done
           mkdir -p refs pairs
@@ -256,11 +284,19 @@ jobs:
           name: ${{ steps.sim.outputs.appearance == 'light' && 'parity-pairs-light' || 'parity-pairs' }}
           path: pairs/
           retention-days: 7
+      - name: Crash reports (which page stopped the app, and why)
+        if: always()
+        run: |
+          mkdir -p gate/crash
+          sleep 5   # the system writes a report a few seconds after the crash
+          cp ~/Library/Logs/DiagnosticReports/CheinHost*.ips gate/crash/ 2>/dev/null || true
+          python3 tools/parity/crash_reports.py gate/crash gate/times.txt > gate/crash/crashes.md || true
+          cat gate/crash/crashes.md; cat gate/crash/crashes.md >> "$GITHUB_STEP_SUMMARY"
       - name: Blank gate (missing / blank / red / crashed / same-as-normal)
         id: gate
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
-          python3 tools/parity/check_blank.py check --shots native --specs specs.txt --springboard gate/springboard.png \
+          python3 tools/parity/check_blank.py check --shots native --specs specs.txt --springboard gate/springboard.png --again gate/again.txt \
             --md gate/blank-gate.md --json gate/blank-gate.json --thumbs gate/fail --no-fail \
             ${ALL_STATES:+--no-summary}
           # Fail after the artifact upload below so the table always ships.
@@ -274,6 +310,7 @@ jobs:
             gate/blank-gate.md
             gate/blank-gate.json
             gate/fail/
+            gate/crash/
           retention-days: 14
       - name: Blank gate verdict
         if: steps.gate.outputs.fails == '1' && env.ALL_STATES == ''

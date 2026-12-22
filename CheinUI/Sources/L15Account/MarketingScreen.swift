@@ -37,13 +37,14 @@ struct MarketingScreen: View {
             AccountNav()
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
-                // proto marketing `.lt`: 营销消息 at 30 pt, no subtitle.
-                AccountLargeTitle(
-                    title: C("营销消息", "Marketing messages"),
-                    style: .title1
-                )
-                .padding(.bottom, phase == "failed" ? -CheinRadius.xs : 0)
-                content
+                VStack(spacing: 0) {
+                    // proto marketing `.lt`: 营销消息 at 30 pt, no subtitle.
+                    AccountLargeTitle(
+                        title: C("营销消息", "Marketing messages"),
+                        style: .title1
+                    )
+                    content
+                }
             }
         }
         .task {
@@ -120,10 +121,10 @@ struct MarketingScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                // `.r5a .group-title`: 24 pt from the edge, 8 pt above the group.
-                .padding(.horizontal, CheinPaper.side + 4)
-                .padding(.top, index == 0 ? (phase == "failed" ? 18 : 0) : CheinSpace.sectionTop)
-                .padding(.bottom, 8)
+                // `.group-title`: 32 pt from the edge, 30 above (24 of them are the title's), 12 below.
+                .padding(.horizontal, CheinSpace.side * 2)
+                .padding(.top, index == 0 ? (phase == "failed" ? CheinSpace.sectionTop : 6) : CheinSpace.sectionTop)
+                .padding(.bottom, 12)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 AccountGroup(rise: index) {

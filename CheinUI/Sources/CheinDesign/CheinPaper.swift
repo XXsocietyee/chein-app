@@ -82,15 +82,23 @@ public enum CheinPaper {
 }
 
 extension Font {
-    /// The 64 pt `.a1-pass-n b` count: an unregistered face name, so the system font stands in (heavy), scaling with
-    /// `style` (never a fixed size).
+    /// The 64 pt `.a1-pass-n b` count: the system face, heavy, scaling with `style` (never a fixed size).
     public static func cheinDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("CheinDisplay-Heavy", size: size, relativeTo: style).weight(.heavy)
+        .cheinFigure(size, weight: .heavy, relativeTo: style)
+    }
+}
+
+extension View {
+    /// Text and symbols in a bar, in a segmented control or in an icon well of fixed size stop growing at xxxLarge, as
+    /// in the system's own bars. Buttons with such a label also show it large on a long press.
+    public func cheinBarText() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
 /// `.glass-btn` (44 pt circle) and `.a1-city` / `.a1-bellb` (capsule) on the A1 root bar: blur under a 55 % dark
 /// tint and a hairline. Functional toolbar layer only, never on cards.
+/// A glass button is part of a bar: its text stops growing at xxxLarge, like the system's own bars.
 public struct CheinPaperGlassStyle: ButtonStyle {
     public enum Shape { case circle, capsule }
     private let shape: Shape
@@ -101,6 +109,7 @@ public struct CheinPaperGlassStyle: ButtonStyle {
         let base = configuration.label
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(CheinPaper.ink)
+            .cheinBarText()
             .padding(.horizontal, shape == .capsule ? 14 : 0)
             .frame(minWidth: 44, minHeight: 44)
         return Group {
@@ -126,10 +135,11 @@ public struct CheinPaperGlassStyle: ButtonStyle {
 ///
 /// Behaviour is the system segmented control's: one selection; each segment is a button with `.isButton` and
 /// `.isSelected` for VoiceOver; `.selection` haptic on change; a spring thumb (a short fade under Reduce Motion);
-/// labels scale with Dynamic Type and wrap to two lines at accessibility sizes.
+/// labels scale up to xxxLarge, stay on one line and show large on a long press at accessibility sizes. From xLarge
+/// the segments are as wide as their labels need; a set that still does not fit scrolls sideways.
 ///
 /// The three initialisers are thin adapters over one body and differ only in how the selection is passed.
-/// `index:` keeps its built-in 20 pt side margin (主页 / 漫游 place it without padding of their own).
+/// `index:` keeps its built-in page side margin (主页 / 漫游 place it without padding of their own).
 public struct CheinPaperSegmented: View {
     private let titles: [String]
     private let selected: Int
@@ -157,17 +167,29 @@ public struct CheinPaperSegmented: View {
         self.init(titles: titles, selected: selection.wrappedValue, sideMargin: 0) { selection.wrappedValue = $0 }
     }
 
-    /// Binding to the selected index, with the page's 20 pt side margin built in (主页 / 漫游).
+    /// Binding to the selected index, with the page's side margin built in (主页 / 漫游).
     public init(_ titles: [String], index: Binding<Int>) {
         self.init(titles: titles, selected: index.wrappedValue, sideMargin: CheinPaperMetric.side) { index.wrappedValue = $0 }
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { index in
-                segment(index)
+        Group {
+            if typeSize < .xLarge {
+                segments(whole: false)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    segments(whole: true)
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) { segments(whole: true) }
+                            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+                            .onChange(of: selected) { _, index in
+                                withAnimation(CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
+                            }
+                    }
+                }
             }
         }
+        .cheinBarText()
         .padding(2)
         .frame(minHeight: CheinPaperSegmentedMetric.track)
         .background(palette.systemFill, in: RoundedRectangle(cornerRadius: CheinPaperSegmentedMetric.trackRadius, style: .continuous))
@@ -177,7 +199,16 @@ public struct CheinPaperSegmented: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func segment(_ index: Int) -> some View {
+    /// `whole`: no label is shortened; the segments share what is left.
+    private func segments(whole: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { index in
+                segment(index, whole: whole).id(index)
+            }
+        }
+    }
+
+    private func segment(_ index: Int, whole: Bool) -> some View {
         let on = index == selected
         return Button {
             guard index != selected else { return }
@@ -186,10 +217,10 @@ public struct CheinPaperSegmented: View {
             Text(titles[index])
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(palette.textPrimary)
-                .multilineTextAlignment(.center)
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 4)
+                .fixedSize(horizontal: whole, vertical: false)
+                .padding(.horizontal, whole ? 8 : 4)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: CheinPaperSegmentedMetric.segment)
                 .background {
@@ -204,6 +235,7 @@ public struct CheinPaperSegmented: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityShowsLargeContentViewer { Text(titles[index]) }
     }
 
     /// `.thumb` `#636366` on the player side, `#FFFFFF` (the light card) on the merchant side.
@@ -369,7 +401,7 @@ public struct CheinDockButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.chein(.body, weight: .semibold))
-            .lineLimit(1)
+            .modifier(CheinDockLines())
             .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.ink)
             .padding(.horizontal, kind == .primary ? 20 : 0)
             .frame(minWidth: 52, maxWidth: kind == .primary ? .infinity : nil, minHeight: 52)
@@ -386,6 +418,18 @@ public struct CheinDockButtonStyle: ButtonStyle {
     }
 }
 
+/// One line; at accessibility sizes the label takes a second line before it is cut off.
+private struct CheinDockLines: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .multilineTextAlignment(.center)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
+    }
+}
+
 // MARK: - r2 grouped list kit (proto ticketing-a/00-r2-1219f.js `.r2-sec` / `.r2-list` / `.r2-row`)
 
 /// `.r2-sec`: 22 pt bold section title on the 20 pt margin, an optional trailing value (15 pt), 30 pt above, 12 below.
@@ -395,7 +439,6 @@ public struct CheinPaperSection<Trailing: View>: View {
     private let side: CGFloat
     private let trailing: Trailing
 
-    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
     public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.top = top
@@ -426,8 +469,9 @@ extension CheinPaperSection where Trailing == EmptyView {
 }
 
 public enum CheinPaperMetric {
-    /// Page side margin of the 朱印 skin (`margin: 0 20px`).
-    public static let side: CGFloat = 20
+    /// Page side margin of the 朱印 skin: 16 pt, as every page of the approved HTML renders it (its own CSS says 20, a
+    /// later rule wins), and the same as the page titles.
+    public static let side = CheinSpace.side
     /// Serif display tracking (`.onb-h1`, `.r5-moment`, `.bpr-h`: `letter-spacing:.5px`), for `.tracking(_:)`.
     public static let serifTracking: CGFloat = 0.5
     /// `.r2-list` corner.
@@ -436,13 +480,12 @@ public enum CheinPaperMetric {
     public static let a1Radius: CGFloat = 20
 }
 
-/// `.r2-list`: card fill, 22 pt corner, 20 pt side margin. Rows inside draw their own hairline.
+/// `.r2-list`: card fill, 22 pt corner, 16 pt side margin. Rows inside draw their own hairline.
 public struct CheinPaperList<Content: View>: View {
     private let radius: CGFloat
     private let side: CGFloat
     private let content: Content
 
-    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
     public init(radius: CGFloat = CheinPaperMetric.listRadius, side: CGFloat = CheinPaperMetric.side, @ViewBuilder content: () -> Content) {
         self.radius = radius
         self.side = side
@@ -490,7 +533,7 @@ public struct CheinPaperLeadIcon: View {
     public var body: some View {
         Image(systemName: symbol)
             .font(.chein(solid ? .subhead : .body, weight: .semibold))
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .cheinBarText()
             .foregroundStyle(solid ? Color.white : tint)
             .frame(width: size, height: size)
             .background(solid ? tint : tint.opacity(0.16), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -687,12 +730,34 @@ public struct CheinPaperChip: View {
     }
 }
 
-extension Font {
-    /// `--sysd` display figures above the text-style range (the 44 pt review score): the system face at `size`,
-    /// scaled with Dynamic Type through `style`'s metrics.
-    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+/// The system face under the family name UIKit reports for it. A face name that is not installed ("SF Pro Display")
+/// draws as thin Helvetica and drops its weight, so no display number may ask for one.
+private enum CheinSystemFace {
+    static let family: String? = {
         #if canImport(UIKit)
-        let metric: UIFont.TextStyle = style == .largeTitle ? .largeTitle : (style == .title ? .title1 : .title2)
+        let name = UIFont.systemFont(ofSize: UIFont.systemFontSize).familyName
+        return UIFont(name: name, size: UIFont.systemFontSize)?.familyName == name ? name : nil
+        #else
+        return nil
+        #endif
+    }()
+}
+
+extension Font {
+    /// `--sysd` display figures at a prototype size: the system face at `size`, scaled with Dynamic Type through
+    /// `style`. By family name SwiftUI does the scaling, so a page's own text-size limit counts too; without the
+    /// name the size comes from `style`'s metrics. Not for italics (the slant drops the weight).
+    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+        if let family = CheinSystemFace.family {
+            return .custom(family, size: size, relativeTo: style).weight(weight)
+        }
+        #if canImport(UIKit)
+        let metric: UIFont.TextStyle = switch style {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title3: .title3
+        default: .title2
+        }
         let scaled = UIFontMetrics(forTextStyle: metric).scaledValue(for: size)
         #else
         let scaled = size

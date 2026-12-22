@@ -22,8 +22,7 @@ import XCTest
             return result
         }
         func wait() async {
-            for _ in 0..<1000 { if pending != nil { return }; await Task.yield() }
-            XCTFail("Expected delayed synthetic author response")
+            await waitUntil("the delayed synthetic author response to be pending") { pending != nil }
         }
         func reject() { let value = pending; pending = nil; value?.resume(returning: (Data(), 401)) }
     }

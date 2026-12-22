@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only standard qmod (questify.mod) packages are supported. questify.h5 remains in design; the app has no WebView container and will not load these packages."
+            "value": "Only standard qmod (questify.mod) packages are supported. questify.h5 isn’t supported yet, and the app can’t load these packages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前阶段仅支持标准 qmod (questify.mod) 模组包；questify.h5 仍处于设计阶段，客户端不提供 WebView 容器且拒绝加载。"
+            "value": "目前仅支持标准 qmod（questify.mod）模组包；questify.h5 暂不支持，应用无法加载此类包。"
           }
         }
       }
@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清单包含服务端权威字段"
+            "value": "清单包含受保护字段"
           }
         }
       }
@@ -150,13 +150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "manifest.json must not declare this server-controlled field: %@."
+            "value": "manifest.json must not declare this protected field: %@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "manifest.json 不得声明服务端权威字段：%@。"
+            "value": "manifest.json 不得声明受保护字段：%@。"
           }
         }
       }
@@ -310,13 +310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the package name, semantic version, entry file, dependency hashes and complete file list in manifest.json."
+            "value": "Check the package name, semantic version, entry file, dependency checksums and complete file list in manifest.json."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请检查 manifest.json 的包名、语义化版本号、入口文件、依赖哈希及文件列表完整性。"
+            "value": "请检查 manifest.json 中的包名、语义化版本号、入口文件、依赖校验码及文件列表是否完整。"
           }
         }
       }
@@ -326,13 +326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package limits (%@) are proposals for load testing, not the final limits approved by the server."
+            "value": "Package limits (%@) are suggested values before load testing, not the final limits approved by the platform."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包体限制配置 (%@) 为预压测建议值，非服务端最终审批阈值。"
+            "value": "包体限制 (%@) 为压测前的建议值，不是平台最终批准的上限。"
           }
         }
       }
@@ -422,13 +422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "License coverage has not been confirmed by the server. This upgrade cannot proceed yet."
+            "value": "License coverage isn’t confirmed yet. This upgrade can’t proceed yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端授权覆盖范围未确认，暂不可执行升级。"
+            "value": "授权范围尚未确认，暂不能升级。"
           }
         }
       }

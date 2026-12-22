@@ -442,20 +442,25 @@ public enum CYTaskStatusState {
 public struct CYTaskStatusCard: View {
     private let title: String
     private let state: CYTaskStatusState
+    /// false: state text only, for a page that has its own submit button (QA-095).
+    private let showsActions: Bool
 
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
 
-    public init(title: String, state: CYTaskStatusState) {
+    public init(title: String, state: CYTaskStatusState, showsActions: Bool = true) {
         self.title = title
         self.state = state
+        self.showsActions = showsActions
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             header
             detailBody
-            actionRow
+            if showsActions {
+                actionRow
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cyDomainCard()

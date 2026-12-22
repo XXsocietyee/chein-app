@@ -289,7 +289,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果已与当前订单核实。"
+            "value": "预订已确认。"
           }
         }
       }

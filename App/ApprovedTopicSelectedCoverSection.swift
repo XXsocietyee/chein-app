@@ -26,7 +26,7 @@ import SwiftUI
                 }
                 field(String(localized: LocalizedStringResource("topicReview.coverSelection.asset", defaultValue: "Image number", locale: locale)), cover.assetID, "selectedCover.asset")
                 field(String(localized: LocalizedStringResource("topicReview.coverSelection.version", defaultValue: "Asset source version", locale: locale)), cover.sourceVersion, "selectedCover.version")
-                field(String(localized: LocalizedStringResource("topicReview.coverSelection.hash", defaultValue: "Image check code", locale: locale)), cover.contentHash, "selectedCover.hash")
+                field(String(localized: LocalizedStringResource("topicReview.coverSelection.hash", defaultValue: "Image checksum", locale: locale)), cover.contentHash, "selectedCover.hash")
                 field(String(localized: LocalizedStringResource("topicReview.coverSelection.selection", defaultValue: "Cover version", locale: locale)), String(cover.selectionVersion), "selectedCover.selection")
                 field(String(localized: LocalizedStringResource("topicReview.coverSelection.slot", defaultValue: "Cover record", locale: locale)), String(cover.contentSlotID), "selectedCover.slot")
                 if let source, let session {

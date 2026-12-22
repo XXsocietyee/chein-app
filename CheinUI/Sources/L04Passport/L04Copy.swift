@@ -342,7 +342,7 @@ enum L04Copy {
     static let cameraOff = c("相机暂不可用", "The camera isn't available")
     static let stampOff = c("暂未开放", "Not available yet")
     static let swapFailed = c("没换成，请重试", "The swap didn't go through. Please retry")
-    static let saveFailed = c("没存进去，请重试", "Couldn't save it. Please retry")
+    static let saveFailed = c("保存失败，请重试", "Couldn't save. Try again")
     static let noLineLeft = c("TA 没留话，只留下了这张照片", "They left no line, only this photo")
     static let sealGlyph = c("签", "签")
 
@@ -355,8 +355,8 @@ enum L04Copy {
     static let readingMonth = c("正在读取当月记录…", "Loading this month's records…")
     static let readFailed = c("暂时没读到，请重试", "Couldn't read it. Please retry")
     static let recapFootnote = c(
-        "仅权威完成路线会话、主题首次通关、已结算漫游地点与本人有效城市签；不从报名或客户端进度推测完成",
-        "Only finished route sessions, first theme clears, settled roam places, and your own valid city stamps. Signups and on-device progress are not treated as finished."
+        "仅统计已完成的路线、首次通关的主题、已结算的漫游地点和有效城市签。",
+        "Counts finished routes, first theme clears, settled roam places and valid city stamps."
     )
     static let lastMonth = c("上个月", "Last month")
     static let nextMonth = c("下个月", "Next month")
@@ -397,13 +397,13 @@ enum L04Copy {
     static let cancelGoalTitle = c("取消此目标？", "Cancel this goal?")
     static let cancelGoalBody = c("已有进度不会删除", "Existing progress won't be deleted")
     static let cancelGoal = c("取消目标", "Cancel goal")
-    static let goalCancelled = c("目标已取消，已有进度保留", "Goal cancelled. Progress is kept")
+    static let goalCancelled = c("目标已取消，已有进度保留", "Goal canceled. Progress is kept")
     static let notNow = c("再想想", "Not now")
     static let goalCreated = c("目标已创建", "Goal created")
     static let endAfterStart = c("结束日期要晚于开始日期", "End date must be after the start date")
     static let retryOriginal = c("以原操作重试", "Retry the original action")
     static let retriedOriginal = c("已按原操作重试", "Retried the original action")
-    static let goalUnread = c("目标暂时没读到", "Couldn’t read the goal right now")
+    static let goalUnread = c("目标加载失败", "Couldn’t load the goal")
     static let goalsListUnread = c("目标列表没有读到", "Couldn’t load your goals")
     static let monthlyUnread = c("月度回顾没有读到", "Couldn’t load the monthly recap")
     static let chooseDate = c("选择日期", "Choose a date")

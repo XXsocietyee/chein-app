@@ -266,7 +266,7 @@ final class WorkshopModUpgradePresentationTests: XCTestCase {
         let file = QmodManifestIssueNotice(issue: .fileTooLarge("image%20.png", actual: 120, limit: 100), locale: Locale(identifier: "en"))
         XCTAssertTrue(file.bodyText.contains("image%20.png")); XCTAssertTrue(file.bodyText.contains("120 B")); XCTAssertTrue(file.bodyText.contains("100 B"))
         let h5 = QmodManifestIssueNotice(issue: .h5DesignOnly, locale: Locale(identifier: "en"))
-        XCTAssertTrue(h5.bodyText.contains("will not load")); XCTAssertTrue(h5.isH5DesignOnlyRejection)
+        XCTAssertTrue(h5.bodyText.contains("can’t load these packages")); XCTAssertTrue(h5.isH5DesignOnlyRejection)
         let proposal = QmodManifestIssueNotice.proposalProfileNotice(for: .reviewProposalV1, locale: Locale(identifier: "en"))
         XCTAssertTrue(proposal?.contains("not the final limits") == true)
     }

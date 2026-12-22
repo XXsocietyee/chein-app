@@ -79,7 +79,7 @@ struct Studio2VersionsScreen: View {
             unavailable(title: CheinCopy(zh: "暂无版本", en: "No versions"), symbol: "square.stack", detail: nil,
                         action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .failed:
-            unavailable(title: CheinCopy(zh: "读不到版本", en: "Unable to load versions"), symbol: "exclamationmark.triangle", detail: nil,
+            unavailable(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), symbol: "exclamationmark.triangle", detail: nil,
                         action: CheinCopy(zh: "重试", en: "Try again")) { Task { await store.load() } }
         }
     }

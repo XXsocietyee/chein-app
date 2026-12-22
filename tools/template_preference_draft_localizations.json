@@ -64,8 +64,8 @@
     "zh-Hans": "JSON 格式错误，当前文本已保留。"
   },
   "templateAuthor.preference.error.budget": {
-    "en": "Check incomplete: this configuration exceeds the local size, depth, preview or work budget. The original text is retained; it has not been declared invalid by the server.",
-    "zh-Hans": "检查未完成：配置超过本地大小、深度、预览或运算预算。原文已保留，这不表示服务端判定其无效。"
+    "en": "Check incomplete: this configuration exceeds the size, depth, preview or calculation limit. The original text is kept; this doesn't mean it's invalid.",
+    "zh-Hans": "检查未完成：配置超出大小、层级、预览或计算上限。原文已保留，这不表示配置无效。"
   },
   "templateAuthor.preference.error.object": {
     "en": "An object is required at this field.",
@@ -128,8 +128,8 @@
     "zh-Hans": "nextStepDays 必须为 JSON 整数 7 或 30。"
   },
   "templateAuthor.preference.error.combinations": {
-    "en": "More than 4096 ordinary combinations: split the questionnaire as required by the server contract.",
-    "zh-Hans": "普通选项组合超过 4096，请按服务端规则拆分题组。"
+    "en": "More than 4096 ordinary combinations. Split the questionnaire.",
+    "zh-Hans": "普通选项组合超过 4096 个，请拆分题组。"
   },
   "templateAuthor.preference.error.tie": {
     "en": "At least one tiebreak option can still leave a tie.",

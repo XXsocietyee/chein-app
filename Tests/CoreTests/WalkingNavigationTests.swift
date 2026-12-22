@@ -131,7 +131,7 @@ import XCTest
     func testLateAuthorizationCannotRestoreCancelledDestination() async throws {
         let h = try WalkingHarness(); h.targets.suspend = true
         let task = Task { await h.model.start() }
-        for _ in 0..<100 { if h.targets.pending != nil { break }; await Task.yield() }
+        await waitUntil("h.targets.pending is set") { h.targets.pending != nil }
         let pending = try XCTUnwrap(h.targets.pending)
         h.model.cancel(); pending.resume(returning: h.targets.value); await task.value
         XCTAssertEqual(h.model.phase, .cancelled); XCTAssertNil(h.model.target); XCTAssertEqual(h.location.calls, 0)
@@ -139,7 +139,7 @@ import XCTest
     func testLateFailureFromPreviousSessionDoesNotReplaceNewState() async throws {
         let h = try WalkingHarness(); h.targets.suspend = true
         let task = Task { await h.model.start() }
-        for _ in 0..<100 { if h.targets.pending != nil { break }; await Task.yield() }
+        await waitUntil("h.targets.pending is set") { h.targets.pending != nil }
         let pending = try XCTUnwrap(h.targets.pending)
         h.current = false; h.model.synchronize(); pending.resume(throwing: WalkingNavigationFailure.network); await task.value
         XCTAssertEqual(h.model.phase, .failed(.staleContext)); XCTAssertEqual(h.location.calls, 0)
@@ -147,14 +147,14 @@ import XCTest
     func testRepeatedStartWhileAuthorizingDoesNotDispatchTwice() async throws {
         let h = try WalkingHarness(); h.targets.suspend = true
         let task = Task { await h.model.start() }
-        for _ in 0..<100 { if h.targets.pending != nil { break }; await Task.yield() }
+        await waitUntil("h.targets.pending is set") { h.targets.pending != nil }
         await h.model.start(); XCTAssertEqual(h.targets.calls, 1)
         try XCTUnwrap(h.targets.pending).resume(returning: h.targets.value); await task.value
     }
     func testCancelledParentTaskFinishesAsCancelledWithoutLateRoute() async throws {
         let h = try WalkingHarness(); h.targets.suspend = true
         let task = Task { await h.model.start() }
-        for _ in 0..<100 { if h.targets.pending != nil { break }; await Task.yield() }
+        await waitUntil("h.targets.pending is set") { h.targets.pending != nil }
         task.cancel(); try XCTUnwrap(h.targets.pending).resume(returning: h.targets.value); await task.value
         XCTAssertEqual(h.model.phase, .cancelled); XCTAssertNil(h.model.route); XCTAssertEqual(h.location.calls, 0)
     }
@@ -192,7 +192,7 @@ import XCTest
         for changeSession in [false, true] {
             let h = try WalkingHarness(); h.planner.suspend = true
             let task = Task { await h.model.start() }
-            for _ in 0..<100 { if h.planner.pending != nil { break }; await Task.yield() }
+            await waitUntil("h.planner.pending is set") { h.planner.pending != nil }
             let pending = try XCTUnwrap(h.planner.pending)
             let request = try XCTUnwrap(h.planner.requests.first)
             let route = try SearchRoutePreview(coordinates: [request.origin, request.destination], distanceMeters: 300, etaSeconds: 240,
@@ -266,7 +266,7 @@ import XCTest
         XCTAssertEqual(h.model.progress, acceptedProgress); XCTAssertEqual(h.model.route?.coordinates.first, newer.coordinate)
     }
     private func suspendedReply(_ h: WalkingHarness) async throws -> CheckedContinuation<SearchRoutePreview, Error> {
-        for _ in 0..<100 { if h.planner.pending != nil { break }; await Task.yield() }
+        await waitUntil("h.planner.pending is set") { h.planner.pending != nil }
         return try XCTUnwrap(h.planner.pending)
     }
     private func delayedRoute(_ request: SearchRouteRequest, fetchedAt: Date) throws -> SearchRoutePreview {

@@ -116,6 +116,7 @@ public enum ChinaReviewedRouteCapability {
         if popupCloseOwnerGrant.contains(key) { return true }
         if appleLoginNonceGrant.contains(key) { return true }
         if accountPhoneLinkGrant.contains(key) { return true }
+        if passwordSignInGrant.contains(key) { return true }
         if applePassDeliveryGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
@@ -173,7 +174,7 @@ public enum ChinaReviewedRouteCapability {
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
             PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant, accountPhoneLinkGrant,
-            applePassDeliveryGrant
+            applePassDeliveryGrant, passwordSignInGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -261,6 +262,14 @@ public enum ChinaReviewedRouteCapability {
     /// money route. Until the server has it, the `accountLink` flag is off and the app never calls these.
     /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
     public static let accountPhoneLinkGrant: Set<String> = ["/api/account/phone/link", "/api/account/phone/link/confirm"]
+
+    /// Owner 2026-12-22 (chengyin `docs/api/password-sign-in.md`): sign in with a phone number and a password, and set that
+    /// password. Not a money route, and not the closed `/api/login`. Until the server has it, the `passwordSignIn` flag is
+    /// off and the app never calls these. The composition transport admits only their exact bodies (`PasswordSignInContract`).
+    /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    public static let passwordSignInGrant: Set<String> = [
+        "/api/login/password", "/api/user/login-password/status", "/api/user/login-password/send-code", "/api/user/login-password/set"
+    ]
 
     /// Owner 2026-12-22 (chengyin docs/api/apple-pass.md): sends Apple's signed transaction to the server. It starts no
     /// payment, so it is not a money kind and `ReleaseCommerce.v1NoPurchase` stays as it is.
@@ -1664,11 +1673,11 @@ public enum ChinaReviewedRouteCapability {
         "/api/mod-settlement/mine/income": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/mod-upgrade/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/monthly-recap": .liveInProduction,
-        "/api/native/blacklist/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/settle": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/native/blacklist/unblock": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/current": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/current"); was .missing
+        "/api/native/blacklist/list": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/list"); was .missing
+        "/api/native/blacklist/receipt": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @GetMapping("/native/blacklist/receipt"); was .missing
+        "/api/native/blacklist/settle": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @PostMapping("/native/blacklist/settle"); was .missing
+        "/api/native/blacklist/unblock": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiAuthorWriteReceiptController @RequestMapping("/api") @PostMapping("/native/blacklist/unblock"); was .missing
         "/api/native/channels/read-through": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/native/device/enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/native/device/enrollment-challenge": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
@@ -1987,7 +1996,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/user/deregister/cancel": .liveInProduction,
         "/api/user/deregister/precheck": .liveInProduction,
         "/api/user/deregister/status": .liveInProduction,
-        "/api/user/follow-list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/user/follow-list": .liveInProduction, // Release route review 12-22 b: chengyin master d498bc17 (server #438) ApiUmsMemberController @RequestMapping("/api/user") @GetMapping("/follow-list"); was .missing
         "/api/user/follow/action": .liveInProduction,
         "/api/user/info": .liveInProduction,
         "/api/user/invite_list": .liveInProduction,

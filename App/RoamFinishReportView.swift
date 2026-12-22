@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// B04: the mini-program finish report (`pages/roam` settle, `screen == 'arrive'`). Read-only: every number comes from
@@ -256,11 +257,11 @@ private struct RoamFinishReportHaptic: ViewModifier {
     }
     @ViewBuilder private var dateLine: some View {
         if let date = report.recordedAt {
-            // QA-261: China time, as the record and the share card print it.
-            if RoamShanghaiCalendar.isToday(date) {
-                Text("u10.roamFinish.today \(LocaleDisplay.time(date, locale: locale, timeZone: RoamShanghaiCalendar.timeZone))")
+            // CheinZone rule 1 (replaces QA-261): the walk on the phone's clock, as the record and the share card print it.
+            if CheinZone.calendar(CheinZone.player).isDateInToday(date) {
+                Text("u10.roamFinish.today \(LocaleDisplay.time(date, locale: locale, timeZone: CheinZone.fixed(CheinZone.player)))")
             } else {
-                Text(verbatim: RoamShanghaiCalendar.formatted(date, .dateTime.month().day().hour().minute().locale(locale)))
+                Text(verbatim: CheinZone.formatted(date, .dateTime.month().day().hour().minute().locale(locale)))
             }
         } else {
             Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
@@ -557,7 +558,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
             }
 
             if let recordedAt {
-                Text(verbatim: RoamShanghaiCalendar.formatted(recordedAt, .dateTime.month().day().hour().minute().locale(locale)))
+                Text(verbatim: CheinZone.formatted(recordedAt, .dateTime.month().day().hour().minute().locale(locale)))
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
             }

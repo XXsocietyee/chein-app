@@ -150,13 +150,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原文摘要"
+            "value": "原文校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original content hash"
+            "value": "Original content checksum"
           }
         }
       }
@@ -422,13 +422,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结授权条款"
+            "value": "购买时的授权条款"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen license terms"
+            "value": "License terms at purchase"
           }
         }
       }
@@ -454,13 +454,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "条款摘要"
+            "value": "条款校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms hash"
+            "value": "Terms checksum"
           }
         }
       }
@@ -470,13 +470,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原始条款资料摘要"
+            "value": "条款文件校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original terms document hash"
+            "value": "Terms document checksum"
           }
         }
       }
@@ -518,13 +518,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长期使用权对应冻结的所购版本，与AI订阅额度分开；后续退款或撤销仍按许可状态处理。"
+            "value": "长期使用权适用于所购版本，与 AI 订阅额度分开；之后的退款或撤销仍按授权状态处理。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Durable use applies to the frozen purchased version, separately from AI subscription allowances. Refunds or revocation still follow the license status."
+            "value": "Long-term use applies to the version you bought, separate from AI subscription allowances. Refunds or revocation still follow the license status."
           }
         }
       }
@@ -566,13 +566,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款不授予内容修改权限。"
+            "value": "购买时的条款不包含修改内容的权限。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms do not grant content editing."
+            "value": "The terms at purchase don’t allow editing the content."
           }
         }
       }

@@ -456,10 +456,11 @@ struct U3ImListView: View {
         let title = name.isEmpty ? fallback : CheinCopy(zh: name, en: name)
         var context = ["conversation": String(c.id)]
         if let peer = c.peerID { context["peer"] = String(peer) }
+        if let kind = U3ChatLiveKind(c.kind) { context["kind"] = kind.rawValue }
         // The conversations endpoint sends no last-message text yet: the second line stays empty, never a sample.
         return U3ImListConv(id: "live-\(c.id)", liveID: c.id, name: title, picture: nil, initials: String(title.zh.prefix(1)),
                             official: c.kind == .system, last: CheinCopy(zh: "", en: ""),
-                            time: c.lastAt.map { L06IMListClock.label($0) } ?? CheinCopy(zh: "", en: ""),
+                            time: c.lastAt.map { L06IMListClock.label($0, now: Date(), zone: CheinZone.player) } ?? CheinCopy(zh: "", en: ""),
                             at: c.lastAt ?? .distantPast, unread: c.unread, muted: c.muted,
                             route: L06IMListRoute(page: "im-chat", context: context))
     }

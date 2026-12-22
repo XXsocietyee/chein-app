@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only your own on-site tasks. This isn’t a team timeline and doesn’t show where you are now. Nothing here is replayed, and no points, rewards or store rights are given."
+            "value": "Only your own on-site tasks. This isn’t a team timeline and doesn’t show where you are now. Nothing here is repeated, and no points, rewards or store rights are given."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅查看本人原现场任务记录，不是队友时间线，也不证明当前到场。不重放动作、不扣发积分或授予经营权。"
+            "value": "仅显示你本人的现场任务，不是队友时间线，也不代表你当前的位置。此处不会重复任何操作，也不会扣除或发放积分、奖励或经营权。"
           }
         }
       }
@@ -211,13 +211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content ID"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结内容 hash"
+            "value": "内容校验码"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已用尝试 / 冻结上限"
+            "value": "已用次数 / 上限"
           }
         }
       }
@@ -285,7 +285,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取原接受回执"
+            "value": "查看开始记录"
           }
         }
       }
@@ -438,7 +438,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取此次答题原回执"
+            "value": "查看答题记录"
           }
         }
       }
@@ -500,13 +500,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求标识"
+            "value": "编号"
           }
         }
       }
@@ -540,7 +540,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求回执"
+            "value": "请求状态"
           }
         }
       }
@@ -574,7 +574,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已有确定回执。"
+            "value": "请求已完成。"
           }
         }
       }
@@ -625,7 +625,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取本人的服务端原历史。"
+            "value": "加载你的任务记录。"
           }
         }
       }
@@ -676,7 +676,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取服务端原记录。"
+            "value": "任务记录已是最新。"
           }
         }
       }
@@ -710,7 +710,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果仍未知，未重放任何动作。"
+            "value": "结果待确认，没有重复提交任何操作。"
           }
         }
       }
@@ -727,7 +727,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取原回执，未重放动作。"
+            "value": "记录已加载，没有重复提交。"
           }
         }
       }
@@ -812,7 +812,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结尝试次数已用尽"
+            "value": "尝试次数已用完"
           }
         }
       }

@@ -27,18 +27,27 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         if parts[0] == "POST" {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body ?? Data("{}".utf8)
+            // Server #438 writes: the route's own audit reason and the `NativeBlacklistCommand` body.
+            if parts[1].hasPrefix("/api/native/blacklist/") {
+                request.setValue(parts[1].hasSuffix("/settle") ? "SELF_CONFIRMED_SETTLE" : "SELF_CONFIRMED_UNBLOCK",
+                                 forHTTPHeaderField: "X-Audit-Log-Reason")
+                request.httpBody = body ?? Self.blacklistCommand
+            }
         } else {
             request.httpBody = body
         }
         return request
     }
 
+    /// `NativeBlacklistCommand.body()` for peer 9, block 30 (sorted keys, lower-case request id).
+    static let blacklistCommand = Data(#"{"expected_block_id":30,"peer_id":9,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#.utf8)
+
     private var allEntries: [String] {
         ReleaseReviewedRouteAdmission.signedInRawRoutes + ReleaseReviewedRouteAdmission.communityReadRawRoutes
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 47)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 53)  // 47 + the six server #438 routes (12-22 b)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
@@ -155,7 +164,15 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
 
     /// The routes chengyin master does not serve stay TEST-only and refused in Release.
     func testTheTestOnlyRoutesStayClosedInRelease() throws {
-        XCTAssertTrue(TestHostOnlyRouteAdmission.signedInRawRoutes.isEmpty)
+        // chengyin #469 (使用数据) is an open draft: both routes are TEST-only until master serves them.
+        XCTAssertEqual(TestHostOnlyRouteAdmission.signedInRawRoutes,
+                       ["POST /api/privacy/analytics/state", "POST /api/privacy/analytics/set"])
+        for entry in TestHostOnlyRouteAdmission.signedInRawRoutes {
+            let path = String(entry.split(separator: " ", maxSplits: 1)[1])
+            XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: String(path.dropFirst()), method: "POST"), entry)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), entry)
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request(entry)), entry)
+        }
         for path in TestHostOnlyRouteAdmission.rawPaths {
             XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .missing, path)
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
@@ -166,6 +183,90 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         let release = ReleaseReviewedRouteAdmission.signedInRoutes
         XCTAssertTrue(release.isDisjoint(with: TestHostOnlyRouteAdmission.signedInRoutes))
         XCTAssertTrue(ReleaseReviewedRouteAdmission.paths.isDisjoint(with: TestHostOnlyRouteAdmission.paths))
+    }
+
+    /// Release route review 12-22 b: server #438 (chengyin master d498bc17). The follow list and the five blacklist routes
+    /// pass the production wire guard with the method and body the Swift clients send, and only then.
+    static let serverPR438Routes = [
+        "GET /api/user/follow-list", "GET /api/native/blacklist/list", "GET /api/native/blacklist/current",
+        "GET /api/native/blacklist/receipt", "POST /api/native/blacklist/unblock", "POST /api/native/blacklist/settle",
+    ]
+
+    func testTheServerPR438RoutesAreAdmittedInReleaseWithTheirMethodOnly() throws {
+        let wrongMethod = [
+            "GET /api/user/follow-list": "POST", "GET /api/native/blacklist/list": "POST",
+            "GET /api/native/blacklist/current": "POST", "GET /api/native/blacklist/receipt": "DELETE",
+            "POST /api/native/blacklist/unblock": "GET", "POST /api/native/blacklist/settle": "PUT",
+        ]
+        for entry in Self.serverPR438Routes {
+            let path = String(entry.split(separator: " ", maxSplits: 1)[1])
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.signedInRawRoutes.contains(entry), entry)
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .liveInProduction, entry)
+            XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing(path), entry)
+            XCTAssertNil(RePoint10Routes.mapping(for: path), entry)
+            XCTAssertFalse(TestHostOnlyRouteAdmission.paths.contains(path), entry)
+            XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), entry)
+            // The signed-in member, the right method: admitted by the reviewed table and the production wire guard.
+            let sent = try request(entry)
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
+            XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent), entry)
+            // The wrong method.
+            let method = try XCTUnwrap(wrongMethod[entry])
+            var wrong = sent
+            wrong.httpMethod = method
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(wrong, baseURL: base), "\(method) \(entry)")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: String(path.dropFirst()), method: method,
+                                                                           body: sent.httpBody), "\(method) \(entry)")
+            // A guest: no Authorization header, or an empty one. Neither the signed-in nor the guest admission takes it.
+            for token in [nil, ""] as [String?] {
+                let guest = try request(entry, token: token)
+                XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(guest, baseURL: base), entry)
+                XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(guest, baseURL: base), entry)
+            }
+        }
+        // The blacklist list itself is still offered by the route table (the grant `channelsSocialOwnerGrant` names it).
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/blacklist/list"))
+    }
+
+    func testTheServerPR438RoutesKeepTheBodyTheClientSends() throws {
+        // The reads are GETs without a body.
+        for entry in Self.serverPR438Routes where entry.hasPrefix("GET ") {
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request(entry, body: Data("{}".utf8)), baseURL: base), entry)
+        }
+        for entry in ["POST /api/native/blacklist/unblock", "POST /api/native/blacklist/settle"] {
+            let good = try request(entry)
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(good, baseURL: base), entry)
+            // Not the command object.
+            for body in [#"{}"#, #"{"peer_id":9,"expected_block_id":30}"#,
+                         #"{"peer_id":9,"expected_block_id":30,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e","viewer_id":7}"#,
+                         #"{"peer_id":true,"expected_block_id":30,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#,
+                         #"{"peer_id":9.5,"expected_block_id":30,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#,
+                         #"{"peer_id":0,"expected_block_id":30,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#,
+                         #"{"peer_id":9,"expected_block_id":30,"request_id":"not-a-uuid"}"#, #"[]"#] {
+                XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request(entry, body: Data(body.utf8)), baseURL: base), body)
+            }
+            var noReason = good
+            noReason.setValue(nil, forHTTPHeaderField: "X-Audit-Log-Reason")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(noReason, baseURL: base), entry)
+            var otherReason = good
+            otherReason.setValue(entry.hasSuffix("/settle") ? "SELF_CONFIRMED_UNBLOCK" : "SELF_CONFIRMED_SETTLE",
+                                 forHTTPHeaderField: "X-Audit-Log-Reason")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(otherReason, baseURL: base), entry)
+            var form = good
+            form.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(form, baseURL: base), entry)
+            var query = good
+            query.url = URL(string: (good.url?.absoluteString ?? "") + "?peer_id=9")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(query, baseURL: base), entry)
+            var stream = good
+            stream.httpBody = nil
+            stream.httpBodyStream = InputStream(data: Self.blacklistCommand)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(stream, baseURL: base), entry)
+        }
+        // The request the Swift client builds is admitted as it is.
+        let command = NativeBlacklistCommand(requestID: UUID(uuidString: "0F8FAD5B-D9CB-469F-A165-70867728950E")!, peerID: 9, expectedBlockID: 30)
+        XCTAssertTrue(ReleaseReviewedRouteAdmission.isBlacklistCommand(try command.body()))
+        XCTAssertEqual(try command.body(), Self.blacklistCommand)
     }
 
     /// Wrong `.missing` rows corrected: chengyin master serves these.

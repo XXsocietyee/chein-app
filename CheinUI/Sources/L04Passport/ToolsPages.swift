@@ -484,6 +484,8 @@ struct GoalsPage: View {
     @State private var liveTick = 0
     @Namespace private var metricThumb
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// `.§step b` size, scaled with Dynamic Type.
+    @ScaledMetric(relativeTo: .largeTitle) private var targetSize: CGFloat = 64
 
     init(state: String) {
         self.state = state
@@ -733,8 +735,8 @@ struct GoalsPage: View {
             stepper {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
-                    // `.§step b`: 900 italic 64 pt display, scaled with Dynamic Type.
-                    .font(.custom("SF Pro Display", size: 64, relativeTo: .largeTitle).weight(.black).italic())
+                    // `.§step b`: 900 italic 64 pt display.
+                    .font(.system(size: targetSize, weight: .black).italic())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)
@@ -986,7 +988,7 @@ enum L04GoalsLive {
             status = L04Copy.c("已结束", "Ended")
             tone = .off
         case .cancelled:
-            status = L04Copy.c("已取消", "Cancelled")
+            status = L04Copy.c("已取消", "Canceled")
             tone = .off
         }
         return L04Goal(
