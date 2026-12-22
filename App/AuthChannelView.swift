@@ -305,16 +305,19 @@ struct PhoneSignInForm<AppleContent: View>: View {
             .focused($focus, equals: .password)
             .disabled(locked)
             .accessibilityIdentifier("auth.channels.password")
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            if let minutes = password.lockedMinutes(context.date) {
-                Label("auth.password.lockedMinutes \(minutes)", systemImage: "exclamationmark.circle")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Liquid.errorInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("auth.channels.error")
-            } else if issueKey != nil, issueKey != AuthChannelIssue.passwordLocked.localizationKey {
-                status
+        if password.lockedMinutes(Date()) != nil {
+            // The minutes count down while the page is open; the line goes when the wait is over.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let minutes = password.lockedMinutes(context.date) {
+                    Label("auth.password.lockedMinutes \(minutes)", systemImage: "exclamationmark.circle")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Liquid.errorInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("auth.channels.error")
+                }
             }
+        } else if issueKey != nil, issueKey != AuthChannelIssue.passwordLocked.localizationKey {
+            status
         }
     }
 

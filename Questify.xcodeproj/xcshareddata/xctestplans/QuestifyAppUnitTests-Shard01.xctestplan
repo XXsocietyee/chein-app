@@ -369,6 +369,7 @@
         "OwnerDraftCompositionTests",
         "ParticipantFormLateActionTests",
         "ParticipantRecoveryFeedbackTests",
+        "PasswordSignInAppTests",
         "PausedNativeAlbumLifetimeRegressionTests",
         "PayoutReceiverAppTests",
         "PersonalLocationShareCoreLocationSourceTests",
