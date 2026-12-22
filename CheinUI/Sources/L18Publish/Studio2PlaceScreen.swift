@@ -32,16 +32,12 @@ struct Studio2PlaceScreen: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbarColorScheme(.light, for: .navigationBar)
             #endif
-            // Author look: light map, white card, black primary (AGENT-RULES · Look).
-            .environment(\.colorScheme, .light)
-            // The app is dark by default: the status bar, bar buttons, menus and keyboard follow the page only
-            // when the presentation is asked for light too (same as #670).
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
             .task { await model.load(english: en) }
+            // Author look: light map, white card, black primary (AGENT-RULES · Look; Studio2Look). The merchant side
+            // also makes the presentation light (status bar, bar buttons, menus, keyboard), same as #670.
+            // This struct never reads `palette` itself: the side is set below its own environment.
+            .studio2AuthorSide()
             .accessibilityIdentifier("studio2-place")
     }
 
@@ -53,28 +49,24 @@ struct Studio2PlaceScreen: View {
         case .loading:
             Studio2PlaceLoading()
         case .signedOut:
-            unavailable(title: t("请先登录", "Sign in first"), symbol: "person.crop.circle", detail: nil,
-                        action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "请先登录", en: "Sign in first"), symbol: "person.crop.circle", detail: nil,
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .missing:
-            unavailable(title: t("找不到这一章", "Chapter not found"), symbol: "doc.questionmark", detail: nil,
-                        action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "找不到这一章", en: "Chapter not found"), symbol: "doc.questionmark", detail: nil,
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .unreadable:
-            unavailable(title: t("读不到这一章", "Unable to load chapter"), symbol: "exclamationmark.triangle",
-                        detail: t("草稿文件还在本机", "The draft file is still on this device"),
-                        action: t("重试", "Try again")) { Task { await model.load(english: en) } }
+            unavailable(title: CheinCopy(zh: "读不到这一章", en: "Unable to load chapter"), symbol: "exclamationmark.triangle",
+                        detail: CheinCopy(zh: "草稿文件还在本机", en: "The draft file is still on this device"),
+                        action: CheinCopy(zh: "重试", en: "Try again")) { Task { await model.load(english: en) } }
         }
     }
 
-    private func unavailable(title: String, symbol: String, detail: String?, action: String, run: @escaping () -> Void) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            if let detail { Text(detail) }
-        } actions: {
-            Button(action, action: run)
-                .buttonStyle(.cheinPrimary)
+    /// The one studio2 state view (`L18Cuv`): icon, short title, one line, one action; the ground comes from the root.
+    private func unavailable(title: CheinCopy, symbol: String, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        ScrollView {
+            L18Cuv(icon: symbol, title: title, detail: detail, button: action, action: run)
         }
-        .background(.background.secondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func leave() { l18Leave(popAction, dismiss) }
@@ -88,6 +80,7 @@ private struct Studio2PlaceMapPage: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
     @State private var position: MapCameraPosition
     @State private var cameraDistance: CLLocationDistance = 900
     @State private var searching = false
@@ -121,8 +114,8 @@ private struct Studio2PlaceMapPage: View {
             Map(position: $position, interactionModes: [.pan, .zoom]) {
                 if let c = moving ? (circleCentre ?? model.centre) : model.centre {
                     MapCircle(center: c, radius: CLLocationDistance(model.radius))
-                        .foregroundStyle(Color.primary.opacity(moving ? 0.03 : 0.09))
-                        .stroke(Color.primary.opacity(moving ? 0.25 : 0.6), lineWidth: 1.5)
+                        .foregroundStyle(palette.textPrimary.opacity(moving ? 0.03 : 0.09))
+                        .stroke(palette.textPrimary.opacity(moving ? 0.25 : 0.6), lineWidth: 1.5)
                 }
                 ForEach(model.others) { other in
                     Annotation("", coordinate: other.coordinate, anchor: .center) {
@@ -195,7 +188,7 @@ private struct Studio2PlaceMapPage: View {
 
     @ViewBuilder
     private var bottom: some View {
-        VStack(alignment: .trailing, spacing: 12) {
+        VStack(alignment: .trailing, spacing: CheinFormMetrics.fieldGap) {
             if searching {
                 if model.searchStatus != .idle { results }
             } else {
@@ -203,39 +196,40 @@ private struct Studio2PlaceMapPage: View {
                 card
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
+        .padding(.horizontal, CheinRadius.xs)
+        .padding(.bottom, CheinRadius.xs)
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: searching)
     }
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(t("第 \(model.chapterNumber) 章 · \(model.chapterTitle)", "Chapter \(model.chapterNumber) · \(model.chapterTitle)"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            TextField(t("地点名称", "Place name"), text: Binding(get: { model.name }, set: { model.typeName($0) }), prompt: Text(t("未命名地点", "Unnamed place")).foregroundStyle(Color.primary))
-                .font(.title2.bold())
+                .font(.chein(.caption))
+                .foregroundStyle(palette.textSecondary)
+            TextField(t("地点名称", "Place name"), text: Binding(get: { model.name }, set: { model.typeName($0) }), prompt: Text(t("未命名地点", "Unnamed place")).foregroundStyle(palette.textPrimary))
+                .font(.chein(.title2, weight: .heavy))
+                .foregroundStyle(palette.textPrimary)
                 .focused($nameFocused)
                 .submitLabel(.done)
                 .opacity(model.lookup == .moving || model.lookup == .looking ? 0.35 : 1)
             addressLine
             Studio2PlaceSlider(value: $model.radius, label: t("到达范围", "Reach"), unit: t("米", "m"))
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.top, CheinFormMetrics.fieldGap)
+                .padding(.bottom, CheinFormMetrics.buttonGap)
             if model.locationDenied {
                 Label(t("定位未开启", "Location off"), systemImage: "location.slash")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 8)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.bottom, CheinRadius.xs)
             }
             if model.saveFailed {
                 Label(t("没能保存，再试一次", "Unable to save. Try again."), systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 8)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.bottom, CheinRadius.xs)
             }
             Button { Task { await save() } } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: CheinRadius.xs) {
                     if model.saving { ProgressView() }
                     Text(model.saving ? t("保存中…", "Saving…") : t("放在这里", "Place it here"))
                         .fontWeight(.semibold)
@@ -245,9 +239,8 @@ private struct Studio2PlaceMapPage: View {
             .disabled(!Studio2PlaceSaveGate.canSave(ready: model.phase == .ready, hasCentre: model.centre != nil,
                                                     mapMoving: moving || model.lookup == .moving, saving: model.saving))
         }
-        .padding(16)
-        .background(.background, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .shadow(color: Color.primary.opacity(0.14), radius: 22, y: -6)
+        .padding(CheinSpace.side)
+        .modifier(Studio2PlaceFloatingCard())
     }
 
     @ViewBuilder
@@ -265,8 +258,8 @@ private struct Studio2PlaceMapPage: View {
                 Text(model.address)
             }
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .font(.chein(.footnote))
+        .foregroundStyle(palette.textSecondary)
         .padding(.top, 1)
     }
 
@@ -278,7 +271,6 @@ private struct Studio2PlaceMapPage: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
                             Studio2PlaceResultRow(row: row, first: index == 0) { choose(row) }
-                            if index < model.rows.count - 1 { Divider().padding(.leading, 54) }
                         }
                     }
                 }
@@ -287,21 +279,23 @@ private struct Studio2PlaceMapPage: View {
             case .noResults:
                 ContentUnavailableView.search(text: model.query)
             case .offline:
-                ContentUnavailableView(t("网络未连接", "No connection"), systemImage: "wifi.slash",
-                                       description: Text(t("拖动地图来放", "Drag the map instead")))
+                L18Cuv(icon: "wifi.slash", title: CheinCopy(zh: "网络未连接", en: "No connection"),
+                       detail: CheinCopy(zh: "拖动地图来放", en: "Drag the map instead"), insets: Self.stateInsets)
             case .failed:
-                ContentUnavailableView(t("无法搜索", "Unable to search"), systemImage: "exclamationmark.triangle",
-                                       description: Text(t("拖动地图来放", "Drag the map instead")))
+                L18Cuv(icon: "exclamationmark.triangle", title: CheinCopy(zh: "无法搜索", en: "Unable to search"),
+                       detail: CheinCopy(zh: "拖动地图来放", en: "Drag the map instead"), insets: Self.stateInsets)
             case .idle:
                 EmptyView()
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.background, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .shadow(color: Color.primary.opacity(0.14), radius: 22, y: -6)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs)
+        .modifier(Studio2PlaceFloatingCard())
         .disabled(picking)
     }
+
+    /// `.none` inside the results card (18 / 4 / 14): the card already draws the side margin.
+    private static let stateInsets = EdgeInsets(top: CheinSpace.side, leading: 0, bottom: CheinRadius.s, trailing: 0)
 
     private func choose(_ row: Studio2PlaceModel.Row) {
         picking = true
@@ -337,29 +331,41 @@ private struct Studio2PlaceMapPage: View {
 
 // MARK: parts
 
+/// `.shc`: the floating white card over the map (8 pt from the edges), with its upward shadow.
+private struct Studio2PlaceFloatingCard: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .background(palette.surface, in: CheinRadius.continuous(CheinRadius.l))
+            .shadow(color: palette.textPrimary.opacity(0.14), radius: 22, y: -6)
+    }
+}
+
 /// The centre pin: a round black head with the chapter number on a short stem, and a small ground dot on the point.
 /// While the map moves the head lifts; on release it lands.
 private struct Studio2PlacePin: View {
     static let dotRadius: CGFloat = 4.5
     var number: Int
     var lifted: Bool
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         VStack(spacing: 3) {
             Circle()
-                .fill(Color.primary)
+                .fill(palette.primaryFill)
                 .frame(width: 46, height: 46)
                 .overlay {
                     Text(verbatim: "\(number)")
-                        .font(.title3.bold())
+                        .font(.chein(.title3, weight: .bold))
                         .monospacedDigit()
                         .minimumScaleFactor(0.5)
-                        .foregroundStyle(.background)
+                        .foregroundStyle(palette.primaryText)
                 }
-                .overlay(Circle().strokeBorder(.background, lineWidth: 3).padding(-3))
-                .shadow(color: Color.primary.opacity(0.3), radius: 11, y: 10)
+                .overlay(Circle().strokeBorder(palette.surface, lineWidth: 3).padding(-3))
+                .shadow(color: palette.textPrimary.opacity(0.3), radius: 11, y: 10)
             Capsule()
-                .fill(Color.primary)
+                .fill(palette.primaryFill)
                 .frame(width: 3, height: 13)
         }
         .offset(y: lifted ? -18 : 0)
@@ -367,9 +373,9 @@ private struct Studio2PlacePin: View {
         .padding(.bottom, 3)
         .overlay(alignment: .bottom) {
             Circle()
-                .fill(Color.primary)
+                .fill(palette.primaryFill)
                 .frame(width: Self.dotRadius * 2, height: Self.dotRadius * 2)
-                .overlay(Circle().strokeBorder(.background, lineWidth: 2.5).padding(-2.5))
+                .overlay(Circle().strokeBorder(palette.surface, lineWidth: 2.5).padding(-2.5))
                 .offset(y: Self.dotRadius)
         }
         // The ground dot sits on the view's centre line: push the head up by its own height.
@@ -380,19 +386,20 @@ private struct Studio2PlacePin: View {
 /// Another chapter's place: a white disc with its number.
 private struct Studio2PlaceOtherMark: View {
     var number: Int
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         Circle()
-            .fill(.background)
+            .fill(palette.surface)
             .frame(width: 28, height: 28)
             .overlay {
                 Text(verbatim: "\(number)")
-                    .font(.footnote.bold())
+                    .font(.chein(.footnote, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(palette.textPrimary)
             }
-            .overlay(Circle().strokeBorder(Color.primary, lineWidth: 1.5))
-            .shadow(color: Color.primary.opacity(0.18), radius: 6, y: 4)
+            .overlay(Circle().strokeBorder(palette.textPrimary, lineWidth: 1.5))
+            .shadow(color: palette.textPrimary.opacity(0.18), radius: 6, y: 4)
     }
 }
 
@@ -405,7 +412,7 @@ private struct Studio2PlaceRoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
         .modifier(Studio2PlaceGlassCircle())
@@ -415,6 +422,7 @@ private struct Studio2PlaceRoundButton: View {
 
 private struct Studio2PlaceGlassCircle: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.cheinPalette) private var palette
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -423,48 +431,59 @@ private struct Studio2PlaceGlassCircle: ViewModifier {
         } else {
             content
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.primary)
-                .background(.background, in: Circle())
-                .shadow(color: Color.primary.opacity(0.08), radius: 9, y: 6)
+                .foregroundStyle(palette.textPrimary)
+                .background(palette.surface, in: Circle())
+                .shadow(color: palette.textPrimary.opacity(0.08), radius: 9, y: 6)
         }
     }
 }
 
 /// One search result: the name with the matched characters white on black, the address, and the distance.
+/// Rows after the first draw the hairline from the text column (`.r+.r:before`, left 54).
 private struct Studio2PlaceResultRow: View {
     var row: Studio2PlaceModel.Row
     var first: Bool
     var action: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+    /// `.q`: the 38 pt round mark.
+    @ScaledMetric(relativeTo: .body) private var markSide: CGFloat = 38
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: CheinFormMetrics.fieldGap) {
                 Image(systemName: "mappin")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(first ? AnyShapeStyle(.background) : AnyShapeStyle(Color.primary))
-                    .frame(width: 38, height: 38)
-                    .background(first ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(first ? palette.primaryText : palette.textPrimary)
+                    .frame(width: markSide, height: markSide)
+                    .background(first ? palette.primaryFill : palette.secondaryButton, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.body.weight(.semibold))
+                    Text(title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
                     if !row.subtitle.isEmpty {
-                        Text(row.subtitle).font(.footnote).foregroundStyle(.secondary)
+                        Text(row.subtitle)
+                            .font(.chein(.caption))
+                            .foregroundStyle(palette.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let d = row.distance {
                     Text(Studio2PlaceGeo.distanceText(d, english: lang == .en))
-                        .font(.subheadline)
+                        .font(.chein(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
             }
-            .padding(.vertical, 11)
+            .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .top) {
+            if !first { Studio2Hairline(inset: markSide + CheinFormMetrics.fieldGap) }
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -473,9 +492,9 @@ private struct Studio2PlaceResultRow: View {
         for run in Studio2PlaceHighlight.runs(row.title, ranges: row.ranges) {
             var part = AttributedString(run.text)
             if run.matched {
-                // Matched characters are white on black (spec); the page is always in the light scheme.
-                part.foregroundColor = Color.white
-                part.backgroundColor = Color.black
+                // Matched characters are white on black (spec): the primary ink pair of the light author side.
+                part.foregroundColor = palette.primaryText
+                part.backgroundColor = palette.primaryFill
             }
             out.append(part)
         }
@@ -486,21 +505,22 @@ private struct Studio2PlaceResultRow: View {
 /// Loading: the card's shape on the author ground, before the map opens on the chapter's place.
 private struct Studio2PlaceLoading: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: "第 1 章 · 外滩源").font(.footnote)
-            Text(verbatim: "外滩源 33 号").font(.title2.bold())
-            Text(verbatim: "中山东一路 33 号").font(.subheadline)
-            Capsule().fill(Color.primary.opacity(0.07)).frame(height: CheinHit.minimum).padding(.vertical, 10)
-            Capsule().fill(Color.primary.opacity(0.2)).frame(height: CheinHit.minimum)
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text(verbatim: "第 1 章 · 外滩源").font(.chein(.caption))
+            Text(verbatim: "外滩源 33 号").font(.chein(.title2, weight: .heavy))
+            Text(verbatim: "中山东一路 33 号").font(.chein(.footnote))
+            Capsule().fill(palette.secondaryButton).frame(height: CheinHit.minimum).padding(.vertical, CheinFormMetrics.buttonGap)
+            Capsule().fill(palette.disabledFill).frame(height: CheinHit.minimum)
         }
+        .foregroundStyle(palette.textPrimary)
         .redacted(reason: .placeholder)
-        .padding(16)
-        .background(.background, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .padding(8)
+        .padding(CheinSpace.side)
+        .modifier(Studio2PlaceFloatingCard())
+        .padding(CheinRadius.xs)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .background(.background.secondary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lang == .en ? "Loading place" : "正在载入地点")
     }
