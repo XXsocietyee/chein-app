@@ -660,6 +660,7 @@
         "TopicFavoriteMPFirstTests",
         "TopicPerkCapacityTests",
         "TopicThemeBadgeTests",
+        "UGCBlockFailureTests",
         "UsageConsentHistoryHostTests",
         "UserMarketMemoryTests",
         "VerificationPresentationAppTests",

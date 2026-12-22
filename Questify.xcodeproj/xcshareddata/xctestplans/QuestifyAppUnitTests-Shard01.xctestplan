@@ -672,6 +672,7 @@
         "TopicFavoriteMPFirstTests",
         "TopicPerkCapacityTests",
         "TopicThemeBadgeTests",
+        "UGCBlockFailureTests",
         "UnifiedReleaseAuditHubViewTests",
         "UsageConsentHistoryHostTests",
         "UserMarketMemoryTests",

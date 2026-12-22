@@ -661,6 +661,7 @@
         "TicketWalletPendingOrderNavigationTests",
         "TicketWalletTeamHTTPJourneyTests",
         "TopicThemeBadgeTests",
+        "UGCBlockFailureTests",
         "UnifiedReleaseAuditHubViewTests",
         "WP01SeenAckRefreshTests",
         "WP06PartialPageHostTests",

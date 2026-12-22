@@ -450,7 +450,7 @@ extension View {
 
 // MARK: - Controls
 
-/// iOS segmented control (native.js `.topic-template-pr-seg`): 8 pt track, grey thumb that slides between items.
+/// iOS segmented control (native.js `.topic-template-pr-seg`): 8 pt track, light thumb that slides between items.
 struct L18TpmSegment: View {
     var items: [CheinCopy]
     @Binding var selection: Int
@@ -476,8 +476,9 @@ struct L18TpmSegment: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - CheinRadius.xs)
                         .background {
                             if selection == index {
+                                // The kit's light thumb: ink on the tertiary ink reads below 4.5:1.
                                 CheinRadius.continuous(CheinRadius.xs)
-                                    .fill(CheinColor.textTertiary)
+                                    .fill(CheinColor.surface)
                                     .padding(.horizontal, CheinRadius.xs / 4)
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
