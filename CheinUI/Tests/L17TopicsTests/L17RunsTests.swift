@@ -6,6 +6,8 @@ import Testing
 
 private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
 private let now = date("2026-12-22T12:00:00+08:00")
+private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+private let newYork = TimeZone(identifier: "America/New_York")!
 
 private func run(_ id: Int, _ result: L17LiveRun.Result = .cleared, at: Date? = date("2026-12-06T19:40:00+08:00"), hasTime: Bool = true,
                  scene: String? = nil, summary: String? = nil) -> L17LiveRun {
@@ -13,12 +15,23 @@ private func run(_ id: Int, _ result: L17LiveRun.Result = .cleared, at: Date? = 
 }
 
 @Test func aRunReadsLikeTheApprovedRow() {
-    let row = L17RunText.row(run(71, scene: "外滩", summary: "找到了年份砖"), topicID: 12, now: now)
+    let row = L17RunText.row(run(71, scene: "外滩", summary: "找到了年份砖"), topicID: 12, now: now, phone: shanghai)
     #expect(row.when == CheinCopy(zh: "12月6日 19:40", en: "Dec 6, 19:40"))
     #expect(row.line == CheinCopy(zh: "通关 · 外滩 · 找到了年份砖", en: "Cleared · 外滩 · 找到了年份砖"))
     #expect(row.won)
     // The session id is the report's run id.
     #expect(row.report == ["topicId": "12", "runId": "71"])
+}
+
+@Test func aRunIsShownInThePhonesTime() {
+    // Ended at 19:40 in New York, 08:40 the next day in Beijing.
+    let ended = run(1, at: date("2026-12-06T19:40:00-05:00"))
+    #expect(L17RunText.when(ended, now: now, phone: newYork) == CheinCopy(zh: "12月6日 19:40", en: "Dec 6, 19:40"))
+    #expect(L17RunText.when(ended, now: now, phone: shanghai) == CheinCopy(zh: "12月7日 08:40", en: "Dec 7, 08:40"))
+    // The server sent the day only: the same day everywhere.
+    let day = run(2, at: date("2026-12-06T00:00:00+08:00"), hasTime: false)
+    #expect(L17RunText.when(day, now: now, phone: newYork) == CheinCopy(zh: "12月6日", en: "Dec 6"))
+    #expect(L17RunText.when(day, now: now, phone: shanghai) == CheinCopy(zh: "12月6日", en: "Dec 6"))
 }
 
 @Test func missingPartsLeaveNoHoles() {
@@ -32,7 +45,7 @@ private func run(_ id: Int, _ result: L17LiveRun.Result = .cleared, at: Date? = 
 @Test func theRowOnThePageCountsTheRuns() {
     #expect(L17RunText.subtitle(count: 2, more: false, last: run(1), now: now) == CheinCopy(zh: "2 次 · 最近通关", en: "2 runs · cleared last time"))
     #expect(L17RunText.subtitle(count: 1, more: false, last: run(1, .stopped), now: now) == CheinCopy(zh: "1 次 · 最近中途结束", en: "1 run · stopped midway last time"))
-    #expect(L17RunText.subtitle(count: 20, more: true, last: run(1, .ending("钟声")), now: now).zh == "20+ 次 · 最近 12月6日 19:40")
+    #expect(L17RunText.subtitle(count: 20, more: true, last: run(1, .ending("钟声")), now: now, phone: shanghai).zh == "20+ 次 · 最近 12月6日 19:40")
     #expect(L17RunText.subtitle(count: 3, more: false, last: run(1, .ending("钟声"), at: nil), now: now).zh == "3 次")
 }
 

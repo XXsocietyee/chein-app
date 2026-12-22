@@ -54,11 +54,12 @@ struct L17RunRow: Identifiable, Equatable {
 }
 
 enum L17RunText {
-    /// 12月6日 19:40 in the server's own time zone; the year is added when it is not this year.
-    static func when(_ run: L17LiveRun, now: Date = Date(), zone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current) -> CheinCopy? {
+    /// 12月6日 19:40 in the phone's time zone; the year is added when it is not this year. A run the server dates by the
+    /// day only stays on that Beijing day.
+    static func when(_ run: L17LiveRun, now: Date = Date(), phone: TimeZone = .current) -> CheinCopy? {
         guard let date = run.endedAt else { return nil }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
+        calendar.timeZone = run.hasTime ? phone : TimeZone(identifier: "Asia/Shanghai") ?? phone
         let part = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         guard let year = part.year, let month = part.month, let day = part.day, (1...12).contains(month) else { return nil }
         let other = year != calendar.component(.year, from: now)
@@ -77,11 +78,11 @@ enum L17RunText {
         }
     }
 
-    static func row(_ run: L17LiveRun, topicID: Int, now: Date = Date()) -> L17RunRow {
+    static func row(_ run: L17LiveRun, topicID: Int, now: Date = Date(), phone: TimeZone = .current) -> L17RunRow {
         let result = result(run.result)
         let rest = [run.scene, run.summary].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         let line = CheinCopy(zh: ([result.zh] + rest).joined(separator: " · "), en: ([result.en] + rest).joined(separator: " · "))
-        let when = when(run, now: now)
+        let when = when(run, now: now, phone: phone)
         // Without an end the result is the title, and the second line keeps what is left.
         let left = rest.joined(separator: " · ")
         return L17RunRow(id: run.id, when: when ?? result, line: when == nil ? CheinCopy(zh: left, en: left) : line,
@@ -89,13 +90,13 @@ enum L17RunText {
     }
 
     /// 2 次 · 最近通关. `more`: the server has older runs that are not read yet.
-    static func subtitle(count: Int, more: Bool, last: L17LiveRun, now: Date = Date()) -> CheinCopy {
+    static func subtitle(count: Int, more: Bool, last: L17LiveRun, now: Date = Date(), phone: TimeZone = .current) -> CheinCopy {
         let number = more ? "\(count)+" : "\(count)"
         let runs = CheinCopy(zh: "\(number) 次", en: count == 1 && !more ? "1 run" : "\(number) runs")
         let tail: CheinCopy? = switch last.result {
         case .cleared: CheinCopy(zh: "最近通关", en: "cleared last time")
         case .stopped: CheinCopy(zh: "最近中途结束", en: "stopped midway last time")
-        case .ending: when(last, now: now).map { CheinCopy(zh: "最近 \($0.zh)", en: "last on \($0.en)") }
+        case .ending: when(last, now: now, phone: phone).map { CheinCopy(zh: "最近 \($0.zh)", en: "last on \($0.en)") }
         }
         guard let tail else { return runs }
         return CheinCopy(zh: "\(runs.zh) · \(tail.zh)", en: "\(runs.en) · \(tail.en)")
