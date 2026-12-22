@@ -28,13 +28,6 @@ extension L06ChatView {
                 guard livePollKey != nil else { return }
                 await live.pollWhileVisible()
             }
-            .sheet(isPresented: $pollForm) {
-                L06ChatPollForm(close: { pollForm = false }, send: { question, options, deadline in
-                    pollForm = false
-                    createLivePoll(question: question, options: options, deadline: deadline)
-                })
-                .environmentObject(session)
-            }
     }
 
     /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
@@ -129,7 +122,7 @@ extension L06ChatView {
         return items
     }
 
-    /// What ＋ can send in this conversation; a team's chat has no routes, only groups have polls.
+    /// What ＋ can send in this conversation; a team's chat has no routes.
     var livePlusItems: [L06MenuItem] {
         guard live.phase == .ready else { return [] }
         var items: [L06MenuItem] = []
@@ -138,9 +131,6 @@ extension L06ChatView {
         }
         if live.attach.route {
             items.append(L06MenuItem("路线", "Route") { sheet = .routes })
-        }
-        if kind == .room, live.allowed.poll {
-            items.append(L06MenuItem("投票", "Poll") { pollForm = true })
         }
         return items
     }
@@ -194,66 +184,6 @@ extension L06ChatView {
             U3ChatLiveThumbnail(path: L06ChatPhoto.path(for: bubble), width: width, maxHeight: maxHeight)
         } else {
             L06ChatPhoto(bubble: bubble).thumbnail(width: width, maxHeight: maxHeight)
-        }
-    }
-
-    // MARK: - Polls
-
-    func livePoll(_ bubble: L06Bubble) -> U3ChannelChatPoll? {
-        guard live.isOn, let id = U3ChatLive.serverID(bubble.id), let poll = live.polls[id] else { return nil }
-        return U3ChatLiveStore.pollItem(poll, author: bubble.author)
-    }
-
-    /// A real chat's system lines are about messages, not about people joining.
-    func liveSystemIcon(_ bubble: L06Bubble) -> String? {
-        guard live.isOn else { return nil }
-        return live.isPoll(bubble.id) ? "chart.bar" : "info.circle"
-    }
-
-    func dcPoll(_ poll: U3ChannelChatPoll, bubble: L06Bubble, index: Int) -> some View {
-        let canClose = U3ChatLive.serverID(bubble.id).flatMap { live.polls[$0]?.canClose } ?? false
-        return HStack(alignment: .top, spacing: 10) {
-            profileFace(bubble, size: 40, label: dcName(bubble.author))
-            VStack(alignment: .leading, spacing: 2) {
-                dcHeader(bubble, index: index, role: model.role(bubble.author))
-                L06ChatPollEmbed(poll: poll, busy: live.busy, vote: { voteLive(poll.id, $0) },
-                                 end: canClose ? { endLivePoll(poll.id) } : nil)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.leading, -2)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs)
-        .padding(.bottom, 2)
-    }
-
-    /// Shown only after the server's read; nothing moves before.
-    func voteLive(_ pollID: String, _ option: Int) {
-        Task { @MainActor in
-            if await live.vote(pollItemID: pollID, index: option) {
-                session.bump(.success)
-            } else {
-                session.toast("投票没有成功，请重试", "Your vote didn't go through. Try again.", haptic: .error)
-            }
-        }
-    }
-
-    func endLivePoll(_ pollID: String) {
-        session.ask(CheinCopy(zh: "结束投票？", en: "End this poll?"), message: CheinCopy(zh: "结束后不能再投票。", en: "No one can vote after it ends."), confirm: CheinCopy(zh: "结束投票", en: "End poll")) {
-            Task { @MainActor in
-                if await live.closePoll(pollItemID: pollID) {
-                    session.bump(.success)
-                } else {
-                    session.toast("投票没有结束，请重试", "The poll didn't end. Try again.", haptic: .error)
-                }
-            }
-        }
-    }
-
-    func createLivePoll(question: String, options: [String], deadline: Date?) {
-        Task { @MainActor in
-            let outcome = await live.createPoll(question: question, options: options, deadline: deadline)
-            liveOutcome(outcome, done: CheinCopy(zh: "投票已发起", en: "Poll started"), failed: CheinCopy(zh: "投票没有发起", en: "The poll wasn't started"))
         }
     }
 

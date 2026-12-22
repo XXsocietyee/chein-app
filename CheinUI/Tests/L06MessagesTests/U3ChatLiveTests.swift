@@ -432,21 +432,6 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
 }
 
 @MainActor
-@Test func pollItemsMapTheServerRead() {
-    let poll = U3ChatLivePoll(messageID: 20, creatorIsMe: false, question: "去哪？",
-                              options: [.init(id: 101, title: "生煎", votes: 3), .init(id: 102, title: "回家", votes: nil)],
-                              myOptionID: 102, open: false, deadline: nil, canVote: false, canClose: false)
-    let item = U3ChatLiveStore.pollItem(poll, author: "u42")
-    #expect(item.id == "live-poll-20")
-    #expect(U3ChatLive.pollMessageID(item.id) == 20)
-    #expect(item.after == "live-20")
-    #expect(item.mine == 1)
-    #expect(item.options.map(\.votes) == [3, 0])
-    #expect(item.isClosed())
-    #expect(item.author == "u42")
-}
-
-@MainActor
 @Test func timeLabelsUseThePageFormat() {
     var calendar = Calendar.current
     calendar.timeZone = .current
@@ -872,6 +857,20 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
 }
 
 @MainActor
+@Test func thePageShowsAPollAsItsLineOnly() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "夜跑搭子", peerID: nil, muted: false)
+    data.latestPages = [page([U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "去哪？"), sentAt: nil)])]
+    let store = U3ChatLiveStore(route: L06Route(pageID: "channel-chat", state: "normal", params: ["conversation": "7"]), kind: .group, data: data)
+    let box = L06ChatBox(kind: .room, state: "normal", live: true)
+    store.attach(box)
+    await store.open()
+    for _ in 0..<20 { await Task.yield() }
+    #expect(box.messages.map(\.text.zh) == ["阿柚发起了投票：去哪？"])
+    #expect(data.pollReadCount == 0)
+}
+
+@MainActor
 @Test func aReportCarriesTheChosenReason() async {
     let data = FakeChatData()
     data.latestPages = [page([text(1, "hi")])]
@@ -879,16 +878,6 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(await store.report(messageID: 1, reason: "诈骗或虚假信息") == .done)
     #expect(await store.report(messageID: nil, reason: "其他问题") == .done)
     #expect(data.reports == ["1 诈骗或虚假信息", "latest 其他问题"])
-}
-
-@MainActor
-@Test func onlyThePollLineCountsAsAPoll() async {
-    let data = FakeChatData()
-    data.latestPages = [page([text(1, "hi"), U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "?"), sentAt: nil)])]
-    let (store, _) = await openStore(data, kind: .group)
-    #expect(store.isPoll("live-2"))
-    #expect(!store.isPoll("live-1"))
-    #expect(!store.isPoll("live-local-1"))
 }
 
 // MARK: - Review of e755bdd19 (ui-3, 12-22)

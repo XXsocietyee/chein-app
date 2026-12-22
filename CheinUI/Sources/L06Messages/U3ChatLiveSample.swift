@@ -51,7 +51,6 @@ final class U3ChatLiveSample: U3ChatLiveData {
                 say(2, Self.lin, .text("收到，我带两位朋友"), Self.at(18, 3)),
                 say(3, Self.host, place("老码头", "上海市黄浦区中山南路 505 号"), Self.at(18, 4)),
                 say(4, Self.you, .picture, Self.at(18, 5)),
-                say(5, Self.lin, .poll(question: "结束以后去哪？"), Self.at(18, 6)),
                 say(6, Self.host, .text("今晚 19:30 老码头集合 @探索者 记得带上次的通关卡"), Self.at(21, 4))
             ]
         }
@@ -79,16 +78,12 @@ final class U3ChatLiveSample: U3ChatLiveData {
     }
 
     func allowed(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAllowed {
-        U3ChatLiveAllowed(send: true, poll: room, mute: true, report: true, block: !room, hide: !room)
+        U3ChatLiveAllowed(send: true, poll: false, mute: true, report: true, block: !room, hide: !room)
     }
 
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach { U3ChatLiveAttach(picture: true, route: true) }
 
-    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
-        U3ChatLivePoll(messageID: messageID, creatorIsMe: false, question: "结束以后去哪？",
-                       options: [.init(id: 1, title: "生煎", votes: 7), .init(id: 2, title: "便利店坐着", votes: 3), .init(id: 3, title: "直接回家", votes: 2)],
-                       myOptionID: 1, open: true, deadline: nil, canVote: true, canClose: false)
-    }
+    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
 
     func picture(messageID: Int, conversationID: Int) async -> Data? {
         #if canImport(UIKit)
