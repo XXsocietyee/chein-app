@@ -1,7 +1,8 @@
 /* ui-1 · play-story (design/ui1-1222, ui1-play/index.html, phones A1 and A2).
    A1 岔路: a centred card over the story (title, Close leading, the server's text, the server's options, 走这边).
    The mini-program submits the playkit action branch:choose as CHOOSE with the option id; the server decides the next
-   stop. Options, texts, pictures and lock reasons are the server's; no picture → text cards. One submit at a time; the
+   stop. A step has title, body and 1–12 options; an option has only id and label (no picture, no lock, no score shown),
+   so options are full-width text rows; one option is preselected. One submit at a time; the
    same idempotency key is kept on a retry after an unknown result; a version conflict reads again and lets the player
    choose again. Closing without choosing returns to the story and leaves an entry card there.
    A2 旁白: the chapter's audioUrl only. The bar appears only when there is a URL; it starts only on a tap (never autoplay,
@@ -19,8 +20,8 @@
     title: () => L('弄堂口的岔路', 'The fork at the lane'),
     body: () => L('猫在弄堂口停了一下。左边有人在树下喂它，右边那扇窗里，还有另一只在等。', 'The cat stops at the mouth of the lane. On the left someone feeds it under a tree; in the window on the right, another one is waiting.'),
     options: [
-      { id: 'opt-feeder', img: IMG('9914611'), text: () => L('跟着喂猫的人', 'Follow the feeder') },
-      { id: 'opt-window', img: IMG('9914613'), text: () => L('去窗边看看', 'Look at the window'), lock: () => L('先找到窗台上的那只再来', 'Find the one on the windowsill first') },
+      { id: 'opt-feeder', text: () => L('跟着喂猫的人', 'Follow the feeder') },
+      { id: 'opt-window', text: () => L('去窗边看看', 'Look at the window') },
     ],
   };
   const CH = {
@@ -44,10 +45,10 @@
 .ps1-fk .hd{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
 .ps1-fk .hd b{font-size:18px;font-weight:700}
 .ps1-fk p{font-size:16px;line-height:1.55;padding:14px 4px;color:#ececf0}
-.ps1-op{display:flex;gap:10px}
-.ps1-op button{flex:1;border:0;border-radius:18px;overflow:hidden;background:#232326;color:#fff;text-align:left;padding:0;position:relative;transition:transform .25s var(--spring,ease),opacity .2s;font:inherit;min-height:44px}
+.ps1-op{display:flex;flex-direction:column;gap:10px}
+.ps1-op button{min-height:52px;border:0;border-radius:18px;overflow:hidden;background:#232326;color:#fff;text-align:left;padding:0;position:relative;transition:transform .25s var(--spring,ease),opacity .2s;font:inherit;min-height:44px}
 .ps1-op i{display:block;height:128px;background:center/cover}
-.ps1-op b{display:block;font-size:15.5px;font-weight:600;padding:10px 12px 12px;line-height:1.3}
+.ps1-op b{display:block;font-size:16px;font-weight:600;padding:14px 16px;line-height:1.35}
 .ps1-op small{display:block;font-size:12.5px;color:#98989d;padding:0 12px 12px;line-height:1.35}
 .ps1-op button:after{content:"";position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 0 #fff;transition:box-shadow .2s}
 .ps1-op button.on:after{box-shadow:inset 0 0 0 3px #fff}
@@ -86,19 +87,17 @@
   const PAUSE = '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>';
 
   function forkCard(state) {
-    const textOnly = state === 'fork-text';
-    const locked = state === 'fork-locked';
     const busy = state === 'fork-submitting';
-    const opts = FORK.options.map((o) => {
-      const lk = locked && o.lock;
-      return `<button class="${S.pick === o.id ? 'on' : ''}" data-ps1-pick="${esc(o.id)}" ${lk ? 'aria-disabled="true"' : ''} aria-pressed="${S.pick === o.id}">${textOnly ? '' : `<i style="background-image:url(${o.img})"></i>`}<b>${esc(o.text())}</b>${lk ? `<small>${esc(o.lock())}</small>` : ''}</button>`;
-    }).join('');
+    const frozen = state === 'fork-unknown';
+    const options = state === 'fork-one' ? FORK.options.slice(0, 1) : FORK.options;
+    if (options.length === 1) S.pick = options[0].id;
+    const opts = options.map((o) => `<button class="${S.pick === o.id ? 'on' : ''}" data-ps1-pick="${esc(o.id)}" ${frozen ? 'aria-disabled="true"' : ''} aria-pressed="${S.pick === o.id}"><b>${esc(o.text())}</b></button>`).join('');
     const note = state === 'fork-conflict' ? `<div class="ps1-note">${L('故事刚更新过，请再选一次', 'The story just changed — please choose again')}</div>`
       : state === 'fork-unknown' ? `<div class="ps1-note err">${L('没收到结果，再试一次不会选两次', 'No answer yet — trying again will not choose twice')}</div>` : '';
     return `<div class="ps1-fk" role="dialog" aria-modal="true" aria-label="${esc(FORK.title())}">
       <div class="hd"><button class="x" data-ps1-close aria-label="${L('先不选', 'Not now')}">${I('xmark', 16)}</button><b>${esc(FORK.title())}</b><span></span></div>
       <p>${esc(FORK.body())}</p>
-      <div class="ps1-op${textOnly ? ' txt' : ''}${S.pick ? ' has' : ''}">${opts}</div>
+      <div class="ps1-op${S.pick ? ' has' : ''}">${opts}</div>
       ${note}
       <button class="ps1-go" data-ps1-go ${!S.pick || busy ? 'disabled' : ''}>${busy ? `<span class="spin" aria-hidden="true"></span>${L('正在提交', 'Sending')}` : state === 'fork-unknown' ? L('再试一次', 'Try again') : L('走这边', 'Go this way')}</button></div>`;
   }
@@ -114,10 +113,10 @@
       ${audio ? '<div class="ps1-fadeb"></div>' : ''}${bar}`;
   }
 
-  const STATES = ['chapter', 'chapter-no-audio', 'fork', 'fork-text', 'fork-locked', 'fork-submitting', 'fork-unknown', 'fork-conflict', 'fork-closed', 'loading', 'error', 'signed-out'];
+  const STATES = ['chapter', 'chapter-no-audio', 'fork', 'fork-one', 'fork-submitting', 'fork-unknown', 'fork-conflict', 'fork-closed', 'loading', 'error', 'signed-out'];
   P.stateNames = P.stateNames || {};
   Object.assign(P.stateNames, {
-    chapter: '章节 · 有旁白', 'chapter-no-audio': '章节 · 没有录音', fork: '岔路', 'fork-text': '岔路 · 没有配图', 'fork-locked': '岔路 · 一条锁着',
+    chapter: '章节 · 有旁白', 'chapter-no-audio': '章节 · 没有录音', fork: '岔路', 'fork-one': '岔路 · 只有一条',
     'fork-submitting': '岔路 · 提交中', 'fork-unknown': '岔路 · 结果未知', 'fork-conflict': '岔路 · 版本过期', 'fork-closed': '先不选 · 入口卡',
   });
 
