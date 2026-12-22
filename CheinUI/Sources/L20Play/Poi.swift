@@ -361,6 +361,7 @@ struct PoiChallengePage: View {
                     requirement: "画面包含牌楼或「步高里」三个字",
                     onContinue: { session.setState("quiz") }
                 )
+                .environment(\.photoKitInlineActions, true)
             }
             .padding(.horizontal, CheinSpace.side)
         }

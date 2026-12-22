@@ -1278,7 +1278,7 @@ struct PhotoKit: View {
             }
             .frame(height: PlayMeasure.tile + CheinSpace.side + CheinRadius.xs / 2)
             .animation(CheinMotion.glass, value: shots)
-            VStack(spacing: CheinSpace.cardGap / 2) {
+            PhotoKitActions {
                 FidABusyButton(title: shots > 0 ? "重新拍摄" : "拍照上传", kind: .secondary, busy: taking, enabled: !sending && verdict?.0 != true) { take() }
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
@@ -2128,5 +2128,37 @@ struct PoiStripes: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// 拍照上传 + 提交 under the photo kit: stacked in the kit gallery (prototype `play-kit` photo), side by side on the
+/// place challenge (`poi-challenge` photo, `photoKitInlineActions`); stacked again at accessibility text sizes.
+struct PhotoKitActions<Content: View>: View {
+    @Environment(\.photoKitInlineActions) private var inline
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        if inline && !typeSize.isAccessibilitySize {
+            HStack(spacing: CheinSpace.cardGap / 2) { content }
+        } else {
+            VStack(spacing: CheinSpace.cardGap / 2) { content }
+        }
+    }
+}
+
+private struct PhotoKitInlineActionsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The photo kit's two actions sit side by side (poi-challenge) instead of stacked (play-kit).
+    var photoKitInlineActions: Bool {
+        get { self[PhotoKitInlineActionsKey.self] }
+        set { self[PhotoKitInlineActionsKey.self] = newValue }
     }
 }

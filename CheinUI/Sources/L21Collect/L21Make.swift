@@ -32,7 +32,9 @@ struct L21MakePage: View {
     @Environment(\.cheinLang) private var lang
 
     init(initial: String, isRoot: Bool = false) {
-        _state = State(initialValue: initial)
+        // The host and deep links open a page on "normal"; for this flow that is its first step (the prototype's
+        // normal render is the intro).
+        _state = State(initialValue: initial == "normal" ? "intro" : initial)
         self.isRoot = isRoot
         let filled = !["f-empty", "f-focused"].contains(initial)
         _name = State(initialValue: initial == "f-error" ? "招" : initial == "f-focused" ? "拾光" : (filled ? "拾光招牌" : ""))
