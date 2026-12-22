@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import MapKit
 import SwiftUI
 
@@ -747,8 +748,9 @@ extension L19Session {
         shutSheets()
         pulse(.heavy)
         report(L19PlayMenuCopy.ended, haptic: .heavy)
-        // play-recap is retired (ui-1 run-report): the run's report is journey-report.
-        go("journey-report")
+        // play-recap is retired (ui-1 run-report), but journey-report reads no live run yet: with live data it answers
+        // missing-param. Keep play-recap (漫游记录) until it does; previews and CheinHost open journey-report.
+        go(CheinData.samplesAllowed ? "journey-report" : "play-recap")
     }
 
     /// Opens the sheet a play-menu review state starts with.

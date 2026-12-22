@@ -141,6 +141,7 @@ enum L19TeamPanelCopy {
     static let placeholder = CheinCopy(zh: "对全队说一句…", en: "Say something to the team…")
     static let off = CheinCopy(zh: "导演关掉了队员广播", en: "The director turned player broadcasts off")
     static let noneLeft = CheinCopy(zh: "本场的广播次数用完了", en: "No broadcasts left in this session")
+    static let noSender = CheinCopy(zh: "队伍广播暂时不能发送", en: "Team broadcasts can’t be sent yet")
     static let send = CheinCopy(zh: "发送", en: "Send")
     static let sendHint = CheinCopy(zh: "发给我的队伍，按住可选本场全部", en: "Sends to your team; touch and hold to choose the whole session")
     static let teamPositions = CheinCopy(zh: "队伍位置", en: "Team positions")
@@ -509,14 +510,19 @@ struct L19TeamPanelSheet: View {
     // MARK: broadcast (`.bcf` + `.qk`)
 
     private var left: Int { model.broadcastLeft }
+    /// There is no broadcast sender yet: sending is only simulated, so only previews / CheinHost may send. A live team
+    /// (when a provider fills it) shows the field disabled until a real sender exists — never a fake 已发出.
+    private var hasSender: Bool { CheinData.samplesAllowed }
+
     private var blocked: CheinCopy? {
+        if !hasSender { return L19TeamPanelCopy.noSender }
         if !info.broadcastAllowed { return L19TeamPanelCopy.off }
         if left <= 0 { return L19TeamPanelCopy.noneLeft }
         return nil
     }
 
     private var canSend: Bool {
-        !panel.sending && L19TeamBroadcastRules.canSend(model.broadcastText, left: left, allowed: info.broadcastAllowed)
+        hasSender && !panel.sending && L19TeamBroadcastRules.canSend(model.broadcastText, left: left, allowed: info.broadcastAllowed)
     }
 
     @ViewBuilder
