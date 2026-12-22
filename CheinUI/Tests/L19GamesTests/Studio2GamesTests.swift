@@ -514,6 +514,22 @@ private func valid(_ g: Studio2GamesGame) -> (question: String, content: Studio2
 }
 
 @MainActor
+@Test func studio2GamesHasChangesOnlyAfterTyping() {
+    let model = Studio2GamesModel()
+    #expect(!model.hasChanges)
+    _ = model.content("qa") // reading a blank form is not a change
+    model.update("qa") { _ in }
+    #expect(!model.hasChanges)
+    model.setQuestion("qa", "  ")
+    #expect(!model.hasChanges)
+    model.update("qa") { $0.options[0] = "一下" }
+    #expect(model.hasChanges)
+    let other = Studio2GamesModel()
+    other.setQuestion("sort", "从北往南")
+    #expect(other.hasChanges)
+}
+
+@MainActor
 @Test func studio2GamesReviewStates() async {
     #expect(Studio2GamesModel(state: "search").visibleGroups.flatMap(\.games).map(\.id) == ["sort", "silentOrder"])
     #expect(Studio2GamesModel(state: "none").visibleGroups.isEmpty)
