@@ -355,9 +355,9 @@ struct L02MIChoiceChip: View {
 struct L02MIStreet: View {
     private let shops: [(Color, String)] = [
         (CheinPaper.seal, "咖"),
-        (CheinColor.swipeMute, "书"),
-        (CheinColor.swipePin, "茶"),
-        (CheinColor.exploreNote, "花")
+        (CheinColor.textSecondary, "书"),
+        (CheinColor.textTertiary, "茶"),
+        (CheinColor.primaryFill, "花")
     ]
 
     var body: some View {
