@@ -1,0 +1,57 @@
+"""Starting a self-play route without contact details (US, owner 2026-12-22): source guards."""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text()
+
+
+class UsRouteStart(unittest.TestCase):
+    def test_the_request_has_no_contact_field(self):
+        core = read('Core/TopicSelfPlayStart.swift')
+        self.assertIn('keys: Set<String> = ["ownerType", "ownerId", "isUsePoint", "payChannel", "requestId", "contactless"]', core)
+        for word in ('realName', 'recordConsent', 'phoneNumber'):
+            self.assertNotIn(word, core)
+
+    def test_the_id_is_written_before_the_request(self):
+        send = read('Core/TopicSelfPlayStart.swift').split('private func send(', 1)[1]
+        self.assertLess(send.index('try journal.write(record)'), send.index('await client.create(intent)'))
+
+    def test_only_the_united_states(self):
+        core = read('Core/TopicSelfPlayStart.swift')
+        self.assertEqual(core.count('market == .unitedStates'), 2)
+        app = read('App/AppSession+SelfPlayStart.swift')
+        for name in ('func offer(', 'var passHeld', 'func read(', 'func start(topicID'):
+            self.assertIn('Self.market == .unitedStates', app.split(name, 1)[1][:260], name)
+
+    def test_the_form_sign_up_is_untouched(self):
+        self.assertNotIn('contactless', read('Core/TopicSelfPlayFlow.swift').lower())
+        self.assertNotIn('contactless', read('Core/TopicSelfPlayContracts.swift').lower())
+        transport = read('Core/TopicSelfPlayRuntimeTransport.swift')
+        self.assertIn('Set(body.keys) == ["ownerType", "ownerId", "realName", "phone", "isUsePoint", "payChannel", "requestId"]', transport)
+
+    def test_payments_stay_closed(self):
+        leases = read('App/ReviewedPlayerWriteLeases.swift')
+        self.assertIn('if TopicSelfPlayStartIntent.accepts(body) { return true }', leases)
+        self.assertIn('return paymentsOpen && (channel as? String) == "APP"', leases)
+        self.assertIn('public static let v1NoPurchase = true', read('Core/ReleaseCommerce.swift'))
+
+    def test_both_pages_say_the_same_words(self):
+        page = dict(re.findall(r'static let (\w+) = L17Copy\("([^"]+", "[^"]+)"\)', read('CheinUI/Sources/L17Topics/TopicStart.swift')))
+        app = dict(re.findall(r'static func (\w+)\(_ locale: Locale\) -> String \{ PlayCloseCopy.text\("([^"]+", "[^"]+)", locale\)', read('App/TopicStartHost.swift')))
+        self.assertEqual(len(page), 6)
+        self.assertEqual(page, app)
+
+    def test_new_files_are_in_the_project_once(self):
+        project = read('Questify.xcodeproj/project.pbxproj')
+        for path in ('Core/TopicSelfPlayStart.swift', 'App/AppSession+SelfPlayStart.swift', 'App/TopicStartHost.swift',
+                     'Tests/AppUnitTests/SelfPlayStartAppTests.swift'):
+            self.assertEqual(project.count(f'"path" = "{path}";'), 1, path)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -595,6 +595,7 @@
         "SearchMapPaginationPresentationTests",
         "SearchMapViewportPresentationTests",
         "SearchRoutePreviewNoteTests",
+        "SelfPlayStartAppTests",
         "SessionExpiryPresentationAppTests",
         "SessionLocationPowerAccuracyTests",
         "SessionMessagingHomeReaderLifetimeTests",

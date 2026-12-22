@@ -68,6 +68,10 @@ public struct TopicSelfPlayStartIntent: Encodable, Equatable, Sendable {
         try c.encode(true, forKey: .contactless)
     }
 
+    public static func accepts(_ body: Data) -> Bool {
+        (try? JSONDecoder().decode([String: ProjectEditJSON].self, from: body)).map(validates) ?? false
+    }
+
     /// The exact body above and nothing else, for the request check before sending.
     static func validates(_ body: [String: ProjectEditJSON]) -> Bool {
         guard Set(body.keys) == keys, body["contactless"] == .bool(true), body["ownerType"]?.integer == 1,
