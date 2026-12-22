@@ -1,12 +1,16 @@
-STATUS: ready to compile 34a0e610f
+STATUS: blocked - all items are ported; no test round has run on `ui/batch-r17-launch-1222`, where lane C now lives, and L24 is incomplete there (below)
 
-## Action for the integrator: `ui/batch-r17-launch-1222` (read at `c8560c6af`)
+## Action for the integrator: `ui/batch-r17-launch-1222` (read at `70c85728a`)
 
-**Bug (row 19, 遇到问题).** Choosing 卡住了 now queues `stage_issue_report` with `issueKind: "STUCK"`. The backend master the contract fixture is copied from (`8026a0c9`, `ApiAnalyticsController.STAGE_ISSUE_KINDS`) accepts only `ALT_MATERIAL`, `NOT_FOUND`, `UNREADABLE`, `LOGIC_ERROR` and refuses the batch with 问题分类不合法. The event-name gate (`awaitingServerEvents`) does not catch it, because the name itself is allowed.
-Fix, in `Core/PlayFeedbackLoop.swift` `issueEvent`: `guard let kind = choice.issueKind, kind != "STUCK" else { return nil }` until r17 is on production. The written feedback (`play/feedback/submit`) still goes. Lane C's version and its test are in `PlayFeedbackLoop.awaitingIssueKinds` and `PlayFeedbackLoopTests`.
+**L24 is missing two lines.** `e4574afce` says a score shows only from 3 reviews up, with the count. Only the data arrived:
 
-Checked on that commit and present: run layer, text copy when offline, both offline guards, no-code routes, team hint rows, flawless, keepGoing, deadline stop, safe messages.
-Not there yet: 城市日课 card (row 12), 节点漏斗 (row 13), score from 3 reviews up with the count (row 21), 难度 on `topic-detail` (part of L17; no row lists it). Rows 12 and 13 use `CityRetentionClient.opens(_:)`, which b19's `CityRetentionBridge` does not have. Carry it over: the 节点漏斗 menu row needs it to stay hidden in production, where its route is closed.
+1. `App/CheinDataL17TopicsLive.swift:634` is still `rating: detail.averageRating ?? 0`. It needs lane C's `rating(_:)` (`d178bca28`): 0 when `commentCount` is known and below 3.
+2. `CheinUI/Sources/L17Topics/Topics.swift` never reads `topic.reviews`. The 「· N 条评价」 text after the score (`:889`) is not there.
+
+So a topic with one review still shows its score today.
+
+Fixed there since the last read: STUCK is held back (`770f99ac3`). The same commit fixed a lane C mistake that is still on this branch: with no run id, 遇到问题 answered 收到了 even when nothing was queued. Take that version, not this branch's.
+Also there now: 城市日课, 节点漏斗, 难度. The launch switch `CheinUnservedFeature.playExtras` also gates the festival line, the clocks and 节点漏斗.
 
 # r17 port, lane C (L18, L22, L23, L16, L17, L21, L24, L27)
 
@@ -87,6 +91,7 @@ If b18 has these only on the old play page, the choice for rows 18 and 21 is **b
 | Round 5, run 51134464431, `core` | ran to the end. One C failure, `R17L23DeadlineSettleTests.testRunningReadInsideGraceIsReadAgainUntilTheEndState`: the code waited 2 s more after the end state; fixed in the code, not the test. The other failure (`WP04OwnerDecisionGuardTests`, `Core/AgePolicy.swift`) is in a file C did not touch |
 | Round 5, `appunit (04)` | `CheinRunLayerLiveTests` (lane C) passed. The shard failed on 17 tests in 7 classes C did not touch (design tokens, friend directory, profile favorites and avatar, roam hosts); six of the seven are in `TEST-TRIAGE.md`, `ProfileFavoritesReadTests` is not |
 | Round 5, `appunit (02)`, `(03)` | failed on 14 and 22 tests; no lane C test and no code C changed. 02: profile favorites, roam. 03: favorite detail, roam history, branch history fixture host, and `ReleasePlayerServiceAuditTests` (the signup document provider for `activity_host_data_sharing` is on; the provider is already in `ef699b748`) |
+| Round 5, `appunit (01)` | cancelled, no result |
 | Round 5, `cheinui` | failed on `RoutingTests` (three `official-*` pages owned by L02 and L11, same as at `ef699b748`). Its Swift Testing results are only in the artifact, which this session cannot download |
 
 Tests to run there: `cheinui`, `core`, and AppUnit shards 01, 03 and 04 (`CheinRunLayerLiveTests` is in 04, `CheinUsageLiveTests` in 01).
