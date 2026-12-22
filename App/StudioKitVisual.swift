@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import Foundation
 
 enum StudioKitVisualMotif: String, CaseIterable, Equatable {
@@ -593,7 +594,7 @@ private struct StudioKitVisualSession: View {
                     Label(submitTitle, systemImage: "checkmark.circle.fill")
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .disabled(game.answer == nil)
             }
 
@@ -605,7 +606,7 @@ private struct StudioKitVisualSession: View {
                 Label("重新开始", systemImage: "arrow.counterclockwise")
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .accessibilityHint("清除本次操作，恢复这道题的初始状态")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -671,7 +672,7 @@ private struct StudioKitVisualSession: View {
                             game.reveal(index)
                         } label: {
                             Rectangle()
-                                .fill(Color(red: 0.15, green: 0.26, blue: 0.34))
+                                .fill(Color(red: 0.15, green: 0.26, blue: 0.34)) // native-ok: fixed scene palette of the game art (city-play port)
                                 .overlay {
                                     Rectangle()
                                         .strokeBorder(Color.white.opacity(0.32), lineWidth: 1)
@@ -720,7 +721,7 @@ private struct StudioKitVisualSession: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(CheinColor.accent)
                             .accessibilityHidden(true)
 
                         Text(verbatim: game.cards[index])
@@ -746,8 +747,8 @@ private struct StudioKitVisualSession: View {
         Text("点选一块拼图，再点另一块交换位置。再次点选同一块可取消。")
             .font(.subheadline)
 
-        Toggle("对照原图", isOn: $showReference)
-        Toggle("显示图块编号", isOn: $showNumbers)
+        Toggle("对照原图", isOn: $showReference).toggleStyle(.chein)
+        Toggle("显示图块编号", isOn: $showNumbers).toggleStyle(.chein)
 
         if showNumbers {
             Text("编号按原图从左到右、从上到下排列，依次为 1 至 9。")
@@ -795,14 +796,14 @@ private struct StudioKitVisualSession: View {
                                             .strokeBorder(.white, lineWidth: 5)
                                             .overlay {
                                                 Rectangle()
-                                                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                                                    .strokeBorder(CheinColor.accent, lineWidth: 3)
                                             }
                                     }
                                 }
                                 .overlay(alignment: .bottomTrailing) {
                                     if selected {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.white, Color.accentColor)
+                                            .foregroundStyle(.white, CheinColor.accent)
                                             .padding(5)
                                     }
                                 }
@@ -865,7 +866,7 @@ private struct StudioKitVisualSession: View {
         Text("在遮罩上拖动手指，擦开至少 60% 的面积。")
             .font(.subheadline)
 
-        Toggle("逐格擦除（替代方式）", isOn: $useScratchGrid)
+        Toggle("逐格擦除（替代方式）", isOn: $useScratchGrid).toggleStyle(.chein)
 
         if useScratchGrid {
             Text("点按各格擦除该区域。每个完整格占总面积的 4%，可以与拖擦交替使用。")
@@ -873,13 +874,13 @@ private struct StudioKitVisualSession: View {
                 .foregroundStyle(.secondary)
         }
 
-        Color(red: 0.99, green: 0.94, blue: 0.79)
+        Color(red: 0.99, green: 0.94, blue: 0.79) // native-ok: fixed scene palette of the game art (city-play port)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 Text(verbatim: game.cards[0])
                     .font(.title3.bold())
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(Color(red: 0.12, green: 0.20, blue: 0.23))
+                    .foregroundStyle(Color(red: 0.12, green: 0.20, blue: 0.23)) // native-ok: fixed scene palette of the game art (city-play port)
                     .minimumScaleFactor(0.45)
                     .padding(22)
                     .accessibilityHidden(true)
@@ -928,7 +929,7 @@ private struct StudioKitVisualSession: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(
-                Color.accentColor.opacity(0.09),
+                CheinColor.accent.opacity(0.09),
                 in: RoundedRectangle(cornerRadius: 12)
             )
         } else {
@@ -998,7 +999,7 @@ private struct StudioKitVisualSession: View {
                     VStack(spacing: 7) {
                         Image(systemName: selected ? "checkmark.circle.fill" : "mappin.circle")
                             .font(.title3)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(CheinColor.accent)
                             .accessibilityHidden(true)
 
                         Text(verbatim: game.cards[index])
@@ -1056,7 +1057,7 @@ private struct StudioKitVisualSession: View {
             } label: {
                 VStack(spacing: 8) {
                     Image(systemName: selected ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(CheinColor.accent)
                         .accessibilityHidden(true)
                     Text(verbatim: game.cards[index])
                         .font(.body.weight(.medium))
@@ -1114,7 +1115,7 @@ private struct StudioKitVisualSession: View {
                 Label("撤销最后一个字", systemImage: "delete.left")
                     .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .disabled(game.letters.isEmpty)
         }
         .padding(14)
@@ -1159,13 +1160,13 @@ private extension View {
     func studioKitVisualSurface(selected: Bool) -> some View {
         self
             .background(
-                selected ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.09),
+                selected ? CheinColor.accent.opacity(0.15) : Color.secondary.opacity(0.09),
                 in: RoundedRectangle(cornerRadius: 12)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(
-                        selected ? Color.accentColor : Color.secondary.opacity(0.32),
+                        selected ? CheinColor.accent : Color.secondary.opacity(0.32),
                         lineWidth: selected ? 2 : 1
                     )
                     .allowsHitTesting(false)
@@ -1202,9 +1203,9 @@ private struct StudioKitVisualArtwork: View {
                 Path(bounds),
                 with: .linearGradient(
                     Gradient(colors: [
-                        Color(red: 0.08, green: 0.24, blue: 0.35),
-                        Color(red: 0.12, green: 0.48, blue: 0.50),
-                        Color(red: 0.46, green: 0.70, blue: 0.63)
+                        Color(red: 0.08, green: 0.24, blue: 0.35), // native-ok: fixed scene palette of the game art (city-play port)
+                        Color(red: 0.12, green: 0.48, blue: 0.50), // native-ok: fixed scene palette of the game art (city-play port)
+                        Color(red: 0.46, green: 0.70, blue: 0.63) // native-ok: fixed scene palette of the game art (city-play port)
                     ]),
                     startPoint: .zero,
                     endPoint: CGPoint(x: 300, y: 300)
@@ -1272,7 +1273,7 @@ private struct StudioKitVisualArtwork: View {
             symbol.shading = .color(Color.black.opacity(0.22))
             context.draw(symbol, in: rect.offsetBy(dx: 2, dy: 5))
 
-            symbol.shading = .color(Color(red: 1, green: 0.91, blue: 0.62))
+            symbol.shading = .color(Color(red: 1, green: 0.91, blue: 0.62)) // native-ok: fixed scene palette of the game art (city-play port)
             context.draw(symbol, in: rect)
         }
         .clipped()
@@ -1344,9 +1345,9 @@ private struct StudioKitVisualScratchMask: View {
                 path,
                 with: .linearGradient(
                     Gradient(colors: [
-                        Color(red: 0.28, green: 0.37, blue: 0.44),
-                        Color(red: 0.55, green: 0.64, blue: 0.69),
-                        Color(red: 0.29, green: 0.40, blue: 0.48)
+                        Color(red: 0.28, green: 0.37, blue: 0.44), // native-ok: fixed scene palette of the game art (city-play port)
+                        Color(red: 0.55, green: 0.64, blue: 0.69), // native-ok: fixed scene palette of the game art (city-play port)
+                        Color(red: 0.29, green: 0.40, blue: 0.48) // native-ok: fixed scene palette of the game art (city-play port)
                     ]),
                     startPoint: .zero,
                     endPoint: CGPoint(x: size.width, y: size.height)
@@ -1366,7 +1367,7 @@ private struct StudioKitVisualRubSurface: View {
     @State private var previousPoint: CGPoint? = nil
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { proxy in // native-ok: game canvas sized to its frame (city-play port)
             Color.clear
                 .contentShape(Rectangle())
                 .gesture(

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 
 private func studioBranchMapNumbers(_ numbers: [Int]) -> String {
     numbers.isEmpty ? "无" : numbers.map { String($0) }.joined(separator: "、")
@@ -258,7 +259,7 @@ private struct StudioBranchMapPanel: View {
                         .accessibilityHint("选择此场景并查看改线选项")
                     }
                 }
-            }
+            }.cheinListSkin()
         }
     }
 
@@ -312,7 +313,7 @@ private struct StudioBranchMapPanel: View {
                     .accessibilityLabel(Text(verbatim: "改为" + route.studioBranchMapTitle))
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             if scene.game == .fork { Text("分支选择只能设为共同。").font(.footnote) }
             if let edit = lastEdit {
                 Button {

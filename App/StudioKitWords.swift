@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import Foundation
 
 enum StudioKitWordsKind: String, CaseIterable {
@@ -363,7 +364,7 @@ struct StudioKitWords: View {
                           ? "checkmark.circle.fill"
                           : "circle")
                         .foregroundStyle(
-                            selected ? Color.accentColor : Color.secondary
+                            selected ? CheinColor.accent : Color.secondary
                         )
                         .accessibilityHidden(true)
 
@@ -386,14 +387,14 @@ struct StudioKitWords: View {
                 .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                 .background(
                     selected
-                        ? Color.accentColor.opacity(0.12)
+                        ? CheinColor.accent.opacity(0.12)
                         : Color.secondary.opacity(0.08),
                     in: RoundedRectangle(cornerRadius: 14)
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: 14)
                         .strokeBorder(
-                            selected ? Color.accentColor : Color.clear,
+                            selected ? CheinColor.accent : Color.clear,
                             lineWidth: 2
                         )
                 }
@@ -454,7 +455,7 @@ struct StudioKitWords: View {
                         )
                         .frame(maxWidth: .infinity, minHeight: 32)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cheinSecondary)
                     .accessibilityLabel(
                         Text(verbatim: "认同判断 \(index + 1)，\(board.cards[index])")
                     )
@@ -463,7 +464,7 @@ struct StudioKitWords: View {
                 .padding(14)
                 .background(
                     selected
-                        ? Color.accentColor.opacity(0.12)
+                        ? CheinColor.accent.opacity(0.12)
                         : Color.secondary.opacity(0.08),
                     in: RoundedRectangle(cornerRadius: 14)
                 )
@@ -510,7 +511,7 @@ struct StudioKitWords: View {
                 Button("解锁并重新选择") {
                     draft.resumeEditing()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
                 .controlSize(.large)
             }
         } else {
@@ -531,7 +532,7 @@ struct StudioKitWords: View {
                     Label("锁定我的预测", systemImage: "lock")
                         .frame(maxWidth: .infinity, minHeight: 32)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .controlSize(.large)
                 .disabled(draft.selectedIndex == nil)
             }
@@ -575,14 +576,14 @@ struct StudioKitWords: View {
                         )
                         .frame(maxWidth: .infinity, minHeight: 32)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cheinSecondary)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     selected
-                        ? Color.accentColor.opacity(0.12)
+                        ? CheinColor.accent.opacity(0.12)
                         : Color.secondary.opacity(0.08),
                     in: RoundedRectangle(cornerRadius: 16)
                 )
@@ -604,7 +605,7 @@ struct StudioKitWords: View {
                     }
                     .disabled(index >= board.cards.count - 1)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
 
                 if selected {
                     Text("切换身份卡会取消当前选择。")
@@ -633,7 +634,7 @@ struct StudioKitWords: View {
 
             TextField("请输入整数", text: $draft.input)
                 .keyboardType(.numberPad)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                 .font(.title3.monospacedDigit())
                 .focused($inputFocused)
                 .submitLabel(.done)
@@ -688,7 +689,7 @@ struct StudioKitWords: View {
                     VStack(spacing: 10) {
                         Image(systemName: "tag.fill")
                             .font(.title2)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(CheinColor.accent)
                             .accessibilityHidden(true)
 
                         Text(verbatim: value)
@@ -699,12 +700,12 @@ struct StudioKitWords: View {
                     .padding(20)
                     .frame(maxWidth: .infinity)
                     .background(
-                        Color.accentColor.opacity(0.10),
+                        CheinColor.accent.opacity(0.10),
                         in: RoundedRectangle(cornerRadius: 16)
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: 16)
-                            .strokeBorder(Color.accentColor.opacity(0.5))
+                            .strokeBorder(CheinColor.accent.opacity(0.5))
                     }
                     .privacySensitive()
 
@@ -716,7 +717,7 @@ struct StudioKitWords: View {
                 Button("返回修改") {
                     draft.resumeEditing()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
                 .controlSize(.large)
 
                 submissionButton(kind == .note ? "确认封存短笺" : "确认上交名牌")
@@ -735,7 +736,7 @@ struct StudioKitWords: View {
                     )
                     .frame(maxWidth: .infinity, minHeight: 32)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .controlSize(.large)
                 .disabled(kind.normalizedInput(draft.input) == nil)
             }
@@ -781,7 +782,7 @@ struct StudioKitWords: View {
                         }
                     }
                 }
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .focused($inputFocused)
@@ -845,7 +846,7 @@ struct StudioKitWords: View {
             Text(title)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
         .controlSize(.large)
         .disabled(draft.submission(for: board) == nil)
     }

@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 /// Inside a verified team channel. The captain is checked again at launch, both here and by the server.
 @MainActor struct StudioDirectoryBrowser: View {
@@ -151,7 +152,7 @@ import SwiftUI
                 }
                 if cursor != nil { Button("查看更早的记录") { query = UUID() }.disabled(busy) }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("公开版本变更")
         .privacySensitive()
         .onChange(of: current) { _, _ in entries = []; cursor = nil; query = UUID() }
@@ -309,7 +310,7 @@ private struct StudioReportResult: View {
                 if operation != nil { ProgressView() }
                 if !message.isEmpty { Text(LocalizedStringKey(message)) }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("我的作品举报")
         .disabled(operation != nil)
         .onChange(of: ready, initial: true) { _, active in

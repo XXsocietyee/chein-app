@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 extension StudioChannelState {
     var canPollTeam: Bool { !finished && peers?.isEmpty == false }
@@ -264,7 +265,7 @@ struct StudioClipStage: Hashable {
                     }
                 }
             } else { Text("测试会话已失效") }
-        }
+        }.cheinListSkin()
         .disabled(operation != nil)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
             if current { StudioPerformanceMeter(scene: StudioPerformanceMeter.label(game: room?.game, field: room?.field)) }
@@ -388,7 +389,7 @@ struct StudioClipStage: Hashable {
                     Button { submit(options[index], room) } label: {
                         Text(verbatim: options[index]).frame(maxWidth: .infinity, minHeight: 58)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cheinSecondary)
                     .accessibilityIdentifier("studio.channel.card.\(index)")
                 }
             }
@@ -906,7 +907,7 @@ struct StudioClipStage: Hashable {
                     Button("现场观察") { verifyVisit(nil) }
                 }
                 Button("闭场或室内查档") { route = .archive }
-            }.buttonStyle(.bordered)
+            }.buttonStyle(.cheinSecondary)
             if let route {
                 if route == .field && canVisit {
                     Text("确认开放情况，在安全的公共区域停稳后观察。看不清可切换查档。")
@@ -926,11 +927,11 @@ struct StudioClipStage: Hashable {
                     }
                     Text(verbatim: evidence).accessibilityIdentifier("studio.channel.evidence")
                 }
-                TextField("输入答案", text: $entry).textFieldStyle(.roundedBorder)
+                TextField("输入答案", text: $entry).textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .accessibilityIdentifier("studio.channel.siteAnswer")
                 Button("提交答案") { submit(entry) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
                     .disabled(entry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
@@ -956,11 +957,11 @@ struct StudioClipStage: Hashable {
                 }.buttonStyle(.borderless)
             }
             if revealed || reduced {
-                Button("已读线索") { submit("reveal:scratch") }.buttonStyle(.bordered)
+                Button("已读线索") { submit("reveal:scratch") }.buttonStyle(.cheinSecondary)
             }
         } else {
             Button("点按或轻摇  \(pulses) / 3") { pulse() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .cyOnShake(enabled: enabled && !reduced) { pulse() }
         }
     }

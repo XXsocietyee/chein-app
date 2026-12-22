@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import UniformTypeIdentifiers
 
 @MainActor struct StudioRouteSurvey: View {
@@ -81,7 +82,7 @@ private struct SurveyFile: FileDocument {
                     if !message.isEmpty { Text(verbatim: message) }
                 } footer: { Text("清单只列场号、测量数值与核对项。改稿后需重新采样。") }
             } else if !message.isEmpty { Text(verbatim: message) }
-        }
+        }.cheinListSkin()
         .opacity(phase == .active ? 1 : 0)
         .onAppear {
             guard sheet == nil else { return }

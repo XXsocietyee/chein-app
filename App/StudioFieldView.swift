@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import CoreLocation
 #if DEBUG
 import AVFoundation
@@ -116,12 +117,12 @@ struct StudioFieldAttempt {
                 ForEach(RadioSound.Ambience.allCases, id: \.rawValue) { item in
                     Text(verbatim: item.rawValue).tag(item)
                 }
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             RadioSoundControl(sound: .ambience(ambient)).id(ambient.rawValue)
             Button("选用「\(ambient.rawValue)」", action: acknowledge).accessibilityIdentifier("studio.field.continue")
         case "beacon", "filter", "duet", "dial": oneShot
         case "walk":
-            Toggle("下雨或不便出门", isOn: $raining)
+            Toggle("下雨或不便出门", isOn: $raining).toggleStyle(.chein)
             RadioWalk(raining: raining, brief: false, studio: true) { _ in acknowledge() }
         case "clip":
             // Signed rooms include the equivalent text in the prompt. Local drafts keep it in clueB.
@@ -197,13 +198,13 @@ struct StudioFieldAttempt {
                 Button("直接看预写建议") { request = nil; present(nil) }
             } else {
                 StudioWeatherSuggestion(raining: $settings.raining)
-                Toggle("雨天", isOn: $settings.raining)
-                Toggle("只有十分钟", isOn: $settings.brief)
+                Toggle("雨天", isOn: $settings.raining).toggleStyle(.chein)
+                Toggle("只有十分钟", isOn: $settings.brief).toggleStyle(.chein)
                 Picker("叙事角色", selection: $settings.role) {
                     ForEach(StudioDirector.Role.allCases, id: \.self) { role in
                         Text(verbatim: role.rawValue).tag(role)
                     }
-                }.pickerStyle(.segmented)
+                }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
                 if settings.role == .guide, recommending, let priorGuideFocus {
                     Picker(priorGuideFocus == .voice ? "上回建议人物线" : "上回建议物证线", selection: $preference) {
                         ForEach(StudioDirector.Preference.allCases, id: \.self) { item in
@@ -213,7 +214,7 @@ struct StudioFieldAttempt {
                 }
                 if settings.role == .guide && preference == .adaptive {
                     TextField("想追问谁或哪件物证？", text: $question)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                         .autocorrectionDisabled()
                         .disabled(speech.listening)
                         .onChange(of: question) { _, q in if q.count > 120 { question = String(q.prefix(120)) } }
@@ -304,10 +305,10 @@ struct StudioFieldAttempt {
             }
         } else {
             StudioWeatherSuggestion(raining: $raining)
-            Toggle("雨天", isOn: $raining)
-            Toggle("只有十分钟", isOn: $brief)
+            Toggle("雨天", isOn: $raining).toggleStyle(.chein)
+            Toggle("只有十分钟", isOn: $brief).toggleStyle(.chein)
             TextField("想追问谁或哪件物证？", text: $question)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                 .onChange(of: question) { _, q in if q.count > 120 { question = String(q.prefix(120)) } }
             Button(recommending ? "推荐路线" : "寻找线索") { asking = true }
                 .disabled(asking).accessibilityIdentifier("studio.director.ask")

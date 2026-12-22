@@ -1,5 +1,6 @@
 import AVKit
 import SwiftUI
+import CheinDesign
 
 @MainActor struct RadioEpisodeView: View {
     @Environment(\.dismiss) private var dismiss
@@ -43,7 +44,7 @@ import SwiftUI
                 }
             }
             .lineSpacing(4)
-            .background(Color(red: 0.04, green: 0.105, blue: 0.11).ignoresSafeArea())
+            .background(Color(red: 0.04, green: 0.105, blue: 0.11).ignoresSafeArea()) // native-ok: fixed scene palette of the game art (city-play port)
             .navigationTitle("零点以前的回声")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,7 +81,7 @@ import SwiftUI
             }
         }
         .preferredColorScheme(.dark)
-        .tint(Color(red: 1, green: 0.79, blue: 0.49))
+        .tint(Color(red: 1, green: 0.79, blue: 0.49)) // native-ok: fixed scene palette of the game art (city-play port)
         .task {
             do {
                 let loaded = try await Task.detached(priority: .userInitiated) { try RadioEdition.load() }.value
@@ -112,7 +113,7 @@ import SwiftUI
 
     private var opening: some View {
         Group {
-            Image(systemName: "radio.fill").font(.system(size: 48)).foregroundStyle(.orange)
+            Image(systemName: "radio.fill").font(.system(size: 48)).foregroundStyle(.orange) // native-ok: game glyph sized to its tile, not reading text (city-play port)
             Text("最后一班节目").font(.largeTitle.bold())
             Text("明天一早，旧电台就要拆了。小满说，十七秒的告别被人剪走了。阿禾说，那十七秒从来没播过。")
             Text("你是当晚的值班员。从家里的录像开始，找回这段空白，再决定谁能听见它。")
@@ -120,11 +121,11 @@ import SwiftUI
             Picker("天气", selection: $run.raining) {
                 Text("晴天").tag(false)
                 Text("雨天").tag(true)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             Picker("可用时间", selection: $run.minutes) {
                 Text("10 分钟 · 室内").tag(10)
                 Text("35 分钟 · 可散步").tag(35)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             Text("免费中文剧 · 单人 / 同屏 / 附近双机。仅本机记进度，不计分。雨天留在室内，天气由你选择。").font(.footnote)
             primary("装上母带", id: "radio.start") { run.advance() }
             studioTools
@@ -134,7 +135,7 @@ import SwiftUI
     private var studioTools: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button("创作与试玩 · 待 UI 设计") { studio = true }
-                .buttonStyle(.bordered).accessibilityIdentifier("radio.studio")
+                .buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.studio")
             PlayReviewView(storyID: Self.reviewID, version: 1, sceneID: nil)
         }
     }
@@ -163,7 +164,7 @@ import SwiftUI
             } else {
                 if current == 1 {
                     TextField("想问小满什么？可留空", text: $question)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                         .accessibilityIdentifier("radio.question")
                         .onChange(of: question) { _, value in
                             if value.count > 120 { question = String(value.prefix(120)) }
@@ -203,7 +204,7 @@ import SwiftUI
 
     private func primary(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(verbatim: title).bold().frame(maxWidth: .infinity, minHeight: 38) }
-            .buttonStyle(.borderedProminent).foregroundStyle(.black).accessibilityIdentifier(id)
+            .buttonStyle(.cheinPrimary).foregroundStyle(.black).accessibilityIdentifier(id)
     }
 }
 
@@ -238,7 +239,7 @@ private struct RadioQuestion: View {
             ForEach(text.indices, id: \.self) { i in
                 Button { if i == answer { onSolved() } else { wrong = true } } label: {
                     Text(verbatim: text[i]).frame(maxWidth: .infinity, minHeight: 36)
-                }.buttonStyle(.bordered).accessibilityIdentifier("radio.answer.\(i)")
+                }.buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.answer.\(i)")
             }
             if wrong { Text(verbatim: error).accessibilityIdentifier("radio.wrong") }
             if hint > 0 { Text(verbatim: hints[hint - 1]) }
@@ -277,7 +278,7 @@ struct RadioPartners: View {
             Picker("合作方式", selection: $linked) {
                 Text("单人或同屏").tag(false)
                 Text("附近双机").tag(true)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             if linked {
                 RadioDuet { done(true) }
             } else {
@@ -288,6 +289,6 @@ struct RadioPartners: View {
                         hints: ["先分清两份记录。","母带给出小时。","选 23 时 17 分。"]) { done(false) }
                 }
             }
-        }.buttonStyle(.bordered)
+        }.buttonStyle(.cheinSecondary)
     }
 }

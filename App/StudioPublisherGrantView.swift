@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 /// This panel manages a member's publishing permission only. It never lists a work.
 @MainActor struct StudioPublisherGrantView: View {
@@ -50,7 +51,7 @@ import SwiftUI
                     }
                     if prior.canApply {
                         Section("申请个人资格") {
-                            Toggle("我同意仅在 TEST 免费公开发布，并承担作品原创与内容安全责任。", isOn: $accepted)
+                            Toggle("我同意仅在 TEST 免费公开发布，并承担作品原创与内容安全责任。", isOn: $accepted).toggleStyle(.chein)
                                 .accessibilityIdentifier("studio.publisher.grant.accept")
                             Button(prior.status == .none ? "申请发布资格" : "重新申请发布资格") {
                                 confirming = .apply(.init(requestId: UUID(), accepted: accepted,
@@ -62,7 +63,7 @@ import SwiftUI
                     }
                 }
             }
-        }
+        }.cheinListSkin()
         .privacySensitive()
         .disabled(operation != nil)
         .navigationTitle("个人公开发布资格")
@@ -233,7 +234,7 @@ import SwiftUI
             SecureField("测试证件号码", text: $card)
                 .textInputAutocapitalization(.characters)
                 .accessibilityIdentifier("studio.identity.card")
-            Toggle("我单独同意将姓名和证件号码提交给 TEST 后端用于发布者身份登记。", isOn: $consent)
+            Toggle("我单独同意将姓名和证件号码提交给 TEST 后端用于发布者身份登记。", isOn: $consent).toggleStyle(.chein)
                 .accessibilityIdentifier("studio.identity.consent")
             Button("登记测试身份") { confirm = true }
                 .disabled(!ready)

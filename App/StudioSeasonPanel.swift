@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 struct StudioSeason: Decodable, Equatable {
     struct Site: Decodable, Equatable, Identifiable {
@@ -288,7 +289,7 @@ enum StudioSeasonRoute {
                     Button("加载更早记录") { job = Job(more: true) }
                 }
             }
-        }
+        }.cheinListSkin()
         .privacySensitive()
         .navigationTitle("TEST 我的地点挑战")
         .confirmationDialog("确认提交本次异议？", isPresented: Binding(

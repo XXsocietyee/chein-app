@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// The always-available guide during roam and play: a toolbar button (sparkles + the data-file identity) that opens
 /// a half sheet with "now" (place / stop / weather), this visit's reviewed lines, and the owner's prompts.
@@ -59,7 +60,7 @@ struct AIGuideSheet: View {
             List {
                 Section { AIGuideNowSection(context: context, weather: weather, speaking: voice.speakingID != nil) }
                 if context.surface == .play {
-                    Toggle(isOn: $brief) { Text(verbatim: locale.pick("赶时间，只听重点", "Short on time")) }
+                    Toggle(isOn: $brief) { Text(verbatim: locale.pick("赶时间，只听重点", "Short on time")) }.toggleStyle(.chein)
                         .onChange(of: brief) { _, _ in voice.stop() }
                         .accessibilityIdentifier("aiGuide.brief")
                 }

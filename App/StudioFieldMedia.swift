@@ -209,7 +209,7 @@ struct StudioTapeObservation {
             Picker("合作方式", selection: $linked) {
                 Text("单人或同屏").tag(false)
                 Text("附近双机").tag(true)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
             if linked {
                 RadioDuet(challenge: challenge) { done(challenge.combined) }
             } else {
@@ -219,7 +219,7 @@ struct StudioTapeObservation {
                 else { Button("展开下半张") { sawBottom = true } }
                 if sawTop && sawBottom {
                     TextField("从上到下拼成四位数字", text: $entry)
-                        .textFieldStyle(.roundedBorder).keyboardType(.numberPad)
+                        .textFieldStyle(.roundedBorder).keyboardType(.numberPad) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                         .onChange(of: entry) { _, value in
                             entry = String(value.filter { $0.isASCII && $0.isNumber }.prefix(4))
                             wrong = false

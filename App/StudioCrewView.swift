@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 @MainActor struct StudioChannelEntryView: View {
     @ObservedObject var session: AppSession
@@ -134,7 +135,7 @@ import SwiftUI
                     }
                 }
             } else { Text("登录会话已变化，请重新打开。") }
-        }
+        }.cheinListSkin()
         .privacySensitive()
         .opacity(phase == .active ? 1 : 0)
         .disabled(task != nil)

@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import SwiftUI
+import CheinDesign
 
 struct StudioPublicPanelState {
     enum Action: String {
@@ -329,7 +330,7 @@ struct StudioPublicPanel: View {
             } else {
                 Text("请使用当前作者账号，在应用活跃时查看有效的已审版本。")
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("TEST 免费公开管理")
         .onAppear {
             if scope != owner { reset(); owner = scope }
@@ -378,8 +379,8 @@ struct StudioPublicPanel: View {
                     if model.possibleAppeal != nil {
                         Text("同一资格下，原稿被审核员拒绝或撤销后再次申请，将由其他审核员处理申诉。作者自行撤回或撤销不会产生新的申诉。")
                     }
-                    Toggle("确认已取得全部素材授权", isOn: $draft.materials)
-                    Toggle("确认已完成隐私审核", isOn: $draft.privacy)
+                    Toggle("确认已取得全部素材授权", isOn: $draft.materials).toggleStyle(.chein)
+                    Toggle("确认已完成隐私审核", isOn: $draft.privacy).toggleStyle(.chein)
                     action(.apply, model).disabled(!draft.materials || !draft.privacy)
                 }
                 if model.allows(.withdraw, at: now) { action(.withdraw, model) }
@@ -406,7 +407,7 @@ struct StudioPublicPanel: View {
                 }
             }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .disabled(task != nil)
     }
 

@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 struct StudioCompletionCard: Decodable, Equatable, Identifiable, Sendable {
     let cardId: UUID
@@ -203,7 +204,7 @@ struct StudioCompletionPage: Decodable, Sendable {
                     Button("加载更多凭证") { load(before: id) }
                 }
             }
-        }
+        }.cheinListSkin()
         .disabled(pending != nil)
         .privacySensitive()
         .navigationTitle("TEST 我的通关凭证")

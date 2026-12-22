@@ -1,6 +1,7 @@
 #if DEBUG
 import CryptoKit
 import SwiftUI
+import CheinDesign
 
 struct StudioManuscript: Decodable {
     let submissionId, vaultId, projectId: UUID
@@ -111,7 +112,7 @@ struct StudioRevisionDraft: Codable {
                     }
                 }
             }
-        }
+        }.cheinListSkin()
         .privacySensitive()
         .navigationTitle("取回与续作")
         .disabled(task != nil)

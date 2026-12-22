@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import Foundation
 import AVFoundation
 import Combine
@@ -620,7 +621,7 @@ private final class StudioKitRhythmAudio: ObservableObject {
     @Published private(set) var playbackError: String?
     @Published private(set) var voice: VoiceState = .idle
 
-    private var player: AVAudioPlayer?
+    private var player: AVAudioPlayer? // native-ok: plays back the author's own clip, not a UI sound (city-play port)
     private var engine: AVAudioEngine?
     private var tappedNode: AVAudioInputNode?
     private var meter: StudioKitRhythmPeakMeter?
@@ -679,7 +680,7 @@ private final class StudioKitRhythmAudio: ObservableObject {
             // ambient 遵循系统静音开关，并允许其他应用继续播放。
             try activate(.ambient, mode: .default)
 
-            let player = try AVAudioPlayer(data: data)
+            let player = try AVAudioPlayer(data: data) // native-ok: plays back the author's own clip, not a UI sound (city-play port)
             player.numberOfLoops = 0
 
             guard player.prepareToPlay(), player.play() else {
@@ -921,7 +922,7 @@ private struct StudioKitRhythmBars: View {
                             .fill(
                                 values[index] == 0
                                     ? Color.secondary.opacity(0.4)
-                                    : Color.accentColor
+                                    : CheinColor.accent
                             )
                             .frame(height: height(for: values[index]))
                     }
@@ -1190,7 +1191,7 @@ struct StudioKitRhythm: View {
             Label("试听", systemImage: "speaker.wave.2")
                 .frame(minHeight: 32)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .accessibilityLabel(Text("试听\(board.cards[index])"))
     }
 
@@ -1206,7 +1207,7 @@ struct StudioKitRhythm: View {
             )
             .frame(minHeight: 32)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .disabled(play.revealed.contains(index))
         .accessibilityLabel(
             Text("\(board.cards[index])，\(play.revealed.contains(index) ? "谱面已展开" : "查看图形节奏")")
@@ -1288,7 +1289,7 @@ struct StudioKitRhythm: View {
                 Label("试听当前组合", systemImage: "play.fill")
                     .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .disabled(!previewLevels.contains(where: { $0 > 0 }))
 
             playbackFeedback
@@ -1318,8 +1319,8 @@ struct StudioKitRhythm: View {
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
-        .tint(selected ? Color.accentColor : Color.secondary)
+        .buttonStyle(.cheinSecondary)
+        .tint(selected ? CheinColor.accent : Color.secondary)
         .accessibilityLabel(
             Text("\(board.cards[track])，\(level == 0 ? "0 档静音" : "\(level) 档")")
         )
@@ -1335,7 +1336,7 @@ struct StudioKitRhythm: View {
                 Label("停止试听", systemImage: "stop.fill")
                     .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
         }
 
         if let message = audio.playbackError {
@@ -1376,7 +1377,7 @@ struct StudioKitRhythm: View {
                     guard scenePhase == .active else { return }
                     audio.requestPermission()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
 
             case .requesting:
                 Text("正在等待麦克风授权。")
@@ -1387,7 +1388,7 @@ struct StudioKitRhythm: View {
                     guard scenePhase == .active else { return }
                     audio.beginListening()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
 
             case .denied:
                 Label("麦克风权限未开启，可以使用下方四拍点按。", systemImage: "mic.slash")
@@ -1397,7 +1398,7 @@ struct StudioKitRhythm: View {
                     guard scenePhase == .active else { return }
                     audio.requestPermission()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
 
             case .listening:
                 Label("正在检测，请轻声说话。", systemImage: "waveform")
@@ -1407,7 +1408,7 @@ struct StudioKitRhythm: View {
                 Button("取消检测", role: .cancel) {
                     audio.cancelListening()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
 
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.circle")
@@ -1417,7 +1418,7 @@ struct StudioKitRhythm: View {
                     guard scenePhase == .active else { return }
                     audio.beginListening()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
 
             case .passed:
                 Label("已检测到声音，可以提交。", systemImage: "checkmark.circle.fill")
@@ -1427,7 +1428,7 @@ struct StudioKitRhythm: View {
                     guard scenePhase == .active else { return }
                     audio.beginListening()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
 
                 submitButton("提交声音表达")
             }
@@ -1442,7 +1443,7 @@ struct StudioKitRhythm: View {
                 Label("替代方式 · 四拍点按", systemImage: "hand.tap")
                     .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
         }
     }
 
@@ -1466,7 +1467,7 @@ struct StudioKitRhythm: View {
                         .font(.title2)
                         .foregroundStyle(
                             index < play.beats
-                                ? Color.accentColor
+                                ? CheinColor.accent
                                 : Color.secondary
                         )
 
@@ -1490,13 +1491,13 @@ struct StudioKitRhythm: View {
                 )
                 .frame(maxWidth: .infinity, minHeight: 52)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cheinPrimary)
             .disabled(play.beats == 4)
 
             Button("重新打四拍") {
                 play.resetBeats()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .disabled(play.beats == 0)
 
             submitButton("提交四拍表达")
@@ -1506,7 +1507,7 @@ struct StudioKitRhythm: View {
                 play.tapMode = false
                 audio.cancelListening()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
         }
     }
 
@@ -1539,7 +1540,7 @@ struct StudioKitRhythm: View {
                             Label("闻香 · 揭晓感官词", systemImage: "leaf")
                                 .frame(minHeight: 32)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cheinSecondary)
                         .accessibilityLabel(Text("揭晓香签 \(index + 1) 的感官词"))
                     }
                 }
@@ -1590,7 +1591,7 @@ struct StudioKitRhythm: View {
                 Button("暂停观察") {
                     pauseObservation()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
             } else {
                 Button(
                     play.observation.seconds == 0
@@ -1604,13 +1605,13 @@ struct StudioKitRhythm: View {
                         target: board.number
                     )
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
             }
 
             Button("重新计时") {
                 play.observation.reset()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .disabled(
                 !play.observation.isRunning &&
                 play.observation.seconds == 0
@@ -1680,7 +1681,7 @@ struct StudioKitRhythm: View {
             if play.stamped {
                 Label("本局已盖章", systemImage: "checkmark.seal.fill")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(CheinColor.accent)
 
                 Text("印记已落在 \(board.cards[0])，请手动提交。")
                     .font(.subheadline)
@@ -1692,7 +1693,7 @@ struct StudioKitRhythm: View {
                     Label("为本局盖章", systemImage: "seal")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
             }
 
             submitButton("提交本局印记")
@@ -1733,7 +1734,7 @@ struct StudioKitRhythm: View {
                 Label("刷新北京时间", systemImage: "arrow.clockwise")
                     .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
 
             Button("提交时段路线") {
                 guard scenePhase == .active else { return }
@@ -1750,7 +1751,7 @@ struct StudioKitRhythm: View {
                 windowMessage = nil
                 submit?(answer)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cheinPrimary)
             .disabled(!window.contains(date: windowSample))
 
             if let windowMessage {
@@ -1850,8 +1851,8 @@ struct StudioKitRhythm: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
-        .tint(selected ? Color.accentColor : Color.secondary)
+        .buttonStyle(.cheinSecondary)
+        .tint(selected ? CheinColor.accent : Color.secondary)
         .accessibilityLabel(Text("选择\(title)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1877,7 +1878,7 @@ struct StudioKitRhythm: View {
             Text(title)
                 .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
         .disabled(!isReady || scenePhase != .active)
     }
 }

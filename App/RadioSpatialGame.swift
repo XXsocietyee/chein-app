@@ -4,6 +4,7 @@ import CryptoKit
 import RealityKit
 import Metal
 import SwiftUI
+import CheinDesign
 import UIKit
 
 /// Both surfaces submit the same three symbols. A tracking failure never advances the recording.
@@ -183,7 +184,7 @@ struct RadioTuningFlight {
     @ViewBuilder private var controls: some View {
         if mode != .flat {
             Button("切换到平面信标") { useFlat("") }
-                .buttonStyle(.bordered).accessibilityIdentifier("radio.beacons.flat")
+                .buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.beacons.flat")
         } else if !voiceOver {
             Button("3D 球台练习 · 无需相机") {
                 guard MTLCreateSystemDefaultDevice() != nil, PlayKitSpatialRenderBudget.current != .fallback else {
@@ -192,7 +193,7 @@ struct RadioTuningFlight {
                 }
                 feedback = ""
                 mode = .practice
-            }.buttonStyle(.bordered).accessibilityIdentifier("radio.beacons.practice")
+            }.buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.beacons.practice")
             if ARWorldTrackingConfiguration.isSupported {
                 Text("桌面 AR 仅在安全处停稳后使用，无需走动。").font(.footnote)
                 Button("使用桌面 AR") {
@@ -203,7 +204,7 @@ struct RadioTuningFlight {
                     }
                     feedback = ""
                     mode = .authorizing
-                }.buttonStyle(.bordered).accessibilityIdentifier("radio.beacons.ar")
+                }.buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.beacons.ar")
             }
         }
     }
@@ -296,7 +297,7 @@ struct RadioTuningFlight {
             config.planeDetection = [.horizontal]
             view.session.run(config)
         } else {
-            view.environment.background = .color(UIColor(red: 0.025, green: 0.060, blue: 0.070, alpha: 1))
+            view.environment.background = .color(UIColor(red: 0.025, green: 0.060, blue: 0.070, alpha: 1)) // native-ok: fixed scene palette of the game art (city-play port)
             coordinator.mount(in: view, at: .zero, yaw: 0)
         }
         return view
@@ -480,7 +481,7 @@ struct RadioTuningFlight {
         }
 
         private func buildTable() {
-            let felt = UIColor(red: 0.05, green: 0.30, blue: 0.28, alpha: 1)
+            let felt = UIColor(red: 0.05, green: 0.30, blue: 0.28, alpha: 1) // native-ok: fixed scene palette of the game art (city-play port)
             _ = fixedBlock(size: [0.323, 0.012, 0.35], at: [0, -0.006, 0], color: felt, restitution: 0.1, parent: tray)
             // The front rail stays low so the player sees the ball in its cradle.
             for side: Float in [-1, 1] {
@@ -501,7 +502,7 @@ struct RadioTuningFlight {
 
         private func makeBeacon(_ signal: Signal) -> Entity {
             let body = Entity()
-            let caseColor = UIColor(red: 0.28, green: 0.13, blue: 0.06, alpha: 1)
+            let caseColor = UIColor(red: 0.28, green: 0.13, blue: 0.06, alpha: 1) // native-ok: fixed scene palette of the game art (city-play port)
             let cabinet = fixedBlock(size: [0.078, 0.060, 0.062], at: [0, -0.012, 0],
                                      color: caseColor, restitution: 0.9, parent: body)
             cabinet.name = signal.rawValue

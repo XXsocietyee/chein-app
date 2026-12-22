@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import SwiftUI
+import CheinDesign
 
 struct StudioTrialSummary: Decodable, Equatable {
     let submissionId: UUID
@@ -211,7 +212,7 @@ struct StudioTrialPanel: View {
                         .foregroundStyle(.secondary)
                 }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("TEST 证据审核汇总")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

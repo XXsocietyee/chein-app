@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import CheinDesign
 
 /// Story, prompt, hint and success text are owned by the Studio scene runner.
 @MainActor struct StudioSiteView: View {
@@ -35,7 +36,7 @@ import SwiftUI
                             .accessibilityIdentifier("studio.site.evidence")
                     }
                     TextField(route == .field ? "你的观察结果" : "根据档案填写推断", text: $answer)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                         .focused($editing)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -46,7 +47,7 @@ import SwiftUI
                         if puzzle.accepts(answer, via: route) { done() }
                         else { mismatch = true }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
                     .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("studio.site.submit")
                     if mismatch {
@@ -69,7 +70,7 @@ import SwiftUI
             answer = ""
             mismatch = false
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .accessibilityAddTraits(route == choice ? .isSelected : [])
         .accessibilityIdentifier(choice == .field ? "studio.site.field" : "studio.site.archive")
     }

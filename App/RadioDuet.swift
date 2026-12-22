@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import SwiftUI
+import CheinDesign
 import MultipeerConnectivity
 
 /// Only the public scene question seeds this local puzzle. Never send the prompt,
@@ -341,7 +342,7 @@ struct RadioDuet: View {
             if link.phase == .idle {
                 Text("两人各用一部手机，靠近后打开无线局域网和蓝牙。")
                 Button(challenge == nil ? "建立电台" : "建立连接") { link.start(host: true, input: "", challenge: challenge) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
                 HStack {
                     TextField("队友的 8 位配对码", text: $code)
                         .keyboardType(.numberPad)
@@ -371,7 +372,7 @@ struct RadioDuet: View {
                 }
             }
         }
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { link.pause() }
         }
@@ -381,7 +382,7 @@ struct RadioDuet: View {
     @ViewBuilder private func controls(_ round: RadioDuetRound) -> some View {
         Text(round.clue(for: round.role)).font(.headline)
         if !round.shared {
-            Button("把线索发给队友") { link.share() }.buttonStyle(.borderedProminent)
+            Button("把线索发给队友") { link.share() }.buttonStyle(.cheinPrimary)
         }
         if round.partnerShared {
             Text("队友的线索  \(round.clue(for: round.role.partner))")
@@ -411,7 +412,7 @@ struct RadioDuet: View {
                 onSolved()
             }
             .disabled(submitted)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cheinPrimary)
         } else if round.tuned {
             Text(challenge == nil ? "你的刻度已锁定，等待队友确认。" : "已核对，等待队友确认。")
         }

@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 /// Browsing for adaptation needs no team, invitation or gameplay rights.
 @MainActor struct StudioAdaptationBrowser: View {
@@ -39,7 +40,7 @@ import SwiftUI
                 }
                 if let cursor { Button("继续查看") { load(cursor) } }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("改编公开作品")
         .disabled(operation != nil)
         .privacySensitive()

@@ -1,5 +1,6 @@
 import SpriteKit
 import SwiftUI
+import CheinDesign
 import UIKit
 
 /// The scale is 0...100. Both input methods confirm a single sample against the same interval.
@@ -80,12 +81,12 @@ struct RadioFilterRound {
                 } label: {
                     Label("停住指针", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: 34)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .disabled(sweep == nil)
                 .accessibilityIdentifier("radio.filter.stop")
             case .stopped:
                 Button("再试一次") { select(manual: false) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
                     .accessibilityIdentifier("radio.filter.retry")
             case .manual:
                 Text("不计时，每格 10。调到 45 至 55 之间，再确认滤波。")
@@ -103,7 +104,7 @@ struct RadioFilterRound {
                 Button { confirm() } label: {
                     Text("确认滤波").frame(maxWidth: .infinity, minHeight: 34)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .accessibilityIdentifier("radio.filter.confirm")
             case .solved:
                 EmptyView()
@@ -134,7 +135,7 @@ struct RadioFilterRound {
                 .font(.subheadline.weight(selected ? .bold : .regular))
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(manual ? "radio.filter.manual" : "radio.filter.auto")
     }
@@ -147,7 +148,7 @@ struct RadioFilterRound {
         } label: {
             Image(systemName: right ? "chevron.right" : "chevron.left").frame(width: 48, height: 36)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .accessibilityLabel(right ? "向右一格" : "向左一格")
         .accessibilityIdentifier(right ? "radio.filter.right" : "radio.filter.left")
         .disabled(right ? round.position >= 100 : round.position <= 0)
@@ -157,7 +158,7 @@ struct RadioFilterRound {
         if let sweep {
             SpriteView(scene: sweep.scene, preferredFramesPerSecond: 60)
         } else {
-            GeometryReader { proxy in
+            GeometryReader { proxy in // native-ok: game canvas sized to its frame (city-play port)
                 let size = proxy.size
                 Image(uiImage: RadioFilterSweep.dial).resizable()
                     .overlay {
@@ -237,12 +238,12 @@ struct RadioFilterRound {
 
     static let dial = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 124)).image { renderer in
         let c = renderer.cgContext
-        c.setFillColor(UIColor(red: 0.035, green: 0.11, blue: 0.15, alpha: 1).cgColor)
+        c.setFillColor(UIColor(red: 0.035, green: 0.11, blue: 0.15, alpha: 1).cgColor) // native-ok: fixed scene palette of the game art (city-play port)
         c.fill(CGRect(x: 0, y: 0, width: 320, height: 124))
         let band = RadioFilterRound.band
         let left = fraction(band.lowerBound) * 320
         let right = fraction(band.upperBound) * 320
-        let amber = UIColor(red: 1, green: 0.77, blue: 0.28, alpha: 1)
+        let amber = UIColor(red: 1, green: 0.77, blue: 0.28, alpha: 1) // native-ok: fixed scene palette of the game art (city-play port)
         c.setFillColor(amber.cgColor)
         c.fill(CGRect(x: left, y: 9, width: right - left, height: 106))
         for mark in 0...20 {
@@ -256,7 +257,7 @@ struct RadioFilterRound {
             let x = CGFloat(16 + i * 3)
             let wave = abs(sin(Double(i) * 0.14) * cos(Double(i) * 0.41))
             let h = 5 + 62 * wave + Double((i * 31) % 13)
-            let color = x >= left && x <= right ? UIColor.black : UIColor(red: 0.53, green: 0.86, blue: 0.82, alpha: 1)
+            let color = x >= left && x <= right ? UIColor.black : UIColor(red: 0.53, green: 0.86, blue: 0.82, alpha: 1) // native-ok: fixed scene palette of the game art (city-play port)
             c.setFillColor(color.cgColor)
             c.fill(CGRect(x: x - 0.8, y: 62 - h / 2, width: 1.6, height: h))
         }

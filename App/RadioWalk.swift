@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import MapKit
 
 /// Station four. Navigation is optional and has no role in awarding progress.
@@ -63,7 +64,7 @@ struct RadioWalk: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 5)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
                 .accessibilityIdentifier(sound.identifier)
             }
         }
@@ -80,7 +81,7 @@ struct RadioWalk: View {
             Text("搜索时将关键词发给苹果地图。请自行确认开放时间与步行安全。")
                 .font(.footnote)
             TextField("城市或街区，公园或图书馆名", text: $query)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                 .submitLabel(.search)
                 .onSubmit(findPlaces)
                 .onChange(of: query) { _, _ in resetResults() }
@@ -118,7 +119,7 @@ struct RadioWalk: View {
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .accessibilityIdentifier("radio.walk.navigate")
             }
             if !feedback.isEmpty { Text(feedback).font(.footnote) }

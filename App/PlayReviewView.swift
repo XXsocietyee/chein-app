@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import CoreTransferable
 import UniformTypeIdentifiers
 
@@ -36,7 +37,7 @@ private struct ReviewCSV: Transferable, Equatable {
                 Text("自愿记录本机所有主题的试玩次数，最多保留最近 512 条场景记录。只在你主动分享时导出，关闭将清空本机记录。")
                 Toggle("开启本机试玩记录", isOn: Binding(get: { enabled }, set: { value in
                     if value { enabled = true } else { confirm = true }
-                })).accessibilityIdentifier("playreview.consent")
+                })).toggleStyle(.chein).accessibilityIdentifier("playreview.consent")
                 if enabled {
                     Picker("本版记录轮次", selection: Binding(get: { round }, set: { choice in
                         PlayReviewEvent.selectRound(choice, storyID: storyID, version: version)
@@ -45,7 +46,7 @@ private struct ReviewCSV: Transferable, Equatable {
                         Text("第一轮").tag(1)
                         Text("第二轮").tag(2)
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
                     .accessibilityIdentifier("playreview.round")
                     Button("刷新本版记录") { refresh() }
                     if !rows.isEmpty {

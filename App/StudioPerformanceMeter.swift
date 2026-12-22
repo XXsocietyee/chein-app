@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 import Foundation
 import QuartzCore
 import Darwin
@@ -292,7 +293,7 @@ struct StudioPerformanceMeter: View {
                         }
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
                 .font(.callout)
             }
             .font(.caption)

@@ -1,6 +1,7 @@
 #if DEBUG
 import CryptoKit
 import SwiftUI
+import CheinDesign
 
 struct StudioLandmarks: Decodable {
     struct Entry: Decodable {
@@ -337,7 +338,7 @@ struct StudioReleaseSiteSource {
             } else {
                 ProgressView("正在核对已审版本")
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("TEST 站点管理")
         .privacySensitive()
         .task(id: attempt) { await verify() }
@@ -497,7 +498,7 @@ struct StudioReleaseSiteSource {
         Text("关闭早于开放即跨夜。闭场日全天关闭，跨夜场次也不会延至次日。追加闭场日立即生效。重新提交候选会替换全部日期，需重新核验。")
         Text("请勿填写个人位置、联系方式或答案。")
         if let place {
-            Toggle("同时申请实地勘验", isOn: $surveying)
+            Toggle("同时申请实地勘验", isOn: $surveying).toggleStyle(.chein)
                 .onChange(of: surveying) { _, enabled in if !enabled { survey = .init() } }
             if surveying {
                 StudioSiteSurveyForm(draft: $survey, city: city) { before in

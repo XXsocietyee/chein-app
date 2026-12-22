@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import UniformTypeIdentifiers
 
 private typealias StudioReview = (UUID, Int, UUID?) -> AnyView
@@ -114,7 +115,7 @@ private struct StudioPlay: Identifiable {
                         projectSection(project)
                     }
                 }
-            }
+            }.cheinListSkin()
             .accessibilityIdentifier("studio.list")
             .navigationDestination(item: $reviewing) { target in
                 if let review {
@@ -459,7 +460,7 @@ private struct StudioDocument: FileDocument {
                         StudioExportButton(story: draft, version: nil).disabled(issue != nil)
                     }
                 }
-            }
+            }.cheinListSkin()
             #if DEBUG
             .navigationDestination(for: UUID.self) { id in
                 if let scene = Binding($draft[editing: id]) {
@@ -591,7 +592,7 @@ private struct StudioDocument: FileDocument {
                         Toggle("按天气和时间推荐路线", isOn: Binding(
                             get: { scene.suggestsRoute },
                             set: { scene.clueA = $0 ? StudioStory.Scene.directedFork : "" }
-                        ))
+                        )).toggleStyle(.chein)
                         if scene.suggestsRoute {
                             Text("第一行写短时人物线，第二行写室内物证线。玩家最后选择。")
                         }
@@ -605,7 +606,7 @@ private struct StudioDocument: FileDocument {
                 if let issue = scene.issue { Text(verbatim: issue).foregroundStyle(.secondary) }
             }
             echoEditor
-        }
+        }.cheinListSkin()
         .navigationTitle("编辑场景")
         .navigationBarBackButtonHidden(editor.hasUnappliedChanges)
         .interactiveDismissDisabled(editor.hasUnappliedChanges)
@@ -621,7 +622,7 @@ private struct StudioDocument: FileDocument {
                     Button {
                         leave(.back)
                     } label: {
-                        Label("返回", systemImage: "chevron.backward")
+                        Label("返回", systemImage: "chevron.backward") // native-ok: unsaved-changes guard replaces the system back only while edits are pending (city-play port)
                             .labelStyle(.titleAndIcon)
                     }
                 }
@@ -962,7 +963,7 @@ struct StudioRecapView: View {
                             sequence = []
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cheinSecondary)
                     .disabled(sequence.contains(item))
                 }
             case .find:
@@ -970,7 +971,7 @@ struct StudioRecapView: View {
                     ForEach(options.indices, id: \.self) { index in
                         Button { submit(.pick(options[index])) } label: {
                             Text(verbatim: options[index]).frame(maxWidth: .infinity, minHeight: 58)
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(.cheinSecondary)
                     }
                 }
             case .quiz, .fork:
@@ -1006,7 +1007,7 @@ struct StudioRecapView: View {
             Button(option) {
                 submit(scene.game == .partners ? .partners(option, read: read) : .pick(option))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
         }
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import UIKit
 import Combine
 import CoreMotion
@@ -284,7 +285,7 @@ struct StudioKitField: View {
                         Label("查阅档案答题（替代方式）", systemImage: "doc.text")
                             .frame(maxWidth: .infinity, minHeight: 32)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cheinSecondary)
 
                     Text("无需使用设备或授予权限。切换后会停止本次设备操作，请根据档案选择答案。")
                         .font(.footnote)
@@ -360,7 +361,7 @@ struct StudioKitField: View {
                 Label(mode.shutterTitle, systemImage: "camera")
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cheinPrimary)
 
             stopButton
 
@@ -377,7 +378,7 @@ struct StudioKitField: View {
                 guard scenePhase == .active else { return }
                 device.start(mode)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
 
         case .failed(let message):
             Label {
@@ -405,14 +406,14 @@ struct StudioKitField: View {
             Text(retry ? "重试 · \(mode.startTitle)" : mode.startTitle)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
     }
 
     private var stopButton: some View {
         Button("停止本次操作") {
             device.stop()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
     }
 
     @ViewBuilder
@@ -502,7 +503,7 @@ struct StudioKitField: View {
             Text(mode.submitTitle)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
         .disabled(mode.answer(for: reading) == nil)
     }
 
@@ -536,7 +537,7 @@ struct StudioKitField: View {
                 }
                 .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .accessibilityAddTraits(selected == index ? .isSelected : [])
         }
 
@@ -551,13 +552,13 @@ struct StudioKitField: View {
             Text("提交档案选择")
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
         .disabled(selected == nil)
 
         Button("返回设备方式") {
             device.stop()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
     }
 }
 

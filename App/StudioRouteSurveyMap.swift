@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import MapKit
 
 /// No author location, coordinate conversion, navigation handoff or persistence of map items.
@@ -23,7 +24,7 @@ import MapKit
             if let first = StudioRouteSurveyRecord.publicQuery(origin),
                let second = StudioRouteSurveyRecord.publicQuery(destination) {
                 Text(verbatim: first + " → " + second)
-                Toggle("确认两处均是公共地标，同意点按后向 Apple 地图发送所选地标查询和两点步行请求。", isOn: $agreed)
+                Toggle("确认两处均是公共地标，同意点按后向 Apple 地图发送所选地标查询和两点步行请求。", isOn: $agreed).toggleStyle(.chein)
                     .onChange(of: agreed) { _, value in if !value { reset() } }
                 if agreed {
                     ForEach(0..<2, id: \.self) { endpoint in

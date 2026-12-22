@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 import MapKit
 
 @MainActor struct StudioCompanionEntry: View {
@@ -20,7 +21,7 @@ import MapKit
                         ForEach(available, id: \.slot) { peer in
                             Button(selected == peer.slot ? "收起 \(peer.slot) 号席" : "查看 \(peer.slot) 号席邀请") {
                                 selected = selected == peer.slot ? nil : peer.slot
-                            }.buttonStyle(.bordered)
+                            }.buttonStyle(.cheinSecondary)
                             if selected == peer.slot {
                                 StudioCompanionPanel(api: api, team: team, room: room.roomId, mine: mine,
                                                      peer: peer, current: current)
@@ -70,7 +71,7 @@ import MapKit
             }
         }
         .privacySensitive()
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .disabled(mutation != nil)
         .task(id: generation) {
             let stamp = generation
@@ -173,14 +174,14 @@ import MapKit
             MapReader { proxy in
                 Map(position: $position, interactionModes: [.pan, .zoom]) {
                     if let mine = (state.myArea ?? selection)?.center {
-                        MapCircle(center: mine, radius: 390).foregroundStyle(Color.blue.opacity(0.35))
+                        MapCircle(center: mine, radius: 390).foregroundStyle(CheinColor.accent.opacity(0.35))
                     }
                     if let peer = state.peerArea?.center {
                         MapCircle(center: peer, radius: 390).foregroundStyle(Color.orange.opacity(0.4))
                     }
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
-                .onTapGesture(coordinateSpace: .local) { point in
+                .onTapGesture(coordinateSpace: .local) { point in // native-ok: tap position is game input on a drawing surface (city-play port)
                     guard state.myArea == nil, let cursor = proxy.convert(point, from: .local),
                           let cell = StudioCompanionCell(cursor: cursor) else { return }
                     selection = cell

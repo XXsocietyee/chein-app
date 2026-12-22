@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import CheinDesign
 
 extension RadioSound {
     static func finale(for run: RadioRun) -> Self? {
@@ -62,7 +63,7 @@ extension RadioSound {
                 Label(playback.listening ? "停止播放" : sound.playTitle,
                       systemImage: playback.listening ? "stop.fill" : "speaker.wave.2.fill")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
             .accessibilityIdentifier(sound == .monitor ? "radio.filter.listen" : "radio.sound.replay")
             Text(verbatim: playback.failed ? "声音暂不可用。\(sound.caption)" : sound.caption)
                 .font(.footnote).foregroundStyle(.secondary)

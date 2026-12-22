@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 import CoreMotion
 import UIKit
 
@@ -595,7 +596,7 @@ struct StudioKitAction: View {
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
         .controlSize(.large)
         .disabled(scenePhase != .active)
         .task(id: token) {
@@ -720,8 +721,8 @@ struct StudioKitAction: View {
 
         case .stopwatch:
             Image(systemName: "stopwatch.fill")
-                .font(.system(size: 60))
-                .foregroundStyle(Color.accentColor)
+                .font(.system(size: 60)) // native-ok: game glyph sized to its tile, not reading text (city-play port)
+                .foregroundStyle(CheinColor.accent)
                 .accessibilityHidden(true)
 
             Text("目标 \(board.number) 秒")
@@ -854,7 +855,7 @@ struct StudioKitAction: View {
                     EmptyView()
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
 
             switch kind {
             case .ballShake:
@@ -888,7 +889,7 @@ struct StudioKitAction: View {
                 index: index
             )
             .contentShape(Rectangle())
-            .onTapGesture {
+            .onTapGesture { // native-ok: tap position is game input on a drawing surface (city-play port)
                 guard ready else { return }
                 begin(alternative: false)
             }
@@ -963,7 +964,7 @@ struct StudioKitAction: View {
             } label: {
                 VStack(spacing: 12) {
                     Image(systemName: lit ? "bolt.fill" : "hourglass")
-                        .font(.system(size: 42))
+                        .font(.system(size: 42)) // native-ok: game glyph sized to its tile, not reading text (city-play port)
                         .accessibilityHidden(true)
 
                     Text(lit ? "现在点！" : "等待信号")
@@ -1099,7 +1100,7 @@ struct StudioKitAction: View {
                 .frame(maxWidth: .infinity, minHeight: 88)
                 .contentShape(Rectangle())
             }
-            .tint(lit ? Color.accentColor : Color.gray)
+            .tint(lit ? CheinColor.accent : Color.gray)
             .disabled(!lit)
             .accessibilityLabel(
                 timed
@@ -1189,7 +1190,7 @@ struct StudioKitAction: View {
                     guard canInteract, round.answer == answer else { return }
                     round.reset()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
             }
         }
     }
@@ -1199,7 +1200,7 @@ struct StudioKitAction: View {
             guard canInteract, round.runID != nil else { return }
             round.reset()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
     }
 
     private func begin(alternative: Bool) {
@@ -1451,11 +1452,11 @@ private struct StudioKitActionDraw: View {
 
             if let index {
                 Image(systemName: index == 0 ? "sun.max.fill" : "moon.fill")
-                    .font(.system(size: 48))
+                    .font(.system(size: 48)) // native-ok: game glyph sized to its tile, not reading text (city-play port)
                     .foregroundStyle(Color.brown)
             } else {
                 Image(systemName: "questionmark")
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.system(size: 44, weight: .bold)) // native-ok: game glyph sized to its tile, not reading text (city-play port)
                     .foregroundStyle(Color.brown)
             }
         }
@@ -1475,8 +1476,8 @@ private struct StudioKitActionDraw: View {
                 Image(systemName: "dice.fill")
             }
         }
-        .font(.system(size: 102))
-        .foregroundStyle(Color.accentColor)
+        .font(.system(size: 102)) // native-ok: game glyph sized to its tile, not reading text (city-play port)
+        .foregroundStyle(CheinColor.accent)
         .rotationEffect(.degrees(moving ? 720 : 0))
         .rotation3DEffect(
             .degrees(moving ? 360 : 0),
@@ -1488,25 +1489,25 @@ private struct StudioKitActionDraw: View {
     private var card: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(Color.accentColor.opacity(0.15))
+                .fill(CheinColor.accent.opacity(0.15))
                 .rotationEffect(.degrees(-9))
                 .offset(x: -8)
 
             RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(Color.accentColor.opacity(0.28))
+                .fill(CheinColor.accent.opacity(0.28))
                 .rotationEffect(.degrees(8))
                 .offset(x: 8)
 
             ZStack {
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(Color.accentColor)
+                    .fill(CheinColor.accent)
 
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.75), lineWidth: 2)
                     .padding(7)
 
                 Image(systemName: index == nil ? "questionmark.diamond.fill" : "sparkles")
-                    .font(.system(size: 42))
+                    .font(.system(size: 42)) // native-ok: game glyph sized to its tile, not reading text (city-play port)
                     .foregroundStyle(.white)
             }
             .rotation3DEffect(

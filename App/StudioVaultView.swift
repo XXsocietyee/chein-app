@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 private struct StudioVaultKey: EnvironmentKey {
     static let defaultValue: StudioRemoteAPI? = nil
@@ -88,7 +89,7 @@ struct StudioVaultVisit: Identifiable {
                         }
                     }
                 } else { Text("账号已变化，请重新打开") }
-            }
+            }.cheinListSkin()
             .disabled(operation != nil)
             .navigationTitle("我的 TEST 云端版本")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
@@ -321,7 +322,7 @@ private enum StudioReviewSelection: Identifiable {
                 }
                 if more { Button("加载下一页") { load(next: true) } }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("TEST 送审记录")
         .privacySensitive()
         .disabled(operation != nil)
@@ -417,7 +418,7 @@ private enum StudioReviewSelection: Identifiable {
                         }
                     }
                 }
-            }
+            }.cheinListSkin()
             .disabled(operation != nil)
             .privacySensitive()
             .navigationTitle("TEST 版本送审")
@@ -601,7 +602,7 @@ private enum StudioReviewSelection: Identifiable {
                                                               api: api, session: session, selectedVersion: item.version)
                                     }
                                 }
-                            }
+                            }.cheinListSkin()
                             .navigationTitle(reportsOnly ? "TEST 本版数据" : "TEST 版本管理")
                             .sheet(item: $retest) { target in
                                 StudioRetestEditor(session: session, api: api, target: target) { retest = nil }
@@ -614,7 +615,7 @@ private enum StudioReviewSelection: Identifiable {
                     if more { Button("加载下一页") { load(next: true) } }
                 }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle(reportsOnly ? "TEST 工作室数据" : "TEST 我的已审版本")
         .disabled(operation != nil)
         .privacySensitive()

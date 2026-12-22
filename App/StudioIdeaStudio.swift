@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 
 #if canImport(FoundationModels) && compiler(>=6.2)
 import FoundationModels
@@ -528,7 +529,7 @@ struct StudioIdeaStudio: View {
                         Button("确认创建本机草稿") { session.adopt(create) }.disabled(session.adopted)
                     } footer: { Text("只有确认后才交给草稿编辑器。不会自动保存、发布或授权。") }
                 }
-            }
+            }.cheinListSkin()
             .navigationTitle("个人主题设计师")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

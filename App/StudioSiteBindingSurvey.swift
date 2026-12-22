@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 /// Only an opaque reference from the signed-in author's reviewed originals may be selected.
 struct StudioSiteSurvey: Codable, Equatable {
@@ -131,8 +132,8 @@ struct StudioSiteSurvey: Codable, Equatable {
         TextField("风险与避险说明（200 字内）", text: $draft.safety)
         TextField("距最近住宅的米数（正整数）", text: $draft.distance).keyboardType(.numberPad)
         TextField("住宅距离核实依据（200 字内）", text: $draft.residential)
-        Toggle("我已确认此处对公众开放", isOn: $draft.isPublic)
-        Toggle("我已确认观察对象长期固定", isOn: $draft.permanent)
+        Toggle("我已确认此处对公众开放", isOn: $draft.isPublic).toggleStyle(.chein)
+        Toggle("我已确认观察对象长期固定", isOn: $draft.permanent).toggleStyle(.chein)
     }
 
     private func fetchPage() async {

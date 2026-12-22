@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// Passed only by the normal session host. No closure starts a request by construction.
 @MainActor struct IMExpandedNavigationContext {
@@ -86,7 +87,7 @@ typealias ChannelPageActions = NativeChannelMessagePageActions<NativeChannelText
                         .accessibilityIdentifier("channel.teamPlay.studio")
                     }
                     #endif
-                }
+                }.cheinListSkin()
             } else { ContentUnavailableView("队伍信息已变化", systemImage: "person.2") }
         }
         .navigationTitle("队伍协作")

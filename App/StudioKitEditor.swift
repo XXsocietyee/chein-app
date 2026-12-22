@@ -1746,7 +1746,7 @@ private struct StudioKitEditorFields: View {
                     Text(verbatim: "CHEIN-")
                         .font(.body.monospaced())
                     TextField("大写字母或数字", text: $draft.target)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                         .keyboardType(.asciiCapable)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -1770,7 +1770,7 @@ private struct StudioKitEditorFields: View {
             HStack {
                 TextField("请输入整数", text: text)
                     .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                     .autocorrectionDisabled()
                     .accessibilityLabel(unit.isEmpty ? label : "\(label)，单位\(unit)")
                 if !unit.isEmpty {
@@ -1786,7 +1786,7 @@ private struct StudioKitEditorFields: View {
             Text(label)
                 .font(.subheadline)
             TextField("HH:mm", text: text)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                 .keyboardType(.numbersAndPunctuation)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -1800,7 +1800,7 @@ private struct StudioKitEditorFields: View {
         text: Binding<String>
     ) -> some View {
         TextField(label, text: text)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .accessibilityLabel(label)
@@ -2006,7 +2006,7 @@ private struct StudioKitEditorFields: View {
                 .foregroundStyle(.secondary)
             TextField("仅向选择此项的玩家展示", text: detail, axis: .vertical)
                 .lineLimit(2...5)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder) // default-ok: plain text entry inside a game/studio panel; the kit has no TextFieldStyle (city-play port)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityLabel("选择 \(number) 的保密剧情后果")
@@ -2021,7 +2021,7 @@ private struct StudioKitEditorFields: View {
                 Text("甲组").tag("甲")
                 Text("乙组").tag("乙")
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
 
         case .mixer:
             textField("音轨名称 \(number)", text: main)

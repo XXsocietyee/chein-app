@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 private struct StudioRemotePreviewKey: EnvironmentKey {
     static let defaultValue: ((StudioStory) -> AnyView)? = nil
@@ -180,7 +181,7 @@ extension StudioRemoteReport {
                 } else {
                     Text("测试会话已失效")
                 }
-            }
+            }.cheinListSkin()
             .navigationTitle("TEST 剧本校验")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .onChange(of: session.compositionViewerRevision) { _, next in

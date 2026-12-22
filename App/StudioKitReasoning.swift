@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 
 struct StudioKitReasoningRound: Equatable {
     enum Kind: String, CaseIterable {
@@ -553,7 +554,7 @@ struct StudioKitReasoning: View {
                                 : next ? "arrow.right.circle" : "circle.dashed"
                         )
                         .foregroundStyle(
-                            filled || next ? Color.accentColor : Color.secondary
+                            filled || next ? CheinColor.accent : Color.secondary
                         )
                         .accessibilityHidden(true)
 
@@ -573,7 +574,7 @@ struct StudioKitReasoning: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .background(
                         next
-                            ? Color.accentColor.opacity(0.10)
+                            ? CheinColor.accent.opacity(0.10)
                             : Color.secondary.opacity(0.07),
                         in: RoundedRectangle(cornerRadius: 10)
                     )
@@ -742,7 +743,7 @@ struct StudioKitReasoning: View {
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
                                     selected
-                                        ? Color.accentColor.opacity(0.15)
+                                        ? CheinColor.accent.opacity(0.15)
                                         : Color.secondary.opacity(0.08),
                                     in: RoundedRectangle(cornerRadius: 10)
                                 )
@@ -833,7 +834,7 @@ struct StudioKitReasoning: View {
             }
             .padding(12)
             .background(
-                Color.accentColor.opacity(0.06),
+                CheinColor.accent.opacity(0.06),
                 in: RoundedRectangle(cornerRadius: 16)
             )
 
@@ -972,7 +973,7 @@ struct StudioKitReasoning: View {
         .padding(14)
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
         .background(
-            Color.accentColor.opacity(0.08),
+            CheinColor.accent.opacity(0.08),
             in: RoundedRectangle(cornerRadius: 14)
         )
         .accessibilityElement(children: .combine)
@@ -994,7 +995,7 @@ struct StudioKitReasoning: View {
                 ) {
                     send(.undo)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
                 .disabled(!round.canUndo)
 
                 commandButton(
@@ -1004,7 +1005,7 @@ struct StudioKitReasoning: View {
                 ) {
                     send(.reset)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cheinSecondary)
                 .disabled(!round.canReset)
             }
 
@@ -1018,7 +1019,7 @@ struct StudioKitReasoning: View {
                 ) {
                     send(.review)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .disabled(!round.canReview)
             } else {
                 commandButton(
@@ -1028,7 +1029,7 @@ struct StudioKitReasoning: View {
                 ) {
                     confirm()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .disabled(round.submission == nil)
             }
         }
@@ -1047,17 +1048,17 @@ struct StudioKitReasoning: View {
             ) {
                 confirm()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cheinPrimary)
             .disabled(round.submission == nil)
 
             commandButton(
                 "返回修改",
-                symbol: "arrow.left",
+                symbol: "arrow.left", // native-ok: "返回修改" command inside the puzzle, not navigation back (city-play port)
                 silent: silent
             ) {
                 send(.edit)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cheinSecondary)
         }
     }
 
@@ -1113,7 +1114,7 @@ struct StudioKitReasoning: View {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: symbol)
                     .foregroundStyle(
-                        selected ? Color.accentColor : Color.secondary
+                        selected ? CheinColor.accent : Color.secondary
                     )
                     .accessibilityHidden(true)
 
@@ -1132,14 +1133,14 @@ struct StudioKitReasoning: View {
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .background(
                 selected
-                    ? Color.accentColor.opacity(0.12)
+                    ? CheinColor.accent.opacity(0.12)
                     : Color.secondary.opacity(0.08),
                 in: RoundedRectangle(cornerRadius: 12)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(
-                        selected ? Color.accentColor : Color.clear,
+                        selected ? CheinColor.accent : Color.clear,
                         lineWidth: 2
                     )
             }

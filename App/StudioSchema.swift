@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 import UniformTypeIdentifiers
 
 enum StudioSchemaRoute: Int, CaseIterable {
@@ -158,7 +159,7 @@ struct StudioSchemaDocument: Decodable, FileDocument {
                     } header: { Text(verbatim: version.format) }
                 }
             }
-        }
+        }.cheinListSkin()
         .navigationTitle("TEST 创作格式核对")
         .task(id: attempt) {
             guard let id = attempt else { return }

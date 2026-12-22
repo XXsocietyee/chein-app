@@ -15,7 +15,7 @@ extension L18PublishLive: L18TopicVoiceProviding {
     private lazy var capture = IMVoiceDevice(enabled: { [weak self] in self?.active == true })
     private let lifecycle = NativeAudioLifecycleObservation(notifications: .default)
     private var session: NativeVoiceSession?
-    private var player: AVAudioPlayer?
+    private var player: AVAudioPlayer? // native-ok: plays back the author's own clip, not a UI sound (city-play port)
     private var speech: AVSpeechSynthesizer?
     private var take: Data?
     private var task: Task<Void, Never>?
@@ -61,7 +61,7 @@ extension L18PublishLive: L18TopicVoiceProviding {
                 }
             } else {
                 guard let take else { end(.unavailable); return }
-                let output = try AVAudioPlayer(data: take)
+                let output = try AVAudioPlayer(data: take) // native-ok: plays back the author's own clip, not a UI sound (city-play port)
                 player = output
                 output.delegate = self
                 guard output.play() else { end(.unavailable); return }
@@ -133,14 +133,14 @@ extension L18PublishLive: L18TopicVoiceProviding {
         callback?(event)
     }
 
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { // native-ok: plays back the author's own clip, not a UI sound (city-play port)
         Task { @MainActor [weak self] in
             guard self?.player === player else { return }
             self?.end(flag ? .stopped : .unavailable)
         }
     }
 
-    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) { // native-ok: plays back the author's own clip, not a UI sound (city-play port)
         Task { @MainActor [weak self] in
             guard self?.player === player else { return }
             self?.end(.unavailable)

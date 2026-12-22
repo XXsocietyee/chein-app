@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 /// Local reading exercises. Never use a teammate's clue, an answer, or a location.
 struct StudioMemoryPerspective: Equatable {
@@ -207,7 +208,7 @@ struct StudioPersonalMemoryPanelState {
         if let room, room.finished && !value.available.isEmpty {
             Text("本局可保存的类别").font(.headline)
             summary(value.available)
-            Toggle("我同意覆盖本人原有记忆，保存 24 小时", isOn: $state.consent)
+            Toggle("我同意覆盖本人原有记忆，保存 24 小时", isOn: $state.consent).toggleStyle(.chein)
                 .accessibilityIdentifier("studio.memory.consent")
             Button("保存本局记忆") { state.begin(.remember, finished: room.finished) }
                 .accessibilityIdentifier("studio.memory.save")

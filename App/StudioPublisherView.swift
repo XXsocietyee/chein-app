@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CheinDesign
 
 struct StudioPublisherPage: Decodable {
     struct Topic: Decodable {
@@ -273,7 +274,7 @@ struct RetestTarget: Identifiable {
                     }
                 }
             }
-        }
+        }.cheinListSkin()
         .disabled(operation != nil)
         .navigationTitle("TEST 我的主题数据")
         .sheet(item: $retest) { target in
@@ -458,7 +459,7 @@ struct StudioWeekPicker: View {
                             field("拟修改内容", fields.change, "change")
                             field("目标版本", fields.targetVersion, "targetVersion", limit: 64)
                             field("验证条件", fields.criterion, "criterion")
-                            Toggle("已复测解决", isOn: fields.resolved)
+                            Toggle("已复测解决", isOn: fields.resolved).toggleStyle(.chein)
                                 .accessibilityIdentifier("studio.retest.resolved")
                         } header: {
                             Text("仅记匿名现象，请勿录入个人信息")
@@ -485,7 +486,7 @@ struct StudioWeekPicker: View {
                         }
                     }
                 }
-            }
+            }.cheinListSkin()
             .privacySensitive()
             .disabled(operation != nil)
             .navigationTitle("复测计划")
