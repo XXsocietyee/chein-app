@@ -89,6 +89,47 @@ final class SignInDeviceFieldsTests: XCTestCase {
         let body = try XCTUnwrap(String(data: try XCTUnwrap(transport.requests.first?.httpBody), encoding: .utf8))
         XCTAssertFalse(body.contains("deviceName"))
     }
+
+    // MARK: Sign-in allowlists (Apple, phone, WeChat): with the fields, without them, an unknown extra refused
+
+    private let device = ["deviceName": "iPhone 17", "systemVersion": "27.0"]
+
+    func testAppleFormAdmitsTheDeviceFields() throws {
+        let url = api.url(for: .apple)
+        let boundary = UUID().uuidString
+        let base = ["identityToken": "header.payload.signature"]
+        func body(_ fields: [String: String]) throws -> Data {
+            try XCTUnwrap(try AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary).httpBody)
+        }
+        XCTAssertNotNil(AuthChannelService.appleLoginFormFields(try body(base), url: url, boundary: boundary))
+        XCTAssertNotNil(AuthChannelService.appleLoginFormFields(try body(base.merging(device) { a, _ in a }), url: url, boundary: boundary))
+        XCTAssertNil(AuthChannelService.appleLoginFormFields(try body(base.merging(device) { a, _ in a }.merging(["role": "merchant"]) { a, _ in a }), url: url, boundary: boundary))
+        XCTAssertNil(AuthChannelService.appleLoginFormFields(try body(base.merging(["deviceName": "Bob's iPhone"]) { a, _ in a }), url: url, boundary: boundary))
+    }
+
+    func testPhoneFormAdmitsTheDeviceFields() throws {
+        let url = api.url(for: .phone)
+        let base = ["phone": "13800000000", "code": "123456"]
+        func request(_ fields: [String: String]) throws -> URLRequest {
+            try AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: "b-3")
+        }
+        XCTAssertTrue(CNAccountSessionService.accepts(try request(base), configuration: api))
+        XCTAssertTrue(CNAccountSessionService.accepts(try request(base.merging(device) { a, _ in a }), configuration: api))
+        XCTAssertFalse(CNAccountSessionService.accepts(try request(base.merging(device) { a, _ in a }.merging(["role": "merchant"]) { a, _ in a }), configuration: api))
+    }
+
+    func testWeChatFormAdmitsTheDeviceFields() throws {
+        let url = api.url(for: .wechatApp)
+        let boundary = UUID().uuidString
+        let base = ["code": "wx-code"]
+        func body(_ fields: [String: String]) throws -> Data {
+            try XCTUnwrap(try AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary).httpBody)
+        }
+        XCTAssertTrue(WeChatAppLoginForm.accepts(try body(base), url: url, boundary: boundary))
+        XCTAssertTrue(WeChatAppLoginForm.accepts(try body(base.merging(device) { a, _ in a }), url: url, boundary: boundary))
+        XCTAssertFalse(WeChatAppLoginForm.accepts(try body(base.merging(device) { a, _ in a }.merging(["role": "merchant"]) { a, _ in a }), url: url, boundary: boundary))
+        XCTAssertFalse(WeChatAppLoginForm.accepts(try body(base.merging(["systemVersion": "27.0"]) { a, _ in a }), url: url, boundary: boundary))
+    }
 }
 
 private final class DeviceFieldsTransport: HTTPTransport, @unchecked Sendable {

@@ -336,6 +336,9 @@ public struct AuthChannelService: AuthChannelServing {
         case "givenName", "familyName": return appleNamePart(value) == value
         case "rawNonce": return isAppleRawNonce(value)
         case "authorizationCode": return appleAuthorizationCode(value) == value
+        // st-devices: the phone's market name and system version (SignInDeviceFields), in their sanitised shape only.
+        case SignInDeviceFields.nameKey: return SignInDeviceFields.sanitizedName(value) == value
+        case SignInDeviceFields.versionKey: return SignInDeviceFields.sanitizedVersion(value) == value
         default: return false
         }
     }

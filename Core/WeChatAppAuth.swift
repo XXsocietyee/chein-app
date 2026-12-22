@@ -87,6 +87,23 @@ public protocol WeChatAppExchanging {
 
 /// Exact retained App exchange. Injected transport only; no retries, credentials in
 /// diagnostics, code storage, hardcoded host, or mini-program/account-creation route.
+/// Pure check of an `api/login/wechat/app` multipart body for the app's composition transport: exactly `code`, plus
+/// optional `deviceName` / `systemVersion` in the shape `SignInDeviceFields` sends, rebuilt byte for byte. Values are never logged.
+public enum WeChatAppLoginForm {
+    public static func accepts(_ body: Data, url: URL, boundary: String) -> Bool {
+        guard let text = String(data: body, encoding: .utf8) else { return false }
+        let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"code\"\r\n\r\n"
+        guard let range = text.range(of: marker),
+              let end = text[range.upperBound...].range(of: "\r\n") else { return false }
+        let code = String(text[range.upperBound..<end.lowerBound])
+        guard AuthRequestBuilder.isValidToken(code),
+              let device = SignInDeviceFields.optionalFields(inMultipart: text, boundary: boundary),
+              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: device.merging(["code": code]) { _, own in own },
+                  token: nil, boundary: boundary) else { return false }
+        return canonical.httpBody == body
+    }
+}
+
 public struct WeChatAppAuthService: WeChatAppExchanging {
     /// st-devices: adds `deviceName` / `systemVersion` next to `code` when set (the app passes `SignInDeviceFields.current()`).
     private let builder: SignInFormBuilder
