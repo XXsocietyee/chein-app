@@ -89,7 +89,7 @@
 .lk-bar svg{width:21px;height:21px}
 .lk>.fk{flex:1 0 auto}
 .lk .fk .lt{padding:0}
-.lk .fk-f.fixed{cursor:default}.lk .fk-f.fixed .fk-cv{display:none}
+.lk .fk-f.fixed{cursor:default;opacity:1}.lk .fk-f.fixed .fk-cv{display:none}
 .lk .fk-otp input:disabled{opacity:1;-webkit-text-fill-color:currentColor}
 .lk .fk-rs button{min-height:44px}
 .lk.fk-kbup .fk-dock{bottom:291px}
@@ -105,6 +105,8 @@
 .kpad button{height:47px;border:0;border-radius:9px;background:#6B6B6E;color:#fff;font:400 25px var(--sysd);display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation}
 .kpad button:active{background:#8A8A8D}.kpad .del{background:none}.kpad .del:active{background:rgba(255,255,255,.12)}.kpad .del svg{width:27px;height:27px}
 /* hosts */
+.c7-toast.lk-say{width:max-content;max-width:300px;padding-top:10px;padding-bottom:10px}.c7-toast.lk-say>span{white-space:normal}
+.dialog:has([data-lkd]) p{text-wrap:pretty}
 .sheet:has(.lk-mount){overflow:hidden;padding:0!important}
 .sheet:has(.lk-mount)>.grab,.lk-push .grab{display:block!important;position:absolute;left:50%;top:6px;transform:translateX(-50%);margin:0!important;padding:0!important;width:36px!important;height:5px!important;border-radius:3px;background:rgba(242,235,223,.28)!important;z-index:3}
 .sheet:has(.lk-mount)>.grab::before,.sheet:has(.lk-mount)>.grab::after,.lk-push .grab::before,.lk-push .grab::after{display:none!important}
@@ -186,7 +188,11 @@
       if (f.code.length === 6) { const c = f.code; setTimeout(() => { if (live && f.step === 'code' && f.code === c) submit(); }, 250); }
     };
     // after a wrong code the next tap on the boxes starts over
-    const onFocus = (e) => { if (f.step === 'code' && f.err && e.target.closest('[data-fk-otp]')) { Object.assign(f, { code: '', err: '', focus: true }); setTimeout(draw, 0); } };
+    const onFocus = (e) => {
+      const otp = f.step === 'code' && f.err && f.code && e.target.closest('[data-fk-otp]'); if (!otp) return;
+      f.code = ''; f.err = ''; const ins = [...otp.querySelectorAll('input')]; ins.forEach((i) => { i.value = ''; });
+      otp.classList.remove('err'); otp.nextElementSibling.classList.remove('on'); ins[0].focus();
+    };
     const hold = (e) => { if (e.target.closest('button') && !e.target.closest('.fk-x')) e.preventDefault(); }; // a button does not take the keyboard away
     box.addEventListener('click', onClick, true); box.addEventListener('input', onInput); box.addEventListener('focusin', onFocus); box.addEventListener('mousedown', hold);
     const api = {
@@ -221,6 +227,9 @@
     e.stopPropagation(); const fn = cb[b.dataset.lkd || 'cancel']; P.closeTop(); if (fn) fn();
   });
 
+  /* a toast that may take two lines (the English one does not fit on one) */
+  const say = (t) => { P.toast(t); const l = document.querySelectorAll('.c7-toast'); if (l.length) l[l.length - 1].classList.add('lk-say'); };
+
   /* ---------------- flow: frames 7 → 8 → 9 / 10 / 11 ---------------- */
   function proven(host) {
     return (number) => {
@@ -233,7 +242,7 @@
   function askJoin(host, number) {
     dialog({ title: T.joinTitle(), msg: T.joinApp(mask(number)), ok: T.join() }, () => {
       if (S.offline) { P.toast(T.offline()); return; }
-      if (S.kase === 'expired') { host.close(); P.toast(T.expired()); return; }
+      if (S.kase === 'expired') { host.close(); say(T.expired()); return; }
       finish(host, number, S.kase === 'thisEmpty');
     }, () => host.close());
   }
@@ -317,7 +326,7 @@
     'link-owned': ['9 已购买本主题', () => S.reset({ kase: 'thisEmpty', phone: SAMPLE, owned: true }), 0],
     'link-join': ['10 合并？本账号为空', () => S.reset({ kase: 'thisEmpty' }), { step: 'code', code: '482913' }, (h) => askJoin(h, SAMPLE)],
     'link-join-empty': ['10 合并？对方为空', () => S.reset({ kase: 'emptyOther' }), { step: 'code', code: '482913' }, (h) => askJoin(h, SAMPLE)],
-    'link-expired': ['10 确认已过期', () => S.reset({ kase: 'expired' }), 0, () => P.toast(T.expired())],
+    'link-expired': ['10 确认已过期', () => S.reset({ kase: 'expired' }), 0, () => say(T.expired())],
     'link-both': ['11 两边都有内容', () => S.reset({ kase: 'both' }), { step: 'code', code: '482913' }, (h) => askSupport(h, SAMPLE)],
     'link-frozen': ['11 需要客服', () => S.reset({ kase: 'frozen' }), { step: 'code', code: '482913' }, (h) => askSupport(h, SAMPLE, true)],
     'link-joining': ['合并处理中', () => S.reset({ kase: 'both', joining: true }), 0],
@@ -343,7 +352,7 @@
       let api = null;
       if (s[2]) { const g = Object.assign({ phone: SAMPLE, focus: s[2].step === 'code', resendAt: Date.now() + (s[2].wait === 0 ? 0 : 56000) }, s[2]); if (s[2].step === 'phone' && !s[2].phone) g.phone = ''; if (g.err) g.err = T[g.err](); api = h.open(g, true); }
       if (s[3]) setTimeout(() => s[3](h, api), 420);
-    }, 60);
+    }, 420); // after the last screen has left: that hides the kit's keyboard
   };
 
   /* the two app pages get the link-* states; their own states stay as they are */

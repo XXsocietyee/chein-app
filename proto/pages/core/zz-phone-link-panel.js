@@ -43,7 +43,7 @@
     if (from) start = from;
     P.closeOverlays();
     S.agreed = true;
-    const root = document.getElementById('toast'); if (root) root.classList.remove('show');
+    const root = document.getElementById('toast'); if (root) root.classList.remove('show'); document.querySelectorAll('.c7-toasts>*').forEach((x) => x.remove());
     S.expired = false;
     if (page === 'home') P.nav.switchTab('home', { state });
     else {

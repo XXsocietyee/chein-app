@@ -1,4 +1,4 @@
-# images used by dist/account-link.html (one path per line)
+# images and the seal font used by account-link.html (one path per line)
 assets/home-bg.jpg
 assets/avatar.jpg
 assets/member/profile-hero.jpg
@@ -31,3 +31,7 @@ assets/topic-template/covers/game-music-corner.jpg
 assets/topic-template/covers/game-street-puzzle.jpg
 assets/topic-template/covers/game-secret-code.jpg
 assets/topic-template/covers/game-photo-moment.jpg
+assets/gameplay/map-9914601-dark.jpg
+assets/city-channel/story.jpg
+assets/home-search/fog.jpg
+assets/design-direction/dd-serif.woff2
