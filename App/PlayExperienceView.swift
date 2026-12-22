@@ -146,6 +146,13 @@ import MapKit
         }
         // r17-L16: story ↔ full-screen game crossfade; instant under Reduce Motion.
         .animation(reduceMotion ? nil : .easeInOut(duration: StoryGameTransition.crossfadeSeconds), value: model.gameplayMode)
+        // L33 (mp: pages/play loadData keeps the route on an offline refresh): the last good read stays, read-only, with a retry.
+        .safeAreaInset(edge: .top) {
+            if model.showsLastGoodRead {
+                OfflineCapsule(onRetry: { if model.phase != .submitting { Task { await model.load() } } })
+                    .padding(.horizontal, CYSpacing.lg).accessibilityIdentifier("playx.lastGoodRead")
+            }
+        }
         .environment(\.questifyCast, castModel?.context)
         .privacySensitive()
         // P-049: the native r2 flows follow the system Light/Dark setting (player domain, system accent);

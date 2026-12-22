@@ -568,6 +568,7 @@
         "SearchMapRefreshPresentationTests",
         "SearchMapViewportPresentationTests",
         "SessionExpiryPresentationAppTests",
+        "SessionLocationPowerAccuracyTests",
         "SessionMessagingHomeReaderLifetimeTests",
         "SessionRestorationRetryAppTests",
         "SessionRestoreUpgradeRequiredTests",

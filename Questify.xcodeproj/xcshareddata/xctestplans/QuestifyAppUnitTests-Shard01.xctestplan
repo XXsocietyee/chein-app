@@ -586,6 +586,7 @@
         "SearchMapDatePickerDraftTests",
         "SearchMapLayerVisibilityViewTests",
         "SearchMapRefreshPresentationTests",
+        "SessionLocationPowerAccuracyTests",
         "SessionRestorationRetryAppTests",
         "SevenDayLaunchCriticalPathSectionViewTests",
         "ShopNPCQuestionReuseAppTests",
