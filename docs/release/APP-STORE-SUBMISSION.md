@@ -301,7 +301,7 @@ Checked against Apple's text at developer.apple.com on **2026-12-22**. That page
 | Phone sign-in | +86 works | +1 is **not** offered: the server accepts only mainland numbers. Use Sign in with Apple. | Server release later |
 | Data leaves the country | – | US users' data goes to the server in China. The notice needs a lawyer. | LAWYER |
 | US state age laws | – | Ask which states need an age signal from Apple | LAWYER |
-| Purchases | Off | Off | – |
+| Purchases | Off | Off in this build. Owner's rule of 2026-12-22: the US version takes payment only through Apple's In-App Purchase. Apple does not allow that for tickets to real events (3.1.3(e)), so those stay unsold in the US version. | OWNER: does 1.0 sell nothing, or passes through In-App Purchase? Passes need products in App Store Connect, a signed Paid Apps agreement and a server check of each purchase. None of the three was found. |
 
 **European Union.** If you choose any EU country, declare your trader status first. Apple removes apps without it. If you do not need the EU now, leave those countries out.
 
@@ -381,7 +381,8 @@ Fix: release server PR #480 (open draft, off by default) **and turn its switch o
 
 **C3. The app points to payment outside the app (3.1.3).**
 `CheinUI/Sources/L13Orders/OrderDetailView.swift:348` says "请在小程序内完成支付 / Pay in the mini-program". The order steps repeat it (`:811`, `:841`, text in `CheinUI/Sources/L13Orders/StateGapCopy.swift:22`).
-Fix: say only "待支付 / Payment pending". Also change "Tickets from the mini-program show up here" (`CheinUI/Sources/L13Orders/StateKit.swift:28`) to "Your tickets show up here". No open or merged PR was found that does this. PR #732 changes the first file, but only its look.
+Fix: say only "待支付 / Payment pending". Also change "Tickets from the mini-program show up here" (`CheinUI/Sources/L13Orders/StateKit.swift:28`) to "Your tickets show up here". PR #732 changes the first file, but only its look.
+Status 2026-12-22: fixed in PR #765, which is reviewed and waits for the next build. Not compiled yet.
 
 **C4. Terms and privacy policy are missing for US phones (5.1.1, 2.1).**
 On a phone with the US region, the app picks the US market (`Core/UserMarket.swift:14-20`). `Core/SettingsSourceLegalCatalog.swift:8` then returns nothing, and the page says "This document isn't available yet" (`CheinUI/Sources/L15Account/LegalScreen.swift:62`). A reviewer in the US will probably see this.
@@ -390,17 +391,21 @@ Fix: add approved English texts for the US. Until then, show the Chinese text wi
 **C5. "Live support" opens a page that says messaging is unavailable (1.5, 2.1).**
 `CheinUI/Sources/L15Account/AboutScreen.swift:300` opens the chat page with a name but no conversation. `CheinUI/Sources/L06Messages/Catalog.swift:149-151` accepts only a real conversation number, so line 194 shows the message.
 Fix: hide the row and keep the phone number, or open a real support conversation. PR #711 adds support records but does not change this row.
+Status 2026-12-22: fixed in PR #765, which is reviewed and waits for the next build. Not compiled yet. The row now opens feedback, a call, or copies the number.
 
 **C6. Two rows in About only pretend (2.1, 5.6).** `CheinUI/Sources/L15Account/AboutScreen.swift`
 - "Check for updates" waits a moment and always says "Up to date" (`:94-97`, `:176-182`). PR #712 is about updates, but does not change this file.
 - "Rate on the App Store" only shows a short message and opens nothing (`:104-106`).
 
 Fix: remove both rows for version 1.0, or connect them to the App Store page.
+Status 2026-12-22: fixed in PR #765, which is reviewed and waits for the next build. Not compiled yet. The update row is hidden. The rating row appears only when the app's Apple ID is set (part 8, D9).
 
 **C7. Other dead ends (2.1).**
 - Official events that are open always say "Sign-up isn't available here yet" for a signed-in person (`App/CheinDataL11CheckoutLive.swift:184`). Fix: connect the existing sign-up, or remove the button.
 - "View profile" from a Square post opens "Couldn't find this player" (`CheinUI/Sources/L02Discover/Square.swift:1464`, `CheinUI/Sources/L06Messages/Catalog.swift:128-130`). Fix: use the live `member-profile` page with the member number.
 - The new event page does not use the paid-ticket rule. `App/CheinDataL11CheckoutLive.swift:153-161` offers "Sign up" for an event with only paid tickets; the next sheet then filters those tickets out (`App/RegistrationSheetView.swift:266`). Fix: use `ReleaseCommerce.hidesPaidSignUp`, as `App/ActivityDetailView.swift:846` does.
+
+Status 2026-12-22: the second and third points are fixed in PR #765 (not compiled yet). The first one, sign-up for official events, is being written on the branch `ui/official-event-signup-1222`.
 
 Each of these needs one look on a phone, because it was found by reading only.
 
@@ -415,11 +420,12 @@ Fix: name the company, ask before the first use, and list it in the policy. Or s
 
 - `contract_ratchet.py`: 11 new failing tests that are not on the accepted list, three of them in `test_support_contact_copy`. They were run on Linux, so repeat them on the build Mac.
 
+Status 2026-12-22: PR #765 removes the two text keys. The other two are open.
 Fix: add the two texts or correct the check, move code out of the two files, and repair the 11 tests. Do not raise the limits or extend the list just to pass.
 
 **C10. Smaller corrections.**
 - The privacy page says nearby players see an area of about 200 metres (`CheinUI/Sources/L15Account/PrivacyScreen.swift:257`). The server rounds to about 100 metres. Correct one of them.
-- The play emergency sheet uses the market of the build, which is always China (`App/PlayInPlayTools.swift:56`). In the US it offers 110 and 120, not 911. Fix: use the market of the person.
+- The play emergency sheet uses the market of the build, which is always China (`App/PlayInPlayTools.swift:56`). In the US it offers 110 and 120, not 911. Fixed in PR #765 for mainland China and the US. In other places the numbers can still be wrong.
 - Remove Fitness, Device ID and the motion permission text together if steps stay off.
 
 ### B. Server releases
@@ -433,7 +439,7 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 ### C. Lawyer
 
 - **L1.** Confirm the consent texts and the privacy policy, above all the part about **visited places**. The policy in the app (v2.1, `Core/SettingsSourceLegalCatalog.swift:16-28`) does not name photos, audio, chat, posts, search words, usage events, ID card number, visited places, background recording or outside AI. The published policy may also differ from the app; no web version could be read.
-- **L2.** Two companies appear. The terms and the policy name Xi'an Wuling Culture Media. The Apple signer in `LAUNCH-STATUS.md` and the English draft is Shanghai Chengyin Technology. Decide who offers the app and make the store, terms, policy and ICP filing match.
+- **L2.** The company is Shanghai Chengyin Technology Co., Ltd. (owner's decision, 2026-12-22). The Chinese terms and policy still name Xi'an Wuling Culture Media, and the checklists of August 2026 name it for the filing and the mini-program too. The app filing must match the seller. Ask in which order the filing, the mini-program account, the payment account and the texts change, and whether existing users must agree again.
 - **L3.** The terms say location is not collected in the background when related features are not used (`:39`). Confirm that this fits a roam with a locked screen.
 - **L4.** Game approval, AI filing, sending US data to China, US age laws.
 - **L5.** The deletion notice: how long deletion takes (server PR #467 waits for this and for #465).
@@ -448,6 +454,8 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 6. Approve name, subtitle, categories, texts, rating 18+, countries, and content rights.
 7. Take the screenshots from the final build.
 8. Check the last used build number, then make the App Store build with the default channel.
+9. Copy the app's Apple ID (App Store Connect, the app, App Information, General). It is a public number and goes into `QuestifyAppStoreID` for the rating row (PR #765) and the update page (PR #712).
+10. Give the registered Chinese name, address and phone of Shanghai Chengyin Technology for the legal texts.
 
 ---
 
