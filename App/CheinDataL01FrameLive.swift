@@ -223,7 +223,14 @@ final class L01FrameLive: L01FrameData {
         }
         var activities: [L01LiveActivity] = []
         var activitiesRead = false
-        do {
+        // QA-206: 附近活动 shows the same nearby activities as 首页 (`homeFeedReader` .nearby, guests included); the
+        // public activity list is the fallback only when that read is unavailable or fails.
+        let nearby = session.homeFeedReader
+        if session.restorationFinished, nearby.isConfigured, let items = try? await nearby.section(.nearby) {
+            activities = Self.roamActivities(items)
+            activitiesRead = true
+        }
+        if !activitiesRead { do {
             let rows: [ActivitySummary] = try await session.activities(page: 1, keyword: "")
             activities = rows.prefix(6).map { row in
                 L01LiveActivity(
@@ -239,10 +246,30 @@ final class L01FrameLive: L01FrameData {
             activitiesRead = true
         } catch {
             activities = []
-        }
+        } }
         guard ticketsRead || activitiesRead else { return .failed(message: "") }
         let value = L01LiveRoam(tickets: tickets, activities: activities)
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+    }
+
+    /// QA-206: the 首页 附近 rail's activities as 附近活动 cards (topics stay on 首页), at most 6, first occurrence kept.
+    static func roamActivities(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
+        var seen = Set<Int>()
+        var rows: [L01LiveActivity] = []
+        for item in items {
+            guard case .activity(let id) = item.id, seen.insert(id).inserted else { continue }
+            rows.append(L01LiveActivity(
+                id: String(id),
+                title: item.name,
+                startDate: item.startDate ?? "",
+                place: L01FrameLive.nonempty(item.place) ?? "",
+                distanceMeters: item.distanceMeters,
+                coverURL: L01FrameLive.nonempty(item.imageURL),
+                productType: item.productType
+            ))
+            if rows.count == 6 { break }
+        }
+        return rows
     }
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)

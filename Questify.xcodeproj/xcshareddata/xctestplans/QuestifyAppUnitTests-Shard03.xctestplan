@@ -490,6 +490,7 @@
         "PublishingAIDraftInitialIdeaTests",
         "PublishingAIPromptControlsTests",
         "PublishingAIQuotaSectionTests",
+        "QA206RoamNearbyTests",
         "QuestLiveActivityComponentsTests",
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",

@@ -492,6 +492,7 @@
         "PublishingAIPromptControlsTests",
         "PublishingAIQuotaSectionTests",
         "QA201LiveEventDetailTests",
+        "QA206RoamNearbyTests",
         "QuestLiveActivityComponentsTests",
         "QuestPlanActivityAndChecklistTests",
         "QuestifyProgressiveBlurArtworkTests",

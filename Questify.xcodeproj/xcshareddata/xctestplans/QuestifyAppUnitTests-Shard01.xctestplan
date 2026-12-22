@@ -504,6 +504,7 @@
         "PublishingAIDraftInitialIdeaTests",
         "PublishingAIQuotaSectionTests",
         "QA201LiveEventDetailTests",
+        "QA206RoamNearbyTests",
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",
         "QuestifyProgressiveBlurArtworkTests",
