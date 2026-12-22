@@ -103,9 +103,11 @@ public struct RoamService {
         }
         return data
     }
-    func presetRead(_ path: String, query: [String: String], token: String) async throws -> Data { try await get(path, query: query, token: token) }
+    /// QA-216: the preset-route reads are `permitAll` on the backend (MP official-route pages read them signed out), so a
+    /// guest sends them with no Authorization header (`token == nil`).
+    func presetRead(_ path: String, query: [String: String], token: String?) async throws -> Data { try await get(path, query: query, token: token) }
     /// One page of the official-routes platform list. MP `POST /api/topic/list` `{pageNum, pageSize:50, product_type:CLASSIC}`.
-    func officialRouteTopicPage(_ page: Int, token: String) async throws -> Data {
+    func officialRouteTopicPage(_ page: Int, token: String?) async throws -> Data {
         guard (1...4).contains(page) else { throw APIError.invalidRequest }
         return try await post("api/topic/list", fields: ["pageNum": String(page), "pageSize": "50", "product_type": "CLASSIC"], token: token)
     }
@@ -125,9 +127,9 @@ public struct RoamService {
         if let token { result.setValue(token, forHTTPHeaderField: "Authorization") }
         return result
     }
-    private func get(_ path: String, query: [String: String] = [:], token: String, nodeDetail: Bool = false) async throws -> Data {
+    private func get(_ path: String, query: [String: String] = [:], token: String?, nodeDetail: Bool = false) async throws -> Data {
         let items = query.keys.sorted().map { URLQueryItem(name: $0, value: query[$0]) }
-        let key = InFlightReadKey.query(path: path, items: items, token: token)
+        let key = InFlightReadKey.query(path: path, items: items, token: token ?? "")
         try Task.checkCancellation()
         let response = try await reads.join(key) {
             var value = try self.request(path, token: token)
@@ -142,7 +144,7 @@ public struct RoamService {
         try Task.checkCancellation()
         return try checked(response, nodeDetail: nodeDetail)
     }
-    private func post(_ path: String, fields: [String: String], token: String) async throws -> Data {
+    private func post(_ path: String, fields: [String: String], token: String?) async throws -> Data {
         let key = InFlightReadKey.fields(method: "POST", path: path, fields: fields, token: token)
         try Task.checkCancellation()
         let response = try await reads.join(key) {
