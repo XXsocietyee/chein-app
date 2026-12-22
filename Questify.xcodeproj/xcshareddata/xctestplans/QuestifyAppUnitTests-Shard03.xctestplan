@@ -501,6 +501,7 @@
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",
         "QuestPlanActivityAndChecklistTests",
+        "R17PortVerdictAndStoryBadgeTests",
         "R3PlayerMotionTests",
         "ReferenceChatTaskAppTests",
         "RegionalEndpointAllowlistSectionViewTests",
