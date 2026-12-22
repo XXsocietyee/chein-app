@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// A full-screen cover: who invites, the story, that it is not published yet, and who is already in (three faces and
 /// `+N`). 加入 puts this person in; the button then waits for the author (the start signal is not in the contract yet).
-/// A wrong, expired or withdrawn code is one answer: 这个码不能用了. After 5 wrong tries: 试得太多了, 15 minutes.
+/// A wrong, expired or withdrawn code is one answer: 这个码不能用了. After 5 wrong tries: 尝试次数过多, 15 minutes.
 /// Player look: black ground, white primary.
 ///
 /// Route params: `code` (from the link or QR). In a build without a server for invite codes the page shows only the
@@ -64,8 +64,8 @@ struct Studio2InviteJoinScreen: View {
         case .unusable:
             stop(t("这个码不能用了", "This code no longer works"), symbol: "xmark.circle", detail: nil)
         case .blocked:
-            stop(t("试得太多了", "Too many tries"), symbol: "hourglass",
-                 detail: t("\(Studio2InviteRules.blockMinutes) 分钟后再来", "Try again in \(Studio2InviteRules.blockMinutes) minutes"))
+            stop(t("尝试次数过多", "Too many attempts"), symbol: "hourglass",
+                 detail: t("\(Studio2InviteRules.blockMinutes) 分钟后重试", "Try again in \(Studio2InviteRules.blockMinutes) minutes"))
         case .failed:
             ContentUnavailableView {
                 Label(t("无法载入邀请", "Unable to load invitation"), systemImage: "exclamationmark.triangle")
@@ -107,7 +107,7 @@ private struct Studio2InviteCard: View {
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
 
     private var facts: String {
-        var parts = [t("还没上线", "Not published yet"), t("\(invitation.chapters) 章", "\(invitation.chapters) chapters")]
+        var parts = [t("未上线", "Not published"), t("\(invitation.chapters) 章", "\(invitation.chapters) chapters")]
         if let km = invitation.walkKilometres {
             let value = km.formatted(.number.precision(.fractionLength(0...1)))
             parts.append(t("步行约 \(value) 公里", "About \(value) km on foot"))
@@ -147,7 +147,7 @@ private struct Studio2InviteCard: View {
             Button(t("退出试玩", "Leave"), role: .destructive) { Task { await model.leave() } }
         }
         .onChange(of: model.joinedTick) { _, _ in
-            AccessibilityNotification.Announcement(t("你已加入，等\(invitation.author.name)开始", "You joined. Waiting for \(invitation.author.name)")).post()
+            AccessibilityNotification.Announcement(t("已加入 · 等待开始", "Joined · Waiting to start")).post()
         }
         .onChange(of: model.notice) { _, value in
             guard let value else { return }
@@ -166,7 +166,7 @@ private struct Studio2InviteCard: View {
             HStack(spacing: 9) {
                 Studio2InviteAvatar(person: invitation.author, size: 30)
                     .accessibilityHidden(true)
-                Text(t("\(invitation.author.name)请你试玩", "\(invitation.author.name) invites you"))
+                Text(t("\(invitation.author.name) 邀请你试玩", "\(invitation.author.name) invites you to test"))
                     .font(.chein(.subhead, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -197,8 +197,8 @@ private struct Studio2InviteCard: View {
 
     private var line: String {
         let count = invitation.people.count
-        if invitation.phase == .full { return t("人满了", "Full") }
-        return t("\(count) 个人到了", "\(count) people are here")
+        if invitation.phase == .full { return t("已满", "Full") }
+        return t("已加入 \(count) 人", "\(count) joined")
     }
 
     /// Who is already in: up to three faces and `+N`.
@@ -269,13 +269,13 @@ private struct Studio2InviteCard: View {
             Button {
                 confirmLeave = true
             } label: {
-                Text(t("等\(invitation.author.name)开始", "Waiting for \(invitation.author.name)"))
+                Text(t("等待开始", "Waiting to start"))
             }
             .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
             .accessibilityHint(Text(t("轻点可退出", "Tap to leave")))
         case .full:
             Button {} label: {
-                Text(t("人满了", "Full"))
+                Text(t("已满", "Full"))
             }
             .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
             .disabled(true)

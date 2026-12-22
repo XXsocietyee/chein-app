@@ -1,84 +1,87 @@
-# Running the test suites off the Mac: Xcode Cloud "PR tests" + GitHub-hosted fallback
+# Xcode Cloud setup
 
-Two ways to run `QuestifyAppUnitTests` without the lead's Mac. Both use the same four shared shard schemes, so results are comparable.
+The only Xcode Cloud setup page. Xcode Cloud is the **second place to compile** when GitHub has no free Mac. GitHub's Linux jobs still run the Core tests, the contract ratchet and the shard check; `.github/workflows/cheinui-compile.yml` stays the main compile.
 
-| | Xcode Cloud "PR tests" | GitHub Actions `ios-tests-hosted.yml` |
+The repository **`XXsocietyee/chein-app` is public**. Nothing here needs a secret, a certificate, a profile or an API key, and none may be added. No workflow starts on pull requests: a stranger's pull request must not spend our hours.
+
+## Before the first workflow
+
+- App Store Connect → Xcode Cloud → Settings → **Repositories**: give Xcode Cloud access to `XXsocietyee/chein-app`. (Access was recorded for an older repository only.)
+- **Old workflows**: disable `chein - 城瘾` (`rc/*`) and `PR tests` (pull requests into `parity/g11-integrated`) if they still exist. They predate these scripts and `PR tests` starts on pull requests.
+- **Build number** (only for *TestFlight internal*): App Store Connect → Xcode Cloud → Settings → **Build Number** → *Next Build Number*: set it above the newest build in TestFlight. Xcode Cloud writes its own number into the archive (`CFBundleVersion`), not `CURRENT_PROJECT_VERSION` from `Config/Base.xcconfig`. `ci_post_clone.sh` stops the run before compiling when `CI_BUILD_NUMBER` is not above the committed `CURRENT_PROJECT_VERSION` (and above `CHEIN_MIN_BUILD_NUMBER`, if that variable is set).
+
+## The three workflows
+
+Create each in Xcode (Integrate → Manage Workflows → **+**) or App Store Connect → Xcode Cloud → Manage Workflows → **+**. The **name must be typed exactly**: the scripts read it from `CI_WORKFLOW`. Any other or missing name behaves like *Batch compile*.
+
+Common to all three: **Environment** → Xcode Version **Latest Release**, macOS Version **Latest Release**, **Clean off**. Every variable below is plain text: leave *Secret* unchecked.
+
+### 1. `Batch compile`
+
+| Field | Value |
+| --- | --- |
+| Name | `Batch compile` |
+| Description | `Questify for the simulator, build only` |
+| Environment variable | `XCODE_XCCONFIG_FILE` = `/Volumes/workspace/repository/ci_scripts/ci-simulator-arch.xcconfig` (arm64 only; halves the compile) |
+| Do **not** set | `CODE_SIGNING_ALLOWED` (the scripts sign this build ad hoc) |
+| Start Conditions | delete the default; **+ Branch Changes** → *Custom Branches* → `ci/xcode-cloud` (exactly this one branch). *Auto-cancel Builds* **on**. No *Pull Request Changes*, no *Tag Changes*. |
+| Actions | one: **+ Build** → Platform **iOS**, Scheme **Questify**, Destination **Any iOS Simulator Device**. Remove every other action. |
+| Post-Actions | none |
+
+Start it by pushing to `ci/xcode-cloud` (that branch is created by the owner, not by these scripts).
+
+The simulator app is signed **ad hoc** (`CODE_SIGN_IDENTITY=-`, team from `Config/Release.xcconfig`), the same overrides the GitHub `app` job passes on its second pass, so QA can install it over an older build and keep the keychain. `ci_post_clone.sh` writes them into `Config/Local.xcconfig` and the GLTFKit2 project of the temporary checkout; no workflow field is needed. If that build fails because of signing, add the variable `CHEIN_SIM_SIGNING` = `none`: the app is then built with no signature, as before.
+
+### 2. `Release tests`
+
+| Field | Value |
+| --- | --- |
+| Name | `Release tests` |
+| Description | `QuestifyAppUnitTests in 4 shards, Core tests, contract ratchet` |
+| Environment variables | `XCODE_XCCONFIG_FILE` = `/Volumes/workspace/repository/ci_scripts/ci-simulator-arch.xcconfig`; `CODE_SIGNING_ALLOWED` = `NO` |
+| Start Conditions | none, started by hand (Integrate → **Start Build**, pick the branch). If the editor will not save without a condition, add **Branch Changes** → *Custom Branches* → a branch nobody pushes, e.g. `ci/manual-only`. |
+| Actions | four: **+ Test** → Platform **iOS**, Scheme **`QuestifyAppUnitTests-Shard01`**, Test Plan the scheme's default, Destination **Simulator → iPhone 17**, OS **Latest Release** (if absent, the newest non-Pro iPhone; never *Recommended iPhones*). Repeat for **`-Shard02`**, **`-Shard03`**, **`-Shard04`**. No Build action, no Test action on `Questify` or `QuestifyAppUnitTests`. |
+| Post-Actions | none |
+
+### 3. `TestFlight internal`
+
+| Field | Value |
+| --- | --- |
+| Name | `TestFlight internal` |
+| Description | `Signed Release archive for internal TestFlight (city games open)` |
+| Environment variables | none. Do **not** set `XCODE_XCCONFIG_FILE` or `CODE_SIGNING_ALLOWED` (post-clone stops on the first). Optional: `CHEIN_MIN_BUILD_NUMBER` = the newest TestFlight build number, if it is higher than the committed one. |
+| Start Conditions | none, started by hand (as for *Release tests*). |
+| Actions | one: **+ Archive** → Platform **iOS**, Scheme **Questify** (its Archive configuration is **Release**), *Deployment Preparation* **TestFlight (Internal Testing Only)**. |
+| Post-Actions | **+ TestFlight Internal Testing** → group *Internal Testers*. |
+
+Signing stays on: Xcode Cloud signs with its cloud-managed certificate. The archive matches `RELEASE_CHANNEL=testflight ./scripts/release/archive.sh`: `ci_post_clone.sh` adds `QUESTIFY_CITY_GAMES_PREVIEW = YES` to the temporary checkout's `Config/Release.xcconfig` (the committed file keeps `NO`), and *Internal Testing Only* is the `testFlightInternalTestingOnly` export flag. `ci_post_xcodebuild.sh` stops the run if the archived app does not carry `QuestifyCityGamesPreview = YES`. Run *Release tests* (or the GitHub checks) first: this workflow does not repeat them.
+
+## What each script does
+
+| Script | Batch compile (and unknown names) | Release tests | TestFlight internal |
+| --- | --- | --- | --- |
+| `ci_post_clone.sh` | runs `tools/generate_project.py` (warns when the committed project differed), writes `ci-simulator-arch.xcconfig`, ad-hoc signing in files | generate, arch xcconfig, `CODE_SIGNING_ALLOWED=NO` in every project and xcconfig (`tools/xcode_cloud_prepare.py`) | generate, build-number check, `tools/check_release_config.py`, testflight channel; signing untouched |
+| `ci_pre_xcodebuild.sh` | nothing | once, before Shard01's build-for-testing: contract ratchet + shard check (warnings only) | nothing |
+| `ci_post_xcodebuild.sh` | after a failed build only: unique `file:line: error: text` lines at the end of the log, from `CI_RESULT_BUNDLE_PATH` via `xcresulttool`; never changes the result | the same, and once, after Shard01's build-for-testing: `swift test` (QuestifyCoreTests, result printed, not enforced) | the same, and after the archive: check `QuestifyCityGamesPreview = YES` |
+
+Every script runs under `/bin/sh`, never runs git, reads no secret, and is safe to run twice. Exported variables do not reach Xcode Cloud's later `xcodebuild`, so every setting is written into files of the temporary checkout. Do not run them on your own checkout. `Tests/ContractChecks/test_xcode_cloud_ci_scripts.py` runs them for each workflow name with fake `CI_` variables and stub tools.
+
+## Hours (25 free compute hours a month)
+
+Not measured yet; take these as a guess until the first runs show the real numbers in App Store Connect → Xcode Cloud → **Usage**.
+
+| Workflow | Per run | Note |
 | --- | --- | --- |
-| Starts | automatically: pushes to `parity/g11-integrated` and PRs into it | manually only (Actions → *iOS tests (GitHub-hosted)* → Run workflow) |
-| Free budget | 25 compute hours / month | ~200 macOS minutes / month (private repo; 2000 min at the 10× macOS rate) |
-| Runs | Build `Questify` + 4 parallel Test actions | 4 parallel matrix jobs |
-| Output | Xcode Cloud report in Xcode / App Store Connect | `xcresult-QuestifyAppUnitTests-ShardNN` artifacts + job summary |
+| Batch compile | ~15–25 min (one arm64 Debug build) | ~60 runs would use the whole month; push to `ci/xcode-cloud` only when GitHub has no Mac |
+| Release tests | ~60–90 min (each shard compiles the app and tests on its own, then ~4 min of tests) | a few per month |
+| TestFlight internal | ~25–40 min (Release archive, whole-module optimisation) | per internal build |
 
-The existing workflow **chein - 城瘾** (`rc/*`, scheme `Questify`) and `.github/workflows/ios-ci.yml` (self-hosted `xcode-27`) are unchanged. Background on signing, GLTFKit2 and the arch xcconfig: `docs/release/xcode-cloud-setup.md`.
+## Turning it off
 
-## What is already in the repository
+- One workflow: Manage Workflows → right-click the workflow → **Disable Workflow** (or delete it). *Batch compile* also stops starting when nobody pushes to `ci/xcode-cloud`.
+- All of Xcode Cloud: App Store Connect → Xcode Cloud → Settings → remove the repository access (or disable every workflow).
+- Removing `ci_scripts/` from the repository does **not** turn Xcode Cloud off; builds would then use the committed signing settings, without these checks and without the TestFlight channel.
 
-- **Shared schemes** (`Questify.xcodeproj/xcshareddata/xcschemes/`): `Questify`, `QuestifyAppUnitTests` (whole target), `QuestifyAppUnitTests-Shard01` … `-Shard04`. Xcode Cloud only sees shared schemes; these are.
-- **Shard plans** (`xcshareddata/xctestplans/QuestifyAppUnitTests-Shard0N.xctestplan`): each plan *skips* the other shards' classes, so a new class never silently disappears (it runs in all four until regenerated).
-- **`tools/check_test_shards.py`**: fails if any XCTest class under `Tests/AppUnitTests` (including subclasses of in-tree test bases) is in no shard, if its file is not in the project, or if a shard scheme/plan is missing or not shared. `--strict` also fails on stale plans (a class in more than one shard). Today: 983 classes, 239 / 246 / 252 / 246 per shard, 0 errors, 0 warnings.
-- After adding or renaming a test class: `python3 tools/generate_project.py`, then commit the four `QuestifyAppUnitTests-Shard0N.xctestplan` files (and the pbxproj only if your change needs it).
-- **`ci_scripts/`** (Xcode Cloud runs these automatically; nothing to configure):
-  - `ci_post_clone.sh` – disables code signing on the CI checkout and writes `ci_scripts/ci-simulator-arch.xcconfig`. `Vendor/GLTFKit2` is vendored in git (no submodule, no package fetch), so no vendor setup is needed. The app has no Swift Package dependencies.
-  - `ci_pre_xcodebuild.sh` – on the `Questify` Build action only: contract ratchet + shard coverage, both warning-only.
-  - `ci_post_xcodebuild.sh` – on the `Questify` Build action only: `swift test` (QuestifyCoreTests). Never fails the build.
+## Not seen at Apple yet
 
-## Xcode Cloud: create the "PR tests" workflow (owner clicks, Xcode 27)
-
-Prerequisite to check first: the Xcode Cloud product (`1efa6d8b-…`) was recorded with repository access for **`liboyang42-cpu/chengyin-app` only**. The branch `parity/g11-integrated` lives in **`XXsocietyee/chein-app`**. Either grant Xcode Cloud access to `XXsocietyee/chein-app` (App Store Connect → Xcode Cloud → Settings → Repositories / GitHub app installation for the XXsocietyee account), or make sure `parity/g11-integrated` and its PRs exist in the repository the product is connected to. Workflows can only start on the product's primary repository.
-
-1. Open `Questify.xcodeproj` in Xcode 27 on a checkout of `parity/g11-integrated` (pull first so the shard schemes are present).
-2. **Integrate → Manage Workflows…** (older menu: *Product → Xcode Cloud → Manage Workflows…*). Select the product **Questify / chein**, click **+** (Create Workflow).
-3. **General**
-   - Name: `PR tests`
-   - Description: `QuestifyAppUnitTests in 4 shards + Questify build, on parity/g11-integrated and PRs into it`
-   - Repository: the one from the prerequisite above.
-   - *Restrict Editing*: optional (on keeps others from changing it).
-4. **Environment**
-   - Xcode Version: **Latest Release** (Xcode 27.x). If it is not listed, pick the newest listed and note it; the project needs the iOS 26+ SDK.
-   - macOS Version: **Latest Release**.
-   - Clean: **off** (lets Xcode Cloud reuse derived data between builds and saves compute).
-   - Environment Variables → **+** (both *not* secret):
-     | Name | Value |
-     | --- | --- |
-     | `CODE_SIGNING_ALLOWED` | `NO` |
-     | `XCODE_XCCONFIG_FILE` | `/Volumes/workspace/repository/ci_scripts/ci-simulator-arch.xcconfig` |
-5. **Start Conditions** – delete the default *Branch Changes* condition, then add two:
-   - **+ → Pull Request Changes**: Source Branch **Any Branch**; Target Branch **Custom Branches → `parity/g11-integrated`**. *Auto-cancel Builds*: **on**.
-   - **+ → Branch Changes**: **Custom Branches → `parity/g11-integrated`**. *Auto-cancel Builds*: **on**.
-   - In each condition, under **Files and Folders**, choose *Don't start a build if all changed files are in* → add `docs`, `design-reports`, `e2e`, `fastlane` (saves budget on docs-only changes). Optional.
-6. **Actions** – remove any default action, then add five. All Required to Pass.
-   - **+ → Build**: Platform **iOS**, Scheme **Questify**. (Also runs the core `swift test` via `ci_post_xcodebuild.sh`.)
-   - **+ → Test**: Platform **iOS**, Scheme **`QuestifyAppUnitTests-Shard01`**, Test Plan: the scheme's default (`QuestifyAppUnitTests-Shard01`). Destination: **Simulator**, **Specific Device → iPhone 17**, OS **Latest Release**. (If *iPhone 17* is not in the list, choose the newest non-Pro iPhone; do not pick *Recommended iPhones*, which runs several devices and multiplies compute.)
-   - Repeat **+ → Test** three more times, identical except Scheme **`QuestifyAppUnitTests-Shard02`**, **`-Shard03`**, **`-Shard04`**. Xcode Cloud runs the actions in parallel.
-   - Do **not** add a Test action for scheme `QuestifyAppUnitTests` or `Questify` (that would re-run every class a second time).
-   - No Archive, no Analyze.
-7. **Post-Actions**: none. (Remove any default Notify/TestFlight post-action.)
-8. **Save**. Do not click *Start Build* unless you want to spend budget now; the next push / PR into `parity/g11-integrated` will start it.
-
-The same steps work in App Store Connect → Apps → Chein → **Xcode Cloud → Manage Workflows → +**, with the same field names.
-
-### Budget (25 free compute hours = 1500 min / month)
-
-Each Xcode Cloud Test action compiles the app and test bundle for testing on its own before it runs, and the Build action compiles again. So one run costs roughly
-
-`Build(B) + 4 × (B_test + ~4 min tests)`
-
-None of these were measured from here. Assuming B ≈ B_test ≈ 10 min (incremental, Clean off): ≈ 10 + 4 × 14 = **~66 compute-minutes → ~22 runs / month**. A cold build of 20 min gives ~116 min → ~12 runs / month. Auto-cancel and the docs filter matter. To save more: drop the Build action (the 4 Test actions already compile; you lose only the core `swift test` and the warning-only checks), or start only on **Pull Request Changes** and remove the Branch Changes condition. Usage: App Store Connect → Xcode Cloud → **Usage**.
-
-## GitHub Actions: `.github/workflows/ios-tests-hosted.yml` (manual)
-
-- Trigger: **Actions → iOS tests (GitHub-hosted) → Run workflow**. Inputs: `runner` (default `macos-latest`), `shards` (e.g. `02,04` to re-run only failing shards; empty = all).
-- Job `shard-coverage` (ubuntu, free-ish minutes) runs `tools/check_test_shards.py` first; a class in no shard stops the run before any macOS minutes are spent.
-- Job `appunit` – matrix `01…04`, each:
-  1. selects the newest `/Applications/Xcode*.app` (`sudo xcode-select -s`). If it is **older than Xcode 27**, the job prints a warning annotation + step summary ("Xcode too old — tests NOT run") and ends **green without testing** (neutral). Re-run with a newer `runner` label in that case.
-  2. picks **iPhone 17** on the newest installed iOS simulator runtime (else another iPhone 17 model, else the newest iPhone).
-  3. restores/saves `DerivedData` in the Actions cache, keyed by Xcode version + hash of `Package.resolved` (none today), `Package.swift`, `Questify.xcodeproj/project.pbxproj` and the GLTFKit2 project.
-  4. `xcodebuild test -scheme QuestifyAppUnitTests-ShardNN` with `CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES` on the command line (reaches the GLTFKit2 subproject too).
-  5. uploads `results/QuestifyAppUnitTests-ShardNN.xcresult` + the full log as artifact `xcresult-QuestifyAppUnitTests-ShardNN` (14 days), and writes a pass/fail count to the job summary.
-- Budget: a fresh checkout makes most sources look newer than the cached products, so expect a near-full compile in each job (~10–20 min, not measured) + ~4 min of tests: **~60–100 macOS minutes per full run → ~2–3 full runs / month** on the free tier. Use the `shards` input to re-run only what failed.
-
-## Not verified from the cloud agent
-
-- No Xcode in this environment: neither workflow was run, and no build/test time was measured.
-- Whether `macos-latest` currently ships Xcode 27 (if not, the jobs end neutral as described), and whether the Xcode Cloud picker lists Xcode 27 / an *iPhone 17* destination.
-- Whether the Xcode Cloud product is connected to `XXsocietyee/chein-app` (see the prerequisite).
+No workflow above has run. Unverified: whether ad-hoc signing builds in Xcode Cloud's Build action, whether the result bundle is readable in `ci_post_xcodebuild.sh`, whether the editor accepts a workflow with no start condition, whether *iPhone 17* and an Xcode with the iOS 26+ SDK are in the pickers, and whether cloud-managed signing registers the Live Activity extension's identifier by itself.

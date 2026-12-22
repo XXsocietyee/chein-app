@@ -251,16 +251,20 @@ struct PrivacyScreen: View {
                     }
                 }
             }
-            AccountGroup(rise: 0) {
-                AccountDetailCell(
-                    title: C("附近的人与位置模糊", "Nearby & location blur"),
-                    subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
-                    systemImage: "person.2.fill",
-                    action: { hub.go(CheinLink.to("privacy-nearby")) }
-                )
-                .padding(.vertical, AccountMetrics.stackGap)
+            // 附近可见 has no live page in 1.0 (it answers 此功能暂不可用), so the live app shows no row that leads there.
+            // The switch 附近的人位置分享 below is live and stays.
+            if L15SettingsSource.data == nil {
+                AccountGroup(rise: 0) {
+                    AccountDetailCell(
+                        title: C("附近的人与位置模糊", "Nearby & location blur"),
+                        subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
+                        systemImage: "person.2.fill",
+                        action: { hub.go(CheinLink.to("privacy-nearby")) }
+                    )
+                    .padding(.vertical, AccountMetrics.stackGap)
+                }
+                .padding(.bottom, CheinRadius.s + 2)
             }
-            .padding(.bottom, CheinRadius.s + 2)
             AccountGroup(rise: 1) {
                 AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() })
                     .fontWeight(.medium)

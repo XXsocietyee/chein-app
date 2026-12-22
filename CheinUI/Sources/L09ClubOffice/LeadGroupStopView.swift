@@ -104,7 +104,9 @@ struct LeadGroupStopView: View {
     private var titles: (String, String) {
         switch store.stop {
         case .ready:
-            return (confirmsInstead ? CheinCopy(zh: "停止全队", en: "Stop everyone").text(lang) : CheinCopy(zh: "长按", en: "Hold").text(lang), "")
+            // What the circle does stays visible; 长按 is how, as the small line (confirm mode has no hold).
+            return (CheinCopy(zh: "停止全队", en: "Stop everyone").text(lang),
+                    confirmsInstead ? "" : CheinCopy(zh: "长按", en: "Hold").text(lang))
         case .sending:
             return (CheinCopy(zh: "发送中", en: "Sending").text(lang), "")
         case .stopped(let at, _):

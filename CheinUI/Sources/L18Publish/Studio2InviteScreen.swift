@@ -111,8 +111,8 @@ private struct Studio2InviteAuthorPage: View {
     /// The QR side only exists while there is a link to put in it: a bare code would lead nowhere when scanned.
     private var showsQR: Bool { model.flipped && link != nil && !model.isDead }
     private var shareText: String {
-        t("\(lobby.author.name)请你试玩《\(lobby.storyTitle)》，邀请码 \(lobby.code)",
-          "\(lobby.author.name) invites you to try “\(lobby.storyTitle)”. Code \(lobby.code)")
+        t("\(lobby.author.name) 邀请你试玩\n\(lobby.storyTitle)\n邀请码 \(lobby.code)",
+          "\(lobby.author.name) invites you to test\n\(lobby.storyTitle)\nInvite code \(lobby.code)")
     }
 
     var body: some View {
@@ -139,7 +139,7 @@ private struct Studio2InviteAuthorPage: View {
         .cheinHaptic(.light, trigger: model.arrivedTick)
         .cheinHaptic(.success, trigger: model.copyTick)
         .onChange(of: model.arrivedTick) { _, _ in
-            if let last = lobby.friends.last { announce(t("\(last.name)加入了", "\(last.name) joined")) }
+            if let last = lobby.friends.last { announce(t("\(last.name) 已加入", "\(last.name) joined")) }
         }
         .onChange(of: model.notice) { _, value in
             if let value {
@@ -254,7 +254,7 @@ private struct Studio2InviteAuthorPage: View {
                     .font(.chein(.title1, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(t("第 \(lobby.version) 版 · 没上线", "Version \(lobby.version) · Not published"))
+                Text(t("第 \(lobby.version) 版 · 未上线", "Version \(lobby.version) · Not published"))
                     .font(.chein(.footnote))
                     .foregroundStyle(Color.white.opacity(0.75))
             }
@@ -266,7 +266,7 @@ private struct Studio2InviteAuthorPage: View {
     private var back: some View {
         VStack(spacing: CheinSpace.side - 2) {
             Studio2InviteQRView(text: qrText, label: t("邀请二维码", "Invite QR code"))
-            Text(t("用微信或相机扫一扫", "Scan with WeChat or Camera"))
+            Text(t("扫码加入", "Scan to join"))
                 .font(.chein(.subhead, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -390,11 +390,10 @@ private struct Studio2InviteAuthorPage: View {
     // MARK: group
 
     private var seatLine: String {
-        if lobby.isFull { return t("人满了", "Full") }
+        if lobby.isFull { return t("已满", "Full") }
         switch lobby.friends.count {
-        case 0: return t("等朋友加入", "Waiting for friends")
-        case 1: return t("\(lobby.friends[0].name) 到了", "\(lobby.friends[0].name) is here")
-        default: return t("\(lobby.friends.count) 个人到了", "\(lobby.friends.count) people are here")
+        case 0: return t("等待加入", "Waiting")
+        default: return t("已加入 \(lobby.friends.count) 人", "\(lobby.friends.count) joined")
         }
     }
 

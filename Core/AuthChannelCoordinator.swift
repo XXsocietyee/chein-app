@@ -19,6 +19,13 @@ public enum AuthChannelIssue: Equatable {
     case smsDailyLimit, smsRegionUnavailable
     case invalidResponse, rejected, unauthorized, network, smsOutcomeUnknown, storage, upgradeRequired
     case appleNotConfigured, appleMissingCredential, appleIncomplete, appleFailed
+    /// Comes from Sign in with Apple, so it says nothing about the phone number or the code (QA-343).
+    public var isApple: Bool {
+        switch self {
+        case .appleNotConfigured, .appleMissingCredential, .appleIncomplete, .appleFailed: return true
+        default: return false
+        }
+    }
     public var localizationKey: String {
         switch self {
         case .invalidPhone: return "auth.channels.invalidPhone"

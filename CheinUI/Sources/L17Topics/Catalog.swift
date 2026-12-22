@@ -228,7 +228,7 @@ struct L17TopicsPage: View {
             L17MyTemplates(session: $session)
             }
         default:
-            CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
+            CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("此页面暂不可用", "This page isn't available")) }
         }
     }
 }

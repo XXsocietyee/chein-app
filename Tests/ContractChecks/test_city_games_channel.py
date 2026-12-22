@@ -33,6 +33,18 @@ class CityGamesChannel(unittest.TestCase):
         include = max(i for i, line in enumerate(lines) if line.startswith('#include'))
         self.assertGreater(lines.index(f'{SETTING} = NO'), include)
 
+    def test_the_app_store_build_leaves_the_game_files_out(self):
+        release = read('Config/Release.xcconfig').splitlines()
+        self.assertIn('QUESTIFY_LEFT_OUT_GAMES_NO = games', release)
+        self.assertIn(f'EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(QUESTIFY_LEFT_OUT_GAMES_$({SETTING}))', release)
+        self.assertFalse([line for line in release if line.startswith('QUESTIFY_LEFT_OUT_GAMES_YES')])
+        # Every target list has to pass the xcconfig value on, and the folder has to keep the name that is left out.
+        project = read('Questify.xcodeproj/project.pbxproj')
+        for value in re.findall(r'"?EXCLUDED_SOURCE_FILE_NAMES"? = "?([^"\n;]*)', project):
+            self.assertTrue(value.startswith('$(inherited)'), value[:60])
+        self.assertRegex(project, r'"?lastKnownFileType"? = "?folder"?;\s*"?path"? = "?proto/games"?;')
+        self.assertIn('"$GAMES_IN_APP" != "$CITY_GAMES_PREVIEW"', read('scripts/release/archive.sh'))
+
     def test_bundle_key_matches_the_reader(self):
         info = plistlib.loads((ROOT / 'Config/Info.plist').read_bytes())
         self.assertEqual(info['QuestifyCityGamesPreview'], f'$({SETTING})')

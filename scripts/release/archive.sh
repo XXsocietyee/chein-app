@@ -155,6 +155,13 @@ if [[ "$BUILT_VALUE" != "$CITY_GAMES_PREVIEW" ]]; then
   echo "error: archived app has QuestifyCityGamesPreview='$BUILT_VALUE', expected '$CITY_GAMES_PREVIEW' for $RELEASE_CHANNEL." >&2
   exit 1
 fi
+# The game files go with the switch: none in the App Store build, all of them in the TestFlight one.
+GAMES_IN_APP=NO
+[[ -d "$(dirname "$BUILT_PLIST")/games" ]] && GAMES_IN_APP=YES
+if [[ "$GAMES_IN_APP" != "$CITY_GAMES_PREVIEW" ]]; then
+  echo "error: archived app contains the city games folder: $GAMES_IN_APP, expected $CITY_GAMES_PREVIEW for $RELEASE_CHANNEL." >&2
+  exit 1
+fi
 
 echo "==> Exporting IPA with $EXPORT_OPTIONS_PLIST"
 xcodebuild \

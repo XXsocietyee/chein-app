@@ -123,7 +123,7 @@ struct L12HandoffScreen: View {
 
     @ViewBuilder private var laneFallback: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            L12Status(symbol: "arrow.right", title: L12Copy.nextPage.text(lang), detail: detail)
+            L12Status(symbol: "arrow.right", title: L12Copy.nextPage.text(lang))
         }
     }
 }

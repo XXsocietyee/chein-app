@@ -134,7 +134,7 @@ struct U3ImRequestsInbox: View {
 
     private var footer: some View {
         VStack(spacing: CheinRadius.s) {
-            Button(CheinCopy(zh: "私信权限", en: "Message permissions").text(lang)) {
+            Button(CheinCopy(zh: "谁可以私信我", en: "Who can message me").text(lang)) {
                 session.go("social-privacy")
             }
             .buttonStyle(CheinButtonStyle(.secondary))

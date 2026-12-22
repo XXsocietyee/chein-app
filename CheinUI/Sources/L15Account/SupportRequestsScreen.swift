@@ -166,7 +166,7 @@ private struct SupportRequestListScreen: View {
 }
 
 /// `.foot .wbtn`: white 52 pt capsule on a fade to black; opens the existing feedback form (`complaint`).
-/// On C1, and on a 等你补充 request (C2), because the page itself cannot send anything.
+/// On C1, and on a 待补充 request (C2), because the page itself cannot send anything.
 private struct SupportRequestsWriteButton: View {
     @EnvironmentObject private var hub: AccountHub
 
@@ -280,7 +280,7 @@ private struct SupportRequestDetailScreen: View {
             .refreshable { await load() }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Review 12-22: 等你补充 asks for something this page cannot send, so it offers the feedback form.
+                // Review 12-22: 待补充 asks for something this page cannot send, so it offers the feedback form.
                 if phase == .normal, detail?.summary.status == .pendingMember { SupportRequestsWriteButton() }
             }
         }

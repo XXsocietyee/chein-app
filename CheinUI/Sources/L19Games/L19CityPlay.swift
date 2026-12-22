@@ -156,17 +156,24 @@ public final class L19CityPlay: ObservableObject {
         case offline
     }
 
-    @Published public private(set) var available = false
-    @Published public private(set) var team: L19CityTeam?
+    @Published public private(set) var available = false { didSet { syncLobbyGuest() } }
+    /// The last read of `playTogether`: `unknown` is read again when the game opens and 30 s later; a real off is not.
+    @Published public private(set) var playSwitch: L19CitySwitch = .unknown
+    @Published public private(set) var team: L19CityTeam? {
+        didSet {
+            // Another team starts clean on the channel page: no phrase request or line of the last one carries over.
+            if oldValue?.teamID != team?.teamID { L19CityLobbyModel.shared.follow(teamID: team?.teamID) }
+        }
+    }
     @Published public private(set) var people: [L19CityPerson] = []
-    /// Invites somebody sent to this player, newest last.
+    /// Invites somebody sent to this player, newest first, as the server sends them.
     @Published public private(set) var invites: [L19CityInvite] = []
     @Published public private(set) var phase: Phase = .loading
     /// The server's `asked`; true until an answer says otherwise.
     @Published public private(set) var asked = true
-    @Published public private(set) var visible = false
+    @Published public private(set) var visible = false { didSet { syncLobbyGuest() } }
     /// Other people in this game now, as the server counted them; nil when it did not say.
-    @Published public private(set) var count: Int?
+    @Published public private(set) var count: Int? { didSet { syncLobbyGuest() } }
     /// Invites this player sent in this visit, by `personRef`. Memory only. A `SENT` the server knows of without an id
     /// here (the app was restarted) is not in it: that row shows waiting without 撤回, and no id is guessed.
     @Published public private(set) var sent: [String: L19CitySentInvite] = [:]
@@ -194,7 +201,12 @@ public final class L19CityPlay: ObservableObject {
     /// The scope the list on screen was read with; block and report use it, also after the switch went off or presence
     /// ended.
     private var listScope: L19CityScope?
-    private var onScreen = false
+    private(set) var onScreen = false { didSet { syncLobbyGuest() } }
+    /// What the channel page's guest last showed (number, visibility); nil: no guest is set.
+    var lobbyGuestShown: L19CityLobbyRules.GuestKey?
+    /// The one re-read of the switch 30 s after the game opened.
+    private var switchRetry: Task<Void, Never>?
+    private var switchReading = false
     private var appActive = true
     private var poll: Task<Void, Never>?
     /// Bumped on every connect and close, so an answer for an earlier visit is dropped.
@@ -237,18 +249,50 @@ public final class L19CityPlay: ObservableObject {
         flagOn = false
         forget()
         available = false
-        guard let data else { return }
-        let stamp = generation
-        Task { [weak self] in
-            let on = await data.l19PlayTogetherOn()
-            guard let self, self.generation == stamp else { return }
-            self.flagOn = on
-            self.available = on
-            if on, self.onScreen {
-                await self.readTeam()
-                await self.read()
-            }
+        playSwitch = .unknown
+        switchReading = false
+        switchRetry?.cancel()
+        switchRetry = nil
+        guard data != nil else { return }
+        startSwitchRead()
+    }
+
+    /// Starts one read of the switch at once, unless one is out.
+    private func startSwitchRead() {
+        guard data != nil, !switchReading else { return }
+        switchReading = true
+        Task { await self.readSwitchNow() }
+    }
+
+    /// One read of `playTogether`. A read that fails keeps the channel hidden but says `unknown`, so it is read again.
+    func readSwitch() async {
+        guard data != nil, !switchReading else { return }
+        switchReading = true
+        await readSwitchNow()
+    }
+
+    private func readSwitchNow() async {
+        guard let data else {
+            switchReading = false
+            return
         }
+        let stamp = generation
+        let state = await data.l19PlayTogether()
+        guard generation == stamp else { return }
+        switchReading = false
+        playSwitch = state
+        let on = state == .on
+        flagOn = on
+        available = on
+        if on, onScreen {
+            await readTeam()
+            await read()
+        }
+    }
+
+    /// The tap of an action that has no call here (a phrase of the team): the same counter as the other taps.
+    func countTap() {
+        tapped += 1
     }
 
     /// For lane city-messages: connects the registered live client (or, in DEBUG builds without one, the sample) so that
@@ -303,6 +347,7 @@ public final class L19CityPlay: ObservableObject {
         flagOn = false
         forget()
         available = false
+        playSwitch = .off
     }
 
     // MARK: - The game on screen
@@ -312,6 +357,18 @@ public final class L19CityPlay: ObservableObject {
         resolveData()
         scope = L19CityScope(city: city ?? data?.l19CityCode())
         onScreen = true
+        if L19CityLobbyRules.plansSwitchRetry(playSwitch) {
+            // A read that is already out is not doubled; the retry is planned anyway, in case that read fails.
+            startSwitchRead()
+            let stamp = generation
+            switchRetry?.cancel()
+            switchRetry = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(L19CityLobbyRules.switchRetrySeconds) * 1_000_000_000)
+                guard !Task.isCancelled, let self, self.generation == stamp, self.onScreen,
+                      L19CityLobbyRules.rereadsSwitch(self.playSwitch, reading: self.switchReading) else { return }
+                await self.readSwitch()
+            }
+        }
         guard available else { return }
         Task { await self.readTeam() }
         Task { await self.read() }
@@ -322,6 +379,8 @@ public final class L19CityPlay: ObservableObject {
         onScreen = false
         poll?.cancel()
         poll = nil
+        switchRetry?.cancel()
+        switchRetry = nil
         arriving = nil
         guard let data, let scope, flagOn else { return }
         Task { await data.l19PresenceLeave(scope: scope) }
@@ -351,11 +410,10 @@ public final class L19CityPlay: ObservableObject {
         resolveData()
         phase = .loading
         Task {
-            if !self.flagOn, let data = self.data {
-                let on = await data.l19PlayTogetherOn()
-                self.flagOn = on
-                self.available = on
-                guard on else { return }
+            if !self.flagOn, self.data != nil {
+                await self.readSwitch()
+                // On screen, the read of the switch already read the team and who is here.
+                guard self.flagOn, !self.onScreen else { return }
             }
             await self.readTeam()
             await self.read()
@@ -439,7 +497,8 @@ public final class L19CityPlay: ObservableObject {
         let now = Date()
         invites = Self.ofGame(presence.invites, scope?.id, now: now)
         incoming = incoming.filter { pair in invites.contains { $0.inviteID == pair.value.inviteID } }
-        if let newest = invites.last(where: { !announced.contains($0.inviteID) }) {
+        // The server sends the newest first.
+        if let newest = invites.first(where: { !announced.contains($0.inviteID) }) {
             announced.formUnion(invites.map(\.inviteID))
             arriving = newest
         }
@@ -682,7 +741,7 @@ public final class L19CityPlay: ObservableObject {
             await read()
             return
         }
-        if !invites.contains(where: { $0.inviteID == invite.inviteID }) { invites.append(invite) }
+        if !invites.contains(where: { $0.inviteID == invite.inviteID }) { invites.insert(invite, at: 0) }
         announced.insert(invite.inviteID)
         incoming[person.personRef] = invite
     }
