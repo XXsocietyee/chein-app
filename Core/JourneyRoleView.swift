@@ -44,7 +44,7 @@ public struct JourneyRoleProjection: Equatable {
             assignment = .missing; views = []; roleLabel = nil; otherRoleLabel = nil; otherRoleLabels = []; fragments = nil; return
         }
         guard let role = raw["role"]?.text, let assignment = Assignment(rawValue: role), assignment != .missing else { throw PlayExperienceError.malformed }
-        let pieces = try Self.fragments(raw["requiredFragments"])
+        let pieces = try Self.parseFragments(raw["requiredFragments"])
         guard assignment == .solo ? (2...Self.roleIDs.count).contains(rows.count)
                 : rows.count == 1 || (pieces != nil && (1...Self.roleIDs.count).contains(rows.count)) else { throw PlayExperienceError.malformed }
         func text(_ value: PlayWireValue?, required: Bool = false) throws -> String {
@@ -87,7 +87,7 @@ public struct JourneyRoleProjection: Equatable {
         }
     }
     /// `requiredFragments: {total, held}`; absent or null is the legacy shape.
-    static func fragments(_ value: PlayWireValue?) throws -> JourneyRoleFragments? {
+    static func parseFragments(_ value: PlayWireValue?) throws -> JourneyRoleFragments? {
         guard let value, value != .null else { return nil }
         guard let total = value["total"].integer, let held = value["held"].integer,
               (2...roleIDs.count).contains(total), (1...total).contains(held) else { throw PlayExperienceError.malformed }
