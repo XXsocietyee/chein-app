@@ -63,8 +63,8 @@ private let c = JourneyReportPoint(31.2357, 121.4917)
     #expect(abs(ruler.position - 4.6) < 0.0001)
     ruler.dragEnded(velocity: 0, spacing: 66, reduceMotion: true)
     #expect(ruler.position == 5)
-    ruler.dragChanged(translation: -66 * 5, spacing: 66) // past the end: rubber band
-    #expect(ruler.position < 8)
+    ruler.dragChanged(translation: -66 * 3, spacing: 66) // one stop past the end: rubber band at 35 %
+    #expect(abs(ruler.position - 7.35) < 0.0001)
     ruler.dragEnded(velocity: 0, spacing: 66, reduceMotion: true)
     #expect(ruler.position == 7)
     ruler.step(-1, reduceMotion: true)
