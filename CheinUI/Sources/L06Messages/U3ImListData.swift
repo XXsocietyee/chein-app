@@ -115,13 +115,15 @@ struct U3ImListNote: Identifiable {
     let group: Int
     var unread: Bool
     let lead: Lead
-    /// Markdown: the name is **bold**.
+    /// The name is wrapped in `**` and drawn bold. Never parsed as Markdown: names come from other people.
     let text: CheinCopy
     let sub: CheinCopy
     let trail: Trail
     var route: L06IMListRoute?
     /// 组队邀请: the row opens the team invitation.
     var teamInvite = false
+    /// The person a follow-back goes to. Without one the 回关 button is hidden.
+    var personID: String?
 }
 
 struct U3ImListRequests {
@@ -204,7 +206,7 @@ enum U3ImListSeed {
                          route: L06IMListRoute(page: "square", context: ["id": "p1"])),
             U3ImListNote(id: "n3", group: 0, unread: false, lead: .letter("墨"),
                          text: CheinCopy(zh: "**墨墨** 关注了你", en: "**Momo** followed you"), sub: CheinCopy(zh: "11:30", en: "11:30"),
-                         trail: .followBack, route: L06IMListRoute(page: "friend-profile", context: ["person": "momo"])),
+                         trail: .followBack, route: L06IMListRoute(page: "friend-profile", context: ["person": "momo"]), personID: "momo"),
             U3ImListNote(id: "n4", group: 1, unread: false, lead: .symbol("ticket"),
                          text: CheinCopy(zh: "**退款已到账** ¥48", en: "**Refund received** ¥48"),
                          sub: CheinCopy(zh: "周五 · 外滩夜行", en: "Fri · Bund Night Walk"), trail: .none, route: L06IMListRoute(page: "order-list")),

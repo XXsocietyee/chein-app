@@ -160,9 +160,15 @@ struct U3ImListView: View {
     @ViewBuilder
     private var inboxPane: some View {
         if phase == "empty" {
-            L06StateBox(icon: "bubble.left", title: CheinCopy(zh: "还没有消息", en: "No messages yet"),
-                        actionTitle: CheinCopy(zh: "去发现找人", en: "Find people")) { session.go("clubs") }
-                .frame(maxHeight: .infinity)
+            VStack(spacing: 0) {
+                // Someone whose only messages are requests still reaches them.
+                if U3ImListCapability.requests, let requests {
+                    U3ImListRequestRow(requests: requests) { session.go("im-requests") }
+                }
+                L06StateBox(icon: "bubble.left", title: CheinCopy(zh: "还没有消息", en: "No messages yet"),
+                            actionTitle: CheinCopy(zh: "去发现找人", en: "Find people")) { session.go("clubs") }
+                    .frame(maxHeight: .infinity)
+            }
         } else {
             List {
                 if hasBanner { banner.u3ImListPlainRow() }
@@ -209,11 +215,16 @@ struct U3ImListView: View {
         }
     }
 
-    private var hasBanner: Bool { ["offline", "refresh-error", "invite-error"].contains(state) }
+    /// A failed refresh sets `phase`; invite-error is a review state of the route.
+    private var bannerKind: String? {
+        if phase == "offline" || phase == "refresh-error" { return phase }
+        return state == "invite-error" ? state : nil
+    }
+    private var hasBanner: Bool { bannerKind != nil }
 
     @ViewBuilder
     private var banner: some View {
-        switch state {
+        switch bannerKind ?? "" {
         case "offline":
             U3ImListBanner(text: CheinCopy(zh: "没有网络", en: "You’re offline"))
         case "refresh-error":
@@ -326,11 +337,14 @@ struct U3ImListView: View {
                                 U3ImListNoteRow(note: n, followed: followed.contains(n.id), open: { openNote(n) }, follow: { followBack(n) })
                                     .u3ImListPlainRow()
                                     .contextMenu {
-                                        Button { markNoteRead(n.id) } label: {
-                                            Label(CheinCopy(zh: "标为已读", en: "Mark as read").text(lang), systemImage: "checkmark")
-                                        }
-                                        Button(role: .destructive) { removeNote(n.id) } label: {
-                                            Label(CheinCopy(zh: "删除", en: "Delete").text(lang), systemImage: "trash")
+                                        // No read / delete endpoint for notifications yet: offered with samples only.
+                                        if samples {
+                                            Button { markNoteRead(n.id) } label: {
+                                                Label(CheinCopy(zh: "标为已读", en: "Mark as read").text(lang), systemImage: "checkmark")
+                                            }
+                                            Button(role: .destructive) { removeNote(n.id) } label: {
+                                                Label(CheinCopy(zh: "删除", en: "Delete").text(lang), systemImage: "trash")
+                                            }
                                         }
                                     }
                             }
@@ -420,12 +434,14 @@ struct U3ImListView: View {
             return
         }
         guard let source = noticeSource else { return }
-        noticePhase = "loading"
+        // Only an empty list shows the skeleton; a refresh keeps the rows on screen while it reads.
+        if notes.isEmpty { noticePhase = "loading" }
         switch await source.notices() {
         case .loading: break
         case .empty: notes = []; noticePhase = "empty"
         case .loaded(let list): notes = list; noticePhase = list.isEmpty ? "empty" : "normal"
-        case .failed: noticePhase = "error"
+        case .failed:
+            if notes.isEmpty { noticePhase = "error" } else { session.toast(CheinCopy(zh: "没刷新成功", en: "Couldn’t refresh"), haptic: .warning) }
         }
     }
 
@@ -527,6 +543,7 @@ struct U3ImListView: View {
     }
 
     private func followBack(_ n: U3ImListNote) {
+        guard let person = n.personID else { return }
         markNoteRead(n.id)
         if followed.contains(n.id) {
             if let r = n.route { session.go(r.page, context: r.context) }
@@ -534,14 +551,16 @@ struct U3ImListView: View {
         }
         withAnimation(CheinMotion.pop) { _ = followed.insert(n.id) }
         var server: (@MainActor () async -> Bool)?
-        if let api = noticeSource { server = { await api.followBack(personID: n.id) } }
+        if let api = noticeSource { server = { await api.followBack(personID: person) } }
         finish(CheinCopy(zh: "已回关", en: "Following"), server: server) {
             followed.remove(n.id)
         }
     }
 
+    /// Phone-only: there is no read endpoint for notifications yet, so live rows keep the server's value.
     private func markNoteRead(_ id: String) {
-        if let i = notes.firstIndex(where: { $0.id == id }) { notes[i].unread = false }
+        guard samples, let i = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[i].unread = false
     }
 
     private func removeNote(_ id: String) {

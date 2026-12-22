@@ -257,8 +257,15 @@ struct U3ImListNoteRow: View {
         return parts.joined(separator: "，")
     }
 
-    static func rich(_ markdown: String) -> AttributedString {
-        (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown.replacingOccurrences(of: "**", with: ""))
+    /// Bold only between our own `**` marks; everything else is plain text, so a nickname like `[x](https://…)` stays text.
+    static func rich(_ text: String) -> AttributedString {
+        var out = AttributedString()
+        for (i, piece) in text.components(separatedBy: "**").enumerated() {
+            var part = AttributedString(piece)
+            if i % 2 == 1 { part.inlinePresentationIntent = .stronglyEmphasized }
+            out.append(part)
+        }
+        return out
     }
 
     @ViewBuilder
@@ -289,6 +296,8 @@ struct U3ImListNoteRow: View {
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
+        case .followBack where note.personID == nil:
+            EmptyView()
         case .followBack:
             Button(action: follow) {
                 Text((followed ? CheinCopy(zh: "已回关", en: "Following") : CheinCopy(zh: "回关", en: "Follow back")).text(lang))
