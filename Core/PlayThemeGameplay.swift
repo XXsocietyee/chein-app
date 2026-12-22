@@ -1810,7 +1810,7 @@ public enum PlayThemePlansRules {
         let action = receipt["action"].text ?? ""
         if outcome == "PENDING" || reqId.isEmpty {
             unknownReceiptPending = true
-            errorMessage = W8Text.t("操作结果待确认，请先核对原请求回执", "Result pending. Check the original request receipt first.")
+            errorMessage = W8Text.t("结果待确认，请先查询结果", "Not confirmed yet. Check the result first.")
             return false
         }
         guard reqId == pending.requestId, action == pending.action else {

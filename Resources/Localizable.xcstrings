@@ -259077,13 +259077,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request couldn't be saved, so nothing was sent"
+            "value": "Couldn't save, so nothing was sent"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存原请求，暂不提交"
+            "value": "保存失败，内容未提交"
           }
         }
       }
@@ -357964,13 +357964,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected, not run yet"
+            "value": "Selected, not carried out yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已选定，尚未执行"
+            "value": "已选定，待执行"
           }
         }
       }
@@ -416471,13 +416471,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your action"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }
@@ -417253,13 +417253,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the saved request is sent again with the same number; no new check is created."
+            "value": "Submits the same request again with the same reference number. No new check is created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只重发已保存的请求和编号，不会创建新的检定。"
+            "value": "会用同一编号重新提交，不会创建新的检定。"
           }
         }
       }
@@ -423390,13 +423390,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm retry"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认重试"
+            "value": "重新提交"
           }
         }
       }
@@ -426076,13 +426076,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the same request"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试同一请求"
+            "value": "重新提交"
           }
         }
       }
@@ -426093,13 +426093,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the same request?"
+            "value": "Submit again?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试同一请求？"
+            "value": "重新提交？"
           }
         }
       }
