@@ -195,7 +195,10 @@ import Foundation
             }
             if draft.thumbnailAssetID == nil {
                 guard let picture = await thumbnail() else {
-                    note = lang("需要透明背景的 PNG，请换用 USDZ", "Needs a PNG with a clear background. Use a USDZ"); return
+                    note = model.format == "GLB"
+                        ? lang("无法生成预览图，请使用 USDZ", "Couldn't make a preview. Use a USDZ")
+                        : lang("无法生成预览图，请重新选择模型", "Couldn't make a preview. Choose the model again")
+                    return
                 }
                 switch await source.upload(picture, kind: .thumbnail) {
                 case .failed(let f): return fail(f)
@@ -255,7 +258,7 @@ import Foundation
             draft.thumbnailAssetID = nil
             save()
             guard draft.model != nil else {
-                note = lang("需要透明背景的 PNG，请重新选择模型", "Needs a PNG with a clear background. Choose the model again")
+                note = lang("无法生成预览图，请重新选择模型", "Couldn't make a preview. Choose the model again")
                 return
             }
             return await steps(thumbnail: thumbnail, again: false)
@@ -398,7 +401,7 @@ import Foundation
         case .stateConflict, .versionConflict, .notFound: return lang("内容已更新，请重新确认", "Updated elsewhere. Check again")
         case .inFlight: return lang("提交处理中，请稍后重试", "Still submitting. Try again later")
         case .offline: return lang("网络异常", "No connection")
-        case .thumbnailNotPNG: return lang("需要透明背景的 PNG，请重新选择模型", "Needs a PNG with a clear background. Choose the model again")
+        case .thumbnailNotPNG: return lang("无法生成预览图，请重新选择模型", "Couldn't make a preview. Choose the model again")
         }
     }
 

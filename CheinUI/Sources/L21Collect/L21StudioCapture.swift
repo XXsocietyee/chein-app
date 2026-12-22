@@ -362,8 +362,8 @@ struct L21StudioCaptureView: View {
         case .capturing:
             if dark { return t("光线不足", "Low light") }
             if passDone { return t("本圈完成", "Round complete") }
-            return pass == 1 ? t("绕着它走一圈", "Walk around it") : t("扫描底部", "Scan the underside")
-        case .flip: return t("翻过来", "Turn it over")
+            return pass == 1 ? t("环绕物体一圈", "Walk around the object") : t("扫描底部", "Scan the underside")
+        case .flip: return t("翻转物体", "Turn the object over")
         case .finishing: return t("正在保存照片", "Saving photos")
         case .failed: return t("扫描未成功", "Scan failed")
         case .noRoom: return t("存储空间不足", "Not enough storage")

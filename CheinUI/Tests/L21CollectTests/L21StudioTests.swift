@@ -729,9 +729,24 @@ private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
     await flow.load(routeByServer: false)
     flow.draft = oldPictureDraft(withModel: false)
     await flow.send { nil }
-    #expect(flow.note == "需要透明背景的 PNG，请重新选择模型")
+    #expect(flow.note == "无法生成预览图，请重新选择模型")
     #expect(flow.draft.thumbnailAssetID == nil)
     #expect(sample.items.first?.status == .draft)
     #expect(L21StudioFailure.from(code: 422, errorCode: "COLLECTIBLE_THUMBNAIL_NOT_PNG", message: "") == .thumbnailNotPNG)
+}
+#endif
+
+#if DEBUG
+@MainActor @Test func aGLBWithoutAPreviewAsksForAUSDZ() async {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-glb-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let flow = L21StudioFlow(initial: "details", source: L21StudioSample(), store: L21StudioDraftStore(directory: folder), canScan: false,
+                             builder: L21StudioBuilder(), now: { date("2026-12-22T04:00:00Z") })
+    await flow.load(routeByServer: false)
+    var draft = filledDraft()
+    draft.model = L21StudioModelFile(relativePath: "x/model.glb", displayName: "kettle.glb", bytes: 1_000, origin: .file)
+    flow.draft = draft
+    await flow.send { nil }
+    #expect(flow.note == "无法生成预览图，请使用 USDZ")
 }
 #endif

@@ -161,9 +161,9 @@ struct L21StudioPage: View {
         let words: (String, String?) = {
             switch flow.state {
             case "ready": return (t("框选物体", "Frame the object"), nil)
-            case "capturing": return (t("绕着它走一圈", "Walk around it"), t("33 张照片", "33 pictures"))
+            case "capturing": return (t("环绕物体一圈", "Walk around the object"), t("33 张照片", "33 pictures"))
             case "low-light": return (t("光线不足", "Low light"), nil)
-            case "flip": return (t("翻过来", "Turn it over"), nil)
+            case "flip": return (t("翻转物体", "Turn the object over"), nil)
             default: return (t("放置物体", "Place the object"), nil)
             }
         }()
