@@ -23,10 +23,10 @@
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // counter codes: A–Z and 2–9 without I and O
   // the same rule as the native page: capitals, spaces and dashes ignored, only the code alphabet, six at most
   const normCode = (s) => String(s || '').toUpperCase().split('').filter((c) => ABC.includes(c)).join('').slice(0, 6);
-  // the end date comes from the item's window (the server's window.endsAt); without one the line says 已经结束了.
+  // the end date comes from the item's window (the server's window.endsAt); without one the line says 已结束.
   // A hidden object gets only its hint from the server, never its hours.
-  const endedLine = (it) => { const m = String(it.win || '').match(/–\s*(\S+)\s*$/); return m ? m[1] + '结束了' : '已经结束了'; };
-  const NO_LOCATION = '没看清你的位置，打柜台上的码';
+  const endedLine = (it) => { const m = String(it.win || '').match(/–\s*(\S+)\s*$/); return m ? '已于' + m[1] + '结束' : '已结束'; };
+  const NO_LOCATION = '无法确认位置';
   // what the person did in this visit; the tick itself is never kept between visits
   const MINE = { rec: {}, gone: {}, no: {} };
 
@@ -174,6 +174,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 .scf-ped{position:absolute;left:50%;top:472px;width:298px;height:64px;margin-left:-154px;border-radius:50%;background:radial-gradient(ellipse at 50% 28%,#5c5c60,#2b2b2d 62%,#1b1b1d);box-shadow:0 17px 0 #121213,0 18px 0 #2c2c2e,0 54px 72px rgba(0,0,0,.8);opacity:0;transition:opacity .6s .2s;z-index:2}
 .scf-ped:after{content:"";position:absolute;left:48px;right:48px;top:11px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.72),rgba(0,0,0,0))}
 .scf-stx{position:absolute;left:22px;right:22px;top:584px;text-align:center;opacity:0;transition:opacity .5s .5s;z-index:4}
+.scf-rule{position:absolute;left:22px;right:22px;bottom:34px;margin:0;text-align:center;color:#a1a1a6;font-size:13px;z-index:4}
 .scf-stx p{font-size:17.5px;line-height:1.55;color:#d6d6da;margin:10px 0 0}
 .scf-bt{position:absolute;left:22px;right:22px;bottom:34px;z-index:5}
 .scf-tip{font-size:29px;font-weight:750;letter-spacing:-.01em;text-align:center;min-height:30px}
@@ -228,28 +229,29 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     : `<button class="scf-xb" aria-label="关闭"${at({ back: '' })}>${I('xmark', 20)}</button>`;
   const more = (on) => `<button class="scf-xb" aria-label="更多" data-sc="${on}">${I('ellipsis', 20)}</button>`;
   const top = (left, right) => `<div class="scf-top">${xb(left)}${right || '<span></span>'}</div>`;
-  const tick = (on) => `<button class="scf-rec" role="checkbox" aria-checked="${on ? 'true' : 'false'}" data-scf-rec><i>${I('check', 15)}</i>记下在哪找到的</button>`;
+  const tick = (on) => `<button class="scf-rec" role="checkbox" aria-checked="${on ? 'true' : 'false'}" data-scf-rec><i>${I('check', 15)}</i>记录地点</button>`;
   const storyLines = (s) => esc(s).replace(/，/, '，<br>');
   // the answer: number, name, line, story — only ever drawn from a find (the server's yes)
-  const gotText = (it, find) => `<div class="scf-stx" aria-live="polite"><div class="scf-bh">${esc(it.name)}</div><div class="scf-bs">你是第 ${find.no} 个找到它的人</div><p>${storyLines(it.story || '')}</p></div>`;
+  const gotText = (it, find) => `<div class="scf-stx" aria-live="polite"><div class="scf-bh">${esc(it.name)}</div><div class="scf-bs">第 ${find.no} 位收藏者</div><p>${storyLines(it.story || '')}</p></div>`;
   const findOf = (it) => (MINE.no[it.id] ? { no: MINE.no[it.id] } : (it.n ? { no: it.n } : (it.id === 'c9' ? { no: 4 } : null)));
 
   /* ---------- sc-find ---------- */
   const OLD = ['coaching', 'low-light', 'placed', 'object', 'consent', 'collected', 'hidden', 'already', 'not-here', 'ended'];
-  const NEW = ['code', 'wrong-code', 'no-location', 'too-dark', 'no-camera', 'no-ar', 'offline', 'not-open', 'loading'];
+  const NEW = ['code', 'wrong-code', 'no-location', 'too-dark', 'no-camera', 'no-ar', 'offline', 'no-answer', 'not-open', 'loading'];
   const pick = (state, params) => SC.item(state === 'hidden' ? 'c9' : state === 'ended' ? 'c2' : (params.id || 'c1'));
 
   function shop(state, it, p) {
     // camera (coaching, low-light, too-dark, placed, consent, offline) or the stand before collecting (object, no-ar)
     const stand = state === 'object' || state === 'no-ar';
     const seek = state === 'coaching' || state === 'low-light';
-    const cls = ['scf', 'fnd', seek ? 'seek' : '', state === 'too-dark' ? 'lost dim' : '', state === 'low-light' ? 'dim' : '', stand ? 'stand' : '', state === 'offline' ? 'dim' : ''].filter(Boolean).join(' ');
-    const tip = { coaching: '对着桌面慢慢移动', 'low-light': '光线暗，靠近灯一点', 'too-dark': '太暗了，找不到桌面', offline: '没有网络' }[state] || esc(it.name);
+    const cls = ['scf', 'fnd', seek ? 'seek' : '', state === 'too-dark' ? 'lost dim' : '', state === 'low-light' ? 'dim' : '', stand ? 'stand' : '', state === 'offline' || state === 'no-answer' ? 'dim' : ''].filter(Boolean).join(' ');
+    // while seeking the plane coaching says what to do: no line of our own (as in the native page)
+    const tip = { coaching: '', 'low-light': '光线不足', 'too-dark': '光线不足', offline: '网络异常', 'no-answer': '未确认' }[state] ?? esc(it.name);
     const tipEl = stand ? '' : `<div class="scf-tip" aria-live="polite">${tip}</div>`;
     let acts;
-    if (state === 'too-dark') acts = `${tipEl}<div style="height:14px"></div><button class="scf-wb" data-sc="scf-code">打柜台上的码</button><button class="scf-tb"${at({ state: 'coaching' })}>再找一次</button>`;
-    else if (state === 'offline') acts = `${tipEl}<div style="height:14px"></div><button class="scf-wb" data-sc="scf-retry">重试</button>`;
-    else acts = `${tipEl}${tick(state === 'consent' || !!p.rec)}<button class="scf-wb${seek ? ' off' : ''}"${seek ? ' disabled' : ''} data-sc="scf-take">收下</button>${state === 'no-ar' ? '<button class="scf-tb" data-sc="scf-code">打柜台上的码</button>' : state === 'object' ? `<button class="scf-tb"${at({ state: 'placed' })}>放回店里</button>` : ''}`;
+    if (state === 'too-dark') acts = `${tipEl}<div style="height:14px"></div><button class="scf-wb" data-sc="scf-code">输入店铺码</button><button class="scf-tb"${at({ state: 'coaching' })}>重试</button>`;
+    else if (state === 'offline' || state === 'no-answer') acts = `${tipEl}<div style="height:14px"></div><button class="scf-wb" data-sc="scf-retry">重试</button>`;
+    else acts = `${tipEl}${tick(state === 'consent' || !!p.rec)}<button class="scf-wb${seek ? ' off' : ''}"${seek ? ' disabled' : ''} data-sc="scf-take">收藏</button>${state === 'no-ar' ? '<button class="scf-tb" data-sc="scf-code">输入店铺码</button>' : state === 'object' ? `<button class="scf-tb"${at({ state: 'placed' })}>返回相机</button>` : ''}`;
     const standTx = stand ? `<div class="scf-stx"><div class="scf-bh">${esc(it.name)}</div><div class="scf-bs">${esc(it.shop)}</div></div>` : '';
     return `<div class="${cls}" data-scf-page="find" data-id="${esc(it.id)}">
       <div class="scf-vw"></div><div class="scf-vwf"></div>
@@ -267,28 +269,28 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       <div class="scf-no" aria-hidden="true">${find.no}</div><div class="scf-pln" aria-hidden="true"></div><div class="scf-shd"></div><div class="scf-ped"></div>
       ${objHtml(it, 'lit', it.name + '，左右拖可以转')}
       ${gotText(it, find)}
-      ${opt.button ? `<div class="scf-bt"><button class="scf-wb"${at({ push: 'sc-collection' })}>看我的收藏</button></div>` : ''}</div>`;
+      ${opt.button ? `<div class="scf-bt"><button class="scf-wb"${at({ push: 'sc-collection' })}>我的收藏</button></div>` : '<p class="scf-rule">收藏品不能买卖或转让</p>'}</div>`;
   }
   function code(it, bad, why) {
     return `<div class="scf cod" data-scf-page="code" data-id="${esc(it.id)}">
       ${top('back')}
-      ${objHtml(it, 'dark', '还没亮起来的' + it.name)}
-      <div class="scf-tx"><div class="scf-bh">柜台上有六位码</div>
+      ${objHtml(it, 'dark', it.name)}
+      <div class="scf-tx"><div class="scf-bh">店铺码</div>
         <div class="scf-six${bad ? ' bad' : ''}"><span></span><span></span><span></span><span></span><span></span><span></span>
-          <input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="柜台上的六位码" value="${bad ? 'AB3C9E' : ''}"></div>
-        <div class="scf-msg" aria-live="polite" data-why="${why ? esc(why) : ''}">${bad ? '这个码不对，再看看柜台上的卡' : (why ? esc(why) : '')}</div></div>
-      <div class="scf-go"><button class="scf-wb off" disabled data-sc="scf-take-code">收下</button></div>
+          <input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="店铺码" value="${bad ? 'AB3C9E' : ''}"></div>
+        <div class="scf-msg" aria-live="polite" data-why="${why ? esc(why) : ''}">${bad ? '店铺码不正确' : (why ? esc(why) : '')}</div></div>
+      <div class="scf-go"><button class="scf-wb off" disabled data-sc="scf-take-code">收藏</button></div>
       <div class="scf-kbd" aria-hidden="true"></div></div>`;
   }
   // outline only, with up to two lines and one button
   function outline(it, o) {
     return `<div class="scf out${o.nogo ? ' nogo' : ''}" data-scf-page="out" data-id="${esc(it.id)}">
       ${top(o.back ? 'back' : 'x', o.more ? more(o.more) : '')}
-      ${o.noObj ? '' : objHtml(it, 'sil', '还没找到的东西，只看得到轮廓')}
+      ${o.noObj ? '' : objHtml(it, 'sil', '收藏品')}
       <div class="scf-otx">${o.spin ? '<div class="scf-spin" aria-hidden="true"></div>' : ''}<div class="scf-bh">${o.h}</div>${o.s ? `<div class="scf-bs">${o.s}</div>` : ''}</div>
       ${o.btn ? `<div class="scf-ob">${o.btn}</div>` : ''}</div>`;
   }
-  const goShop = (it) => `<button class="scf-wb"${at({ asheet: SC.mapsSheet(it.shop) })}>去这家店</button>`;
+  const goShop = (it) => `<button class="scf-wb"${at({ asheet: SC.mapsSheet(it.shop) })}>前往店铺</button>`;
 
   function findPage(state, params) {
     const it = pick(state, params);
@@ -299,9 +301,9 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       case 'not-here': return outline(it, { h: esc(it.shop), s: esc(it.addr), btn: goShop(it) });
       case 'hidden': return outline(it, { h: esc(it.hint || it.shop) });
       case 'ended': return outline(it, { h: esc(it.name), s: esc(endedLine(it)) });
-      case 'no-camera': return outline(it, { h: '没有相机权限', s: '可以打柜台上的码', btn: `<button class="scf-wb" data-sc="scf-code">打柜台上的码</button><button class="scf-tb"${at({ toast: '正在打开设置' })}>去设置</button>` });
+      case 'no-camera': return outline(it, { h: '无相机权限', btn: `<button class="scf-wb" data-sc="scf-code">输入店铺码</button><button class="scf-tb"${at({ toast: '正在打开设置' })}>设置</button>` });
       case 'loading': return outline(it, { h: '', spin: true, nogo: true, noObj: true });
-      case 'not-open': return outline(it, { h: '还没开放', s: '收藏品还没上线', nogo: true, noObj: true, btn: `<button class="scf-wb"${at({ back: '' })}>返回</button>` });
+      case 'not-open': return outline(it, { h: '暂未开放', nogo: true, noObj: true, btn: `<button class="scf-wb"${at({ back: '' })}>返回</button>` });
       default: return shop(state, it, params);
     }
   }
@@ -355,7 +357,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   });
 
   /* ---------- sc-item ---------- */
-  const ITEM_STATES = { normal: 'c1', hidden: 'c9', limited: 'c2', locked: 'c8', 'locked-hidden': 'c9', loading: 'c1', offline: 'c1', 'not-open': 'c1' };
+  const ITEM_STATES = { normal: 'c1', hidden: 'c9', limited: 'c2', locked: 'c8', 'locked-hidden': 'c9', loading: 'c1', offline: 'c1', 'no-answer': 'c1', 'not-open': 'c1' };
   P.page({
     id: 'sc-item', title: '收藏品', area: '收藏品 · 玩家', route: null,
     states: Object.keys(ITEM_STATES), nav: false, large: false, dockHide: true,
@@ -363,8 +365,8 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
       params = params || {};
       const it = SC.item(params.id || ITEM_STATES[state]);
       if (state === 'loading') return outline(it, { h: '', spin: true, nogo: true, noObj: true, back: true });
-      if (state === 'offline') return outline(it, { h: '没有网络', s: '', nogo: true, noObj: true, back: true, btn: '<button class="scf-wb" data-sc="scf-retry">重试</button>' });
-      if (state === 'not-open') return outline(it, { h: '还没开放', s: '收藏品还没上线', nogo: true, noObj: true, back: true, btn: `<button class="scf-wb"${at({ back: '' })}>返回</button>` });
+      if (state === 'offline' || state === 'no-answer') return outline(it, { h: state === 'offline' ? '网络异常' : '未确认', nogo: true, noObj: true, back: true, btn: '<button class="scf-wb" data-sc="scf-retry">重试</button>' });
+      if (state === 'not-open') return outline(it, { h: '暂未开放', nogo: true, noObj: true, back: true, btn: `<button class="scf-wb"${at({ back: '' })}>返回</button>` });
       const found = !(state === 'locked' || state === 'locked-hidden') && !MINE.gone[it.id] && (it.found || it.id === 'c9' || MINE.no[it.id]);
       if (!found) {
         if (state === 'locked-hidden' || it.rar === 'hidden') return outline(it, { h: esc(it.hint || it.shop), back: true });
@@ -382,16 +384,16 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   /* ---------- actions ---------- */
   const curId = (b) => { const s = b && b.closest('[data-id]'); if (s) return s.dataset.id; const top = document.querySelector('.screen:last-of-type [data-scf-page]'); return top ? top.dataset.id : 'c1'; };
   const recorded = (id) => !!MINE.rec[id] || (id === 'c2' && !MINE.gone.c2);
-  P.sheets['scf-where'] = () => { const it = SC.item(P.SC._where || 'c1'); return `<h4>在哪找到的</h4><div class="scf-sh">
+  P.sheets['scf-where'] = () => { const it = SC.item(P.SC._where || 'c1'); return `<h4>收藏地点</h4><div class="scf-sh">
     <div class="row"><span class="ic">${I('pin', 18)}</span><span><b>${esc(it.shop)}</b><small>${esc(it.addr)}</small></span></div>
-    <button class="btn primary" style="margin-top:14px" data-close>好</button></div>`; };
+    <button class="btn primary" style="margin-top:14px" data-close>完成</button></div>`; };
   Object.assign(SC.on, {
     'scf-take': (b) => {
       // 收下: ask the server; the stand and the number appear only after its yes
       const page = b.closest('.scf'); const id = curId(b);
       const rec = page.querySelector('[data-scf-rec]');
       const keep = !!(rec && rec.getAttribute('aria-checked') === 'true');
-      b.classList.add('busy'); b.setAttribute('aria-label', '正在收下'); b.disabled = true;
+      b.classList.add('busy'); b.setAttribute('aria-label', '收藏中'); b.disabled = true;
       setTimeout(() => {
         if (!page.isConnected) return;
         const it = SC.item(id); MINE.no[id] = it.n || 4; MINE.rec[id] = keep; MINE.gone[id] = false;
@@ -401,7 +403,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
         page.querySelector('.scf-no').textContent = MINE.no[id];
         const stx = page.querySelector('.scf-stx'); if (stx) stx.remove();
         page.insertAdjacentHTML('beforeend', gotText(it, { no: MINE.no[id] }));
-        const bt = page.querySelector('.scf-bt'); bt.innerHTML = `<button class="scf-wb"${at({ push: 'sc-collection' })}>看我的收藏</button>`;
+        const bt = page.querySelector('.scf-bt'); bt.innerHTML = `<button class="scf-wb"${at({ push: 'sc-collection' })}>我的收藏</button>`;
         const mb = page.querySelector('[data-sc="scf-more-shop"]'); if (mb) mb.dataset.sc = 'scf-more-got';
         if (K) K.to({ yaw: K.o.yaw + 6.283 }, 1300);
         const top0 = P.nav.stack(); if (top0.length) top0[top0.length - 1].state = 'collected';
@@ -414,7 +416,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
         if (!page.isConnected) return;
         b.classList.remove('busy');
         if (normCode(v) !== CODE_OK) {
-          const six = page.querySelector('.scf-six'); six.classList.add('bad'); page.querySelector('.scf-msg').textContent = '这个码不对，再看看柜台上的卡';
+          const six = page.querySelector('.scf-six'); six.classList.add('bad'); page.querySelector('.scf-msg').textContent = '店铺码不正确';
           b.classList.add('off'); P.haptic && P.haptic('error');
           return;
         }
@@ -424,25 +426,25 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     },
     'scf-code': () => P.nav.setState('code'),
     'scf-retry': () => P.nav.setState('loading'),
-    'scf-more-shop': () => P.openActionSheet({ items: [{ t: '打柜台上的码', state: 'code' }, { t: '举报', push: 'report' }] }),
+    'scf-more-shop': () => P.openActionSheet({ items: [{ t: '输入店铺码', state: 'code' }, { t: '举报', push: 'report' }] }),
     'scf-more-got': (b) => {
       const id = curId(b); P.SC._where = id; const it = SC.item(id);
       const items = [];
-      if (recorded(id)) items.push({ t: '在哪找到的', sheet: 'scf-where' });
-      items.push({ t: '导航过去', asheet: SC.mapsSheet(it.shop) });
-      items.push({ t: '删除找到记录', destructive: true, sc: 'scf-delete-ask' });
+      if (recorded(id)) items.push({ t: '收藏地点', sheet: 'scf-where' });
+      items.push({ t: '导航', asheet: SC.mapsSheet(it.shop) });
+      items.push({ t: '删除记录', destructive: true, sc: 'scf-delete-ask' });
       items.push({ t: '举报', push: 'report' });
       P.openActionSheet({ items });
     },
     'scf-delete-ask': (b) => {
       P.closeOverlays();
-      setTimeout(() => P.openDialog({ title: '删除这条找到记录？', msg: '这条记录和记下的地点都会删掉', ok: '删除', danger: true, alert: true, then: { sc: 'scf-delete' } }), 320);
+      setTimeout(() => P.openDialog({ title: '删除收藏记录？', msg: '这条记录和记下的地点都会删掉', ok: '删除', danger: true, alert: true, then: { sc: 'scf-delete' } }), 320);
     },
     'scf-delete': () => {
       const id = P.SC._where || 'c1'; P.closeOverlays();
       setTimeout(() => {
         MINE.gone[id] = true; MINE.rec[id] = false; delete MINE.no[id];
-        P.toast('已删除找到记录');
+        P.toast('已删除记录');
         const s = P.nav.stack(); const t = s[s.length - 1];
         if (t && t.id === 'sc-item') P.nav.setState(SC.item(id).rar === 'hidden' ? 'locked-hidden' : 'locked'); else P.nav.setState('placed');
       }, 600);
