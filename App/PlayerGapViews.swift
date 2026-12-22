@@ -428,19 +428,11 @@ struct TeamTrailSection: View {
             model = trail
             await trail.load()
             var wait = TeamTrailModel.interval
-            var uploaded = false
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled, !left else { continue }
-                if uploaded, !TeamTrailForegroundRecorder.isAuthorized {
-                    // O5: location revoked: close the shared route now instead of leaving the last one live.
-                    uploaded = false
-                    await trail.finish()
-                    continue
-                }
-                guard trail.canRun, !trail.needsConsent, scenePhase == .active, TeamTrailForegroundRecorder.isAuthorized else { continue }
+                // O5: nothing more after leaving the team. (A location revoke is handled by O9's guard, #592.)
+                guard !Task.isCancelled, !left, trail.canRun, !trail.needsConsent, scenePhase == .active, TeamTrailForegroundRecorder.isAuthorized else { continue }
                 let ok = await trail.tick(points: recorder.points, done: done())
-                if ok { uploaded = true }
                 wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
             }
         }
