@@ -2,6 +2,7 @@ name: macOS gate
 # The account gets very few macOS runners at a time, so a manual run on a lane branch can hold up the integration
 # compile for hours. Workflows with macOS jobs call this first and skip those jobs unless `mac` is 'true'.
 # A manual run is allowed on the integration and release branches, or when the branch's open PR has the label `ci-mac`.
+# A refused manual run ends red, so it cannot be mistaken for a passed compile.
 # Other events (push, pull_request, schedule) are already limited by each workflow's own `on:` filters.
 on:
   workflow_call:
@@ -41,5 +42,7 @@ jobs:
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "macOS jobs: **$mac** ($why, \`$GITHUB_REF_NAME\`)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$mac" = false ]; then
-            echo "::notice::macOS jobs skipped. The build lead compiles lane branches together on ui/batch-*. If this PR needs its own Mac run, add the label ci-mac and start the workflow again."
+            # End red: a skipped macOS job would leave the run green, and lanes read a green run as "it compiled".
+            echo "::error::Nothing was built. The build lead compiles lane branches together on ui/batch-*. If this PR needs its own Mac run, add the label ci-mac and start the workflow again."
+            exit 1
           fi
