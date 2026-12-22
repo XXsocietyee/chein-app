@@ -323,6 +323,9 @@ final class L19Session: ObservableObject {
     /// The embedded local game may run: a theme's 本地试玩, or previews / CheinHost (Debug without a live session).
     /// Release and the signed-in TEST app never run it for a real play.
     var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed || L19FixtureWorld.active }
+    /// 城市大富翁 / 城市迷雾 / 城市定向 opened as themselves: also for a signed-in player in a TestFlight build, under the
+    /// 本地试玩 label (owner 12-22). Never used by play-session: a real play does not fall back to a local game.
+    var cityGameAllowed: Bool { localGameAllowed || CheinCityGames.previewBuild }
     /// play-session shows the server-driven run instead of the embedded local game.
     var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
