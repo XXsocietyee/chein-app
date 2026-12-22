@@ -66,7 +66,7 @@ struct U3ImRequestsWaiting: View {
             }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: {
-            Text(CheinCopy(zh: "对方将无法给你发消息，也看不到你的动态。", en: "They won't be able to message you or see your posts.").text(lang))
+            Text(CheinCopy(zh: "拉黑后，对方将无法给你发消息，也看不到你的动态。", en: "Once blocked, they can't message you or see your updates.").text(lang))
         }
     }
 
