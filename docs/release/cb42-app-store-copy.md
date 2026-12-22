@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # CB42 App Store copy (draft)
 
 Draft only. The owner must approve this text before anyone pastes it into App Store Connect or submits a version. This file is not a submission. It was not entered in App Store Connect. Nothing here was signed or uploaded.

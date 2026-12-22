@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # App Privacy labels: Chein / 城瘾 1.0 (draft)
 
 Draft for the owner, not filed in App Store Connect. These rows reflect what the Release build of `crit/safety` (from `native/launch-1217`) collects, checked against the code. The privacy manifest (`Resources/PrivacyInfo.xcprivacy`) declares the same types. Where this draft differs from the manifest, the row says so. The earlier full answer set is `docs/release/app-privacy-answers.md`.

@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # Release checklist
 
 Not submitted. Not signed. Not deployed. The owner signs. This checklist does not refresh `tools/current_ci_manifest.json` and does not delete tests.

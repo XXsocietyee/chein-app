@@ -1,3 +1,5 @@
+Replaced by APP-STORE-SUBMISSION.md on 2026-12-22. Kept for history.
+
 # App Privacy answers — Chein 1.0.0 (2026-12-10)
 
 The answers to paste into App Store Connect → App Privacy (the "nutrition label") for the player app. They come from `Resources/PrivacyInfo.xcprivacy` on `parity/g11-integrated` (42acbde8e) and a scan of `App/`, `Core/` and `LiveActivityWidget/`. Not filed yet; the owner enters them.
