@@ -453,6 +453,7 @@ private struct L19WebBox: UIViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    /// The page in the web view: which game pauses on close (L19GameKeep) and whose map button opens Apple Maps (L19GameMaps).
     var pageID = ""
 
     func makeCoordinator() -> L19GameHapticRelay {
@@ -482,6 +483,7 @@ private struct L19WebBox: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = false
         // The guard forwards to the relay, so the relay must be the delegate before it is installed.
         web.navigationDelegate = context.coordinator
+        L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
         L19GameKeeper.shared.adopt(web, relay: context.coordinator, pageID: pageID, navPhase: navPhase)
         L19GameGuard.install(on: web, game: url, giveUp: { [weak relay = context.coordinator] in relay?.giveUp() }) { [url, navPhase] in
             l19LoadGame($0, url: url, navPhase: navPhase)
@@ -508,6 +510,7 @@ private struct L19WebBox: UIViewRepresentable {
         let controller = uiView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        L19GameMapsRelay.detach(from: controller)
     }
 }
 #elseif os(macOS)
@@ -520,6 +523,7 @@ private struct L19WebBox: NSViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    /// The page in the web view: which game pauses on close (L19GameKeep) and whose map button opens Apple Maps (L19GameMaps).
     var pageID = ""
 
     func makeCoordinator() -> L19GameHapticRelay {
@@ -542,6 +546,7 @@ private struct L19WebBox: NSViewRepresentable {
         web.allowsBackForwardNavigationGestures = false
         // The guard forwards to the relay, so the relay must be the delegate before it is installed.
         web.navigationDelegate = context.coordinator
+        L19GameMapsRelay.attach(to: web.configuration.userContentController, pageID: pageID)
         L19GameKeeper.shared.adopt(web, relay: context.coordinator, pageID: pageID, navPhase: navPhase)
         L19GameGuard.install(on: web, game: url, giveUp: { [weak relay = context.coordinator] in relay?.giveUp() }) { [url, navPhase] in
             l19LoadGame($0, url: url, navPhase: navPhase)
@@ -564,6 +569,7 @@ private struct L19WebBox: NSViewRepresentable {
         let controller = nsView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
+        L19GameMapsRelay.detach(from: controller)
     }
 }
 #endif
