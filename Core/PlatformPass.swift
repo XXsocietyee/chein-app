@@ -484,14 +484,28 @@ public struct PlatformPassQuote: Equatable, Sendable {
     public let quoteSign: String?
     public let quoteExpiresAt: Int?
     public let availablePayModes: [Int]
+    /// r17-L05 ②: additive quote fields. `iosBlocked` is true only when the request named `clientPlatform=ios` and iPhone
+    /// cash is not allowed (mini-program on iPhone); `cashUnavailableReason` is a server code such as `IOS_CASH_UNAVAILABLE`.
+    /// This app sends no `clientPlatform` (its pay call sends none either, so the server's iPhone guard never applies).
+    public let iosBlocked: Bool
+    public let cashUnavailableReason: String?
 
-    public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int]) {
+    public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int],
+                iosBlocked: Bool = false, cashUnavailableReason: String? = nil) {
         self.productID = productID
         self.quantity = quantity
         self.fulfillmentKind = fulfillmentKind
         self.quoteSign = quoteSign
         self.quoteExpiresAt = quoteExpiresAt
         self.availablePayModes = availablePayModes
+        self.iosBlocked = iosBlocked
+        self.cashUnavailableReason = cashUnavailableReason
+    }
+
+    /// Localization key for the cash reason shown before ordering; nil when cash is offered or the code is not mapped here.
+    public var cashReasonKey: String? {
+        if iosBlocked || cashUnavailableReason == "IOS_CASH_UNAVAILABLE" { return "mp.pass.buy.iosCash" }
+        return nil
     }
 
     static func decode(_ row: [String: Any], productID: String, fulfillmentKind: Int) -> PlatformPassQuote {
@@ -502,7 +516,9 @@ public struct PlatformPassQuote: Equatable, Sendable {
             fulfillmentKind: PlatformPassJSON.int(row["fulfillmentKind"]) ?? fulfillmentKind,
             quoteSign: PlatformPassJSON.text(row["quoteSign"]),
             quoteExpiresAt: PlatformPassJSON.int(row["quoteExpiresAt"]),
-            availablePayModes: modes)
+            availablePayModes: modes,
+            iosBlocked: (row["iosBlocked"] as? Bool) ?? false,
+            cashUnavailableReason: PlatformPassJSON.text(row["cashUnavailableReason"]))
     }
 }
 
