@@ -17,6 +17,7 @@ struct QuestifyApp: App {
         QuestWidgetBoardPublisher.installControlRoute()
         MyDataCopyCleanup.purge() // st-data-copy: no data-copy file survives a launch
         CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
+        CheinRoutePrice.market = { RegionalLaunchConfiguration.storefrontMarket?.rawValue }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
             UserDefaults.standard.set(AppLanguage.system.rawValue,forKey:"preferences.language")

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Player topic list hosted by `SessionTopicBrowserView`.
@@ -174,8 +175,10 @@ struct TopicBrowserView: View {
     }
 
     /// `money.wxs` `amount` plus 起. A missing amount is ¥0.
-    private func priceRow(_ item: TopicSummary) -> some View {
-        statusRow("homeFeed.status.price", value: Text("activity.pinned.price \(yuanAmount(item.minimumAmount))"))
+    @ViewBuilder private func priceRow(_ item: TopicSummary) -> some View {
+        if CheinRoutePrice.shows(item.minimumAmount ?? 0) {
+            statusRow("homeFeed.status.price", value: Text("activity.pinned.price \(yuanAmount(item.minimumAmount))"))
+        }
     }
 
     /// `formattedDateTime`, or 长期开放 when the start cannot be shown.
