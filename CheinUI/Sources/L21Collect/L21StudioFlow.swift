@@ -377,15 +377,6 @@ import Foundation
         flaggedFields = flaggedFields.filter { !flagged($0).isEmpty }
     }
 
-    /// Cuts a field to the server's length when the person leaves it (never while a word is being composed).
-    func clip(_ field: TextKind) {
-        switch field {
-        case .name: draft.name = L21StudioText.clipped(draft.name, limit: L21StudioText.nameLimit)
-        case .story: draft.story = L21StudioText.clipped(draft.story, limit: L21StudioText.storyLimit)
-        case .hint: draft.when.hint = L21StudioText.clipped(draft.when.hint, limit: L21StudioText.hintLimit)
-        }
-        save()
-    }
 
     /// Review states (DEBUG host only): show the server's answer for f-error / rejected without touching the draft file.
     func showReviewSample(_ state: String) {

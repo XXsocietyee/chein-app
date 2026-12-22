@@ -313,14 +313,18 @@ private func filledDraft() -> L21StudioDraft {
     #expect(flow.flaggedFields == [.hint])
 }
 
-@MainActor @Test func leavingAFieldCutsItToTheServersLength() {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-clip-" + UUID().uuidString, isDirectory: true)
+@MainActor @Test func textOverTheLimitIsKeptAndOnlyBlocksSending() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-long-" + UUID().uuidString, isDirectory: true)
     defer { try? FileManager.default.removeItem(at: folder) }
-    let flow = L21StudioFlow(initial: "details", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: false)
-    flow.draft.name = String(repeating: "壶", count: 23)
-    #expect(L21StudioText.count(flow.draft.name) == 23)
-    flow.clip(.name)
-    #expect(L21StudioText.count(flow.draft.name) == 20)
+    let flow = L21StudioFlow(initial: "details", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: false,
+                             builder: L21StudioBuilder())
+    // 200 characters pasted: all of them stay; nothing cuts them when the field is left.
+    let pasted = String(repeating: "壶", count: 200)
+    flow.draft.story = pasted
+    #expect(flow.draft.story == pasted)
+    #expect(flow.missing.contains(.tooLong))
+    #expect(!flow.canSend)
+    #expect(L21StudioText.remaining(flow.draft.story, limit: L21StudioText.storyLimit) == -80)
 }
 
 // MARK: the sample follows the server (DEBUG only)

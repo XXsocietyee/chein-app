@@ -62,15 +62,6 @@ struct L21StudioWrite: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
-        // Never cut while a word is being composed (pinyin): a field is cut to the server's length when it is left.
-        .onChange(of: focus.wrappedValue) { old, _ in
-            switch old {
-            case .name: flow.clip(.name)
-            case .story: flow.clip(.story)
-            case .hint: flow.clip(.hint)
-            case nil: break
-            }
-        }
         .cheinFormDock {
             CheinCapsuleButton(t("交去审核", "Send for review"), isLoading: flow.busy || state == "f-loading") { send() }
                 .disabled(!flow.canSend || state == "f-loading")
@@ -291,7 +282,7 @@ struct L21StudioWrite: View {
         })
     }
 
-    /// The text as typed (cut to the server's length only when the field is left); the name stays on one line.
+    /// The text exactly as typed or pasted, never cut: over the limit, 多了 N 字 says why 交去审核 is off. The name stays on one line.
     private func text(_ field: WritableKeyPath<L21StudioDraft, String>) -> Binding<String> {
         Binding(get: { flow.draft[keyPath: field] }, set: { value in
             flow.draft[keyPath: field] = field == \L21StudioDraft.name ? value.replacingOccurrences(of: "\n", with: "") : value
