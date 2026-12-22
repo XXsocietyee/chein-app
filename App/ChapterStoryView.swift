@@ -19,6 +19,11 @@ import UIKit
     /// Nil for callers that have no cast. The play host passes the run's coordinator.
     var castModel: CastCoordinator? = nil
     let nodeDestination: (Int) -> AnyView
+    /// r17 #6 「去起点」 card: the run-scoped foreground location session, Apple Maps, and 我到起点了 (opens the punch sheet).
+    /// All nil (free exploration, previews): no card.
+    var startLocation: CityOrientationLocationObserver? = nil
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    var onArriveAtStart: ((Int) -> Void)? = nil
     @State private var advancedVariables: [String: PlayWireValue] = [:]
     @State private var dirtyNodes = Set<Int>()
     @State private var confirmLeave = false
@@ -153,6 +158,11 @@ import UIKit
                         } icon: { Image(systemName: "lock") }
                         .font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
                         .accessibilityIdentifier("chapterStory.lockedStop")
+                    }
+                    if let snapshot = model.snapshot, let startLocation,
+                       let start = PlayFirstArrival.startStop(snapshot: snapshot, chapterID: chapterID) {
+                        ChapterGoToStartCard(node: start, location: startLocation, scope: mediaScope,
+                                             makeExternalMaps: makeExternalMaps, onArrive: onArriveAtStart)
                     }
                     if let position = chapterPosition {
                         Text("chapterStory.footer.station \(position.number) \(position.total)")
@@ -858,5 +868,47 @@ private struct ChapterReadingReveal: ViewModifier {
         content
             .opacity(settled || reduceMotion ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: CYMotion.Duration.quick).delay(Double(min(index, 6)) * step), value: settled)
+    }
+}
+
+/// r17 #6 (c1 P0-2) end of the first chapter: where the run starts, how far it is (foreground fix only; the
+/// session never asks for permission), Apple Maps, and 我到起点了 (the punch sheet, where 我已到达 and the
+/// 300–500 m start rule are unchanged). Mirrors the mini program `gostart` card.
+@MainActor struct ChapterGoToStartCard: View {
+    let node: PlayNode
+    @ObservedObject var location: CityOrientationLocationObserver
+    let scope: UUID
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)?
+    var onArrive: ((Int) -> Void)?
+    private var distance: Double? { location.distance(toLatitude: node.latitude, longitude: node.longitude) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("firstArrival.kicker").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text(verbatim: PlayFirstArrival.stopName(node.name)).font(.headline)
+            if let address = node.address, !address.isEmpty {
+                Text(verbatim: address).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if let distance {
+                Text("firstArrival.distance \(CityOrientationFormat.distance(distance)) \(PlayFirstArrival.walkMinutes(distance))")
+                    .font(.subheadline.monospacedDigit())
+                    .accessibilityIdentifier("firstArrival.distance")
+            }
+            PlatformExternalMapHost(destination: .init(name: PlayFirstArrival.stopName(node.name), address: node.address,
+                                                       latitude: node.latitude, longitude: node.longitude),
+                                    scope: scope, makeModel: makeExternalMaps)
+            if let onArrive {
+                Button { onArrive(node.id) } label: { Text("firstArrival.arrived").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("firstArrival.arrived")
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chapterStory.goToStart")
+        .onAppear { location.start() }
     }
 }
