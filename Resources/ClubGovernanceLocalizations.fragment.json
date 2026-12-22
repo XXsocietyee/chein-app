@@ -1996,13 +1996,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit evidence hash"
+            "value": "Submit evidence check code"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交证据哈希"
+            "value": "提交证据校验码"
           }
         }
       }
@@ -4274,13 +4274,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "64-character SHA-256 evidence hash"
+            "value": "Evidence check code (64-character SHA-256)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "64位SHA-256证据哈希"
+            "value": "证据校验码（64 位 SHA-256）"
           }
         }
       }
