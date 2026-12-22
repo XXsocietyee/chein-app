@@ -197,7 +197,7 @@
     if (state === 'picked-one') s.picked = ['u-ayou'];
     if (state === 'picked-several' || state === 'sending' || state === 'part-failed') s.picked = ['u-ayou', 'g-waitan', 'u-linye'];
     if (state === 'searching') { s.searching = true; s.q = '林'; }
-    if (state === 'no-result') { s.searching = true; s.q = '张三丰'; }
+    if (state === 'no-result') { s.searching = true; s.q = '老码头'; }
     if (state === 'sending') s.sending = true;
     if (state === 'part-failed') { s.picked = ['u-linye']; s.failed = ['u-linye']; s.cids['u-linye'] = cid(); s.text = '周六走这条？'; }
     if (state === 'signed-out') s.signedIn = false;
