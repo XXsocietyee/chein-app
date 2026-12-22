@@ -64,6 +64,12 @@ public enum L09ClubOffice {
             title: "队伍状态",
             states: LiveBoardScreen.states
         ),
+        // ui2-1222: `proto/pages/zz-bets-clubs/zz-station-codes.js`.
+        CheinPageSpec(
+            id: "station-codes",
+            title: "站点码",
+            states: StationCodesPage.states
+        ),
         // ui2-1222 round 3: `proto/pages/zz-bets-clubs/zz-lead-group.js` (带队).
         CheinPageSpec(
             id: "lead-group",
@@ -86,6 +92,7 @@ public enum L09ClubOffice {
     /// account never sees the old club screens from this lane.
     static let livePageIDs: Set<String> = [
         "club-workbench", "club-settlement", "club-checkin", "club-customers", "club-customer-detail",
+        "station-codes",
         "club-event-ops", "club-governance", "club-payout", "club-live-board"
         , "lead-group"
     ]
@@ -133,6 +140,8 @@ public enum L09ClubOffice {
             InviteLogScreen(state: state, topicID: L09Params.int(params, "topicId"))
         case "club-live-board":
             LiveBoardScreen(state: state, activityID: L09Params.int(params, "activityId"))
+        case "station-codes":
+            StationCodesPage(state: state, params: params)
         case "lead-group":
             LeadGroupScreen(state: state, eventID: L09Params.int(params, "eventId") ?? L09Params.int(params, "activityId"))
         default:

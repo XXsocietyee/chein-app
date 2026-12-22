@@ -15055,6 +15055,23 @@
         }
       }
     },
+    "topicSpotlight.entity.type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题"
+          }
+        }
+      }
+    },
     "appIntent.roam.description": {
       "extractionState": "manual",
       "localizations": {
