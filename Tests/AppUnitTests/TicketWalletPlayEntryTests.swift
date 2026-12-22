@@ -194,7 +194,7 @@ import XCTest
         XCTAssertEqual(kit, [false, true, true])
         // Mode 2 playkit stations also open the station page so the L19 sheet cannot trap the player.
         XCTAssertTrue(L19GamesLive.needsStationPage(result.nodes[1], task: .answer, mode: 2))
-        XCTAssertTrue(L19GamesLive.needsStationPage(result.nodes[0], task: .other, mode: 2))
+        XCTAssertTrue(L19GamesLive.needsStationPage(result.nodes[0], task: .unsupported, mode: 2))
         let estimate = try JSONDecoder().decode(PlayNodesResult.self, from: Data(#"{"mode":1,"playable":true,"nodes":[{"nodeId":4,"name":"豆子","validationMethod":8,"advancedConfigJson":{"estimate":{"enabled":true},"schemaVersion":1}}]}"#.utf8))
         XCTAssertEqual(PlayNodeTask.resolve(mode: 1, node: estimate.nodes[0]), .arrive)
         XCTAssertTrue(L19GamesLive.needsStationPage(estimate.nodes[0], task: .arrive, mode: 1))
