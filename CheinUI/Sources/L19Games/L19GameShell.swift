@@ -50,6 +50,7 @@ struct L19GameShell: View {
     @Environment(\.cheinLang) private var lang
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
+    @State private var gaveUp = false
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -104,8 +105,9 @@ struct L19GameShell: View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
-            if let url = L19GameFile.url(for: model.pageID) {
-                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 })
+            if let url = L19GameFile.url(for: model.pageID), !gaveUp {
+                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
+                          onGiveUp: { gaveUp = true })
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
@@ -208,9 +210,9 @@ struct L19GameShell: View {
             .ignoresSafeArea()
             L19Empty(
                 title: L19GameFile.title(for: model.pageID).text(lang),
-                detail: L19Copy.gameMissing.text(lang),
-                actionTitle: L19Copy.back.text(lang),
-                action: { model.leaveGame() }
+                detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
+                actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
+                action: { if gaveUp { gaveUp = false } else { model.leaveGame() } }
             )
             .frame(maxHeight: CheinSpace.rowHeight * 5)
             .padding(.bottom, CheinSpace.sectionTop)
@@ -362,6 +364,7 @@ private struct L19WebBox: UIViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onGiveUp: () -> Void = {}
 
     func makeCoordinator() -> L19GameHapticRelay {
         L19GameHapticRelay(play: onHaptic, nav: onNav)
@@ -376,7 +379,7 @@ private struct L19WebBox: UIViewRepresentable {
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
-        l19LoadGame(web, url: url, navPhase: navPhase)
+        L19GameGuard.install(on: web, game: url, giveUp: onGiveUp) { [url, navPhase] in l19LoadGame($0, url: url, navPhase: navPhase) }
         l19Bind(web, command: command)
         return web
     }
@@ -404,6 +407,7 @@ private struct L19WebBox: NSViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onGiveUp: () -> Void = {}
 
     func makeCoordinator() -> L19GameHapticRelay {
         L19GameHapticRelay(play: onHaptic, nav: onNav)
@@ -413,7 +417,7 @@ private struct L19WebBox: NSViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.setValue(false, forKey: "drawsBackground")
         web.allowsBackForwardNavigationGestures = false
-        l19LoadGame(web, url: url, navPhase: navPhase)
+        L19GameGuard.install(on: web, game: url, giveUp: onGiveUp) { [url, navPhase] in l19LoadGame($0, url: url, navPhase: navPhase) }
         l19Bind(web, command: command)
         return web
     }

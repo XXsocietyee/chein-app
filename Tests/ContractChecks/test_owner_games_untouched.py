@@ -52,6 +52,14 @@ class OwnerGamesUntouchedTests(unittest.TestCase):
             "\n".join([rule, "proto/games no longer matches Tests/ContractChecks/fixtures/owner_games_manifest.json:"] + problems),
         )
 
+    def test_bundled_three_js_is_the_cdnjs_r128_file(self):
+        # world/index.html loads three.js r128 from cdnjs; the app injects this copy because the web view is offline.
+        folder = pathlib.Path(__file__).resolve().parents[2] / "CheinUI/Sources/CheinAssets/assets/vendor/three"
+        data = (folder / "three.min.js").read_bytes()
+        self.assertEqual(len(data), 603445)
+        self.assertEqual(hashlib.sha256(data).hexdigest(), "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2")
+        self.assertIn("MIT License", (folder / "LICENSE").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
