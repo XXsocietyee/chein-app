@@ -46,6 +46,12 @@ class UsRouteStart(unittest.TestCase):
         self.assertEqual(len(page), 6)
         self.assertEqual(page, app)
 
+    def test_a_failed_start_reads_the_route_again(self):
+        page = read('CheinUI/Sources/L17Topics/Topics.swift')
+        self.assertIn('await loadLive()', page.split('case .refresh, .failed:', 1)[1][:260])
+        app = read('App/TopicStartHost.swift')
+        self.assertIn('await reload()', app.split('case .notFree, .disabled, .failed:', 1)[1][:260])
+
     def test_new_files_are_in_the_project_once(self):
         project = read('Questify.xcodeproj/project.pbxproj')
         for path in ('Core/TopicSelfPlayStart.swift', 'App/AppSession+SelfPlayStart.swift', 'App/TopicStartHost.swift',

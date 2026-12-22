@@ -77,4 +77,18 @@ import XCTest
         XCTAssertEqual(model.startedCount, 1)
         XCTAssertEqual(model.opened?.id, 77)
     }
+
+    func testAFailedStartReadsTheRouteAgain() async throws {
+        let model = TopicStartModel(), fresh = try topic()
+        var reads = 0
+        // Still open: the title and "Try again" stay.
+        await model.start(77, host: host(.start), reload: { reads += 1; return fresh })
+        XCTAssertEqual(reads, 1)
+        XCTAssertTrue(model.failed)
+        // Closed meanwhile: the page shows its real state, no error title.
+        await model.start(77, host: host(.unchanged), reload: { reads += 1; return fresh })
+        XCTAssertEqual(reads, 2)
+        XCTAssertFalse(model.failed)
+        XCTAssertFalse(model.running)
+    }
 }

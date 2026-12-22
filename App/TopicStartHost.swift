@@ -120,10 +120,11 @@ struct TopicBarStartButton: View {
         case .opened:
             startedCount += 1
             if let page = host.startedPage(id) { opened = Opened(id: id, page: page) } else { _ = await reload() }
-        case .notFree, .disabled:
-            if let topic = await reload(), host.offer(topic) == .start { failed = true }
+        case .notFree, .disabled, .failed:
+            // The route may have closed, filled up or changed its offer meanwhile: show what it is now.
+            let topic = await reload()
+            failed = topic.map { host.offer($0) == .start } ?? true
         case .signedOut: host.signIn()
-        case .failed: failed = true
         case .ignored: break
         }
     }

@@ -378,13 +378,12 @@ struct L17TopicDetail: View {
                 startedCount += 1
                 if let page = provider.l17StartedPage(topicID: id) { selfPlay = L17SelfPlayPage(id: id, page: page) }
                 else { await loadLive() }
-            case .refresh:
+            case .refresh, .failed:
+                // The route may have closed, filled up or changed its offer meanwhile: show what it is now.
                 await loadLive()
                 if startOffer == .start { showStartFailed() }
             case .signIn:
                 session.go(CheinLink.to("login"))
-            case .failed:
-                showStartFailed()
             case .ignored:
                 break
             }
