@@ -182,6 +182,7 @@ struct L08DtFillTabs: View {
 /// `.clubs-a-now .k i`: a 7 pt green dot that breathes (clubs-a-pulse 1.6 s, opacity 1 → .3).
 struct L08DtPulseDot: View {
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
@@ -189,6 +190,7 @@ struct L08DtPulseDot: View {
             .frame(width: 7, height: 7)
             .opacity(dim ? 0.3 : 1)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
             }
             .accessibilityHidden(true)

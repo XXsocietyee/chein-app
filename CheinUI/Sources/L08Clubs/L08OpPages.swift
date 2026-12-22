@@ -896,6 +896,7 @@ struct ClubGroupCodePage: View {
 struct L08OpSkeletonSquare: View {
     let side: CGFloat
     @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
@@ -903,6 +904,7 @@ struct L08OpSkeletonSquare: View {
             .frame(width: side, height: side)
             .opacity(dim ? 0.45 : 1)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(CheinMotion.sheet.speed(0.25).repeatForever(autoreverses: true)) { dim = true }
             }
     }

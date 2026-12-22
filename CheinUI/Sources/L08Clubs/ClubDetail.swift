@@ -706,7 +706,7 @@ struct ClubDetailPage: View {
                 )
             }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, 12)
         }
         .listRowInsets(EdgeInsets())
@@ -1040,7 +1040,7 @@ struct ClubDetailPage: View {
         .buttonStyle(L08PressStyle())
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinPaper.ground)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func postCard(_ post: L08Post, index: Int) -> some View {
@@ -4013,6 +4013,7 @@ fileprivate struct L08DtJoinPress: ButtonStyle {
 /// `clubs-a-scan`: 240×240 rounded window over fe-night with a glowing green line pulsing (clubs-a-pulse 1.2s).
 private struct L08DtScanWindow: View {
     @State private var lit = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -4029,6 +4030,8 @@ private struct L08DtScanWindow: View {
         .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
         .accessibilityHidden(true)
         .onAppear {
+            // Reduce Motion: the scan line stays lit instead of breathing.
+            guard !reduceMotion else { lit = true; return }
             withAnimation(CheinMotion.sheet.speed(0.3).repeatForever(autoreverses: true)) { lit = true }
         }
     }
