@@ -122,9 +122,9 @@ struct U3SearchAreaModelTests {
 
     @Test func announcesOnce() {
         var model = moved(to: view(300))
-        #expect(!model.takeAnnouncement(at: 10.1))
-        #expect(model.takeAnnouncement(at: 10.3))
-        #expect(!model.takeAnnouncement(at: 11))
+        #expect(model.takeAnnouncement(at: 10.1) == false)
+        #expect(model.takeAnnouncement(at: 10.3) == true)
+        #expect(model.takeAnnouncement(at: 11) == false)
     }
 
     @Test func popsAtMostTwelveFortyMillisecondsApart() {
