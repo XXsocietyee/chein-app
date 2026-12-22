@@ -270,9 +270,9 @@ public struct PlaceCardSheet: View {
         return false
     }
 
-    /// The walking line and the pin are drawn over the map from its projection, not as MapKit annotations: MapKit
-    /// leaves annotations and overlays out while no tile has loaded (the 12-22 picture run showed an empty grid), and
-    /// the place must show even then. Only the live position dot stays a MapKit `UserAnnotation`.
+    /// The walking line and the pin are drawn over the map from its projection, not as MapKit content: in the 12-22
+    /// picture run no tile loaded and the map showed only its empty grid, without the pin (a MapKit `Annotation`) as
+    /// well. The place must show even then. Only the live position dot stays a MapKit `UserAnnotation`.
     private var map: some View {
         MapReader { proxy in
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
