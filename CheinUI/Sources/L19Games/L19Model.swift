@@ -306,6 +306,11 @@ final class L19Session: ObservableObject {
     var chapterMarks: [Int: Int] = [:]
     /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
     @Published var liveNotice: L19LiveNotice?
+    /// r17 L06: the last distance read for the station being walked to.
+    @Published private(set) var liveDistance: L19LiveDistance?
+    /// r17 L06: the station 「你到了：X」 was last said for; each station says it once per open page.
+    @Published private(set) var liveCue: Int?
+    private var cuedStops: Set<Int> = []
     /// O5: the account key and content version the live read was made for (memory only).
     private(set) var liveAccount: String?
     private(set) var liveVersion: String?
@@ -1056,6 +1061,43 @@ final class L19Session: ObservableObject {
         pulse(.success)
     }
 
+    // MARK: r17 L06 first arrival
+
+    /// The station the player walks to next in a city story: the first open one that is not reached yet.
+    var liveTarget: L19PlayStation? {
+        guard liveRun, let read = livePlay, read.mode == .story,
+              let next = read.stations.first(where: \.start) ?? read.stations.first(where: { !$0.done && !$0.locked && !$0.closed }),
+              next.located, !next.arrived, !next.closed else { return nil }
+        return next
+    }
+
+    func watchLiveTarget() async {
+        guard let scope = livePlay?.scope, let target = liveTarget, let data = CheinData.resolve(L19GamesData.self) else { return }
+        for await meters in data.l19Distance(scope: scope, stationID: target.id) {
+            guard !Task.isCancelled, livePlay?.scope == scope, liveTarget?.id == target.id else { return }
+            liveNear(target, meters: meters)
+        }
+    }
+
+    /// Inside 50 m the phone says 「你到了：X」 once with a haptic. It never arrives by itself: 我已到达 stays the player's.
+    func liveNear(_ station: L19PlayStation, meters: Double) {
+        guard meters.isFinite, meters >= 0 else { return }
+        liveDistance = L19LiveDistance(stationID: station.id, meters: meters)
+        guard meters <= L19LiveDistance.near, cuedStops.insert(station.id).inserted else { return }
+        let cue = L19LiveCopy.youAreHere(station.name)
+        if liveStop?.id == station.id { liveNotice = L19LiveNotice(text: cue, failed: false) }
+        report(cue, haptic: .success)
+        liveCue = station.id
+    }
+
+    func liveDirections(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19Directions(scope: scope, stationID: id)
+    }
+
+    /// recover-permission behind the start: turning location on comes first, the start needs it.
+    var permissionStopIsStart: Bool { closedStationID.flatMap { liveStation($0) }?.start == true }
+
     func openLiveStop(_ id: Int) {
         liveNotice = nil
         liveStop = L19LiveStopRef(id: id)
@@ -1203,6 +1245,7 @@ final class L19Session: ObservableObject {
     }
 
     private func accountSwitched() {
+        cuedStops = []; liveCue = nil; liveDistance = nil
         livePlay = nil; liveStop = nil; liveNotice = nil; liveBusy = nil
         liveVersion = nil; offeredVersion = nil; ledger.reset(); clockHeld = true
         livePlayGated = true

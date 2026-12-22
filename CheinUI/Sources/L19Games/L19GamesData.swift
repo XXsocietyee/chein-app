@@ -112,10 +112,16 @@ public struct L19PlayStation: Sendable, Equatable {
     /// then the story shows the entry card; a branch not read yet or already ended draws none.
     public private(set) var forkOpen: Bool
 
+    /// r17 L06: the run has not started and begins here (go there first).
+    public let start: Bool
+    /// The station has coordinates, so the app can tell how far it is.
+    public let located: Bool
+
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
                 closed: Bool = false, closedReason: String = "", skippable: Bool = false,
-                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false) {
+                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false,
+                start: Bool = false, located: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -136,6 +142,8 @@ public struct L19PlayStation: Sendable, Equatable {
         self.fork = fork
         self.chapterID = chapterID
         self.forkOpen = forkOpen
+        self.start = start
+        self.located = located
     }
 
     /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base
@@ -333,6 +341,11 @@ public protocol L19GamesData: AnyObject {
     func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
     /// r17 L15: the 队伍 button for a team run (it opens the teammates' read-only progress). Nil outside a team run.
     func l19TeamEntry(scope: L19PlayScope) -> AnyView?
+    /// r17 L06: metres to a station while the page is in front. Read only, never asks for permission, never arrives;
+    /// it yields nothing without a granted location.
+    func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double>
+    /// r17 L06: the app's maps chooser for a station; nil when the station has no coordinates.
+    func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView?
 }
 
 extension L19GamesData {
@@ -345,4 +358,6 @@ extension L19GamesData {
     public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
     public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
     public func l19TeamEntry(scope: L19PlayScope) -> AnyView? { nil }
+    public func l19Distance(scope: L19PlayScope, stationID: Int) -> AsyncStream<Double> { AsyncStream { $0.finish() } }
+    public func l19Directions(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
 }

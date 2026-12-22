@@ -13,6 +13,14 @@ public enum PlayFirstArrival {
         return max(1, Int((meters / walkMetersPerMinute).rounded(.up)))
     }
 
+    /// r17 L06 (CheinUI play-session): the place to walk to before the run starts, whichever chapter it is in.
+    /// Same rule as `startStop(snapshot:chapterID:)` without the chapter check.
+    public static func startStop(snapshot: PlaySnapshot) -> PlayNode? {
+        guard snapshot.result.mode == PlayGameplayMode.cityOrientation.rawValue, snapshot.availability == .active,
+              snapshot.result.runStartMode == nil, !runStarted(snapshot) else { return nil }
+        return snapshot.visibleNodes.first { !snapshot.isDone($0) && !snapshot.isLocked($0) && hasCoordinates($0) }
+    }
+
     /// The place to walk to before the run starts, when this chapter's reader should show the card.
     /// Nil once the run has started, for a desk / alternate start, outside city orientation, without coordinates,
     /// or when the first open place belongs to another chapter.
@@ -30,7 +38,7 @@ public enum PlayFirstArrival {
         return snapshot.visibleNodes.contains { snapshot.isDone($0) || $0.arrived == true }
     }
 
-    static func hasCoordinates(_ node: PlayNode) -> Bool {
+    public static func hasCoordinates(_ node: PlayNode) -> Bool {
         guard let latitude = node.latitude, let longitude = node.longitude else { return false }
         return latitude.isFinite && longitude.isFinite && latitude != 0 && longitude != 0
     }
