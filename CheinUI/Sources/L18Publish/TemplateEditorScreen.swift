@@ -68,6 +68,9 @@ struct TemplateEditorScreen: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var photoTarget: EditorPhotoTarget?
     private var liveBuild: Bool { CheinData.resolve(L18PublishData.self) != nil }
+    /// Live, opened from a story: parts the server's template has no place for (优惠券, tools other than 语音讲解,
+    /// 备用答案, 题干音频) are not offered; the save's own check stays as a safety net.
+    private var storyLive: Bool { liveBuild && fromStory }
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -424,14 +427,16 @@ struct TemplateEditorScreen: View {
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: draft.qImg.isEmpty ? "上传题干配图" : "删除题干配图", en: draft.qImg.isEmpty ? "Upload question image" : "Delete question image").text(lang)))
-                Button {
-                    draft.qAudio.toggle()
-                    touch()
-                    report(draft.qAudio ? CheinCopy(zh: "题干音频已上传", en: "Question audio uploaded") : CheinCopy(zh: "已删除题干音频", en: "Question audio deleted"))
-                } label: {
-                    mediaSlot(draft.qAudio ? "checkmark" : "waveform", CheinCopy(zh: draft.qAudio ? "已配音频" : "配音", en: draft.qAudio ? "Audio added" : "Voiceover"), on: draft.qAudio)
+                if !storyLive {
+                    Button {
+                        draft.qAudio.toggle()
+                        touch()
+                        report(draft.qAudio ? CheinCopy(zh: "题干音频已上传", en: "Question audio uploaded") : CheinCopy(zh: "已删除题干音频", en: "Question audio deleted"))
+                    } label: {
+                        mediaSlot(draft.qAudio ? "checkmark" : "waveform", CheinCopy(zh: draft.qAudio ? "已配音频" : "配音", en: draft.qAudio ? "Audio added" : "Voiceover"), on: draft.qAudio)
+                    }
+                    .buttonStyle(L18PressStyle())
                 }
-                .buttonStyle(L18PressStyle())
             }
         }
     }
@@ -751,7 +756,9 @@ struct TemplateEditorScreen: View {
                             if draft.hint {
                                 EditorLine(text: text(\.hint1), placeholder: CheinCopy(zh: "一级提示，如：留意脚下的石板", en: "A first-level hint, e.g. watch the stone slabs underfoot"), label: CheinCopy(zh: "一级提示", en: "First hint"))
                                 EditorLine(text: text(\.hint2), placeholder: CheinCopy(zh: "二级提示（可选）", en: "Second-level hint (optional)"), label: CheinCopy(zh: "二级提示", en: "Second hint"))
-                                EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
+                                if !storyLive {
+                                    EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
+                                }
                             }
                         }
                         .l18Card()
@@ -809,8 +816,8 @@ struct TemplateEditorScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHead(CheinCopy(zh: "完成奖励", en: "Completion reward"), remove: "reward").id("reward")
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18ToggleRow(title: CheinCopy(zh: "优惠券", en: "Coupon"), isOn: flag(\.rwCoupon, clear: "reward"))
-                if draft.rwCoupon {
+                if !storyLive { L18ToggleRow(title: CheinCopy(zh: "优惠券", en: "Coupon"), isOn: flag(\.rwCoupon, clear: "reward")) }
+                if draft.rwCoupon, !storyLive {
                     Button { overlay = .choice("coupon") } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -1263,7 +1270,7 @@ struct TemplateEditorScreen: View {
         pickerSheet(L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Flow(spacing: CheinRadius.xs) {
-                    ForEach(EditorGames.tools) { tool in
+                    ForEach(storyLive ? EditorGames.tools.filter { $0.key == "voice" } : EditorGames.tools) { tool in
                         let on = draft.tools.contains(tool.key)
                         Button { toggleTool(tool) } label: {
                             HStack(spacing: 6) {
