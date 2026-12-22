@@ -141,6 +141,8 @@ struct L01ShellBody: View {
                         .accessibilityHidden(true)
                         // U10d: the parallax page under the pushed one never sets the window's scheme.
                         .cheinRoleCovered()
+                        // QA-227: nor does its stack count as the one showing the app's top banner.
+                        .cheinCoveredForTopBanner()
                 }
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.

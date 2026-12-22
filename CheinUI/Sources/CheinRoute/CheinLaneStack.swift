@@ -200,6 +200,8 @@ private struct CheinOwnedStack<Content: View>: View {
         NavigationStack(path: $host.path) {
             content(host)
                 .environment(\.cheinPushedPage, false)
+                // QA-227: the app's top banner sits under this stack's bar, not over its back button.
+                .cheinStackTopBanner()
                 #if os(iOS)
                 .background(CheinRootCoverProbe(covered: $rootCovered))
                 #endif
@@ -209,6 +211,7 @@ private struct CheinOwnedStack<Content: View>: View {
         }
         .environment(\.cheinStackHost, host)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: rootCovered || !host.path.isEmpty) }
+        .background { Color.clear.preference(key: CheinStackShowsTopBanner.self, value: true) }
     }
 }
 
@@ -276,6 +279,7 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
         root
             .navigationDestination(for: CheinLaneEntry<Route>.self) { entry in
                 (host.page(entry.owner, route: entry.route) ?? AnyView(page(entry.route)))
+                    .cheinStackTopBanner()
                     .environment(\.cheinPushedPage, true)
                     // U10d: each pushed page sets the window's scheme by its own role while it is on top.
                     .cheinRoleBoundary()
@@ -384,6 +388,7 @@ private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
     @ViewBuilder private var destination: some View {
         if index < path.count {
             AnyView(page(path[index]).modifier(CheinChainedPush(path: $path, index: index + 1, page: page)))
+                .cheinStackTopBanner()
                 .environment(\.cheinLocalBack, back)
                 .environment(\.cheinLanePop, nil)
                 .environment(\.cheinPushedPage, true)

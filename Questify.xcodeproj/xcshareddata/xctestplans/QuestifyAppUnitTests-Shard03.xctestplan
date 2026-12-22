@@ -176,6 +176,7 @@
         "GrowthLeaderboardExploreViewTests",
         "GrowthNormalContractSelectionTests",
         "GrowthNormalReadTransportTests",
+        "GuestLinkGateTests",
         "HomeCityCentreNearestTests",
         "HomeFeedReturnModelTests",
         "IMChannelSourceCardSubmissionTests",
