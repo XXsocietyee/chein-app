@@ -28,8 +28,6 @@ struct IMListView: View {
     @State private var spotlight = false
     @State private var inviteOpen = false
     @State private var alertsOn = false
-    /// 收件箱 (0) / 发件箱 (1): received rows vs the messages and invites you sent.
-    @State private var box: Int
     /// True when the app registered live data and the page opened in its normal state:
     /// the list shows the player's real conversations instead of the prototype seed.
     @State private var live: Bool
@@ -44,7 +42,6 @@ struct IMListView: View {
         _phase = State(initialValue: liveData ? "loading" : state)
         _items = State(initialValue: liveData ? [] : L06IMListSeed.items())
         _spotlight = State(initialValue: state == "outbox")
-        _box = State(initialValue: state == "outbox" ? 1 : 0)
         _alertsOn = State(initialValue: state == "alert-on")
     }
 
@@ -177,7 +174,7 @@ struct IMListView: View {
     private var content: some View {
         switch phase {
         case "signed-out":
-            // im-list.js signed-out: `ui.empty({ icon: 'lock', title: '登录后查看消息', action: 登录 })`, no 收件箱/发件箱.
+            // im-list.js signed-out: `ui.empty({ icon: 'lock', title: '登录后查看消息', action: 登录 })`, nothing else.
             ScrollView {
                 L06StateBox(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
                     session.go(CheinLink.to("login"))
@@ -185,10 +182,9 @@ struct IMListView: View {
             }
             .transition(.opacity)
         case "loading":
-            // im-list.js loading: the tabs, then `ui.skeleton('list')` with 60 pt circles.
+            // `ui.skeleton('list')` with 60 pt circles.
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !requestsOnly { boxes }
                     L06ListSkeleton()
                 }
             }
@@ -197,7 +193,6 @@ struct IMListView: View {
         case "error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !requestsOnly { boxes }
                     L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: CheinCopy(zh: "消息加载失败，请重试", en: "Couldn’t load messages. Please try again."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                         reload()
                     }
@@ -214,44 +209,20 @@ struct IMListView: View {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return items
             .filter { !gone.contains($0.id) && inBox($0) && $0.matches(needle) }
-            .sorted { lhs, rhs in
-                // Pending 合作邀请 stay on top of the inbox (`inviteRow` before the conversations), then newest first.
-                if (lhs.kind == .invite) != (rhs.kind == .invite) { return lhs.kind == .invite }
-                return lhs.at > rhs.at
-            }
+            .sorted { $0.at > $1.at }
     }
 
-    /// 收件箱: conversations and invitations received (notifications live on 通知); 发件箱: what you sent;
-    /// 消息请求: only stranger-DM requests, which never show in the inbox itself.
-    private func inBox(_ item: L06IMListItem) -> Bool {
-        if requestsOnly { return item.request }
-        if item.request { return false }
-        if box == 1 { return item.isSent }
-        return item.kind == .conv || item.kind == .invite
-    }
+    /// Everything is in the one list, except message requests: they have their own list.
+    private func inBox(_ item: L06IMListItem) -> Bool { item.request == requestsOnly }
 
     private var hasAny: Bool {
         if phase == "empty" { return false }
         return items.contains { !gone.contains($0.id) && inBox($0) }
     }
 
-    private var inboxUnread: Int {
-        items.filter { !gone.contains($0.id) && !$0.isSent && !$0.request && $0.kind != .note }.reduce(0) { $0 + $1.unread }
-    }
-
     private var pendingRequests: [L06IMListItem] {
         guard phase != "empty" else { return [] }
         return items.filter { !gone.contains($0.id) && $0.request }.sorted { $0.at > $1.at }
-    }
-
-    private var boxes: some View {
-        let unread = inboxUnread
-        let inbox = CheinCopy(zh: unread > 0 ? "收件箱 \(unread)" : "收件箱", en: unread > 0 ? "Inbox \(unread)" : "Inbox")
-        return L06BoxSwitch(titles: [inbox, CheinCopy(zh: "发件箱", en: "Sent")], selection: $box)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, L06BoxSwitch.top)
-            .padding(.bottom, CheinRadius.xs)
-            .accessibilityIdentifier("im.box")
     }
 
     private var list: some View {
@@ -264,11 +235,10 @@ struct IMListView: View {
                         banners
                         L06IMRequests.Caption()
                     } else {
-                        // im-list.js: tabs first, then the banners (`ui.offline()`) and the merchant strip.
-                        boxes
+                        // The banners (`ui.offline()`) first, then the merchant strip.
                         banners
                         merchantStrip
-                        if box == 0, !pendingRequests.isEmpty {
+                        if !pendingRequests.isEmpty {
                             L06IMRequests.Entry(requests: pendingRequests) {
                                 session.go(CheinLink.to("im-list"), context: ["box": "requests"])
                             }
@@ -392,8 +362,6 @@ struct IMListView: View {
         Group {
             if requestsOnly {
                 L06StateBox(icon: "tray", title: CheinCopy(zh: "没有消息请求", en: "No message requests"))
-            } else if box == 1 {
-                L06StateBox(icon: "tray", title: CheinCopy(zh: "还没有发出的邀请", en: "No invites sent yet"))
             } else {
                 // im-list.js empty: `ui.empty({ icon: 'bubble', title: '还没有消息', action: 去发现找人 → clubs tab })`.
                 L06StateBox(icon: "bubble.left", title: CheinCopy(zh: "还没有消息", en: "No messages yet"), actionTitle: CheinCopy(zh: "去发现找人", en: "Find people")) {
