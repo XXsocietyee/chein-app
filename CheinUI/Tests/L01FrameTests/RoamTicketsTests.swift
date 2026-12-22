@@ -73,9 +73,10 @@ private func gameLines(paused: String?) -> [String: String?] {
     #expect(lines["monopoly"] == "走到店门口就能买|Walk to the door to buy")
 }
 
-@Test func roamTicketsMonopolyPausedSaysContinueBeforeItsLine() {
+@Test func roamTicketsMonopolyPausedSaysContinueBeforeItsLine() throws {
     let lines = gameLines(paused: "monopoly")
-    #expect(lines["orienteering"] == .some(nil))
+    let orienteering: String? = try #require(lines["orienteering"])
+    #expect(orienteering == nil)
     #expect(lines["monopoly"] == "继续 · 走到店门口就能买|Continue · Walk to the door to buy")
 }
 
