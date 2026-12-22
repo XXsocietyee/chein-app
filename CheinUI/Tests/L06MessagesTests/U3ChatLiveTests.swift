@@ -14,7 +14,7 @@ private final class FakeChatData: U3ChatLiveData {
     var olderPages: [U3ChatLiveRead] = []
     var permissions = U3ChatLiveAllowed(send: true, poll: false, mute: true, report: true, block: true, hide: true)
     var sendAnswers: [U3ChatLiveSend] = []
-    var retryAnswers: [U3ChatLiveSendResult] = []
+    var retryAnswers: [U3ChatLiveSend] = []
     var muteAnswer: U3ChatLiveOutcome = .done
     var holdSend = false
     private var held: CheckedContinuation<U3ChatLiveSend, Never>?
@@ -49,9 +49,9 @@ private final class FakeChatData: U3ChatLiveData {
         held = nil
     }
 
-    func retry(clientID: String, conversationID: Int) async -> U3ChatLiveSendResult {
+    func retry(clientID: String, text: String, conversationID: Int) async -> U3ChatLiveSend {
         retriedIDs.append(clientID)
-        return retryAnswers.isEmpty ? .notConfirmed : retryAnswers.removeFirst()
+        return retryAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .notConfirmed) : retryAnswers.removeFirst()
     }
 
     func markRead(conversationID: Int) async { markedRead += 1 }
@@ -217,7 +217,7 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     let data = FakeChatData()
     data.latestPages = [page([])]
     data.sendAnswers = [U3ChatLiveSend(clientID: "abc", result: .notConfirmed)]
-    data.retryAnswers = [.notConfirmed, .sent(text(4, "hi", from: me))]
+    data.retryAnswers = [U3ChatLiveSend(clientID: nil, result: .notConfirmed), U3ChatLiveSend(clientID: nil, result: .sent(text(4, "hi", from: me)))]
     let (store, box) = await openStore(data)
     #expect(await store.send("hi") == .notConfirmed)
     let local = store.pending[0].localID
@@ -449,4 +449,35 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     await store.retry(local)
     #expect(store.sendState(local) == .failed)
     #expect(box.messages.map(\.id) == [local])
+}
+
+@MainActor
+@Test func aFailedMessageDoesNotBlockTheNextOne() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "r1", result: .failed), U3ChatLiveSend(clientID: "n2", result: .sent(text(5, "two", from: me)))]
+    data.retryAnswers = [U3ChatLiveSend(clientID: "n3", result: .sent(text(6, "one", from: me)))]
+    let (store, box) = await openStore(data)
+    #expect(await store.send("one") == .failed)
+    #expect(await store.send("two") == .sent(text(5, "two", from: me)))
+    #expect(data.sentTexts == ["one", "two"])
+    // The refused one is sent again later; the provider decides whether that is a new message.
+    let local = store.pending[0].localID
+    await store.retry(local)
+    #expect(data.retriedIDs == ["r1"])
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.map(\.id) == ["live-5", "live-6"])
+}
+
+@MainActor
+@Test func aNotConfirmedMessageStillBlocksAndKeepsItsID() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "k1", result: .notConfirmed)]
+    let (store, _) = await openStore(data)
+    _ = await store.send("one")
+    #expect(await store.send("two") == .busy)
+    await store.retry(store.pending[0].localID)
+    #expect(data.retriedIDs == ["k1"])
+    #expect(store.pending[0].clientID == "k1")
 }

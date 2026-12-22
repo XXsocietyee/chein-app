@@ -234,7 +234,8 @@ public protocol U3ChatLiveData: AnyObject {
 
     func send(text: String, conversationID: Int) async -> U3ChatLiveSend
     /// Same client message id: the engine reads the receipt first and sends again only when it was not found.
-    func retry(clientID: String, conversationID: Int) async -> U3ChatLiveSendResult
+    /// A refused message whose id the engine no longer holds goes out as a new message (`text`), with a new id.
+    func retry(clientID: String, text: String, conversationID: Int) async -> U3ChatLiveSend
 
     /// Silent: no answer is shown either way.
     func markRead(conversationID: Int) async
@@ -651,8 +652,9 @@ final class U3ChatLiveStore: ObservableObject {
     func send(_ raw: String) async -> U3ChatLiveSendResult? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let data, !text.isEmpty, phase == .ready, allowed.send, !ended, current() else { return nil }
-        // The engine keeps one open message per chat: the next one waits until this one is settled.
-        guard pending.isEmpty else { return .busy }
+        // The engine keeps one open message per chat: the next one waits while one is sending or not confirmed.
+        // A failed (refused) message does not block: the server never stored it.
+        guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
         serial += 1
         let localID = "live-local-\(serial)"
         pending.append(Pending(localID: localID, clientID: nil, text: text, state: .sending, at: now()))
@@ -673,8 +675,7 @@ final class U3ChatLiveStore: ObservableObject {
         push()
         let answer: U3ChatLiveSend
         if let clientID = row.clientID {
-            let result = await withTimeout(localID) { await data.retry(clientID: clientID, conversationID: self.conversationID) }
-            answer = U3ChatLiveSend(clientID: nil, result: result)
+            answer = await withTimeout(localID) { await data.retry(clientID: clientID, text: row.text, conversationID: self.conversationID) }
         } else {
             // Nothing left the device the first time: this is the first real send.
             answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }

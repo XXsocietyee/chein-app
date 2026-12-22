@@ -460,17 +460,25 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
     }
 
-    func retry(clientID: String, conversationID id: Int) async -> U3ChatLiveSendResult {
+    func retry(clientID: String, text: String, conversationID id: Int) async -> U3ChatLiveSend {
         sync()
-        guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity,
-              sender.pendingClientMessageID == clientID,
-              ledger.storedIDs(owner: String(identity.accountID), conversation: String(id)).contains(clientID) else { return .failed }
-        if sender.visibleState == .sending { return .notConfirmed }
+        guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else {
+            return U3ChatLiveSend(clientID: nil, result: .failed)
+        }
+        if sender.pendingClientMessageID != clientID {
+            // The engine holds a newer message: this one was refused (a not confirmed one blocks new sends, so it is
+            // always the engine's pending one). The server never stored it, so it goes out as a new message.
+            return await send(text: text, conversationID: id)
+        }
+        guard ledger.storedIDs(owner: String(identity.accountID), conversation: String(id)).contains(clientID) else {
+            return U3ChatLiveSend(clientID: nil, result: .failed)
+        }
+        if sender.visibleState == .sending { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
         let captured = sessionKey
         // The coordinator reads `api/im/send-receipt` first and posts the same client id again only on a miss.
         let ok = await sender.retry(conversationReady: true, expectedIdentity: identity)
-        guard still(captured) else { return .notConfirmed }
-        return settle(sender, ok: ok, clientID: clientID, conversationID: id)
+        guard still(captured) else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
+        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
     }
 
     private func settle(_ sender: MessageActionCoordinator, ok: Bool, clientID: String, conversationID id: Int) -> U3ChatLiveSendResult {
