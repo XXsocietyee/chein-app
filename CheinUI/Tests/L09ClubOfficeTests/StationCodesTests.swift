@@ -187,3 +187,11 @@ func codeIsDecodedFromThePDFAtPrintSize() throws {
     #expect(StationCodesCount.english(codes: 4, sheets: 1) == "4 codes, 1 sheet")
     #expect(StationCodesCount.english(codes: 14, sheets: 4) == "14 codes, 4 sheets")
 }
+
+@Test func readKeyFollowsSessionAndAccount() {
+    let a = StationCodesRules.readKey(sessionID: 12, account: "u1", me: "林然")
+    #expect(a != StationCodesRules.readKey(sessionID: 12, account: "u2", me: "林然"))
+    #expect(a != StationCodesRules.readKey(sessionID: 12, account: "", me: nil))
+    #expect(a != StationCodesRules.readKey(sessionID: 13, account: "u1", me: "林然"))
+    #expect(a == StationCodesRules.readKey(sessionID: 12, account: "u1", me: "林然"))
+}
