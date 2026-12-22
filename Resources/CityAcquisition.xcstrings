@@ -109,7 +109,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只查询原请求回执"
+            "value": "查询结果"
           }
         },
         "en": {
@@ -534,7 +534,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已完成，可回读结果"
+            "value": "已取得经营权，可查看结果"
           }
         },
         "en": {
@@ -551,7 +551,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求明确拒绝，本次未取得经营权"
+            "value": "未通过，本次未取得经营权"
           }
         },
         "en": {
@@ -653,7 +653,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求扣除积分"
+            "value": "已扣积分"
           }
         },
         "en": {
@@ -670,7 +670,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求提交后本人积分"
+            "value": "付款后积分"
           }
         },
         "en": {
@@ -840,7 +840,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果未知，请只查询原回执"
+            "value": "结果待确认，请查询结果"
           }
         },
         "en": {
@@ -857,7 +857,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "须先读取待确认的原请求"
+            "value": "请先查询上次请求的结果"
           }
         },
         "en": {
@@ -908,7 +908,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已拒绝，任务证明保留"
+            "value": "未通过，已完成的任务保留"
           }
         },
         "en": {
@@ -1112,7 +1112,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "必须先查明原意图结果，不能换 key 重试取得。请查询原请求回执。"
+            "value": "请先查询上次请求的结果，再重试。"
           }
         },
         "en": {
@@ -1185,7 +1185,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取原回执，但部分恢复或当前状态暂不可用。请重查原请求。"
+            "value": "结果已加载，部分详情暂不可用，请再次查询。"
           }
         }
       }
@@ -1201,7 +1201,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取原请求，不会重复报价或付款。"
+            "value": "再次查询上次请求，不会重复报价或扣款。"
           }
         }
       }

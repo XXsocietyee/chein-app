@@ -357,13 +357,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求标识"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -413,7 +413,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复尚未完成。保留并重读这一原请求，不自动重发或创建替代尝试。"
+            "value": "结果待确认。请查询结果，不要重复提交。"
           }
         }
       }
@@ -424,13 +424,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求回执"
+            "value": "查询结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check status"
+            "value": "Check result"
           }
         }
       }
@@ -441,7 +441,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已记录。答题是否通过以任务结果为准。"
+            "value": "已收到答案，是否通过以任务结果为准。"
           }
         },
         "en": {
@@ -458,7 +458,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已明确拒绝，未执行此次变更。"
+            "value": "请求未通过，未作任何更改。"
           }
         },
         "en": {
@@ -678,7 +678,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，保留原请求并仅查询回执。"
+            "value": "结果待确认，请先查询结果。"
           }
         },
         "en": {
@@ -695,7 +695,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先处理尚未确认的原请求。"
+            "value": "请先查询上次请求的结果。"
           }
         },
         "en": {
@@ -712,7 +712,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已记录，已重新读取任务状态。"
+            "value": "已完成，任务已刷新。"
           }
         },
         "en": {
@@ -729,7 +729,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求被拒绝，已重新读取状态。"
+            "value": "请求未通过，任务已刷新。"
           }
         },
         "en": {
@@ -866,7 +866,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前不能开始或继续：需检查本人证据、有效期、门店/许可/核验者权限、队伍状态及任务是否已结束。原请求和结果不会重置。"
+            "value": "当前不能开始或继续：需检查本人证据、有效期、门店/许可/核验者权限、队伍状态及任务是否已结束。之前的请求和结果不会重置。"
           }
         }
       }
@@ -1076,7 +1076,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保留最近一次原请求。重开只读原回执和原结果，不重复执行任务。"
+            "value": "已保留上次请求。打开后可查看结果，不会重复执行任务。"
           }
         }
       }
@@ -1093,7 +1093,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求拒绝原因"
+            "value": "未通过原因"
           }
         }
       }
@@ -1144,7 +1144,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原回执已核实，原结果暂未读回；已保留原请求，请重试读取。"
+            "value": "请求已确认，结果暂未加载，请重试。"
           }
         }
       }
