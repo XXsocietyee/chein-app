@@ -16,6 +16,9 @@ class PlainAsyncImageTests(unittest.TestCase):
         self.assertEqual(self.hits("AsyncImage(url: u) { $0.resizable() } placeholder: { Color.red }"), [1])
         self.assertEqual(self.hits("x\nAsyncImage(url: u) { phase in\n if let image = phase.image { image } else { Color.clear } }"), [2])
 
+    def test_rejects_the_pipeline_view_too(self):
+        self.assertEqual(self.hits("CheinAsyncImage(url: u) { $0.resizable() } placeholder: { Color.red }"), [1])
+
     def test_accepts_a_handled_failure_and_an_exemption(self):
         self.assertEqual(self.hits("AsyncImage(url: u) { phase in if case .failure = phase { Icon() } }"), [])
         self.assertEqual(self.hits("// async-image-ok: preview only\nAsyncImage(url: u)"), [])

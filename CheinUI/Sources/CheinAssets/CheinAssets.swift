@@ -10,7 +10,6 @@ public enum CheinAssets {
     #if canImport(UIKit)
     private static let cache = NSCache<NSString, UIImage>()
 
-    /// Reads the file on the calling thread. Views draw through `CheinPicture`, which loads off the main thread.
     public static func uiImage(_ path: String) -> UIImage? {
         let key = path as NSString
         if let hit = cache.object(forKey: key) { return hit }
@@ -19,40 +18,6 @@ public enum CheinAssets {
               let image = UIImage(contentsOfFile: url.path) else { return nil }
         cache.setObject(image, forKey: key)
         return image
-    }
-
-    /// The picture when it is already in memory; never touches the disk.
-    static func cached(_ path: String) -> UIImage? {
-        cache.object(forKey: path as NSString)
-    }
-
-    /// Reads and decodes away from the main thread. Views asking for the same path share one read.
-    public static func load(_ path: String) async -> UIImage? {
-        if let hit = cached(path) { return hit }
-        guard isBundled(path) else { return nil }
-        return await loader.image(path)
-    }
-
-    private static let loader = Loader()
-
-    private actor Loader {
-        private var running: [String: Task<UIImage?, Never>] = [:]
-
-        func image(_ path: String) async -> UIImage? {
-            if let task = running[path] { return await task.value }
-            let task = Task.detached(priority: .userInitiated) { CheinAssets.decoded(path) }
-            running[path] = task
-            let image = await task.value
-            running[path] = nil
-            return image
-        }
-    }
-
-    private static func decoded(_ path: String) -> UIImage? {
-        guard let image = uiImage(path) else { return nil }
-        let ready = image.preparingForDisplay() ?? image
-        cache.setObject(ready, forKey: path as NSString)
-        return ready
     }
 
     private static let sizes = NSCache<NSString, NSValue>()
@@ -82,12 +47,7 @@ public enum CheinAssets {
     }
 
     /// Whether the file is in the bundle. Unlike `exists` it does not read the picture, so a view can ask while drawing.
-    public static func isBundled(_ path: String) -> Bool {
-        #if canImport(UIKit)
-        if cached(path) != nil { return true }
-        #endif
-        return fileURL(path) != nil
-    }
+    public static func isBundled(_ path: String) -> Bool { fileURL(path) != nil }
 
     public static func exists(_ path: String) -> Bool {
         #if canImport(UIKit)
@@ -98,61 +58,66 @@ public enum CheinAssets {
     }
 }
 
-extension EnvironmentValues {
-    /// Set to true on content given to `ImageRenderer`: it draws once, so its pictures must be read in that same pass.
-    @Entry public var cheinPicturesImmediate: Bool = false
-}
-
 /// A prototype picture that fills its frame (aspect-fill, clipped), or a neutral fill when missing.
-/// A picture not in memory yet is read and decoded off the main thread; its frame stays the same size meanwhile.
+///
+/// PERF-1224: drawn from `CheinImagePipeline` — decoded off the main thread and downsampled to the frame it is shown
+/// in. The first time a picture is seen this session it is still drawn synchronously from the bundle (no placeholder
+/// flash), then swapped for the downsampled copy; a recycled row draws the cached copy straight away.
 public struct CheinPicture: View {
     private let path: String
     private let mode: ContentMode
+
+    #if canImport(UIKit)
+    @Environment(\.displayScale) private var displayScale
+    @State private var box: CGSize = .zero
+    @State private var loaded: (path: String, image: CGImage)?
+    #endif
 
     public init(_ path: String, mode: ContentMode = .fill) {
         self.path = path
         self.mode = mode
     }
 
-    #if canImport(UIKit)
-    private struct Held {
-        let path: String
-        let image: UIImage
-    }
-
-    @Environment(\.cheinPicturesImmediate) private var immediate
-    @State private var held: Held?
-
-    /// Falls back to the previous picture while the next one is read, so a changing path never flashes empty.
-    private var shown: UIImage? {
-        if let held, held.path == path { return held.image }
-        if let hit = CheinAssets.cached(path) { return hit }
-        guard CheinAssets.isBundled(path) else { return nil }
-        return immediate ? CheinAssets.uiImage(path) : held?.image
-    }
-    #endif
-
     public var body: some View {
         #if canImport(UIKit)
-        Group {
-            if let image = shown {
-                Color.clear.overlay {
-                    Image(uiImage: image).resizable().aspectRatio(contentMode: mode)
+        picture
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { box = $0 }
+            .task(id: TaskKey(path: path, box: CheinImageBox(box, scale: displayScale))) {
+                let key = CheinImageBox(box, scale: displayScale)
+                guard !key.isEmpty else { return }
+                if let image = await CheinImagePipeline.shared.image(.bundle(path), points: key.points, scale: key.scale),
+                   !Task.isCancelled {
+                    loaded = (path, image)
                 }
-                .clipped()
-            } else if CheinAssets.isBundled(path) {
-                Color.clear
-            } else {
-                Color.gray.opacity(0.2)
             }
-        }
-        .accessibilityHidden(true)
-        .task(id: path) {
-            guard let image = await CheinAssets.load(path), !Task.isCancelled else { return }
-            held = Held(path: path, image: image)
-        }
         #else
         Color.gray.opacity(0.2)
         #endif
     }
+
+    #if canImport(UIKit)
+    private var shown: Image? {
+        if let loaded, loaded.path == path { return Image(decorative: loaded.image, scale: 1) }
+        if let hit = CheinImagePipeline.shared.latest(.bundle(path)) { return Image(decorative: hit, scale: 1) }
+        if let image = CheinAssets.uiImage(path) { return Image(uiImage: image) }
+        return nil
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let image = shown {
+            Color.clear.overlay {
+                image.resizable().aspectRatio(contentMode: mode)
+            }
+            .clipped()
+            .accessibilityHidden(true)
+        } else {
+            Color.gray.opacity(0.2)
+        }
+    }
+
+    private struct TaskKey: Hashable {
+        let path: String
+        let box: CheinImageBox
+    }
+    #endif
 }

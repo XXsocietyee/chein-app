@@ -71,7 +71,8 @@ public final class ResponseLimitedHTTPTransport: HTTPTransport, @unchecked Senda
         let exchange = ResponseLimitedHTTPExchange(maximumResponseBytes: maximumResponseBytes)
         return try await withTaskCancellationHandler(operation: {
             try Task.checkCancellation()
-            let result = try await exchange.send(outgoing, makeTask: makeTask)
+            // PERF-1224: uploads and other writes retire shared GETs before and after they run.
+            let result = try await HTTPWriteFence.around(outgoing) { try await exchange.send(outgoing, makeTask: makeTask) }
             // Completion and cancellation can race. Do not hand a cancelled caller a
             // receipt it could mistake for permission to clear its pending marker.
             guard !Task.isCancelled else {

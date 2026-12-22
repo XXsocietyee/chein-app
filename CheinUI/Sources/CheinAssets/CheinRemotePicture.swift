@@ -17,36 +17,39 @@ public enum CheinPictureState: Equatable, Sendable {
     }
 }
 
-/// The one place a picture is loaded from the network in CheinUI. The frame keeps its size in every state: `placeholder`
+/// The one look for a picture from the network in CheinUI, over `CheinImagePipeline`'s loader. The frame keeps its size in every state: `placeholder`
 /// stands in while loading, when the load fails and when there is no address.
 /// `label` is spoken for a picture that carries meaning; without it the picture is decoration and VoiceOver skips it.
-/// `Tests/ContractChecks/check_plain_async_image.py` rejects a new plain `AsyncImage` elsewhere.
+/// `Tests/ContractChecks/check_plain_async_image.py` rejects a plain `AsyncImage` or `CheinAsyncImage` elsewhere.
 public struct CheinRemotePicture<Placeholder: View>: View {
     private let url: URL?
     private let mode: ContentMode
     private let label: String?
-    private let interpolation: Image.Interpolation
+    private let exactPixels: Bool
     private let hugs: Bool
     private let placeholder: (CheinPictureState) -> Placeholder
-    /// A picture scrolled away mid-load reports a cancelled request as a failure; it is asked for again.
+    /// `AsyncImage` reports a request cancelled by scrolling as a failure; it is asked for again.
     @State private var attempt = 0
 
+    /// `exactPixels`: a code to scan. It is drawn from the original pixels, never resampled.
     /// `hugs`: the loaded picture takes its own aspect ratio instead of filling the offered box.
-    public init(url: URL?, mode: ContentMode = .fill, label: String? = nil, interpolation: Image.Interpolation = .medium,
+    public init(url: URL?, mode: ContentMode = .fill, label: String? = nil, exactPixels: Bool = false,
                 hugs: Bool = false, @ViewBuilder placeholder: @escaping (CheinPictureState) -> Placeholder) {
         self.url = url
         self.mode = mode
         self.label = label
-        self.interpolation = interpolation
+        self.exactPixels = exactPixels
         self.hugs = hugs
         self.placeholder = placeholder
     }
 
     public var body: some View {
         Group {
-            if let url {
+            if let url, exactPixels {
                 AsyncImage(url: url) { phase in content(phase) }
                     .id(attempt)
+            } else if let url {
+                CheinAsyncImage(url: url) { phase in content(phase) }
             } else {
                 placeholder(.noAddress)
             }
@@ -56,7 +59,7 @@ public struct CheinRemotePicture<Placeholder: View>: View {
 
     @ViewBuilder private func content(_ phase: AsyncImagePhase) -> some View {
         if let image = phase.image {
-            let picture = image.resizable().interpolation(interpolation).aspectRatio(contentMode: mode)
+            let picture = image.resizable().interpolation(exactPixels ? .none : .medium).aspectRatio(contentMode: mode)
             if hugs {
                 picture
             } else {

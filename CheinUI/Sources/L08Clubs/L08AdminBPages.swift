@@ -166,7 +166,7 @@ struct L08GroupCodeImage: View {
     @ViewBuilder private var remote: some View {
         if let url = URL(string: ticket.imageURL), ticket.imageURL.hasPrefix("https://") {
             CheinRemotePicture(url: url, mode: .fit, label: CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang),
-                               interpolation: .none) { state in
+                               exactPixels: true) { state in
                 if state == .loading {
                     ProgressView()
                 } else {

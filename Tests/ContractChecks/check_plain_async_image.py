@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_plain_async_image.py — a CheinUI picture must say what it shows when it does not load.
 
-Rejects a plain `AsyncImage(` in Swift files under the given paths unless the call reads the failure itself
+Rejects a plain `AsyncImage(` or `CheinAsyncImage(` in Swift files under the given paths unless the call reads the failure itself
 (`.failure` or `phase.error`). Use `CheinRemotePicture` (CheinAssets), which keeps the frame's size and shows a stand-in
 while loading, when the load fails and when there is no address.
 
@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_default_styling import call_and_chain, strip_code  # noqa: E402
 
-OPEN = re.compile(r"(?<![\w])AsyncImage\s*(?=\()")
+OPEN = re.compile(r"(?<![\w])(?:Chein)?AsyncImage\s*(?=\()")
 HANDLES_FAILURE = re.compile(r"\.failure\b|\.error\b")
 EXEMPT = "async-image-ok:"
 # The shared component is where the states are handled.
@@ -50,7 +50,7 @@ def main(paths):
         print("no Swift files found")
         return 2
     for hit in found:
-        print(f"{hit}: plain AsyncImage without a failure state; use CheinRemotePicture")
+        print(f"{hit}: plain image load without a failure state; use CheinRemotePicture")
     print(f"files scanned: {scanned}  plain AsyncImage: {len(found)}  {'FAIL' if found else 'PASS'}")
     return 1 if found else 0
 

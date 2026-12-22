@@ -21,7 +21,7 @@ import FoundationNetworking
     }
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await HTTPWriteFence.around(request) { try await session.data(for: request) } // PERF-1224
         guard let http = response as? HTTPURLResponse else { throw PersonalLocationShareFailure.invalidContract }
         return (data, http)
     }

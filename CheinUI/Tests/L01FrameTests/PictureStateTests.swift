@@ -38,13 +38,13 @@ private let address = URL(string: "https://picture.invalid/a.jpg")!
 }
 
 #if canImport(UIKit)
-/// Loading off the main thread gives the same picture, and the header size matches it, so layouts do not move.
-@Test func loadedPictureIsKeptAndKeepsItsSize() async throws {
+/// The size read from the file header matches the loaded picture's shape, so layouts do not move.
+@Test func headerSizeMatchesTheLoadedPicture() async throws {
     let path = "shanghai-slice.jpg"
     let size = try #require(CheinAssets.pixelSize(path))
-    let image = try #require(await CheinAssets.load(path))
-    #expect(CheinAssets.cached(path) != nil)
-    #expect(abs(image.size.width / image.size.height - size.width / size.height) < 0.001)
-    #expect(await CheinAssets.load("no-such-picture.jpg") == nil)
+    let loaded = await CheinImagePipeline.shared.image(.bundle(path), points: CGSize(width: 200, height: 200), scale: 2)
+    let image = try #require(loaded)
+    #expect(abs(CGFloat(image.width) / CGFloat(image.height) - size.width / size.height) < 0.02)
+    #expect(CheinAssets.pixelSize("no-such-picture.jpg") == nil)
 }
 #endif

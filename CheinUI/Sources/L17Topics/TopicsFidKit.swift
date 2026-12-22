@@ -940,7 +940,7 @@ struct L17TdPoster: View {
     private func save() {
         saving = true
         Task { @MainActor in
-            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).environment(\.cheinPicturesImmediate, true).frame(width: L17Metric.hero + CheinSpace.cta))
+            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).frame(width: L17Metric.hero + CheinSpace.cta))
             saving = false
             onSaved(saved)
         }

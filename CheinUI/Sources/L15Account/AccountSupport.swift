@@ -1033,9 +1033,11 @@ struct AccountSpinner: View {
     var color: Color = CheinColor.textSecondary
     var size: CGFloat = CheinSpace.titleToContent + 4
     var line: CGFloat = 2
+    /// PERF-1224: the spin pauses while the spinner is off screen.
+    @State private var onScreen = false
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !onScreen)) { context in
             let turn: Double = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
             Circle()
                 .trim(from: 0, to: 0.75)
@@ -1044,6 +1046,8 @@ struct AccountSpinner: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 
