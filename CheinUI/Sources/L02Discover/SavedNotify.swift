@@ -399,7 +399,7 @@ struct L02MyLikes: View {
                 liveTopics = liveTopics?.filter { $0.id != id }
                 _ = session.hiddenFavs.remove(id)
             case .unknown:
-                session.say(CheinCopy(zh: "取消收藏的结果还不确定，稍后刷新看看", en: "Not sure the item was unsaved yet. Refresh in a moment."), lang)
+                session.say(CheinCopy(zh: "取消收藏待确认，请稍后刷新", en: "Unsave not confirmed. Refresh later."), lang)
             case .signInRequired, .failed:
                 withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(id) }
                 session.say(CheinCopy(zh: "取消收藏没有成功", en: "Couldn't unsave"), lang)
@@ -826,7 +826,7 @@ struct L02Notifications: View {
     private func writeFailure(_ result: L02LiveWrite) -> CheinCopy {
         switch result {
         case .unknown:
-            return CheinCopy(zh: "结果还不确定，下拉刷新看看", en: "Not confirmed yet. Pull down to refresh.")
+            return CheinCopy(zh: "结果待确认，请下拉刷新", en: "Not confirmed yet. Pull down to refresh.")
         case .signInRequired:
             return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .done, .failed:
