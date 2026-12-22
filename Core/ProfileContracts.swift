@@ -405,11 +405,14 @@ public struct ProfileMedal: Decodable, Equatable {
     public let condition: String
     public let kind: String
     public let badgeCode: String
+    /// r17 #8: `"story"` for badges an author granted in a route (storyGrants → player_badge). Old servers omit it.
+    public let source: String
     public var isAchievement: Bool { kind == "achievement" }
+    public var isStory: Bool { isAchievement && source == "story" }
     /// Achievement rows do not supply a condition; do not borrow city-node conditions.
     public var displayCondition: String { isAchievement ? "" : condition }
     private enum CodingKeys: String, CodingKey {
-        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode
+        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode, source
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -422,6 +425,7 @@ public struct ProfileMedal: Decodable, Equatable {
         condition = try c.profileText(.condition)
         kind = try c.profileText(.kind)
         badgeCode = try c.profileText(.badgeCode)
+        source = try c.profileText(.source)
     }
 }
 

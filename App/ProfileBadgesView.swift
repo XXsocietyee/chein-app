@@ -90,7 +90,8 @@ enum ProfileBadgeSelection {
     var familyKey: LocalizedStringKey {
         switch self {
         case .identity: return "profile.badges.identities"
-        case .medal(let value): return value.isAchievement ? "profile.badges.achievements" : "profile.badges.medals"
+        case .medal(let value):
+            return value.isStory ? "profile.badges.story" : value.isAchievement ? "profile.badges.achievements" : "profile.badges.medals"
         }
     }
 }
@@ -157,7 +158,7 @@ private struct ProfileBadgeMedal: View {
     private var symbol: String {
         switch badge {
         case .identity: return "person.crop.circle.badge.checkmark"
-        case .medal(let value): return value.isAchievement ? "trophy.fill" : "medal.fill"
+        case .medal(let value): return value.isStory ? "book.closed.fill" : value.isAchievement ? "trophy.fill" : "medal.fill"
         }
     }
     var body: some View {

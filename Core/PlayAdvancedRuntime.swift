@@ -195,6 +195,8 @@ extension PlayExperienceService {
     public private(set) var pending: PlayAdvancedPending?
     public private(set) var phase = "idle"
     public private(set) var issue: PlayExperienceError?
+    /// r17 #8: entitlement lost / run ended on this station. The screen shows a full-screen state, no retry.
+    public private(set) var refusal: PlayBusinessRefusal?
     public private(set) var leaderboard: [PlayWireValue] = []
     public private(set) var leaderboardPhase = "idle"
     public private(set) var playKitPresentation = AdvancedPlayKitPresentation(advancedOpen: true, playKitOpen: false)
@@ -475,7 +477,7 @@ extension PlayExperienceService {
     }
     private func durableFailure(_ error: Error, session: PlayExperienceSession, generation: UInt64) {
         failure(error, session: session, generation: generation, preservePending: true)
-        if self.generation == generation, currentSession() == session, phase != "stale",
+        if self.generation == generation, currentSession() == session, phase != "stale", phase != "refused",
            recoverySnapshot != nil || startOutcomeUnknown { phase = "unknown" }
     }
     private func startDurably() async {
@@ -769,7 +771,7 @@ extension PlayExperienceService {
             guard state.version >= (self.state?.version ?? state.version) else { throw PlayExperienceError.malformed }
         }
         if self.state?.version != state.version { clearAdvancedLeaderboard() }
-        self.state = state; issue = nil
+        self.state = state; issue = nil; refusal = nil
         if state.modInstallationRuntime != .null { modProofRequired = true }
         if modProofRequired && (modJournal == nil || (try? ModInstallationNativeRuntimeProof(state: state)) == nil) { issue = .persistenceUnavailable }
         if let record = modRecord, record.settled, (try? ModInstallationNativeRuntimeProof(state: state)) == record.proof {
@@ -783,6 +785,13 @@ extension PlayExperienceService {
     private func failure(_ error: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
         guard self.generation == generation else { return }
         guard currentSession() == session else { clearAdvancedLeaderboard(); self.state = nil; clearObjectCardReceipt(); phase = "stale"; return }
+        // r17 #8: the server rolled the whole action back (4xx inside its transaction) and retrying cannot pass.
+        if let refused = error as? PlayCommandRefusal,
+           let shown = PlayBusinessRefusal.state(errorCode: refused.errorCode, message: refused.message, selfPlay: (state?.activityID ?? 0) == 0) {
+            refusal = shown; issue = .rejected(refused.code, refused.message)
+            pending = nil; clearObjectCardReceipt(); clearAdvancedLeaderboard(); phase = "refused"
+            return
+        }
         issue = error as? PlayExperienceError ?? .unknownResult
         if modInstallationRecoveryRequired {
             clearAdvancedLeaderboard()

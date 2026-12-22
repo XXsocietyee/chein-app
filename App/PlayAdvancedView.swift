@@ -35,6 +35,7 @@ import SwiftUI
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @ViewBuilder var body: some View {
         if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
+        else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal) }
         else { currentContent }
     }
     private var currentContent: some View {
@@ -334,4 +335,22 @@ private struct PlayAdvancedKitSheetChrome: ViewModifier {
 enum PlayAdvancedStatusWord {
     /// Server statuses that have a localized playx.phase word.
     static let known: Set<String> = ["running", "completed", "paused", "ended", "failed", "idle", "ready", "done"]
+}
+
+/// r17 #8: the full-screen state for an entitlement / run-end refusal (mini program `emptyTip` + `emptyKind`).
+struct PlayBusinessRefusalView: View {
+    let refusal: PlayBusinessRefusal
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text(verbatim: refusal.tip) } icon: {
+                Image(systemName: refusal.next == .missing ? "flag.checkered" : "ticket")
+            }
+        } actions: {
+            Button("playx.refusal.close") { dismiss() }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("playx.refusal.close")
+        }
+        .accessibilityIdentifier("playx.refusal." + refusal.next.rawValue)
+    }
 }
