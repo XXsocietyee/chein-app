@@ -58,7 +58,8 @@ class LocationPurposeText(unittest.TestCase):
         self.assertIn('storeCurrentVersions(Self.refusalKey)', decline)
 
     def test_diagnostics_and_analytics_wait_for_the_agreement(self):
-        flush = read('App/MetricKitReporter.swift').split('private func flush()', 1)[1].split('\n    }', 1)[0]
+        # #649 replaced flush() with upload(_:), which runs the upload pass on the reporter's queue.
+        flush = read('App/MetricKitReporter.swift').split('func upload(_ upload: Upload)', 1)[1].split('\n    }', 1)[0]
         self.assertIn('UsageConsentEnvironment.policy.granted', flush)
         client = read('App/PlayerParityBViews.swift').split('var analyticsEventClient: AnalyticsEventClient? {\n        // ', 1)[1]
         self.assertEqual(len(re.findall(r'guard UsageConsentEnvironment\.policy\.granted', client.split('\n    }\n', 1)[0])), 2)
