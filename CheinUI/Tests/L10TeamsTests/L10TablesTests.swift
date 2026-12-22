@@ -82,7 +82,8 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
     #expect(L10TablesAnswer.afterApply(.signedOut) == .signedOut)
     #expect(L10TablesAnswer.afterApply(.rejected(message: "要实名")) == .failed(CheinCopy(zh: "要实名", en: "要实名")))
     #expect(L10TablesAnswer.afterApply(.notSent) == .failed(L10LiveCopy.writeFailure(.notSent)))
-    #expect(L10TablesAnswer.afterApply(.unknown) == .failed(L10LiveCopy.writeFailure(.unknown)))
+    // sent, outcome not known: /api/team/my decides, never a second tap (bae985a63, review #798)
+    #expect(L10TablesAnswer.afterApply(.unknown) == .unconfirmed)
 }
 
 @Test func everyWithdrawAnswerHasItsState() {
