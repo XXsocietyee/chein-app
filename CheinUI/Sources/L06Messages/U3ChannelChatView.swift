@@ -353,7 +353,7 @@ struct U3ChannelChatView: View {
         if isGroup {
             session.go("channel-info", state: isTeam ? "team" : "normal", context: ["channel": model.serverID])
         } else if model.peer != "sys" {
-            session.go("friend-profile", context: ["person": model.peer])
+            openPerson(model.peer)
         }
     }
 
@@ -694,7 +694,7 @@ struct U3ChannelChatView: View {
             },
             openFailed: { failedID = item.id },
             vote: { index in vote(pollID: item.id, index: index) },
-            openProfile: { session.go("friend-profile", context: ["person": item.author]) },
+            openProfile: { openPerson(item.author) },
             open: { open(item) },
             jump: { id in jumpID = id },
             reEdit: {
@@ -1069,6 +1069,18 @@ struct U3ChannelChatView: View {
     }
 
     // MARK: - Live conversation
+
+    /// A person's page. Live people are `u<member id>`: member-profile with the plain number (as post-detail does);
+    /// friend-profile only knows the sample people. Nothing happens where no page can show a live person.
+    func openPerson(_ author: String) {
+        guard live.isOn else {
+            session.go("friend-profile", context: ["person": author])
+            return
+        }
+        guard author.hasPrefix("u"), let member = Int(author.dropFirst()), member > 0,
+              CheinRoute.canOpen("member-profile") || L06Messages.pages.contains(where: { $0.id == "member-profile" }) else { return }
+        session.go("member-profile", context: ["id": String(member)])
+    }
 
     /// Keyed so the re-read loop runs only while the page is visible, the app is active and the chat is loaded;
     /// a sign-out ends it (the store stops itself when the session key changes).
