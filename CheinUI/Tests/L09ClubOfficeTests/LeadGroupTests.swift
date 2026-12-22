@@ -201,3 +201,67 @@ private let people = [
         "stop-failed", "no-duty-phone", "offline", "no-permission", "signed-out", "loading", "error", "not-open",
     ])
 }
+
+// MARK: store: reads never cross a change on its way
+
+/// A server whose sends wait until the test lets them through.
+@MainActor private final class LeadGroupSlowSource: LeadGroupSource {
+    var serverHere: Set<String> = []
+    var reads = 0
+    var readsWhileSending = 0
+    var sending = 0
+    var gates: [CheckedContinuation<Void, Never>] = []
+    var sentIDs: [String] = []
+
+    func leadGroupEvening(eventID: Int) async -> CheinLoad<LeadGroupEvening> {
+        reads += 1
+        if sending > 0 { readsWhileSending += 1 }
+        return .loaded(LeadGroupEvening(eventID: eventID, people: people, steps: [], stopNumber: 3,
+                                        here: [.gather: serverHere], done: 0, dutyName: nil, dutyPhone: nil, region: "CN"))
+    }
+
+    func leadGroupSend(eventID: Int, _ item: LeadGroupEnvelope) async -> LeadGroupSendResult {
+        sending += 1
+        await withCheckedContinuation { gates.append($0) }
+        if case .mark(_, let id, let isHere) = item.change {
+            if isHere { serverHere.insert(id) } else { serverHere.remove(id) }
+        }
+        sentIDs.append(item.id)
+        sending -= 1
+        return .sent(recipients: nil)
+    }
+
+    func open() { let g = gates; gates = []; g.forEach { $0.resume() } }
+}
+
+@MainActor private func settle(_ until: () -> Bool) async {
+    for _ in 0..<2000 where !until() { await Task.yield() }
+}
+
+@Test @MainActor func leadGroupReloadWaitsForTheFlush() async {
+    let source = LeadGroupSlowSource()
+    source.serverHere = ["a", "b"]
+    let store = LeadGroupStore(source: source, eventID: 7, fixedNow: 0)
+    await store.load()
+    #expect(source.reads == 1)
+    #expect(!store.roll.isHere("c", in: .gather))
+
+    // Mark 周也; the send is on its way and held.
+    store.toggle(people[2])
+    await settle { !source.gates.isEmpty }
+    #expect(store.isFlushing)
+
+    // Coming back to the page does not read again.
+    await store.load()
+    #expect(source.reads == 1)
+
+    // 重试 while the send is held: no read now, one read after the send.
+    await store.reload()
+    #expect(source.reads == 1)
+    source.open()
+    await settle { !store.isFlushing }
+    #expect(source.readsWhileSending == 0)
+    #expect(source.reads == 2)
+    #expect(store.roll.isHere("c", in: .gather))
+    #expect(store.outbox.isEmpty)
+}

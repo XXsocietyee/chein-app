@@ -28,7 +28,6 @@ struct LeadGroupScreen: View {
     @State private var rolling = false
     @State private var stopping = false
     @State private var didPreset = false
-    @State private var reloads = 0
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
     @Environment(\.cheinPushedPage) private var pushed
@@ -56,7 +55,7 @@ struct LeadGroupScreen: View {
             .leadGroupCover(isPresented: $stopping) {
                 LeadGroupStopView(store: store, holding: state == "holding")
             }
-            .task(id: reloads) {
+            .task {
                 await store.load()
                 presetOnce()
             }
@@ -84,7 +83,7 @@ struct LeadGroupScreen: View {
             ContentUnavailableView {
                 Label(CheinCopy(zh: "没加载出来", en: "Unable to load").text(lang), systemImage: "exclamationmark.triangle")
             } actions: {
-                Button(CheinCopy(zh: "重试", en: "Try again").text(lang)) { reloads += 1 }
+                Button(CheinCopy(zh: "重试", en: "Try again").text(lang)) { Task { await store.reload() } }
                     .buttonStyle(.cheinPrimary)
             }
         case .noPermission:

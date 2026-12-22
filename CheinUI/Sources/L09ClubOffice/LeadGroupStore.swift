@@ -35,26 +35,31 @@ import SwiftUI
     let fixedNow: Int?
     private let source: LeadGroupSource?
     private var flushing = false
+    private var reading = false
+    /// A reload was asked for while changes were on their way.
+    private var readAfterFlush = false
 
-    init(state: String, eventID: Int?) {
-        self.eventID = eventID
+    /// The page's store: the registered source, the DEBUG sample, or none (not open).
+    convenience init(state: String, eventID: Int?) {
         switch CheinData.source(LeadGroupSource.self, page: LeadGroupData.pageID) {
         case .live(let live):
-            source = live
-            fixedNow = nil
+            self.init(source: live, eventID: eventID, fixedNow: nil)
         case .sample:
             #if DEBUG
-            source = LeadGroupSampleSource(state: state)
-            fixedNow = LeadGroupSampleSource.now(for: state)
+            self.init(source: LeadGroupSampleSource(state: state), eventID: eventID, fixedNow: LeadGroupSampleSource.now(for: state))
             if state == "last-count" { count = .end }
             #else
-            source = nil
-            fixedNow = nil
+            self.init(source: nil, eventID: eventID, fixedNow: nil)
             #endif
         case .unavailable:
-            source = nil
-            fixedNow = nil
+            self.init(source: nil, eventID: eventID, fixedNow: nil)
         }
+    }
+
+    init(source: LeadGroupSource?, eventID: Int?, fixedNow: Int?) {
+        self.source = source
+        self.eventID = eventID
+        self.fixedNow = fixedNow
         if source == nil { phase = .notOpen }
     }
 
@@ -74,20 +79,40 @@ import SwiftUI
 
     // MARK: load
 
+    /// Once per page. Coming back from the roll call or the stop screen does not read again: a read that crosses a
+    /// change on its way could put an older answer over it.
     func load() async {
+        guard evening == nil, !reading else { return }
+        await read()
+        await flush()
+    }
+
+    /// 重试, or after a refused change. Never while a change is on its way: the flush reads when it is done.
+    func reload() async {
+        if flushing { readAfterFlush = true; return }
+        await read()
+        await flush()
+    }
+
+    var isFlushing: Bool { flushing }
+
+    private func read() async {
         guard let source else { phase = .notOpen; return }
         let id = eventID ?? (isSample ? 1 : nil)
         guard let id else { phase = .missingEvent; return }
-        if evening == nil { phase = .loading }
+        let first = evening == nil
+        if first { phase = .loading }
+        reading = true
+        defer { reading = false }
         let result = await source.leadGroupEvening(eventID: id)
         switch result {
         case .loading:
-            phase = .loading
+            if first { phase = .loading }
         case .empty:
-            phase = .failed
+            if first { phase = .failed }
         case .loaded(let value):
             evening = value
-            if !isSample { outbox = LeadGroupOutboxStore.read(eventID: id) }
+            if first, !isSample { outbox = LeadGroupOutboxStore.read(eventID: id) }
             // What the server confirmed, then what the leader changed since and the server has not taken yet.
             var next = LeadGroupRoll(people: value.people, here: value.here)
             var checked = min(max(0, value.done), value.steps.count)
@@ -100,10 +125,9 @@ import SwiftUI
             roll = next
             done = checked
             phase = .ready
-            if !outbox.isEmpty { await flush() }
         case .failed(let message):
             // A failed reload keeps the evening the leader is working with.
-            guard evening == nil else { return }
+            guard first else { return }
             switch message {
             case LeadGroupMessage.signedOut: phase = .signedOut
             case LeadGroupMessage.notOpen: phase = .notOpen
@@ -165,7 +189,7 @@ import SwiftUI
     }
 
     func flush() async {
-        guard !flushing, let source, let id = eventID ?? (isSample ? 1 : nil) else { return }
+        guard !flushing, !reading, let source, let id = eventID ?? (isSample ? 1 : nil) else { return }
         flushing = true
         defer { flushing = false }
         // Changes made while a round was on the way wait behind it, then go in the next round.
@@ -180,12 +204,18 @@ import SwiftUI
                 offline = true
                 return
             case .refused?:
+                // Nothing is on its way now, so the read cannot cross a change.
                 offline = false
-                await load()
+                readAfterFlush = false
+                await read()
                 return
             default:
                 offline = false
             }
+        }
+        if readAfterFlush {
+            readAfterFlush = false
+            await read()
         }
     }
 
