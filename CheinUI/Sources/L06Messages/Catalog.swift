@@ -8,7 +8,8 @@ public enum L06Messages {
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox", "merchant", "invite-error", "alert-on", "alert-off", "alert-unsupported"]),
         CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error", "invite", "invite-open"]),
-        CheinPageSpec(id: "im-new", title: "新消息", states: ["normal", "empty"]),
+        CheinPageSpec(id: "im-new", title: "新消息", states: ["normal", "searching", "no-result", "stranger", "compose-request", "sending", "sent", "empty", "loading", "error", "no-requests"]),
+        CheinPageSpec(id: "im-requests", title: "私信请求", states: ["normal", "one", "many", "list", "empty", "loading", "error", "offline", "waiting", "declined-silent"]),
         CheinPageSpec(id: "friend-profile", title: "主页", states: ["normal", "empty", "loading", "following", "blocked", "missing", "signed-out", "error"]),
         CheinPageSpec(id: "blocked-users", title: "黑名单", states: ["normal", "empty"]),
         CheinPageSpec(id: "social-privacy", title: "私信与帖文隐私", states: ["normal"]),
@@ -31,6 +32,7 @@ enum L06Presentation: EnvironmentKey, Hashable {
         case "im-list": return CheinCopy(zh: "消息", en: "Messages")
         case "im-chat": return CheinCopy(zh: "聊天", en: "Chat")
         case "im-new": return CheinCopy(zh: "新消息", en: "New message")
+        case "im-requests": return CheinCopy(zh: "私信请求", en: "Message requests")
         case "friend-profile": return CheinCopy(zh: "个人主页", en: "Profile")
         case "blocked-users": return CheinCopy(zh: "黑名单", en: "Blocked")
         case "social-privacy": return CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy")
@@ -218,7 +220,8 @@ private struct L06RouteStack: View {
             } else {
                 L06ChatView(kind: .direct, route: route)
             }
-        case "im-new": L06NewMessages(state: route.state)
+        case "im-new": U3ImNewPage(state: route.state)
+        case "im-requests": U3ImRequestsPage(state: route.state, params: route.params)
         case "friend-profile": FriendProfileView(state: route.state)
         case "blocked-users": BlockedUsersView(state: route.state)
         case "social-privacy": SocialPrivacyView()
