@@ -993,6 +993,7 @@ struct L17TopicDetail: View {
             .buttonStyle(CheinDockButtonStyle(.primary))
             .disabled(ctaOff)
             .opacity(ctaOff ? 0.4 : 1)
+            .accessibilityIdentifier("topic.cta.primary")
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
@@ -2745,8 +2746,10 @@ struct L17PrepSheet: View {
                 }
                 .buttonStyle(L17PressStyle())
                 .accessibilityAddTraits(checks[index] ? .isSelected : [])
+                .accessibilityIdentifier("topic.prep.item.\(index)")
             }
             L17Commit(title: L17Copy("开始游玩", "Start playing"), isComplete: ready, missing: missing, action: start)
+                .accessibilityIdentifier("topic.prep.start")
                 .padding(.top, CheinRadius.s)
         }
         .padding(L17Metric.inset)
