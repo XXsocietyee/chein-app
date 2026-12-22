@@ -81,9 +81,7 @@ struct ClubDatesDay: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(ClubDatesRules.label(item).text(lang)))
-        .accessibilityAddTraits(.isButton)
         .padding(.bottom, 26)
     }
 
@@ -156,9 +154,7 @@ struct ClubDatesPastRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(ClubDatesRules.pastLabel(item).text(lang)))
-        .accessibilityAddTraits(.isButton)
         .padding(.bottom, 12)
     }
 
@@ -348,7 +344,6 @@ struct ClubDatesAddSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
             .accessibilityAddTraits(on ? [.isSelected] : [])
         } else {
             HStack(spacing: 13) {

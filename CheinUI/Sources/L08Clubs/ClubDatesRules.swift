@@ -18,8 +18,8 @@ struct ClubDatesItem: Identifiable, Equatable {
     var cancelled: Bool = false
     /// Past events only: true when the server says I was there, false when it says I was not, nil when it does not say.
     var attended: Bool?
-    /// The zone days and times are read in: the server's `timeZone`, else the phone's (sessions route). Nil for the
-    /// older club-events feed, whose times stay in Asia/Shanghai as `L08MeetDate` reads them.
+    /// The event's own zone from the server (`timeZone`, not sent yet). Nil: Asia/Shanghai, as `L08MeetDate` reads
+    /// the wall-clock text today. Month heading, day, weekday, time and the .ics all use this one zone, never the phone's.
     var timeZone: TimeZone?
 
     var id: String { event.id }

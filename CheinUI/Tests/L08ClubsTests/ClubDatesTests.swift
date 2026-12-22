@@ -139,74 +139,59 @@ private let now = date("2026-12-22 09:41")
     #expect(!texts[2].contains("@AppStorage(\"l08.calendar.subscribed\")"))
 }
 
-// MARK: POST /api/club/calendar/sessions with the five optional fields (review on #792)
+// MARK: Mapping prepared for POST /api/club/calendar/sessions (review on #792 / #794)
 
-private func sessionsJSON(_ rows: String, clubID: String = "7", month: String = "2026-12") -> Data {
-    Data("{\"clubId\":\(clubID),\"month\":\"\(month)\",\"scope\":\"PUBLIC\",\"truncated\":false,\"sessions\":[\(rows)]}".utf8)
+private func row(_ id: Int, _ start: String, end: String? = nil, state: ClubDatesSession.State = .published, cover: String? = nil,
+                 place: String? = nil, reply: String? = nil, attended: Bool? = nil, zone: String? = nil) -> ClubDatesSession {
+    ClubDatesSession(activityID: id, name: "外滩夜行", startDate: start, endDate: end, state: state, coverURL: cover,
+                     placeName: place, myReply: reply, attended: attended, timeZone: zone)
 }
 
-@Test func clubDatesSessionsDecodeTheNewFields() throws {
-    let data = sessionsJSON("""
-    {"activityId":11,"topicId":3,"name":"外滩夜行","date":"2026-12-25","startDate":"2026-12-25 19:30:00","endDate":"2026-12-25 21:30:00","state":"PUBLISHED",
-     "coverUrl":"https://img.example/a.jpg","placeName":"外白渡桥北堍","myReply":"GOING","attended":null,"timeZone":"Asia/Shanghai"},
-    {"activityId":12,"name":"霓虹拾光","startDate":"2026-12-18 19:30:00","state":"PUBLISHED","attended":true}
-    """)
-    let rows = try #require(ClubDatesSessions.decode(data, clubID: "7", month: "2026-12"))
-    #expect(rows.count == 2)
-    #expect(rows[0].coverURL == "https://img.example/a.jpg")
-    #expect(rows[0].placeName == "外白渡桥北堍")
-    #expect(rows[0].going)
-    #expect(rows[0].timeZone?.identifier == "Asia/Shanghai")
-    #expect(rows[1].coverURL == nil && rows[1].placeName == nil && !rows[1].going && rows[1].timeZone == nil)
-    #expect(rows[1].attended == true)
+private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
 
-    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: TimeZone(identifier: "Asia/Shanghai")!))
-    let coming = try #require(ClubDatesSessions.item(rows[0], now: now))
+@Test func clubDatesSessionFieldsMapIntoTheItem() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    let coming = try #require(ClubDatesSessions.item(row(11, "2026-12-25 19:30:00", end: "2026-12-25 21:30:00",
+                                                         cover: "https://img.example/a.jpg", place: "外白渡桥北堍",
+                                                         reply: "GOING", zone: "Asia/Shanghai"), now: now))
+    #expect(coming.event.cover == "https://img.example/a.jpg")
     #expect(!coming.event.ended && ClubDatesRules.inColour(coming))
     #expect(ClubDatesRules.label(coming).zh == "外滩夜行，12月25日，周五 19:30，外白渡桥北堍，我去")
     #expect(ClubDatesRules.eventState(coming) == "going")
-    let past = try #require(ClubDatesSessions.item(rows[1], now: now))
+    let past = try #require(ClubDatesSessions.item(row(12, "2026-12-18 19:30:00", attended: true), now: now))
     #expect(past.event.ended && ClubDatesRules.pastText(past)?.zh == "去过")
-    // No cover: the plain digits, never a stock picture. No place: the line is only the time.
-    #expect(past.event.cover.isEmpty)
 }
 
-@Test func clubDatesSessionsMissingMeansNotShown() throws {
-    let data = sessionsJSON("""
-    {"activityId":21,"name":"苏州河","startDate":"2026-12-27 14:00:00","state":"PUBLISHED","coverUrl":"/profile/x.jpg","placeName":"  ","myReply":"MAYBE","attended":"yes","timeZone":"Nowhere/City"},
-    {"activityId":22,"name":"第一碗汤包","startDate":"2026-12-05 10:00:00","state":"PUBLISHED","attended":false},
-    {"activityId":23,"name":"夜跑","startDate":"2026-12-30 19:00:00","state":"CANCELLED","myReply":"GOING"}
-    """)
-    let rows = try #require(ClubDatesSessions.decode(data, clubID: "7", month: "2026-12"))
-    #expect(rows[0].coverURL == nil)          // not a web address: no picture
-    #expect(rows[0].placeName == nil)
-    #expect(!rows[0].going)
-    #expect(rows[0].attended == nil)
-    #expect(rows[0].timeZone == nil)          // unknown zone: the phone's
-    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: .current))
-    let notThere = try #require(ClubDatesSessions.item(rows[1], now: now))
-    #expect(ClubDatesRules.pastText(notThere) == nil)   // attended false: simply no stamp
-    #expect(!ClubDatesRules.pastLabel(notThere).zh.contains("没"))
-    let cancelled = try #require(ClubDatesSessions.item(rows[2], now: now))
+@Test func clubDatesSessionMissingMeansNotShown() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    let bare = try #require(ClubDatesSessions.item(row(21, "2026-12-27 14:00:00", cover: "/profile/x.jpg", place: "  ",
+                                                       reply: "MAYBE", zone: "Nowhere/City"), now: now))
+    #expect(bare.event.cover.isEmpty)                  // not a web address: plain digits, never a stock picture
+    #expect(bare.event.place.zh.isEmpty)
+    #expect(ClubDatesRules.answerText(bare) == nil && !ClubDatesRules.inColour(bare))
+    #expect(bare.timeZone == nil && bare.zone == shanghai)   // unknown zone: Asia/Shanghai as today
+    let notThere = try #require(ClubDatesSessions.item(row(22, "2026-12-05 10:00:00", attended: false), now: now))
+    #expect(ClubDatesRules.pastText(notThere) == nil)  // attended false: simply no stamp
+    let notOver = try #require(ClubDatesSessions.item(row(24, "2026-12-30 10:00:00", attended: false), now: now))
+    #expect(notOver.attended == nil)
+    let cancelled = try #require(ClubDatesSessions.item(row(23, "2026-12-30 19:00:00", state: .cancelled, reply: "GOING"), now: now))
     #expect(cancelled.cancelled && !ClubDatesRules.inColour(cancelled))
     #expect(ClubDatesRules.eventState(cancelled) == "cancelled")
+    #expect(ClubDatesSessions.item(row(25, "soon"), now: now) == nil)
 }
 
-@Test func clubDatesSessionsDaysAreReadInTheEventZone() throws {
-    let data = sessionsJSON("""
-    {"activityId":31,"name":"Late walk","startDate":"2026-12-25 23:30:00","state":"PUBLISHED","timeZone":"America/Los_Angeles"}
-    """)
-    let row = try #require(ClubDatesSessions.decode(data, clubID: "7", month: "2026-12")?.first)
-    let now = try #require(ClubDatesSessions.parse("2026-12-01 00:00:00", zone: .current))
-    let item = try #require(ClubDatesSessions.item(row, now: now))
-    #expect(ClubDatesRules.day(item) == "25")
-    #expect(ClubDatesRules.when(item).zh.hasSuffix("23:30"))
+@Test func clubDatesOneZonePerEvent() throws {
+    // An event in New York at 21:00 on the 27th stands under 27 — whatever the phone's zone (here: Shanghai's "now").
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    let item = try #require(ClubDatesSessions.item(row(31, "2026-12-27 21:00:00", zone: "America/New_York"), now: now))
+    #expect(item.timeZone?.identifier == "America/New_York")
+    #expect(ClubDatesRules.day(item) == "27")
+    #expect(ClubDatesRules.when(item).zh == "周日 21:00")
     #expect(ClubDatesRules.sections([item], now: now).first?.title.zh == "12月")
-}
-
-@Test func clubDatesSessionsRejectAnotherMonth() {
-    #expect(ClubDatesSessions.decode(sessionsJSON("", month: "2026-11"), clubID: "7", month: "2026-12") == nil)
-    #expect(ClubDatesSessions.decode(sessionsJSON("", clubID: "8"), clubID: "7", month: "2026-12") == nil)
-    #expect(ClubDatesSessions.decode(sessionsJSON(""), clubID: "7", month: "2026-12") == [])
-    #expect(ClubDatesSessions.months(around: ClubDatesSessions.parse("2026-12-22 09:41:00", zone: .current)!).count == 6)
+    #expect(ClubDatesRules.label(item).zh.hasPrefix("外滩夜行，12月27日，周日 21:00"))
+    // In Shanghai the same moment is already the 28th: the page must not show that.
+    #expect(ClubDatesRules.string(item.event.start!, "d", .zh, zone: shanghai) == "28")
+    // Without a zone from the server the wall-clock text stays in Asia/Shanghai.
+    let plain = try #require(ClubDatesSessions.item(row(32, "2026-12-27 21:00:00"), now: now))
+    #expect(ClubDatesRules.day(plain) == "27" && ClubDatesRules.when(plain).zh == "周日 21:00")
 }
