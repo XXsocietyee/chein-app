@@ -330,7 +330,7 @@ struct PublishActivityScreen: View {
                     .transition(.opacity)
             }
             ZStack {
-                CheinButton(busy ? "" : title.text(lang), enabled: !busy, haptic: ready ? .medium : .warning) {
+                CheinButton(busy ? "" : title.text(lang), haptic: ready ? .medium : .warning) {
                     if index < 2 { go(index + 1) } else { submit() }
                 }
                 .opacity(ready || busy ? 1 : 0.4)

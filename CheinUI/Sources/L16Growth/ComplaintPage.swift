@@ -366,7 +366,6 @@ struct ComplaintPage: View {
                     didFinish = false
                     phase = "submitting"
                 }
-                .opacity(ready ? 1 : 0.38)
                 .accessibilityHint(ready ? Text("") : Text(missingField))
                 .padding(.horizontal, CheinSpace.side)
             }

@@ -1,2 +1,3 @@
 place-card@normal
 roam-map@map-display
+poi-detail@completed
