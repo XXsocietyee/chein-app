@@ -23,7 +23,7 @@ Read before B: `handoff/NATIVE-RULES.md`, `handoff/AGENTS.md`, and on `origin/na
 - Tap targets 44 pt. Dynamic Type must reflow (check the largest accessibility size in code: no fixed heights around text). VoiceOver labels on icon buttons. Reduce Motion: no springs, jump to the end state. Haptics, never sounds. Buttons, not hidden swipes, for every action.
 - Close is always leading (`.cancellationAction`), never top right (owner, 12-19). No Back button at the bottom.
 - Every string in zh-Hans and en, in the style the file already uses.
-- No macOS CI: do not start or re-run workflows, no empty commits, no `ci-mac` label. Run the Linux checks: `python3 Tests/ContractChecks/...` that cover your files, plus `check_native_rules.py` and `check_default_styling.py` with `--baseline`.
+- No macOS CI: do not start or re-run workflows, no empty commits, no `ci-mac` label. Every commit message carries `[skip ci]`. Run the Linux checks: `python3 Tests/ContractChecks/...` that cover your files, plus `check_native_rules.py` and `check_default_styling.py` with `--baseline`.
 - The repo is PUBLIC: no secrets, tokens, real people's data, or screenshots of other apps.
 - Backend: read-only knowledge of routes that the app already calls. Do not call any server.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. PR bodies end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.

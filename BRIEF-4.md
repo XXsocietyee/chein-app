@@ -2,7 +2,7 @@
 
 Read `BRIEF.md` first: its steps and rules apply here too. Changes for this set:
 - Native only, except `play-chapter`. No `proto/dist` in any commit.
-- Titles start with `[WIP]`, the PR body says `WIP`. Commits that touch only text or tests carry `[skip ci]`.
+- Titles start with `[WIP]`, the PR body says `WIP`. EVERY commit message carries `[skip ci]`, code too: Macs are short and a push would start one. The build lead compiles many PRs in one batch.
 - Several lanes build on open draft PRs. Fetch the branch you build on again before you push, never force-push, and write the merge order at the top of your PR.
 - Live data only: a value the server does not send is left out. Never show a sample in a release build.
 
