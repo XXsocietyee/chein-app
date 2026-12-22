@@ -233,8 +233,18 @@ final class L01Session: ObservableObject {
         return false
     }
 
+    /// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed. Only pages checked to have no
+    /// bottom button bar, no text or search field, no full-screen map, video or game are listed; every other
+    /// pushed page still hides the bar. The shell hides it again once a listed page goes deeper in its own stack.
+    static let pagesKeepingDock: Set<String> = [
+        "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
+        "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
+        "club-calendar", "my-teams", "participation-list", "order-list", "ticket-wallet", "coupon-wallet",
+        "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
+    ]
+
     var hidesDock: Bool {
-        if !stack.isEmpty { return true }
+        if let top = stack.last { return !Self.pagesKeepingDock.contains(top) }
         if rootID.hasPrefix("onb-") { return true }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
@@ -348,6 +358,8 @@ final class L01Session: ObservableObject {
         }
         cardOrigin = fromCard
         self.params[dest] = params
+        // The collapsed dock is a root-page scroll state; a pushed page that shows the bar shows it in full.
+        if Self.pagesKeepingDock.contains(dest) { dockCollapsed = false }
         stack.append(dest)
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
