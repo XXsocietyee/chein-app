@@ -26,6 +26,13 @@ public enum StationCodesFormat {
     }
 }
 
+/// The title in English: "1 code, 1 sheet", "4 codes, 2 sheets".
+public enum StationCodesCount {
+    public static func english(codes: Int, sheets: Int) -> String {
+        "\(codes) \(codes == 1 ? "code" : "codes"), \(sheets) \(sheets == 1 ? "sheet" : "sheets")"
+    }
+}
+
 /// 一页四张 / 一张一页 / 小贴纸, on A4.
 public enum StationCodesSize: String, CaseIterable, Sendable, Hashable {
     case four

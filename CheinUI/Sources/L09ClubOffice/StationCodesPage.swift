@@ -216,7 +216,7 @@ struct StationCodesPage: View {
         switch store.phase {
         case .ready:
             let n = store.printCount
-            return n == 0 ? t("一个码也没选", "No code selected") : t("\(n) 个码，\(store.printSheets) 张纸", "\(n) codes, \(store.printSheets) sheets")
+            return n == 0 ? t("一个码也没选", "No code selected") : t("\(n) 个码，\(store.printSheets) 张纸", StationCodesCount.english(codes: n, sheets: store.printSheets))
         default:
             return t("站点码", "Station codes")
         }
@@ -511,7 +511,9 @@ struct StationCodesCheckView: View {
         switch verdict {
         case nil: return t("点一下，开始扫", "Tap to scan")
         case .right?: return t("贴对了", "Right")
-        case .wrongDoor(let found, _)?: return t("扫到第 \(stations.indices.contains(found) ? stations[found].number : found + 1) 站的码", "Has stop \(found + 1)'s code")
+        case .wrongDoor(let found, _)?:
+            let number = stations.indices.contains(found) ? stations[found].number : found + 1
+            return t("扫到第 \(number) 站的码", "Has stop \(number)'s code")
         case .otherSession?: return t("别的场次的码", "Another session")
         case .oldSet?: return t("换掉的旧码", "Old code")
         case .notOurs?: return t("不是城瘾的码", "Not ours")

@@ -181,3 +181,9 @@ func codeIsDecodedFromThePDFAtPrintSize() throws {
     #expect(StationCodesPDF.fileName(.zh) == "站点码.pdf")
     #expect(StationCodesPDF.data(stations: stations(2), leftOut: [], size: .four, lang: .en) != nil)
 }
+
+@Test func englishTitleCountsInSingularAndPlural() {
+    #expect(StationCodesCount.english(codes: 1, sheets: 1) == "1 code, 1 sheet")
+    #expect(StationCodesCount.english(codes: 4, sheets: 1) == "4 codes, 1 sheet")
+    #expect(StationCodesCount.english(codes: 14, sheets: 4) == "14 codes, 4 sheets")
+}
