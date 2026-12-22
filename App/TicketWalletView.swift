@@ -9,7 +9,7 @@ import SwiftUI
     var orderLifecycleCoordinator: OrderLifecycleCoordinator? = nil
     /// Source nav「+」去探索主题 (r3 票夹, hengyin 57815ec71). Hidden until the host wires it.
     var onExplore: (() -> Void)? = nil
-    /// c1-P2-11: MP empty wallet「去找路线」→ city route catalog. Nil hides the button.
+    /// c1-P2-11: MP empty wallet「去找路线」(`wx.switchTab` to 首页). Nil hides the button.
     var onFindRoutes: (() -> Void)? = nil
     /// Topic page opens the wallet on this topic's ticket (`topicId` query). Nil keeps the first row.
     var focusTopicID: Int? = nil

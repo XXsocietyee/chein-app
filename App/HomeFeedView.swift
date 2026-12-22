@@ -29,8 +29,6 @@ import UIKit
     var onOpenUnifiedSearch: ((UnifiedSearchExperience.PresentationMode) -> Void)? = nil
     /// 我的地盘 rail (City Monopoly, round-1 Q1): sits 24 pt under 编辑精选. Nil hides it.
     var cityRail: AnyView? = nil
-    /// c1-P1-2: 编辑精选 header 全部路线 → city route catalog. Nil hides the button.
-    var onOpenCityRoutes: (() -> Void)? = nil
     let onDestination: (HomeFeedDestination) -> Void
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -273,16 +271,7 @@ import UIKit
                 switch section {
                 case .recommended:
                     VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("homeFeed.editorsPicks")
-                            Spacer(minLength: CYSpacing.sm)
-                            if let onOpenCityRoutes {
-                                Button("homeFeed.allRoutes", action: onOpenCityRoutes)
-                                    .font(.subheadline)
-                                    .textCase(nil)
-                                    .accessibilityIdentifier("homeFeed.allRoutes")
-                            }
-                        }
+                        Text("homeFeed.editorsPicks")
                         // polish-d-r1: the footnote is the rail's subtitle, above the carousel, so it never sits under the tab bar.
                         if let items, !items.isEmpty {
                             Text("homeFeed.editorsPicksFootnote")

@@ -57,14 +57,6 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
     /// Present only when the payload sends a non-empty label. The home page does not invent one.
     public let statusLabel: String?
     public let productType: Int?
-    /// c1-P1-2 city route catalog facts (same public list row as the mini program); nil when absent.
-    public let totalTimeSeconds: Int?
-    public let totalMileage: Double?
-    public let selfPlayPrice: Decimal?
-    public let averageRating: Double?
-    public let ratingTotal: Int?
-    /// easy / medium / hard, server-derived (PublicTopicListVO.resolveTierAndDifficulty).
-    public let difficulty: String?
     public var favoriteCategoryText: String? {
         categoryNames.isEmpty ? nil : categoryNames.joined(separator: " · ")
     }
@@ -100,12 +92,6 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
         merchantName = Self.present(c.text("merchantName"))
         statusLabel = Self.present(c.text("statusLabel"))
         productType = c.int("productType")
-        totalTimeSeconds = c.int("totalTime").flatMap { $0 > 0 ? $0 : nil }
-        totalMileage = c.number("totalMileage").flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
-        selfPlayPrice = c.money("selfPlayPrice")
-        averageRating = c.number("averageRating")
-        ratingTotal = c.int("ratingTotal")
-        difficulty = Self.present(c.text("difficulty"))
     }
     public var clubLabel: String? { clubName ?? merchantName ?? categoryNames.first }
     private static func present(_ raw: String?) -> String? {
