@@ -42,7 +42,10 @@ final class Studio2PublicStore: ObservableObject {
     let version: Int
     let source: Studio2PublicSource?
     private let now: () -> Date
-    private let isSignedIn: @MainActor () -> Bool
+    /// The signed-in account (nil = signed out). Only compared, never stored outside memory or logged.
+    private let accountID: @MainActor () -> String?
+    /// The account the page's state belongs to.
+    private var shownAccount: String?
 
     @Published private(set) var phase: Phase = .loading
     @Published private(set) var snapshot: Studio2PublicSnapshot?
@@ -68,12 +71,12 @@ final class Studio2PublicStore: ObservableObject {
     private var choicesFromRelease = -1
 
     init(work: String, version: Int, source: Studio2PublicSource?, now: @escaping () -> Date = Date.init,
-         signedIn: (@MainActor () -> Bool)? = nil) {
+         account: (@MainActor () -> String?)? = nil) {
         self.work = work
         self.version = version
         self.source = source
         self.now = now
-        self.isSignedIn = signedIn ?? { Studio2PublicStore.signedIn }
+        self.accountID = account ?? { Studio2PublicStore.currentAccount }
     }
 
     var date: Date { now() }
@@ -85,7 +88,7 @@ final class Studio2PublicStore: ObservableObject {
 
     func load() async {
         guard let source else { phase = .closed; return }
-        guard isSignedIn() else { phase = .signedOut; return }
+        guard syncAccount() else { phase = .signedOut; return }
         generation += 1
         let mine = generation
         if snapshot == nil { phase = .loading }
@@ -102,7 +105,9 @@ final class Studio2PublicStore: ObservableObject {
 
     /// 再查一次: reads again; the unknown write is proven, shown as changed elsewhere, or kept for a retry.
     func recheck() async {
-        guard let source, let held = pending, !checking else { return }
+        guard let source else { return }
+        guard syncAccount(), snapshot != nil else { await load(); return }
+        guard let held = pending, !checking else { return }
         let (write, base) = (held.write, held.base)
         checking = true
         defer { checking = false }
@@ -156,15 +161,37 @@ final class Studio2PublicStore: ObservableObject {
         }
     }
 
-    static var signedIn: Bool {
+    static var currentAccount: String? {
         guard let account = CheinData.resolve(Studio2Account.self) else {
             #if DEBUG
-            return CheinData.samplesAllowed
+            return CheinData.samplesAllowed ? "sample" : nil
             #else
-            return false
+            return nil
             #endif
         }
-        return account.id() != nil
+        return account.id()
+    }
+
+    /// When the account changed (or signed out), start again from nothing: no snapshot, pending write, retry, note
+    /// or choices of the previous account, and every answer still on its way for it is dropped.
+    /// Returns whether someone is signed in.
+    private func syncAccount() -> Bool {
+        let id = accountID()
+        if id != shownAccount {
+            shownAccount = id
+            generation += 1
+            snapshot = nil
+            pending = nil
+            retry = nil
+            note = nil
+            success = nil
+            materials = false
+            privacy = false
+            share = 10
+            region = "CN"
+            choicesFromRelease = -1
+        }
+        return id != nil
     }
 
     // MARK: writes (each one built only when the rules allow it)
@@ -222,7 +249,10 @@ final class Studio2PublicStore: ObservableObject {
     /// Sends one write, then reads again. Returns true only when the read proves it.
     @discardableResult
     func perform(_ write: Studio2PublicWrite) async -> Bool {
-        guard let source, let base = snapshot, !locked else { return false }
+        guard let source else { return false }
+        // Another account (or signed out) since the page read: nothing of the old one is sent; read again.
+        guard syncAccount(), let base = snapshot else { await load(); return false }
+        guard !locked else { return false }
         busy = true
         note = nil
         success = nil

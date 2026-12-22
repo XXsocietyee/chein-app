@@ -227,7 +227,7 @@ private final class FakeSource: Studio2PublicSource {
 
 @MainActor
 private func store(_ source: FakeSource) async -> Studio2PublicStore {
-    let s = Studio2PublicStore(work: "w", version: 3, source: source, now: { now }, signedIn: { true })
+    let s = Studio2PublicStore(work: "w", version: 3, source: source, now: { now }, account: { "a" })
     await s.load()
     return s
 }
@@ -408,11 +408,37 @@ private func store(_ source: FakeSource) async -> Studio2PublicStore {
 }
 
 @MainActor
+@Test func studio2PublicAccountChangeStartsFromNothing() async {
+    var who: String? = "a"
+    // Account a: release revision 5 at 50%, a write whose answer is unknown.
+    let source = FakeSource([snap(release: out(revision: 5, rollout: 50))])
+    let s = Studio2PublicStore(work: "w", version: 3, source: source, now: { now }, account: { who })
+    await s.load()
+    #expect(s.share == 50)
+    s.share = 100
+    if let w = s.makeRelease(reason: "反馈不错，多放一些") { await s.perform(w) }
+    #expect(s.note == .unknown && s.locked)
+    // Account b has lower ids everywhere: its read must not be dropped as older.
+    who = "b"
+    source.reads = [snap(grant(id: 2), review(.approved, id: 3, grant: 2), release: out(revision: 1, rollout: 1))]
+    await s.load()
+    #expect(s.snapshot?.release.revision == 1)
+    #expect(s.snapshot?.grant.grantId == 2)
+    #expect(s.note == nil && !s.locked && s.retry == nil)
+    #expect(s.share == 1)
+    // Signed out: nothing of b stays.
+    who = nil
+    await s.load()
+    #expect(s.phase == .signedOut)
+    #expect(s.snapshot == nil)
+}
+
+@MainActor
 @Test func studio2PublicClosedSourceShowsNotOpen() async {
-    let s = Studio2PublicStore(work: "w", version: 3, source: Studio2PublicClosedSource(), now: { now }, signedIn: { true })
+    let s = Studio2PublicStore(work: "w", version: 3, source: Studio2PublicClosedSource(), now: { now }, account: { "a" })
     await s.load()
     #expect(s.phase == .closed)
-    let out = Studio2PublicStore(work: "w", version: 3, source: Studio2PublicClosedSource(), now: { now }, signedIn: { false })
+    let out = Studio2PublicStore(work: "w", version: 3, source: Studio2PublicClosedSource(), now: { now }, account: { nil })
     await out.load()
     #expect(out.phase == .signedOut)
 }
