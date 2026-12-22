@@ -6377,16 +6377,18 @@ final class AppSession: ObservableObject {
         return reader.messageKey == nil ? reader.teams : nil
     }
     /// Mini-program 官方线路: public preset-route reads, run with the signed-in token like the other roam reads.
+    /// QA-216: the backend serves them to guests too (`permitAll`, MP official-route pages work signed out), so a guest
+    /// reads them without a token (`ReviewedOfficialPresetRoutePublicRead`) instead of failing before any request.
     lazy var officialRouteReader: OfficialRouteReader? = {
         guard roamService != nil else { return nil }
         return OfficialRouteReader(
             list: { [weak self] in
-                guard let self, let service = self.roamService, let token = self.token else { throw APIError.unauthorized }
-                return try await service.officialRoutes(token: token)
+                guard let self, let service = self.roamService else { throw APIError.unauthorized }
+                return try await service.officialRoutes(token: self.token)
             },
             detail: { [weak self] id in
-                guard let self, let service = self.roamService, let token = self.token else { throw APIError.unauthorized }
-                return try await service.officialRoute(id: id, token: token)
+                guard let self, let service = self.roamService else { throw APIError.unauthorized }
+                return try await service.officialRoute(id: id, token: self.token)
             })
     }()
     /// Roam/city live writes use their own narrow, allowlisted wire (see RoamLiveWriteTransport), never the read-route firewall.
