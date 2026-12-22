@@ -551,7 +551,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -738,7 +738,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gameplay check code"
+            "value": "Gameplay checksum"
           }
         },
         "zh-Hans": {
