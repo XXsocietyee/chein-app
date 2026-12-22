@@ -45,6 +45,13 @@ class G6Route(unittest.TestCase):
         registry = code('App/CheinDataLiveRegistry.swift')
         self.assertIn('L19GameReportLiveRegistration.register(session)', registry)
 
+    def test_the_form_stays_hidden_until_the_backend_is_ready(self):
+        live = code(LIVE)
+        self.assertIn('static let backendReady = false', live)
+        gate, register = 'guard backendReady else { return }', 'L19GameReportLive(session: session))'
+        self.assertIn(gate, live)
+        self.assertLess(live.index(gate), live.index(register))
+
     def test_fixtures_never_reach_a_server_and_nothing_is_logged(self):
         live = code(LIVE)
         self.assertIn('if L19FixtureWorld.launchRequested {', live)

@@ -76,6 +76,10 @@ enum ReviewedSupportTicketRoute {
 }
 
 @MainActor enum L19GameReportLiveRegistration {
+    /// Keep false until backend PR #438 (support tickets) is on master (coordinator decision 12-22). While it is false
+    /// no live sender is registered, so 报告游戏问题 is hidden in 关于 and on recover-web. Set it to true to show the form.
+    static let backendReady = false
+
     static func register(_ session: AppSession) {
         #if DEBUG
         // DEBUG `--fixture-world`: reports go to the on-device sample sender, never to a server.
@@ -84,6 +88,7 @@ enum ReviewedSupportTicketRoute {
             return
         }
         #endif
+        guard backendReady else { return }
         CheinData.register((any L19GameReportSending).self, L19GameReportLive(session: session))
     }
 }

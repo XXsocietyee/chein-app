@@ -236,6 +236,7 @@ public enum ChinaReviewedRouteCapability {
     /// `POST /api/support/ticket` (form `type`, `contact`, `orderId`, `content`; `SecurityConfig` permits guests) only
     /// stores a support ticket and returns its number. No money. The plural `/api/support/tickets` stays `.missing`.
     /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    /// The one support-ticket entry: 我的工单 (backend #438 `tickets/list`, `tickets/detail`) adds its routes here too.
     public static let supportTicketOwnerGrant: Set<String> = [
         "/api/support/ticket"
     ]
