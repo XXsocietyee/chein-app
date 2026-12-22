@@ -23,6 +23,8 @@ struct L10TablesFloor: View {
     var state: String = "normal"
     /// False only when the page knows I am not verified (sample `unverified`). Live, the server says it on 加入.
     var verified = true
+    /// The first read of /api/team/nearby is still running: empty tables stand in.
+    var loading = false
     let onStart: () -> Void
     /// The server says I lead a team: the page shows that team instead of the floor.
     var onLeading: ((Int) -> Void)? = nil
@@ -38,7 +40,7 @@ struct L10TablesFloor: View {
     @State private var codes: [Int: String] = [:]
     @State private var gate = L10TablesGate()
     @State private var focus: L10TablesTeam?
-    @State private var seeded = false
+    @State private var seededState: String?
     @Namespace private var zoom
 
     private var allFull: Bool { !teams.isEmpty && teams.allSatisfy(\.full) }
@@ -65,14 +67,20 @@ struct L10TablesFloor: View {
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, 6)
                 }
-                grid
+                if loading {
+                    placeholders
+                } else if teams.isEmpty {
+                    empty
+                } else {
+                    grid
+                }
             }
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) { startButton }
         .l10TablesCover(item: $focus) { team in cover(team) }
-        .task { await seed() }
+        .task(id: state) { await seed() }
         .task(id: waitingKey) { await poll() }
     }
 
@@ -91,6 +99,41 @@ struct L10TablesFloor: View {
         .padding(.horizontal, 8)
         .padding(.top, 20)
         .padding(.bottom, twoColumns ? 52 : 8)
+    }
+
+    private var placeholders: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: twoColumns ? 2 : 1)
+        return LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(0..<4, id: \.self) { index in
+                L10TablesTableView(size: 4, seats: Array(repeating: .free, count: 4), center: .blank)
+                    .opacity(0.5)
+                    .frame(maxWidth: .infinity)
+                    .offset(y: twoColumns && index % 2 == 1 ? 44 : 0)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "正在找附近的桌子", en: "Looking for tables nearby").text(lang)))
+    }
+
+    private var empty: some View {
+        VStack(spacing: 6) {
+            L10TablesTableView(size: 4, seats: Array(repeating: .free, count: 4), center: .blank, big: true)
+                .opacity(0.4)
+                .padding(.bottom, 18)
+            Text(CheinCopy(zh: "附近还没有队伍", en: "No teams nearby yet").text(lang))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(Color.white)
+                .multilineTextAlignment(.center)
+            Text(CheinCopy(zh: "自己发起一队，附近的人能看到", en: "Start one — people nearby will see it").text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(Color.white.opacity(0.64))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 18)
+        .padding(.top, 28)
     }
 
     private func tableButton(_ team: L10TablesTeam) -> some View {
@@ -125,7 +168,8 @@ struct L10TablesFloor: View {
         Button(action: onStart) {
             Label(CheinCopy(zh: "发起一队", en: "Start a team").text(lang), systemImage: "plus")
         }
-        .buttonStyle(CheinButtonStyle(allFull || teams.isEmpty ? .primary : .secondary, fullWidth: true))
+        .buttonStyle(CheinButtonStyle(allFull || (teams.isEmpty && !loading) ? .primary : .secondary, fullWidth: true))
+        .disabled(loading)
         .padding(.horizontal, 18)
         .padding(.top, 8)
         .padding(.bottom, 8)
@@ -247,8 +291,8 @@ struct L10TablesFloor: View {
     // MARK: what the server says
 
     private func seed() async {
-        if !seeded {
-            seeded = true
+        if seededState != state {
+            seededState = state
             if sample, let first = teams.first {
                 switch state {
                 case "table":
@@ -585,3 +629,14 @@ enum L10TablesSample {
         #endif
     }
 }
+
+// MARK: - Previews (the round-5 states; the older ones are in L10PickupTeams.swift)
+
+#Preview("pickup-teams table") { L10TeamsRoot(pageID: "pickup-teams", state: "table") }
+#Preview("pickup-teams asking") { L10TeamsRoot(pageID: "pickup-teams", state: "asking") }
+#Preview("pickup-teams refused") { L10TeamsRoot(pageID: "pickup-teams", state: "refused") }
+#Preview("pickup-teams start") { L10TeamsRoot(pageID: "pickup-teams", state: "start") }
+#Preview("pickup-teams code") { L10TeamsRoot(pageID: "pickup-teams", state: "code") }
+#Preview("pickup-teams wrong-code") { L10TeamsRoot(pageID: "pickup-teams", state: "wrong-code") }
+#Preview("pickup-teams empty") { L10TeamsRoot(pageID: "pickup-teams", state: "empty") }
+#Preview("pickup-teams loading") { L10TeamsRoot(pageID: "pickup-teams", state: "loading") }

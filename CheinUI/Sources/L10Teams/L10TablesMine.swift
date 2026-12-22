@@ -116,14 +116,8 @@ struct L10TablesLeader: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(Color.white.opacity(0.64))
                     .multilineTextAlignment(.center)
-                if let code {
-                    // The code is drawn on the table (a picture); VoiceOver reads it here.
-                    Text(verbatim: code)
-                        .accessibilityLabel(Text(CheinCopy(zh: "加入码 \(code)", en: "Join code \(code)").text(lang)))
-                        .accessibilityHidden(false)
-                        .frame(width: 1, height: 1)
-                        .opacity(0)
-                }
+                    // The code is drawn on the table (a picture); VoiceOver reads it with this line.
+                    .accessibilityLabel(Text(spokenLine))
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
@@ -137,6 +131,13 @@ struct L10TablesLeader: View {
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
+    }
+
+    private var spokenLine: String {
+        let line = CheinCopy(zh: "\(title) · 你是队长", en: "\(title) · You lead").text(lang)
+        guard let code else { return line }
+        let spelled = code.map(String.init).joined(separator: " ")
+        return line + CheinCopy(zh: "，加入码 \(spelled)", en: ", join code \(spelled)").text(lang)
     }
 
     private func request(_ person: L10TablesApplicant) -> some View {
