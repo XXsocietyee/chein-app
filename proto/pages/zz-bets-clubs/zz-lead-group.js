@@ -2,7 +2,7 @@
    One hand, dark, many people, roads to cross: the numbers are the largest thing and one screen does one thing.
    1 roll call: three separate counts (集合 · 第 3 站 · 散场). People who checked in themselves (到场签到) are marked and can be corrected,
      the rest is tapped by hand. The missing names in one line. The button turns white only when everybody is there; ⋯ lets the
-     leader go on with someone missing, with a reason (有人先走了 / 继续等).
+     leader go on with someone missing, with a reason (有人提前离开 / 继续等待).
    2 the evening: the next thing and the minutes left on top, the whole evening below; tap a line to check it off, again to undo.
    3 stop first: hold the circle 0.8 s and everybody gets 原地等我; 继续走 ends it. The phone numbers are always there (by region).
    R3 rules over the drawing: the page never says that a message was read or that help is coming; "11 个人看到了" and
@@ -18,7 +18,7 @@
   /* ---------- sample evening ---------- */
   const NAMES = ['林然', '乔乔', '周也', '小满', '阿宁', '老陈', '一一', '木子', '可可', '大山', '思远', '云朵'];
   const SELF = [0, 1, 4, 5, 6, 7, 8, 9]; // checked in themselves before the start (到场签到); only the first count uses it
-  const COUNTS = [{ t: '集合', go: '都到了，出发' }, { t: '第 3 站', go: '都在，继续走' }, { t: '散场', go: '都走了，结束' }];
+  const COUNTS = [{ t: '集合', go: '出发' }, { t: '第 3 站', go: '继续前进' }, { t: '散场', go: '结束' }];
   const PLAN = [
     { at: '19:00', b: '集合点名', s: '外白渡桥南侧', count: 0 },
     { at: '19:20', b: '讲安全', s: '跟紧，过马路一起走' },
@@ -68,7 +68,7 @@
     return s;
   }
   const missing = (s, c) => NAMES.map((_, i) => i).filter((i) => !s.here[c].has(i));
-  const missLine = (m) => (m.length === NAMES.length ? '一个个点' : m.length ? `没到：${m.slice(0, 3).map((i) => NAMES[i]).join('、')}${m.length > 3 ? ` 等 ${m.length} 人` : ''}` : '人齐了');
+  const missLine = (m) => (m.length ? `未到：${m.slice(0, 3).map((i) => NAMES[i]).join('、')}${m.length > 3 ? ` 等 ${m.length} 人` : ''}` : '已到齐');
   // the roll call the 点名 button opens: the next step that has a count, else the last count
   const nextCount = (s) => { const p = PLAN.slice(s.done).find((x) => x.count != null); return p ? p.count : 2; };
 
@@ -83,13 +83,13 @@
     : `<svg class="lg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
 
   /* ---------- pieces ---------- */
-  const pill = (s) => (s.net ? '' : `<button type="button" class="lg-pill" data-lg="net">${ic('off')}<span>没网${s.queue.length ? ` · ${s.queue.length} 项待发` : ''}</span></button>`);
+  const pill = (s) => (s.net ? '' : `<button type="button" class="lg-pill" data-lg="net">${ic('off')}<span>网络异常${s.queue.length ? ` · ${s.queue.length} 项待发送` : ''}</span></button>`);
   const seg = (s) => `<div class="lg-sgm" role="group" aria-label="哪一次点名"><i aria-hidden="true"></i>${COUNTS.map((x, i) => `<button type="button" data-c="${i}" class="${i === s.c ? 'on' : ''}" aria-pressed="${i === s.c}">${x.t}</button>`).join('')}</div>`;
   const faces = (s) => NAMES.map((n, i) => {
     const on = s.here[s.c].has(i); const self = s.c === 0 && s.self.has(i);
     return `<button type="button" data-i="${i}" class="${self ? 'self' : ''}" aria-pressed="${on}" aria-label="${esc(n)}，${on ? '到了' : '没到'}${self ? '，自己签到过' : ''}"><i>${esc(n[0])}</i>${esc(n)}</button>`;
   }).join('');
-  const goBtn = (s) => { const m = missing(s, s.c); return m.length ? `<button type="button" class="lg-wb off" data-lg="go" aria-disabled="true">还差 ${m.length} 个人</button>` : `<button type="button" class="lg-wb" data-lg="go">${COUNTS[s.c].go}</button>`; };
+  const goBtn = (s) => { const m = missing(s, s.c); return m.length ? `<button type="button" class="lg-wb off" data-lg="go" aria-disabled="true">未到 ${m.length} 人</button>` : `<button type="button" class="lg-wb" data-lg="go">${COUNTS[s.c].go}</button>`; };
   const roll = (s) => {
     const m = missing(s, s.c);
     return `<div class="lg-roll">
@@ -101,7 +101,7 @@
       <div class="lg-bt">${goBtn(s)}</div></div>`;
   };
   const nxt = (s) => {
-    if (s.done >= PLAN.length) return '<div class="lg-big3">结束了</div><p>今晚的安排都走完了</p>';
+    if (s.done >= PLAN.length) return '<div class="lg-big3">已结束</div>';
     const p = PLAN[s.done]; const l = left(s.now, p.at);
     return `<div class="lg-big3">${l ? `${l}<small>分钟后</small>` : '现在'}</div><p>${esc(p.b)}</p>`;
   };
@@ -113,33 +113,33 @@
   const calls = (s) => {
     const rows = numbers(s.region || '').map(([n, w]) => `<button type="button" class="lg-row" data-tel="${n}" aria-label="打 ${n}，${w}">${ic('tel')}${n}<em>${w}</em></button>`);
     if (!rows.length) rows.push('<div class="lg-row lg-nd lg-local">拨当地的急救电话</div>');
-    rows.push(s.duty ? `<button type="button" class="lg-row" data-tel="duty" aria-label="打给${DUTY}，俱乐部值班">${ic('tel')}${DUTY}<em>俱乐部值班</em></button>` : '<div class="lg-row lg-nd">没有值班电话<em>俱乐部没留</em></div>');
+    rows.push(s.duty ? `<button type="button" class="lg-row" data-tel="duty" aria-label="打给${DUTY}，俱乐部值班">${ic('tel')}${DUTY}<em>俱乐部值班</em></button>` : '<div class="lg-row lg-nd">无值班电话</div>');
     return `<div class="lg-cl3">${rows.join('')}</div>`;
   };
   const ring = (s) => {
-    const T = { idle: ['按住', '全队停下'], hold: ['按住', '松开就取消'], on: ['停下了', s.at], fail: ['没发出去', '再按住一次'] }[s.stop];
-    return `<button type="button" class="lg-rg" data-lg="ring" aria-label="按住 0.8 秒，全队停下"><svg class="o" viewBox="0 0 216 216" aria-hidden="true"><circle cx="108" cy="108" r="104" stroke="#3a3a3c"/><circle class="p" cx="108" cy="108" r="104" stroke="#fff" stroke-dasharray="654" stroke-dashoffset="${654 * (1 - (s.stop === 'hold' ? s.k : s.stop === 'on' ? 1 : 0))}" stroke-linecap="round"/></svg><b>${T[0]}</b><small>${esc(T[1])}</small></button>`;
+    const T = { idle: ['长按', ''], hold: ['长按', ''], on: ['已停止', s.at], fail: ['发送失败', ''] }[s.stop];
+    return `<button type="button" class="lg-rg" data-lg="ring" aria-label="长按停止全队"><svg class="o" viewBox="0 0 216 216" aria-hidden="true"><circle cx="108" cy="108" r="104" stroke="#3a3a3c"/><circle class="p" cx="108" cy="108" r="104" stroke="#fff" stroke-dasharray="654" stroke-dashoffset="${654 * (1 - (s.stop === 'hold' ? s.k : s.stop === 'on' ? 1 : 0))}" stroke-linecap="round"/></svg><b>${T[0]}</b><small>${esc(T[1])}</small></button>`;
   };
   const msg = (s) => ({
-    idle: `「原地等我」会发给 ${NAMES.length} 个人`, hold: `「原地等我」会发给 ${NAMES.length} 个人`,
-    on: `「原地等我」已发给 ${NAMES.length} 个人`, fail: '没网，消息没发出去<br>先大声喊大家停下',
+    idle: `发送给 ${NAMES.length} 人`, hold: `发送给 ${NAMES.length} 人`,
+    on: `已发送 ${NAMES.length} 人`, fail: '请当面通知队员',
   }[s.stop]);
   const stop = (s) => `<div class="lg-stp${s.stop === 'on' ? ' on' : ''}">
       <div class="lg-hd"><button type="button" class="lg-xb" data-lg="close-stop" aria-label="关闭">${ic('x')}</button></div>
-      ${ring(s)}<button type="button" class="lg-sr" data-lg="ask-stop">全队停下，需要确认</button>
+      ${ring(s)}<button type="button" class="lg-sr" data-lg="ask-stop">停止全队，需要确认</button>
       <div class="lg-ms" aria-live="assertive">${msg(s)}</div>
-      <div class="lg-go2">${s.stop === 'on' ? '<button type="button" class="lg-kb" data-lg="resume">继续走</button>' : s.stop === 'fail' ? '<button type="button" class="lg-wb" data-lg="retry">再发一次</button>' : ''}</div>
+      <div class="lg-go2">${s.stop === 'on' ? '<button type="button" class="lg-kb" data-lg="resume">继续走</button>' : s.stop === 'fail' ? '<button type="button" class="lg-wb" data-lg="retry">重试</button>' : ''}</div>
       ${calls(s)}</div>`;
   const sheetBody = (s) => {
     if (s.sheet === 'menu') {
       const m = missing(s, s.c);
-      return `<h4 id="lg-sh-t">${COUNTS[s.c].t}</h4>${m.length ? `<p class="lg-p">还差 ${m.length} 个人：${esc(m.map((i) => NAMES[i]).join('、'))}</p>
-        <button type="button" class="lg-wb" data-lg="left-early">有人先走了</button><button type="button" class="lg-wb g" data-lg="shut">继续等</button>`
-        : '<p class="lg-p">人齐了。</p><button type="button" class="lg-wb g" data-lg="shut">知道了</button>'}
-        <button type="button" class="lg-tx" data-lg="recount">重新点这一次</button>`;
+      return `<h4 id="lg-sh-t">${COUNTS[s.c].t}</h4>${m.length ? `<p class="lg-p">未到 ${m.length} 人：${esc(m.map((i) => NAMES[i]).join('、'))}</p>
+        <button type="button" class="lg-wb" data-lg="left-early">有人提前离开</button><button type="button" class="lg-wb g" data-lg="shut">继续等待</button>`
+        : '<p class="lg-p">已到齐</p><button type="button" class="lg-wb g" data-lg="shut">关闭</button>'}
+        <button type="button" class="lg-tx" data-lg="recount">重新点名</button>`;
     }
-    if (s.sheet === 'recount') return `<h4 id="lg-sh-t">重新点这一次？</h4><p class="lg-p">已点的 ${s.here[s.c].size} 个人会清空。</p><button type="button" class="lg-wb" data-lg="recount-yes">重新点</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
-    if (s.sheet === 'confirm') return `<h4 id="lg-sh-t">让全队停下？</h4><p class="lg-p">「原地等我」会发给 ${NAMES.length} 个人。</p><button type="button" class="lg-wb" data-lg="send-stop">全队停下</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
+    if (s.sheet === 'recount') return `<h4 id="lg-sh-t">清空已签到的 ${s.here[s.c].size} 人？</h4><button type="button" class="lg-wb lg-first" data-lg="recount-yes">清空</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
+    if (s.sheet === 'confirm') return `<h4 id="lg-sh-t">停止全队？</h4><p class="lg-p">发送给 ${NAMES.length} 人</p><button type="button" class="lg-wb" data-lg="send-stop">停止全队</button><button type="button" class="lg-wb g" data-lg="shut">取消</button>`;
     return '';
   };
   const sheet = (s) => `<button type="button" class="lg-dim${s.sheet ? ' on' : ''}" data-lg="shut" aria-label="关闭" tabindex="-1"></button>
@@ -152,10 +152,10 @@
       return `<div class="lg-hd"><button type="button" class="lg-xb" data-back aria-label="返回">${ic('back')}</button><span class="lg-sk lg-sks"></span></div>
         <div aria-busy="true" aria-label="正在加载"><span class="lg-sk lg-skn"></span><span class="lg-sk lg-skl"></span><div class="lg-fcs">${'<span><span class="lg-sk lg-ska"></span></span>'.repeat(12)}</div></div>`;
     }
-    if (state === 'error') return plain('<b>没加载出来</b><small>名单和安排都还在服务器上</small><button type="button" class="lg-wb" data-lg="reload">重试</button>');
-    if (state === 'no-permission') return plain('<b>只有带队的人能用</b><small>请主理人把你设为带队</small><button type="button" class="lg-wb" data-back>返回</button>');
-    if (state === 'signed-out') return plain('<b>登录后才能带队</b><small>名单只给带队的人看</small><button type="button" class="lg-wb" data-push="login">登录</button>');
-    if (state === 'not-open') return plain('<b>带队还没开放</b><small>这个功能还在准备</small><button type="button" class="lg-wb" data-back>返回</button>');
+    if (state === 'error') return plain('<b>加载失败</b><small></small><button type="button" class="lg-wb" data-lg="reload">重试</button>');
+    if (state === 'no-permission') return plain('<b>仅限领队</b><small></small><button type="button" class="lg-wb" data-back>返回</button>');
+    if (state === 'signed-out') return plain('<b>请先登录</b><small></small><button type="button" class="lg-wb" data-push="login">登录</button>');
+    if (state === 'not-open') return plain('<b>暂未开放</b><small></small><button type="button" class="lg-wb" data-back>返回</button>');
     const s = seed(state);
     return `<div class="lg-v">${view(s)}</div>${sheet(s)}`;
   }
@@ -211,7 +211,7 @@
         const sent = send({ c, count: n, why });
         const i = PLAN.findIndex((p) => p.count === c); if (i >= s.done) s.done = i + 1;
         hap('success'); s.view = 'plan'; paint('.lg-nxt');
-        P.toast(`${COUNTS[c].t}：${n} / ${NAMES.length}${why ? ' · 有人先走了' : ''}${sent ? '' : ' · 联网后发'}`);
+        P.toast(`${COUNTS[c].t}：${n} / ${NAMES.length}${why ? ' · 有人提前离开' : ''}${sent ? '' : ' · 待发送'}`);
       };
 
       /* ---------- the hold (0.8 s), keyboard too; Reduce Motion and screen readers confirm instead ---------- */
@@ -225,8 +225,8 @@
         let t0 = 0, on = false, held = false;
         const D = 800;
         const run = (t) => { const k = Math.min(1, (t - t0) / D); p.style.strokeDashoffset = 654 * (1 - k); if (k < 1) raf = requestAnimationFrame(run); else { on = false; held = true; sendStop(); } };
-        const down = () => { if (on || s.stop === 'on') return; if (RM()) return; on = true; sm.textContent = '松开就取消'; t0 = performance.now(); raf = requestAnimationFrame(run); };
-        const up = () => { if (!on) return; on = false; cancelAnimationFrame(raf); p.style.strokeDashoffset = 654; sm.textContent = s.stop === 'fail' ? '再按住一次' : '全队停下'; };
+        const down = () => { if (on || s.stop === 'on') return; if (RM()) return; on = true; sm.textContent = ''; t0 = performance.now(); raf = requestAnimationFrame(run); };
+        const up = () => { if (!on) return; on = false; cancelAnimationFrame(raf); p.style.strokeDashoffset = 654; sm.textContent = ''; };
         b.addEventListener('pointerdown', down);
         ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => b.addEventListener(n, up));
         b.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); down(); } });
@@ -250,7 +250,7 @@
           case 'to-roll': s.c = nextCount(s); last = NAMES.length - missing(s, s.c).length; s.view = 'roll'; paint('.lg-roll .lg-xb'); break;
           case 'to-stop': s.from = s.view; s.view = 'stop'; if (s.stop !== 'on') s.stop = 'idle'; paint('.lg-rg'); break;
           case 'close-stop': s.view = s.from === 'roll' ? 'roll' : 'plan'; paint(); break;
-          case 'go': if (missing(s, s.c).length) { P.toast(`还差 ${missing(s, s.c).length} 个人`); break; } finish(''); break;
+          case 'go': if (missing(s, s.c).length) { P.toast(`未到 ${missing(s, s.c).length} 人`); break; } finish(''); break;
           case 'menu': openSheet('menu'); break;
           case 'left-early': shut(); finish('left'); break;
           case 'recount': if (s.here[s.c].size) { openSheet('recount'); break; } shut(); s.here[s.c] = new Set(s.c === 0 ? s.self : []); send({ c: s.c, reset: true }); paintRoll(true); break;
@@ -259,11 +259,11 @@
           case 'ask-stop': if (s.stop !== 'on') openSheet('confirm'); break;
           case 'send-stop': shut(); sendStop(); break;
           case 'retry': sendStop(); break;
-          case 'resume': s.stop = 'idle'; send({ resume: true }); paint('.lg-rg'); P.toast('已发「继续走」'); break;
+          case 'resume': s.stop = 'idle'; send({ resume: true }); paint('.lg-rg'); P.toast('已发送「继续前进」'); break;
           case 'net': {
             s.net = true; const n = s.queue.length; s.queue = [];
             if (s.view === 'roll') paintRoll(false); else paint();
-            P.toast(n ? `连上了 · ${n} 项已按顺序发出` : '连上了'); break;
+            P.toast(n ? `已发送 ${n} 项` : '网络已恢复'); break;
           }
           default: break;
         }
@@ -366,9 +366,12 @@
 .lead-group .lg-shx.on{transform:none;visibility:visible;transition:transform .42s cubic-bezier(.2,.9,.25,1.05),visibility 0s}
 .lead-group .lg-shx h4{margin:0;font-size:20px;font-weight:700}
 .lead-group .lg-shx .lg-wb+.lg-wb{margin-top:8px}
+.lead-group .lg-shx .lg-first{margin-top:16px}
 .lead-group .lg-p{color:#b0b0b5;font-size:15px;line-height:1.5;margin:8px 0 16px}
 .lead-group .lg-plain{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
 .lead-group .lg-plain b{font-size:22px;font-weight:700}
+.lead-group .lg-plain small:empty{display:none}
+.lead-group .lg-plain .lg-wb{margin-top:16px}
 .lead-group .lg-plain small{color:#a1a1a6;font-size:14.5px;margin-bottom:16px}
 .lead-group .lg-sk{display:block;background:#1c1c1e;position:relative;overflow:hidden;border-radius:12px}
 .lead-group .lg-sk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.06),rgba(255,255,255,0));transform:translateX(-100%);animation:lead-group-sh 1.3s infinite}
