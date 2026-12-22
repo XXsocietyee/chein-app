@@ -76,7 +76,7 @@
       return;
     }
     /* what the server last said */
-    const S = { going: EV.going, mine: state === 'going', paid: false, queued: false };
+    const S = { going: state === 'full' ? EV.cap : EV.going + (state === 'going' ? 1 : 0), mine: state === 'going', paid: false, queued: false };
     const f = P8.querySelector('.fc'); const n = P8.querySelector('.wh'); const a = P8.querySelector('.act');
     const draw = (anim) => {
       P8.classList.toggle('on', S.mine);
@@ -87,7 +87,7 @@
       n.innerHTML = state === 'ended' ? `<b>${S.going + 1} 人去过</b><br>照片只给去过的人看`
         : state === 'cancelled' ? `<b>${S.going} 人报过名</b><br>这场不办了`
           : S.mine ? `<b>${S.going} 人去</b><br>有你`
-            : free <= 0 || state === 'full' ? `<b>${EV.cap} 人去</b><br>满了${S.queued ? ` · 你排第 ${EV.queue + 1}` : ` · ${EV.queue} 人在排队`}`
+            : free <= 0 ? `<b>${S.going} 人去</b><br>满了${S.queued ? ` · 你排第 ${EV.queue + 1}` : ` · ${EV.queue} 人在排队`}`
               : `<b>${S.going} 人去</b><br>还有 ${free} 个位子`;
       let h;
       if (state === 'ended' || state === 'cancelled') {
