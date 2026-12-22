@@ -524,6 +524,16 @@ enum L21StudioFiles {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// Removes every session folder in `root` except `keep` (pictures left behind when the app was closed between the
+    /// finished build and 用这个).
+    static func removeLeftovers(in root: URL, keep: [URL]) {
+        let kept = Set(keep.map { $0.standardizedFileURL.path })
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        for folder in folders where !kept.contains(folder.standardizedFileURL.path) {
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
     /// Removes every picture and model of this flow (after sending, or when the person gives up).
     static func removeAll(in root: URL = root) {
         try? FileManager.default.removeItem(at: root)

@@ -660,3 +660,34 @@ private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
     if case .done = builder.phase {} else { Issue.record("the owner's build was reset") }
 }
 #endif
+
+// MARK: review 788 (2nd) · 4 · pictures without an owner are removed
+
+#if DEBUG
+@MainActor @Test func leftOverScansAreRemovedWhenTheDraftOpens() throws {
+    let storeFolder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-left-" + UUID().uuidString, isDirectory: true)
+    let key = "left" + UUID().uuidString.prefix(8) + "-5"
+    let files = L21StudioFiles.root(for: key)
+    defer { try? FileManager.default.removeItem(at: storeFolder); L21StudioFiles.removeAll(in: files) }
+    let kept = L21StudioFiles.newSession(in: files)
+    let modelURL = kept.appendingPathComponent("model.usdz")
+    try Data([1]).write(to: modelURL)
+    let orphan = L21StudioFiles.newSession(in: files)
+    var draft = L21StudioDraft(today: L21StudioDay(year: 2026, month: 12, day: 22))
+    draft.model = L21StudioModelFile(relativePath: L21StudioFiles.relativePath(of: modelURL), displayName: "kept", bytes: 1, origin: .scan)
+    L21StudioDraftStore(directory: storeFolder).save(draft, key: key)
+    // A running build of this key: nothing is touched.
+    let builder = L21StudioBuilder()
+    builder.setForTests(.building, folder: orphan, key: key)
+    let busy = L21StudioFlow(initial: "normal", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: storeFolder), canScan: true, builder: builder)
+    busy.open(key: key)
+    #expect(FileManager.default.fileExists(atPath: orphan.path))
+    // No build any more (the app was closed): the orphan goes, the draft's model stays.
+    builder.setForTests(.idle)
+    let later = L21StudioFlow(initial: "normal", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: storeFolder), canScan: true, builder: builder)
+    later.open(key: key)
+    #expect(!FileManager.default.fileExists(atPath: orphan.path))
+    #expect(FileManager.default.fileExists(atPath: modelURL.path))
+    #expect(later.draft.model?.displayName == "kept")
+}
+#endif

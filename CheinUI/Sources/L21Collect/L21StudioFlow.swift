@@ -63,6 +63,18 @@ import Foundation
             // The system emptied the caches folder: the model has to be made again.
             draft.model = nil
         }
+        removeLeftovers()
+    }
+
+    /// Pictures with no owner any more: every session folder of this account and shop that is not the draft's model
+    /// (nor my build's, while it still waits for 用这个). Nothing is removed while my build runs.
+    func removeLeftovers() {
+        if ownsBuild, builder.phase == .building { return }
+        var keep: [URL] = []
+        if let model = draft.model { keep.append(L21StudioFiles.url(for: model.relativePath).deletingLastPathComponent()) }
+        if let candidate { keep.append(L21StudioFiles.url(for: candidate.relativePath).deletingLastPathComponent()) }
+        if ownsBuild, let folder = builder.folder { keep.append(folder) }
+        L21StudioFiles.removeLeftovers(in: filesRoot, keep: keep)
     }
 
     func setLanguage(_ t: @escaping (String, String) -> String) { lang = t }
