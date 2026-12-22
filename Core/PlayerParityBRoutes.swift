@@ -122,17 +122,15 @@ extension PlayerGapService {
 
     // MARK: analytics
 
-    /// `analytics.js postBatch`: JSON `{events, clientNowAtSend}`. True when the server settled every event:
-    /// `data.accepted` plus `data.rejected[]` (r17-L04 per-event validation) equals the batch size. An older
-    /// server without `rejected` still needs `accepted == count`. Anything else keeps the batch queued.
-    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], now: Date = Date()) async -> Bool {
+    /// `analytics.js postBatch`: JSON `{events, clientNowAtSend}`. Settled when `data.accepted` plus `data.rejected[]`
+    /// (r17-L04 per-event validation) equals the batch size; an older server without `rejected` needs `accepted == count`.
+    /// A server that answers without taking the batch is `.refused` (see `AnalyticsBatchOutcome`); no answer is `.unknown`.
+    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], now: Date = Date()) async -> AnalyticsBatchOutcome {
         guard !events.isEmpty, events.count <= AnalyticsEventClient.maxBatch,
               let request = try? makeRequest("api/analytics/events/batch", method: "POST", json: [
                 "events": .array(events.map(\.wire)), "clientNowAtSend": .integer(Int64(now.timeIntervalSince1970 * 1000))]),
-              case .ok(let data, _) = await send(request), let accepted = data["accepted"].integer else { return false }
-        let rejected: Int
-        switch data["rejected"] { case .array(let rows): rejected = rows.count; default: rejected = 0 }
-        return accepted + rejected == events.count
+              let (envelope, status) = await sendRaw(request) else { return .unknown }
+        return AnalyticsBatchOutcome.classify(envelope: envelope, status: status, count: events.count)
     }
 }
 
