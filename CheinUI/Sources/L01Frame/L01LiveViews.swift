@@ -79,7 +79,7 @@ struct L01LivePicture: View {
     }
 
     /// Only absolute https pictures with a host are loaded.
-    static func remoteURL(_ raw: String?) -> URL? {
+    nonisolated static func remoteURL(_ raw: String?) -> URL? {
         guard let raw else { return nil }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.lowercased().hasPrefix("https://"), let url = URL(string: text),
