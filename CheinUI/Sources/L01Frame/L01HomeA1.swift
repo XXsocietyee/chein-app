@@ -15,6 +15,7 @@ struct HomePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     @State private var citySheet = false
@@ -97,26 +98,30 @@ struct HomePage: View {
     // MARK: top bar (`.nav` · `.a1-city` · `.t` · search `.glass-btn` · `.a1-bellb` + `.a1-badge`)
 
     private var topBar: some View {
-        ZStack {
+        // Two equal sides keep the title in the middle and the city button away from it.
+        HStack(spacing: 8) {
+            Button {
+                taps += 1
+                citySheet = true
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    cityLabel(pin: true)
+                    cityLabel(pin: false)
+                }
+            }
+            .buttonStyle(CheinPaperGlassStyle(.capsule))
+            .accessibilityShowsLargeContentViewer { Label(L01HomeCity.short(cityKey, lang), systemImage: "mappin") }
+            .accessibilityIdentifier("home.city")
+            .accessibilityLabel(Text(CheinCopy(zh: "切换城市：\(L01HomeCity.short(cityKey, .zh))", en: "Switch city: \(L01HomeCity.short(cityKey, .en))").text(lang)))
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(CheinCopy(zh: "首页", en: "Home").text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink)
+                .cheinBarText()
+                .fixedSize()
                 .accessibilityAddTraits(.isHeader)
+                .accessibilitySortPriority(1)
             HStack(spacing: 8) {
-                Button {
-                    taps += 1
-                    citySheet = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "mappin").font(.chein(.footnote, weight: .semibold))
-                        Text(L01HomeCity.short(cityKey, lang)).font(.chein(.body, weight: .semibold))
-                        Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
-                    }
-                }
-                .buttonStyle(CheinPaperGlassStyle(.capsule))
-                .accessibilityIdentifier("home.city")
-                .accessibilityLabel(Text(CheinCopy(zh: "切换城市：\(L01HomeCity.short(cityKey, .zh))", en: "Switch city: \(L01HomeCity.short(cityKey, .en))").text(lang)))
-                Spacer(minLength: 0)
                 Button {
                     taps += 1
                     session.open("search")
@@ -124,6 +129,7 @@ struct HomePage: View {
                     Image(systemName: "magnifyingglass")
                 }
                 .buttonStyle(CheinPaperGlassStyle())
+                .accessibilityShowsLargeContentViewer { Label(CheinCopy(zh: "搜索", en: "Search").text(lang), systemImage: "magnifyingglass") }
                 .accessibilityIdentifier("home.search")
                 .accessibilityLabel(Text(CheinCopy(zh: "搜索", en: "Search").text(lang)))
                 Button {
@@ -134,11 +140,13 @@ struct HomePage: View {
                     Image(systemName: "bell")
                 }
                 .buttonStyle(CheinPaperGlassStyle())
+                .accessibilityShowsLargeContentViewer { Label(CheinCopy(zh: "通知", en: "Notifications").text(lang), systemImage: "bell") }
                 .overlay(alignment: .topTrailing) {
                     if let unread = content.unread, unread > 0 {
                         Text(verbatim: unread > 99 ? "99+" : "\(unread)")
                             .font(.chein(.caption, weight: .semibold))
                             .monospacedDigit()
+                            .cheinBarText()
                             .foregroundStyle(CheinPaper.onAccent)
                             .padding(.horizontal, 5)
                             .frame(minWidth: 18, minHeight: 18)
@@ -151,9 +159,22 @@ struct HomePage: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "通知", en: "Notifications").text(lang)))
                 .accessibilityValue(Text(content.unread.map { CheinCopy(zh: "\($0) 条未读", en: "\($0) unread").text(lang) } ?? ""))
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 6)
+    }
+
+    /// The city on one line; with large text the pin goes first, then the name gets a little smaller.
+    private func cityLabel(pin: Bool) -> some View {
+        HStack(spacing: 6) {
+            if pin { Image(systemName: "mappin").font(.chein(.footnote, weight: .semibold)) }
+            Text(L01HomeCity.short(cityKey, lang))
+                .font(.chein(.body, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(pin ? 1 : 0.7)
+            Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
+        }
     }
 
     // MARK: passport card (`.a1-pass`)
@@ -176,9 +197,12 @@ struct HomePage: View {
             session.open(out ? "login" : (pass.total != nil ? "stamp-set" : "roam-passport"))
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                let kicker = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                kicker {
                     Text(pass.kicker).font(.chein(.footnote, weight: .semibold))
-                    Spacer(minLength: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(CheinCopy(zh: "印章册", en: "Stamp book").text(lang)).font(.chein(.footnote, weight: .semibold))
                 }
                 .foregroundStyle(CheinPaper.ink2)
@@ -820,14 +844,18 @@ struct L01A1Head: View {
     let more: String?
     var identifier: String? = nil
     let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        layout {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let more, let action {
                 Button(action: action) {
                     HStack(spacing: 4) {
@@ -875,12 +903,14 @@ struct L01A1Row: View {
     var value: String? = nil
     var titleWeight: Font.Weight = .semibold
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: tile)
                     .font(.chein(.footnote, weight: .semibold))
+                    .cheinBarText()
                     .foregroundStyle(CheinPaper.onSeal)
                     .frame(width: 30, height: 30)
                     .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -888,9 +918,11 @@ struct L01A1Row: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.chein(.body, weight: titleWeight)).foregroundStyle(CheinPaper.ink)
                     if let sub { Text(sub).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
+                    if typeSize.isAccessibilitySize { trailingValue }
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let value { Text(value).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
+                if !typeSize.isAccessibilitySize { trailingValue }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink3)
@@ -904,6 +936,10 @@ struct L01A1Row: View {
         .buttonStyle(L01A1RowPress())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+    }
+
+    @ViewBuilder private var trailingValue: some View {
+        if let value { Text(value).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
     }
 }
 
