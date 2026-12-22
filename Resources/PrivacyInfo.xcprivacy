@@ -213,6 +213,21 @@
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
             </array>
         </dict>
+        <!-- r17 #4 / L04 + L22: code-only diagnostics on the same queue (tap_dead, kit_fail, verdict_wait, flow_dead_end,
+             client_error). They carry ids, counts and error kinds, never error text or coordinates, and are used to find
+             and fix stuck stops, so App Functionality only. Declared before those events reach the iOS allow-list. -->
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
         <!-- Resident ID number (idCard) for the China real-name publisher registration in Core/PublisherIdentityRegistration.swift. -->
         <dict>
             <key>NSPrivacyCollectedDataType</key>

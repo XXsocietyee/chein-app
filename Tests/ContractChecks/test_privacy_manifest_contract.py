@@ -33,12 +33,19 @@ EXTRA_PURPOSES = {
 }
 
 # r17 L27: diagnostics events (r17 #4) must not reach the iOS allow-list before the manifest declares them.
+# Self-check 2026-12-22: L04 adds kit_fail/tap_dead and L22 adds verdict_wait/flow_dead_end/client_error to the iOS
+# allow-list. client_error carries an error kind code, not a crash log, so it is Other Diagnostic Data.
 DIAGNOSTIC_EVENTS = {
     'client_perf': 'PerformanceData',
     'kit_fail': 'OtherDiagnosticData',
     'tap_dead': 'OtherDiagnosticData',
-    'client_error': 'CrashData',
+    'verdict_wait': 'OtherDiagnosticData',
+    'flow_dead_end': 'OtherDiagnosticData',
+    'client_error': 'OtherDiagnosticData',
 }
+
+# Events the integrated r17 lanes put on the iOS allow-list; the manifest must already cover them (L04, L22).
+R17_LANE_DIAGNOSTIC_EVENTS = ['kit_fail', 'tap_dead', 'verdict_wait', 'flow_dead_end', 'client_error']
 
 
 class PrivacyManifestContract(unittest.TestCase):
@@ -67,6 +74,11 @@ class PrivacyManifestContract(unittest.TestCase):
         for event, data_type in DIAGNOSTIC_EVENTS.items():
             if '"' + event + '"' in client:
                 self.assertIn(PREFIX + data_type, self.declared, f'{event} is sent but {data_type} is not declared')
+
+    def test_r17_lane_diagnostics_are_declared_ahead_of_merge(self):
+        # Runs on this branch even before L04/L22 merge, so the integrated build never ships them undeclared.
+        for event in R17_LANE_DIAGNOSTIC_EVENTS:
+            self.assertIn(PREFIX + DIAGNOSTIC_EVENTS[event], self.declared, event)
 
     def test_no_duplicate_types(self):
         types = [item[PREFIX] for item in self.manifest['NSPrivacyCollectedDataTypes']]
