@@ -129,47 +129,70 @@ public struct Studio2ResultsWeek: Codable, Equatable, Sendable {
     }
 }
 
-/// The four things an author may change, one at a time.
+/// The three things an author may change in a chapter, one at a time. A gameplay template is never edited inside a
+/// story (owner, 22 Dec): 玩法 swaps the chapter's template, it never touches the question or hints inside it.
 public enum Studio2ResultsChange: String, Codable, Sendable, CaseIterable, Identifiable {
-    case question, hint, place, game
+    case story, game, place
 
     public var id: String { rawValue }
 
+    /// Plans saved before 22 Dec may hold `question` or `hint`: they read as 玩法.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = Studio2ResultsChange(rawValue: raw) ?? .game
+    }
+
+    /// Whether `raw` is a choice from before 22 Dec (question, hint).
+    static func isLegacy(_ raw: String) -> Bool { Studio2ResultsChange(rawValue: raw) == nil }
+
     public func word(en: Bool) -> String {
         switch self {
-        case .question: return en ? "Question" : "问题"
-        case .hint: return en ? "Hint" : "提示"
+        case .story: return en ? "Story" : "故事"
+        case .game: return en ? "Gameplay" : "玩法"
         case .place: return en ? "Place" : "地点"
-        case .game: return en ? "Game" : "玩法"
         }
     }
 
     public var symbol: String {
         switch self {
-        case .question: return "questionmark.circle"
-        case .hint: return "lightbulb"
-        case .place: return "mappin.and.ellipse"
+        case .story: return "text.alignleft"
         case .game: return "dice"
+        case .place: return "mappin.and.ellipse"
         }
     }
 
-    /// The text this change touches in a chapter of the draft, for the struck-out / new pair.
-    public func text(in chapter: Studio2Chapter?, en: Bool) -> String {
-        guard let chapter else { return "" }
-        let puzzle = chapter.blocks.lazy.compactMap { block -> Studio2Puzzle? in
-            if case .puzzle(let p) = block { return p }
+    /// The gameplay template the chapter refers to, if any.
+    public static func gameRef(in chapter: Studio2Chapter?) -> Studio2GameRef? {
+        chapter?.blocks.lazy.compactMap { block -> Studio2GameRef? in
+            if case .game(let ref) = block { return ref }
             return nil
         }.first
+    }
+
+    /// What this change touches in a chapter, for the before / after pair: the chapter's text, the place's name,
+    /// or the gameplay template's name (only its name: nothing from inside the template).
+    public func text(in chapter: Studio2Chapter?, en: Bool) -> String {
+        guard let chapter else { return "" }
         switch self {
-        case .question: return puzzle?.question ?? ""
-        case .hint: return puzzle?.hints.filter { !$0.isEmpty }.joined(separator: "\n") ?? ""
-        case .place: return chapter.place?.name ?? ""
+        case .story:
+            return chapter.blocks.compactMap { block -> String? in
+                if case .text(let paragraph) = block { return paragraph.runs.map(\.text).joined() }
+                return nil
+            }.filter { !$0.isEmpty }.joined(separator: "\n")
+        case .place:
+            return chapter.place?.name ?? ""
         case .game:
-            switch puzzle?.kind {
-            case .text?: return en ? "Type the answer" : "文字作答"
-            case .choice?: return en ? "Pick an option" : "选择题"
-            case .photo?: return en ? "Take a photo" : "拍照"
-            case .scan?: return en ? "Scan a code" : "扫码"
+            // The template's name. Older drafts without a `.game` block fall back to their puzzle's kind.
+            if let ref = Studio2ResultsChange.gameRef(in: chapter) { return ref.title }
+            let kind = chapter.blocks.lazy.compactMap { block -> Studio2Puzzle.Kind? in
+                if case .puzzle(let p) = block { return p.kind }
+                return nil
+            }.first
+            switch kind {
+            case .text?: return en ? "Text answer" : "文字作答"
+            case .choice?: return en ? "Multiple choice" : "选择题"
+            case .photo?: return en ? "Photo" : "拍照"
+            case .scan?: return en ? "Scan" : "扫码"
             case nil: return ""
             }
         }
@@ -188,11 +211,14 @@ public struct Studio2ResultsPlan: Codable, Equatable, Sendable, Identifiable {
     public var beforeText: String
     /// Filled from the draft when the comparison opens, if the plan has none yet.
     public var afterText: String?
+    /// 玩法 only: the template pictures before and after (URLs), nil when the template has none.
+    public var beforeCover: String?
+    public var afterCover: String?
     public var targetVersion: Int
     public var goal: Studio2ResultsShare
     public var resolved: Bool
 
-    public init(id: String = UUID().uuidString, chapterID: String, observedVersion: Int, observed: Studio2ResultsShare, change: Studio2ResultsChange, beforeText: String, afterText: String? = nil, targetVersion: Int, goal: Studio2ResultsShare, resolved: Bool = false) {
+    public init(id: String = UUID().uuidString, chapterID: String, observedVersion: Int, observed: Studio2ResultsShare, change: Studio2ResultsChange, beforeText: String, afterText: String? = nil, beforeCover: String? = nil, afterCover: String? = nil, targetVersion: Int, goal: Studio2ResultsShare, resolved: Bool = false) {
         self.id = id
         self.chapterID = chapterID
         self.observedVersion = observedVersion
@@ -200,9 +226,34 @@ public struct Studio2ResultsPlan: Codable, Equatable, Sendable, Identifiable {
         self.change = change
         self.beforeText = beforeText
         self.afterText = afterText
+        self.beforeCover = beforeCover
+        self.afterCover = afterCover
         self.targetVersion = targetVersion
         self.goal = goal
         self.resolved = resolved
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, chapterID, observedVersion, observed, change, beforeText, afterText, beforeCover, afterCover, targetVersion, goal, resolved
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        chapterID = try c.decode(String.self, forKey: .chapterID)
+        observedVersion = try c.decode(Int.self, forKey: .observedVersion)
+        observed = try c.decode(Studio2ResultsShare.self, forKey: .observed)
+        let raw = try c.decode(String.self, forKey: .change)
+        change = Studio2ResultsChange(rawValue: raw) ?? .game
+        // An old question / hint text came from inside a template: it is not shown as a 玩法 before / after.
+        let legacy = Studio2ResultsChange.isLegacy(raw)
+        beforeText = try legacy ? "" : c.decode(String.self, forKey: .beforeText)
+        afterText = try legacy ? nil : c.decodeIfPresent(String.self, forKey: .afterText)
+        beforeCover = try c.decodeIfPresent(String.self, forKey: .beforeCover)
+        afterCover = try c.decodeIfPresent(String.self, forKey: .afterCover)
+        targetVersion = try c.decode(Int.self, forKey: .targetVersion)
+        goal = try c.decode(Studio2ResultsShare.self, forKey: .goal)
+        resolved = try c.decode(Bool.self, forKey: .resolved)
     }
 }
 
@@ -288,7 +339,7 @@ public enum Studio2Results {
             if a == 0, b == 1 { return en ? "The first two are harder" : "前两章难一点" }
             return en ? "Chapters \(a + 1) and \(b + 1) are harder" : "第 \(a + 1)、\(b + 1) 章难一点"
         case .even:
-            return en ? "Every chapter gets passed" : "每一章都走得通"
+            return en ? "Most groups passed every chapter" : "各章多数通过"
         case .unknown:
             return en ? "Too early to tell" : "还看不出来"
         }
@@ -311,6 +362,11 @@ public enum Studio2Results {
             return am == bm ? "\(names[am - 1]) \(ad)–\(bd)" : "\(names[am - 1]) \(ad) – \(names[bm - 1]) \(bd)"
         }
         return am == bm ? "\(am)月\(ad)日–\(bd)日" : "\(am)月\(ad)日–\(bm)月\(bd)日"
+    }
+
+    /// The version control's label: 第 N 版 up to three versions, vN from four up so five fit beside the back button.
+    public static func versionLabel(_ v: Int, count: Int, en: Bool) -> String {
+        en || count >= 4 ? "v\(v)" : "第 \(v) 版"
     }
 
     /// The line under the headline: the week, after 开局不到 5 组 when the week started with fewer than 5 groups.
