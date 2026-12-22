@@ -65,9 +65,12 @@ final class Studio2SiteModel: ObservableObject {
     private var drafts: Studio2DraftStore?
     private var photos: [String: Data] = [:]
     private var started = false
+    /// The account whose folder is on screen. Another account signing in loads its own folder.
+    private var loadedAccount: String?
     /// The write queue: one write at a time, in the order the changes were made.
     private var writes: Task<Void, Never>?
-    private let accountOverride: String?
+    /// Tests only: the signed-in account instead of the registered `Studio2Account`.
+    var accountOverride: String?
     private let root: URL?
     /// Tests only: runs in the write queue before each write (a slow disk).
     var beforeWrite: (@Sendable () async -> Void)?
@@ -85,16 +88,40 @@ final class Studio2SiteModel: ObservableObject {
     /// visit): read the draft again quietly, after the pending writes, without touching the checks and hours.
     func appear(state: String = "normal") async {
         if started {
-            await refresh()
+            if accountChanged {
+                await load(state: state)
+            } else {
+                await refresh()
+            }
             return
         }
         started = true
         await load(state: state)
     }
 
+    /// The signed-in account now: the test override, the registered `Studio2Account`, or nil.
+    private var currentAccount: String? {
+        if let accountOverride { return accountOverride }
+        return CheinData.resolve(Studio2Account.self)?.id()
+    }
+
+    /// True when the doors on screen belong to another account than the one signed in now.
+    var accountChanged: Bool {
+        guard !isSample, started, phase != .loading else { return false }
+        return currentAccount != loadedAccount
+    }
+
     func load(state: String = "normal") async {
         phase = .loading
         now = Date()
+        // Nothing of the previous account stays on screen or in memory.
+        draft = Studio2Draft()
+        site = Studio2SiteFile()
+        photos = [:]
+        store = nil
+        drafts = nil
+        justChecked = nil
+        loadedAccount = nil
         let accountID: String
         if let accountOverride {
             accountID = accountOverride
@@ -124,6 +151,7 @@ final class Studio2SiteModel: ObservableObject {
             let site = try Studio2SiteStore(accountID: accountID, draftID: draftID, root: root)
             store = site
             self.drafts = drafts
+            loadedAccount = accountID
             await writes?.value
             let id = draftID
             let loaded = try await Task.detached { () -> (Studio2Draft?, Studio2SiteFile) in
@@ -238,6 +266,11 @@ final class Studio2SiteModel: ObservableObject {
     /// The door changes at once; when the phone cannot write it, the change is taken back and false is returned
     /// (the page then says so and keeps the visit open).
     func keep(_ visit: Studio2SiteVisit) async -> Bool {
+        if accountChanged {
+            // Never write one account's visit into another account's folder.
+            await load()
+            return false
+        }
         guard let door = chapter(visit.chapterID), let place = door.chapter.place else { return false }
         let chapterID = door.chapter.id
         let key = Studio2SiteLogic.placeKey(place)
@@ -292,6 +325,10 @@ final class Studio2SiteModel: ObservableObject {
     }
 
     func keepHours(_ hours: Studio2SiteHours, chapterID: String) async -> Bool {
+        if accountChanged {
+            await load()
+            return false
+        }
         guard let door = chapter(chapterID), let place = door.chapter.place else { return false }
         let previous = site.hours[chapterID]
         let entry = Studio2SiteFile.HoursEntry(placeKey: Studio2SiteLogic.placeKey(place), hours: hours)
