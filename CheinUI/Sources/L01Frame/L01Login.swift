@@ -206,6 +206,8 @@ public struct L01SignInForm: View {
                     if codeStep { codeFields } else if let region { phoneFields(region) } else { CheinFieldFooter(error: errorLine) }
                 }
                 .padding(.top, CheinFormMetrics.titleToFirstField)
+                // QA-315: at accessibility sizes Apple sign-in and the legal line scroll here; only the main button stays pinned.
+                CheinFormDockSlot()
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 2)

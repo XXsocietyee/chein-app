@@ -10,3 +10,4 @@ topic-merchant-info
 topic-merchant-apply
 game-import
 ar-import
+studio2-place

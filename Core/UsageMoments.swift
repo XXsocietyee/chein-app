@@ -33,10 +33,25 @@ public enum UsageMoment: Equatable, Sendable {
     case routeFinished(Play)
     case topicShared(topicID: Int, channel: String, done: Bool)
     case postShared(postID: Int)
+    /// G7: one of the owner's city games (本地试玩) really showed: loaded, or a paused game continued (`resumed`).
+    case cityGameStarted(CityGame, resumed: Bool)
+    /// G7: the game reached its own end (Mist's walk result, Orienteering's finale). City Monopoly has none.
+    case cityGameFinished(CityGame)
+    /// G7: the game file did not load, or its web content crashed a second time.
+    case cityGameFailed(CityGame, reason: CityGameFailure)
+
+    /// The owner's city games. Orienteering and orient-world are the same game.
+    public enum CityGame: String, Equatable, Sendable, CaseIterable {
+        case monopoly, mist, orienteering
+    }
+
+    public enum CityGameFailure: String, Equatable, Sendable, CaseIterable {
+        case load, crash
+    }
 
     /// Names the server's list lacks. `AnalyticsEventClient` refuses them: one unknown name makes the server
     /// refuse the whole batch. Move a name to `AnalyticsEventClient.allowedEvents` once the server accepts it.
-    public static let awaitingServer: Set<String> = ["app_open", "content_share_fail"]
+    public static let awaitingServer: Set<String> = ["app_open", "content_share_fail", "city_game_start", "city_game_finish", "city_game_fail"]
 
     public static func checkout(_ step: TopicSelfPlayFlow.UsageStep, topicID: Int) -> UsageMoment {
         switch step {
@@ -87,6 +102,12 @@ public enum UsageMoment: Equatable, Sendable {
             return ["content_share", "square_share_complete"].map {
                 UsageEvent($0, biz: "square", id: id, page: "/pages/square/detail/index")
             }
+        case .cityGameStarted(let game, let resumed):
+            return [cityGame("city_game_start", game, ["resumed": .bool(resumed)])]
+        case .cityGameFinished(let game):
+            return [cityGame("city_game_finish", game)]
+        case .cityGameFailed(let game, let reason):
+            return [cityGame("city_game_fail", game, ["reason": .string(reason.rawValue)])]
         }
     }
 
@@ -98,6 +119,12 @@ public enum UsageMoment: Equatable, Sendable {
     }
     private func route(_ name: String, _ play: Play, _ properties: [String: PlayWireValue] = [:]) -> UsageEvent {
         UsageEvent(name, biz: play.biz.type, id: play.biz.id, page: "/pages/play/index", properties)
+    }
+    /// No bizId: the games are bundled pages, not server records. Only the game key and fixed codes go in.
+    private func cityGame(_ name: String, _ game: CityGame, _ properties: [String: PlayWireValue] = [:]) -> UsageEvent {
+        var all = properties
+        all["game"] = .string(game.rawValue)
+        return UsageEvent(name, biz: "city_game", page: "/pages/games/index", all)
     }
 }
 

@@ -25,7 +25,7 @@ enum L19GameKeep {
     /// A page being made continues the kept game when it is the same page, the kept one is off screen (a web view
     /// can only be in one place) and it did not fail.
     static func continues(kept: String?, keptOnScreen: Bool, keptBroken: Bool, opening: String, navPhase: String?) -> Bool {
-        guard let kept, kept == opening, !keptOnScreen, !keptBroken else { return false }
+        guard let kept, CheinGamePause.continues(opening, paused: kept), !keptOnScreen, !keptBroken else { return false }
         return keeps(pageID: opening, navPhase: navPhase)
     }
 
@@ -79,6 +79,25 @@ final class L19GameKeeper {
 
     private init() {}
 
+    /// The page of the kept game that opening another game would end, on screen or paused. Reads only, so a view body may
+    /// ask; a paused game that failed or belongs to another account counts as none (`check` drops it).
+    var keptPage: String? {
+        guard let entry = kept, !entry.relay.broken else { return nil }
+        if !entry.onScreen, L19GameKeep.accountMoved(parked: entry.account, now: Self.account()) { return nil }
+        return entry.pageID
+    }
+
+    /// Tells the lists which game is paused. Next turn of the main queue: `resume`, `adopt` and `park` run inside a SwiftUI
+    /// update, where publishing is not allowed. Reads the state then, so the last change always wins.
+    private func announce() {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let entry = L19GameKeeper.shared.kept
+                CheinPausedGame.shared.publish(entry?.onScreen == false ? entry?.pageID : nil)
+            }
+        }
+    }
+
     // MARK: - Called by L19WebBox
 
     /// `makeCoordinator`: the paused game's relay when this page continues it, otherwise nil (make a new relay).
@@ -100,7 +119,9 @@ final class L19GameKeeper {
         let web = entry.web
         web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
         web.evaluateJavaScript(L19GamePause.resumeCall, completionHandler: nil)
-        CheinPausedGame.shared.publish(nil)
+        // G7: a continued game counts as started again (resumed).
+        relay.counter?.continued()
+        announce()
         show(web)
         return web
     }
@@ -134,10 +155,12 @@ final class L19GameKeeper {
         relay.failed = {}
         relay.giveUp = {}
         relay.picture?.report = { _, _ in }
+        // G7: a paused game counts nothing until it is continued.
+        relay.counter?.paused()
         // Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
         web.evaluateJavaScript(L19GamePause.pauseCall, completionHandler: nil)
         web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
-        CheinPausedGame.shared.publish(entry.pageID)
+        announce()
         return true
     }
 
@@ -156,7 +179,7 @@ final class L19GameKeeper {
     func drop() {
         guard let entry = kept else { return }
         kept = nil
-        CheinPausedGame.shared.publish(nil)
+        announce()
         if !entry.onScreen { Self.tearDown(entry.web, relay: entry.relay) }
     }
 

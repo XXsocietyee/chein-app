@@ -42,6 +42,20 @@ import XCTest
                               .topicShared(topicID: 12, channel: "album", done: false), .postShared(postID: 4021)])
     }
 
+    func testCityGameCallsMapToMomentsAndUnknownKeysAreDropped() {
+        var seen: [UsageMoment] = []
+        let live = CheinUsageLive { seen.append($0) }
+        live.cityGameStarted(game: "monopoly", resumed: false)
+        live.cityGameStarted(game: "orienteering", resumed: true)
+        live.cityGameFinished(game: "mist")
+        live.cityGameFailed(game: "mist", reason: "crash")
+        live.cityGameStarted(game: "play-session", resumed: false)
+        live.cityGameFinished(game: "city-fog")
+        live.cityGameFailed(game: "monopoly", reason: "other")
+        XCTAssertEqual(seen, [.cityGameStarted(.monopoly, resumed: false), .cityGameStarted(.orienteering, resumed: true),
+                              .cityGameFinished(.mist), .cityGameFailed(.mist, reason: .crash)])
+    }
+
     func testARouteReportsStartStopsAndFinishOnce() async {
         let games = Games(); var seen: [UsageMoment] = []
         let usage = L19GamesUsage(games, owner: { 7 }, record: { seen.append($0) })

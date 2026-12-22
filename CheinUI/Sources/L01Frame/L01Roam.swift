@@ -150,18 +150,13 @@ struct RoamPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                     }
-                    // ref handoff/parity-ref-1220/roam.png: the segmented track inset 44 pt (`.xcx-tabs` 46 rpx + R4 seg).
-                    CheinPaperSegmented(
-                        [CheinCopy(zh: "开始漫游", en: "Start roaming").text(lang), CheinCopy(zh: "漫游护照", en: "Roam Passport").text(lang)],
-                        index: Binding(
-                            // Reference roam@signed-out: the gate is the 漫游护照 pane, so that segment reads selected.
-                            get: { signedOut ? 1 : session.roamTab },
-                            set: { next in withAnimation(CheinMotion.glass) { session.roamTab = next } }
-                        )
-                    )
-                    .padding(.horizontal, 44 - CheinPaper.side)
-                    .padding(.top, 6)
-                    .padding(.bottom, 10)
+                    // ui-1 A1/A2 `.rtab`: 开始漫游 / 漫游护照 as text tabs (L01RoamTickets.swift).
+                    RoamTabSwitch(index: Binding(
+                        // Reference roam@signed-out: the gate is the 漫游护照 pane, so that tab reads selected.
+                        get: { signedOut ? 1 : session.roamTab },
+                        set: { next in withAnimation(reduceMotion ? nil : CheinMotion.glass) { session.roamTab = next } }
+                    ))
+                    .padding(.top, 4)
                     if shown == "loc-error" && session.roamTab == 0 {
                         // `banners('loc-error')`: `.xcx-note` under the tabs; 去设置 opens the app's system Settings.
                         L01RoamIntroNote(
@@ -211,8 +206,8 @@ struct RoamPage: View {
                         passportError
                             .transition(.opacity)
                     } else if shown == "passport-loading" {
-                        // `passport('passport-loading')`: fog header skeleton, today's letter, dashes for the four totals.
-                        L01RoamIntroPassportLoading()
+                        // ui-1 A2 loading: placeholder figures, today's letter, redacted totals.
+                        RoamPassportPane(live: live != nil, passport: livePassport, loading: true)
                             .transition(.opacity)
                     } else if shown == "passport-tile" {
                         VStack(alignment: .leading, spacing: 0) {
@@ -232,15 +227,9 @@ struct RoamPage: View {
                             }
                         }
                         .transition(.opacity)
-                    } else if live == nil && !session.firstPassport {
-                        // R4 (`zzzz-r4-1219f.js`): the 护照 segment is the roam-passport seal book on sample data.
-                        L01RoamIntroCityPassport {
-                            taps += 1
-                            session.setState("roam", "tasks")
-                        }
-                        .transition(.opacity)
                     } else {
-                        passport
+                        // ui-1 A2: the mini-program passport with the season strip; the red seal book is gone from this tab.
+                        RoamPassportPane(live: live != nil, passport: livePassport, noStamps: shown == "passport-no-stamps")
                             .transition(.opacity)
                     }
                 }
@@ -249,13 +238,9 @@ struct RoamPage: View {
         }
         .background {
             // `.screen[data-page="roam"].pp-on{background:#000}`: 漫游护照 sits on plain black; the map fades out (.25 s).
-            ZStack {
-                CheinColor.settingsGround
-                // Reference roam@signed-out: the passport gate sits on the plain ground too.
-                L01RoamMap()
-                    .opacity(passportOn || signedOut ? 0 : 1)
-            }
-            .animation(CheinMotion.sheet, value: passportOn)
+            // ui-1 A1: black ground, the map under the design's black fade; 漫游护照 and the sign-in gate on plain black.
+            RoamTabBackdrop(showMap: !(passportOn || signedOut))
+                .animation(reduceMotion ? nil : CheinMotion.sheet, value: passportOn)
             .ignoresSafeArea()
         }
         .overlay { passportZoom }
@@ -321,7 +306,7 @@ struct RoamPage: View {
                 taps += 1
                 session.open(signedOut ? "login" : "me")
             } label: {
-                L01CurrentAvatar(size: L01RoamMetric.avatar)
+                L01CurrentAvatar(size: RoamTabTokens.avatar)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Circle())
             }
@@ -482,53 +467,9 @@ struct RoamPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// `.xcx-cards`: the three mode tickets of the mini-program roam root.
+    /// ui-1 A1 `.tks`: the perforated ticket row (L01RoamTickets.swift). The two city games show in TestFlight builds only.
     private var modeCards: some View {
-        let cards = L01RoamMode.all
-        return VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: CheinRadius.s) {
-                    ForEach(cards) { card in
-                        Button {
-                            taps += 1
-                            if card.id == 0 && shown == "continue" {
-                                // `tickets('continue')`: 继续漫游 resumes the walking map.
-                                session.setState("roam", "map")
-                            } else {
-                                session.open(card.page)
-                            }
-                        } label: {
-                            L01RoamTicket(
-                                index: card.id,
-                                symbol: card.symbol,
-                                title: card.id == 0 && shown == "continue" ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : card.title,
-                                sub: card.sub,
-                                live: card.id == 1 && shown == "teams-live" ? CheinCopy(zh: "附近 2 支队伍在组队", en: "2 teams forming nearby") : nil
-                            )
-                        }
-                        .buttonStyle(L01CardTap())
-                        .accessibilityIdentifier(card.identifier)
-                        .accessibilityLabel(Text(card.label.text(lang)))
-                        .id(card.id)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $cardID)
-            HStack(spacing: 5) {
-                ForEach(cards) { card in
-                    Capsule()
-                        .fill(card.id == (cardID ?? 0) ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .frame(width: card.id == (cardID ?? 0) ? 16 : 6, height: 6)
-                }
-            }
-            .animation(CheinMotion.push, value: cardID)
-            .padding(.top, CheinRadius.xs + 2)
-            .padding(.bottom, 4)
-            .accessibilityHidden(true)
-        }
+        RoamTicketRow(state: shown)
     }
 
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.
@@ -543,8 +484,8 @@ struct RoamPage: View {
                     }
                 } label: {
                     L01Text(index == 0 ? CheinCopy(zh: "附近活动", en: "Nearby events") : CheinCopy(zh: "本城推荐", en: "City picks"))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(peekTab == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(peekTab == index ? RoamTabTokens.ink : RoamTabTokens.mute)
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -659,8 +600,8 @@ struct RoamPage: View {
                         .lineLimit(1)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(tagFree ? L01RoamTone.free : L01RoamTone.place,
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        // ui-1 A1 `.ec .c span`: white tag, black text (black, white and grey only).
+                        .background(RoamTabTokens.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         .padding(.bottom, 4)
                 }
                 L01Text(title)
@@ -999,8 +940,9 @@ private enum L01RoamMetric {
     /// `.xcx-ava`: 77 rpx.
     static let avatar: CGFloat = 41
     /// `.xcx-ac` 540 × 330 rpx (289 × 177 pt), 27 rpx corners.
-    static let cardWidth: CGFloat = 289
-    static let cardHeight: CGFloat = 177
+    /// ui-1 A1 `.ec` 228 × 132.
+    static let cardWidth: CGFloat = RoamTabTokens.cardWidth
+    static let cardHeight: CGFloat = RoamTabTokens.cardHeight
     /// `.rpp-box` 308 rpx, `.rpp-trip` 615 × 398 rpx at 0.52 pt/rpx.
     static let tile: CGFloat = 160
     static let tileRadius: CGFloat = 14

@@ -22,8 +22,8 @@ enum AccountComplianceContractGlue {
         return false
     }
 
-    /// Apply form still calls `deregisterApplyRequest` with `requestId` and `smscode`.
-    /// Multipart apply still calls `AuthRequestBuilder.makeFormRequest`.
+    /// Apply form still calls `deregisterApplyRequest` (field sets: `AccountDeleteApplyForm`).
+    /// Multipart apply still calls `AuthRequestBuilder.makeFormRequest`, SMS only, unchanged.
     static func acceptsApply(_ request: URLRequest, url: URL, baseURL: URL, token: String) -> Bool {
         guard request.httpMethod == "POST",
               let type = request.value(forHTTPHeaderField: "Content-Type"),
@@ -48,27 +48,36 @@ enum AccountComplianceContractGlue {
     }
 
     /// Form body for apply. Returns false when the request is not that form shape.
+    /// st-account-delete: exactly the sets in `AccountDeleteApplyForm` (SMS, WeChat app, Apple with rawNonce,
+    /// each with an optional matching `method`), rebuilt by `deregisterApplyRequest` and compared byte for byte.
     private static func acceptsApplyForm(_ request: URLRequest, baseURL: URL, token: String) -> Bool {
-        if request.httpMethod == "POST",
-           request.value(forHTTPHeaderField: "Content-Type") == AccountPublishMPContract.formContentType,
-           let body = request.httpBody, body.count <= 1024,
-           let text = String(data: body, encoding: .utf8) {
-            var fields: [String: String] = [:]
-            for pair in text.split(separator: "&", omittingEmptySubsequences: false) {
-                let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
-                guard parts.count == 2, fields[parts[0]] == nil else { return false }
-                fields[parts[0]] = parts[1].removingPercentEncoding ?? parts[1]
-            }
-            guard Set(fields.keys) == ["requestId", "smscode"],
-                  let requestID = fields["requestId"], !requestID.isEmpty, requestID.count <= 64,
-                  let code = fields["smscode"], (try? AuthChannelInput.code(code)) == code,
-                  let contract = try? AccountPublishMPContract.deregisterApplyRequest(
-                    baseURL: baseURL, requestID: requestID, smsCode: code, token: token),
-                  contract.httpBody == body else { return false }
-            return true
+        guard request.httpMethod == "POST",
+              request.value(forHTTPHeaderField: "Content-Type") == AccountPublishMPContract.formContentType,
+              let body = request.httpBody, body.count <= maximumApplyFormBytes,
+              let text = String(data: body, encoding: .utf8) else { return false }
+        var fields: [String: String] = [:]
+        for pair in text.split(separator: "&", omittingEmptySubsequences: false) {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, fields[parts[0]] == nil else { return false }
+            fields[parts[0]] = parts[1].removingPercentEncoding ?? parts[1]
         }
-        return false
+        // Only an Apple proof (a JWT) may be larger than the old 1 KiB SMS form.
+        guard AccountDeleteApplyForm.accepts(fields), fields["identityToken"] != nil || body.count <= 1024,
+              let requestID = fields["requestId"] else { return false }
+        var apple: DeregistrationAppleProof?
+        if let identityToken = fields["identityToken"] {
+            guard let proof = DeregistrationAppleProof(identityToken: identityToken, authorizationCode: fields["authorizationCode"],
+                                                       rawNonce: fields["rawNonce"]) else { return false }
+            apple = proof
+        }
+        guard let contract = try? AccountPublishMPContract.deregisterApplyRequest(
+                baseURL: baseURL, requestID: requestID, smsCode: fields["smscode"], wxCode: fields["wxcode"],
+                appleProof: apple, method: fields["method"], token: token) else { return false }
+        return contract.httpBody == body
     }
+
+    /// An Apple identity token (≤ 8 KiB) plus nonce, code and requestId, form-encoded.
+    static let maximumApplyFormBytes = 12_288
 
     private static func matchesContract(_ request: URLRequest, _ contract: URLRequest?) -> Bool {
         guard let contract else { return false }
