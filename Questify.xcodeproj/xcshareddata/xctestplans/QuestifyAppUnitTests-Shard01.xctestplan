@@ -642,6 +642,7 @@
         "StudioRouteSurveyTests",
         "StudioSchemaTests",
         "StudioSiteTests",
+        "StudioStoryValidatorTests",
         "StudioVaultTests",
         "TeamMeetingHandshakeSectionViewTests",
         "TeamMembershipWriteRouteTests",

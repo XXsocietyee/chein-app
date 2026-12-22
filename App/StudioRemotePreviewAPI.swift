@@ -17,6 +17,8 @@ struct StudioReviewVersion {
         let data = Data(copy.document.utf8)
         let story = try StudioStory.decodeDocument(data)
         guard version != project.currentVersion || story.title == project.title else { throw APIError.malformedResponse }
+        // A frozen copy with a local blocker cannot be offered for review.
+        guard StudioTrialSimulation(story: story).publishable else { throw APIError.malformedResponse }
         self.vaultId = index.vaultId
         self.projectId = project.id
         self.version = version
@@ -877,6 +879,24 @@ struct StudioRemoteReport: Decodable {
         return paths.count == expected.count && zip(paths, expected).allSatisfy { received, route in
             received.route == route.id && received.scenes == route.numbers
         }
+    }
+}
+
+extension StudioRemoteReport {
+    /// Fold local blockers into the same check result. A server pass with a local blocker becomes
+    /// "not playable" with no paths, which `matches(_:)` still accepts, so the view is unchanged.
+    func applyingLocalChecks(_ local: StudioValidationReport, for story: StudioStory) -> StudioRemoteReport {
+        let blockers = local.blockers
+        guard !blockers.isEmpty else { return self }
+        let added = blockers.map { issue in
+            Issue(scene: StudioAuthoringGraph.sceneNumber(issue.target.id, in: story),
+                  code: issue.code.rawValue, message: issue.code.message)
+        }
+        var seen = Set<String>()
+        let merged = (playable ? [] : issues) + added
+        return StudioRemoteReport(playable: false, issues: merged.filter {
+            seen.insert("\($0.scene)|\($0.code)").inserted
+        }, paths: [])
     }
 }
 
