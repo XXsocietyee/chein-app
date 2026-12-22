@@ -23,8 +23,8 @@ import Testing
     @Test func usageSwitchStopsAtTwentyChangesAMinute() {
         var window = PrivacyUsageWindow()
         let start = Date(timeIntervalSince1970: 0)
-        for i in 0..<20 { #expect(window.admit(start.addingTimeInterval(Double(i)))) }
-        #expect(!window.admit(start.addingTimeInterval(30)))
-        #expect(window.admit(start.addingTimeInterval(61)))
+        for i in 0..<20 { #expect(window.admit(start.addingTimeInterval(Double(i))) == true) }
+        #expect(window.admit(start.addingTimeInterval(30)) == false)
+        #expect(window.admit(start.addingTimeInterval(61)) == true)
     }
 }
