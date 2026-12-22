@@ -254,7 +254,7 @@ enum StudioSeasonRoute {
     var body: some View {
         List {
             if active {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     Text("按申请时间显示本人虚拟挑战记录（北京时间）。不证明到场，不产生奖励或经营权益。")
                     if let notice { Text(verbatim: notice) }
                     if job != nil { ProgressView() }
@@ -459,7 +459,7 @@ enum StudioSeasonRoute {
                     }
                 }
             }
-        } header: { Text("本周地点挑战 · 功能测试 · 待 UI 设计") }
+        } header: { Text("本周地点挑战 · 功能测试") }
         .privacySensitive()
         .buttonStyle(.borderless)
         .confirmationDialog("确认提交本周记录？", isPresented: Binding(

@@ -452,7 +452,7 @@ struct StudioIdeaStudio: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("功能测试 · 待 UI 设计").font(.footnote).foregroundStyle(.secondary)
+                    Text("功能测试").font(.footnote).foregroundStyle(.secondary)
                     TextField("例如：想当记者，在星光花园解开师徒误会", text: Binding(
                         get: { idea }, set: { idea = $0; session.clear() }
                     ), axis: .vertical)

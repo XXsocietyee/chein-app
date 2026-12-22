@@ -55,7 +55,7 @@ import CheinDesign
                     Button("继续查看") { fetch(cursor) }
                 }
             }
-        } header: { Text("TEST 免费公开作品 · 待 UI 设计") }
+        } header: { Text("TEST 免费公开作品") }
         .disabled(operation != nil)
         .onChange(of: city) { _, _ in reset() }
         .onChange(of: ready) { _, active in if !active { reset() } }
@@ -133,7 +133,7 @@ import CheinDesign
     var body: some View {
         List {
             if current {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     Button("重新读取") { entries = []; cursor = nil; query = UUID() }.disabled(busy)
                     if busy { ProgressView() }
                     if failure { Text("无法核实发布记录，请重试。") }

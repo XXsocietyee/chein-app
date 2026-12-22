@@ -397,7 +397,7 @@ struct StudioReleaseSiteSource {
     @State private var message = ""
 
     var body: some View {
-        Section("TEST 站点核验 · 功能测试 · 待 UI 设计") {
+        Section("TEST 站点核验 · 功能测试") {
             if active {
                 Button("读取本版现场站点") { load() }
                     .accessibilityIdentifier("studio.site.load")

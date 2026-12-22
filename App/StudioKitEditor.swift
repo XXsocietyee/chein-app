@@ -1370,7 +1370,7 @@ struct StudioKitEditor: View {
     private func previewContent(_ snapshot: StudioKitEditorPreview) -> some View {
         VStack {
             HStack {
-                Text("功能测试 · 待 UI 设计").font(.footnote)
+                Text("功能测试").font(.footnote)
                 Spacer()
                 Button("关闭预览") { preview = nil }
                     .accessibilityIdentifier("studio.kit.preview.close")

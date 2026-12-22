@@ -77,7 +77,7 @@ struct StudioRevisionDraft: Codable {
     var body: some View {
         List {
             if api.current {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     Text(verbatim: "《\(item.title)》· 送审第 \(base.version) 版")
                     Button("另存本机新草稿") { recovering = true }
                     if task != nil { ProgressView() }

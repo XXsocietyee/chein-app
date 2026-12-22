@@ -51,10 +51,10 @@ import CheinDesign
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { if run.ending == nil { note(.exit, scene: run.scene) }; dismiss() }.accessibilityIdentifier("radio.close")
                 }
-                if failed || (run.scene > 0 && run.epilogue == nil) {
+                if CityPlaySwitch.admits(.localStudio), failed || (run.scene > 0 && run.epilogue == nil) {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { studio = true } label: {
-                            Label("创作与试玩 · 待 UI 设计", systemImage: "square.and.pencil")
+                            Label("创作与试玩", systemImage: "square.and.pencil")
                         }
                         .accessibilityIdentifier("radio.studio")
                     }
@@ -76,8 +76,10 @@ import CheinDesign
             }
         }
         .sheet(isPresented: $studio) {
-            LocalStoryStudioView { story, version, scene in
-                PlayReviewView(storyID: story, version: version, sceneID: scene)
+            if CityPlaySwitch.admits(.localStudio) {
+                LocalStoryStudioView { story, version, scene in
+                    PlayReviewView(storyID: story, version: version, sceneID: scene)
+                }
             }
         }
         .preferredColorScheme(.dark)
@@ -134,8 +136,10 @@ import CheinDesign
 
     private var studioTools: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button("创作与试玩 · 待 UI 设计") { studio = true }
-                .buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.studio")
+            if CityPlaySwitch.admits(.localStudio) {
+                Button("创作与试玩") { studio = true }
+                    .buttonStyle(.cheinSecondary).accessibilityIdentifier("radio.studio")
+            }
             PlayReviewView(storyID: Self.reviewID, version: 1, sceneID: nil)
         }
     }
@@ -275,11 +279,14 @@ struct RadioPartners: View {
     @State private var paper = false
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker("合作方式", selection: $linked) {
-                Text("单人或同屏").tag(false)
-                Text("附近双机").tag(true)
-            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
-            if linked {
+            // 附近双机 (RadioDuet) only while CityPlaySwitch is on; off, the screen-share path is the only one.
+            if CityPlaySwitch.admits(.nearbyDuet) {
+                Picker("合作方式", selection: $linked) {
+                    Text("单人或同屏").tag(false)
+                    Text("附近双机").tag(true)
+                }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
+            }
+            if linked && CityPlaySwitch.admits(.nearbyDuet) {
                 RadioDuet { done(true) }
             } else {
                 Button(tape ? "母带背面 · 23" : "翻看母带") { tape = true }.accessibilityIdentifier("radio.tape")

@@ -206,11 +206,14 @@ struct StudioTapeObservation {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("合作方式", selection: $linked) {
-                Text("单人或同屏").tag(false)
-                Text("附近双机").tag(true)
-            }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
-            if linked {
+            // 附近双机 (RadioDuet) only while CityPlaySwitch is on; off, the screen-share path is the only one.
+            if CityPlaySwitch.admits(.nearbyDuet) {
+                Picker("合作方式", selection: $linked) {
+                    Text("单人或同屏").tag(false)
+                    Text("附近双机").tag(true)
+                }.pickerStyle(.segmented) // default-ok: short two-way choice inside a game/studio panel (city-play port)
+            }
+            if linked && CityPlaySwitch.admits(.nearbyDuet) {
                 RadioDuet(challenge: challenge) { done(challenge.combined) }
             } else {
                 if sawTop { Text("上半张 · \(challenge.top)") }

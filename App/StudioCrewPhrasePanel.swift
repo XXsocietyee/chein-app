@@ -32,7 +32,7 @@ import SwiftUI
     }
 
     var body: some View {
-        DisclosureGroup("本队短句 · TEST 功能测试，待 UI 设计", isExpanded: $expanded) {
+        DisclosureGroup("本队短句 · TEST 功能测试", isExpanded: $expanded) {
             if active {
                 VStack(alignment: .leading, spacing: 12) {
                     if !status.isEmpty { Text(status) }

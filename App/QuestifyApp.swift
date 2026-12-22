@@ -43,13 +43,20 @@ struct QuestifyApp: App {
                 appRoot
                 #endif
             }
-            .environment(\.localEpisode, { AnyView(RadioEpisodeView()) })
+            .environment(\.localEpisode, localEpisode)
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
             .cheinAccentTint()
         }
+    }
+
+    /// City play: the radio row on home exists only while `CityPlaySwitch` is on (Debug). Release passes nil,
+    /// so `L01HomeA1` draws no row and no gap, and nothing else opens the radio, its duet or the local studio.
+    private var localEpisode: (@MainActor () -> AnyView)? {
+        guard CityPlaySwitch.admits(.radioRow) else { return nil }
+        return { AnyView(RadioEpisodeView()) }
     }
 
     @ViewBuilder private var appRoot: some View {

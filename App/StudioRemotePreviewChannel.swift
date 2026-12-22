@@ -1089,7 +1089,7 @@ struct StudioClipStage: Hashable {
                 Text(verbatim: "本局队友互动")
             } footer: {
                 if room.kind == .partners && room.discussionEnabled == true {
-                    Text("功能测试 · 待 UI 设计。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。")
+                    Text("功能测试。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。")
                 } else {
                     Text(verbatim: room.finished
                          ? "本局已结束，仅可向队友送感谢星。"

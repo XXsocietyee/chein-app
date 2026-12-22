@@ -173,7 +173,7 @@ struct StudioTrialPanel: View {
 
         List {
             Section {
-                Text("功能测试 · 待 UI 设计")
+                Text("功能测试")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
 

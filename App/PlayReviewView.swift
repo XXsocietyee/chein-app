@@ -32,7 +32,7 @@ private struct ReviewCSV: Transferable, Equatable {
     private let names = ["城市关联", "玩法深度", "开场", "操作反馈", "人物情感", "选择后果", "视听", "合作", "可及性", "回味"]
     private let actions = ["进入", "求助", "答错", "解决", "完成故事", "中途退出", "重玩"]
     var body: some View {
-        DisclosureGroup("本机试玩评审 · 待 UI 设计", isExpanded: $expanded) {
+        DisclosureGroup("本机试玩评审", isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("自愿记录本机所有主题的试玩次数，最多保留最近 512 条场景记录。只在你主动分享时导出，关闭将清空本机记录。")
                 Toggle("开启本机试玩记录", isOn: Binding(get: { enabled }, set: { value in

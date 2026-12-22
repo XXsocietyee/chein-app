@@ -292,7 +292,7 @@ private enum StudioReviewSelection: Identifiable {
     var body: some View {
         List {
             if api.current {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     Button("刷新送审记录") { reference = nil; comparison = ""; load(next: false) }
                     if let reference {
                         Text(verbatim: "参照 · 《\(reference.title)》#\(reference.id)")
@@ -395,7 +395,7 @@ private enum StudioReviewSelection: Identifiable {
         NavigationStack {
             List {
                 if api.current {
-                    Section("功能测试 · 待 UI 设计") {
+                    Section("功能测试") {
                         if let version {
                             Text(verbatim: "《\(version.title)》· 云端第 \(version.version) 版")
                         }
@@ -570,7 +570,7 @@ private enum StudioReviewSelection: Identifiable {
     var body: some View {
         List {
             if api.current {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     if !reportsOnly {
                         Text("切换或回滚默认邀请码时，打开目标版本。仅限同一项目已上架的审核版本。")
                     }

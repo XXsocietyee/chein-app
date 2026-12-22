@@ -142,7 +142,7 @@ struct StudioPersonalMemoryPanelState {
     }
 
     var body: some View {
-        DisclosureGroup("我的私密记忆 · 功能测试 · 待 UI 设计", isExpanded: Binding(
+        DisclosureGroup("我的私密记忆 · 功能测试", isExpanded: Binding(
             get: { active && state.expanded },
             set: { open in
                 if open, let scope {

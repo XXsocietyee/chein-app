@@ -52,7 +52,7 @@ private struct StudioPlay: Identifiable {
                 if unreadable {
                     Text("本机草稿暂时无法读取，原文件已保留。请解锁设备后重新打开。")
                 } else if loaded {
-                    Section("功能测试 · 待 UI 设计") {
+                    Section("功能测试") {
                         #if DEBUG
                         if let vaultAPI, vaultAPI.current {
                             Button("TEST 我的云端版本") { vaultVisit = StudioVaultVisit(api: vaultAPI) }

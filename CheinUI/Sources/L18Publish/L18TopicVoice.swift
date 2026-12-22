@@ -85,7 +85,7 @@ public enum L18TopicVoiceEvent: Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L18Label(copy: c("功能测试 · 待 UI 设计。试录只供本机回放，关闭面板或离开前台即清除，不进草稿或审核。", "Test controls · UI pending. Recordings stay on this device until you close this panel or leave the app. Excluded from drafts and review."), style: .caption, color: CheinColor.textSecondary)
+            L18Label(copy: c("功能测试。试录只供本机回放，关闭面板或离开前台即清除，不进草稿或审核。", "Test controls. Recordings stay on this device until you close this panel or leave the app. Excluded from drafts and review."), style: .caption, color: CheinColor.textSecondary)
             if notebook == nil {
                 L18Label(copy: c("当前账号无法试录，登录后请重新打开编辑器。", "Sign in and reopen the editor to try recording."), style: .footnote, color: CheinColor.textSecondary)
             } else if trial.running {

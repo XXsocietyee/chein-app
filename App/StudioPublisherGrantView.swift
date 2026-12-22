@@ -33,7 +33,7 @@ import CheinDesign
                         Button("重试已确认的申请操作") { perform(retry) }
                             .accessibilityIdentifier("studio.publisher.grant.retry")
                     }
-                } header: { Text("TEST 功能测试 · 待 UI 设计") }
+                } header: { Text("TEST 功能测试") }
                 footer: { Text("仅限个人在 TEST 公开发布免费作品。资格通过后仍需逐个作品审核和发布。") }
                 if verified, let prior {
                     TimelineView(.periodic(from: .now, by: 1)) { tick in

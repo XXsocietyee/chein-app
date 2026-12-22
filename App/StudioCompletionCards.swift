@@ -183,7 +183,7 @@ struct StudioCompletionPage: Decodable, Sendable {
     var body: some View {
         List {
             if active {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     Button("刷新我的凭证") { load() }
                     if pending != nil { ProgressView() }
                     if let notice { Text(verbatim: notice) }

@@ -216,7 +216,7 @@ struct RetestTarget: Identifiable {
     var id: StudioRetestScope { scope }
 }
 
-/// TEST-only publisher readback, 待 UI 设计. No local copies of account-scoped results.
+/// TEST-only publisher readback. No local copies of account-scoped results.
 @MainActor struct StudioPublisherView: View {
     @ObservedObject var session: AppSession
     let api: StudioRemoteAPI
@@ -452,7 +452,7 @@ struct StudioWeekPicker: View {
                         }
                         if operation != nil { ProgressView() }
                         if !message.isEmpty { Text(verbatim: message) }
-                    } header: { Text("TEST 功能测试 · 待 UI 设计") }
+                    } header: { Text("TEST 功能测试") }
                     if let fields = Binding($draft) {
                         Section {
                             field("观察现象与证据", fields.observation, "observation")

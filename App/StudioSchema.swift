@@ -128,7 +128,7 @@ struct StudioSchemaDocument: Decodable, FileDocument {
     var body: some View {
         List {
             if active {
-                Section("功能测试 · 待 UI 设计") {
+                Section("功能测试") {
                     Text("只核对格式和玩法清单，不上传草稿。格式一致仍需服务端预检、素材授权和发布审核。")
                     Button("核对两版创作格式") {
                         reset()
