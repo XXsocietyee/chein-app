@@ -195,6 +195,7 @@ final class L11CheckoutLive: L11CheckoutData {
 
     /// The main button of an official event, from the same state machine as the old page (`OfficialEvent.detailCTA`).
     /// Only `.signUp` ever sends a request. The server sends no "full" flag: a full event is its refusal sentence.
+    /// `recruitmentBlocked` is a mark for merchants (a partner is missing); players still sign up, as on the server and MP.
     static func officialAction(_ event: OfficialEvent, signedIn: Bool, merchant: Bool, canSignUp: Bool) -> L11LiveAction {
         switch event.detailCTA {
         case .offline, .ended, .settling: return .unavailable(copy("活动已结束", "Event ended"))
@@ -206,7 +207,6 @@ final class L11CheckoutLive: L11CheckoutData {
         case .unavailable: return .unavailable(copy("暂不可报名", "Can’t sign up"))
         case .signup: break
         }
-        if event.recruitmentBlocked == true { return .unavailable(copy("暂不可报名", "Can’t sign up")) }
         guard signedIn else { return .signIn }
         if merchant { return .unavailable(copy("商家账号不能报名", "Merchant accounts can’t sign up")) }
         guard canSignUp else { return .notice(copy("当前账号无法报名官方活动", "This account can’t sign up for official events")) }

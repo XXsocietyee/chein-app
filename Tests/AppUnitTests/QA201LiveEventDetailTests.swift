@@ -363,8 +363,7 @@ import L11Checkout
         let cases: [(String, L11LiveCopy)] = [
             (#","paused":true"#, L11LiveCopy(zh: "活动已暂停", en: "Event paused")),
             (#","status":5"#, L11LiveCopy(zh: "活动已结束", en: "Event ended")),
-            (#","status":1"#, L11LiveCopy(zh: "报名即将开放", en: "Opens soon")),
-            (#","recruitmentBlocked":true,"recruitmentBlockedReason":"招募已关闭""#, L11LiveCopy(zh: "暂不可报名", en: "Can’t sign up"))
+            (#","status":1"#, L11LiveCopy(zh: "报名即将开放", en: "Opens soon"))
         ]
         for (fields, copy) in cases {
             // The last value of a repeated JSON key is not defined, so the status is replaced instead.
@@ -379,6 +378,10 @@ import L11Checkout
             await model.signUp(refresh: page.refresh(model))
             XCTAssertTrue(page.wire.paths.isEmpty, fields)
         }
+        // The merchant mark does not stop a player.
+        let marked = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2,"recruitmentBlocked":true}"#.utf8))
+        XCTAssertEqual(L11CheckoutLive.officialAction(marked, signedIn: true, merchant: false, canSignUp: true), .signUp)
+        XCTAssertEqual(L11CheckoutLive.officialAction(marked, signedIn: false, merchant: false, canSignUp: true), .signIn)
         let merchant = SignupPage(account: 7, event: try officialEvent())
         merchant.merchant = true
         let model = merchant.open()
