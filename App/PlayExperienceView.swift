@@ -1855,6 +1855,12 @@ struct PlayThemeMusicKey: Equatable {
     }
 }
 
+/// QA-097: restart key for the recorded special-game read: the session play/nodes named and the game object's lifetime.
+private struct RecordedAdvancedRestoreKey: Equatable {
+    let sessionID: Int?
+    let lifetimeID: String?
+}
+
 @MainActor private struct PlayExperienceNodeView: View {
     private var journeyNodeNames: [Int: String] {
         Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
@@ -2014,9 +2020,32 @@ struct PlayThemeMusicKey: Equatable {
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
+            // QA-097: on return, show what the server recorded for this stop's special game. A read only, never start.
+            // The id has both parts: a new route read makes a new game object for the same session, and that
+            // object must read again. `canRestoreRecorded` stops a second read on an object that already has a state.
+            .task(id: RecordedAdvancedRestoreKey(sessionID: node?.recordedAdvancedSessionID, lifetimeID: advanced?.readLifetimeID)) {
+                await restoreRecordedAdvanced()
+            }
             .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
 
+
+    /// QA-097: reads the session play/nodes named for this stop (no request when NOT_STARTED or not told).
+    /// COMPLETED with the base task ready opens the plain question, as 继续 does today. A failed read changes nothing.
+    private func restoreRecordedAdvanced() async {
+        guard let advanced, let node, node.hasAdvancedPrerequisite else { return }
+        guard let sessionID = node.recordedAdvancedSessionID else { return }
+        let told = node.advancedGameState
+        let restored = await advanced.restoreRecorded(sessionID: sessionID)
+        guard PlayAdvancedRecordedRestore.opensBaseTask(told: told, restored: restored) else { return }
+        guard let restored else { return }
+        // The context is read after the read, and used only while this game object's read lifetime is still the
+        // current one. A route read during the state read retires the lifetime: the coordinator then refuses the
+        // state itself, and the new object reruns this task. `acceptAdvanced` still checks run, activity and stop.
+        guard advanced.hasCurrentReadLifetime else { return }
+        let context = model.interactionContext
+        try? model.acceptAdvanced(restored, context: context)
+    }
 
     @ViewBuilder
     private func nodeList(context: PlayInteractionContext?) -> some View {
