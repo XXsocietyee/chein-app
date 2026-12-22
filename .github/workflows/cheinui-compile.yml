@@ -85,6 +85,25 @@ jobs:
           retention-days: 5
           if-no-files-found: error
         continue-on-error: true
+      - name: Pack a small copy without debug symbols
+        id: smallapp
+        if: steps.simapp.outcome == 'success' && steps.simapp.outputs.kind == 'adhoc'
+        timeout-minutes: 8
+        run: |
+          mkdir -p small-app
+          tools/ci/pack_small_sim_app.sh DerivedData-App/Build/Products/Debug-iphonesimulator/Questify.app \
+            "small-app/Questify-sim-arm64-small-$GITHUB_SHA"
+        continue-on-error: true
+      - name: Upload the small copy
+        if: steps.smallapp.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Questify-sim-arm64-small-${{ github.sha }}
+          path: small-app/*
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+        continue-on-error: true
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |
