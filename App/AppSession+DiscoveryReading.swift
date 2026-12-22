@@ -92,8 +92,14 @@ extension AppSession {
         let transition = AccountPersistenceTransition.classify(
             rememberedAccountID: rememberedPersistenceAccountID, nextAccountID: nextID)
         if let nextID { rememberedPersistenceAccountID = nextID }
+        noteWidgetOwner(nextID)
         guard let transition, let namespace = storageScope?.service else { return }
         _ = AccountScopedPersistence.apply(transition, namespace: namespace, defaults: sessionDefaults)
+    }
+
+    /// Widgets and Lock Screen cards outlive the process, so a restore that ends signed out calls this too.
+    func noteWidgetOwner(_ accountID: Int?) {
+        QuestWidgetBoardPublisher.ownerChanged(to: accountID, namespace: storageScope?.service ?? "", defaults: sessionDefaults)
     }
 
     static func playContinuationDefaultsKeys(

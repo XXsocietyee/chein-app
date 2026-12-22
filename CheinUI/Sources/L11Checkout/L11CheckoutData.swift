@@ -1,0 +1,157 @@
+import CheinRoute
+import SwiftUI
+import CheinDesign
+
+// QA-201: live data for `activity-detail` and `official-detail`. The two pages read different tables:
+// `activity-detail` is a normal activity (`cms_activity`, MP pages/activity/detail → `POST api/activity/info`, form
+// field `id`), `official-detail` an official event (`official_event`, MP pages/activity/official-detail →
+// `GET api/official/events/{id}`). Both reads are public, so a guest reads them without a token.
+// Every field is optional: a field the server does not send is hidden, never filled with a sample.
+
+/// Result of one detail read.
+public enum L11LiveRead<Value: Sendable & Equatable>: Sendable, Equatable {
+    case loaded(Value)
+    /// The id does not exist (or is no longer public): 活动不存在.
+    case notFound
+    /// A club-only activity for a viewer outside the club: the server sends no body, only its gate sentence.
+    case clubOnly(message: String?)
+    /// The host cancelled it and the server sends no body (`errorCode == ACTIVITY_CANCELLED`).
+    case cancelled
+    /// Offline, refused or unreadable. The page offers 重试.
+    case failed
+}
+
+/// Where a loaded event stands. Drives the badge and the main button.
+public enum L11LiveStage: String, Sendable, Equatable {
+    case open, upcoming, full, ended, cancelled, paused
+}
+
+/// The main button of a loaded page.
+public enum L11LiveAction: Sendable, Equatable {
+    /// A guest: 登录后报名 sends them to sign in and back to this event.
+    case signIn
+    /// A signed-in viewer can open the app's existing live sign-up flow for this event.
+    case signUp
+    /// Already signed up: 已报名 (opens nothing).
+    case signedUp
+    /// No button that does anything: shown disabled with this reason.
+    case unavailable(L11LiveCopy)
+}
+
+/// Server text is shown as is in both languages; app sentences carry both.
+public struct L11LiveCopy: Sendable, Equatable {
+    public let zh: String
+    public let en: String
+    public init(zh: String, en: String) { self.zh = zh; self.en = en }
+    public init(server text: String) { zh = text; en = text }
+    func text(_ lang: CheinLang) -> String { lang == .en ? en : zh }
+}
+
+public struct L11LiveTicket: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    /// nil: the server sent no price (no price is shown). 0: free.
+    public let price: Double?
+    /// nil: unknown stock (no count is shown).
+    public let left: Int?
+    public let when: String?
+    public let closed: Bool
+
+    public init(id: String, name: String, price: Double?, left: Int?, when: String?, closed: Bool) {
+        self.id = id; self.name = name; self.price = price; self.left = left; self.when = when; self.closed = closed
+    }
+
+    public var soldOut: Bool { left.map { $0 <= 0 } ?? false }
+}
+
+public struct L11LiveActivity: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let coverURL: String?
+    public let stage: L11LiveStage
+    /// Server `stateText` (进行中 / 即将开始 …); nil falls back to the stage word.
+    public let statusText: String?
+    public let dateText: String?
+    public let category: String?
+    public let place: String?
+    public let joined: Int?
+    /// Average rating as text, only when the server sent reviews to back it.
+    public let rating: String?
+    public let reviewCount: Int?
+    public let about: String?
+    public let host: String?
+    public let hostIsShop: Bool
+    public let tickets: [L11LiveTicket]
+    public let action: L11LiveAction
+
+    public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
+                category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
+                host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction) {
+        self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
+        self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
+        self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
+        self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action
+    }
+}
+
+public struct L11LiveMission: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let detail: String?
+    public let done: Bool?
+    public init(id: String, title: String, detail: String?, done: Bool?) {
+        self.id = id; self.title = title; self.detail = detail; self.done = done
+    }
+}
+
+public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let subtitle: String?
+    public let coverURL: String?
+    public let stage: L11LiveStage
+    public let city: String?
+    public let dateText: String?
+    public let participants: Int?
+    public let story: String?
+    public let missions: [L11LiveMission]
+    /// The server's own pause / recruitment-closed sentence, when it sends one.
+    public let notice: String?
+    public let action: L11LiveAction
+
+    public init(id: String, title: String, subtitle: String?, coverURL: String?, stage: L11LiveStage, city: String?,
+                dateText: String?, participants: Int?, story: String?, missions: [L11LiveMission], notice: String?,
+                action: L11LiveAction) {
+        self.id = id; self.title = title; self.subtitle = subtitle; self.coverURL = coverURL; self.stage = stage
+        self.city = city; self.dateText = dateText; self.participants = participants; self.story = story
+        self.missions = missions; self.notice = notice; self.action = action
+    }
+}
+
+/// The app registers one live implementation (`App/CheinDataL11CheckoutLive.swift`). With none registered (previews,
+/// CheinHost, tests) the pages keep the standalone preview or the honest unavailable page.
+@MainActor
+public protocol L11CheckoutData: AnyObject {
+    var isSignedIn: Bool { get }
+    func activity(id: String) async -> L11LiveRead<L11LiveActivity>
+    func officialEvent(id: String) async -> L11LiveRead<L11LiveOfficialEvent>
+    /// The app's existing live sign-up flow for the activity last read with this id, or nil when there is none.
+    func registration(activityID: String) -> AnyView?
+}
+
+enum L11LiveIDs {
+    /// Both tables use positive numeric ids. Anything else is an incomplete link and is never sent.
+    static func valid(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...18).contains(trimmed.count), trimmed.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let value = Int64(trimmed), value > 0 else { return nil }
+        return String(value)
+    }
+}
+
+/// The L11 pages that have a live read. Checkout, the receipt and the attendee picker stay unavailable in the live app.
+public enum L11LiveDetailRoute {
+    public static let pageIDs: Set<String> = ["activity-detail", "official-detail"]
+    public static func isLive(_ pageID: String) -> Bool { pageIDs.contains(pageID) }
+}

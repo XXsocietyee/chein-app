@@ -359,7 +359,9 @@ extension L14Session {
                 self.l14ForceState("unknown")
                 self.chime(.warning)
             case .signedOut:
-                self.l14ForceState("signed-out")
+                // The session expired on save: keep the typed title on the form.
+                self.l14ForceState(settled)
+                self.say(L14Copy.titleSignIn, .warning)
             case .failed:
                 self.l14ForceState("failed")
                 self.chime(.error)

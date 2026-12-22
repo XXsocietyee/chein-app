@@ -27,6 +27,7 @@ import QuestifyCore
     private var observer: (@MainActor () -> Void)?
     /// Distance and settlement facts frozen before the controller clears the record on archive.
     private var lastDistanceMeters: Double = 0
+    private var lastPlaceCount = 0
     private var uploadedSessions: Set<Int> = []
     private var publishedSessions: Set<Int> = []
     private static let purposeKey = "roamLivePurposeAcceptedV1"
@@ -55,6 +56,7 @@ import QuestifyCore
         guard let owner = recorder() else { onChange(); return }
         owner.onChange = { [weak self] in self?.changed() }
         ActiveSessionStore.shared.setRoamScreenVisible(true)
+        L03FogMemoryLive.shared.load(session: session) // ui-1 fog-memory: earlier walks, background read
         owner.setForeground(foreground)
         owner.prepare()
         changed()
@@ -76,10 +78,15 @@ import QuestifyCore
 
     private func changed() {
         if let owner = controller {
-            if let record = owner.record { lastDistanceMeters = record.distanceMeters }
+            if let record = owner.record { keep(record) }
             if owner.phase == .finished { settled(owner) }
         }
         observer?()
+    }
+
+    private func keep(_ record: RoamLiveRecord) {
+        lastDistanceMeters = record.distanceMeters
+        lastPlaceCount = record.confirmedPOIIDs.count + record.confirmedShops.count
     }
 
     // MARK: snapshot
@@ -210,12 +217,14 @@ import QuestifyCore
             CYPermissionSystemPrompt.notePrimed(.location)
         }
         let target: AppSession? = session
+        let walking = owner.record != nil
         await SessionOfflineSyncModel.shared.performWriteOptIn(
             environmentSession: target,
             routes: ["/api/roam/reveal", "/api/compliance/consents"]
         ) {
             await owner.start(purposeAccepted: true, presenceAccepted: presence)
         }
+        if !walking, owner.record != nil { session?.recordUsage(.roamStarted) }
         changed()
     }
 
@@ -245,7 +254,7 @@ import QuestifyCore
 
     func finish() async {
         guard let owner = controller else { return }
-        if let record = owner.record { lastDistanceMeters = record.distanceMeters }
+        if let record = owner.record { keep(record) }
         await owner.finish()
         changed()
     }
@@ -270,8 +279,12 @@ import QuestifyCore
         guard let owner = controller, let raw = Int(placeID),
               let place = owner.places.first(where: { $0.id == raw }) else { return .failed }
         let shop: Bool = place.type == 2
+        let known = owner.actionConfirmed(place, shop: shop)
         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
-        if owner.actionConfirmed(place, shop: shop) { return .confirmed }
+        if owner.actionConfirmed(place, shop: shop) {
+            if !known { session?.recordUsage(.roamPlaceReached(placeID: place.id)) }
+            return .confirmed
+        }
         if owner.actionUnresolved(place, shop: shop) { return .unresolved }
         if let failure = owner.error as? RoamLiveFailure, failure == .outOfRange {
             return .tooFar(meters: owner.gapMeters(place, shop: shop))
@@ -292,6 +305,7 @@ import QuestifyCore
     private func settled(_ owner: RoamLiveSessionController) {
         guard let id = owner.completedHistory?.serverSessionID else { return }
         if publishedSessions.insert(id).inserted {
+            session?.recordUsage(.roamFinished(sessionID: id, shops: owner.settlement?.result?.sessionShops ?? 0, places: lastPlaceCount))
             let reader: RoamFinishedHistoryReader = owner.makeFinishedHistoryReader()
             QuestWidgetBoardPublisher.roamHistory((try? reader.history()) ?? [])
         }
@@ -311,13 +325,17 @@ extension L03RoamWalkLive: L03RoamMapSurface {
     func walkMap(_ scene: L03WalkMapScene, onPlace: @escaping @MainActor (String) -> Void) -> AnyView {
         let record: RoamLiveRecord? = controller?.record
         let fog: FogPresentation? = RoamLiveFogProjection.make(record: record, owner: record?.clientSessionKey).map { FogPresentation($0) }
-        return AnyView(L03WalkRealMap(scene: scene, fog: fog, onPlace: onPlace))
+        return AnyView(L03WalkRealMap(scene: scene, fog: fog, memory: L03FogMemoryLive.shared,
+                                      identity: session?.roamTileMemoryReader.identity, onPlace: onPlace))
     }
 }
 
 private struct L03WalkRealMap: View {
     let scene: L03WalkMapScene
     let fog: FogPresentation?
+    /// ui-1 fog-memory: earlier walks' tiles for `identity` only (L03FogMemoryOverlay in CheinDataL03RoamLiveLive.swift).
+    @ObservedObject var memory: L03FogMemoryLive
+    let identity: RoamExperienceIdentity?
     let onPlace: @MainActor (String) -> Void
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selection: String?
@@ -346,11 +364,8 @@ private struct L03WalkRealMap: View {
                 .mapControls { MapCompass() }
                 .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
                 .overlay {
-                    if let fog {
-                        FogMapOverlay(fog: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
+                    L03FogMemoryOverlay(today: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision,
+                                        memory: memory, identity: identity)
                 }
                 .onChange(of: selection) { _, id in
                     guard let id else { return }

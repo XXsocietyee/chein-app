@@ -233,9 +233,21 @@ final class L01Session: ObservableObject {
         return false
     }
 
+    /// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed. Only pages checked to have no
+    /// bottom button bar, no text or search field, no full-screen map, video or game are listed; every other
+    /// pushed page still hides the bar. The shell hides it again once a listed page goes deeper in its own stack.
+    static let pagesKeepingDock: Set<String> = [
+        "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
+        "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
+        "club-calendar", "my-teams", "participation-list", "order-list", "ticket-wallet", "coupon-wallet",
+        "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
+    ]
+
+    /// The bar shows on a pushed page only when every page in the stack keeps it: a flow further down
+    /// (sign-in, onboarding, checkout, account deletion) keeps it hidden on the pages it opens, like `legal`.
     var hidesDock: Bool {
-        if !stack.isEmpty { return true }
         if rootID.hasPrefix("onb-") { return true }
+        if !stack.isEmpty { return !stack.allSatisfy(Self.pagesKeepingDock.contains) }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }
@@ -352,7 +364,9 @@ final class L01Session: ObservableObject {
         }
         cardOrigin = fromCard
         self.params[dest] = params
+        // The collapsed dock is a root-page scroll state; a pushed page that shows the bar shows it in full.
         stack.append(dest)
+        if !hidesDock { dockCollapsed = false }
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
     }
@@ -670,9 +684,9 @@ final class L01Session: ObservableObject {
     func shareOutcome(_ index: Int) {
         let copies = [
             CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"),
-            CheinCopy(zh: "已分享到朋友圈", en: "已 Share to Moments"),
+            CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"),
             CheinCopy(zh: "已复制链接", en: "Link copied"),
-            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster 已生成，长按可 Save"),
+            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save"),
             CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
         ]
         // F10: the sheet has no real share target or link; outside previews say so instead of a fake success.
@@ -959,7 +973,7 @@ struct L01FolderTabs: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Text("\(counts.indices.contains(i) ? counts[i] : 0)")
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .padding(.horizontal, CheinRadius.xs)
                             .frame(minHeight: CheinRadius.l)
                             .background(CheinColor.accent, in: Capsule())

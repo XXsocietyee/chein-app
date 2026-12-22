@@ -9,7 +9,8 @@ import Foundation
 /// - Fixture tickets: `chein://ticket/<fixtureId>` (string ids such as `k1`) while the fixture world is on.
 ///
 /// The result is only a page id and params for the native frame (`CheinOpenRequest`); it grants nothing, and every
-/// destination keeps its own sign-in and data gating. Documented in `handoff/QA-DEBUG-ENTRIES.md`.
+/// destination keeps its own sign-in and data gating (under `--fixture-world` the gameplay pages skip their live-app
+/// redirects and 票夹 shows the fixture tickets to a guest). Documented in `handoff/QA-DEBUG-ENTRIES.md`.
 public struct CheinDebugPageLink: Equatable, Sendable {
     public let page: String
     /// Query items as given; `state` (when present) is the page state the frame applies before opening.

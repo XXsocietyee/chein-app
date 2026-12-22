@@ -1166,5 +1166,21 @@
   "playkit.scan.scopeLine": {
     "en": "Only confirms this stop's task code",
     "zh-Hans": "仅确认这一站的任务码"
+  },
+  "playkit.accusation.statements": {
+    "en": "Your reasoning",
+    "zh-Hans": "你的推理"
+  },
+  "playkit.accusation.statementsWrong": {
+    "en": "The reasoning doesn't hold yet. Keep investigating.",
+    "zh-Hans": "推理还不成立，继续调查"
+  },
+  "playkit.closeHint %lld": {
+    "en": "Close: %lld or fewer wrong",
+    "zh-Hans": "很接近了：%lld 处或更少错误"
+  },
+  "playkit.accusation.pickStatement": {
+    "en": "Choose",
+    "zh-Hans": "请选择"
   }
 }

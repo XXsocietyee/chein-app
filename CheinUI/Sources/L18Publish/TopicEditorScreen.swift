@@ -15,6 +15,7 @@ struct TopicEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
+    @State private var signInResume: String?
     @State private var form: Draft
     /// The draft as it was opened (or last saved): Cancel asks before dropping anything past it.
     @State private var baseline: Draft
@@ -308,6 +309,7 @@ struct TopicEditorScreen: View {
             undo = nil
             undoFloating = false
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task { await loadLive() }
         .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
         .onChange(of: mediaItem) { _, item in
@@ -439,7 +441,7 @@ struct TopicEditorScreen: View {
                 ProgressView()
             } else {
                 Button(action: finishEditing) {
-                    L18Label(copy: c("完成", "Done"), style: .body, weight: .semibold)
+                    L18ConfirmLabel(copy: c("完成", "Done"))
                 }
                 .disabled(busy != nil || live == "submitting")
             }
@@ -639,7 +641,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Toggle("", isOn: castOnBinding)
                             .labelsHidden()
-                            .tint(CheinColor.success)
+                            .toggleStyle(CheinToggleStyle())
                             .accessibilityLabel(c("角色露面", "Show characters").text(lang))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -1754,7 +1756,7 @@ struct TopicEditorScreen: View {
         staticRow(icon: icon, title: title, sub: sub) {
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .accessibilityLabel(title.text(lang))
         }
         .cheinHaptic(.selection, trigger: isOn.wrappedValue)
@@ -2033,6 +2035,7 @@ struct TopicEditorScreen: View {
             markDirty()
             buzz.play(.selection)
         case .signedOut:
+            signInResume = live
             live = "signed-out"
         case .unavailable:
             buzz.play(.warning)
@@ -2099,6 +2102,7 @@ struct TopicEditorScreen: View {
             report(c("已提交审核", "Submitted for review"))
             return
         case .signedOut:
+            signInResume = "step3"
             live = "signed-out"
             return
         case .invalid(let missing):
@@ -3274,7 +3278,7 @@ struct TopicEditorScreen: View {
                                         Circle().fill(on ? CheinColor.accent : CheinColor.ground.opacity(0.25))
                                         Circle().strokeBorder(on ? CheinColor.accent : CheinColor.textPrimary, lineWidth: 1.5)
                                         if on {
-                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.primaryText)
                                         }
                                     }
                                     .frame(width: 22, height: 22)
@@ -5131,7 +5135,7 @@ extension TopicEditorScreen {
                             if on {
                                 Text("1")
                                     .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .foregroundStyle(CheinColor.primaryText)
                                     .frame(width: 22, height: 22)
                                     .background(CheinColor.accent, in: Circle())
                                     .padding(6)
@@ -5385,7 +5389,7 @@ extension TopicEditorScreen {
         let on = wheel.y == wheel.vy && wheel.m == wheel.vm && wheel.d == day
         let today = wheel.vy == 2026 && wheel.vm == 12 && day == 12
         let past = wheel.vy < 2026 || (wheel.vy == 2026 && (wheel.vm < 12 || day < 12))
-        let ink: Color = on ? CheinColor.textPrimary : (today ? CheinColor.accent : CheinColor.textPrimary)
+        let ink: Color = on ? CheinColor.primaryText : (today ? CheinColor.accent : CheinColor.textPrimary)
         return Button {
             withAnimation(CheinMotion.pop) {
                 wheel.y = wheel.vy
@@ -5402,6 +5406,8 @@ extension TopicEditorScreen {
                 .background {
                     if on {
                         Circle().fill(CheinColor.accent).frame(width: 42, height: 42)
+                    } else if today {
+                        Circle().strokeBorder(CheinColor.textSecondary, lineWidth: 1).frame(width: 42, height: 42)
                     }
                 }
                 .contentShape(Rectangle())

@@ -34,6 +34,7 @@ struct L17MyProjects: View {
     private func load(_ tab: Int) async {
         guard let provider, provider.l17SignedIn else { return }
         let kind = Self.kind(tab)
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { return }
         if L17LiveCache.projects[kind] == nil { livePhase[tab] = "loading" }
         switch await provider.l17MyProjects(kind: kind) {
         case .loaded(let rows):
@@ -67,6 +68,7 @@ struct L17MyProjects: View {
                     .padding(.top, CheinRadius.xs / 2)
             }
             bodyForState
+                .u3MyProjectsTemplates(tab: tab, phase: phase, session: $session)
                 .padding(.bottom, L17Metric.section)
         }
         .refreshable { await refresh() }
@@ -85,6 +87,7 @@ struct L17MyProjects: View {
         guard !["signed-out", "no-permission", "loading", "error"].contains(phase) else { return false }
         if tab == 2 && ["tpl-denied", "tpl-loading", "tpl-error"].contains(session.pageState) { return false }
         if session.pageState == "empty" { return false }
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { return false }
         switch tab {
         case 1: return !live("activity").isEmpty
         case 2: return !live("template").isEmpty || !saved.isEmpty
@@ -328,6 +331,7 @@ struct L17MyProjects: View {
     }
 
     private func refresh() async {
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { NotificationCenter.default.post(name: U3MyProjectsTemplatesRefresh.name, object: nil); return }
         if provider != nil {
             await load(tab)
             return

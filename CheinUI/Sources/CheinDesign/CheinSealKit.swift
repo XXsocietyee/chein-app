@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Direction A 朱印 (proto/integrated-1218 `core/a1-skin-1219f.js`): the warm paper-black player canvas and its kit.
+/// Direction A 朱印 (proto/integrated-1218 `core/a1-skin-1219f.js`): the black player canvas and its kit (neutral since U10).
 /// handoff/NATIVE-HTML-PARITY-1220.md: the HTML is the visual spec; these draw it, the system supplies behaviour.
 public enum CheinSealTone {
     // One palette (CheinPalette.player): the seal kit reads the same roles as every other page.
@@ -14,16 +14,19 @@ public enum CheinSealTone {
     public static let press = CheinPalette.player.textPrimary.opacity(0.06)
     public static let accent = CheinPalette.player.accent
     public static let seal = CheinPalette.player.seal
-    public static let onSeal = Color(red: 255 / 255, green: 243 / 255, blue: 234 / 255)
+    /// Glyph on the grey seal (white). A glyph on an `accent` / `jade` fill is `onAccent` (black).
+    public static let onSeal = CheinPalette.player.textPrimary
+    public static let onAccent = CheinPalette.player.primaryText
     public static let jade = CheinPalette.player.success
-    public static let warn = Color(red: 240 / 255, green: 162 / 255, blue: 74 / 255)
-    public static let paper = Color(red: 243 / 255, green: 235 / 255, blue: 221 / 255)
-    /// `.a1-row .li` tints.
-    public static let tileStone = Color(red: 90 / 255, green: 78 / 255, blue: 66 / 255)
-    public static let tileJade = Color(red: 31 / 255, green: 110 / 255, blue: 90 / 255)
-    public static let tileGold = Color(red: 122 / 255, green: 94 / 255, blue: 14 / 255)
-    /// `.a1-pass` corner wash: radial seal red at 20 %.
-    public static let passWash = Color(red: 184 / 255, green: 40 / 255, blue: 31 / 255).opacity(0.20)
+    public static let warn = CheinPalette.player.warning
+    /// Light card (light system grey).
+    public static let paper = CheinPalette.merchant.ground
+    /// `.a1-row .li` tints: grey tiles under a white glyph (the row is told by its symbol and title).
+    public static let tileStone = Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
+    public static let tileJade = CheinPalette.player.strong
+    public static let tileGold = CheinPalette.player.strong
+    /// `.a1-pass` corner wash: radial seal grey at 20 %.
+    public static let passWash = CheinPalette.player.seal.opacity(0.20)
 }
 
 public enum CheinSealMetric {
@@ -59,7 +62,7 @@ extension Font {
     }
 }
 
-/// `.a1-seal`: a 朱砂方印 — seal-red tile, inner hairline frame, serif glyph; `off` is the dashed outline.
+/// `.a1-seal`: a 方印 — grey seal tile, inner hairline frame, serif glyph; `off` is the dashed outline.
 public struct CheinSeal: View {
     let glyph: String
     let size: CGFloat

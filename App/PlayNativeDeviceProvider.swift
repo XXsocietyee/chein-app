@@ -74,6 +74,7 @@ import PhotosUI
             guard let code = request.results?.first?.payloadStringValue, !code.isEmpty else { throw PlayExperienceError.invalidAction }
             return .scan(code)
         case .location:
+            guard await UsageConsentLocationGate.ensure() else { throw PlayExperienceError.disabled }
             guard locationReply == nil else { throw PlayExperienceError.invalidAction }
             try Task.checkCancellation()
             // OWN-D-07.b: a running play hold already streams fixes; a fresh one answers without a second manager.

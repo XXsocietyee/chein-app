@@ -170,7 +170,7 @@ enum L04Copy {
         "在设置里允许保存到相册，返回后点“重试保存”。",
         "Allow saving to Photos in Settings, then come back and tap Retry save."
     )
-    static let trailDate = c("2026年12月11日", "2026年12月11日")
+    static let trailDate = c("2026年12月11日", "Dec 11, 2026")
     static let missingRoam = c("找不到这次漫游", "Can't find this Roam")
     static let backToHistory = c("返回漫游历史", "Back to Roam history")
     static let footprintHidden = c("这条足迹已不再公开", "This footprint is no longer public")
@@ -442,8 +442,8 @@ enum L04Copy {
     static let keepReading = c("继续读取", "Keep reading")
     static let shareFullFile = c("分享完整文件", "Share the full file")
     static let saveFullFile = c("保存完整文件", "Save the full file")
-    static let savedOnPhone = c("已保存到手机", "已保存到手机")
-    static let exportJSONL = c("探索记录 · JSONL", "探索记录 · JSONL")
+    static let savedOnPhone = c("已保存到手机", "Saved to your phone")
+    static let exportJSONL = c("探索记录 · JSONL", "Exploration log · JSONL")
     static let nextChunk = c("正在读取下一块…", "Reading next chunk…")
     static let noRecordsRange = c("这个范围内没有记录", "No records in this range")
     static let explorationLog = c("探索记录", "Exploration log")

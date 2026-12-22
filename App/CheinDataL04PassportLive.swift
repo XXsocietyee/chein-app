@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UIKit
 import CheinRoute
 import L04Passport
@@ -34,16 +35,13 @@ import L04Passport
     func l04Summary() async -> CheinLoad<L04LiveSummary> {
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         do {
+            async let growthRead = growthOverview(session)
             let value: RoamPassportServerSummary = try await session.roamPassportHistoryReader.summary()
             let kilometers: Double? = value.distanceM.map { Double($0) / 1000 }
             // 连续漫游 / Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
-            var center: GrowthCenterRecord?
-            var progress: GrowthPlayProgress?
-            let growth = session.growthCenterReader
-            if growth.isAuthenticated, let overview = try? await growth.overview() {
-                center = overview.center.value
-                progress = overview.progress.value
-            }
+            let overview: GrowthCenterOverview? = await growthRead
+            let center: GrowthCenterRecord? = overview?.center.value
+            let progress: GrowthPlayProgress? = overview?.progress.value
             return .loaded(L04LiveSummary(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
                                           days: value.days.map { Self.clamp($0) }, kilometers: kilometers,
                                           streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
@@ -52,6 +50,12 @@ import L04Passport
         } catch {
             return .failed(message: Self.describe(error))
         }
+    }
+
+    private func growthOverview(_ session: AppSession) async -> GrowthCenterOverview? {
+        let growth = session.growthCenterReader
+        guard growth.isAuthenticated else { return nil }
+        return try? await growth.overview()
     }
 
     // MARK: 漫游记录
@@ -519,5 +523,90 @@ import L04Passport
 @MainActor enum L04PassportLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L04PassportData.self, L04PassportLive(session: session) as L04PassportData)
+        CheinData.register(RecordShareData.self, RecordShareLive(session: session) as RecordShareData)
+    }
+}
+
+// MARK: - ui-1 walk-share: 分享这次漫游 (CheinUI `RecordShareSheet`)
+
+/// The roam-record share sheet's live side. A device walk (`roam-record/<ts>`) is read from this phone's history; the
+/// Core rules do the rest: `RoamWalkShareTrim` cuts both ends before upload (places in a cut end lose coordinates),
+/// `RoamWalkShareFlow` retries a failed revoke before any new link (`RoamShareRevokePending`, per account),
+/// `RoamShareSnapshotPublisher` posts the snapshot and `RoamPlayerExtrasService` revokes all shared walks.
+@MainActor final class RecordShareLive: RecordShareData {
+    private weak var session: AppSession?
+    init(session: AppSession) { self.session = session }
+
+    /// The walk read when the sheet opened (review on #700): trims and the link reuse it, so moving the slider never
+    /// reads the stored history again.
+    private var opened: (runID: String, record: RoamHistoryRecord)?
+
+    private func readRecord(_ runID: String) -> RoamHistoryRecord? {
+        guard let session, let ts = Int64(runID), ts > 0 else { return nil }
+        return (try? session.roamExperienceReader.history())?.first { $0.ts == ts }
+    }
+    private func record(_ runID: String) -> RoamHistoryRecord? {
+        opened?.runID == runID ? opened?.record : nil
+    }
+    private static func places(_ record: RoamHistoryRecord) -> [RoamHistoryPlace] { record.pois.filter { !$0.isDemoEntry } }
+    private static func point(_ p: RoamHistoryPoint) -> RecordSharePoint { RecordSharePoint(lat: p.lat, lng: p.lng) }
+    private func imageOnly(_ record: RoamHistoryRecord) -> RecordShareImageOnly? {
+        switch RoamWalkShareImageOnly.reason(signedIn: session?.account != nil, record: record) {
+        case .signedOut?: return .signedOut
+        case .noSession?: return .noSession
+        case .trackExpired?: return .trackExpired
+        case nil: return nil
+        }
+    }
+
+    func recordShareWalk(_ runID: String) async -> RecordShareWalk? {
+        opened = nil
+        guard let record = readRecord(runID) else { return nil }
+        opened = (runID, record)
+        return RecordShareWalk(route: record.track.map(Self.point),
+                               places: Self.places(record).map { RecordSharePlace(name: $0.name, point: Self.point($0.point)) },
+                               imageOnly: imageOnly(record))
+    }
+
+    func recordShareKept(_ runID: String, percent: Int) -> RecordShareKept {
+        guard let record = record(runID), let trim = RoamWalkShareTrim.trim(record.track, percent: percent) else {
+            return RecordShareKept(route: [], placeIndices: [])
+        }
+        let kept = Self.places(record).enumerated().filter {
+            RoamWalkShareTrim.keepsCoordinates($0.element.point, of: record.track, trim: trim)
+        }.map { $0.offset }
+        return RecordShareKept(route: trim.track.map(Self.point), placeIndices: Set(kept))
+    }
+
+    private func flow(_ record: RoamHistoryRecord?) -> RoamWalkShareFlow? {
+        guard let session, let capabilities = session.socialRoamCapabilities() else { return nil }
+        let publisher = record == nil ? nil : session.makeRoamShareSnapshotPublisher()
+        return capabilities.walkShareFlow { percent in
+            guard let publisher, let record else { return .unavailable }
+            return await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone, trimPercent: percent)
+        }
+    }
+
+    func recordShareLink(_ runID: String, percent: Int, audience: RecordShareAudience) async -> RecordShareOutcome {
+        guard let record = record(runID), imageOnly(record) == nil, audience.makesLink else { return .imageOnly }
+        guard let flow = flow(record) else { return .failed }
+        switch await flow.share(audience: .withLink, trimPercent: percent) {
+        case .link(let token): return RoamShareSnapshotPublisher.link(token: token).map(RecordShareOutcome.link) ?? .failed
+        case .imageOnly: return .imageOnly
+        case .revokeStillPending: return .revokeStillPending
+        case .failed: return .failed
+        }
+    }
+
+    func recordShareStopAll() async -> Bool {
+        guard let flow = flow(nil) else { return false }
+        return await flow.stopAll()
+    }
+}
+
+extension View {
+    /// For App screens that do not import L04Passport (`RoamHistoryDetailView`).
+    func roamWalkShareSheet(isPresented: Binding<Bool>, timestamp: Int64, onSaveImage: @escaping () -> Void) -> some View {
+        recordShareSheet(isPresented: isPresented, runID: String(timestamp), onSaveImage: onSaveImage)
     }
 }

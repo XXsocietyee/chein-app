@@ -21,7 +21,7 @@ struct L14SheetRouter: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 if let primary {
-                    L14IconButton(system: "checkmark", label: session.t(primary.label)) {
+                    L14IconButton(system: "checkmark", label: session.t(primary.label), tint: CheinColor.primaryText) {
                         guard session.sheet == sheet else { return }
                         primary.run()
                     }

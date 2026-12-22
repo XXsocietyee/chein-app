@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import SwiftUI
+import L05Journey
 
 @MainActor
 final class AppSession: ObservableObject {
@@ -463,12 +464,11 @@ final class AppSession: ObservableObject {
         return NativeFriendRemovalFlow(item: item, service: service, journal: journal, ownerKey: ownerKey)
     }
 
-    func makeNativeBlacklistFlow() -> NativeBlacklistFlow {
+    func makeNativeBlacklistFlow(observeResponse: ((Data, Int) -> Void)? = nil) -> NativeBlacklistFlow { // sees raw (body, status)
         let context = currentRuntimeDependencyContext
         let viewerRevision = compositionViewerRevision
         let ownerKey = context.flatMap { value in
-            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString,
-                value.session.namespace, String(value.session.accountID)])
+            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString, value.session.namespace, String(value.session.accountID)])
         }.map { "blacklist:" + $0.base64EncodedString() } ?? "blacklist:unconfigured"
         let journal = OperationDefaultsJournal(defaults: composition.storage.defaults)
         guard let context, let approval = composition.nativeBlacklistApproval(context) else {
@@ -482,9 +482,10 @@ final class AppSession: ObservableObject {
             }, transport: NativeBlacklistDispatchTransport { [weak self] request in
                 guard let self, self.compositionViewerRevision == viewerRevision,
                       self.currentRuntimeDependencyContext == context else { throw NativeBlacklistFailure.notSent }
-                return try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
+                let response = try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
                     stillApproved: { self.compositionViewerRevision == viewerRevision &&
                         self.currentRuntimeDependencyContext == context && self.composition.nativeBlacklistApproval(context) == approval })
+                observeResponse?(response.0, response.1); return response
             }, current: { [weak self] in
                 guard let self, self.compositionViewerRevision == viewerRevision else { return nil }
                 return self.currentRuntimeDependencyContext
@@ -649,7 +650,7 @@ final class AppSession: ObservableObject {
         change()
     }
 
-    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
+    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }; if let old = account?.id, let new = newValue?.id, old != new { PlayNodesFileCache.shared.removeAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
     /// Survives logout so the next positive id can be classified as a return or a switch. Not a credential.
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
@@ -1330,8 +1331,9 @@ final class AppSession: ObservableObject {
                 guard let self, snapshot == captured, current() == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
-        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator)
+        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator); coordinator.nodesOfflineCache = PlayNodesFileCache.shared
         registerPlayContinuationScope(scope)
+        coordinator.answerFix = { await PlayAnswerFix.current() }
         return coordinator
     }
     private lazy var cityOriginalJournal = CityOrientationTaskJournal(
@@ -3424,6 +3426,9 @@ final class AppSession: ObservableObject {
         guard let self, self.weChatContext == expected, expected.permitsLogin else { return false }
         return try self.commitChannelLogin(result, expected: expected.session)
     })
+    /// st-wechat-reconfirm: the delete page's WeChat reconfirmation on the same SDK adapter, through its separate purpose.
+    /// It returns the one-time code to the page only: no exchange, no commit, no token, no profile, no account switch.
+    lazy var accountDeleteWeChatReconfirm = AccountDeleteWeChatReconfirm(adapter: weChatSDKAdapter, member: { [weak self] in self?.account?.id })
     private let authChannelService: AuthChannelService?
     var authChannelSnapshot: AuthChannelSessionSnapshot {
         AuthChannelSessionSnapshot(epoch:gate.currentStamp,accountID:account?.id,isBusy:isWorking)
@@ -6718,6 +6723,8 @@ final class AppSession: ObservableObject {
     @Published var merchantClubAccessRevision: UInt64 = 0
     var isSignedIn: Bool { account != nil && token != nil }
     var sessionRevision: UInt64 { gate.currentStamp }
+    /// An expired session keeps the open page; see `ExpiredPageHold`.
+    private(set) var expiredPages = ExpiredPageHold()
     var contentDetailRevision: UInt64 { compositionViewerRevision }
     // Fresh owned-order detail supplies only registration identity. The bundle service resolves topic.
     var freeExploreBundleReadProvider: FreeExploreBundleReadProvider? {
@@ -7187,6 +7194,7 @@ final class AppSession: ObservableObject {
             invalidateSession: { [weak self] captured in
                 guard let self, self.complianceSession == captured else { return }
                 let step = self.retainedCompliance?.state.step, status = self.retainedCompliance?.state.status
+                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id); L18StudioLocalFiles.accountDeleted(id) } }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
                 if let step, (step == .freshLogin || step == .completed) {
                     self.retainedCompliance?.restorePostInvalidationConfirmation(step: step, status: status)
@@ -7454,6 +7462,8 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        expiredPages.signedIn(accountID: account.id)
+        if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
         _ = runtimeDependencies
     }
@@ -7466,7 +7476,7 @@ final class AppSession: ObservableObject {
         defer { restorationFinished = true; synchronizeAccountMarketingEntry() }
         guard let accountSessionService, accountSessionService.storageScope == storageScope else { return }
         if sessionDefaults.bool(forKey:restoreBlockedKey) {
-            try? vault.clear()
+            try? vault.clear(); noteWidgetOwner(nil)
             return
         }
         invalidateInvoiceLaunch()
@@ -7484,7 +7494,7 @@ final class AppSession: ObservableObject {
                !sessionDefaults.bool(forKey: restoreBlockedKey) { sessionRestorationRetry.offer() }
         }
         do {
-            guard let saved=try vault.read() else { retryableRestoration = false; return }
+            guard let saved=try vault.read() else { retryableRestoration = false; noteWidgetOwner(nil); return }
             let restored=try await accountSessionService.currentAccount(token:saved,storedRole:storedRoles?.read())
             guard !Task.isCancelled, gate.isCurrent(operation) else { return }
             retryableRestoration = false
@@ -7499,11 +7509,11 @@ final class AppSession: ObservableObject {
             if SessionRestorationRetryPolicy.isUnreadableKeychainAtLaunch(error) { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
-            if error is URLError, let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
+            if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
         }
     }
 
@@ -7599,7 +7609,7 @@ final class AppSession: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true, forKey: restoreBlockedKey)
-                storedRoles?.clear(); cachedSessionAccount?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
             }
             errorKey = Self.messageKey(for: error)
@@ -7642,11 +7652,13 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
+        MyDataCopyCleanup.purge(); PlayNodesFileCache.shared.removeAll() // st-data-copy: the data-copy file and the offline play copy never outlive the account
         retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending()
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
+        expiredPages.release()
         invalidateInvoiceLaunch()
         invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
@@ -7656,6 +7668,7 @@ final class AppSession: ObservableObject {
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
         clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
+        QuestCertLabels.clearAll() // quest-cert: the device-kept story titles never outlive the account (sign-out and deletion)
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
@@ -7722,6 +7735,7 @@ final class AppSession: ObservableObject {
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
               gate.isCurrent(stamp), credential == token else { return }
+        expiredPages.sessionExpired(accountID: account?.id, current: stamp)
         sessionRestorationRetry.discard(); retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending(); weChatAuth.cancel(); authChannels.cancel()
         invalidateInvoiceLaunch()

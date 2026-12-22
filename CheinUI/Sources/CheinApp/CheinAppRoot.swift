@@ -71,6 +71,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .frame: AnyView(L01FrameShell(page: id, state: state))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
+        case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,
@@ -83,7 +84,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
-            AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : [:]))
+            AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
         case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
@@ -179,13 +180,20 @@ public enum CheinApp {
         installedLang = lang
         if first {
             // PERF-1224: register the 1.4 MB display-serif face off the main thread instead of on the first serif title.
-            Task.detached(priority: .userInitiated) { CheinFontWarmup.prewarm() }
+            // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
+            Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
         }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
+        CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) } // G6
+        CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // studio2-test reads its draft by `draftID` and opens at `chapterID`; the play lane passes no other params.
+            if id == "studio2-test" {
+                return AnyView(L20PlayHost(pageID: id, state: state, params: params.filter { ["draftID", "chapterID"].contains($0.key) }).cheinRoleBoundary().cheinPageMarker(id))
+            }
             // The review host / previews have no notification behind a bare ticket link: they open the entry code itself.
             if CheinApp.previewHost, id == "ticket-detail" {
                 return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
@@ -202,6 +210,7 @@ public enum CheinApp {
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinLoginPhoneRegion = L01PhoneRegion
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
@@ -245,6 +254,7 @@ public struct CheinAppRoot: View {
         if let destination {
             shell
                 .cheinCurrentAccount(account)
+                .u3PushAskHost(account: account?.id)
                 .environment(\.cheinOpenRequest, open)
                 .environment(\.cheinSessionPage, { path in
                     AnyView(CheinSessionDestination(path: path, content: destination(path)))

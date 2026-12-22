@@ -44,7 +44,22 @@ public struct PlayThemeServerFacts: Equatable, Sendable {
 
 /// `look_json` style / palette / params.neon. Unknown style is no look. Unknown palette or neon
 /// falls back the same way as the mini-program normalizer: DEFAULT and YELLOW_CYAN.
+/// r17-L25: the rest of `theme-look.normalizeLook` rides on the same reading (style params, text effect, map,
+/// skins, weather / time of day and the per-chapter arrays, `story`); the fields above keep this line's rules.
 public struct PlayThemeLookTokens: Equatable, Sendable {
+    public struct Story: Equatable, Sendable {
+        public var year: Int?
+        public var guide: String?
+        public var open: String?
+        public var keep: String?
+        public var mark: String?
+        public var povs: [String]
+        public init(year: Int? = nil, guide: String? = nil, open: String? = nil, keep: String? = nil, mark: String? = nil, povs: [String] = []) {
+            self.year = year; self.guide = guide; self.open = open; self.keep = keep; self.mark = mark; self.povs = povs
+        }
+        public var isEmpty: Bool { year == nil && guide == nil && open == nil && keep == nil && mark == nil && povs.isEmpty }
+    }
+
     public let style: String
     /// Nil when the look sets no (known) palette: MP play-look.js `_themePalette` leaves it unset and each
     /// chapter keeps its own atmosphere palette.
@@ -59,43 +74,187 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
     public let transition: String
     /// MP theme-look.js:45-47 STORY_FONTS (HAND / SONG / KAI / HEI / BOLD), default HAND.
     public let storyFont: String
+    /// r17-L25: style params (`density`/`drift`/`tone`, `paper`/`grain`/`stamp`, `climate`/`volatility`/`edge`,
+    /// `neon`/`current`/`glitch`), always complete for the style. `neon`, `climate` and `volatility` mirror the fields above.
+    public let params: [String: String]
+    public let textFx: String?
+    public let map: String?
+    /// Common skins (`gate`/`pop`/`bag`/`answer`): absent = follow the style.
+    public let gate: String?
+    public let pop: String?
+    public let bag: String?
+    public let answer: String?
+    public let weather: String?
+    public let tod: String?
+    public let press: String?
+    public let intro: String?
+    public let companion: String?
+    /// Per-chapter time of day / weather, trailing blanks dropped (≤ 60).
+    public let times: [String]
+    public let weathers: [String]
+    public let story: Story?
 
     public init?(style raw: String?, palette: String?, neon: String?, climate: String? = nil, volatility: String? = nil,
                  transition: String? = nil, storyFont: String? = nil) {
         // MP theme-look.js:101: a look with an unknown or missing style is STARDUST; only an absent look is legacy.
-        guard let given = raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() else { return nil }
+        guard let raw else { return nil }
+        var doc: [String: PlayWireValue] = ["style": .string(raw)]
+        if let palette { doc["palette"] = .string(palette) }
+        var params: [String: PlayWireValue] = [:]
+        if let neon { params["neon"] = .string(neon) }
+        if let climate { params["climate"] = .string(climate) }
+        if let volatility { params["volatility"] = .string(volatility) }
+        if !params.isEmpty { doc["params"] = .object(params) }
+        if let transition { doc["transition"] = .string(transition) }
+        if let storyFont { doc["storyFont"] = .string(storyFont) }
+        self.init(document: .object(doc))
+    }
+
+    /// The whole normalizer over one `look` object. A present look without a (known) style is STARDUST.
+    public init?(document: PlayWireValue) {
+        guard document.object != nil else { return nil }
+        let up: (PlayWireValue) -> String = { ($0.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+        let pick: (String, Set<String>) -> String? = { key, allowed in
+            let value = up(document[key]); return allowed.contains(value) ? value : nil
+        }
+        let given = up(document["style"])
         let style = Self.styles.contains(given) ? given : "STARDUST"
-        let palette = palette?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let neon = neon?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         self.style = style
-        self.palette = Self.palettes.contains(palette ?? "") ? palette : nil
-        self.neon = Self.neons.contains(neon ?? "") ? neon! : "YELLOW_CYAN"
-        let climate = climate?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let volatility = volatility?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        self.climate = style == "SURVIVAL" ? (Self.climates.contains(climate ?? "") ? climate! : "RAIN") : nil
-        self.volatility = style == "SURVIVAL" ? (Self.volatilities.contains(volatility ?? "") ? volatility! : "SHIFTING") : nil
-        let chosen = transition?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "AUTO"
+        let palette = up(document["palette"])
+        self.palette = Self.palettes.contains(palette) ? palette : nil
+        let params = document["params"]
+        // Old rows kept neon at the top level; the params value wins when both are present.
+        let neon = up(params["neon"]).isEmpty ? up(document["neon"]) : up(params["neon"])
+        self.neon = Self.neons.contains(neon) ? neon : "YELLOW_CYAN"
+        let climate = up(params["climate"]), volatility = up(params["volatility"])
+        self.climate = style == "SURVIVAL" ? (Self.climates.contains(climate) ? climate : "RAIN") : nil
+        self.volatility = style == "SURVIVAL" ? (Self.volatilities.contains(volatility) ? volatility : "SHIFTING") : nil
+        let chosen = up(document["transition"])
         self.transition = Self.transitions.contains(chosen) ? chosen : (Self.styleTransition[style] ?? "IRIS")
-        let font = storyFont?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "HAND"
-        self.storyFont = ["HAND", "SONG", "KAI", "HEI", "BOLD"].contains(font) ? font : "HAND"
+        self.storyFont = pick("storyFont", Self.storyFonts) ?? "HAND"
+        var resolved: [String: String] = [:]
+        for (key, options, fallback) in Self.styleParams[style] ?? [] {
+            let value = up(params[key])
+            resolved[key] = options.contains(value) ? value : fallback
+        }
+        if style == "CYBER" { resolved["neon"] = self.neon }
+        if style == "SURVIVAL" { resolved["climate"] = self.climate; resolved["volatility"] = self.volatility }
+        self.params = resolved
+        let fx = (document["textFx"].text ?? "").lowercased()
+        textFx = Self.textEffects.contains(fx) ? fx : nil
+        let mapRaw = (document["map"].text ?? (document["map"].integer.map { String($0) } ?? "")).lowercased()
+        map = Self.maps.contains(mapRaw) ? mapRaw : nil
+        gate = pick("gate", Self.skins); pop = pick("pop", Self.skins)
+        bag = pick("bag", Self.skins); answer = pick("answer", Self.skins)
+        weather = style == "SURVIVAL" ? nil : pick("weather", Self.weathers)
+        tod = pick("tod", Self.times)
+        press = pick("press", ["SPRING", "PLAIN"])
+        intro = pick("intro", ["ON", "OFF"])
+        companion = pick("companion", ["NONE", "CAT", "POSTMAN", "CLOCK", "GRANDPA", "METER"])
+        times = Self.chapterList(document["times"], Self.times)
+        weathers = Self.chapterList(document["weathers"], Self.weathers)
+        story = Self.story(document["story"])
     }
 
     public static func read<K: CodingKey>(_ container: KeyedDecodingContainer<K>, _ key: K) -> PlayThemeLookTokens? {
-        guard container.contains(key) else { return nil }
-        if let wire = try? container.decode(Wire.self, forKey: key) { return PlayThemeLookTokens(wire) }
-        if let text = try? container.decode(String.self, forKey: key),
-           let data = text.data(using: .utf8),
-           let wire = try? JSONDecoder().decode(Wire.self, from: data) {
-            return PlayThemeLookTokens(wire)
+        guard container.contains(key), let wire = try? container.decode(PlayWireValue.self, forKey: key) else { return nil }
+        if wire.object != nil { return PlayThemeLookTokens(document: wire) }
+        if let text = wire.text, let data = text.data(using: .utf8),
+           let parsed = try? JSONDecoder().decode(PlayWireValue.self, from: data), parsed.object != nil {
+            return PlayThemeLookTokens(document: parsed)
         }
         return nil
     }
 
-    private init?(_ wire: Wire) {
-        // MP theme-look.js:99-101 normalizeLook: a present look without a style is STARDUST, not legacy.
-        self.init(style: wire.style ?? "", palette: wire.palette, neon: wire.params?.neon ?? wire.neon,
-                  climate: wire.params?.climate, volatility: wire.params?.volatility, transition: wire.transition,
-                  storyFont: wire.storyFont)
+    /// 第五种外观「圣诞」= 星尘 + 配色 XMAS (`theme-look.isXmas`).
+    public var isXmas: Bool { style == "STARDUST" && palette == Self.xmas }
+    /// The transition the chapter uses. This line already resolves AUTO by style in `transition`.
+    public var resolvedTransition: String { transition }
+    /// `theme-look.skinOf`: an explicit skin, else the style.
+    public func skin(_ key: String) -> String {
+        switch key {
+        case "gate": return gate ?? style
+        case "pop": return pop ?? style
+        case "bag": return bag ?? style
+        case "answer": return answer ?? style
+        default: return style
+        }
+    }
+    /// `theme-look.chapterLook`: the chapter's own weather / time of day, else the theme's; '' when neither.
+    public func chapterLook(_ index: Int) -> (weather: String, tod: String) {
+        let w = index >= 0 && index < weathers.count && !weathers[index].isEmpty ? weathers[index] : (weather ?? "")
+        let t = index >= 0 && index < times.count && !times[index].isEmpty ? times[index] : (tod ?? "")
+        return (w, t)
+    }
+    /// `theme-look.textFxFor`: the chosen effect, else the style pool in rotation.
+    public func paragraphTextFx(_ index: Int) -> String {
+        if let textFx { return textFx }
+        let pool = Self.stylePools[style] ?? Self.stylePools["STARDUST"]!
+        return pool[((index % pool.count) + pool.count) % pool.count]
+    }
+
+    public static let xmas = "XMAS"
+    static let storyFonts: Set<String> = ["HAND", "SONG", "KAI", "HEI", "BOLD"]
+    static let textEffects: Set<String> = ["rise", "type", "ink", "gather", "glow", "wipe", "drop", "wind", "signal",
+                                           "fog", "neon", "scan", "decode"]
+    static let stylePools: [String: [String]] = [
+        "STARDUST": ["gather", "rise", "glow"], "PAPER": ["type", "ink", "drop"],
+        "SURVIVAL": ["wind", "signal", "fog", "drop"], "CYBER": ["decode", "neon", "scan", "wipe"],
+    ]
+    static let maps: Set<String> = ["white", "black", "paper", "2077"]
+    static let skins: Set<String> = ["STARDUST", "PAPER", "SURVIVAL", "CYBER"]
+    static let weathers: Set<String> = ["CLEAR", "RAIN", "STORM", "SNOW", "FOG"]
+    static let times: Set<String> = ["DAWN", "NOON", "DUSK", "NIGHT"]
+    /// `theme-look.STYLES[].params`: key, allowed values, default.
+    static let styleParams: [String: [(String, Set<String>, String)]] = [
+        "STARDUST": [("density", ["SPARSE", "NORMAL", "DENSE"], "NORMAL"), ("drift", ["SLOW", "NORMAL", "FAST"], "SLOW"),
+                     ("tone", ["WHITE", "WARM", "COOL"], "WHITE")],
+        "PAPER": [("paper", ["KRAFT", "XUAN", "CARD"], "KRAFT"), ("grain", ["LIGHT", "MEDIUM", "HEAVY"], "MEDIUM"),
+                  ("stamp", ["VERIFIED", "VISITED", "SEAL"], "VERIFIED")],
+        "SURVIVAL": [("climate", ["CLEAR", "RAIN", "STORM", "SAND", "SNOW", "FOG"], "RAIN"),
+                     ("volatility", ["CALM", "SHIFTING", "VIOLENT"], "SHIFTING"), ("edge", ["HP", "FIXED", "OFF"], "HP")],
+        "CYBER": [("neon", ["YELLOW_CYAN", "CYAN_PINK", "RED_CYAN"], "YELLOW_CYAN"), ("current", ["LOW", "MID", "HIGH"], "MID"),
+                  ("glitch", ["TRANSITION", "OFF"], "TRANSITION")],
+    ]
+
+    /// `theme-look.chapterList`: array (or `{0:…}` object), ≤ 60, unknown → '', trailing blanks dropped.
+    static func chapterList(_ value: PlayWireValue, _ allowed: Set<String>) -> [String] {
+        var source: [PlayWireValue] = []
+        if let array = value.array { source = array }
+        else if let object = value.object, object["0"] != nil {
+            let indices = object.keys.compactMap { Int($0) }.filter { $0 >= 0 }
+            if let top = indices.max() { source = (0...min(top, 59)).map { object[String($0)] ?? .null } }
+        }
+        var out = source.prefix(60).map { item -> String in
+            let text = (item.text ?? "").uppercased(); return allowed.contains(text) ? text : ""
+        }
+        while let last = out.last, last.isEmpty { out.removeLast() }
+        return Array(out)
+    }
+
+    /// `theme-look.storyOf`: year 1–9999, guide ≤ 12, open ≤ 80, keep ≤ 20, mark ≤ 6, povs ≤ 6 × 8 chars.
+    static func story(_ value: PlayWireValue) -> Story? {
+        guard value.object != nil else { return nil }
+        let clip: (PlayWireValue, Int) -> String? = { raw, limit in
+            let text = String((raw.text ?? raw.integer.map { String($0) } ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
+            return text.isEmpty ? nil : text
+        }
+        var story = Story()
+        let yearText = value["year"].text.map { String($0.trimmingCharacters(in: .whitespaces).prefix { $0.isNumber }) }
+        if let year = value["year"].integer ?? value["year"].double.flatMap({ $0.isFinite && abs($0) < 1_000_000 ? Int($0) : nil }) ?? yearText.flatMap({ Int($0) }), (1...9999).contains(year) {
+            story.year = year
+        }
+        story.guide = clip(value["guide"], 12)
+        story.open = clip(value["open"], 80)
+        story.keep = clip(value["keep"], 20)
+        story.mark = clip(value["mark"], 6)
+        var povSource: [PlayWireValue] = value["povs"].array ?? []
+        if povSource.isEmpty, let object = value["povs"].object, object["0"] != nil {
+            let indices = object.keys.compactMap { Int($0) }.filter { $0 >= 0 }
+            if let top = indices.max() { povSource = (0...min(top, 5)).map { object[String($0)] ?? .null } }
+        }
+        story.povs = povSource.prefix(6).compactMap { clip($0, 8) }
+        return story.isEmpty ? nil : story
     }
 
     private static let styles: Set<String> = ["STARDUST", "PAPER", "SURVIVAL", "CYBER"]
@@ -107,16 +266,6 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
     /// MP TRANSITIONS minus AUTO (光圈 / 翻页 / 擦除 / 百叶 / 像素 / 跃迁 / 风刮 / 调频 / 故障 / 电流 / 墨晕 / 幕布 / 推近 / 淡出).
     public static let transitions: Set<String> = ["FADE", "IRIS", "PAGE", "WIPE", "SHUTTER", "PIXEL", "WARP", "GUST", "STATIC", "GLITCH", "SURGE", "INK", "CURTAIN", "ZOOM"]
     private static let styleTransition: [String: String] = ["STARDUST": "IRIS", "PAPER": "PAGE", "SURVIVAL": "GUST", "CYBER": "SURGE"]
-
-    private struct Wire: Decodable {
-        let style: String?
-        let palette: String?
-        let neon: String?
-        let transition: String?
-        let storyFont: String?
-        let params: Params?
-        struct Params: Decodable { let neon: String?; let climate: String?; let volatility: String? }
-    }
 }
 
 @MainActor public protocol ProfileParticipantListFactsReading: AnyObject {

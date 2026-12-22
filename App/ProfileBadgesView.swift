@@ -379,7 +379,8 @@ enum ProfileBadgeSelection {
     var familyKey: LocalizedStringKey {
         switch self {
         case .identity: return "profile.badges.identities"
-        case .medal(let value): return value.isAchievement ? "profile.badges.achievements" : "profile.badges.medals"
+        case .medal(let value):
+            return value.isStory ? "profile.badges.story" : value.isAchievement ? "profile.badges.achievements" : "profile.badges.medals"
         }
     }
 }

@@ -96,7 +96,7 @@ struct CYStopRecap: Identifiable, Equatable {
             case .skipped?: outcome = .skipped
             case nil: outcome = snapshot.isDone(node) ? .done : .open
             }
-            let name = node.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let name = node.playerName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let score = node.puzzleScore.flatMap { (0...100).contains($0) ? $0 : nil }
             return CYStopRecap(id: node.id, name: name.isEmpty ? unnamed : name, outcome: outcome, score: score)
         }

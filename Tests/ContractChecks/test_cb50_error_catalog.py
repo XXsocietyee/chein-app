@@ -6,6 +6,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import backend_error_catalog as catalog  # noqa: E402
+import forbidden_hosts  # noqa: E402
 
 
 class CB50ErrorCatalogTests(unittest.TestCase):
@@ -99,7 +100,7 @@ class CB50ErrorCatalogTests(unittest.TestCase):
                 ROOT / "tools/backend_error_catalog.py",
             )
         )
-        self.assertNotIn("47.103.124.64", joined)
+        self.assertFalse(forbidden_hosts.contains_forbidden_host(joined))
 
     def test_closed_feature_table_and_unknown_mark(self):
         table = {

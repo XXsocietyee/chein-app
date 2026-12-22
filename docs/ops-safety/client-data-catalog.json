@@ -50,6 +50,15 @@
       "deletion": "Removed with the app's UserDefaults; not an account record"
     },
     {
+      "file": "App/CheinDataL03RoamLiveLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#695 地图显示 sheet: two device-local @AppStorage Bools, l03.mapDisplay.fog (迷雾 layer shown) and l03.mapDisplay.earlier (以前走亮的地方 shown); display choices only, no coordinates, tiles or account id. Recording does not depend on them",
+      "retention": "Device-local until the player toggles them or deletes the app",
+      "deletion": "Overwritten by each toggle; removed with the app's UserDefaults. Not cleared on logout (not account data); logout cleanup not verified"
+    },
+    {
       "file": "App/CheinDataL03RoamWalkLive.swift",
       "kinds": [
         "userDefaults"
@@ -57,6 +66,15 @@
       "purpose": "Device-local bool roamLivePurposeAcceptedV1: the player accepted the live-walk location purpose before a roam recording starts",
       "retention": "Device-local until the player withdraws roam consent or deletes the app",
       "deletion": "Cleared by the roam consent withdraw path (AppSessionRoamConsent); removed with the app"
+    },
+    {
+      "file": "App/CheinDataL18PublishLive.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Only deletes: L18StudioLocalFiles removes the per-account folders of the studio pages under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos). The stores themselves are in CheinUI (Studio2DraftStore, Studio2ResultsPlanStore, Studio2SiteStore)",
+      "retention": "Device-local, one folder per account id; kept through sign-out because they are unsent work, opened only for the account that is signed in",
+      "deletion": "The three folders of the account are removed when its account deletion is accepted or completed (AppSession.accountComplianceCoordinator), and with the app"
     },
     {
       "file": "App/CityIslandModel.swift",
@@ -175,6 +193,15 @@
       "purpose": "Reads and writes the app language preference through @AppStorage(AppLanguage.storageKey)",
       "retention": "Device-local until changed or the app is deleted",
       "deletion": "Changing the language overwrites it; removed when the app is deleted"
+    },
+    {
+      "file": "App/QuestWidgetBoardPublisher.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Passes the session's own defaults to QuestWidgetOwner (owner of the widget values); no own keys",
+      "retention": "n/a (injection point)",
+      "deletion": "n/a"
     },
     {
       "file": "App/UserMarketMemory.swift",
@@ -429,6 +456,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/RoamShareLinkRow.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#700: reads and sets the device-local Bool roam.share.revokePending.<accountID> (RoamShareRevokePending in AppSessionRoamConsent): the player asked to stop sharing walks and the server has not confirmed it yet. While it is true no new share link is made. Holds no route, place or link",
+      "retention": "Device-local, one per account, until the server confirms the stop or the app is deleted",
+      "deletion": "Set to false when the stop is confirmed; removed with the app's UserDefaults. Not cleared on logout, so that the stop is still retried for the same account"
+    },
+    {
       "file": "App/SearchMapComponents.swift",
       "kinds": [
         "keychain"
@@ -520,6 +556,16 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/TopicSpotlightIndexer.swift",
+      "kinds": [
+        "file",
+        "userDefaults"
+      ],
+      "purpose": "sys-spotlight: Application Support 'TopicSpotlight/index-v1.json' holds the public themes written to iPhone search (theme id, title, city, short line, cover URL; no account data); reads the UserDefaults switch 'spotlight.topics.enabled' and the app language",
+      "retention": "until the theme leaves the public list, the language changes or the switch is turned off",
+      "deletion": "switch 'spotlight.topics.enabled' = false deletes the 'topic' search domain and the file; app deletion removes both. Not tied to sign-out (holds no member data)"
+    },
+    {
       "file": "App/UsageConsentGateView.swift",
       "kinds": [
         "userDefaults"
@@ -554,6 +600,15 @@
       "purpose": "Analytics event queue per account (p3_analytics_queue_v1:<account>), at most 100 allow-listed events with sanitized properties and no device or contact identifiers; acknowledged batches leave the queue",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "Core/PrivacyAnalyticsPreference.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "使用数据 switch (st-privacy): one Bool per account (privacy_analytics_member_v1:<account>) and one signed-out choice with an unsent flag (privacy_analytics_device_v1, privacy_analytics_device_unsent_v1); no identifiers, no event content",
+      "retention": "待隐私评审确定 / pending privacy review",
+      "deletion": "设备选择在登录后发送成功即删除；按账号的值未在注销时清理 / device choice removed once sent after sign-in; per-account value not cleared at deregistration (not verified)"
     },
     {
       "file": "Core/AppPreferences.swift",
@@ -845,6 +900,15 @@
       "deletion": "n/a"
     },
     {
+      "file": "Core/QuestWidgetBoard.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "App Group widget sections (next ticket title, start time and place; walked days; city progress and stamps; unread and club counts; a parked page) and, in the app's own defaults only, the owner they belong to (questWidget.owner = <namespace>#<account> or guest)",
+      "retention": "until the owner changes",
+      "deletion": "App Group sections deleted on sign-out, expired login, a restore that ends signed out, and another account signing in; the owner record then becomes guest or the new account"
+    },
+    {
       "file": "Core/RoamPrivatePendingJournal.swift",
       "kinds": [
         "file"
@@ -941,7 +1005,7 @@
       ],
       "purpose": "App Group shared defaults: next-stop snapshot (topic, stop name, distance) read by the Live Activity / widget extension",
       "retention": "until QuestNextStopSnapshot.lifetime passes or the play context is cleared",
-      "deletion": "cleared on run end / play context clear; removed with the app"
+      "deletion": "cleared on run end / play context clear and when the widget owner changes (QuestWidgetStore.clearAccountValues); removed with the app"
     },
     {
       "file": "App/RoamStampPhotoStrip.swift",
@@ -969,6 +1033,15 @@
       "purpose": "首页 manually chosen city label (key homeIndex.manualCity, a city name only, MP homeCity.saveLastCity); no location, never uploaded",
       "retention": "Until the player picks another city or the app is deleted",
       "deletion": "Removed with the app; overwritten by the next manual pick"
+    },
+    {
+      "file": "App/SearchMapStartArea.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Reads (never writes) the 首页 city label (key homeIndex.manualCity) to centre the search map on that city's public centre; no device location",
+      "retention": "n/a (reads the SessionHomeFeedView / CheinUI home key)",
+      "deletion": "n/a (no own key)"
     },
     {
       "file": "App/TemplateAuthoringView.swift",
@@ -1011,8 +1084,8 @@
       "kinds": [
         "file"
       ],
-      "purpose": "Caches 'MetricKitPending': anonymous MetricKit crash/hang diagnostics and daily aggregate metrics (app version/build, OS, device model; no account, device id or location) waiting for upload; upload flag off by default (docs/questify-2026/METRICKIT.md)",
-      "retention": "Newest 20 files; removed after a 2xx or a permanent 4xx upload response; system may purge Caches",
+      "purpose": "Caches 'MetricKitPending': MetricKit diagnostic payloads (crash, hang, CPU, disk-write and launch diagnostics plus the two timestamps; no account, device id or location) waiting for POST api/app/diagnostics, which runs only for a signed-in member when /api/config/features appDiagnostics is true (docs/questify-2026/METRICKIT.md)",
+      "retention": "Newest 20 payloads and at most 2 MB; removed after code 200 (accepted or duplicate), or a 400/413 refusal of that single payload; kept on 503, login-required, rate limit and network errors; system may purge Caches",
       "deletion": "Not tied to account; not cleared on logout (no account data). Deleting the app removes it"
     },
     {
@@ -1025,6 +1098,15 @@
       "deletion": "Scoped per realm and viewer; not cleared on logout; deleting the app removes it"
     },
     {
+      "file": "Core/UsageMoments.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Per account (usage_moments_sent_v1:<account>), the last 200 order and walk ids whose completion was already counted, so a read-back is not counted twice; ids only, never sent as properties",
+      "retention": "Device-local; the oldest entry is dropped after 200",
+      "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
       "file": "App/PlayKitRealityModel.swift",
       "kinds": [
         "file"
@@ -1032,6 +1114,24 @@
       "purpose": "Caches 'ar-models': staged USDZ/.reality station models (already downloaded from an approved host or imported by the creator) so RealityKit can load them from a file; complete file protection; no account data",
       "retention": "Transient cache; system may purge Caches",
       "deletion": "Not tied to account; deleting the app removes it"
+    },
+    {
+      "file": "Core/HeadsUpSafetyLayer.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "r17-L16 heads-up safety layer: one Bool that the walking tap reminder was already shown on this device",
+      "retention": "until the app is deleted",
+      "deletion": "removed with the app"
+    },
+    {
+      "file": "Core/PlayNodesOfflineCache.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "r17-L16 city orientation offline copy: the last accepted /api/play/nodes payload per account + play session, opened read-only when the nodes read fails offline",
+      "retention": "replaced by the next accepted nodes read of the same session; Caches directory (the system may purge it)",
+      "deletion": "pending (system Caches purge or app deletion)"
     }
   ]
 }

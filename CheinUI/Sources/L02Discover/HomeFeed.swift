@@ -394,7 +394,7 @@ struct L02HomeFeed: View {
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
-                Text(CheinCopy(zh: "精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。", en: "Your precise location is sent to Chein to determine your home city, then updates automatically; it isn’t used to sort nearby results.").text(lang))
+                Text(CheinCopy(zh: "用一次当前位置确定首页城市，位置只在本机匹配，不会上传，也不用于附近排序。", en: "Uses your current location once to set your home city. It is matched on this iPhone, never uploaded, and not used to sort nearby results.").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()

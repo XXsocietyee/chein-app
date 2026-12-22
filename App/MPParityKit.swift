@@ -19,6 +19,10 @@ enum MPCommerceGate {
     /// write as the market gift page (owner rule 2026-11-25). MP subpackageJourney/pages/landing/index.js:201-215.
     static let journeyGiftClaimsEnabled = true
     static let payoutEnabled = false
+    /// QA-218 OWNER RULE: iOS v1 does not sell passes. 通行证 (market/passes) and the 30-day pass (market/membership)
+    /// show 通行证暂未开放 with no price and no buy button, whatever `api/platform-pass` or the product list answers
+    /// (TEST answers `enabled: true` with plans). Their reads are not sent.
+    static let passesSoldOnIOS = false
 }
 
 // MARK: - Load phase
@@ -73,6 +77,8 @@ struct MPParityBindings {
     var passRedeemEnabled: (@MainActor () async -> Bool)?
     /// Theme checkout (`self-play-checkout`): pass coverage of one topic + on-sale city passes that cover it.
     var passCheckoutCover: (@MainActor (_ topicID: Int) async -> PassCheckoutCover?)?
+    /// r17-L24 c8 P1-4: topic detail pass saving line (server `standaloneTotal` / `savingAmount` only).
+    var passAnchor: (@MainActor (_ topicID: Int) async -> PassAnchor?)?
     /// Order detail (`subpackageMember/orderinfo?id=`), used by gift claim "view" when the claim returned a registration.
     var orderDetail: (@MainActor (_ registrationID: String) -> AnyView)?
 
@@ -216,6 +222,13 @@ enum MPParityRoute: Hashable, Identifiable {
             self = .journeySeats(registrationID: id)
         case "subpackageJourney/pages/promo/index":
             self = .journeyPromo
+        case "subpackageJourney/pages/settle/index" where query["pub"] == "1":
+            // r17-L05 ①: a settle Moments card (`pub=1`) opens the public activity / topic page, never the signed-in report.
+            var detail: [String: String] = [:]
+            if let ref = nonEmpty("ref"), ref.range(of: "\\A[A-Za-z0-9%._~-]{1,512}\\z", options: .regularExpression) != nil { detail["ref"] = ref }
+            if let activity = positiveIDString("activityId") { detail["id"] = activity; self = .screen(page: "pages/activity/detail/index", query: detail) }
+            else if let topic = positiveIDString("topicId") { detail["id"] = topic; self = .screen(page: "pages/topic/index/index", query: detail) }
+            else { return nil }
         case "subpackageJourney/pages/report/index", "subpackageJourney/pages/settle/index":
             for numericKey in ["activityId", "topicId", "runId", "registrationId", "teamId"] {
                 if query[numericKey]?.isEmpty == false && positiveIDString(numericKey) == nil { return nil }

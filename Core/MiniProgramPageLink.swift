@@ -48,7 +48,8 @@ public struct MiniProgramPageLink: Equatable, Sendable {
             "subpackageJourney/pages/promo/index": .init(allowed: [], required: [], ids: []),
             "subpackageJourney/pages/report/index": .init(allowed: ["activityId", "topicId", "runId", "topicName", "registrationId"],
                                                           required: [], ids: ["activityId", "topicId", "runId", "registrationId"]),
-            "subpackageJourney/pages/settle/index": .init(allowed: ["activityId", "topicId", "runId", "topicName", "registrationId"],
+            // r17-L05 ①: the settle Moments card carries `pub=1` and the sharer's referral `ref`; it opens the public detail page.
+            "subpackageJourney/pages/settle/index": .init(allowed: ["activityId", "topicId", "runId", "topicName", "registrationId", "pub", "ref"],
                                                           required: [], ids: ["activityId", "topicId", "runId", "registrationId"]),
         ]
         let open = Rule(allowed: [], required: [], ids: [])
@@ -134,7 +135,9 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         // F14c retired catalog: optional id opens the topic, a bare path opens home. `via=session` is the club-session entry.
         pages["pages/topic/catalog/index"] = optionalID
         // CLB-detail-11: 带票分享 lands here with the club that shared the edition.
-        pages["pages/topic/index/index"] = Rule(allowed: ["id", "via", "sourceClubId", "clubCode"], required: ["id"], ids: ["id", "sourceClubId"])
+        // r17-L05 ①: 去看看 from a referral landing keeps the token (`ref`), as the mini-program detail pages capture it.
+        pages["pages/topic/index/index"] = Rule(allowed: ["id", "via", "sourceClubId", "clubCode", "ref"], required: ["id"], ids: ["id", "sourceClubId"])
+        pages["pages/activity/detail/index"] = Rule(allowed: ["id", "ref"], required: ["id"], ids: ["id"])
         return pages
     }()
 

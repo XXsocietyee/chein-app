@@ -140,6 +140,11 @@
 				"PRODUCT_BUNDLE_IDENTIFIER" = "invalid.example.chein.host";
 				"INFOPLIST_KEY_CFBundleDisplayName" = "城瘾";
 				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_KEY_NSCameraUsageDescription" = "Preview app: camera for photo and scan tasks.";
+				"INFOPLIST_KEY_NSLocationWhenInUseUsageDescription" = "Preview app: location for arrival and compass tasks.";
+				"INFOPLIST_KEY_NSMicrophoneUsageDescription" = "Preview app: sound for task videos.";
+				"INFOPLIST_KEY_NSMotionUsageDescription" = "Preview app: step counts for walking tasks.";
+				"INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription" = "Preview app: saves images to Photos.";
 				"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
 				"INFOPLIST_KEY_UIUserInterfaceStyle" = "Dark";
 				"TARGETED_DEVICE_FAMILY" = "1";
@@ -161,6 +166,11 @@
 				"PRODUCT_BUNDLE_IDENTIFIER" = "invalid.example.chein.host";
 				"INFOPLIST_KEY_CFBundleDisplayName" = "城瘾";
 				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_KEY_NSCameraUsageDescription" = "Preview app: camera for photo and scan tasks.";
+				"INFOPLIST_KEY_NSLocationWhenInUseUsageDescription" = "Preview app: location for arrival and compass tasks.";
+				"INFOPLIST_KEY_NSMicrophoneUsageDescription" = "Preview app: sound for task videos.";
+				"INFOPLIST_KEY_NSMotionUsageDescription" = "Preview app: step counts for walking tasks.";
+				"INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription" = "Preview app: saves images to Photos.";
 				"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
 				"INFOPLIST_KEY_UIUserInterfaceStyle" = "Dark";
 				"TARGETED_DEVICE_FAMILY" = "1";

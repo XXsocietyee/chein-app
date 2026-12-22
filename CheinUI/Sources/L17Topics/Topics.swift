@@ -217,6 +217,7 @@ struct L17TopicDetail: View {
 
     /// Live read (`L17TopicsData.l17Topic`, `api/topic/info-to-user` like the old topic screen): loading / normal / error.
     @State private var livePhase = "loading"
+    @State private var countedOpen = false
 
     /// True for a server topic while a provider is registered (prototype preview states keep the samples).
     private var liveMode: Bool {
@@ -243,6 +244,7 @@ struct L17TopicDetail: View {
             L17Live.remember(value, detail: true)
             L17LiveCache.chaptersKey = topicID
             livePhase = "normal"
+            if !countedOpen { countedOpen = true; CheinUsage.data?.topicOpened(id: id) }
         case .empty:
             livePhase = "missing-param"
         case .failed:
@@ -593,7 +595,10 @@ struct L17TopicDetail: View {
                     onClose: { showsPoster = false },
                     onShareTo: { session.present(.share(shareText)) },
                     onPost: { session.go(CheinLink.to("post-compose")) },
-                    onSaved: { saved in session.report(saved ? CheinPhotoSave.saved : CheinPhotoSave.denied) }
+                    onSaved: { saved in
+                        if liveMode, let id = L17Live.serverID(topicID) { CheinUsage.data?.topicPosterSaved(id: id, saved: saved) }
+                        session.report(saved ? CheinPhotoSave.saved : CheinPhotoSave.denied)
+                    }
                 )
             }
         }
@@ -2512,7 +2517,7 @@ struct L17CheckoutSheet: View {
                             Circle()
                                 .stroke(consent ? CheinColor.success : (consentError ? CheinColor.destructive : CheinColor.textPrimary.opacity(0.4)), lineWidth: 1.5)
                             if consent {
-                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.textPrimary)
+                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
@@ -2878,7 +2883,7 @@ struct L17PrepSheet: View {
                             Circle().fill(checks[index] ? CheinColor.success : CheinColor.ground.opacity(0))
                             Circle().stroke(checks[index] ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
                             if checks[index] {
-                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.textPrimary)
+                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }

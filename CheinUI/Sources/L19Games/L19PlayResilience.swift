@@ -293,6 +293,7 @@ struct L19PlayRecoveryView: View {
         case .web:
             CheinButton(L19RecoveryCopy.reloadGame.text(lang), haptic: .light, identifier: "play.recover.reloadGame") { model.reloadGame() }
             saveAndExit
+            L19GameReportButton(pageID: model.pageID) // G6
         case .closed:
             if model.closedStationSkippable {
                 CheinButton(L19RecoveryCopy.skipSafely.text(lang), enabled: !busy, haptic: .light, identifier: "play.recover.skip") {

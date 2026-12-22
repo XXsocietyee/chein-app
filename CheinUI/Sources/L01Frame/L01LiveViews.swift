@@ -2,48 +2,82 @@ import CheinAssets
 import CheinDesign
 import SwiftUI
 
-/// A bundled prototype picture with the live cover on top once it loads. With no URL (sample data) it is
-/// exactly `CheinPicture(local)`; a slow or failed remote image keeps the local picture, and without one it shows the
-/// titled stand-in.
+/// QA-404: where a card's picture comes from. Sample data (fixtures, CheinHost, `--fixture-world`, previews) keeps its
+/// bundled prototype picture; live data never shows one, so a slow or failed cover can't pass for the club's own.
+enum L01Cover: Equatable, Sendable {
+    /// Fixture data: the caller's bundled prototype picture.
+    case sample
+    /// Server data: its cover address (nil or blank = none sent) and the page's own "no cover" picture, if it has one.
+    case live(url: String?, none: String? = nil)
+
+    /// What to draw, decided once for every L01 card.
+    enum Shown: Equatable {
+        /// Load this https cover over the neutral fill.
+        case remote(URL)
+        /// The neutral card fill (http, broken address, or no cover and no page default).
+        case neutral
+        /// The page's own default cover for a live item without one (`club_cover_default.jpg`).
+        case fallback(String)
+        /// The bundled prototype picture (sample data only).
+        case sample(String)
+    }
+
+    func shown(sample picture: String) -> Shown {
+        switch self {
+        case .sample:
+            return .sample(picture)
+        case .live(let url, let none):
+            let text = url?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if text.isEmpty { return none.map(Shown.fallback) ?? .neutral }
+            return L01LivePicture.remoteURL(text).map(Shown.remote) ?? .neutral
+        }
+    }
+}
+
+/// A card picture: the bundled prototype picture for sample data, the live cover for live data. A live cover shows the
+/// shared stand-in (`CheinPicturePlaceholder`) while it loads, when it fails and without an address, never a bundled photo.
 struct L01LivePicture: View {
-    let local: String
-    let url: String?
+    let cover: L01Cover
+    let sample: String
     var mode: ContentMode = .fill
     var title = ""
     var symbol = "photo"
 
-    init(local: String, url: String?, mode: ContentMode = .fill, title: String = "", symbol: String = "photo") {
-        self.local = local
-        self.url = url
+    init(_ cover: L01Cover, sample: String, mode: ContentMode = .fill, title: String = "", symbol: String = "photo") {
+        self.cover = cover
+        self.sample = sample
         self.mode = mode
         self.title = title
         self.symbol = symbol
     }
 
-    /// A path that is either a bundled picture or a live https URL (live 帖文 photos).
+    /// A path that is either a bundled picture or a live address (live 帖文 photos).
     init(path: String, mode: ContentMode = .fill) {
-        if L01LivePicture.remoteURL(path) != nil {
-            self.init(local: "", url: path, mode: mode)
+        if path.contains("://") {
+            self.init(.live(url: path), sample: "", mode: mode)
         } else {
-            self.init(local: path, url: nil, mode: mode)
+            self.init(.sample, sample: path, mode: mode)
         }
     }
 
     var body: some View {
-        CheinRemotePicture(url: L01LivePicture.remoteURL(url), mode: mode) { state in
-            if CheinAssets.isBundled(local) {
-                CheinPicture(local, mode: mode)
-            } else {
-                CheinPicturePlaceholder(state, title: title, symbol: symbol, fill: CheinPaper.well, ink: CheinPaper.ink2)
-            }
+        switch cover.shown(sample: sample) {
+        case .sample(let path), .fallback(let path):
+            CheinPicture(path, mode: mode)
+                .accessibilityHidden(true)
+        case .neutral:
+            CheinPicturePlaceholder(.noAddress, title: title, symbol: symbol, fill: CheinPaper.well, ink: CheinPaper.ink2)
+        case .remote(let remote):
+            CheinRemotePicture(url: remote, mode: mode, title: title, symbol: symbol, fill: CheinPaper.well, ink: CheinPaper.ink2)
         }
     }
 
-    /// Only absolute https pictures are loaded.
-    static func remoteURL(_ raw: String?) -> URL? {
+    /// Only absolute https pictures with a host are loaded.
+    nonisolated static func remoteURL(_ raw: String?) -> URL? {
         guard let raw else { return nil }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.lowercased().hasPrefix("https://"), let url = URL(string: text) else { return nil }
+        guard text.lowercased().hasPrefix("https://"), let url = URL(string: text),
+              let host = url.host, !host.isEmpty else { return nil }
         return url
     }
 }

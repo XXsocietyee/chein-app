@@ -515,7 +515,7 @@ struct CityMonoScreen: View {
             .frame(maxWidth: .infinity)
             VStack(spacing: 8) {
                 glassCircle("magnifyingglass", copy("搜索店名、街区或玩家", "Search shops, districts or players")) { sheet = .search }
-                glassCircle("location", copy("回到我的位置", "Back to my location")) { Task { await locate(recenter: true) } }
+                glassCircle("location", copy("回到我的位置", "Back to my location")) { Task { await locate(recenter: true, asks: true) } }
             }
             .padding(.trailing, 16)
             // While a card is open only the camera stays at the bottom (prototype); search and locate step aside.
@@ -686,8 +686,9 @@ struct CityMonoScreen: View {
         }
     }
 
-    private func locate(recenter: Bool) async {
-        if let captureFix, let fix = try? await captureFix() { game.updateLocation(fix.coordinate) }
+    /// `asks`: the locate button may show the agreement. Opening the map and the 5 s follow never do.
+    private func locate(recenter: Bool, asks: Bool = false) async {
+        if asks || UsageConsentLocationGate.allows, let captureFix, let fix = try? await captureFix() { game.updateLocation(fix.coordinate) }
         let center = game.me ?? store.center
         if let center, store.places.isEmpty { await store.load(center: center) }
         game.refreshToday()

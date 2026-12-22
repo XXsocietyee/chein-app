@@ -137,6 +137,8 @@ final class L20Session: ObservableObject {
     @Published var pageID: String
     @Published var state: String
     @Published var outcome: CheinCopy?
+    /// Bumped on every `report`, so the same note shown twice still gets its own timer and announcement.
+    @Published var outcomeID = 0
     @Published var feel: CheinHaptic = .light
     @Published var feelTick = 0
     @Published var sheet: L20Sheet?
@@ -193,14 +195,23 @@ final class L20Session: ObservableObject {
 
     var shop: ShopSpot { Shops.all[shopID] }
 
+    /// How long a note stays up before it goes away by itself (`L20Router` runs the timer).
+    static let outcomeSeconds: Double = 2.5
+
     func report(_ zh: String, haptic: CheinHaptic? = nil) {
-        outcome = L20Copy.s(zh)
-        pulse(haptic)
+        report(L20Copy.s(zh), haptic: haptic)
     }
 
     func report(_ copy: CheinCopy, haptic: CheinHaptic? = nil) {
         outcome = copy
+        outcomeID += 1
         pulse(haptic)
+    }
+
+    /// Clears the note shown by report number `id`; a newer note keeps its own time on screen.
+    func expireOutcome(_ id: Int) {
+        guard id == outcomeID else { return }
+        outcome = nil
     }
 
     func pulse(_ haptic: CheinHaptic?) {
@@ -1402,6 +1413,8 @@ struct L20SheetHost: View {
 
 struct L20Router: View {
     @EnvironmentObject private var session: L20Session
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLang) private var lang
 
     @ViewBuilder var body: some View {
         let showsHero = session.heroID != nil && session.pageID == "fe-play"
@@ -1425,8 +1438,17 @@ struct L20Router: View {
         }
         .animation(CheinMotion.pop, value: session.dialog?.id)
         .animation(CheinMotion.push, value: session.pageID)
+        .animation(CheinMotion.sheet, value: session.outcome == nil)
         .background(CheinColor.ground.ignoresSafeArea())
         .cheinHaptic(session.feel, trigger: session.feelTick)
+        // QA-332: a note used to stay until tapped. Each one is announced once (VoiceOver) and goes away by itself.
+        .task(id: session.outcomeID) {
+            let id = session.outcomeID
+            guard let outcome = session.outcome else { return }
+            KitSpeak.say(outcome.text(lang))
+            guard (try? await Task.sleep(nanoseconds: UInt64(L20Session.outcomeSeconds * 1_000_000_000))) != nil else { return }
+            session.expireOutcome(id)
+        }
     }
 
     private var codeBack: (@MainActor @Sendable () -> Void)? {
@@ -1438,7 +1460,7 @@ struct L20Router: View {
     }
 
     @ViewBuilder private var page: some View {
-        if L20Play.showsUnavailable(session.pageID) {
+        if L20Play.showsUnavailable(session.pageID, hosted: sessionPage != nil) {
             CheinUnavailable(actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
@@ -1464,6 +1486,7 @@ struct L20Router: View {
         case "playkit-holder": PlaykitHolderPage()
         case "station-reveal": StationRevealPage()
         case "ar-reveal": ARRevealPage()
+        case "studio2-test": Studio2TestPage()
         default:
             CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
                 .environment(\.cheinLocalBack, codeBack.map { back in { @MainActor @Sendable in back() } })

@@ -48,3 +48,10 @@ enum L02DiscoverContract {
     #expect(hosted.publishIndex == 3)
     #expect(preview.publishIndex == 4)
 }
+
+@MainActor @Test func usageCountsSearchResultsAndLeavesAFailedSearchUnknown() {
+    let row = L02LiveResult(id: "1", type: "topic", title: "")
+    #expect(L02Live.count(.loaded(L02LiveResults(results: [row, row]))) == 2)
+    #expect(L02Live.count(.empty) == 0)
+    #expect(L02Live.count(.failed(message: "offline")) == nil)
+}

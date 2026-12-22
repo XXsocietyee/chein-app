@@ -249,7 +249,7 @@ struct ClubRolesPage: View {
                         L08Text(copy: CheinCopy(zh: "仅对活动核销员生效，默认关闭", en: "Applies to event checkers only; off by default"), style: .footnote, color: CheinPaper.ink2)
                     }
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -1645,8 +1645,8 @@ struct ClubTransferPage: View {
     @ViewBuilder private var gapBody: some View {
         switch phase {
         case "loading":
+            // L08OpSkeleton carries its own 16 pt side inset (club-transfer@loading showed it doubled).
             L08OpSkeleton()
-                .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载可转让的成员", en: "Loading eligible members").text(lang)))
         case "error":
             L08OpStateBox(

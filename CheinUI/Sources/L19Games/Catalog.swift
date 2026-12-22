@@ -59,6 +59,11 @@ public enum L19Games {
             title: "圣诞寻树",
             states: ["normal", "detail", "book", "flip", "hunting", "xmas-finale", "map-failed", "not-found"]
         ),
+        CheinPageSpec(
+            id: "studio2-games",
+            title: "加一个游戏",
+            states: ["normal", "group", "search", "none", "write", "dup", "nook", "few", "try", "solved", "loading", "error"]
+        ),
     ]
 
     /// The hosted games that only exist as the embedded local game; a real play runs as play-session.
@@ -66,9 +71,11 @@ public enum L19Games {
 
     /// The preview map is browsable, but only the host owns registrations and earned cards. Outside previews the
     /// whole Christmas hunt is the host's journey-xmas page: the local hunt has sample trees and cards.
-    static func entry(for pageID: String, state: String, hosted: Bool) -> String? {
+    /// `fixture` (QA-290, Debug `--fixture-world` only): xmas-intro / xmas-hunt open the local hunt in every state.
+    static func entry(for pageID: String, state: String, hosted: Bool, fixture: Bool = L19FixtureWorld.opensPages) -> String? {
         guard hosted else { return nil }
         if pageID == "journey-xmas" { return pageID }
+        if L19FixtureWorld.opensNative(hosted: hosted, fixture: fixture) { return nil }
         if pageID == "xmas-intro" || pageID == "xmas-hunt", !CheinData.samplesAllowed { return "journey-xmas" }
         if pageID == "xmas-hunt", ["book", "flip", "hunting", "xmas-finale"].contains(state) {
             return "journey-xmas"

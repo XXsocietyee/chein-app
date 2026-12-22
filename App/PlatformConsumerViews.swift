@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Mount only for source-backed, unlocked topic/chapter audio. Owner creates a fresh model per view identity.
@@ -130,6 +131,46 @@ extension PlatformMapApp {
         .onAppear { if model == nil { model = makeModel?() } }
         .onChange(of: scope) { _, _ in model?.invalidate(); model = makeModel?() }
         .onDisappear { model?.invalidate() }
+    }
+}
+
+/// Decision #20: node narration / voice. The player taps play; nothing starts on appear.
+@MainActor struct NodeNarrationAVPlayer: View {
+    let rawURL: String
+    @State private var player: AVPlayer?
+    @State private var playing = false
+
+    var body: some View {
+        Button(action: toggle) {
+            Label(playing ? "platform.audio.pause" : "platform.audio.play",
+                  systemImage: playing ? "pause.fill" : "play.fill")
+        }
+        .accessibilityIdentifier("play.node.narration")
+        .onDisappear { stop() }
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
+            if let item = note.object as? AVPlayerItem, item === player?.currentItem { playing = false }
+        }
+    }
+
+    private func toggle() {
+        if playing {
+            player?.pause()
+            playing = false
+            return
+        }
+        if player == nil {
+            guard let url = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+                  url.scheme?.lowercased() == "https", url.host != nil else { return }
+            player = AVPlayer(url: url) // native-ok: media playback
+        }
+        player?.play() // native-ok: media playback
+        playing = player != nil
+    }
+
+    private func stop() {
+        player?.pause()
+        player = nil
+        playing = false
     }
 }
 

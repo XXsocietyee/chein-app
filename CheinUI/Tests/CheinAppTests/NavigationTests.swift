@@ -1,4 +1,5 @@
 import Testing
+import CheinApp
 import CheinDesign
 import CheinRoute
 @testable import L01Frame
@@ -184,5 +185,14 @@ import CheinRoute
     }
     for id in ["home", "city-picker", "onb-hero", "widgets-gallery", "user-profile"] {
         #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}
+
+/// QA-221: every page that keeps the tab bar on a push is a page some lane owns (catches a typo'd id).
+@Test func everyPageKeepingTheDockIsARealPage() {
+    #expect(!L01Session.pagesKeepingDock.isEmpty)
+    for id in L01Session.pagesKeepingDock {
+        #expect(CheinLane.owner[id] != nil, "\(id) is not a page id")
+        #expect(!L01Frame.rootIDs.contains(id), "\(id) is a root tab, never pushed")
     }
 }

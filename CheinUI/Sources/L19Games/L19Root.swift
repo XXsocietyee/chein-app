@@ -82,6 +82,8 @@ struct L19Stage: View {
                 .environment(\.cheinSystemBack, isPresented)
                 .onAppear { adoptLeave() }
                 .onChange(of: isPresented) { _, _ in adoptLeave() }
+                .onChange(of: model.pageID, initial: true) { _, id in NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l19.stage", "on": ["play-session", "monopoly", "city-fog", "orienteering"].contains(id)]) }
+                .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l19.stage", "on": false]) }
         }
     }
 
@@ -156,11 +158,13 @@ struct L19Stage: View {
                 }
             }
             .modifier(L19ScenePhaseResume())
-        case "monopoly", "city-fog", "orienteering":
+        case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.state == L19Recovery.web.rawValue {
                 L19PlayRecoveryView(recovery: .web)
             } else if model.cityGameAllowed {
-                L19GameShell()
+                // A new gate per page: an answer for one game never counts for the next one in the same stage.
+                L19PausedGameGate { L19LanguageNoticeGate { L19GameShell() } }
+                    .id(model.pageID)
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -170,14 +174,14 @@ struct L19Stage: View {
         case "theme-picker":
             L19ThemePicker()
                 .cheinPerfOpen(.themePicker)
-        case "orient-world":
-            L19ThemePicker(world: true)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":
             L19XmasIntro()
         case "xmas-hunt":
             L19XmasHunt()
+        case "studio2-games":
+            Studio2GamesScreen(state: model.state)
         default:
             L19Handoff(pageID: model.pageID)
         }

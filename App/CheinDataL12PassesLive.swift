@@ -106,7 +106,10 @@ final class L12PassesLive: L12PassesData {
             // `GET /api/marketing/product/{id}` like the mini-program, so an off-sale or older product still opens.
             let product = try await reader.product(id: productID, token: token)
             let buy: L12LiveBuy
-            if product.isExtraSeat {
+            if !MPCommerceGate.passesSoldOnIOS {
+                // QA-218: no passes are sold on iOS, so a guest is never asked to sign in to buy one.
+                buy = .unavailable(reason: appLocalized("mp.member.off", locale: Locale.current))
+            } else if product.isExtraSeat {
                 buy = .unavailable(reason: appLocalized("mp.pass.buy.extraSeat", locale: Locale.current))
             } else if token == nil {
                 buy = .signIn

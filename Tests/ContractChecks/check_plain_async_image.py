@@ -8,7 +8,11 @@ while loading, when the load fails and when there is no address.
   python3 check_plain_async_image.py CheinUI/Sources
 
 Escape hatch: `// async-image-ok: <reason>` on the line or the line above. Exit codes: 0 ok, 1 found, 2 usage.
+
+`plain-async-image-baseline.json` holds the plain loads that were there before this check, per file. A file may not have more
+than its number; a file that is not listed may have none. When a page is moved to the shared view, lower its number.
 """
+import json
 import os
 import re
 import sys
@@ -21,6 +25,13 @@ HANDLES_FAILURE = re.compile(r"\.failure\b|\.error\b")
 EXEMPT = "async-image-ok:"
 # The shared component is where the states are handled.
 SHARED = "CheinAssets/CheinRemotePicture.swift"
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plain-async-image-baseline.json")
+
+
+def allowed(name, baseline):
+    """The plain loads `name` may keep: the baseline is keyed by the path from `CheinUI/`."""
+    path = "/" + name.replace(os.sep, "/")
+    return next((count for key, count in baseline.items() if path.endswith("/" + key)), 0)
 
 
 def findings(text):
@@ -33,11 +44,14 @@ def findings(text):
         yield line
 
 
-def main(paths):
+def main(paths, baseline=None):
     if not paths:
         print(__doc__)
         return 2
-    found, scanned = [], 0
+    if baseline is None:
+        with open(BASELINE, encoding="utf-8") as handle:
+            baseline = json.load(handle)
+    found, scanned, kept = [], 0, 0
     for path in paths:
         files = [path] if os.path.isfile(path) else [os.path.join(d, f) for d, _, fs in os.walk(path) for f in fs]
         for name in sorted(files):
@@ -45,13 +59,20 @@ def main(paths):
                 continue
             scanned += 1
             with open(name, encoding="utf-8") as handle:
-                found += [f"{name}:{line}" for line in findings(handle.read())]
+                here = [f"{name}:{line}" for line in findings(handle.read())]
+            limit = allowed(name, baseline)
+            if len(here) > limit:
+                found += here
+            else:
+                kept += len(here)
+                if len(here) < limit:
+                    print(f"{name}: {len(here)} plain loads, baseline {limit}; lower the baseline")
     if not scanned:
         print("no Swift files found")
         return 2
     for hit in found:
         print(f"{hit}: plain image load without a failure state; use CheinRemotePicture")
-    print(f"files scanned: {scanned}  plain AsyncImage: {len(found)}  {'FAIL' if found else 'PASS'}")
+    print(f"files scanned: {scanned}  plain AsyncImage: {len(found)}  in the baseline: {kept}  {'FAIL' if found else 'PASS'}")
     return 1 if found else 0
 
 

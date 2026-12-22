@@ -86,9 +86,11 @@ public enum RegistrationPayService {
     }
 
     public static func decode(_ data: Data, status: Int, registrationID: Int) -> RegistrationPayOutcome {
-        if status == 401 || status == 403 {
+        if status == 401 {
             return .unauthorized
         }
+        // 403 refuses this action; the session is still valid, so it must not sign the person out.
+        if status == 403 { return .rejected(code: status, message: "支付请求暂未成功") }
         guard (200..<300).contains(status),
               let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             return .outcomeUnknown(message: nil)

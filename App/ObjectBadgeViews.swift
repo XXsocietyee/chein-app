@@ -213,6 +213,8 @@ struct ObjectBadgeAlbumItem: Identifiable {
         case .identity(let value): return value.badgeCode.isEmpty ? "" : "identity.\(value.badgeCode)"
         case .medal(let value):
             if let template = value.templateID { return "medal.\(template)" }
+            // r17 #8: story badges are one per (code, topic); two topics may reuse a code, so each keeps its own "seen".
+            if value.isStory, let topic = value.topicID, !value.badgeCode.isEmpty { return "medal.\(value.badgeCode)@\(topic)" }
             return value.badgeCode.isEmpty ? "" : "medal.\(value.badgeCode)"
         }
     }

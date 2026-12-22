@@ -755,11 +755,14 @@ enum ReviewedPlayerReadRoute {
         "api/map/geocode", "api/map/place-search", "api/search/unified", "api/free-explore/bundle/exit-decision",
         // G7/G8 owner-approved non-money player routes (PlayerGapService.paths).
         "api/official/active-for-roam", "api/official/signup-command", "api/official/signup-command/query",
-        "api/official/signup-command/cancel", "api/team/invite-qrcode", "api/team/trail/state",
-        "api/team/trail/consent", "api/team/trail/sync", "api/registration/join_info", "api/city/nodes/favorites",
+        "api/official/signup-command/cancel", "api/team/invite-qrcode", "api/team/area/state",
+        "api/team/area/consent", "api/team/area/sync", "api/registration/join_info", "api/city/nodes/favorites",
         "api/city/nodes/merchant/{}", "api/activity/publish_precheck", "api/media/asset/attribution",
         "api/object-card/rename", "api/user/player-code", "api/club/event-ops/host/request",
         "api/club/lead/arrive", "api/club/lead/broadcast", "api/club/post/like-state",
+        // r17 L15 team social layer (PlayerGapService.teamSocialPaths): pause / follow, team vote, imposter, director takeover.
+        "api/team/social/state", "api/team/social/sync", "api/team/social/imposter", "api/team/social/vote/open",
+        "api/team/social/vote/cast", "api/team/social/vote/close", "api/team/social/director",
         // G1 play runtime (owner-approved, non-money): server-rolled checks, shared team help, run clear,
         // personal gameplay preview/action, the player-side shared preview, and circle record/answer.
         "api/play/check/roll", "api/play/check/reroll", "api/play/check/settle", "api/play/help/shared",
@@ -814,7 +817,7 @@ enum ReviewedPlayerReadRoute {
         "api/topic/cancel_preview", "api/activity/cancel_preview", "api/club/detail"
     ]
     /// A play-grant path, templated segments normalized. The composition lets such a GET carry its query (G1/G7/G8/parity-b
-    /// reads such as `team/trail/state?activityId=`); the lease still checks method, body and grant.
+    /// reads such as `team/area/state?activityId=`); the lease still checks method, body and grant.
     static func isPlayGrantPath(_ relative: String) -> Bool {
         if playPaths.contains(relative) { return true }
         let key = ChinaReviewedRouteCapability.normalized("/" + relative)

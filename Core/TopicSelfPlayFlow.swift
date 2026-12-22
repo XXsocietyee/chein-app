@@ -21,6 +21,14 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     /// CLB-detail-11: the topic share card that opened this page. Used only when it names this topic.
     public var ticketAttribution: TopicClubShareLink?
     public var onChange: (() -> Void)?
+    /// Usage steps of this checkout, each once per payment attempt; `confirmed` only from the server's order read.
+    public enum UsageStep: Equatable { case paymentStarted, paymentCancelled, paymentFailed(reason: String), confirmed(registrationID: Int) }
+    public var onUsage: ((UsageStep) -> Void)?
+    /// r17 L12: a server-lowered price may be shown for review before paying. The app sets it from its commerce gate
+    /// (`MPCommerceGate.purchasesEnabled`, off on iOS: no price or purchase prompt); off keeps the amount unknown.
+    public var reviewsLoweredPrice = false
+    /// A started payment whose cancel or failure is not reported yet.
+    private var paymentOpen = false
     private let client: (any TopicSelfPlayServing)?
     private let provider: (any TopicSelfPlayPaymentProviding)?
     private let journal: any TopicSelfPlayJournaling
@@ -31,7 +39,9 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     private var generation = 0
     public init(topic: TopicDetail, client: (any TopicSelfPlayServing)?, provider: (any TopicSelfPlayPaymentProviding)? = nil,
                 journal: any TopicSelfPlayJournaling, operationGate: TopicSelfPlayOperationGate? = nil) {
-        self.topic = topic; self.client = client; self.provider = provider; self.journal = journal; self.operationGate = operationGate ?? TopicSelfPlayOperationGate(); openedSession = client?.session
+        let watched = provider.map { TopicSelfPlayWatchedProvider($0) }
+        self.topic = topic; self.client = client; self.provider = watched; self.journal = journal; self.operationGate = operationGate ?? TopicSelfPlayOperationGate(); openedSession = client?.session
+        watched?.onAnswer = { [weak self] in self?.observed($0) }
     }
     public var current: Bool { openedSession != nil && client?.session == openedSession }
     public var configured: Bool { current && client?.configured == true }
@@ -89,6 +99,17 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
             guard stamp == generation, current else { return }
             let observation = OrderPaymentObservation(payment: order.paymentStatus, registration: order.registrationStatus)
             if observation == .paid || observation == .registrationAccepted { showReadback(); return }
+            // r17 L12: the server may lower the price (second route within 48 h, club benefit) but never raise it.
+            // A lower amount is shown for review before paying; a higher or missing amount stays unknown.
+            // iOS: while purchases are off (`reviewsLoweredPrice` false) no price review is offered; the amount stays unknown.
+            if observation == .pending, order.registrationStatus == 1, let payable = order.payableAmount,
+               payable >= 0, payable < value.price {
+                if payable == 0 { showReadback(); return }
+                if reviewsLoweredPrice {
+                    paymentReview = .init(id: UUID(), session: value.session, registrationID: created.registrationID, price: payable, document: value.document)
+                    phase = .paymentUnavailable; onChange?(); return
+                }
+            }
             guard observation == .pending, order.payableAmount == value.price else {
                 phase = .unknown
                 messageKey = "contextSelfPlay.unknown"
@@ -170,6 +191,19 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
         } catch { guard stamp == generation, current else { return }; phase = .unknown; messageKey = "contextSelfPlay.unknown"; paymentExplanation = UnknownPaymentState.explanation(payment: nil, registration: nil) }
         onChange?()
     }
+    /// Usage only: the provider's answer never decides the order, the read that follows does.
+    private func observed(_ answer: TopicSelfPlayProviderReturn?) {
+        switch answer {
+        case nil: paymentOpen = true; onUsage?(.paymentStarted)
+        case .cancelled?: endPayment(.paymentCancelled)
+        case .failed?: endPayment(.paymentFailed(reason: "sdk_fail"))
+        case .returned?, .unknown?: break
+        }
+    }
+    private func endPayment(_ step: UsageStep) {
+        guard paymentOpen else { return }
+        paymentOpen = false; onUsage?(step)
+    }
     private func markPaymentAttempted() throws {
         guard var record = pending, record.registrationID != nil, record.paymentAttempted != true else { throw TopicSelfPlayFailure.unknown }
         record.paymentAttempted = true; try journal.write(record); pending = record
@@ -191,6 +225,11 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     public func closeResult(_ outcome: PaymentProviderReturnPhase) {
         result?.leave(); result = nil
         switch outcome {
+        case .accepted, .paid: paymentOpen = false; if let id = registrationID { onUsage?(.confirmed(registrationID: id)) }
+        case .failed: endPayment(.paymentFailed(reason: "verify_fail"))
+        default: break
+        }
+        switch outcome {
         case .accepted, .paid: phase = .complete; messageKey = "contextSelfPlay.ready"
         case .failed: phase = .failed; messageKey = "contextSelfPlay.failed"
         case .accessDenied: phase = .changed; messageKey = "contextSelfPlay.changed"
@@ -204,5 +243,19 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     public func leave() {
         generation += 1; result?.leave(); result = nil; review = nil; paymentReview = nil; realName = ""; phone = ""; consented = false; document = nil
         if pending != nil { phase = .unknown }; onChange?()
+    }
+}
+
+/// Tells the flow when the provider opens (nil) and what it answered, without changing the call.
+@MainActor private final class TopicSelfPlayWatchedProvider: TopicSelfPlayPaymentProviding {
+    private let base: any TopicSelfPlayPaymentProviding
+    var onAnswer: ((TopicSelfPlayProviderReturn?) -> Void)?
+    init(_ base: any TopicSelfPlayPaymentProviding) { self.base = base }
+    var isConfigured: Bool { base.isConfigured }
+    func pay(registrationID: Int, parameters: [String: String]) async -> TopicSelfPlayProviderReturn {
+        onAnswer?(nil)
+        let answer = await base.pay(registrationID: registrationID, parameters: parameters)
+        onAnswer?(answer)
+        return answer
     }
 }

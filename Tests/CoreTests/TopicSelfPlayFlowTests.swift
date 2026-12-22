@@ -65,6 +65,35 @@ import FoundationNetworking
         XCTAssertEqual(flow.phase, .verifying); XCTAssertEqual(journal.value, retained)
         XCTAssertTrue(provider.registrationIDs.isEmpty)
     }
+    func testAFreeSignUpReportsOnlyTheConfirmedOrder() async throws {
+        let client = try Client(), flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: Journal())
+        var steps: [TopicSelfPlayFlow.UsageStep] = []
+        flow.onUsage = { steps.append($0) }
+        await flow.open(); fill(flow); flow.prepare(); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertEqual(steps, []) // created is not confirmed
+        let result = try XCTUnwrap(flow.result); await result.reconcile(); flow.closeResult(result.phase)
+        XCTAssertEqual(steps, [.confirmed(registrationID: 701)])
+    }
+    func testAPaymentReportsItsStartAndOneOutcome() async throws {
+        let cases: [(TopicSelfPlayProviderReturn, PaymentProviderReturnPhase, [TopicSelfPlayFlow.UsageStep])] = [
+            (.cancelled, .failed, [.paymentStarted, .paymentCancelled]),
+            (.failed, .failed, [.paymentStarted, .paymentFailed(reason: "sdk_fail")]),
+            (.returned, .failed, [.paymentStarted, .paymentFailed(reason: "verify_fail")]),
+            (.returned, .unknown, [.paymentStarted]),
+            (.returned, .paid, [.paymentStarted, .confirmed(registrationID: 701)])
+        ]
+        for (answer, readback, expected) in cases {
+            let client = try Client(), provider = Provider(); provider.answer = answer
+            client.fresh = try Self.topic(price: 9); client.orderValue = try Self.order(payment: 1, registration: 1, amount: 9)
+            client.suppliedParameters = ["prepayid": "synthetic"]
+            let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 9), client: client, provider: provider, journal: Journal())
+            var steps: [TopicSelfPlayFlow.UsageStep] = []
+            flow.onUsage = { steps.append($0) }
+            await flow.open(); fill(flow); flow.prepare(); await flow.confirm(try XCTUnwrap(flow.review))
+            flow.closeResult(readback)
+            XCTAssertEqual(steps, expected, "\(answer) \(readback)")
+        }
+    }
     func testZeroPriceStillRequiresExplicitConsent() async throws {
         let client = try Client(), journal = Journal()
         let flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: journal)
@@ -103,6 +132,31 @@ import FoundationNetworking
         await flow.open(); fill(flow); flow.prepare(); await flow.confirm(try XCTUnwrap(flow.review))
         XCTAssertEqual(flow.phase, .paymentUnavailable); XCTAssertEqual(flow.registrationID, 701)
         XCTAssertFalse(flow.canCreate); XCTAssertFalse(client.calls.contains("params"))
+    }
+    /// r17 L12: a server-lowered amount (second route within 48 h) is shown for review; nothing is paid yet.
+    func testServerLoweredPriceGoesToReviewBeforePayment() async throws {
+        let client = try Client(), journal = Journal(), provider = Provider()
+        client.fresh = try Self.topic(price: 29); client.orderValue = try Self.order(registration: 1, amount: 23)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 29), client: client, provider: provider, journal: journal)
+        flow.reviewsLoweredPrice = true
+        await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertEqual(flow.paymentReview?.price, 23); XCTAssertEqual(flow.phase, .paymentUnavailable)
+        XCTAssertTrue(provider.registrationIDs.isEmpty)
+    }
+    /// iOS commerce gate (purchases off): a lowered amount gets no price review; it stays unknown like any other change.
+    func testServerLoweredPriceStaysUnknownWhilePurchasesAreOff() async throws {
+        let client = try Client(), journal = Journal(), provider = Provider()
+        client.fresh = try Self.topic(price: 29); client.orderValue = try Self.order(registration: 1, amount: 23)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 29), client: client, provider: provider, journal: journal)
+        await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertNil(flow.paymentReview); XCTAssertEqual(flow.phase, .unknown); XCTAssertTrue(provider.registrationIDs.isEmpty)
+    }
+    func testServerRaisedPriceStaysUnknown() async throws {
+        let client = try Client(), journal = Journal(), provider = Provider()
+        client.fresh = try Self.topic(price: 29); client.orderValue = try Self.order(registration: 1, amount: 39)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 29), client: client, provider: provider, journal: journal)
+        await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertNil(flow.paymentReview); XCTAssertEqual(flow.phase, .unknown); XCTAssertTrue(provider.registrationIDs.isEmpty)
     }
     func testRuntimeBodyGuardRejectsActivityAndConsentVersionInjection() throws {
         let base = URL(string: "https://example.com/scoped/")!
@@ -195,8 +249,9 @@ import FoundationNetworking
     private final class Provider: TopicSelfPlayPaymentProviding {
         var isConfigured = true
         var registrationIDs: [Int] = []
+        var answer: TopicSelfPlayProviderReturn = .returned
         func pay(registrationID: Int, parameters: [String: String]) async -> TopicSelfPlayProviderReturn {
-            registrationIDs.append(registrationID); return .returned
+            registrationIDs.append(registrationID); return answer
         }
     }
     private func fill(_ flow: TopicSelfPlayFlow) { flow.realName = "Synthetic"; flow.phone = "13800000000"; flow.consented = true }

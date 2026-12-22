@@ -449,7 +449,7 @@ struct L13OrderDetailView: View {
                             set: { _ in session.toggleInvite() }
                         ))
                         .labelsHidden()
-                        .tint(CheinColor.success)
+                        .toggleStyle(CheinToggleStyle())
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
@@ -482,7 +482,7 @@ struct L13OrderDetailView: View {
                             set: { _ in session.toggleConsent(orderID: order.id) }
                         ))
                         .labelsHidden()
-                        .tint(CheinColor.success)
+                        .toggleStyle(CheinToggleStyle())
                         .disabled(session.consent == .saving)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .accessibilityLabel(Text(L13Copy.eventMessages.text(lang)))

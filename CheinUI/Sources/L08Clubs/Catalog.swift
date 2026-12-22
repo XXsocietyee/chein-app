@@ -113,6 +113,11 @@ public enum L08Clubs {
             id: "meetup-checkin",
             title: "到场签到",
             states: ["normal", "near", "checked", "early", "no-location", "no-app", "leader"]
+        ),
+        CheinPageSpec(
+            id: "meetup-album",
+            title: "聚会相册",
+            states: ["normal", "person", "photo", "takedown", "removed", "own-photo", "host", "host-share", "notice", "appeal", "appeal-pending", "appeal-kept", "appeal-restored", "add-none", "add-some", "uploading", "upload-failed", "empty", "one-person", "not-participant", "loading", "error", "not-open"]
         )
     ]
 }

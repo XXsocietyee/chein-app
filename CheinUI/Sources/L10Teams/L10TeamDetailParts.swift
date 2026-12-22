@@ -254,13 +254,13 @@ struct L10TeamPill: View {
         Button(action: action) {
             ZStack {
                 if busy {
-                    ProgressView().tint(kind == .primary ? CheinPaper.onPrimary : CheinPaper.alert)
+                    ProgressView().tint(kind == .primary ? CheinPaper.onPrimary : CheinPaper.danger)
                 } else {
                     Text(title.text(lang))
                 }
             }
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.alert)
+            .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.danger)
             .padding(.horizontal, 14)
             .frame(minWidth: 54, minHeight: 32)
             .background(kind == .primary ? CheinPaper.primary : CheinPaper.ink.opacity(0.07), in: Capsule())
@@ -353,7 +353,7 @@ struct L10TeamLeaveBar: View {
                     Button(role: .destructive, action: onDisband) {
                         Text(disbandTitle.text(lang))
                             .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinPaper.alert)
+                            .foregroundStyle(CheinPaper.danger)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.swipeDelete.opacity(0.16), in: Capsule())
                     }

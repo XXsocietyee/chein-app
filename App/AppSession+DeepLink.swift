@@ -46,7 +46,7 @@ struct DebugOpenURLLaunchArgument: ViewModifier {
             let delay = arguments.firstIndex(of: "--debug-open-url-delay").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 0.8
             try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
             // iOS delivers an https Universal Link as a browsing-web activity, not through onOpenURL.
-            if let request = DebugPageEntry.request(url) {
+            if let request = DebugPageEntry.request(url) ?? CheinGameLink.request(for: CheinDeepLink.canonicalURL(url)) {
                 openPage(request)
                 return
             } else if url.scheme?.lowercased() == "https" {

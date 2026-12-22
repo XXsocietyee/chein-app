@@ -370,11 +370,12 @@ private struct L01FeedActPress: ButtonStyle {
 /// `.th2-av img` / `.th2-card img`: the account's own round photo (memoji, logo or your avatar).
 private struct L01FeedAvatar: View {
     let picture: String
-    var url: String? = nil
+    /// QA-404: `.live` for a server post, so its author never gets a sample face.
+    var cover: L01Cover = .sample
     var size: CGFloat = L01FeedSize.avatar
 
     var body: some View {
-        L01LivePicture(local: picture, url: url, symbol: "person.fill")
+        L01LivePicture(cover, sample: picture, symbol: "person.fill")
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
@@ -495,7 +496,7 @@ struct L01ThreadCard: View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             Button(action: openProfile) {
-                L01FeedAvatar(picture: card.bFace, url: card.avatarURL)
+                L01FeedAvatar(picture: card.bFace, cover: card.avatarCover)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
             }
@@ -510,7 +511,7 @@ struct L01ThreadCard: View {
                         .imageScale(.small)
                         .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                         .frame(width: L01FeedSize.badge, height: L01FeedSize.badge)
-                        .background(on ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                        .background(on ? CheinColor.strong : CheinColor.primaryFill, in: Circle())
                         .background(Circle().fill(CheinColor.ground).frame(width: L01FeedSize.badgeRing, height: L01FeedSize.badgeRing))
                         .rotationEffect(.degrees(on ? 360 : 0))
                         .animation(CheinMotion.pop, value: on)
@@ -897,6 +898,7 @@ struct L01ThreadCard: View {
                     #if canImport(UIKit)
                     UIPasteboard.general.string = link
                     #endif
+                    CheinUsage.data?.postLinkCopied(id: id)
                     session.toast(CheinCopy(zh: "已复制链接", en: "Link copied"))
                 }
             case .edit:
