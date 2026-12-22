@@ -84,7 +84,7 @@ private struct L21CabinetShopFake: L21ShopSource {
     #expect(L21Cabinet.count(found: shelves[1].found, total: shelves[1].total) == nil)
 }
 
-@Test(arguments: [(0, 0), (1, 1), (6, 2), (60, 12)])
+@Test(arguments: zip([0, 1, 6, 60], [0, 1, 2, 12]))
 func fiveObjectsToARow(count: Int, rows: Int) {
     let items = (0..<count).map { entry("\($0)", "黄浦") }
     let shelf = L21Cabinet.shelves(collection(items, districts: [L21CabinetDistrict(name: "黄浦", total: count, found: 0)])).first
@@ -179,7 +179,7 @@ func fiveObjectsToARow(count: Int, rows: Int) {
     #expect(flow.collection?.found == 0)
 }
 
-@MainActor @Test(arguments: [(L21ShopFailure.notOpen, L21CabinetPhase.notOpen), (.signedOut, .signedOut), (.offline, .failed), (.server, .failed)])
+@MainActor @Test(arguments: zip([L21ShopFailure.notOpen, .signedOut, .offline, .server], [L21CabinetPhase.notOpen, .signedOut, .failed, .failed]))
 func failuresBecomeOneHonestState(failure: L21ShopFailure, phase: L21CabinetPhase) async {
     let flow = L21CabinetFlow(source: L21CabinetFake(answer: .failure(failure)), shopSource: L21CabinetShopFake())
     await flow.load()
