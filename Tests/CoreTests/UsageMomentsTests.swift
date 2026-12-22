@@ -177,7 +177,7 @@ import XCTest
         var date = Date(timeIntervalSince1970: 1_800_000_000)
         var posted: [String] = []
         var online = false
-        let client = AnalyticsEventClient(accountID: 7, store: memory, isCurrent: { true }, now: { date }, post: { batch in
+        let client = AnalyticsEventClient(accountID: 7, store: memory, isCurrent: { true }, now: { date }, post: { batch -> Bool in
             guard online else { return false }
             posted += batch.map(\.idempotencyKey); return true
         })

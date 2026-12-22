@@ -152,14 +152,15 @@ import FoundationNetworking
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/api/analytics/events/batch")
         let body = try jsonBody(request)
-        XCTAssertEqual(Set(body.keys), ["events"])
+        // r17-L04: the batch also carries the send time so the server can correct clock skew.
+        XCTAssertEqual(Set(body.keys), ["events", "clientNowAtSend"])
         let events = try XCTUnwrap(body["events"] as? [[String: Any]])
         XCTAssertEqual(events.count, 2)
         let row = try XCTUnwrap(events.first)
         XCTAssertEqual(Set(row.keys), ["eventName", "anonymousId", "actorScope", "sessionId", "source", "pagePath", "bizType", "bizId", "cityCode", "propertiesJson", "idempotencyKey", "occurredAt"])
         XCTAssertEqual(row["bizId"] as? Int, 7901)
         XCTAssertTrue(events[1]["bizId"] is NSNull)
-        XCTAssertTrue(accepted)
+        XCTAssertEqual(accepted, .settled)
     }
 
     func testAnalyticsBatchWithPartialAcceptanceIsNotConfirmed() async throws {
@@ -170,7 +171,7 @@ import FoundationNetworking
                                         propertiesJson: "{}", idempotencyKey: "idem-k60-3", occurredAt: "2026-11-29T08:01:00Z")
         let accepted = await gapService(t).postAnalyticsBatch([only, only])
         XCTAssertEqual(t.requests.count, 1)
-        XCTAssertFalse(accepted)
+        XCTAssertEqual(accepted, .refused(unsupportedEvent: nil))
     }
 
     // MARK: city nodes

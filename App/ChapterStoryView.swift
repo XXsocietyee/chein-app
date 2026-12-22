@@ -78,6 +78,9 @@ import UIKit
     /// G11 mp-5: haptic trigger for the persistent top-left mini-map radar button.
     @State private var radarTapCount = 0
     @Environment(\.locale) private var locale
+    /// r17-L04: chapter_enter / chapter_end_shown / chapter_continue_tap / tap_dead (same as the mini program).
+    @State private var chapterAnalytics: PlayChapterAnalyticsTracker?
+    @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let readingStore = ChapterReadingPositionStore()
     private var readingKey: String? {
@@ -342,6 +345,8 @@ import UIKit
         let seenBefore = readingStore.gateSeen(readingKey)
         showGate = !NativeR2Flags.storyFlow && !seenBefore
         if showGate { readingStore.markGateSeen(readingKey) }
+        // r17-L04: no gate on screen (story-flow reader, or seen before), so the chapter is entered at once.
+        if !showGate { chapterEnter() }
     }
 
     /// MP index.js:197-204, 4645-4651: rows the run carries in (the visible route attributes); no rows, no page.
@@ -559,8 +564,13 @@ import UIKit
             let position = chapterPosition
             CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
                           title: chapter?.title ?? position?.name, subtitle: chapter?.description,
-                          onContinue: { withAnimation(CYMotion.fade) { showGate = false } }, look: themeLook)
+                          onContinue: {
+                              chapterTap(endScreen: false)
+                              withAnimation(CYMotion.fade) { showGate = false }
+                              chapterEnter()
+                          }, look: themeLook)
             .transition(.opacity)
+            .onAppear { chapterEmit { tracker in tracker.shown(end: false).map { [$0] } ?? [] } }
         }
     }
 
@@ -1012,7 +1022,8 @@ import UIKit
             NR2ChapterFooter(closing: nil, done: progress.done, total: progress.total,
                              nextTitle: position?.next, number: position?.number, title: position?.name ?? chapter.title,
                              elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
-                             reward: facts.reward, onContinue: { leave() })
+                             reward: facts.reward, onContinue: { chapterTap(endScreen: true); leave() })
+                .onAppear { chapterEndShown(isFinal: position?.next == nil) }
         } else if NativeR2Flags.storyFlow {
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
@@ -1031,7 +1042,8 @@ import UIKit
                         CYStoryStat(key: "chapterFlip.stat.chapterScore", value: facts.puzzleScore.map(String.init)),
                         CYStoryStat(key: "chapterFlip.stat.stops", value: "\(progress.done)/\(progress.total)"),
                     ].filter { $0.value != nil },
-                    nextTitle: position?.next, reward: facts.reward, onContinue: { leave() })
+                    nextTitle: position?.next, reward: facts.reward, onContinue: { chapterTap(endScreen: true); leave() })
+                .onAppear { chapterEndShown(isFinal: position?.next == nil) }
             }
         } else {
             VStack(alignment: .leading, spacing: 28) {
@@ -1310,6 +1322,22 @@ import UIKit
         audioURL = url
     }
     private func leave() { if dirtyNodes.isEmpty { dismiss() } else { confirmLeave = true } }
+
+    // MARK: r17-L04 chapter analytics (records only; never changes navigation)
+
+    private func chapterEmit(_ body: (inout PlayChapterAnalyticsTracker) -> [PlayChapterAnalyticsTracker.Emission]) {
+        guard PlayStageAnalyticsGate.enabled, let analytics else { return }
+        let scopeTopic: Int? = { if case .topic(let id) = model.scope { return id }; return nil }()
+        var tracker = chapterAnalytics ?? PlayChapterAnalyticsTracker(topicID: model.snapshot?.result.topicID ?? scopeTopic,
+            runID: model.snapshot?.route?.sessionID, chapterID: chapterID, chapterIndex: chapterPosition?.number ?? 0)
+        let emissions = body(&tracker)
+        chapterAnalytics = tracker
+        for emission in emissions { PlayChapterAnalyticsTracker.send(emission, via: analytics, chapterID: chapterID) }
+    }
+
+    private func chapterEnter() { chapterEmit { tracker in tracker.enter(look: nil).map { [$0] } ?? [] } }
+    private func chapterTap(endScreen: Bool) { chapterEmit { tracker in tracker.tap(blocked: .none, endScreen: endScreen) } }
+    private func chapterEndShown(isFinal: Bool) { chapterEmit { tracker in tracker.shown(end: true, isFinal: isFinal).map { [$0] } ?? [] } }
     /// MP `openLeaveConfirm`: unsaved answers keep the discard confirm; otherwise ask 回到主题列表？.
     private func askTopicReturn() { if dirtyNodes.isEmpty { confirmTopicReturn = true } else { confirmLeave = true } }
     private var reachedChapters: Set<Int> {
