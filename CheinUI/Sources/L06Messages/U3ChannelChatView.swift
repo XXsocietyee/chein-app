@@ -160,7 +160,7 @@ struct U3ChannelChatView: View {
             }
         }
         guard isGroup else { return }
-        if polls.isEmpty, route.state != "photo-states", route.state != "cards" {
+        if polls.isEmpty, !["photo-states", "cards", "team"].contains(route.state) {
             polls = U3ChannelChatPoll.samples(room: model.serverID, voted: route.state == "poll-voted")
         }
         if let meet = model.messages.first(where: { $0.kind == .text && $0.text.zh.contains("19:30") }) {
@@ -179,6 +179,16 @@ struct U3ChannelChatView: View {
         #if DEBUG
         let other = isGroup ? (model.serverID == "c1" ? "host" : (model.members.first { $0 != "me" } ?? "host")) : model.peer
         switch route.state {
+        case "team" where isGroup:
+            model.createdName = CheinCopy(zh: "外滩夜行 2 队", en: "Bund Night Walk, team 2")
+            model.createdPicks = ["host", "lin"]
+            model.messages = [
+                L06Bubble(id: "u3-tm-1", author: "host", kind: .text, text: CheinCopy(zh: "我们三个都到了，可以开始", en: "All three of us are here. Ready to start"), time: CheinCopy(zh: "今天 19:24", en: "Today 19:24")),
+                L06Bubble(id: "u3-tm-2", author: "me", kind: .text, text: CheinCopy(zh: "好，我来看路", en: "OK, I'll navigate"), read: false),
+                L06Bubble(id: "u3-tm-3", author: "lin", kind: .text, text: CheinCopy(zh: "走慢一点，我想多拍几张", en: "Let's go slowly, I want more photos"))
+            ]
+            stamps = ["u3-tm-1": "19:24", "u3-tm-2": "19:25", "u3-tm-3": "19:31"]
+            model.noMore = true
         case "photo-states":
             model.messages = [
                 L06Bubble(id: "u3-ph-1", author: "me", kind: .image, text: CheinCopy(zh: "图片", en: "Photo"), time: CheinCopy(zh: "今天 20:14", en: "Today 20:14"), src: "gameplay/cover-9914401.jpg"),
@@ -219,7 +229,8 @@ struct U3ChannelChatView: View {
         #endif
     }
 
-    var isAdmin: Bool { isGroup && ["owner", "admin"].contains(model.role("me")) || (isGroup && model.serverID == "c1") }
+    /// The captain manages the team on team-detail, not in its chat.
+    var isAdmin: Bool { isGroup && !isTeam && (["owner", "admin"].contains(model.role("me")) || model.serverID == "c1") }
 
     // MARK: - Top bar (system back stays; the pill and picture are toolbar items)
 

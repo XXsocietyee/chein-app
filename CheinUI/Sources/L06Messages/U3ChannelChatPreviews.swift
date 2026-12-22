@@ -29,7 +29,7 @@ struct U3ChannelChatPreview: View {
 #Preview("群聊 · team") { U3ChannelChatPreview(kind: .room, state: "team") }
 #Preview("群聊 · in the game") {
     U3TeamChat(conversationID: "c1", open: { _, _ in }) {
-        Text(verbatim: "需要帮忙 · 给提示 · 准备好了 · 感谢")
+        Text(verbatim: "The host’s own controls")
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
