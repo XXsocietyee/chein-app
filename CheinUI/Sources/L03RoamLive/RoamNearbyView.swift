@@ -1119,14 +1119,13 @@ struct RoamNearbyPage: View {
 
     private func applySheet(_ team: L03Team) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03NearbyLive.applyTitle.text(lang)) { sheet = .team(team.id) }
             TextField(L03NearbyLive.applyHint.text(lang), text: $applyNote, axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(3...6)
                 .padding(CheinSpace.side)
                 .frame(minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
                 .onChange(of: applyNote) { _, next in
                     if next.count > 200 { applyNote = String(next.prefix(200)) }
                 }
@@ -1136,7 +1135,7 @@ struct RoamNearbyPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03NearbyLive.applyTitle.text(lang)) { sheet = .team(team.id) }
     }
 
     private func submitApply(_ team: L03Team) {
@@ -1161,7 +1160,6 @@ struct RoamNearbyPage: View {
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: title, showsDone: true) { sheet = nil }
             VStack(spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                     Button {
@@ -1187,12 +1185,12 @@ struct RoamNearbyPage: View {
                     .accessibilityAddTraits(selected == index ? .isSelected : [])
                 }
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            // QA-240: Done is the header's system `.confirmationAction` only; no second 完成 under the options.
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+            // QA-240: Done is the bar's system `.confirmationAction` only; no second 完成 under the options.
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(title, done: true) { sheet = nil }
     }
 }
 
