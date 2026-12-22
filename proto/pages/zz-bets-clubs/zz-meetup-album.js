@@ -167,13 +167,13 @@
     if (!k) return '';
     if (k.up) {
       const ids = k.sel; const done = ids.filter((id) => k.up[id].st === 'done').length; const fail = ids.filter((id) => k.up[id].st === 'fail').length;
-      const head = fail ? `有 ${fail} 张<br>没传上` : `正在加<br>${ids.length} 张`;
-      return `<div class="ma-pscroll"><div class="ma-bigt">${head}</div><div class="ma-bigs" aria-live="polite">${done} / ${ids.length} 已加好</div>
+      const head = fail ? `有 ${fail} 张<br>上传失败` : `正在加<br>${ids.length} 张`;
+      return `<div class="ma-pscroll"><div class="ma-bigt">${head}</div><div class="ma-bigs" aria-live="polite">${done} / ${ids.length} 已添加</div>
         <div class="ma-ups">${ids.map((id) => { const it = pickItem(id); const u = k.up[id];
           const tail = u.st === 'fail' ? `<button type="button" class="ma-rb ma-retry" data-ma="retry" data-u="${id}" aria-label="重试这张">${ic('retry')}</button>`
-            : u.st === 'done' ? `<span class="ma-ok" aria-label="已加好">${ic('check')}</span>` : `<em>${Math.round(u.p)}%</em>`;
+            : u.st === 'done' ? `<span class="ma-ok" aria-label="已添加">${ic('check')}</span>` : `<em>${Math.round(u.p)}%</em>`;
           const nth = `第 ${ids.indexOf(id) + 1} 张`;
-          return `<div class="ma-up${u.st === 'fail' ? ' fail' : ''}" data-u="${id}"><i style="background-image:url(${it.src});background-position:${it.pos}"></i><div class="ma-upm"><b>${nth}</b><span class="ma-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(u.p)}" aria-label="${nth}"><u style="width:${u.p}%"></u></span><small>${u.st === 'fail' ? '没传上' : u.st === 'done' ? '已加好' : '上传中'}</small></div>${tail}</div>`;
+          return `<div class="ma-up${u.st === 'fail' ? ' fail' : ''}" data-u="${id}"><i style="background-image:url(${it.src});background-position:${it.pos}"></i><div class="ma-upm"><b>${nth}</b><span class="ma-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(u.p)}" aria-label="${nth}"><u style="width:${u.p}%"></u></span><small>${u.st === 'fail' ? '上传失败' : u.st === 'done' ? '已添加' : '上传中'}</small></div>${tail}</div>`;
         }).join('')}</div></div>
         <div class="ma-bt2">${fail ? '<button type="button" class="ma-wb" data-ma="retry">重试</button>' : '<button type="button" class="ma-wb off" disabled>上传中…</button>'}</div>`;
     }
