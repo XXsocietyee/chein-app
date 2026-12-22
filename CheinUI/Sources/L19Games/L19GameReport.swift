@@ -306,7 +306,7 @@ enum L19ReportCopy {
     static let noteRequired = CheinCopy(zh: "选了「其他」时必填，最多 500 字", en: "Required for Something else, up to 500 characters")
     static let noteTooLong = CheinCopy(zh: "最多 500 字", en: "Up to 500 characters")
     static let contactPlaceholder = CheinCopy(zh: "手机号、邮箱或微信号", en: "Phone, email or WeChat ID")
-    static let contactCaption = CheinCopy(zh: "必填：服务器收报告时需要一个联系方式，只用来回复这次问题", en: "Required: the server needs a way to reach you. It's only used to reply about this problem")
+    static let contactCaption = CheinCopy(zh: "必填，只用来回复这次问题", en: "Required. Only used to reply about this problem")
     static let contactTooLong = CheinCopy(zh: "联系方式最多 120 字，一行", en: "Up to 120 characters, one line")
     static let send = CheinCopy(zh: "发送", en: "Send")
     static let sending = CheinCopy(zh: "发送中…", en: "Sending…")

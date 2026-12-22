@@ -194,7 +194,7 @@ struct AboutScreen: View {
                     openingGame = page
                 })
             }
-            if let report = CheinGameReportEntry.sheet {
+            if let report = CheinGameReportEntry.sheet, CheinGameReportEntry.canSend() {
                 AccountRow(title: C("报告游戏问题", "Report a game problem"), systemImage: "exclamationmark.bubble.fill", action: { reportingGame = true })
                     .sheet(isPresented: $reportingGame) { report(nil, hub.lang) }
             }
