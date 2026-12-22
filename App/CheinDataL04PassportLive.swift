@@ -92,11 +92,13 @@ import L04Passport
     private static func serverHistory(_ reader: RoamPassportHistoryReader) async -> Result<[RoamPassportHistoryFact], Error>? {
         guard reader.isConfigured else { return nil }
         var facts: [RoamPassportHistoryFact] = []
+        var seen = Set<String>()
         var before: String? = nil
         do {
             for _ in 0..<10 {
                 let page: RoamPassportHistoryPage = try await reader.page(before: before)
-                facts += page.items
+                // A walk repeated across a page boundary is one walk (one row, counted once).
+                facts += page.items.filter { seen.insert($0.sessionID).inserted }
                 guard page.hasMore, let next = page.nextBefore else { break }
                 before = next
             }
