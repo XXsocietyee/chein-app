@@ -171,6 +171,7 @@ final class TopicSpotlightPlanTests: XCTestCase {
         XCTAssertEqual(TopicSpotlightPlan.description(TopicSpotlightRecord(id: 1, title: "A", line: "x")), "x")
         XCTAssertNil(TopicSpotlightPlan.description(record(1)))
         XCTAssertEqual(TopicSpotlightPlan.kindWord(language: "en"), "Theme")
+        XCTAssertEqual(TopicSpotlightPlan.kindWord(language: "en+entity"), "Theme")
         XCTAssertEqual(TopicSpotlightPlan.kindWord(language: "zh"), "主题")
     }
 }

@@ -168,9 +168,9 @@ public enum TopicSpotlightPlan {
 
     // MARK: text
 
-    /// The word added as a search keyword next to the city, in the app language.
+    /// The word added as a search keyword next to the city, in the app language (`en…` English, else Chinese).
     public static func kindWord(language: String) -> String {
-        language == "en" ? "Theme" : "主题"
+        language.hasPrefix("en") ? "Theme" : "主题"
     }
 
     /// The text under the title: city and the short line, whichever exist.
