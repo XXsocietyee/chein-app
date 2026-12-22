@@ -799,6 +799,8 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     @State private var picks: [String: String] = [:]
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
+    /// r17 L15: set only in a team; the leader can send the server's suspects to a team vote.
+    @Environment(\.teamSocial) private var team
 
     private var clueShown: Binding<Bool> {
         Binding(get: { openClue != nil }, set: { shown in if !shown { openClue = nil } })
@@ -844,6 +846,10 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             if let openClue, projection.clues.indices.contains(openClue) { cluePanel(projection.clues[openClue]) }
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
+        // r17 L15: the team's pick only turns the deck to that suspect; the member still confirms SUBMIT_QA.
+        .onChange(of: team?.state.teamAccusationPick, initial: true) { _, pick in
+            if let pick, let index = projection.suspects.firstIndex(where: { $0.id == pick }) { current = index }
+        }
         .cyHapticEvent(.wrongAnswer, trigger: projection.wrongAttempt) { old, next in !old && next }
         .cyHapticEvent(.rewardOrMedal, trigger: projection.showsEnding) { old, next in !old && next }
         .cyDomainScreen(.game)
@@ -960,7 +966,14 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
 
     private var bar: some View {
         HStack(spacing: CYSpacing.md) {
-            if projection.suspects.count > 1 {
+            if let team, team.state.isLeader, projection.suspects.count > 1 {
+                CYPillButton("teamSocial.teamVote", style: .secondary) {
+                    let options = projection.suspects.map { TeamSocialState.Option(id: $0.id, label: $0.name) }
+                    Task { await team.openAccusation(options: options, nodeID: nil) }
+                }
+                .disabled(team.busy)
+                .accessibilityIdentifier("playkit.accusation.teamVote")
+            } else if projection.suspects.count > 1 {
                 CYPillButton("playkit.accusation.thinkAgain", style: .secondary, action: flipNext)
                     .accessibilityIdentifier("playkit.accusation.thinkAgain")
             }

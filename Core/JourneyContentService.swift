@@ -19,15 +19,22 @@ public struct JourneyContentService {
     }
     /// Scope is required: activity-specific role assignment must never fall back to a topic-only run.
     public func roleView(scope: PlaySessionScope, topicID: Int, nodeID: Int, token: String) async throws -> JourneyRoleProjection? {
+        try await teamBeat(scope: scope, topicID: topicID, nodeID: nodeID, token: token).role
+    }
+    /// r17 L15: `social=1` declares that this build draws several clue pieces and the meeting-point card
+    /// (older builds get the legacy single-piece / SOLO shape and no rendezvous gate).
+    public func teamBeat(scope: PlaySessionScope, topicID: Int, nodeID: Int, token: String) async throws -> JourneyTeamBeat {
         guard readsEnabled else { throw PlayExperienceError.disabled }
         guard scope.isValid, topicID > 0, nodeID > 0 else { throw APIError.invalidRequest }
-        var query = ["topicId": String(topicID), "nodeId": String(nodeID)]
+        var query = ["topicId": String(topicID), "nodeId": String(nodeID), "social": "1"]
         switch scope {
         case .topic(let id): guard id == topicID else { throw APIError.invalidRequest }
         case .activity(let id): query["activityId"] = String(id)
         }
         let raw = try await api.request("api/play/encounter", query: query, capability: .reads, token: token)
-        return try JourneyRoleProjection(encounter: raw, expectedNodeID: nodeID)
+        let role = try JourneyRoleProjection(encounter: raw, expectedNodeID: nodeID)
+        let sameNode = raw["nodeId"].integer == nodeID
+        return JourneyTeamBeat(role: role, rendezvous: sameNode ? JourneyRendezvous(encounter: raw) : nil)
     }
     public func act(_ review: JourneyCheckReview) async throws -> JourneyCheckReceipt {
         guard checksEnabled else { throw PlayExperienceError.disabled }
