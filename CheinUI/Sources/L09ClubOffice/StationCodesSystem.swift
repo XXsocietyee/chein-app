@@ -1,3 +1,4 @@
+import CheinDesign
 import CoreTransferable
 import Foundation
 import SwiftUI
@@ -130,14 +131,15 @@ struct StationCodesPDFFile: Transferable, Sendable {
     let stations: [StationCodesStation]
     let leftOut: Set<String>
     let size: StationCodesSize
+    let lang: CheinLang
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .pdf) { file in
-            guard let data = StationCodesPDF.data(stations: file.stations, leftOut: file.leftOut, size: file.size) else {
+            guard let data = StationCodesPDF.data(stations: file.stations, leftOut: file.leftOut, size: file.size, lang: file.lang) else {
                 throw CocoaError(.fileWriteUnknown)
             }
             return data
         }
-        .suggestedFileName("站点码.pdf")
+        .suggestedFileName { StationCodesPDF.fileName($0.lang) }
     }
 }

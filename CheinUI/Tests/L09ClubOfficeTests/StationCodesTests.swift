@@ -157,3 +157,27 @@ func codeIsDecodedFromThePDFAtPrintSize() throws {
     #expect(StationCodesSymbol.make("not ours") == nil)
 }
 #endif
+
+// MARK: print text (review #775)
+
+@Test func longNameIsCutToTheCell() {
+    let name = String(repeating: "外滩源老建筑群", count: 5).prefix(30)
+    #expect(name.count == 30)
+    let station = StationCodesStation(id: "n1", number: 1, name: String(name), code: "CHEIN-LONGNAME1")
+    for size in StationCodesSize.allCases {
+        let line = StationCodesPDF.nameLine(station, size: size)
+        #expect(StationCodesPDF.width(of: line) <= StationCodesPDF.textWidth(size) + 0.5, "size \(size)")
+    }
+    // 3 mm free on each side of a sticker cell
+    let cell = StationCodesPDF.cellRect(slot: 0, size: .stickers)
+    #expect(abs(StationCodesPDF.textWidth(.stickers) - (cell.width - 2 * 3 * 72 / 25.4)) < 0.01)
+    #expect(StationCodesPDF.data(stations: [station], leftOut: [], size: .stickers) != nil)
+}
+
+@Test func printSpeaksThePageLanguage() {
+    #expect(StationCodesPDF.hint(.zh) == "打开城瘾扫一扫")
+    #expect(StationCodesPDF.hint(.en) == "Scan with Chein")
+    #expect(StationCodesPDF.fileName(.en) == "station-codes.pdf")
+    #expect(StationCodesPDF.fileName(.zh) == "站点码.pdf")
+    #expect(StationCodesPDF.data(stations: stations(2), leftOut: [], size: .four, lang: .en) != nil)
+}

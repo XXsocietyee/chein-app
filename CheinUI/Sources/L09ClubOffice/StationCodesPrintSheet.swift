@@ -1,3 +1,4 @@
+import CheinDesign
 import CoreGraphics
 import CoreText
 import Foundation
@@ -85,13 +86,18 @@ public enum StationCodesPDF {
     static func points(_ mm: Double) -> CGFloat { CGFloat(mm * 72 / 25.4) }
 
     /// One PDF page per sheet; nil when nothing is selected or a code cannot be drawn.
-    public static func data(stations: [StationCodesStation], leftOut: Set<String>, size: StationCodesSize) -> Data? {
+    /// The words printed on the sheet, in the page's language (what is on screen is what comes out of the printer).
+    public static func hint(_ lang: CheinLang) -> String { lang == .en ? "Scan with Chein" : "打开城瘾扫一扫" }
+    public static func title(_ lang: CheinLang) -> String { lang == .en ? "Station codes" : "站点码" }
+    public static func fileName(_ lang: CheinLang) -> String { lang == .en ? "station-codes.pdf" : "站点码.pdf" }
+
+    public static func data(stations: [StationCodesStation], leftOut: Set<String>, size: StationCodesSize, lang: CheinLang = .zh) -> Data? {
         let pages = StationCodesPrintList.pages(stations, leftOut: leftOut, size: size)
         guard !pages.isEmpty else { return nil }
         let out = NSMutableData()
         var box = CGRect(origin: .zero, size: pageSize)
         guard let consumer = CGDataConsumer(data: out as CFMutableData),
-              let context = CGContext(consumer: consumer, mediaBox: &box, [kCGPDFContextTitle as String: "站点码"] as CFDictionary) else { return nil }
+              let context = CGContext(consumer: consumer, mediaBox: &box, [kCGPDFContextTitle as String: title(lang)] as CFDictionary) else { return nil }
         for page in pages {
             context.beginPDFPage(nil)
             // Draw top-left first, like the paper on screen.
@@ -99,7 +105,7 @@ public enum StationCodesPDF {
             context.scaleBy(x: 1, y: -1)
             for (slot, station) in page.enumerated() {
                 guard let symbol = StationCodesSymbol.make(station.code) else { context.endPDFPage(); context.closePDF(); return nil }
-                draw(station, symbol: symbol, slot: slot, size: size, in: context)
+                draw(station, symbol: symbol, slot: slot, size: size, lang: lang, in: context)
             }
             context.endPDFPage()
         }
@@ -134,7 +140,7 @@ public enum StationCodesPDF {
         return points(f.name + f.letters + f.hint + 6)
     }
 
-    private static func draw(_ station: StationCodesStation, symbol: StationCodesSymbol, slot: Int, size: StationCodesSize, in context: CGContext) {
+    private static func draw(_ station: StationCodesStation, symbol: StationCodesSymbol, slot: Int, size: StationCodesSize, lang: CheinLang, in context: CGContext) {
         let cell = cellRect(slot: slot, size: size)
         if size.perSheet > 1 {
             // cut line
@@ -166,27 +172,54 @@ public enum StationCodesPDF {
         }
         context.restoreGState()
         let f = fontMillimetres(size)
+        let width = textWidth(size)
+        let language = lang == .en ? "en" : "zh-Hans"
         var top = rect.maxY + points(2)
-        top = line("\(station.number) · \(station.name)", font: font(points(f.name), bold: true), gray: 0, centerX: cell.midX, top: top, in: context) + points(1)
-        top = line(station.code, font: CTFontCreateWithName("Menlo-Regular" as CFString, points(f.letters), nil), gray: 0, centerX: cell.midX, top: top, in: context) + points(1)
+        top = line("\(station.number) · \(station.name)", font: font(points(f.name), bold: true, language: language), gray: 0, centerX: cell.midX, maxWidth: width, top: top, in: context) + points(1)
+        top = line(station.code, font: CTFontCreateWithName("Menlo-Regular" as CFString, points(f.letters), nil), gray: 0, centerX: cell.midX, maxWidth: width, top: top, in: context) + points(1)
         if f.hint > 0 {
-            _ = line("打开城瘾扫一扫", font: font(points(f.hint), bold: false), gray: 0.42, centerX: cell.midX, top: top, in: context)
+            _ = line(hint(lang), font: font(points(f.hint), bold: false, language: language), gray: 0.42, centerX: cell.midX, maxWidth: width, top: top, in: context)
         }
     }
 
-    private static func font(_ size: CGFloat, bold: Bool) -> CTFont {
-        let base = CTFontCreateUIFontForLanguage(.system, size, "zh-Hans" as CFString) ?? CTFontCreateWithName("PingFangSC-Regular" as CFString, size, nil)
+    /// Text may use the cell's width minus 3 mm on each side; longer lines end in an ellipsis.
+    static func textWidth(_ size: StationCodesSize) -> CGFloat {
+        cellRect(slot: 0, size: size).width - 2 * points(3)
+    }
+
+    /// The station line as it is printed (bold name font), cut to `textWidth`. Tests measure it.
+    static func nameLine(_ station: StationCodesStation, size: StationCodesSize, lang: CheinLang = .zh) -> CTLine {
+        let f = fontMillimetres(size)
+        return fitted("\(station.number) · \(station.name)", font: font(points(f.name), bold: true, language: lang == .en ? "en" : "zh-Hans"),
+                      gray: 0, maxWidth: textWidth(size))
+    }
+
+    static func width(of line: CTLine) -> CGFloat {
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        return CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+    }
+
+    private static func font(_ size: CGFloat, bold: Bool, language: String) -> CTFont {
+        let base = CTFontCreateUIFontForLanguage(.system, size, language as CFString) ?? CTFontCreateWithName("PingFangSC-Regular" as CFString, size, nil)
         guard bold else { return base }
         return CTFontCreateCopyWithSymbolicTraits(base, size, nil, .traitBold, .traitBold) ?? base
     }
 
-    /// Draws one centred line whose top is at `top` (top-left coordinates) and returns its bottom.
-    private static func line(_ text: String, font: CTFont, gray: CGFloat, centerX: CGFloat, top: CGFloat, in context: CGContext) -> CGFloat {
+    /// One line of text, cut with an ellipsis at the end when it is wider than `maxWidth`.
+    static func fitted(_ text: String, font: CTFont, gray: CGFloat, maxWidth: CGFloat) -> CTLine {
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: gray, alpha: 1)
         ]
-        let ctLine = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes) as CFAttributedString)
+        let full = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes) as CFAttributedString)
+        guard width(of: full) > maxWidth else { return full }
+        let ellipsis = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributes) as CFAttributedString)
+        return CTLineCreateTruncatedLine(full, Double(maxWidth), .end, ellipsis) ?? full
+    }
+
+    /// Draws one centred line, at most `maxWidth` wide, whose top is at `top` (top-left coordinates); returns its bottom.
+    private static func line(_ text: String, font: CTFont, gray: CGFloat, centerX: CGFloat, maxWidth: CGFloat, top: CGFloat, in context: CGContext) -> CGFloat {
+        let ctLine = fitted(text, font: font, gray: gray, maxWidth: maxWidth)
         var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
         let width = CGFloat(CTLineGetTypographicBounds(ctLine, &ascent, &descent, &leading))
         context.saveGState()

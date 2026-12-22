@@ -365,7 +365,7 @@ struct StationCodesPage: View {
                     .fontDesign(.monospaced)
                     .minimumScaleFactor(0.4)
                 if store.size != .stickers {
-                    Text(t("打开城瘾扫一扫", "Scan with Chein"))
+                    Text(StationCodesPDF.hint(lang))
                         .font(.chein(store.size == .one ? .subhead : .caption))
                         .foregroundStyle(Color(white: 0.42))
                         .minimumScaleFactor(0.5)
@@ -419,8 +419,8 @@ struct StationCodesPage: View {
         let none = store.printCount == 0
         return HStack(spacing: 8) {
             Button {
-                guard let pdf = StationCodesPDF.data(stations: store.stations, leftOut: store.leftOut, size: store.size),
-                      StationCodesPrinter.present(pdf, jobName: t("站点码", "Station codes")) else {
+                guard let pdf = StationCodesPDF.data(stations: store.stations, leftOut: store.leftOut, size: store.size, lang: lang),
+                      StationCodesPrinter.present(pdf, jobName: StationCodesPDF.title(lang)) else {
                     printFailed = true
                     return
                 }
@@ -429,7 +429,7 @@ struct StationCodesPage: View {
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             .disabled(none)
-            ShareLink(item: StationCodesPDFFile(stations: store.stations, leftOut: store.leftOut, size: store.size),
+            ShareLink(item: StationCodesPDFFile(stations: store.stations, leftOut: store.leftOut, size: store.size, lang: lang),
                       preview: SharePreview(t("站点码", "Station codes"))) {
                 Image(systemName: "arrow.down.to.line")
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
