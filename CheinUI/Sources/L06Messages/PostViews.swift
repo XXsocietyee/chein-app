@@ -1225,7 +1225,7 @@ struct PostDetailView: View {
                 return
             }
             posts?.remove(id: "live-\(id)")
-            session.toast("帖文已删除", "Post deleted")
+            session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
             if session.canGoBack { session.back() } else { withAnimation(CheinMotion.push) { phase = "missing" } }
         }
     }
@@ -1363,7 +1363,7 @@ struct PostDetailView: View {
                     }
                     stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
                         posts?.remove(id: postID)
-                        session.toast("动态已删除", "Post deleted")
+                        session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
                         withAnimation(CheinMotion.push) { phase = "empty" }
                     }
                 }
