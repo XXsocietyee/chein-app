@@ -210,6 +210,9 @@ struct AccountProfile {
     var stagedAvatar: Data? = nil
     var stagedWorkCount: Int = 0
     var stagedQR: Bool = false
+    /// 常驻城市 (proto forms-1219g profile-edit picker). The live provider has no field for it yet, so it stays on
+    /// this device for the session.
+    var city: String = ""
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
@@ -243,6 +246,9 @@ struct AccountAddress: Identifiable, Equatable {
     var id: String
     var name: String
     var phone: String
+    /// 与我的关系 / 设为默认参与人 (proto forms-1219g address-edit). The live provider saves name and phone only.
+    var relation: String = ""
+    var isDefault: Bool = false
 }
 
 struct AccountPerson: Identifiable {

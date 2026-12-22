@@ -5,12 +5,12 @@ import SwiftUI
 public enum L15Account {
     /// Titles and states are the prototype registrations in proto/pages/member.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out", "offline", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error"]),
+        CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out", "offline", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
         CheinPageSpec(id: "crop", title: "裁剪", states: ["normal", "missing-param", "loading", "error", "submitting", "failed", "queue"]),
         CheinPageSpec(id: "user-profile", title: "个人主页", states: ["normal", "self", "empty", "loading", "error", "missing-param", "blocked"]),
         CheinPageSpec(id: "follow-list", title: "关注与粉丝", states: ["normal", "loading", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed"]),
-        CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone"]),
+        CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
         CheinPageSpec(id: "settings", title: "设置", states: ["normal", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out"]),
         CheinPageSpec(id: "about", title: "关于", states: ["normal", "update"]),
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
@@ -115,7 +115,12 @@ struct AccountPageBody: View {
     var body: some View {
         switch route.pageID {
         case "profile-edit":
-            ProfileEditScreen(state: route.state)
+            // proto forms-1219g: the f-* kit states (and the older states mapped onto them) draw the 编辑资料 form.
+            if let kit = ProfileKitForm.kitState(route.state) {
+                ProfileKitForm(state: kit, params: route.params)
+            } else {
+                ProfileEditScreen(state: route.state)
+            }
         case "crop":
             CropScreen(state: route.state, params: route.params)
         case "user-profile":
@@ -168,6 +173,16 @@ struct AccountPageBody: View {
 #if os(iOS) || os(macOS)
 #Preview("profile-edit") { L15AccountScreen(pageID: "profile-edit") }
 #Preview("crop") { L15AccountScreen(pageID: "crop") }
+#Preview("profile-edit · f-empty") { L15AccountScreen(pageID: "profile-edit", state: "f-empty") }
+#Preview("profile-edit · f-focused") { L15AccountScreen(pageID: "profile-edit", state: "f-focused") }
+#Preview("profile-edit · f-filled") { L15AccountScreen(pageID: "profile-edit", state: "f-filled") }
+#Preview("profile-edit · f-error") { L15AccountScreen(pageID: "profile-edit", state: "f-error") }
+#Preview("profile-edit · f-loading") { L15AccountScreen(pageID: "profile-edit", state: "f-loading") }
+#Preview("address-edit · f-empty") { L15AccountScreen(pageID: "address-edit", state: "f-empty") }
+#Preview("address-edit · f-focused") { L15AccountScreen(pageID: "address-edit", state: "f-focused") }
+#Preview("address-edit · f-filled") { L15AccountScreen(pageID: "address-edit", state: "f-filled") }
+#Preview("address-edit · f-error") { L15AccountScreen(pageID: "address-edit", state: "f-error") }
+#Preview("address-edit · f-loading") { L15AccountScreen(pageID: "address-edit", state: "f-loading") }
 #Preview("user-profile") { L15AccountScreen(pageID: "user-profile") }
 #Preview("follow-list") { L15AccountScreen(pageID: "follow-list") }
 #Preview("address-list") { L15AccountScreen(pageID: "address-list") }

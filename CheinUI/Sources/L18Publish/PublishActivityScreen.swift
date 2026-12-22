@@ -32,6 +32,7 @@ struct PublishActivityScreen: View {
     @State private var idCard: String
     @State private var consent: Bool
     @State private var registered: Bool
+    @State private var addTicketTaps = 0
     @State private var dirty = false
     @State private var errors: [String: CheinCopy] = [:]
     @State private var toast: CheinCopy?
@@ -186,7 +187,7 @@ struct PublishActivityScreen: View {
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         // The state screens have no title, so no empty large-title band above them (12-21 pairs: ~30 pt low).
         .l18TitleMode(large: wizardStates.contains(live))
-        .l18EditorCancel(dirty: editing && dirty, shell: L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
         .onChange(of: coverItem) { _, item in
@@ -537,17 +538,12 @@ struct PublishActivityScreen: View {
                         removal: .opacity.combined(with: .offset(x: -CheinSpace.titleToContent))
                     ))
             }
-            reviewBox
-            HStack {
-                Spacer(minLength: 0)
-                L18PASmallButton(title: CheinCopy(zh: "添加票单", en: "Add ticket"), icon: "plus", tone: .secondary, haptic: .light) {
-                    addTicket()
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.m + 2)
-            L18Label(copy: CheinCopy(zh: "发布者实名", en: "Publisher's real name"), style: .title3, weight: .bold)
+            // r2 `.tb-pa`: the 发布前摘要 box is hidden; 添加票单 is a leading accent pill on the card fill.
+            addTicketButton
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                .padding(.bottom, CheinRadius.m + 2)
+            L18Label(copy: CheinCopy(zh: "发布者实名", en: "Publisher's real name"), style: .subhead, weight: .bold)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinSpace.side + CheinRadius.xs * 0.75)
                 .padding(.bottom, CheinRadius.xs)
@@ -757,22 +753,23 @@ struct PublishActivityScreen: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var reviewBox: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            L18Label(copy: CheinCopy(zh: "发布前摘要", en: "Pre-publish summary"), style: .footnote, weight: .semibold, color: CheinColor.accent)
-            L18Label(copy: summary, style: .footnote, color: CheinColor.textSecondary)
-                .lineSpacing(CheinRadius.xs / 2)
-                .contentTransition(.opacity)
+    private var addTicketButton: some View {
+        Button {
+            addTicketTaps += 1
+            addTicket()
+        } label: {
+            HStack(spacing: CheinRadius.xs / 2) {
+                Image(systemName: "plus").font(.chein(.subhead, weight: .semibold))
+                L18Label(copy: CheinCopy(zh: "添加票单", en: "Add ticket"), style: .body, weight: .medium, color: CheinColor.accent)
+            }
+            .foregroundStyle(CheinColor.accent)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.fieldHeight - 4)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card + 2))
+            .contentShape(CheinRadius.continuous(CheinRadius.card + 2))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.m - 2)
-        .background(CheinColor.accent.opacity(0.1), in: CheinRadius.continuous(CheinRadius.m))
-        .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.accent.opacity(0.3), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs / 2)
-        .padding(.bottom, CheinRadius.m - 2)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(L18PressStyle())
+        .cheinHaptic(.light, trigger: addTicketTaps)
     }
 
     private var consentRow: some View {
@@ -833,28 +830,6 @@ struct PublishActivityScreen: View {
         .padding(.top, CheinRadius.xs / 2)
         .padding(.bottom, CheinRadius.s - 2)
         .accessibilityElement(children: .contain)
-    }
-
-    private var summary: CheinCopy {
-        let titleZH = name.isEmpty ? "未命名活动" : name
-        let titleEN = name.isEmpty ? "Untitled event" : L18English.of(name)
-        let whenZH: String
-        let whenEN: String
-        if let start {
-            let endZH = end.map { " 至 " + L18PAClock.format($0, lang: .zh) } ?? ""
-            let endEN = end.map { " to " + L18PAClock.format($0, lang: .en) } ?? ""
-            whenZH = L18PAClock.format(start, lang: .zh) + endZH
-            whenEN = L18PAClock.format(start, lang: .en) + endEN
-        } else {
-            whenZH = "日期待定"
-            whenEN = "Date TBD"
-        }
-        let whereZH = place.isEmpty ? "待选择" : place
-        let whereEN = place.isEmpty ? "To be selected" : placeCopy(place).en
-        return CheinCopy(
-            zh: "\(titleZH)，\(whenZH)，地点：\(whereZH)，共 \(tickets.count) 种票单。",
-            en: "\(titleEN), \(whenEN), place: \(whereEN), \(tickets.count) ticket types."
-        )
     }
 
     // MARK: result · success / review
@@ -1762,12 +1737,13 @@ struct PublishActivityScreen: View {
     /// Only the plain `normal` entry checks; prototype states keep their samples.
     private func loadLive() async {
         guard let data = liveData, state == "normal" else { return }
-        live = "loading"
+        // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
+        live = "checking"
         let access = await data.l18ActivityAccess()
+        guard access == .allowed else { return applyAccess(access) }
+        live = "loading"
+        await loadOptions(data)
         applyAccess(access)
-        if access == .allowed {
-            await loadOptions(data)
-        }
     }
 
     private func applyAccess(_ access: L18PublishAccess) {
@@ -2095,8 +2071,9 @@ struct PublishActivityScreen: View {
 
     private static func seed(_ state: String) -> Seed {
         var seed = Seed()
-        let basic = ["step2", "step3", "identity", "submitting", "failed", "success", "review"].contains(state)
-        let deep = ["step3", "identity", "submitting", "failed", "success", "review"].contains(state)
+        // Prototype `identity` is step 3 on a fresh draft (freshAC) with the real-name check required.
+        let basic = ["step2", "step3", "submitting", "failed", "success", "review"].contains(state)
+        let deep = ["step3", "submitting", "failed", "success", "review"].contains(state)
         if basic {
             seed.name = "外滩夜行 · 周五场"
             seed.place = "外滩源"
@@ -2112,7 +2089,10 @@ struct PublishActivityScreen: View {
             seed.registered = true
         }
         // Prototype `identity`: step 3 with the real-name check still to fill.
-        if state == "identity" { seed.registered = false }
+        if state == "identity" {
+            seed.registered = false
+            seed.tickets = [Ticket(name: "", price: "", stock: "0")]
+        }
         return seed
     }
 }
@@ -2644,6 +2624,14 @@ fileprivate enum L18PAData {
 
 #Preview("publish-activity") {
     PublishActivityScreen(state: "normal")
+}
+
+#Preview("publish-activity · checking") {
+    NavigationStack { PublishActivityScreen(state: "checking") }
+}
+
+#Preview("publish-activity · identity") {
+    NavigationStack { PublishActivityScreen(state: "identity") }
 }
 
 

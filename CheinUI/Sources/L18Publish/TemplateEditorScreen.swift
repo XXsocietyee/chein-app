@@ -63,6 +63,9 @@ struct TemplateEditorScreen: View {
     private static let cardDetail = CheinColor.textPrimary.opacity(0.63)
 
     private var guardedBack: Bool { !["review", "signed-out", "loading", "error", "load-access", "load-op", "load-invalid"].contains(live) }
+    private var kitForm: Bool { live.hasPrefix("f-") }
+    /// Untitled gate pages (R.error / R.signedOut / load-*): system back, no large-title band above the message.
+    private var gateState: Bool { ["error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) }
 
     var body: some View {
         ZStack {
@@ -100,13 +103,19 @@ struct TemplateEditorScreen: View {
                     })
                 case "load-invalid":
                     gateBox(L18Cuv(
-                        icon: "exclamationmark.triangle",
+                        icon: "exclamationmark.triangle.fill",
                         title: CheinCopy(zh: "找不到这个玩法", en: "Game not found"),
                         detail: CheinCopy(zh: "编号无效", en: "Invalid link"),
                         button: CheinCopy(zh: "返回", en: "Go back")
                     ) { leave() })
                 case "review":
                     review
+                case "f-empty", "f-focused", "f-filled", "f-error", "f-loading":
+                    // forms-1219g: 玩法信息 on the form kit; 保存 hands the basics back to the editor.
+                    TemplateBasicsForm(state: live, station: CheinCopy(zh: "第 3 站 · 外滩信号塔", en: "Stop 3 · Bund Signal Tower")) { values in
+                        await applyBasics(values)
+                    }
+                    .id(live)
                 case "normal", "draft", "submitting", "rejected", "failed":
                     editor
                 default:
@@ -153,10 +162,11 @@ struct TemplateEditorScreen: View {
             await openFreshPicker()
         }
         .accessibilityIdentifier(opened ?? "template-editor")
-        .navigationTitle(["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
-        .l18TitleMode(large: true)
+        .navigationTitle(kitForm || ["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
+        // The kit form draws its own large title (CheinFormHeader); the bar stays inline above it.
+        .l18TitleMode(large: !kitForm && !gateState)
         .toolbar { toolbarItems }
-        .l18EditorCancel(dirty: guardedBack && dirty, shell: L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: guardedBack && dirty, shell: kitForm || gateState || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
     }
 
@@ -2170,6 +2180,21 @@ struct TemplateEditorScreen: View {
         toast = copy
         toastSeq += 1
     }
+
+    /// 玩法信息 保存 (forms-1219g `then: { toast: 已保存, state: normal }`): the basics become the editor's title and
+    /// question / answer. There is no template draft write here, so the live build says the values were filled in.
+    private func applyBasics(_ values: TemplateBasicsForm.Values) async {
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        guard !Task.isCancelled else { return }
+        draft.title = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft.q = values.rule.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft.a = values.answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        dirty = true
+        live = "normal"
+        report(CheinData.showsSample("template-editor")
+            ? CheinCopy(zh: "已保存", en: "Saved")
+            : CheinCopy(zh: "已填入玩法模板", en: "Added to the template"))
+    }
     private func zh(_ message: String) -> CheinCopy { CheinCopy(zh: message, en: EditorDraft.errorEnglish(message)) }
 
     private var presentCopy: CheinCopy {
@@ -3566,6 +3591,174 @@ private struct L18TplBarButton: View {
     }
 }
 
+// MARK: - 玩法信息 (forms-1219g kit)
+
+/// forms-1219g `W('template-editor')`: 玩法信息 for one station — name, type, rules, answer, points / hints — on the
+/// form kit (f-empty · f-focused · f-filled · f-error · f-loading). Validation runs after each field's first blur;
+/// 保存 stays disabled until the form is valid, then spins while it saves and hands the values back to the editor.
+struct TemplateBasicsForm: View {
+    struct Values: Equatable {
+        var name = ""
+        var kind: String?
+        var rule = ""
+        var answer = ""
+        var points = ""
+        var hints = ""
+    }
+
+    var state: String
+    var station: CheinCopy
+    var onSave: (Values) async -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var values: Values
+    @State private var saving: Bool
+    @State private var kindPicking = false
+    @State private var saveTick = 0
+    @FocusState private var nameFocused: Bool
+
+    static let kinds: [CheinCopy] = [
+        CheinCopy(zh: "解谜", en: "Puzzle"),
+        CheinCopy(zh: "拍照", en: "Photo"),
+        CheinCopy(zh: "AR 显形", en: "AR reveal"),
+        CheinCopy(zh: "问答", en: "Quiz"),
+        CheinCopy(zh: "D20 检定", en: "D20 check")
+    ]
+
+    static let nameRule = CheinFieldRule(minLength: 2, maxLength: 20)
+    static let ruleRule = CheinFieldRule(minLength: 10, maxLength: 300, message: CheinCopy(zh: "至少 10 个字，玩家要能看懂怎么玩", en: "At least 10 characters so players can tell how to play"))
+    static let answerRule = CheinFieldRule(maxLength: 20)
+    static let digitsRule = CheinFieldRule(required: false, pattern: .digits)
+
+    /// The prototype's per-state values (`st.v(filled, focused)`); f-error shortens 规则说明 to 找灯.
+    static func seed(_ state: String) -> Values {
+        switch state {
+        case "f-focused":
+            return Values(name: "信号塔")
+        case "f-filled", "f-error", "f-loading":
+            return Values(
+                name: "信号塔灯谜",
+                kind: "解谜",
+                rule: state == "f-error" ? "找灯" : "找到塔下第三盏灯，把灯上的编号倒过来读，就是下一站的密码。",
+                answer: "8031",
+                points: "20",
+                hints: "2"
+            )
+        default:
+            return Values()
+        }
+    }
+
+    init(state: String, station: CheinCopy, onSave: @escaping (Values) async -> Void) {
+        self.state = state
+        self.station = station
+        self.onSave = onSave
+        _values = State(initialValue: Self.seed(state))
+        _saving = State(initialValue: state == "f-loading")
+    }
+
+    private var valid: Bool {
+        Self.nameRule.isValid(values.name) && values.kind != nil && Self.ruleRule.isValid(values.rule)
+            && Self.answerRule.isValid(values.answer) && Self.digitsRule.isValid(values.points) && Self.digitsRule.isValid(values.hints)
+    }
+
+    /// f-error opens with the 规则说明 message already showing; it clears once the text passes.
+    private var ruleError: String? {
+        guard state == "f-error" else { return nil }
+        return Self.ruleRule.error(for: values.rule)?.text(lang)
+    }
+
+    private var kindLabel: String? {
+        guard let kind = values.kind else { return nil }
+        return Self.kinds.first { $0.zh == kind }?.text(lang) ?? kind
+    }
+
+    var body: some View {
+        CheinFormPage(CheinCopy(zh: "玩法信息", en: "Game details").text(lang), subtitle: station.text(lang)) {
+            CheinTextField(CheinCopy(zh: "玩法名称", en: "Game name").text(lang), text: $values.name, limit: 20, rule: Self.nameRule, focus: $nameFocused)
+            CheinPickerField(CheinCopy(zh: "玩法类型", en: "Game type").text(lang), value: kindLabel) { kindPicking = true }
+            CheinTextField(CheinCopy(zh: "规则说明", en: "How to play").text(lang), text: $values.rule, limit: 300, rule: Self.ruleRule, error: ruleError, multiline: true, submitLabel: .return)
+            CheinTextField(
+                CheinCopy(zh: "答案", en: "Answer").text(lang),
+                text: $values.answer,
+                helper: CheinCopy(zh: "玩家输入后自动核对，不区分大小写", en: "Checked as players type it, any letter case").text(lang),
+                limit: 20,
+                rule: Self.answerRule
+            )
+            CheinSplitFields {
+                CheinTextField(CheinCopy(zh: "奖励分", en: "Points").text(lang), text: $values.points, rule: Self.digitsRule, keyboard: .number, compact: true)
+                CheinTextField(CheinCopy(zh: "提示次数", en: "Hints").text(lang), text: $values.hints, rule: Self.digitsRule, keyboard: .number, compact: true)
+            }
+        } dock: {
+            CheinCapsuleButton(CheinCopy(zh: "保存", en: "Save").text(lang), isLoading: saving, haptic: .success) { save() }
+                .disabled(!valid)
+        }
+        .sheet(isPresented: $kindPicking) {
+            CheinSearchSheet(
+                title: CheinCopy(zh: "玩法类型", en: "Game type").text(lang),
+                options: Self.kinds.map { CheinPickerOption(id: $0.zh, title: $0.text(lang)) },
+                selectedID: values.kind,
+                searchable: false
+            ) { option in
+                values.kind = option.id
+            }
+        }
+        .task {
+            // f-focused: the first field takes focus once the page has settled (retried while the bar animates).
+            guard state == "f-focused" else { return }
+            for _ in 0..<3 where !nameFocused {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled else { return }
+                nameFocused = true
+            }
+        }
+        .task(id: saveTick) {
+            // The seeded f-loading only shows the spinner; a tap on 保存 runs the save.
+            guard saveTick > 0, saving else { return }
+            await onSave(values)
+            saving = false
+        }
+    }
+
+    private func save() {
+        guard valid, !saving else { return }
+        nameFocused = false
+        saving = true
+        saveTick += 1
+    }
+}
+
 #Preview("template-editor") {
     TemplateEditorScreen(state: "normal")
+}
+
+#Preview("template-editor · f-empty") {
+    NavigationStack { TemplateEditorScreen(state: "f-empty") }
+}
+
+#Preview("template-editor · f-focused") {
+    NavigationStack { TemplateEditorScreen(state: "f-focused") }
+}
+
+#Preview("template-editor · f-filled") {
+    NavigationStack { TemplateEditorScreen(state: "f-filled") }
+}
+
+#Preview("template-editor · f-error") {
+    NavigationStack { TemplateEditorScreen(state: "f-error") }
+}
+
+#Preview("template-editor · f-loading") {
+    NavigationStack { TemplateEditorScreen(state: "f-loading") }
+}
+
+#Preview("template-editor · load-access") {
+    NavigationStack { TemplateEditorScreen(state: "load-access") }
+}
+
+#Preview("template-editor · load-invalid") {
+    NavigationStack { TemplateEditorScreen(state: "load-invalid") }
+}
+
+#Preview("template-editor · load-op") {
+    NavigationStack { TemplateEditorScreen(state: "load-op") }
 }

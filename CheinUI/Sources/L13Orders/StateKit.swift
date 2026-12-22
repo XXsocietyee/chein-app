@@ -33,6 +33,12 @@ enum L13StateCopy {
     static let couponsEmpty = CheinCopy(zh: "还没有优惠券", en: "No coupons yet")
     static let couponsEmptyDetail = CheinCopy(zh: "通关和探店会得到商家券", en: "Finish routes to earn shop coupons")
     static let couponCodeError = CheinCopy(zh: "核销码没加载出来", en: "Code didn’t load")
+    static let couponLoginPending = CheinCopy(zh: "登录状态待确认", en: "Confirm your sign-in")
+    static let couponRevoked = CheinCopy(zh: "优惠券已撤销", en: "Coupon withdrawn")
+    static let couponRevokedDetail = CheinCopy(zh: "商家已撤回这张券", en: "The shop withdrew this coupon")
+    static let couponDisabled = CheinCopy(zh: "核销码暂不可用", en: "Code unavailable")
+    static let couponDisabledDetail = CheinCopy(zh: "请联系客服", en: "Contact support")
+    static let findingTicket = CheinCopy(zh: "正在找到这张票", en: "Finding your ticket")
 
     // published-coupons.
     static let publishedEmpty = CheinCopy(zh: "还没有发布优惠券", en: "No coupons published")
