@@ -414,6 +414,12 @@ private func tempRoot() -> URL {
     #expect(Studio2EditorArrival.target(.game, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, -1])
     #expect(Studio2EditorArrival.target(.place, in: blocks).map { [$0.block, $0.field ?? -1] } == [1, -1])
     #expect(Studio2EditorArrival.target(.question, in: [para("没有玩法")]) == nil)
+    // studio2-results 改这一章: story = the first paragraph with text (cursor), game = the first gameplay card (scroll).
+    #expect(Studio2EditorArrival.target(.story, in: blocks).map { [$0.block, $0.field ?? -1] } == [0, -1])
+    #expect(Studio2EditorArrival.target(.story, in: [card, para(""), para("正文")]).map { [$0.block, $0.field ?? -1] } == [2, -1])
+    #expect(Studio2EditorArrival.target(.story, in: [card, para("")]).map { [$0.block, $0.field ?? -1] } == [1, -1])
+    #expect(Studio2EditorArrival.Focus(rawValue: "story") == .story)
+    #expect(Studio2EditorArrival.Focus(rawValue: "game") == .game)
 }
 
 // MARK: gameplay block (owner, 22 Dec: a story picks a template and never edits one)
@@ -473,9 +479,10 @@ private func tempRoot() -> URL {
 }
 
 @MainActor @Test func studio2EditorCreatedTemplateNeedsAServerID() {
-    #expect(Studio2EditorGames.accepts(created: Studio2GameRef(templateID: 0, title: "新玩法", status: .draft)) == false)
-    #expect(Studio2EditorGames.accepts(created: Studio2GameRef(templateID: -1, title: "新玩法", status: .draft)) == false)
-    #expect(Studio2EditorGames.accepts(created: Studio2GameRef(templateID: 88, title: "新玩法", status: .draft)) == true)
+    #expect(Studio2EditorGames.reference(L18CreatedTemplate(id: 0, title: "新玩法")) == nil)
+    #expect(Studio2EditorGames.reference(L18CreatedTemplate(id: -1, title: "新玩法")) == nil)
+    let mapped = Studio2EditorGames.reference(L18CreatedTemplate(id: 88, title: "新玩法", cover: "https://example.com/c.jpg"))
+    #expect(mapped == Studio2GameRef(templateID: 88, title: "新玩法", cover: "https://example.com/c.jpg", players: nil, minutes: nil, status: .draft))
 
     // A template the editor saved goes into the chapter as a draft, where the sheet was opened.
     let store = Studio2EditorStore(draftID: "s")
@@ -483,7 +490,9 @@ private func tempRoot() -> URL {
     store.selection = .init(start: Studio2EditorCaret(block: 0, offset: 1), end: Studio2EditorCaret(block: 0, offset: 1))
     store.insert(.game)
     let created = Studio2GameRef(templateID: 88, title: "新玩法", status: .draft)
-    if let pick = store.gamePick { store.pickGame(created, for: pick) }
+    if let pick = store.gamePick, let game = Studio2EditorGames.reference(L18CreatedTemplate(id: 88, title: "新玩法")) {
+        store.pickGame(game, for: pick)
+    }
     #expect(texts(store.chapter.blocks) == ["t:前", "game", "t:后"])
     #expect(Studio2EditorGames.statusWord(created.status, en: false) == "草稿")
 }
@@ -500,10 +509,10 @@ private func tempRoot() -> URL {
 }
 
 private final class Studio2EditorFakeTemplates: Studio2TemplatesData {
-    var calls: [Studio2TemplateList] = []
-    func studio2Templates(_ list: Studio2TemplateList) async -> CheinLoad<[Studio2GameRef]> {
-        calls.append(list)
-        return .loaded(list == .mine ? [Studio2GameRef(templateID: 1, title: "我的")] : [])
+    var calls = 0
+    func studio2Templates() async -> CheinLoad<[Studio2GameRef]> {
+        calls += 1
+        return .loaded([Studio2GameRef(templateID: 1, title: "我的")])
     }
 }
 

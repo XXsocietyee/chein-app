@@ -443,7 +443,17 @@ enum Studio2EditorArrival {
     }
 
     enum Focus: String {
+        /// The chapter's first text (studio2-results 改这一章 · story): the cursor goes there.
+        case story
         case question, hint, place, game
+    }
+
+    /// The chapter's first paragraph with text, or its first paragraph when none has text yet.
+    static func firstText(in blocks: [Studio2Block]) -> Int? {
+        let paragraphs = blocks.indices.filter { Studio2EditorDocument.paragraph(blocks[$0]) != nil }
+        return paragraphs.first { index in
+            Studio2EditorDocument.paragraph(blocks[index]).map { !$0.runs.isEmpty } ?? false
+        } ?? paragraphs.first
     }
 
     /// The quote in the chapter's text. When it occurs more than once, `start` (its UTF-16 position in the
@@ -492,6 +502,9 @@ enum Studio2EditorArrival {
     /// The first block for a results-page focus, and the field that takes the cursor (nil = scroll only).
     static func target(_ focus: Focus, in blocks: [Studio2Block]) -> (block: Int, field: Int?)? {
         switch focus {
+        case .story:
+            // Text is a text view, not a block field: the page puts the caret at its start.
+            return firstText(in: blocks).map { ($0, nil) }
         case .question, .hint, .game:
             // Questions and hints live in the gameplay template now, which is not edited here: scroll to the
             // chapter's first gameplay card.

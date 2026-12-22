@@ -1,15 +1,20 @@
-import CheinRoute
 import SwiftUI
 
-/// A gameplay template that `template-editor` really saved, handed back to the page that opened it
-/// (studio2-editor's 创建玩法 opens it with `L18Route("template-editor", params: ["from": "story"])`).
-/// Set by the opener; called by the template editor only with a template id from the server.
+/// A gameplay template that `template-editor` saved. The id always comes from the server.
+struct L18CreatedTemplate: Sendable, Equatable {
+    let id: Int
+    let title: String
+    var cover: String?
+}
+
+/// Set by the page that opens `template-editor` with `params: ["from": "story"]`; called once, after the server
+/// confirmed the save.
 private struct L18TemplateCreatedKey: EnvironmentKey {
-    static var defaultValue: ((Studio2GameRef) -> Void)? { nil }
+    static var defaultValue: ((L18CreatedTemplate) -> Void)? { nil }
 }
 
 extension EnvironmentValues {
-    var l18TemplateCreated: ((Studio2GameRef) -> Void)? {
+    var l18TemplateCreated: ((L18CreatedTemplate) -> Void)? {
         get { self[L18TemplateCreatedKey.self] }
         set { self[L18TemplateCreatedKey.self] = newValue }
     }
