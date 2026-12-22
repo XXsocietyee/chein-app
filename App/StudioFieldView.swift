@@ -57,7 +57,9 @@ enum StudioWeatherChoice {
 
     private func suggestion(_ context: WeatherContext) -> Bool? {
         StudioWeatherChoice.suggestion(context, current: board.current, active: phase == .active,
-                                       status: Self.manager.authorizationStatus, location: Self.manager.location,
+                                       status: Self.manager.authorizationStatus,
+                                       // Consent gate (#614 / #677): a repeated read stays silent without the agreement.
+                                       location: UsageConsentLocationGate.allows ? Self.manager.location : nil,
                                        hasAttribution: WeatherKitReader.shared.attribution != nil, now: Date())
     }
 

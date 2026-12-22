@@ -799,6 +799,21 @@ private final class StudioKitFieldDevice: NSObject, ObservableObject, CLLocation
             return
         }
 
+        // Consent gate (#614 / #677, owner 2026-12-22): the compass uses location services only while the current
+        // agreement is in force. The player started this reading with a tap, so a refusal shows the agreement first.
+        let token = generation
+        Task { @MainActor [weak self] in
+            let agreed = await UsageConsentLocationGate.ensure()
+            guard let self, self.generation == token, case .preparing = self.phase else { return }
+            guard agreed else {
+                self.finish(.failed("朝向测量权限不可用。可以检查系统定位服务及使用期间的权限，无需开启精确位置，也可以改用档案答题。"))
+                return
+            }
+            self.startCompass(target: target)
+        }
+    }
+
+    private func startCompass(target: Int) {
         let manager = CLLocationManager()
         locationManager = manager
         headingTarget = target

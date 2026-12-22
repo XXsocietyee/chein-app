@@ -2724,15 +2724,8 @@ extension KeychainTokenStore: AppTokenStorage {}
             return request.httpMethod == expectedMethod
         })
         let rewardPledgeOperation = RewardPledgeRoutes.operation(request, baseURL: api.baseURL)
-        let testTeamRead = deployment.regional.market == .china
-            && TestHostOnlyRouteAdmission.admitsTeamChannelRead(request, baseURL: api.baseURL)
-        #if DEBUG
-        let testStudio = StudioRemoteAPI.isTestScope(deployment.regional, deployment.storageScope)
-            && (StudioRemoteRoute.accepts(request, baseURL: api.baseURL)
-                || StudioPersonalRegistration.accepts(request, configuration: api))
-        #else
-        let testStudio = false
-        #endif
+        let testTeamRead = CityPlayTransportAdmission.teamChannelRead(request, deployment: deployment, api: api)
+        let testStudio = CityPlayTransportAdmission.studio(request, deployment: deployment, api: api)
         guard testStudio || testTeamRead || ownMedia || MPFirstMerchantWriteRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || officialPublicEventReadSelection.admitsEarly(request, baseURL: api.baseURL, namespace: deployment.storageScope.service, granted: deployment.regional.market == .china && deployment.reads.contains(.officialPublicEventCatalogAndDetail)) || ReviewedOrientOfficialRoute.kind(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) != nil || ReviewedNearbyTeamReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || ReviewedMerchantMarketingReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL) || ReviewedOfficialPresetRoutePublicRead.accepts(request, baseURL: api.baseURL) || ReviewedMerchantOperationsRoute.kind(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) != nil || nearbyEvents != nil || entryNearby != nil || passportHistory != nil || passportToolPath != nil || privateToolReadPath != nil || rewardPledgeOperation != nil || url.query == nil || ProjectExactReadRoute(request: request, baseURL: api.baseURL) != nil || admitsPlayerWriteQuery(request, baseURL: api.baseURL) || manualRead != nil || publicLayers || publicMapLayer != nil || playRead != nil || characterRead != nil || cityRead != nil || ownedCover != nil || tileMemory != nil || sessionFactRoute != nil else { throw APIError.notConfigured }
         guard let captured = current() else { throw CancellationError() }
         // The canonical `api/template/myinfo` id read satisfies both the reviewed merchant baseline route and the owned-shelf
@@ -3697,18 +3690,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         try Task.checkCancellation()
         guard current() == captured, readApprovalStillValid?() != false else { throw CancellationError() }
         do {
-            #if DEBUG
-            let result: (Data, Int)
-            if testStudio {
-                result = try await TestHostOnlyRouteAdmission.$studioRequest.withValue(request) {
-                    try await underlying.send(request)
-                }
-            } else {
-                result = try await underlying.send(request)
-            }
-            #else
-            let result = try await underlying.send(request)
-            #endif
+            let result = try await CityPlayTransportAdmission.send(request, studio: testStudio, via: underlying)
             try Task.checkCancellation()
             guard current() == captured, readApprovalStillValid?() != false else { throw CancellationError() }
             if (playRead != nil || characterRead != nil), current() == captured,
