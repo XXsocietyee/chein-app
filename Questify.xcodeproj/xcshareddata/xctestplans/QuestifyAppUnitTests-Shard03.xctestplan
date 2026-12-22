@@ -199,6 +199,7 @@
         "InvoiceLaunchPresentationActionTests",
         "K40HomeDiscoveryCompositionTests",
         "K40NotificationLeaseTests",
+        "L18TemplateSaveTests",
         "LanguageSwitcherTests",
         "LocationShareAndSideQuestViewTests",
         "MPFirstCMAGrantTests",
