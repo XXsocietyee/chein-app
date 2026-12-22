@@ -59,7 +59,7 @@
     {
       "key": "club.gov.unknown",
       "en": "We couldn’t confirm the result. Don’t submit again; check the record first.",
-      "zh-Hans": "暂时无法确认结果。请勿重复提交，先查看原记录。",
+      "zh-Hans": "暂时无法确认结果。请先查看记录，不要重复提交。",
       "accessibilityIdentifier": "club.host.apply.unknown"
     },
     {

@@ -2404,13 +2404,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The response is incomplete or belongs to another record."
+          "value": "The result is incomplete or belongs to another record."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "回执不完整，或与当前记录不一致。"
+          "value": "结果不完整，或与当前记录不一致。"
         }
       }
     }
@@ -2580,13 +2580,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The platform response confirms a refund."
+          "value": "The platform has confirmed the refund."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "平台回执确认已退款。"
+          "value": "平台已确认退款。"
         }
       }
     }

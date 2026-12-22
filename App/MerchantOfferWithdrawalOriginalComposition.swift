@@ -63,7 +63,7 @@ import SwiftUI
             if let issue { Text(issue) }
             if current() && scenePhase == .active {
                 ForEach(records, id: \.requestID) { p in
-                    Button("原供给 #\(p.offerID) · \(p.requestID.uuidString)") {
+                    Button("供给 #\(p.offerID) · \(p.requestID.uuidString)") {
                         activeFlow?.invalidate(); activeFlow = makeFlow(p)
                     }
                 }
@@ -93,10 +93,10 @@ import SwiftUI
             try await authorize()
             guard !Task.isCancelled, generation == stamp, visible, current(), scenePhase == .active else { return }
             records = try journal.entries(account: identity.actorID, merchant: identity.merchantID, namespace: identity.namespace, realm: realm)
-            if records.isEmpty { issue = "本地可识别原 UUID 记录为空，不代表旧 UNKNOWN 锁已解除。" }
+            if records.isEmpty { issue = "此设备上没有请求记录，这不代表待确认的请求已解除。" }
         } catch {
             guard !Task.isCancelled, generation == stamp, visible, current(), scenePhase == .active else { return }
-            records = []; issue = "原请求读取未确认，持久记录及旧锁保留。"
+            records = []; issue = "暂时无法查询请求，记录已保留。"
         }
     }
 }

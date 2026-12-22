@@ -58,13 +58,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布冻结定义（只读）"
+            "value": "已发布的定义（仅供查看）"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published definitions (read only)"
+            "value": "Published definitions (view only)"
           }
         }
       }
@@ -228,13 +228,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此次权威读取未发现引用。删除时服务端还会检查。"
+            "value": "本次检查未发现引用。删除时平台还会再检查。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This authoritative read found no references. The server checks again during deletion."
+            "value": "This check found no references. The platform checks again when you delete."
           }
         }
       }
@@ -262,13 +262,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将提交基础注册字段；服务端确认后还会回读核对。扩展配置不会被丢弃后混作注册成功。"
+            "value": "将提交基础注册字段，平台确认后会刷新核对。扩展配置不会被悄悄丢弃并显示为已保存。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit basic registration fields and verify authoritative readback after acknowledgement. Extended configuration is never silently dropped and reported as saved."
+            "value": "Submits the basic registration fields, then refreshes to check after the platform confirms. Extended settings are never silently dropped and shown as saved."
           }
         }
       }
@@ -279,13 +279,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将请求服务端先检查引用，只有原检查成功且无引用时才删除。拒绝原因会原样展示。"
+            "value": "平台会先检查引用，只有检查成功且没有引用时才会删除。拒绝原因会原样显示。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask the server to check references first and delete only after its successful empty result. Its rejection reason is displayed unchanged."
+            "value": "The platform checks references first and deletes only if the check succeeds with none found. Any rejection reason is shown as is."
           }
         }
       }
@@ -857,13 +857,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "准备检查并删除此注册键。下一步仍需确认；服务端先检查真实引用再决定是否删除。"
+            "value": "准备检查并删除此注册键。下一步仍需确认；平台会先检查实际引用，再决定是否删除。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepare to check and delete this registered key. Confirmation is still required. The server checks actual references before deciding whether to delete."
+            "value": "Prepare to check and delete this registered key. You’ll still need to confirm. The platform checks actual references before deciding whether to delete."
           }
         }
       }
@@ -1010,13 +1010,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已回读并确认注册表保存"
+            "value": "注册表已保存并确认"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registration save confirmed by readback"
+            "value": "Registration saved and confirmed"
           }
         }
       }
@@ -1061,13 +1061,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求结果未知，已保留本地稿。请继续原结果核验流程。"
+            "value": "结果待确认，本地稿已保留。请继续查看结果。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. Local edits are retained. Continue original result verification."
+            "value": "The result isn’t confirmed yet. Your local edits are kept. Keep checking the result."
           }
         }
       }
@@ -1095,13 +1095,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已收到保存响应，仍需回读确认。"
+            "value": "已收到保存结果，仍需刷新确认。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A save response was received. Authoritative readback is still required."
+            "value": "Save received. Refresh to confirm it."
           }
         }
       }
@@ -1163,13 +1163,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原项目流程已确认回读。请重新进入项目以使用最新版本。"
+            "value": "项目更新已确认。请重新进入项目以使用最新版本。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original project flow confirmed readback. Reopen the project to use its latest version."
+            "value": "The project update is confirmed. Reopen the project to use its latest version."
           }
         }
       }
@@ -1265,13 +1265,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布并回读冻结定义"
+            "value": "发布并刷新定义"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publish and read frozen definitions"
+            "value": "Publish and refresh definitions"
           }
         }
       }
@@ -1911,13 +1911,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保留此前扩展配置的未知请求。当前注册接口不能证明扩展配置已保存；请继续原结果核验流程。"
+            "value": "此前的扩展配置请求已保留。目前无法确认扩展配置已保存，请继续查看结果。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The earlier extended-configuration request is retained. The current registration API cannot prove its extensions were saved. Continue original result verification."
+            "value": "The earlier extended-settings request is kept. We can’t confirm its extensions were saved yet. Keep checking the result."
           }
         }
       }
@@ -1928,13 +1928,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里只核对注册字段格式；服务端仍会检查归属、编辑窗口和名称内容。"
+            "value": "这里只检查注册字段格式；平台还会检查归属、编辑期限和名称内容。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only registration field format is checked here. The server still checks ownership, edit window and label content."
+            "value": "Only the registration field format is checked here. The platform also checks ownership, edit window and label content."
           }
         }
       }
@@ -1945,13 +1945,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认后服务端会先读取真实引用；有引用、解析失败或引用来源不完整时拒绝删除。没有单独的客户端“无引用”证明。"
+            "value": "确认后平台会先读取实际引用；有引用、解析失败或引用来源不完整时会拒绝删除。本机无法单独证明没有引用。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On confirmation the server reads actual references first. References, parse failure or incomplete sources prevent deletion. No separate client no-reference proof is claimed."
+            "value": "After you confirm, the platform reads actual references first. References, a parsing failure or incomplete sources prevent deletion. This device can’t prove on its own that there are none."
           }
         }
       }
@@ -2064,13 +2064,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查使用服务端已保存项目，不校验尚未提交的本地属性稿。"
+            "value": "检查针对已保存的项目，不包含尚未提交的本地属性稿。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checks use the saved server project and do not validate unsent local attribute edits."
+            "value": "Checks use the saved project and don’t include unsent local attribute edits."
           }
         }
       }
@@ -2268,13 +2268,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端返回未删除。没有把不存在当作删除成功，请重新读取项目来源。"
+            "value": "平台返回未删除。找不到不会被当作删除成功，请刷新项目。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server reported no deletion. Absence is not reported as this request succeeding. Reload the project source."
+            "value": "The platform reported nothing was deleted. A missing item isn’t counted as a successful delete. Refresh the project."
           }
         }
       }
@@ -2302,13 +2302,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅修改已保留的本地草稿，不代表当前服务端定义；此入口不发送校验、保存、删除或发布请求。"
+            "value": "仅修改已保留的本地草稿，不代表已保存的定义；此处不会发送检查、保存、删除或发布请求。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edits this retained local draft only, not a fresh server definition. This entry sends no validation, save, delete, or publication requests."
+            "value": "Edits only this kept local draft, not the saved definition. Nothing is checked, saved, deleted or published from here."
           }
         }
       }

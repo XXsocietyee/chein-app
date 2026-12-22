@@ -145,7 +145,7 @@ import UIKit
             ("workshopCreator.record", "Declaration record", "声明记录"),
             ("workshopCreator.recorded", "Declaration recorded", "声明已记录"),
             ("workshopCreator.refresh", "Refresh", "刷新"),
-            ("workshopCreator.request", "Request ID", "本次请求编号"),
+            ("workshopCreator.request", "Reference number", "编号"),
             ("workshopCreator.scope", "Use in publicly operated themes", "公开主题使用范围"),
             ("workshopCreator.selectVersion", "Choose the intended version", "选择待声明版本"),
             ("workshopCreator.source", "Your template ID", "本人玩法编号"),

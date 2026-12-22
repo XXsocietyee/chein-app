@@ -66,7 +66,7 @@ import SwiftUI
                 CYStateLayout(
                     kind: .failure,
                     title: Text(verbatim: copy("行动额度暂时读不到", "Couldn't read action budget")),
-                    detail: Text(verbatim: copy("保留原请求，不会自动重新提交。", "The original request is kept and will not be submitted again.")),
+                    detail: Text(verbatim: copy("结果待确认，不会自动重新提交。", "Not confirmed yet. It won't be submitted again automatically.")),
                     primaryVerbatim: reopen,
                     primaryStyle: .primary
                 )
@@ -92,23 +92,23 @@ import SwiftUI
         }
     }
     @ViewBuilder private var originalSection: some View {
-        CYSectionHeader(LocalizedStringKey(copy("原请求", "Original request")))
+        CYSectionHeader(LocalizedStringKey(copy("上次掷骰", "Last roll")))
         switch model.display {
         case .unknown:
-            CYNoteBanner(text: Text(verbatim: copy("结果待确认。不会再次提交原请求。", "The result is still unconfirmed. The original request will not be submitted again.")), symbol: "clock.badge.questionmark", tone: .warning)
-            CYPillButton(verbatim: copy("查询原结果", "Check the original result"), style: lead == .recheck ? .primary : .secondary) {
+            CYNoteBanner(text: Text(verbatim: copy("结果待确认，不会重复提交。", "Not confirmed yet. It won't be submitted twice.")), symbol: "clock.badge.questionmark", tone: .warning)
+            CYPillButton(verbatim: copy("查询结果", "Check result"), style: lead == .recheck ? .primary : .secondary) {
                 Task { await model.recheck() }
             }
             .disabled(model.busy)
-            .accessibilityLabel(Text(verbatim: copy("查询原结果", "Check the original result")))
+            .accessibilityLabel(Text(verbatim: copy("查询结果", "Check result")))
         case .complete(let code):
             CYNoteBanner(text: Text(verbatim: code == 200
-                         ? copy("原请求已完成", "The original request is complete")
-                         : copy("原请求未获执行，请刷新后查看状态。", "The original request did not run. Refresh to see the status.")),
+                         ? copy("掷骰已完成", "Roll complete")
+                         : copy("掷骰未执行，请刷新后查看。", "The roll didn't go through. Refresh to see the status.")),
                          symbol: code == 200 ? "checkmark.seal" : "exclamationmark.triangle",
                          tone: code == 200 ? .success : .warning)
         case .storageBlocked:
-            CYNoteBanner(text: Text(verbatim: copy("原记录暂不可读，暂不能提交。", "The original record cannot be read, so nothing can be submitted.")), symbol: "externaldrive.badge.exclamationmark", tone: .danger)
+            CYNoteBanner(text: Text(verbatim: copy("无法读取上次记录，暂不能提交。", "Couldn't read the last roll, so nothing can be submitted.")), symbol: "externaldrive.badge.exclamationmark", tone: .danger)
         case .unavailable, .hidden:
             CYNoteBanner(text: Text(verbatim: copy("当前入口不可用", "This entry is unavailable")), symbol: "lock", tone: .neutral)
         case .empty:
@@ -129,7 +129,7 @@ import SwiftUI
     }
     private func resultSection(_ result: CityActionBudgetResult) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            CYSectionHeader(LocalizedStringKey(copy("已核原结果", "Verified original result")))
+            CYSectionHeader(LocalizedStringKey(copy("掷骰结果", "Roll result")))
             CYFactRow(label: Text(verbatim: copy("骰面", "Face")), value: String(result.faceValue))
             CYFactRow(label: Text(verbatim: copy("消耗", "Spent")), value: String(result.costUnits))
             CYFactRow(label: Text(verbatim: copy("剩余", "Remaining")), value: String(result.afterUnits))
@@ -156,7 +156,7 @@ import SwiftUI
                 .disabled(model.busy)
                 .accessibilityLabel(Text(verbatim: copy("取消", "Cancel")))
             if !model.canSubmit {
-                Text(verbatim: copy("尚未取得本次原请求授权。", "This original request is not authorized yet."))
+                Text(verbatim: copy("暂不能提交本次掷骰。", "This roll can't be submitted yet."))
                     .cyText(.meta)
                     .foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

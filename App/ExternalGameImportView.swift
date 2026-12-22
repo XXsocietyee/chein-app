@@ -450,7 +450,7 @@ import WebKit
                 }
 
                 Section {
-                    Text(String(localized: LocalizedStringResource("playx.externalGame.securityNotice", defaultValue: "Security commitment: this content runs only inside an isolated WKWebView sandbox, shares no sign-in credentials, allows no in-app purchases or external payments, and exposes only versioned read-only and save bridge interfaces.", locale: locale)))
+                    Text(String(localized: LocalizedStringResource("playx.externalGame.securityNotice", defaultValue: "Security: this content runs in a separate, secure space. It doesn’t share your sign-in, allows no in-app purchases or external payments, and can only read and save game progress.", locale: locale)))
                         .cyText(.meta)
                         .foregroundStyle(CYColor.textTertiary)
                 }

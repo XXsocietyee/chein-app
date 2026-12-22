@@ -292,13 +292,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The service result is unknown. Only this exact request can be retried; a new sample stays locked."
+          "value": "Not confirmed yet. Only the same request can be submitted again; a new sample stays locked."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "服务结果尚不确定。只能重试原请求，暂不能创建新样本。"
+          "value": "结果待确认。只能重新提交同一请求，暂不能创建新样本。"
         }
       }
     }
@@ -884,13 +884,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The result is unknown. Check the same request."
+          "value": "Not confirmed yet. Check the result."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "结果未知，请查询原请求。"
+          "value": "结果待确认，请查询结果。"
         }
       }
     }

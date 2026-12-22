@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }
@@ -279,13 +279,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original request only"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只查询原请求结果"
+            "value": "查询结果"
           }
         }
       }
@@ -296,13 +296,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified receipt"
+            "value": "Confirmed result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核对回执"
+            "value": "已确认的结果"
           }
         }
       }
@@ -517,13 +517,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The previous result needs checking. Only the original request will be queried, never resent."
+            "value": "Your last submission isn't confirmed yet. Only the result is checked; it's never resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上次提交结果待核对，仅查询原请求，不会重发"
+            "value": "上次提交的结果待确认，只查询结果，不会重复提交"
           }
         }
       }
@@ -551,13 +551,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original request first."
+            "value": "Check the result first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先核对原请求"
+            "value": "请先查询结果"
           }
         }
       }
@@ -568,13 +568,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request submitted. Checking its original receipt."
+            "value": "Request submitted. Checking the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请已提交，正在核对原请求回执"
+            "value": "申请已提交，正在查询结果"
           }
         }
       }
@@ -585,13 +585,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request did not take effect. Refresh your store’s status before confirming a new request."
+            "value": "The request didn't take effect. Refresh your store's status before confirming a new request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原申请未生效。请重新读取本店状态后确认新申请"
+            "value": "申请未生效。请刷新本店状态后再确认新申请"
           }
         }
       }
@@ -602,13 +602,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was checked, but its local receipt is not saved. Do not submit again."
+            "value": "The result was checked, but it couldn't be saved on this device. Don't submit again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原申请已核对，但本地回执尚未保存，请勿重复提交"
+            "value": "结果已确认，但此设备未能保存，请勿重复提交"
           }
         }
       }
@@ -687,13 +687,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The submission result is still unknown. Only check the original request; do not send it again."
+            "value": "Your submission isn't confirmed yet. Only check the result; don't send it again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交结果仍未知。只能查询原请求，不能重复发送"
+            "value": "提交结果待确认。只能查询结果，不能重复提交"
           }
         }
       }
@@ -789,13 +789,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original submission result is known, but the current store fact could not be read. Check the original request again; do not submit another intent."
+            "value": "The submission result is confirmed, but the current store details couldn't be loaded. Check again; don't submit another intent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原提交结果已明确，但当前门店事实读取未完成。请继续核对原请求，不要重复提交意愿。"
+            "value": "提交结果已确认，但当前门店信息未能加载。请再次查询，不要重复提交意愿。"
           }
         }
       }
@@ -806,13 +806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the original submission result, not approval or proof that CITY runtime has paused. Current operational facts are shown separately."
+            "value": "This is the result of your submission. It doesn’t mean it was approved or that city play has paused. The current status is shown separately."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是原提交回执，不代表已获批准或 CITY 运行层已暂停。当前经营事实另行显示。"
+            "value": "这是提交时的结果，不代表已获批准或城市玩法已暂停。当前经营状态另行显示。"
           }
         }
       }

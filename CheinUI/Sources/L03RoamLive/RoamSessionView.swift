@@ -971,7 +971,6 @@ struct RoamSessionPage: View {
             (L03Text.saveImage, "arrow.down", L03Text.savedAlbum)
         ]
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.share.text(lang)) { closeSheet() }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
@@ -1001,12 +1000,11 @@ struct RoamSessionPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03Text.share.text(lang)) { closeSheet() }
     }
 
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.layers.text(lang)) { closeSheet() }
             layerRow(L03Text.fog.text(lang), on: Binding(get: { live.layers.fog }, set: { live.layers.fog = $0; chrome.say($0 ? L03Text.showFog : L03Text.hideFog, lang) }))
             layerRow(L03Text.pins.text(lang), on: Binding(get: { live.layers.pins }, set: { live.layers.pins = $0; chrome.say($0 ? L03Text.showPins : L03Text.hidePins, lang) }))
             layerRow(L03Text.names.text(lang), on: Binding(get: { live.layers.labels }, set: { live.layers.labels = $0; chrome.say($0 ? L03Text.showNames : L03Text.hideNames, lang) }))
@@ -1015,7 +1013,7 @@ struct RoamSessionPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03Text.layers.text(lang)) { closeSheet() }
     }
 
     private func layerRow(_ title: String, on: Binding<Bool>) -> some View {
@@ -1032,7 +1030,6 @@ struct RoamSessionPage: View {
     private var peopleSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.explorers.text(lang)) { closeSheet() }
                 ForEach(L03Data.runners) { runner in
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         // Prototype ro-nearby sheet: 40 pt round avatar.
@@ -1079,12 +1076,11 @@ struct RoamSessionPage: View {
             }
             .padding(CheinSpace.side)
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBar(L03Text.explorers.text(lang)) { closeSheet() }
     }
 
     private func runnerSheet(_ runner: L03Runner) -> some View {
         VStack(spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: runner.name.text(lang)) { closeSheet() }
             // Prototype ro-runner sheet: 72 pt round avatar.
             L03Face(path: runner.avatar, size: L03Measure.thumb)
             Text(runner.note.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
@@ -1105,13 +1101,12 @@ struct RoamSessionPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(runner.name.text(lang)) { closeSheet() }
     }
 
     private var listSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.mapContent.text(lang)) { closeSheet() }
                 L03MapList(pois: L03Data.livePOIs.map(L03Data.poi), status: { poi in
                     if live.done.contains(poi.id) { return L03Text.checked.text(lang) }
                     if live.arrived.contains(poi.id) {
@@ -1124,12 +1119,11 @@ struct RoamSessionPage: View {
             }
             .padding(CheinSpace.side)
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBar(L03Text.mapContent.text(lang)) { closeSheet() }
     }
 
     private var shareSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.shareCard.text(lang)) { closeSheet() }
             // Prototype §ticket: one dark card — map on top, title / date / stats / brand under it.
             VStack(alignment: .leading, spacing: 0) {
                 L03Map(lit: recapLit, showLabels: false, showRoute: true, routeProgress: 1, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59))
@@ -1169,7 +1163,7 @@ struct RoamSessionPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03Text.shareCard.text(lang)) { closeSheet() }
     }
 
     private func shareStat(_ value: String, _ label: String) -> some View {
@@ -1212,7 +1206,6 @@ struct RoamSessionPage: View {
     private var safetySheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: (sharing ? L03Text.sharingNow : L03Text.nightTitle).text(lang)) { closeSheet() }
                 if sessionPage == nil {
                     if sharing { sharingManage } else { sharingForm }
                     sosBlock
@@ -1225,7 +1218,7 @@ struct RoamSessionPage: View {
             }
             .padding(CheinSpace.side)
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBar((sharing ? L03Text.sharingNow : L03Text.nightTitle).text(lang)) { closeSheet() }
     }
 
     private var sharingForm: some View {

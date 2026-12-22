@@ -293,7 +293,6 @@ struct RoamStartPage: View {
         case .safety:
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L03SheetHeader(title: L03Text.safety.text(lang)) { sheet = nil }
                     Text(L03Text.safety1.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                     Text(L03Text.safety2.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                     Text(L03Text.safety3.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
@@ -301,7 +300,7 @@ struct RoamStartPage: View {
                 }
                 .padding(CheinSpace.side)
             }
-            .background(CheinColor.ground.ignoresSafeArea())
+            .l03SheetBar(L03Text.safety.text(lang)) { sheet = nil }
         case .pin(let id):
             // `pinSheet: 'rjpoi'`: the app-wide pin sheet.
             L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }

@@ -14,7 +14,7 @@ struct ModCompositionInstallationReceiptView: View {
             CYSectionHeader(LocalizedStringKey(stringLiteral: copy("原多依赖安装组", "Original dependency installation group")))
             line(systemImage: "lock", text: "lock=" + shown(value.lockHash))
             Text(verbatim: copy(
-                "确认会同时安装所列依赖，并分别使用各原许可的一次安装额度。仅创建私有稿，仍需事实确认与原审核发布。读取原结果不会再次安装或消耗额度。",
+                "确认后将一并安装所列依赖，每个授权各占用一次安装额度。只会创建私有草稿，仍需事实确认，并按原有流程审核与发布。查看结果不会再次安装，也不占用额度。",
                 "Confirmation installs the listed dependencies together, using one installation allowance from each original license. Only private drafts are created; fact confirmation and the original review and publication process still apply. Reading the original result does not install again or use allowance."
             ))
             .cyText(.body)
@@ -40,7 +40,7 @@ struct ModCompositionInstallationReceiptView: View {
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            line(systemImage: "number", text: copy("原请求 ", "Original request ") + shown(part.requestId))
+            line(systemImage: "number", text: copy("编号 ", "Reference number ") + shown(part.requestId))
             line(systemImage: "checkmark.seal", text: copy("原许可 ", "Original license ") + shown(part.licenseId))
             line(systemImage: "number", text: shown(part.contentHash))
             line(systemImage: "cpu", text: shown(part.compilerVersion) + " / " + shown(part.compiledHash))

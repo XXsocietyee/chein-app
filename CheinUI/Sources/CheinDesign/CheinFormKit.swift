@@ -123,13 +123,20 @@ public enum CheinFieldKeyboard: Sendable {
     case capitals
     /// SMS verification code typed into a single field (number pad + autofill).
     case oneTimeCode
+    /// The phone number as the user name beside a password (iCloud Keychain).
+    case phoneUsername
+    /// A password to sign in with, and one the person is choosing now.
+    case password, newPassword
+
+    var isPassword: Bool { self == .password || self == .newPassword }
 
     #if os(iOS)
     var keyboardType: UIKeyboardType {
         switch self {
         case .text, .name, .address: .default
         case .capitals: .asciiCapable
-        case .phone: .phonePad
+        case .phone, .phoneUsername: .phonePad
+        case .password, .newPassword: .default
         case .number, .oneTimeCode: .numberPad
         case .decimal: .decimalPad
         case .email: .emailAddress
@@ -145,6 +152,9 @@ public enum CheinFieldKeyboard: Sendable {
         case .url: .URL
         case .address: .fullStreetAddress
         case .oneTimeCode: .oneTimeCode
+        case .phoneUsername: .username
+        case .password: .password
+        case .newPassword: .newPassword
         default: nil
         }
     }
@@ -372,7 +382,8 @@ public struct CheinTextField<Trailing: View>: View {
                     .opacity(floated ? 1 : 0.011)
                 }
                 .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
-                if isFocused, !text.isEmpty, isEnabled {
+                // A password field has its show / hide button in this place.
+                if isFocused, !text.isEmpty, isEnabled, !keyboard.isPassword {
                     Button {
                         text = ""
                     } label: {
@@ -427,7 +438,7 @@ public struct CheinTextField<Trailing: View>: View {
         #if os(iOS)
         .keyboardType(keyboard.keyboardType)
         .textContentType(keyboard.contentType)
-        .textInputAutocapitalization(keyboard == .capitals ? .characters : (keyboard == .email || keyboard == .url ? .never : .sentences))
+        .textInputAutocapitalization(keyboard == .capitals ? .characters : (keyboard == .email || keyboard == .url || keyboard.isPassword ? .never : .sentences))
         .autocorrectionDisabled(keyboard != .text && keyboard != .address)
         #endif
     }
@@ -455,6 +466,60 @@ extension CheinTextField where Trailing == EmptyView {
             keyboard: keyboard, multiline: multiline, secure: secure, compact: compact, submitLabel: submitLabel,
             focus: focus, onSubmit: onSubmit, trailing: { EmptyView() }
         )
+    }
+}
+
+/// `CheinTextField` for a password: hidden as typed, with a show / hide button. Never pass it a value that is kept.
+public struct CheinPasswordField: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
+    private let label: String
+    @Binding private var text: String
+    private let isNew: Bool
+    private let helper: String?
+    private let error: String?
+    private let submitLabel: SubmitLabel
+    private let onSubmit: () -> Void
+    @State private var revealed = false
+    @FocusState private var focused: Bool
+
+    public init(_ label: String, text: Binding<String>, isNew: Bool = false, helper: String? = nil, error: String? = nil,
+                submitLabel: SubmitLabel = .go, onSubmit: @escaping () -> Void = {}) {
+        self.label = label
+        self._text = text
+        self.isNew = isNew
+        self.helper = helper
+        self.error = error
+        self.submitLabel = submitLabel
+        self.onSubmit = onSubmit
+    }
+
+    public var body: some View {
+        CheinTextField(
+            label, text: $text, helper: helper, error: error, keyboard: isNew ? .newPassword : .password, secure: !revealed,
+            submitLabel: submitLabel, focus: $focused, onSubmit: onSubmit
+        ) {
+            Button(action: reveal) {
+                Image(systemName: revealed ? "eye.slash" : "eye")
+                    .font(.chein(.body))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, -10)
+            .accessibilityLabel(Text((revealed ? CheinCopy(zh: "隐藏密码", en: "Hide Password") : CheinCopy(zh: "显示密码", en: "Show Password")).text(lang)))
+            .accessibilityIdentifier("auth.password.reveal")
+        }
+        .onChange(of: text) { _, value in if value.isEmpty { revealed = false } }
+    }
+
+    /// The hidden and the shown field are different views, so the keyboard has to be asked back.
+    private func reveal() {
+        let wasFocused = focused
+        revealed.toggle()
+        guard wasFocused else { return }
+        Task { @MainActor in focused = true }
     }
 }
 

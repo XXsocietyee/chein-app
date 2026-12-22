@@ -156,7 +156,7 @@ public struct MerchantOfferWithdrawalOriginalReview:Identifiable,Equatable {
             if generation==stamp {
                 snapshot=nil
                 let retained = retainHistory(after:error)
-                issue = retained ? "当前权限暂未重新确认，仅保留同一原请求的已验证历史；不能已阅清除。" : "当前原商家 COOP_MANAGE 权限未确认，停止读取；原请求身份保留。"
+                issue = retained ? "当前权限暂未重新确认，仅保留已确认的结果；暂不能清除。" : "当前商家管理权限未确认，已停止查询；编号已保留。"
             }
             return
         }
@@ -173,7 +173,7 @@ public struct MerchantOfferWithdrawalOriginalReview:Identifiable,Equatable {
         } catch {
             if generation==stamp {
                 let retained = retainHistory(after:error)
-                issue = retained ? "原结果暂未重新确认，仅保留同一原请求的已验证历史；不能已阅清除。" : "原退出结果未确认，持久身份保留。"
+                issue = retained ? "结果暂未重新确认，仅保留已确认的结果；暂不能清除。" : "退出结果待确认，编号已保留。"
             }
         }
         guard isCurrent,generation==stamp,!Task.isCancelled else{return}
