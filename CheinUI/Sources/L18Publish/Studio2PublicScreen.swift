@@ -22,6 +22,9 @@ struct Studio2PublicScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// This view sets the light author side on its own root (`.studio2AuthorSide()` / `.cheinMerchantSide()`), so its
+    /// environment palette is the presenter's; the roles it draws itself come from the side it sets.
+    private var palette: CheinPalette { .merchant }
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -66,11 +69,6 @@ struct Studio2PublicScreen: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
-            // Author look: light ground, white cards, black primary (AGENT-RULES · Look; R3-RULES page root).
-            .environment(\.colorScheme, .light)
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
             .task {
                 await store.load()
                 applyForcedState()
@@ -89,6 +87,8 @@ struct Studio2PublicScreen: View {
                 Studio2PublicSheetView(which: which, store: store, english: en, title: title, open: { sheet = $0 })
             }
             .accessibilityIdentifier("studio2-public")
+            // Author look: light ground, white cards, black primary (Studio2Look; AGENT-RULES · Look; R3-RULES page root).
+            .studio2AuthorSide()
     }
 
     private var navTitle: String {
@@ -106,30 +106,23 @@ struct Studio2PublicScreen: View {
         case .loading:
             Studio2PublicLoading(english: en)
         case .signedOut:
-            unavailable(title: t("未登录", "Not signed in"), symbol: "person.crop.circle", detail: nil,
-                        action: t("登录", "Sign in")) { route = L18Route("login") }
+            unavailable(title: CheinCopy(zh: "未登录", en: "Not signed in"), symbol: "person.crop.circle",
+                        action: CheinCopy(zh: "登录", en: "Sign in")) { route = L18Route("login") }
         case .closed:
-            unavailable(title: t("暂未开放", "Not open yet"), symbol: "clock", detail: nil,
-                        action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "暂未开放", en: "Not open yet"), symbol: "clock",
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .error:
-            unavailable(title: t("网络异常", "No connection"), symbol: "wifi.exclamationmark", detail: nil,
-                        action: t("重试", "Try again")) { Task { await store.load() } }
+            unavailable(title: CheinCopy(zh: "网络异常", en: "No connection"), symbol: "wifi.exclamationmark",
+                        action: CheinCopy(zh: "重试", en: "Try again")) { Task { await store.load() } }
         case .ready:
             if let s = store.snapshot { page(s) }
         }
     }
 
-    private func unavailable(title: String, symbol: String, detail: String?, action: String, run: @escaping () -> Void) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            if let detail { Text(detail) }
-        } actions: {
-            Button(action, action: run)
-                .buttonStyle(.cheinPrimary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background.secondary)
+    /// Signed out / not open / no connection: the one studio2 state view (`L18Cuv`), the page's own words.
+    private func unavailable(title: CheinCopy, symbol: String, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        L18Cuv(icon: symbol, title: title, button: action, action: run)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: the page
@@ -137,12 +130,11 @@ struct Studio2PublicScreen: View {
     private func page(_ s: Studio2PublicSnapshot) -> some View {
         let step = Studio2PublicLogic.step(s, now: now)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
                 Text(subtitle(s, step: step))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(palette.textSecondary)
                     .monospacedDigit()
-                    .padding(.horizontal, 4)
                 if let note = store.note { noteBanner(note) }
                 if let done = store.success { successLine(done) }
                 switch step {
@@ -151,13 +143,12 @@ struct Studio2PublicScreen: View {
                 case .who: whoStep(s)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 24)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.titleToContent)
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(.background.secondary)
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom(s, step: step) }
     }
 
@@ -218,9 +209,9 @@ struct Studio2PublicScreen: View {
         case .refused: text = t("未成功，请重试", "Failed. Try again")
         case .notApplied: text = t("未成功，请重试", "Failed. Try again")
         }
-        return HStack(spacing: 12) {
+        return HStack(spacing: CheinFormMetrics.fieldGap) {
             Text(text)
-                .font(.body.weight(.semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if note == .unknown {
                 Button {
@@ -235,11 +226,12 @@ struct Studio2PublicScreen: View {
                     .buttonStyle(.cheinSecondary)
             }
         }
-        .foregroundStyle(.background)
-        .padding(.vertical, 10)
-        .padding(.leading, 18)
-        .padding(.trailing, 10)
-        .background(Color.primary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // Ink on the primary fill (HTML `.ntc`: #111 card, white words, white pills).
+        .foregroundStyle(palette.primaryText)
+        .padding(.vertical, CheinFormMetrics.buttonGap)
+        .padding(.leading, CheinSpace.side)
+        .padding(.trailing, CheinFormMetrics.buttonGap)
+        .background(palette.primaryFill, in: CheinRadius.continuous(CheinRadius.fieldArea))
         .accessibilityElement(children: .contain)
     }
 
@@ -257,8 +249,8 @@ struct Studio2PublicScreen: View {
         case .stopped: text = t("已停止公开", "No longer public")
         }
         return Label(text, systemImage: "checkmark.circle.fill")
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 4)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(palette.success)
             .accessibilityAddTraits(.isStaticText)
     }
 
@@ -269,27 +261,28 @@ struct Studio2PublicScreen: View {
         let status = Studio2PublicLogic.passStatus(s.grant, now: now)
         let open = status == .none || status == .withdrawn
         let words = passWords(s.grant, status: status)
+        // HTML `.pass`: 374:392, 32 radius, black (white `.o` while nothing is asked), the ring at 78 % of the width.
         ZStack {
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(open ? AnyShapeStyle(.background) : AnyShapeStyle(Color.primary))
-            Studio2PublicRing(on: 0, bright: open ? Color.primary : Color.white,
-                              dim: open ? Color.primary.opacity(0.22) : Color.white.opacity(0.22))
-                .padding(36)
-            VStack(spacing: 5) {
+            CheinRadius.continuous(CheinRadius.l)
+                .fill(open ? palette.surface : palette.primaryFill)
+            Studio2PublicRing(on: 0, bright: open ? palette.textPrimary : palette.primaryText,
+                              dim: open ? palette.strong : palette.primaryText.opacity(0.22))
+                .scaleEffect(0.78)
+            VStack(spacing: CheinFormMetrics.helperGap) {
                 Text(words.big)
-                    .font(.largeTitle.weight(.heavy))
+                    .font(.chein(.title1, weight: .heavy))
                     .monospacedDigit()
                 Text(words.small)
-                    .font(.subheadline)
+                    .font(.chein(.subhead))
                     .monospacedDigit()
                     .opacity(0.72)
             }
             .multilineTextAlignment(.center)
-            .foregroundStyle(open ? Color.primary : Color.white)
-            .padding(24)
+            .foregroundStyle(open ? palette.textPrimary : palette.primaryText)
+            .padding(CheinSpace.titleToContent)
         }
         .aspectRatio(374 / 392, contentMode: .fit)
-        .padding(.top, 6)
+        .padding(.top, CheinFormMetrics.helperGap)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(words.big)，\(words.small)")
         if !s.grant.reason.isEmpty, status == .rejected || status == .revoked {
@@ -315,21 +308,21 @@ struct Studio2PublicScreen: View {
     private func checkStep(_ s: Studio2PublicSnapshot) -> some View {
         let status = Studio2PublicLogic.checkStatus(s)
         Studio2PublicVersionCard(number: store.version, title: title, badge: checkBadge(status))
-            .padding(.top, 6)
+            .padding(.top, CheinFormMetrics.helperGap)
         if [.rejected, .revoked].contains(status), !s.review.reason.isEmpty {
             Studio2PublicBubble(text: s.review.reason, who: t("审核员", "Reviewer"))
         }
         if status != .pending {
-            VStack(spacing: 0) {
-                Toggle(t("素材都有授权", "All material is licensed"), isOn: $store.materials)
-                    .toggleStyle(Studio2PublicTickStyle())
-                Divider()
-                Toggle(t("没有真人的隐私", "No real person's privacy"), isOn: $store.privacy)
-                    .toggleStyle(Studio2PublicTickStyle())
+            Studio2Card {
+                VStack(spacing: 0) {
+                    Toggle(t("素材都有授权", "All material is licensed"), isOn: $store.materials)
+                        .toggleStyle(Studio2PublicTickStyle())
+                    Studio2Hairline(inset: 0)
+                    Toggle(t("没有真人的隐私", "No real person's privacy"), isOn: $store.privacy)
+                        .toggleStyle(Studio2PublicTickStyle())
+                }
+                .padding(.horizontal, CheinSpace.side)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 4)
-            .background(.background, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .disabled(store.locked)
         }
         passTile(s)
@@ -354,15 +347,7 @@ struct Studio2PublicScreen: View {
             title: t("剩余 \(left) 天", "\(left) days left"),
             detail: t("\(day(s.grant.expiresAt))到期", "Ends \(day(s.grant.expiresAt))")
         ) {
-            ZStack {
-                Studio2PublicRing(on: left, bright: .white, dim: Color.white.opacity(0.22), width: 7)
-                    .padding(4)
-                Text(verbatim: "\(left)")
-                    .font(.subheadline.weight(.heavy))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.6)
-                    .foregroundStyle(.white)
-            }
+            Studio2PublicTileRing(left: left)
         } action: {
             sheet = .pass
         }
@@ -373,42 +358,39 @@ struct Studio2PublicScreen: View {
 
     @ViewBuilder
     private func whoStep(_ s: Studio2PublicSnapshot) -> some View {
-        VStack(spacing: 14) {
+        // HTML `.who`: white, 32 radius, 20 / 16 / 16 inside, 14 between the disc and the share choice.
+        VStack(spacing: CheinFormMetrics.fieldGap) {
             Studio2PublicWhoDisc(share: store.share, english: en)
             CheinSegmentedChoice(t("公开范围", "Reach"), selection: $store.share,
                                  options: Studio2PublicLogic.shares.map { ($0, "\($0)%") })
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
-        .background(.background, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .padding(.top, 6)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinFormMetrics.fieldInset)
+        .padding(.bottom, CheinSpace.side)
+        .background(palette.surface, in: CheinRadius.continuous(CheinRadius.l))
+        .padding(.top, CheinFormMetrics.helperGap)
         .disabled(store.locked)
-        Button {
-            sheet = .region
-        } label: {
-            HStack(spacing: 10) {
-                Text(t("地区", "Region")).font(.body.weight(.semibold))
-                Spacer(minLength: 8)
-                Text(Studio2PublicRegions.name(store.region, english: en))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+        // HTML `.rw`: one white row, 地区 leading, the city and a chevron trailing.
+        Studio2Card {
+            Studio2Row(t("地区", "Region"), action: { sheet = .region }) {
+                HStack(spacing: CheinRadius.xs) {
+                    Text(Studio2PublicRegions.name(store.region, english: en))
+                        .font(.chein(.body))
+                        .foregroundStyle(palette.textSecondary)
+                        .multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(palette.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
-            .padding(.leading, 18)
-            .padding(.trailing, 14)
-            .frame(minHeight: 58)
-            .contentShape(Rectangle())
+            .accessibilityLabel(t("地区", "Region"))
+            .accessibilityValue(Studio2PublicRegions.name(store.region, english: en))
         }
-        .buttonStyle(.plain)
-        .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .disabled(store.locked)
-        .accessibilityLabel(t("地区", "Region"))
-        .accessibilityValue(Studio2PublicRegions.name(store.region, english: en))
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinFormMetrics.buttonGap))
+            : AnyLayout(HStackLayout(spacing: CheinFormMetrics.buttonGap))
         layout {
             passTile(s)
             Studio2PublicTile(
@@ -417,8 +399,8 @@ struct Studio2PublicScreen: View {
                 detail: t("已通过", "Approved")
             ) {
                 Image(systemName: "doc.text.image")
-                    .font(.title3)
-                    .foregroundStyle(.white)
+                    .font(.chein(.title3))
+                    .foregroundStyle(palette.primaryText)
             } action: {
                 leave()
             }
@@ -452,23 +434,23 @@ struct Studio2PublicScreen: View {
             case .who: whoButtons(s)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 18)
-        .padding(.bottom, 8)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinFormMetrics.dockTop)
+        .padding(.bottom, CheinRadius.xs)
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
         .background {
-            Rectangle()
-                .fill(.background.secondary)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28)],
-                                     startPoint: .top, endPoint: .bottom))
+            // HTML `.studio2-public-btm`: the ground fading in over the top 28 %.
+            LinearGradient(stops: [.init(color: palette.ground.opacity(0), location: 0), .init(color: palette.ground, location: 0.28)],
+                           startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom)
         }
     }
 
+    /// The one black capsule (HTML `.kb`, 52 tall).
     private func primary(_ text: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: CheinRadius.xs) {
                 if store.busy { ProgressView() }
                 Text(text)
             }
@@ -578,84 +560,111 @@ struct Studio2PublicScreen: View {
 
 // MARK: - parts
 
-/// A note under a card: the reviewer's words.
+/// A note under a card: the reviewer's words (HTML `.bub`: white, 16.5 semibold, 13 grey name).
 struct Studio2PublicBubble: View {
     var text: String
     var who: String
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(text).font(.body.weight(.semibold))
-            Text(who).font(.footnote).foregroundStyle(.secondary)
+        Studio2Card(padded: true) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(text)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(who)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textSecondary)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 15)
-        .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .padding(.top, 6)
+        .padding(.top, CheinFormMetrics.helperGap)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Later steps: a numbered quiet row each.
+/// Later steps: a numbered quiet row each (HTML `.nx`: 26 pt ring, 16 pt grey words, 48 pt rows).
 struct Studio2PublicLater: View {
     var rows: [(Int, String)]
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .footnote) var mark: CGFloat = 26
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows.indices, id: \.self) { index in
                 let row = rows[index]
-                HStack(spacing: 12) {
+                HStack(spacing: CheinFormMetrics.fieldGap) {
                     Text(verbatim: "\(row.0)")
-                        .font(.footnote.weight(.bold))
-                        .frame(minWidth: 26, minHeight: 26)
-                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1.5))
+                        .font(.chein(.footnote, weight: .bold))
+                        .frame(minWidth: mark, minHeight: mark)
+                        .overlay(Circle().strokeBorder(palette.textTertiary.opacity(0.5), lineWidth: 1.5))
                         .accessibilityHidden(true)
                     Text(row.1)
+                        .font(.chein(.body))
                 }
-                .foregroundStyle(.secondary)
-                .frame(minHeight: 48)
+                .foregroundStyle(palette.textSecondary)
+                .frame(minHeight: CheinHit.minimum)
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+        .padding(.top, CheinFormMetrics.helperGap)
     }
 }
 
-/// This version: a black card with the number and the story's name, and its review status as a white badge.
+/// This version: a black card with the number and the story's name, and its review status as a white badge
+/// (HTML `.ver`: 32 radius, 32 pt heavy number, 14 pt name, 12.5 pt bold badge).
 struct Studio2PublicVersionCard: View {
     var number: Int
     var title: String
     var badge: String?
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let badge {
                 Text(badge)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(.white, in: Capsule())
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(palette.primaryFill)
+                    .padding(.horizontal, CheinFormMetrics.buttonGap)
+                    .padding(.vertical, CheinFormMetrics.helperGap)
+                    .background(palette.primaryText, in: Capsule())
             }
             Spacer(minLength: 40)
             Text(lang == .en ? "Version \(number)" : "第 \(number) 版")
-                .font(.largeTitle.weight(.heavy))
+                .font(.chein(.title1, weight: .heavy))
             if !title.isEmpty {
-                Text(title).font(.subheadline).opacity(0.85)
+                Text(title).font(.chein(.subhead)).opacity(0.85)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(palette.primaryText)
         .frame(maxWidth: .infinity, minHeight: 200, alignment: .leading)
-        .padding(18)
-        .background(Color.primary, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .padding(CheinSpace.side)
+        .background(palette.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A finished step, shrunk to a tile: a small dark square and two lines.
+/// The permission tile's mark: the 30-day ring and the days left, in ink on the primary fill (HTML `.tl .v`).
+struct Studio2PublicTileRing: View {
+    var left: Int
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        ZStack {
+            Studio2PublicRing(on: left, bright: palette.primaryText, dim: palette.primaryText.opacity(0.22), width: 7)
+                .padding(4)
+            Text(verbatim: "\(left)")
+                .font(.chein(.subhead, weight: .heavy))
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+                .foregroundStyle(palette.primaryText)
+        }
+    }
+}
+
+/// A finished step, shrunk to a tile: a small dark square and two lines (HTML `.tl`: white, 54 pt mark at 17 radius,
+/// 15.5 pt bold title, 13 pt grey line).
 struct Studio2PublicTile<Mark: View>: View {
     var label: String
     var title: String
@@ -663,32 +672,39 @@ struct Studio2PublicTile<Mark: View>: View {
     @ViewBuilder var mark: () -> Mark
     var action: () -> Void
     @ScaledMetric(relativeTo: .body) var side: CGFloat = 54
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 11) {
+            HStack(spacing: CheinFormMetrics.fieldGap) {
                 mark()
                     .frame(width: side, height: side)
-                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    .background(palette.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.body.weight(.bold))
-                    Text(detail).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text(title)
+                        .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text(detail)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textSecondary)
+                        .monospacedDigit()
                 }
                 Spacer(minLength: 0)
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-            .contentShape(Rectangle())
+            .padding(.vertical, CheinFormMetrics.buttonGap)
+            .padding(.horizontal, CheinFormMetrics.fieldGap)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
-        .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
     }
 }
 
-/// 公开记录: every change, newest first, with its reason.
+/// 公开记录: every change, newest first, with its reason (HTML `.lg`: 15.5 semibold, 13 date, 13.5 reason, hairlines).
 struct Studio2PublicHistory: View {
     struct Row: Identifiable {
         var id: Int
@@ -699,61 +715,77 @@ struct Studio2PublicHistory: View {
 
     var entries: [Row]
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         if !entries.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 { Divider() }
+                    if index > 0 { Studio2Hairline(inset: 0) }
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(row.title).font(.body.weight(.semibold)).monospacedDigit()
-                            Spacer(minLength: 8)
-                            Text(row.date).font(.footnote).foregroundStyle(.secondary)
+                            Text(row.title)
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(palette.textPrimary)
+                                .monospacedDigit()
+                            Spacer(minLength: CheinRadius.xs)
+                            Text(row.date)
+                                .font(.chein(.footnote))
+                                .foregroundStyle(palette.textSecondary)
                         }
-                        Text(row.reason).font(.subheadline).foregroundStyle(.secondary)
+                        Text(row.reason)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(palette.textSecondary)
                     }
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 52)
+                    .padding(.vertical, CheinRadius.xs)
+                    .frame(minHeight: CheinSpace.cta)
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.horizontal, 4)
-            .padding(.top, 10)
+            .padding(.top, CheinFormMetrics.buttonGap)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(lang == .en ? "Public record" : "公开记录")
         }
     }
 }
 
-/// A round tick row: a Toggle, so VoiceOver reads it as one with its state.
+/// A round tick row: a Toggle, so VoiceOver reads it as one with its state (HTML `.ck`: 16.5 semibold, 28 pt ring).
 struct Studio2PublicTickStyle: ToggleStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func makeBody(configuration: Configuration) -> some View {
+        Studio2PublicTickRow(configuration: configuration)
+    }
+}
+
+struct Studio2PublicTickRow: View {
+    var configuration: ToggleStyleConfiguration
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .body) var box: CGFloat = 28
+
+    var body: some View {
         Button {
             configuration.isOn.toggle()
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: CheinFormMetrics.fieldGap) {
                 configuration.label
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
-                    Circle().strokeBorder(Color.primary.opacity(configuration.isOn ? 1 : 0.3), lineWidth: 2)
+                    Circle().strokeBorder(configuration.isOn ? palette.primaryFill : palette.textTertiary.opacity(0.5), lineWidth: 2)
                     if configuration.isOn {
-                        Circle().fill(Color.primary)
+                        Circle().fill(palette.primaryFill)
                         Image(systemName: "checkmark")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(.background)
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(palette.primaryText)
                             .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
                     }
                 }
-                .frame(width: 28, height: 28)
+                .frame(width: box, height: box)
                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: configuration.isOn)
                 .accessibilityHidden(true)
             }
-            .frame(minHeight: 60)
+            .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -766,19 +798,19 @@ struct Studio2PublicTickStyle: ToggleStyle {
 /// Loading: the shape of step 1.
 private struct Studio2PublicLoading: View {
     var english: Bool
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(verbatim: "免费的故事，三步就能公开").font(.subheadline)
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(Color.primary.opacity(0.07))
+        VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+            Text(verbatim: "免费的故事，三步就能公开").font(.chein(.subhead))
+            CheinRadius.continuous(CheinRadius.l)
+                .fill(palette.systemFill)
                 .aspectRatio(374 / 392, contentMode: .fit)
-            Capsule().fill(Color.primary.opacity(0.07)).frame(height: 58)
+            Capsule().fill(palette.systemFill).frame(height: CheinFormMetrics.fieldHeight)
         }
         .redacted(reason: .placeholder)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(.background.secondary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(english ? "Loading" : "加载中")
     }

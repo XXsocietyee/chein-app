@@ -41,6 +41,9 @@ struct Studio2PublicSheetView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// This view sets the light author side on its own root (`.studio2AuthorSide()` / `.cheinMerchantSide()`), so its
+    /// environment palette is the presenter's; the roles it draws itself come from the side it sets.
+    private var palette: CheinPalette { .merchant }
     @State private var consent = false
     @State private var reason = ""
     @State private var own = false
@@ -65,7 +68,9 @@ struct Studio2PublicSheetView: View {
             Group {
                 if which == .region { regionList } else { fitted }
             }
-            .navigationTitle(sheetTitle)
+            // The fitted sheets draw their title as the studio2 sheet header; the region sheet keeps it in the bar,
+            // where its search field sits.
+            .navigationTitle(which == .region ? sheetTitle : "")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -79,12 +84,10 @@ struct Studio2PublicSheetView: View {
         }
         .cheinOwnsNavigation()
         .presentationDetents(which == .region ? [.medium, .large] : [.height(height)])
-        .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(store.busy)
-        .environment(\.colorScheme, .light)
-        .cheinPageColorScheme(.light)
-        .cheinRoleBoundary(fixed: .light)
-        .preferredColorScheme(.light)
+        // Surface, sheet corner, grabber and sheet depth (Studio2Look), on the light author side.
+        .studio2Sheet()
+        .cheinMerchantSide()
         .onAppear {
             if case .goWith(let text, let mine) = which {
                 reason = text
@@ -118,12 +121,13 @@ struct Studio2PublicSheetView: View {
 
     private var fitted: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                Studio2SheetHeader(sheetTitle)
                 if let s = store.snapshot { sheetBody(s) }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 16)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.titleToContent)
+            .padding(.bottom, CheinSpace.side)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 + 72 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -153,7 +157,7 @@ struct Studio2PublicSheetView: View {
             line(t("到期后停止公开", "Stops when it ends"))
             Button(t("好", "OK")) { dismiss() }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                .padding(.top, 8)
+                .padding(.top, CheinRadius.xs)
             Button(t("放弃资格", "Give up permission")) { open(.giveBack) }
                 .buttonStyle(.cheinText)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -187,30 +191,37 @@ struct Studio2PublicSheetView: View {
 
     private func line(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.chein(.subhead))
+            .foregroundStyle(palette.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Two facts side by side; stacked at accessibility sizes.
     private func facts(_ a: (String, String), _ b: (String, String)) -> some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
         return layout {
             fact(a)
             fact(b)
         }
-        .padding(.top, 6)
+        .padding(.top, CheinFormMetrics.helperGap)
     }
 
     private func fact(_ f: (String, String)) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(f.0).font(.title2.weight(.heavy)).monospacedDigit()
-            Text(f.1).font(.footnote).foregroundStyle(.secondary)
+            Text(f.0)
+                .font(.chein(.title2, weight: .heavy))
+                .foregroundStyle(palette.textPrimary)
+                .monospacedDigit()
+            Text(f.1)
+                .font(.chein(.footnote))
+                .foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        // HTML `.fct div`: the grey ground on the white sheet, 20 radius, 12 / 14 inside.
+        .padding(CheinFormMetrics.fieldGap)
+        .background(palette.ground, in: CheinRadius.continuous(CheinRadius.card))
         .accessibilityElement(children: .combine)
     }
 
@@ -229,14 +240,14 @@ struct Studio2PublicSheetView: View {
                 dismiss()
             }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: CheinRadius.xs) {
                 if store.busy { ProgressView() }
                 Text(text)
             }
         }
         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         .disabled(!enabled || store.locked)
-        .padding(.top, 6)
+        .padding(.top, CheinFormMetrics.helperGap)
     }
 
     private func day(_ ms: Int64?) -> String {
@@ -262,7 +273,7 @@ struct Studio2PublicSheetView: View {
 
     @ViewBuilder
     private func reasonBlock(_ choices: [String]) -> some View {
-        Studio2PublicFlow(spacing: 8) {
+        Studio2PublicFlow(spacing: CheinRadius.xs) {
             ForEach(choices, id: \.self) { r in
                 chip(r, on: !own && reason == r) {
                     own = false
@@ -275,23 +286,26 @@ struct Studio2PublicSheetView: View {
                 typing = true
             }
         }
-        .padding(.top, 6)
+        .padding(.top, CheinFormMetrics.helperGap)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(t("原因", "Reason"))
         if own {
-            TextField(t("原因", "Reason"), text: $reason, prompt: Text(t("为什么改", "Why this change")))
-                .font(.body)
+            // HTML `.own`: the grey ground on the white sheet, 18 radius, 16 pt words.
+            TextField(t("原因", "Reason"), text: $reason,
+                      prompt: Text(t("为什么改", "Why this change")).foregroundStyle(palette.placeholder))
+                .font(.chein(.body))
+                .foregroundStyle(palette.textPrimary)
                 .focused($typing)
                 .submitLabel(.done)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(CheinFormMetrics.fieldGap)
+                .background(palette.ground, in: CheinRadius.continuous(CheinRadius.m))
             Text(t("会留在公开记录里", "Kept in the public record"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(.chein(.footnote))
+                .foregroundStyle(palette.textSecondary)
             if let problem = Studio2PublicLogic.reasonProblem(reason), problem != .empty {
                 Text(problem == .tooLong ? t("最多 200 字", "200 characters at most") : t("不可包含链接、电话或微信号", "No links, phone numbers or WeChat IDs"))
-                    .font(.footnote.weight(.semibold))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isStaticText)
             }
         }
@@ -299,13 +313,14 @@ struct Studio2PublicSheetView: View {
 
     private func chip(_ text: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
+            // HTML `.rsn button`: grey pill, black with white words when chosen.
             Text(text)
-                .font(.subheadline.weight(on ? .semibold : .regular))
-                .foregroundStyle(on ? AnyShapeStyle(.background) : AnyShapeStyle(Color.primary))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .font(.chein(.subhead, weight: on ? .semibold : .regular))
+                .foregroundStyle(on ? palette.primaryText : palette.textPrimary)
+                .padding(.horizontal, CheinFormMetrics.fieldGap)
+                .padding(.vertical, CheinRadius.xs)
                 .frame(minHeight: CheinHit.minimum)
-                .background(on ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.primary.opacity(0.06)), in: Capsule())
+                .background(on ? palette.primaryFill : palette.systemFill, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -317,36 +332,41 @@ struct Studio2PublicSheetView: View {
 
     private var regionList: some View {
         let rows = Studio2PublicRegions.find(query)
-        return List {
-            Section {
-                ForEach(rows) { r in
+        // HTML `.cty`: plain rows on the white sheet, hairlines between, the chosen city bold with a tick.
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, r in
+                    if index > 0 { Studio2Hairline() }
                     Button {
                         store.region = r.code
                         dismiss()
                     } label: {
-                        HStack {
+                        HStack(spacing: CheinFormMetrics.fieldGap) {
                             Text(english ? r.en : r.zh)
-                                .fontWeight(store.region == r.code ? .bold : .regular)
-                            Spacer()
+                                .font(.chein(.body, weight: store.region == r.code ? .bold : .regular))
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             if store.region == r.code {
-                                Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true)
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.body, weight: .semibold))
+                                    .accessibilityHidden(true)
                             }
                         }
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(palette.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(Studio2RowPress())
                     .accessibilityAddTraits(store.region == r.code ? [.isSelected] : [])
-                    .listRowBackground(Color.clear)
+                }
+                if rows.isEmpty {
+                    // The system search-empty view: its wording is the system's.
+                    ContentUnavailableView.search(text: query)
                 }
             }
+            .padding(.vertical, CheinRadius.xs)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .overlay {
-            if rows.isEmpty { ContentUnavailableView.search(text: query) }
-        }
+        .scrollBounceBehavior(.basedOnSize)
         #if os(iOS)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(t("搜索城市", "Search cities")))
         #else
