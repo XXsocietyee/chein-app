@@ -439,7 +439,7 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 ### C. Lawyer
 
 - **L1.** Confirm the consent texts and the privacy policy, above all the part about **visited places**. The policy in the app (v2.1, `Core/SettingsSourceLegalCatalog.swift:16-28`) does not name photos, audio, chat, posts, search words, usage events, ID card number, visited places, background recording or outside AI. The published policy may also differ from the app; no web version could be read.
-- **L2.** The company is Shanghai Chengyin Technology Co., Ltd. (owner's decision, 2026-12-22). The Chinese terms and policy still name Xi'an Wuling Culture Media, and the checklists of August 2026 name it for the filing and the mini-program too. The app filing must match the seller. The filing, the mini-program account and the payment account have since moved to Shanghai Chengyin, as reported on 2026-12-22. The texts are changed in PR #784 (app) and XXsocietyee/chengyin#498 (mini-program), with blanks for the name and address. LAWYER: must the move of user data to the new company be announced, and must existing users agree again?
+- **L2.** The company is Shanghai Chengyin Technology Co., Ltd. (owner's decision, 2026-12-22). The Chinese terms and policy still name Xi'an Wuling Culture Media, and the checklists of August 2026 name it for the filing and the mini-program too. The app filing must match the seller. The filing, the mini-program account and the payment account have since moved to Shanghai Chengyin, as reported on 2026-12-22. The texts are changed in PR #779 (app) and XXsocietyee/chengyin#495 (mini-program), with blanks for the name and address. LAWYER: must the move of user data to the new company be announced, and must existing users agree again?
 - **L3.** The terms say location is not collected in the background when related features are not used (`:39`). Confirm that this fits a roam with a locked screen.
 - **L4.** Game approval, AI filing, sending US data to China, US age laws.
 - **L5.** The deletion notice: how long deletion takes (server PR #467 waits for this and for #465).
@@ -455,7 +455,7 @@ Fix: add the two texts or correct the check, move code out of the two files, and
 7. Take the screenshots from the final build.
 8. Check the last used build number, then make the App Store build with the default channel.
 9. Copy the app's Apple ID (App Store Connect, the app, App Information, General). It is a public number and goes into `QuestifyAppStoreID` for the rating row (PR #765) and the update page (PR #712).
-10. Give the registered Chinese name, address and phone of Shanghai Chengyin Technology for the legal texts (PR #784 waits for them).
+10. Give the registered Chinese name, address and phone of Shanghai Chengyin Technology for the legal texts (PR #779 waits for them).
 11. Accept the Paid Apps Agreement and enter bank and tax details. In-App Purchase cannot be tested before that.
 
 ---
