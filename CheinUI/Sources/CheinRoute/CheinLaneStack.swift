@@ -13,7 +13,10 @@ import os
 /// own: it pushes its typed routes into this type-erased path instead.
 @MainActor
 public final class CheinStackHost: ObservableObject {
-    @Published public var path = NavigationPath()
+    /// A push starts the `page.open` interval; the pushed page's first committed frame ends it (O6).
+    @Published public var path = NavigationPath() {
+        didSet { if path.count > oldValue.count { CheinPerf.beginPending(.openPage) } }
+    }
     private var pages: [UUID: (Any) -> AnyView] = [:]
 
     public init() {}
@@ -59,10 +62,29 @@ extension View {
     /// System sheets and covers start a new presentation: lanes inside them own their stack again, and the presentation
     /// takes the role of the page it shows (`cheinRolePresentation`; the presenting page's role until one asks).
     public func cheinOwnsNavigation() -> some View {
-        cheinRoleBoundary()
-            .cheinRolePresentation()
-            .environment(\.cheinStackHost, nil)
-            .environment(\.cheinPushedPage, false)
+        modifier(CheinOwnsNavigation())
+    }
+}
+
+/// S2 (wave-1224): a sheet or cover follows the role of the page that presents it. The sheet's environment carries the
+/// presenter's `cheinPalette`; a plain boundary asks for `.dark` while nothing inside declares a role, so a sheet opened
+/// from a merchant page came up with dark system chrome (white status bar, dark keyboard, dark menus) over merchant
+/// paper. From a merchant presenter the root is a fixed light role boundary instead (the U10d `cheinMerchantSide()`
+/// boundary); from a player presenter it stays the plain boundary, and a page inside may still declare its own role.
+private struct CheinOwnsNavigation: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+
+    func body(content: Content) -> some View {
+        Group {
+            if palette.side == .merchant {
+                content.cheinRoleBoundary(fixed: .light)
+            } else {
+                content.cheinRoleBoundary()
+            }
+        }
+        .cheinRolePresentation()
+        .environment(\.cheinStackHost, nil)
+        .environment(\.cheinPushedPage, false)
     }
 }
 
@@ -178,6 +200,8 @@ private struct CheinOwnedStack<Content: View>: View {
         NavigationStack(path: $host.path) {
             content(host)
                 .environment(\.cheinPushedPage, false)
+                // QA-227: the app's top banner sits under this stack's bar, not over its back button.
+                .cheinStackTopBanner()
                 #if os(iOS)
                 .background(CheinRootCoverProbe(covered: $rootCovered))
                 #endif
@@ -187,6 +211,7 @@ private struct CheinOwnedStack<Content: View>: View {
         }
         .environment(\.cheinStackHost, host)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: rootCovered || !host.path.isEmpty) }
+        .background { Color.clear.preference(key: CheinStackShowsTopBanner.self, value: true) }
     }
 }
 
@@ -254,9 +279,11 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
         root
             .navigationDestination(for: CheinLaneEntry<Route>.self) { entry in
                 (host.page(entry.owner, route: entry.route) ?? AnyView(page(entry.route)))
+                    .cheinStackTopBanner()
                     .environment(\.cheinPushedPage, true)
                     // U10d: each pushed page sets the window's scheme by its own role while it is on top.
                     .cheinRoleBoundary()
+                    .onAppear { CheinPerf.endPendingAfterCommit(.openPage) }
             }
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
@@ -361,6 +388,7 @@ private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
     @ViewBuilder private var destination: some View {
         if index < path.count {
             AnyView(page(path[index]).modifier(CheinChainedPush(path: $path, index: index + 1, page: page)))
+                .cheinStackTopBanner()
                 .environment(\.cheinLocalBack, back)
                 .environment(\.cheinLanePop, nil)
                 .environment(\.cheinPushedPage, true)

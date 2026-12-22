@@ -6,11 +6,10 @@ public struct L19GamesRoot: View {
     @StateObject private var model: L19Session
 
     /// `params`: play-session reads a live play only for an explicit `activityId` / `topicId` (wave 2).
-    /// `id` / `registrationId` name the ticket that opened the run; they never select the play.
     public init(pageID: String, state: String = "normal", cityID: String? = nil, params: [String: String] = [:]) {
         _model = StateObject(wrappedValue: L19Session(
             pageID: pageID, state: state, cityID: cityID,
-            params: params.filter { ["activityId", "topicId", "tn", "id", "registrationId"].contains($0.key) }
+            params: params.filter { ["activityId", "topicId", "tn"].contains($0.key) }
         ))
     }
 
@@ -138,22 +137,32 @@ struct L19Stage: View {
         switch model.pageID {
         case "play-session":
             Group {
-                if model.livePlayGated {
+                if let recovery = L19Recovery.of(model.state) {
+                    L19PlayRecoveryView(recovery: recovery)
+                } else if model.livePlayGated {
                     L19LivePlayGate()
                 } else if model.liveRun {
-                    if let page = model.livePlayPage() {
-                        page
-                    } else {
-                        L19LivePlay()
-                    }
+                    L19LivePlay()
                 } else {
                     L19GameShell()
                 }
             }
-            .task(id: model.routeParams) { await model.loadLivePlay() }
-        case "monopoly", "city-fog", "orienteering":
-            if model.localGameAllowed {
-                L19GameShell()
+            .task(id: model.routeParams) {
+                // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
+                if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
+                    await model.resumeLive(.relaunch)
+                } else {
+                    await model.loadLivePlay()
+                }
+            }
+            .modifier(L19ScenePhaseResume())
+        case "monopoly", "city-fog", "orienteering", "orient-world":
+            if model.state == L19Recovery.web.rawValue {
+                L19PlayRecoveryView(recovery: .web)
+            } else if model.cityGameAllowed {
+                // A new gate per page: an answer for one game never counts for the next one in the same stage.
+                L19PausedGameGate { L19LanguageNoticeGate { L19GameShell() } }
+                    .id(model.pageID)
             } else {
                 CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -162,8 +171,7 @@ struct L19Stage: View {
             L19PlayNavPage()
         case "theme-picker":
             L19ThemePicker()
-        case "orient-world":
-            L19ThemePicker(world: true)
+                .cheinPerfOpen(.themePicker)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":

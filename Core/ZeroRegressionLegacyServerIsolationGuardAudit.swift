@@ -32,9 +32,9 @@ public struct LegacyServerIsolationCheck: Sendable, Equatable, Identifiable {
 
 /// Deterministic audit verifying that the iOS codebase, CI runners, `Base.xcconfig`, and runtime
 /// network transport maintain 100% isolation from the legacy live Mini-Program server
-/// (`"legacy-mini-program-aliyun-host"` / `blockedLegacyOctets`).
+/// (`"legacy-mini-program-aliyun-host"` / `blockedLegacyHostSHA256`).
 public struct ZeroRegressionLegacyServerIsolationGuardAudit: Sendable, Equatable {
-    public static let blockedLegacyOctets: [Int] = [47, 103, 124, 64]
+    public static let blockedLegacyHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
 
     public static let canonicalLayers: [LegacyServerIsolationCheck] = [
         LegacyServerIsolationCheck(

@@ -57,9 +57,8 @@ private enum L03InviteMetric {
     static let joinBeat: UInt64 = 520_000_000
 }
 
-/// The RECEIVED invitation as a centred modal card over the dimmed roam map: tap outside, 稍后 or the VoiceOver escape
-/// gesture dismisses it; it springs in (fade + scale), Reduce Motion fades only. Inside, the look of the L10 sheet:
-/// 组队邀请 title with ⋯ (system menu), inviter face with the seal ring, name, 邀请你加入「队名」, the quote bubble, the
+/// The RECEIVED invitation as a system sheet over the roam map (reference roam-map@team-invite-open): Close leading,
+/// drag to dismiss. Inside, the look of the L10 sheet: 组队邀请 title with ⋯ (system menu), inviter face with the seal ring, name, 邀请你加入「队名」, the quote bubble, the
 /// perforated team stamp, the facts card, then 婉拒 / 加入 and the 23 小时后过期 · 10 分钟前 caption.
 struct L03InviteCardLayer: View {
     let invite: L03TeamInvite
@@ -80,25 +79,32 @@ struct L03InviteCardLayer: View {
     @State private var joinedTick = 0
 
     var body: some View {
-        ZStack {
-            if isPresented {
-                Button { close() } label: {
-                    CheinPaper.ground.opacity(0.62)
-                        .ignoresSafeArea()
+        // Reference roam-map@team-invite-open: a bottom sheet with a grabber over the map. System sheet, Close leading
+        // (`.cancellationAction`), ⋯ trailing; swipe down or Close dismisses it.
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .sheet(isPresented: $isPresented) {
+                NavigationStack {
+                    card
+                        .toolbar {
+                            ToolbarItem(placement: .principal) {
+                                Text(CheinCopy(zh: "组队邀请", en: "Team invite").text(lang))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(CheinPaper.ink)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            ToolbarItem(placement: .primaryAction) { moreMenu }
+                        }
+                        .cheinSheetClose(CheinCopy(zh: "关闭", en: "Close").text(lang)) { close() }
+                        .l03InlineNav()
                 }
-                .buttonStyle(L03InviteScrimStyle())
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-                .transition(.opacity)
-                card
-                    .padding(.horizontal, CheinSpace.side)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
-                    .zIndex(1)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(CheinPaper.ground)
             }
-        }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.pop, value: isPresented)
-        .cheinHaptic(.heavy, trigger: stampTick)
-        .cheinHaptic(.success, trigger: joinedTick)
+            .cheinHaptic(.heavy, trigger: stampTick)
+            .cheinHaptic(.success, trigger: joinedTick)
     }
 
     private func close() {
@@ -107,7 +113,6 @@ struct L03InviteCardLayer: View {
 
     private var card: some View {
         VStack(spacing: 0) {
-            header
             ViewThatFits(in: .vertical) {
                 content
                 ScrollView { content }
@@ -115,52 +120,27 @@ struct L03InviteCardLayer: View {
             }
             dock
         }
-        .frame(maxWidth: L03InviteMetric.cardWidth)
-        .background(CheinPaper.ground, in: RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.45), radius: 28, y: 14)
-        .padding(.vertical, CheinSpace.side)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { close() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinPaper.ground)
     }
 
-    /// `.ivA-hd`: the title centred, ⋯ trailing (查看主页 / 不再接收她的邀请 / 举报).
-    private var header: some View {
-        HStack(spacing: CheinRadius.xs) {
-            Color.clear
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .accessibilityHidden(true)
-            Text(CheinCopy(zh: "组队邀请", en: "Team invite").text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            Menu {
-                Button { close(); onProfile() } label: {
-                    Label(CheinCopy(zh: "查看\(invite.inviterName.zh)的主页", en: "View \(invite.inviterName.en)’s profile").text(lang), systemImage: "person.crop.circle")
-                }
-                Button { onMute() } label: {
-                    Label(CheinCopy(zh: "不再接收她的邀请", en: "Mute invites from her").text(lang), systemImage: "bell.slash")
-                }
-                Button(role: .destructive) { close(); onReport() } label: {
-                    Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble")
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(CheinPaper.glass, in: Circle())
-                    .overlay(Circle().strokeBorder(CheinPaper.line, lineWidth: 0.5))
-                    .contentShape(Circle())
+    /// `.ivA-hd` ⋯: 查看主页 / 不再接收她的邀请 / 举报 (system menu).
+    private var moreMenu: some View {
+        Menu {
+            Button { close(); onProfile() } label: {
+                Label(CheinCopy(zh: "查看\(invite.inviterName.zh)的主页", en: "View \(invite.inviterName.en)’s profile").text(lang), systemImage: "person.crop.circle")
             }
-            .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+            Button { onMute() } label: {
+                Label(CheinCopy(zh: "不再接收她的邀请", en: "Mute invites from her").text(lang), systemImage: "bell.slash")
+            }
+            Button(role: .destructive) { close(); onReport() } label: {
+                Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(CheinPaper.ink)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs / 2)
+        .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
     }
 
     private var content: some View {
@@ -252,7 +232,7 @@ struct L03InviteCardLayer: View {
         .rotationEffect(.degrees(-1.2))
         .animation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.pop, value: phase == .joined)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(invite.teamTitle.text(lang))，\(invite.topicTitle.text(lang))"))
+        .accessibilityLabel(Text(verbatim: invite.teamTitle.text(lang) + (lang == .en ? ", " : "，") + invite.topicTitle.text(lang)))
     }
 
     /// `.ivA-facts`: 场次 · 章节 · 队员 n/4 · the club.
@@ -391,15 +371,6 @@ struct L03InviteCardLayer: View {
                 .foregroundStyle(CheinPaper.ink3)
                 .multilineTextAlignment(.center)
                 .padding(.top, CheinRadius.s)
-            Button { close() } label: {
-                Text(CheinCopy(zh: "稍后", en: "Later").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink2)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(CheinPressStyle(.row))
-            .padding(.top, CheinRadius.xs / 2)
         }
         .padding(.horizontal, CheinRadius.card)
         .padding(.top, CheinRadius.xs)

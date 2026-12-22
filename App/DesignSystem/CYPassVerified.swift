@@ -7,56 +7,6 @@ import SwiftUI
 //   1700 ms the stub drops away toward the tab bar
 // Reduce Motion: the glow fades, the two faces crossfade, nothing flips or tears.
 
-/// Two faces on one card. `angle` 0 shows `content`, 180 shows `back`. The face swap reads the interpolated angle, so
-/// it happens at 90 degrees while the card is edge-on. Reduce Motion crossfades on the same angle without rotating.
-struct CYPassFlip<Back: View>: ViewModifier, Animatable {
-    var angle: Double
-    var crossfade: Bool
-    let back: Back
-    var animatableData: Double {
-        get { angle }
-        set { angle = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        ZStack {
-            if crossfade {
-                content.opacity(1 - angle / 180)
-                back.opacity(angle / 180)
-            } else {
-                content.opacity(angle < 90 ? 1 : 0)
-                back.rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).opacity(angle >= 90 ? 1 : 0)
-            }
-        }
-        .rotation3DEffect(.degrees(crossfade ? 0 : angle), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-    }
-}
-
-/// The torn pass: the same face drawn twice and cut along the tear line, so the notches and perforation holes become
-/// the torn edge. `tear` 0 to 1 opens the 3 pt gap and the 24 pt slide; `drop` 0 to 1 sends the stub away.
-struct CYPassTear<Face: View>: View {
-    let face: Face
-    let size: CGSize
-    let notchY: CGFloat
-    var tear: CGFloat
-    var drop: CGFloat
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            face.frame(width: size.width, height: size.height)
-                .mask(alignment: .top) { Rectangle().frame(height: notchY) }
-            face.frame(width: size.width, height: size.height)
-                .mask(alignment: .bottom) { Rectangle().frame(height: max(0, size.height - notchY)) }
-                .rotationEffect(.degrees(Double(tear) * 4 + Double(drop) * 6), anchor: .topLeading)
-                .offset(x: tear * 5 + drop * 18, y: tear * 27 + drop * 300)
-                .scaleEffect(1 - drop * 0.45, anchor: .top)
-                .opacity(1 - Double(drop))
-        }
-        .frame(width: size.width, height: size.height, alignment: .top)
-        .shadow(color: CYNight.ink0.opacity(0.4), radius: 16, y: 9)
-    }
-}
-
 /// The "You're in" face: a verify-green ground that stays at least 4.5:1 off ink, ink text that stays at least
 /// 4.5:1 on every stop (the old bright stop was 3.07:1 under white), a rounded-heavy title (semibold in
 /// Chinese; the strokes clog at heavy). The stub below the tear line keeps the ticket number.

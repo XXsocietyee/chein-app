@@ -312,6 +312,7 @@ struct CityClaimSheet: View {
             for _ in 0..<3 {
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
                 guard !Task.isCancelled else { return }
+                guard UsageConsentLocationGate.allows else { break }
                 if let next = try? await captureFix() { fixes.append(next); tick += 1 }
             }
             sampling = nil

@@ -95,7 +95,10 @@ public enum CheinLane: String, CaseIterable, Sendable {
             ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
-        case .growth: AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"]))
+        case .growth:
+            // QA-256: a live profile's 举报 carries the server member id; the report page submits against it.
+            AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"],
+                              memberID: id == "report" ? params["memberID"].flatMap { Int($0) } : nil))
         case .topics:
             AnyView(L17TopicsScreen(
                 pageID: id,
@@ -133,7 +136,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         guard id == "play-session" else { return [:] }
-        return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId", "id", "registrationId"].contains(entry.key) }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
     }
 }
 
@@ -161,25 +164,52 @@ enum L18RootParams {
 
 @MainActor
 public enum CheinApp {
+    /// True only under `CheinAppRoot(previewPage:)` (CheinHost and #Preview): no live session, fixture pages.
+    static var previewHost = false
+
+    private static var installedLang: CheinLang?
+
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
+        CheinPerf.launchBegan()
+        // PERF-1224: CheinAppRoot.init runs on every parent body pass (scene phase, avatar, open request); the routing
+        // closures only depend on `lang`, so re-installing them for the same language is skipped.
+        guard installedLang != lang else { return }
+        let first = installedLang == nil
+        installedLang = lang
+        if first {
+            // PERF-1224: register the 1.4 MB display-serif face off the main thread instead of on the first serif title.
+            // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
+            Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
+        }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
+        CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) } // G6
+        CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // studio2-test reads its draft by `draftID` and opens at `chapterID`; the play lane passes no other params.
+            if id == "studio2-test" {
+                return AnyView(L20PlayHost(pageID: id, state: state, params: params.filter { ["draftID", "chapterID"].contains($0.key) }).cheinRoleBoundary().cheinPageMarker(id))
+            }
+            // The review host / previews have no notification behind a bare ticket link: they open the entry code itself.
+            if CheinApp.previewHost, id == "ticket-detail" {
+                return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
+            }
             // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
             if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
-                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary())
+                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary().cheinPageMarker("ticket-wallet"))
             }
             // U10d: every routed page is a role boundary; while it is on screen its role sets the presentation's scheme.
-            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
+            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary().cheinPageMarker(id))
         }
     }
 }
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinLoginPhoneRegion = L01PhoneRegion
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
@@ -215,6 +245,7 @@ public struct CheinAppRoot: View {
         self.open = nil
         self.destination = nil
         self.login = .preview
+        CheinApp.previewHost = true
         CheinApp.install(lang: lang)
     }
 
@@ -224,11 +255,14 @@ public struct CheinAppRoot: View {
                 .cheinCurrentAccount(account)
                 .environment(\.cheinOpenRequest, open)
                 .environment(\.cheinSessionPage, { path in
-                    AnyView(CheinSessionDestination(content: destination(path)))
+                    AnyView(CheinSessionDestination(path: path, content: destination(path)))
                 })
                 .l11CheckoutOrders {
                     AnyView(CheinOrdersSheet(destination: destination))
                 }
+                // O1-1224: warm the 开始漫游 route list once signed in, so the roam start opens on the form; a new
+                // account drops the previous account's list first.
+                .task(id: account?.id) { L03RoamLive.resetStartPrefetch() }
         } else {
             shell.cheinMessagesPreview(true).l11CheckoutPreview(true)
         }
@@ -236,6 +270,13 @@ public struct CheinAppRoot: View {
 
     private var shell: some View {
         L01FrameShell(page: page, state: state)
+            .onAppear {
+                CheinPerf.launchInteractive()
+                #if canImport(WebKit)
+                // O6: WebKit's processes come up after launch settles, not on the first game's tap.
+                L19GameWarmup.schedule()
+                #endif
+            }
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             // U10d (QA-193 / QA-182): the window's scheme follows the role of the page on screen (player dark, merchant
@@ -245,25 +286,66 @@ public struct CheinAppRoot: View {
     }
 }
 
+/// QA-257: where an App session page's lane-root back goes. The App host wraps its page in `CheinNavigationRoot`, so
+/// with no stack above (a page the frame pushed itself, e.g. a member 主页 from the feed) the page brings its own
+/// system bar. A hand-made back row above that bar stacked two bars, and the row stayed on screen over a chat the
+/// profile pushed (发消息). These pages put the lane back in their own system bar instead: one bar, and a pushed
+/// chat shows only the system back.
+enum CheinSessionChrome {
+    static func backInSystemBar(path: String, pushed: Bool, hosted: Bool) -> Bool {
+        guard !pushed, !hosted else { return false }
+        return path.hasPrefix(CheinSessionPage.memberProfile(id: "")) || path.hasPrefix(CheinSessionPage.clubChat(id: ""))
+    }
+
+    static var leading: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+}
+
 private struct CheinSessionDestination: View {
+    let path: String
     let content: AnyView
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinPushedPage) private var pushed
+    @Environment(\.cheinStackHost) private var host
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // A pushed App page keeps its system bar (title + back + swipe-back); popping it trims the lane path.
-            if !pushed {
-                if let localBack {
-                    CheinBackButton { localBack() }
-                } else if CheinRoute.hasExit {
-                    CheinBackButton { CheinRoute.exitRoute() }
+        Group {
+            if hasBack, CheinSessionChrome.backInSystemBar(path: path, pushed: pushed, hosted: host != nil) {
+                // One stack, one bar: the App host's own `CheinNavigationRoot` joins this stack instead of nesting one.
+                CheinNavigationRoot {
+                    content
+                        .environment(\.cheinLocalBack, nil)
+                        .toolbar {
+                            ToolbarItem(placement: CheinSessionChrome.leading) { CheinBackButton { goBack() } }
+                        }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    // A pushed App page keeps its system bar (title + back + swipe-back); popping it trims the lane path.
+                    if !pushed, hasBack {
+                        CheinBackButton { goBack() }
+                    }
+                    content.environment(\.cheinLocalBack, nil)
                 }
             }
-            content.environment(\.cheinLocalBack, nil)
         }
         .cheinContentOwnsSystemBar(pushed)
         .cheinRoleBoundary()
+    }
+
+    private var hasBack: Bool { localBack != nil || CheinRoute.hasExit }
+
+    @MainActor private func goBack() {
+        if let localBack {
+            localBack()
+        } else {
+            _ = CheinRoute.exitRoute()
+        }
     }
 }
 

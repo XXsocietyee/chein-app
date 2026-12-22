@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// proto r2 invoice-list: segmented filter, one inset list of rows (title tile · 抬头 · 单位 · date · amount + status
@@ -614,9 +615,19 @@ struct L14InvoiceTitleEdit: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name = ""
     @State private var tax = ""
+    @State private var email = ""
     @State private var company = true
     @State private var isDefault = false
     @State private var loaded = false
+    /// Shows the tax error before the first blur (proto f-error fixture).
+    @State private var taxFlag = false
+    /// A longer saved name is never cut by the 50 counter.
+    @State private var nameCap = 50
+    @FocusState private var nameFocus: Bool
+
+    /// The states that draw the form: the page's own (normal → f-empty, edit → f-filled, submitting → f-loading in the
+    /// proto forms-1219g map) and the kit's f-* states.
+    static let formStates: Set<String> = ["normal", "edit", "submitting", "failed", "unknown", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
 
     var body: some View {
         let state = session.route.state
@@ -630,19 +641,18 @@ struct L14InvoiceTitleEdit: View {
                 L14Skeleton(label: session.t(L14Copy.loadingMore))
             case "error":
                 L14StateBox.failed(session, title: L14Copy.titleNotLoaded)
-            case "normal", "edit", "submitting", "failed", "unknown":
-                form(state)
             default:
                 form(state)
             }
         } footer: {
-            if ["normal", "edit", "submitting", "failed", "unknown"].contains(state) {
+            if Self.formStates.contains(state) {
                 // FORMS-REVOLUT: the white primary docks at the bottom and rides above the keyboard (bottom inset).
                 L14Footer(bottomPadding: 0) {
-                    CheinCapsuleButton(session.t(L14Copy.save), isLoading: state == "submitting") {
+                    CheinCapsuleButton(session.t(L14Copy.save), isLoading: state == "submitting" || state == "f-loading") {
+                        nameFocus = false
                         session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
                     }
-                    .disabled(missing != nil || locked)
+                    .disabled((missing != nil || locked) && state != "f-loading")
                     .accessibilityHint(Text(missing.map { session.t($0) } ?? ""))
                 }
             }
@@ -653,23 +663,30 @@ struct L14InvoiceTitleEdit: View {
 
     private var missing: CheinCopy? {
         if session.route.state == "unknown" { return L14Copy.dontSaveAgain }
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return L14Copy.needName }
-        if !taxOK { return L14Copy.needTax }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count < 2 || trimmed.count > nameCap { return L14Copy.needName }
+        if !taxOK || taxError != nil { return L14Copy.needTax }
+        if !email.isEmpty, !CheinFieldRule(required: false, pattern: .email).isValid(email) { return CheinCopy(zh: "邮箱格式不对", en: "Check the email address") }
         return nil
     }
 
     private var taxOK: Bool {
         if !company { return true }
         if session.route.state == "edit", tax.isEmpty { return true }
-        let value = tax.uppercased()
-        let charsOK = value.allSatisfy { $0.isNumber || ($0.isASCII && $0.isLetter) }
-        return charsOK && (value.count == 15 || value.count == 18 || value.count == 20)
+        return CheinFieldRule(pattern: .taxID).isValid(tax)
+    }
+
+    /// Inline 税号 error before a blur: the f-error fixture, or the server's tax-ID refusal.
+    private var taxError: String? {
+        guard company, taxFlag || session.titleTaxRejected else { return nil }
+        return session.t(L14Copy.taxFormat)
     }
 
     private var locked: Bool { session.invoiceWriteLocked }
 
     private func form(_ state: String) -> some View {
-        // Ref r2: large 发票抬头 + subtitle → 单位 / 个人 segment → capsule fields (名称, 税号 for 单位) → 设为默认 → 删除 (edit).
+        // proto forms-1219g: 发票抬头 + 开票时选用，可设一个默认 → 单位 / 个人 → 名称 (2–50) → 税号 (单位) → 接收邮箱（选填）
+        // → 设为默认 → 删除 (edit).
         VStack(alignment: .leading, spacing: 0) {
             Text(session.t(L14Copy.titleEditSubtitle))
                 .font(.chein(.subhead))
@@ -693,43 +710,51 @@ struct L14InvoiceTitleEdit: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(session.t(L14Copy.titleType)))
 
-            L14FieldBlock(
-                title: session.t(company ? L14Copy.name : L14Copy.personName),
-                required: true,
-                text: Binding(get: { name }, set: { [token = session.route.token] value in
-                    name = String(value.prefix(100))
-                    if session.route.token == token {
-                        session.newTitleDraft?.name = name
-                    }
-                }),
-                placeholder: session.t(L14Copy.namePlaceholder),
-                hint: company ? session.t(L14Copy.companyHintShort) : session.t(L14Copy.personalHint),
-                counter: "\(name.count)/100",
-                locked: locked,
-                invoiceField: true
-            )
-
-            if company {
-                L14FieldBlock(
-                    title: session.t(L14Copy.taxID),
-                    required: true,
-                    text: Binding(get: { tax }, set: { setTax($0) }),
-                    placeholder: session.editingTitle ? session.t(L14Copy.taxPlaceholderEdit) : session.t(L14Copy.taxPlaceholderNew),
-                    hint: tax.isEmpty || taxOK ? session.t(session.editingTitle ? L14Copy.taxPlaceholderEdit : L14Copy.taxHintShort) : session.t(L14Copy.taxBad),
-                    // Ref: no counter under 税号 (setTax still caps it at 20).
-                    counter: "",
-                    bad: !tax.isEmpty && !taxOK,
-                    locked: locked,
-                    capital: true,
-                    invoiceField: true
+            VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                CheinTextField(
+                    session.t(company ? L14Copy.name : L14Copy.personName),
+                    text: Binding(get: { name }, set: { [token = session.route.token] value in
+                        name = String(value.prefix(nameCap))
+                        if session.route.token == token {
+                            session.newTitleDraft?.name = name
+                        }
+                    }),
+                    helper: company ? session.t(L14Copy.companyHintShort) : session.t(L14Copy.personalHint),
+                    limit: nameCap,
+                    rule: CheinFieldRule(minLength: 2, maxLength: nameCap),
+                    focus: $nameFocus
                 )
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
 
-            CheinToggleField(session.t(L14Copy.setDefault), isOn: Binding(get: { isDefault }, set: { [token = session.route.token] value in
-                isDefault = value
-                if session.route.token == token { session.newTitleDraft?.isDefault = value }
-            }))
+                if company {
+                    CheinTextField(
+                        session.t(L14Copy.taxID),
+                        text: Binding(get: { tax }, set: { setTax($0) }),
+                        helper: session.t(session.editingTitle && tax.isEmpty ? L14Copy.taxPlaceholderEdit : L14Copy.taxHintShort),
+                        rule: CheinFieldRule(required: false, pattern: .taxID),
+                        error: taxError,
+                        keyboard: .capitals
+                    )
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                // The title save has no email field yet, so the live app hides 接收邮箱 rather than accept a value it
+                // would drop. The sample path (previews / CheinHost) keeps the prototype form.
+                if !session.isLive {
+                    CheinTextField(
+                        session.t(L14Copy.receiveEmail),
+                        text: $email,
+                        helper: session.t(L14Copy.receiveEmailHint),
+                        rule: CheinFieldRule(required: false, pattern: .email),
+                        keyboard: .email,
+                        submitLabel: .done
+                    )
+                }
+
+                CheinToggleField(session.t(L14Copy.setDefault), isOn: Binding(get: { isDefault }, set: { [token = session.route.token] value in
+                    isDefault = value
+                    if session.route.token == token { session.newTitleDraft?.isDefault = value }
+                }))
+            }
             .disabled(locked)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinFormMetrics.fieldGap)
@@ -759,13 +784,22 @@ struct L14InvoiceTitleEdit: View {
     private func setTax(_ raw: String) {
         let filtered = raw.uppercased().filter { $0.isNumber || ($0.isASCII && $0.isLetter) }
         tax = String(filtered.prefix(20))
+        taxFlag = false
+        session.titleTaxRejected = false
     }
 
     private func load() {
         guard !loaded else { return }
+        let state = session.route.state
+        if state.hasPrefix("f-") {
+            loaded = true
+            seedFixture(state)
+            return
+        }
         // Live: wait for the titles before filling the form.
-        guard Set(["normal", "edit", "unknown", "failed"]).contains(session.route.state) else { return }
+        guard Set(["normal", "edit", "unknown", "failed"]).contains(state) else { return }
         loaded = true
+        session.titleTaxRejected = false
         if session.editingTitle, let title = session.titles.first(where: { $0.id == (session.route.titleID ?? "h1") }) ?? (session.isLive ? nil : session.titles.first) {
             company = title.kind == .company
             name = title.name(session.lang)
@@ -776,6 +810,30 @@ struct L14InvoiceTitleEdit: View {
             name = session.newTitleDraft?.name ?? ""
             tax = ""
             isDefault = session.newTitleDraft?.isDefault ?? session.titles.isEmpty
+        }
+        nameCap = max(50, name.count)
+    }
+
+    /// proto st.v(filled, focused): f-empty all empty; f-focused types 上海城瘾 into 名称; f-filled / f-error / f-loading
+    /// are filled (f-error with a short 税号). Prototype values only outside the live app.
+    private func seedFixture(_ state: String) {
+        company = true
+        guard !session.isLive, CheinData.showsSample("invoice-title-edit") else { return }
+        switch state {
+        case "f-focused":
+            name = "上海城瘾"
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.35))
+                nameFocus = true
+            }
+        case "f-empty":
+            break
+        default:
+            name = "上海城瘾文化科技有限公司"
+            tax = state == "f-error" ? "9131000" : "91310000MA1K2X3X0Q"
+            email = "finance@chein.cn"
+            isDefault = true
+            taxFlag = state == "f-error"
         }
     }
 }

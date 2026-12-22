@@ -26,7 +26,7 @@ final class TopicPricingXcxTests: XCTestCase {
             .object(["toType": .string("club"), "toId": .number(6), "shareMode": .number(2), "fixedFee": .string("8")]),
             .object(["toType": .string("club"), "toId": .number(7), "shareMode": .number(0)])])])
         XCTAssertEqual(value.canConfirm, false)
-        XCTAssertEqual(value.lineup.map { TopicPricingXcx.terms($0) }, [.chapterRevshare(fee: "3"), .share(rate: "15"), .fixed(fee: "8"), .traffic])
+        XCTAssertEqual(value.lineup.map { TopicPricingXcx.terms($0) }, [.chapterRevshare(fee: "3.00"), .share(rate: "15"), .fixed(fee: "8"), .traffic])
         XCTAssertTrue(TopicPricingXcx.opensChapterProject(value.lineup[0]))
         XCTAssertFalse(TopicPricingXcx.opensChapterProject(value.lineup[1]))
         XCTAssertNil(try preview(["priceMin": .number(1)]).canConfirm)
@@ -118,5 +118,19 @@ final class TopicPricingXcxTests: XCTestCase {
         XCTAssertEqual(preview.platformRate, Decimal(string: "0.055"))
         let negative = try PublisherPricingPreview(.object(["priceMin": .number(10), "platformRate": .number(-1)]))
         XCTAssertNil(negative.platformRate)
+    }
+
+    /// Whole-yuan fee and take-home keep two decimals; half a cent rounds up; a REVSHARE row without a fee is a dash.
+    func testWholeYuanMoneyKeepsTwoDecimalsAndMissingRevshareFeeIsDash() throws {
+        let texts = try XCTUnwrap(TopicPricingXcx.feeTexts(price: 100, rate: Decimal(string: "0.06")))
+        XCTAssertEqual(texts.fee, "¥6.00（6%）")
+        XCTAssertEqual(texts.takeHome, "¥94.00")
+        XCTAssertEqual(TopicPricingXcx.moneyText(decimal: 12), "12.00")
+        XCTAssertEqual(TopicPricingXcx.moneyText(decimal: Decimal(string: "0.005")), "0.01")
+        XCTAssertEqual(TopicPricingXcx.moneyText(" 8 "), "8.00")
+        let row = try XCTUnwrap(PublisherLineup(.object([
+            "toType": .string("merchant"), "toId": .number(9), "shareMode": .number(0), "chapterId": .number(4), "termsMode": .string("REVSHARE")
+        ])))
+        XCTAssertEqual(TopicPricingXcx.terms(row), .chapterRevshare(fee: TopicPricingXcx.unknownMoney))
     }
 }

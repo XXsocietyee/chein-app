@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -107,7 +108,7 @@ struct L09CheckinRemoteImage<Fallback: View>: View {
 
     var body: some View {
         if let raw = url, raw.hasPrefix("http"), let link = URL(string: raw) {
-            AsyncImage(url: link) { (phase: AsyncImagePhase) in
+            CheinAsyncImage(url: link) { (phase: AsyncImagePhase) in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {

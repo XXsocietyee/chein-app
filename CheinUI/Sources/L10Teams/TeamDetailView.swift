@@ -49,7 +49,7 @@ struct TeamDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if !showsShare {
                     L10Text(copy: CheinCopy(zh: "队伍详情", en: "Team details"), style: .largeTitle, weight: .heavy)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, CheinSpace.side)
                 }
                 bodyContent
             }

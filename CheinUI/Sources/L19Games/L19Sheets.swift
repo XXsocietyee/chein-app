@@ -166,7 +166,7 @@ struct L19SheetHost: View {
             L19MenuGroup {
                 menuToggle("mappin", L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
                 menuToggle("bell.fill", L19Copy.reminder.text(lang), L19Copy.reminderDetail.text(lang), model.reminderOn) { model.toggleReminder() }
-                menuToggle("bubble.left.fill", L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.toggleNarration() }
+                menuToggle("bubble.left.fill", L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.narratorLang = lang; model.toggleNarration() }
                 menuToggle("sparkles", L19Copy.motion.text(lang), L19Copy.motionDetail.text(lang), model.motionOn) { model.toggleMotion() }
                 menuRow("paintpalette.fill", L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {
                     model.go("theme-editor")
@@ -450,7 +450,7 @@ struct L19SheetHost: View {
                 .buttonStyle(L19PressStyle())
             }
             toggleRow(L19Copy.ambient.text(lang), "", model.ambientOn) { model.toggleAmbient() }
-            toggleRow(L19Copy.narration.text(lang), "", model.narration) { model.toggleNarration() }
+            toggleRow(L19Copy.narration.text(lang), "", model.narration) { model.narratorLang = lang; model.toggleNarration() }
         }
     }
 

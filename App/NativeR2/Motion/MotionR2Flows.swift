@@ -6,27 +6,6 @@ import Observation
 
 // MARK: - R5 Animated tab icons
 
-/// R5: a root tab label whose symbol bounces when the tab becomes selected. Only used when
-/// `NativeR2Flags.motion2TabBounce` is on (see the flag note); Reduce Motion: the plain label.
-struct MotionR2TabLabel: View {
-    let titleKey: String
-    let systemImage: String
-    let selected: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Label {
-            Text(LocalizedStringKey(titleKey))
-        } icon: {
-            if MotionR2.live(reduceMotion: reduceMotion) {
-                Image(systemName: systemImage).symbolEffect(.bounce, value: selected)
-            } else {
-                Image(systemName: systemImage)
-            }
-        }
-    }
-}
-
 // MARK: - R7 Resizing permission sheet
 
 /// R7: one sheet that resizes between steps: a short welcome card (small detent) grows into the full primer for the

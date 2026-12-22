@@ -20,7 +20,7 @@ import L10Teams
         do {
             let list = try await client.pickupTeams(activityID: activityID)
             let teams = list.teams.map { team in
-                L10PickupTeam(id: team.teamId, title: team.title ?? "", joinedCount: team.joinedCount,
+                L10PickupBoardTeam(id: team.teamId, title: team.title ?? "", joinedCount: team.joinedCount,
                               maxMembers: min(team.maxMembers, L10PickupRule.memberRange.upperBound),
                               full: team.full ?? (team.joinedCount >= team.maxMembers), mine: team.mine == true,
                               members: (team.members ?? []).map {

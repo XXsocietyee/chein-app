@@ -464,6 +464,8 @@ import SwiftUI
                 return
             }
             nearby = try await service.nearby(lat: coord.latitude, lng: coord.longitude, radius: 5000, boardId: boardId)
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = describeError(error)
         }
@@ -503,6 +505,8 @@ import SwiftUI
             uploadedPhotoURL = nil
             statusMessage = copy("占领成功，保护期 \(receipt.protectionSeconds ?? 0) 秒", "Claimed with \(receipt.protectionSeconds ?? 0)s protection")
             await reloadAll()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = describeError(error)
         }
@@ -527,6 +531,8 @@ import SwiftUI
                 "Checked in: owner earned \(receipt.territory?.yieldPoints ?? receipt.ownerRevenuePoints) points"
             ) + checkinRentNote(receipt.territory)
             await reloadAll()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = describeError(error)
         }

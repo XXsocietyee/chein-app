@@ -1,7 +1,5 @@
 import SwiftUI
 import UIKit
-import CheinRoute
-import CheinDesign
 
 /// Observes the actual AppSession publisher so logout/relogin tears down all displayed
 /// journey data even while a nested runtime destination is visible. Factories remain off.
@@ -136,41 +134,5 @@ import CheinDesign
             (done: snapshot.isDone(node), latitude: node.latitude, longitude: node.longitude, doneAt: nil as Double?)
         })
         await coordinator.show(origin: origin)
-    }
-}
-
-/// 票夹 → 开始游戏 lands on play-session. An active run opens the same full play screen the rest of the app uses,
-/// so every node task the mini-program can finish can be finished here. Close sits on the leading edge and returns
-/// to 票夹 (owner decision #37).
-@MainActor struct L19LivePlayRuntimePage: View {
-    @ObservedObject var session: AppSession
-    let scope: PlaySessionScope
-    var registrationID: Int? = nil
-    @Environment(\.cheinLocalBack) private var localBack
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        // play-session already sits in the L19 `CheinLaneStack`. A second stack here nests navigation.
-        SessionPlayRuntimeView(session: session, destination: .journey(scope), registrationID: registrationID)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { close }
-            }
-            .preferredColorScheme(.dark)
-            .accessibilityIdentifier("play.live.runtime")
-    }
-
-    @ViewBuilder private var close: some View {
-        if #available(iOS 26.0, *) {
-            Button(role: .close, action: leave)
-                .accessibilityIdentifier("play.live.close")
-        } else {
-            Button(CheinCopy(zh: "关闭", en: "Close").text(lang), action: leave)
-                .accessibilityIdentifier("play.live.close")
-        }
-    }
-
-    private func leave() {
-        if let localBack { localBack() } else { dismiss() }
     }
 }

@@ -204,6 +204,22 @@ final class K60PresetContractTests: XCTestCase {
         XCTAssertEqual(capped.requests.filter { $0.url?.path == "/api/topic/list" }.count, 4)
     }
 
+    /// QA-216: a guest (no token) reads the public preset routes and the platform topics with no Authorization header.
+    func testGuestOfficialRoutesSendNoAuthorization() async throws {
+        let recorder = K60PresetRecorder()
+        recorder.replies = [
+            Data(#"{"code":200,"data":[{"id":12,"name":"West Lake loop","city":"Hangzhou"}]}"#.utf8),
+            Data(#"{"code":200,"data":{"total":0,"rows":[]}}"#.utf8),
+            Data(#"{"code":200,"data":{"id":"12","name":"West Lake loop","nodes":[]}}"#.utf8)
+        ]
+        let service = RoamService(configuration: try APIConfiguration(baseURL: k60PresetBase), transport: recorder)
+        let rows = try await service.officialRoutes(token: nil)
+        XCTAssertEqual(rows.map(\.name), ["West Lake loop"])
+        _ = try await service.officialRoute(id: "12", token: nil)
+        XCTAssertEqual(recorder.requests.map(\.url?.path), ["/api/preset/route/list", "/api/topic/list", "/api/preset/route/info"])
+        XCTAssertEqual(recorder.requests.compactMap { $0.value(forHTTPHeaderField: "Authorization") }, [])
+    }
+
     func testOfficialRouteInfoIsGetWithIDAndDecodesOrderedNodes() async throws {
         let recorder = K60PresetRecorder()
         recorder.replies = [Data(#"{"code":200,"data":{"id":"12","name":"West Lake loop","city":"Hangzhou","totalDistance":4.5,"totalTime":95,"nodes":[{"id":"1","name":"Broken Bridge","address":"Beishan Rd","imgUrl":"https://cdn.preset-k60.test/n1.png","nodeTime":15,"latitude":30.259,"longitude":120.151},{"name":""},{"id":"3","name":"Su Causeway","nodeTime":"20"}]}}"#.utf8)]

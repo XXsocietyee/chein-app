@@ -40,7 +40,7 @@ public struct L10PickupMember: Sendable, Equatable {
     }
 }
 
-public struct L10PickupTeam: Sendable, Equatable, Identifiable {
+public struct L10PickupBoardTeam: Sendable, Equatable, Identifiable {
     public let id: Int
     public let title: String
     public let joinedCount: Int
@@ -82,10 +82,10 @@ public struct L10PickupBoard: Sendable, Equatable {
     public let canCreate: Bool
     /// Create sheet upper bound, 2…4.
     public let maxMembers: Int
-    public let teams: [L10PickupTeam]
+    public let teams: [L10PickupBoardTeam]
 
     public init(activityID: Int, activityName: String, startsAt: Date?, dissolvesAt: Date?, recruitOpen: Bool, hasTicket: Bool,
-                verified: Bool, myTeamID: Int?, canCreate: Bool, maxMembers: Int, teams: [L10PickupTeam]) {
+                verified: Bool, myTeamID: Int?, canCreate: Bool, maxMembers: Int, teams: [L10PickupBoardTeam]) {
         self.activityID = activityID
         self.activityName = activityName
         self.startsAt = startsAt
@@ -133,7 +133,7 @@ public final class L10PickupSample: L10PickupData {
     public func pickupBoard(activityID: Int) async -> CheinLoad<L10PickupBoard> {
         let leader = L10PickupMember(name: "小鹿", avatarURL: "", verified: true, leader: true)
         let member = L10PickupMember(name: "阿哲", avatarURL: "", verified: false, leader: false)
-        let team = L10PickupTeam(id: 31, title: "慢慢走拍照队", joinedCount: joinedTeamID == 31 ? 3 : 2, maxMembers: 4, full: false,
+        let team = L10PickupBoardTeam(id: 31, title: "慢慢走拍照队", joinedCount: joinedTeamID == 31 ? 3 : 2, maxMembers: 4, full: false,
                                  mine: joinedTeamID == 31, members: [leader, member], canJoin: joinedTeamID == nil, joinBlockers: [])
         return .loaded(L10PickupBoard(activityID: activityID, activityName: "外滩夜行档案",
                                       startsAt: Date(timeIntervalSince1970: 1_766_230_200),

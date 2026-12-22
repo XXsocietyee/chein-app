@@ -14,7 +14,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts",
                                    // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, pick-up teams.
-                                   "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams"]
+                                   "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams",
+                                   // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
+                                   "appDiagnostics", "platformMetrics"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }

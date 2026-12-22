@@ -99,11 +99,15 @@ struct L17TdArt: View {
         ZStack {
             CheinColor.secondaryFill
             if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
-                AsyncImage(url: url) { phase in
+                CheinAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else if case .failure = phase, showsSymbol {
                         L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+                    } else {
+                        // PERF-1224: an invisible stand-in that fills the art (over the same fill), so the loader
+                        // measures the real box instead of 0 x 0 and decodes at the drawn size the first time.
+                        Color.clear
                     }
                 }
             } else if let path = L17Pic.usable(picture) {
