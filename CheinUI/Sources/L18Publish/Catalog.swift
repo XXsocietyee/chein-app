@@ -6,6 +6,26 @@ public enum L18Publish {
     /// Contract order. Titles and states are the prototype registrations in proto/pages.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
+            id: "studio2-invite",
+            title: "请人试玩",
+            states: ["normal", "iv-wait", "iv-one", "iv-two", "iv-many", "iv-full", "iv-qr", "iv-soon", "iv-expired", "iv-withdrawn", "iv-withdrawn-empty", "iv-new", "loading", "error", "iv-not-open"]
+        ),
+        CheinPageSpec(
+            id: "studio2-invite-join",
+            title: "试玩邀请",
+            states: ["normal", "iv-open", "iv-joined", "iv-many", "iv-full", "iv-unusable", "iv-blocked", "signed-out", "loading", "error", "iv-not-open"]
+        ),
+        CheinPageSpec(
+            id: "studio2-editor",
+            title: "故事编辑器",
+            states: ["normal", "writing", "insert", "format", "flow", "empty", "loading", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "studio2-versions",
+            title: "版本",
+            states: ["normal", "older", "confirm", "restored", "returned", "note-plain", "note-moved", "appeal", "appeal-sent", "appeal-withdrawn", "appeal-accepted", "appeal-refused", "in-review", "single", "loading", "error", "closed"]
+        ),
+        CheinPageSpec(
             id: "studio2-place",
             title: "选地点",
             states: ["normal", "moving", "searching", "empty", "offline", "loading", "error", "signed-out"]
@@ -135,6 +155,14 @@ public struct L18PublishScreen: View {
             }
         case "ar-import":
             ARModelImportScreen(state: state)
+        case "studio2-invite":
+            Studio2InviteScreen(state: state, params: params)
+        case "studio2-invite-join":
+            Studio2InviteJoinScreen(state: state, params: params)
+        case "studio2-editor":
+            Studio2EditorScreen(state: state, params: params)
+        case "studio2-versions":
+            Studio2VersionsScreen(state: state, params: params)
         case "studio2-place":
             Studio2PlaceScreen(state: state, params: params)
         default:
