@@ -93,9 +93,214 @@ public protocol L18PublishData: AnyObject {
     func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicSendResult
     /// An existing route's edit detail.
     func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed>
+
+    /// 创建玩法 / 保存草稿 / 发布 (`template-editor`): `POST api/template/draft` / `api/template/publish` with a
+    /// `requestId`. One `visit` is one template: a new `requestId` per save, the same one when the same body is sent
+    /// again (after `.unknown`, or 完成 again after a refusal with nothing changed); a later change is an update with
+    /// the returned id. After `.unknown` the original write is sent again first, then a changed form as an update.
+    func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult
+
+    /// The editor visit ended; what the provider kept for it is dropped.
+    func l18EndTemplateVisit(_ visit: UUID)
+}
+
+/// How the editor saves: from a story (`from=story`, MP `from=fabu`), or from the games section.
+public enum L18TemplateSaveMode: String, Sendable, Equatable {
+    /// 完成: only the title and the chosen game are checked; a draft (status 0, isSync 0) handed back to the story.
+    case story
+    /// 保存草稿 (`/api/template/draft`).
+    case draft
+    /// 发布 (`/api/template/publish`, everything checked, goes to review).
+    case publish
+}
+
+/// One step of 剧情故事.
+public struct L18TemplateBeat: Sendable, Equatable {
+    public var text: String
+    public var tag: String
+    /// Uploaded picture URLs.
+    public var images: [String]
+
+    public init(text: String, tag: String = "", images: [String] = []) {
+        self.text = text
+        self.tag = tag
+        self.images = images
+    }
+}
+
+public struct L18TemplateOption: Sendable, Equatable {
+    public var text: String
+    public var correct: Bool
+
+    public init(text: String, correct: Bool) {
+        self.text = text
+        self.correct = correct
+    }
+}
+
+/// What the 创建玩法 form holds, as plain values (the page's own `EditorDraft`, keys unchanged).
+/// Pictures are URLs: the page uploads a picture the user picked before it saves (and saves nothing if that fails);
+/// a picture the page started with is a sample, not the user's work, and arrives empty.
+public struct L18TemplateDraft: Sendable, Equatable {
+    public var title: String
+    public var cover: String
+    /// 玩法看点.
+    public var highlights: String
+    /// 玩法类别 keys of the page's own list (`city`, `culture`, …; samples).
+    public var categories: [String]
+    /// 玩法类别 from the server's list (`l18Options(.topicCategories)`, `/api/category/list`), by id.
+    public var categoryIDs: [Int]
+    /// 需要准备.
+    public var materials: String
+    public var rules: [String]
+    /// Added modules: `finish`, `reward`, `story`, `voice`.
+    public var modules: [String]
+    /// `EditorGames` key; empty when no game is chosen.
+    public var game: String
+    /// `inline` / `fullscreen`.
+    public var present: String
+    /// `direct` / `gps` / `scan`.
+    public var join: String
+    public var scanReply: Bool
+    public var scanText: String
+    public var question: String
+    /// Accepted answers, separated by `、` or `,`.
+    public var answer: String
+    public var options: [L18TemplateOption]
+    public var questionImage: String
+    public var questionAudio: Bool
+    /// 拍照 prompt.
+    public var photoPrompt: String
+    public var dc: Int
+    public var bonus: Int
+    /// `normal` / `advantage` / `disadvantage`.
+    public var roll: String
+    /// `easy` / `medium` / `hard`.
+    public var tier: String
+    public var passText: String
+    public var failText: String
+    public var heads: String
+    public var tails: String
+    public var faces: [String]
+    public var cards: [String]
+    public var guess: String
+    public var feedbackPass: Bool
+    public var feedbackFail: Bool
+    public var feedbackPassText: String
+    public var feedbackFailText: String
+    public var beats: [L18TemplateBeat]
+    public var rewardCoupon: Bool
+    public var coupon: String
+    public var rewardMedal: Bool
+    public var medalImage: String
+    public var medalName: String
+    /// `glow` / `enamel`.
+    public var medalStyle: String
+    public var voice: String
+    /// 0 = unlimited.
+    public var tries: Int
+    public var revealAnswer: Bool
+    public var hints: Bool
+    public var hint1: String
+    public var hint2: String
+    public var hint3: String
+    /// Game tools: `cost`, `reward`, `clue`, `uses`, `vote`, `voice`, `music`.
+    public var tools: [String]
+
+    public init(title: String = "", cover: String = "", highlights: String = "", categories: [String] = [],
+                categoryIDs: [Int] = [], materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",
+                present: String = "inline", join: String = "gps", scanReply: Bool = false, scanText: String = "",
+                question: String = "", answer: String = "", options: [L18TemplateOption] = [], questionImage: String = "",
+                questionAudio: Bool = false, photoPrompt: String = "", dc: Int = 12, bonus: Int = 0, roll: String = "normal",
+                tier: String = "medium", passText: String = "", failText: String = "", heads: String = "", tails: String = "",
+                faces: [String] = Array(repeating: "", count: 6), cards: [String] = ["", ""], guess: String = "",
+                feedbackPass: Bool = false, feedbackFail: Bool = false, feedbackPassText: String = "",
+                feedbackFailText: String = "", beats: [L18TemplateBeat] = [], rewardCoupon: Bool = false,
+                coupon: String = "", rewardMedal: Bool = false, medalImage: String = "", medalName: String = "",
+                medalStyle: String = "glow", voice: String = "", tries: Int = 0, revealAnswer: Bool = false,
+                hints: Bool = false, hint1: String = "", hint2: String = "", hint3: String = "", tools: [String] = []) {
+        self.title = title
+        self.cover = cover
+        self.highlights = highlights
+        self.categories = categories
+        self.categoryIDs = categoryIDs
+        self.materials = materials
+        self.rules = rules
+        self.modules = modules
+        self.game = game
+        self.present = present
+        self.join = join
+        self.scanReply = scanReply
+        self.scanText = scanText
+        self.question = question
+        self.answer = answer
+        self.options = options
+        self.questionImage = questionImage
+        self.questionAudio = questionAudio
+        self.photoPrompt = photoPrompt
+        self.dc = dc
+        self.bonus = bonus
+        self.roll = roll
+        self.tier = tier
+        self.passText = passText
+        self.failText = failText
+        self.heads = heads
+        self.tails = tails
+        self.faces = faces
+        self.cards = cards
+        self.guess = guess
+        self.feedbackPass = feedbackPass
+        self.feedbackFail = feedbackFail
+        self.feedbackPassText = feedbackPassText
+        self.feedbackFailText = feedbackFailText
+        self.beats = beats
+        self.rewardCoupon = rewardCoupon
+        self.coupon = coupon
+        self.rewardMedal = rewardMedal
+        self.medalImage = medalImage
+        self.medalName = medalName
+        self.medalStyle = medalStyle
+        self.voice = voice
+        self.tries = tries
+        self.revealAnswer = revealAnswer
+        self.hints = hints
+        self.hint1 = hint1
+        self.hint2 = hint2
+        self.hint3 = hint3
+        self.tools = tools
+    }
+}
+
+/// Where a saved template stands.
+public enum L18TemplateStatus: Sendable, Equatable {
+    /// Saved as a draft (status 0).
+    case draft
+    /// Published and waiting for review.
+    case review
+}
+
+public enum L18TemplateSaveResult: Sendable, Equatable {
+    /// The server took it; `id` is the template id it answered with.
+    case saved(id: Int, title: String, cover: String, players: String, minutes: Int?, status: L18TemplateStatus)
+    /// The server refused it; its own line when it sent one.
+    case rejected(message: String?)
+    /// Nothing was sent (no write in this build, or the form did not pass the core's own check).
+    case notSent
+    /// Sent, no answer: the same call sends the original write again (same body, same `requestId`).
+    case unknown
+    case signedOut
+    /// Parts of the form the template has no place for, by key (`EditorGames` game key, module key, tool key
+    /// or a field name); nothing was sent.
+    case unsupported([String])
 }
 
 extension L18PublishData {
+    /// 创建玩法 save (`template-editor`). Conformers without a template write keep the form and send nothing.
+    public func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
+        .notSent
+    }
+    /// Leaving the editor: what the provider kept for the visit is dropped.
+    public func l18EndTemplateVisit(_ visit: UUID) {}
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         .failed(message: nil)
@@ -136,6 +341,8 @@ public enum L18ImageUse: Sendable, Equatable {
     case topicGallery
     /// 承接图片 5:3 (`image_free`).
     case merchantPhoto
+    /// 创建玩法 pictures (cover, question image, badge, story): uploaded as they are (`image_free`, no crop).
+    case templatePicture
 }
 
 /// The merchant's side of one topic (`api/project/home`, scope MERCHANT).

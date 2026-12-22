@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review content check code"
+            "value": "Review content checksum"
           }
         },
         "zh-Hans": {
@@ -194,7 +194,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -381,7 +381,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answers and private guide text stay private. The check codes cover all content, including fields not shown in this summary."
+            "value": "Answers and private guide text stay private. The checksums cover all content, including fields not shown in this summary."
           }
         },
         "zh-Hans": {
@@ -415,7 +415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template check code"
+            "value": "Template checksum"
           }
         },
         "zh-Hans": {

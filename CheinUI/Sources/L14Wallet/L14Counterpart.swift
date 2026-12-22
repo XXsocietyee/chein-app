@@ -53,8 +53,8 @@ enum L14CounterpartCopy {
     static let noMoneyMoves = CheinCopy(zh: "App 内不发生转账", en: "No money moves in the app")
     static let noneTitle = CheinCopy(zh: "暂无提现联系人", en: "No withdrawal contact")
     static let noneDetail = CheinCopy(
-        zh: "这里只显示给你结算收益的主理人或商家。暂时没有可联系的人，所以没有提现入口。",
-        en: "Only the organiser or merchant who settles your earnings is shown here. There's no one to contact yet, so there's no withdrawal.")
+        zh: "仅显示为你结算收益的主理人或商家。",
+        en: "Only organizers and merchants who settle your earnings appear here.")
 }
 
 /// Prototype `.ob-bal` family: a surface card with a 44 pt initial avatar, name (600 17), role · org (13, ink2),

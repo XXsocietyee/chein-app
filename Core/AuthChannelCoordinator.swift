@@ -11,14 +11,23 @@ public struct AuthChannelSessionSnapshot: Equatable {
     }
 }
 
-public enum AuthChannelWork: Equatable { case sendingSMS, phoneLogin, appleAuthorization, appleExchange }
+public enum AuthChannelWork: Equatable { case sendingSMS, phoneLogin, passwordLogin, appleAuthorization, appleExchange }
 public enum AuthChannelIssue: Equatable {
     case invalidPhone, invalidCode, rateLimited, notConfigured, sessionUnavailable
     /// The server refused the code (wrong or expired), distinct from a malformed local entry.
     case codeRejected
     case smsDailyLimit, smsRegionUnavailable
+    /// Phone number and password. `passwordLocked`: the wait is `state.passwordLockedUntil`.
+    case passwordIncorrect, passwordLocked, passwordUnavailable, accountFrozen, accountDeleted
     case invalidResponse, rejected, unauthorized, network, smsOutcomeUnknown, storage, upgradeRequired
     case appleNotConfigured, appleMissingCredential, appleIncomplete, appleFailed
+    /// Comes from Sign in with Apple, so it says nothing about the phone number or the code (QA-343).
+    public var isApple: Bool {
+        switch self {
+        case .appleNotConfigured, .appleMissingCredential, .appleIncomplete, .appleFailed: return true
+        default: return false
+        }
+    }
     public var localizationKey: String {
         switch self {
         case .invalidPhone: return "auth.channels.invalidPhone"
@@ -27,6 +36,11 @@ public enum AuthChannelIssue: Equatable {
         case .rateLimited: return "auth.channels.rateLimited"
         case .smsDailyLimit: return "auth.channels.smsDailyLimit"
         case .smsRegionUnavailable: return "auth.channels.smsRegionUnavailable"
+        case .passwordIncorrect: return "auth.password.incorrect"
+        case .passwordLocked: return "auth.password.locked"
+        case .passwordUnavailable: return "auth.password.unavailable"
+        case .accountFrozen: return "auth.password.accountFrozen"
+        case .accountDeleted: return "auth.password.accountDeleted"
         case .notConfigured: return "auth.notConfigured"
         case .sessionUnavailable: return "auth.channels.sessionUnavailable"
         case .invalidResponse: return "auth.invalidResponse"
@@ -53,6 +67,10 @@ public struct AuthChannelState: Equatable {
     public fileprivate(set) var signedIn = false
     /// Non-secret cooldown timestamp. No automatic resend is triggered when it expires.
     public fileprivate(set) var nextSMSAllowedAt: Date?
+    /// `PASSWORD_LOCKED` for the number in the form. The code sign-in stays open.
+    public fileprivate(set) var passwordLockedUntil: Date?
+    /// The server answered `PASSWORD_SIGN_IN_DISABLED`: the page goes back to the code and hides the choice.
+    public fileprivate(set) var passwordDisabled = false
     public var isWorking: Bool { work != nil }
 }
 
@@ -93,6 +111,8 @@ public final class AuthChannelCoordinator {
     private var appleAttempt: AuthChannelAppleAttempt?
     /// The rawNonce fetched for `appleAttempt` (its SHA-256 is in `request.nonce`). Dropped with the attempt.
     private var appleRawNonce: String?
+    /// Outlives a closed form, like the SMS wait. In memory only.
+    private var passwordLock: (phone: String, until: Date)?
 
     public init(service: (any AuthChannelServing)?, appleConfigurationVerified: Bool = false,
                 appleSignInApproved: Bool? = nil,
@@ -126,7 +146,7 @@ public final class AuthChannelCoordinator {
     /// Capture the original session/cancellation generation before yielding to a Task.
     /// A close, logout, replacement login or another consumed intent retires this intent.
     public func captureIntent(for work: AuthChannelWork) -> AuthChannelQueuedIntent? {
-        guard work == .sendingSMS || work == .phoneLogin, canStart, !Task.isCancelled else { return nil }
+        guard work == .sendingSMS || work == .phoneLogin || work == .passwordLogin, canStart, !Task.isCancelled else { return nil }
         return AuthChannelQueuedIntent(generation: generation, snapshot: currentSession(), work: work)
     }
     private func consume(_ intent: AuthChannelQueuedIntent, for work: AuthChannelWork) -> Bool {
@@ -143,6 +163,10 @@ public final class AuthChannelCoordinator {
     public func loginWithPhone(phone: String, code: String, intent: AuthChannelQueuedIntent) async {
         guard consume(intent, for: .phoneLogin) else { return }
         await loginWithPhone(phone: phone, code: code)
+    }
+    public func loginWithPassword(phone: String, password: String, intent: AuthChannelQueuedIntent) async {
+        guard consume(intent, for: .passwordLogin) else { return }
+        await loginWithPassword(phone: phone, password: password)
     }
     public var smsCooldownRemaining: Int { Self.smsCooldownRemaining(until: state.nextSMSAllowedAt, now: now()) }
     /// Whole seconds left before a resend, from a caller-supplied clock (a view's TimelineView tick).
@@ -185,6 +209,11 @@ public final class AuthChannelCoordinator {
             case .rateLimited: return .rateLimited
             case .smsDailyLimit: return .smsDailyLimit
             case .smsRegionUnavailable: return .smsRegionUnavailable
+            case .passwordIncorrect: return .passwordIncorrect
+            case .passwordLocked: return .passwordLocked
+            case .passwordSignInDisabled, .passwordSignInUnavailable: return .passwordUnavailable
+            case .accountFrozen: return .accountFrozen
+            case .accountDeleted: return .accountDeleted
             }
         }
         if let error = error as? APIError {
@@ -241,6 +270,39 @@ public final class AuthChannelCoordinator {
             guard isCurrent(id, snapshot) else { return }
             state.issue = issue(for: error)
         }
+    }
+    /// The code sign-in's path with a password: same gate, same account check, same commit. One request, no retry.
+    public func loginWithPassword(phone: String, password: String) async {
+        guard !state.isWorking else { return }
+        guard let number = try? AccountPhoneLinkService.mainlandPhone(phone) else { reject(.invalidPhone); return }
+        // The server answers a malformed password with the same "incorrect", so it need not be sent.
+        guard LoginPasswordRules.canSend(password) else { reject(.passwordIncorrect); return }
+        if let lock = passwordLock, lock.phone == number, lock.until > now() {
+            state.passwordLockedUntil = lock.until
+            reject(.passwordLocked); return
+        }
+        guard let (id, snapshot) = begin(.passwordLogin), let service else { return }
+        state.passwordLockedUntil = nil
+        defer { finish(id) }
+        do {
+            let result = try await service.loginWithPassword(phone: number, password: password)
+            try await validateAndCommit(result, id: id, snapshot: snapshot, service: service)
+            if state.signedIn { passwordLock = nil }
+        } catch {
+            // The lock is the server's whether or not this form is still open.
+            if case .passwordLocked(let seconds)? = error as? AuthChannelError {
+                passwordLock = (number, now().addingTimeInterval(TimeInterval(seconds)))
+            }
+            guard isCurrent(id, snapshot) else { return }
+            state.issue = issue(for: error)
+            if state.issue == .passwordLocked { state.passwordLockedUntil = passwordLock?.until }
+            if error as? AuthChannelError == .passwordSignInDisabled { state.passwordDisabled = true }
+        }
+    }
+    /// Whole minutes left, rounded up; 0 when the wait is over.
+    public nonisolated static func passwordLockMinutes(until date: Date?, now: Date) -> Int {
+        let seconds = smsCooldownRemaining(until: date, now: now)
+        return seconds / 60 + (seconds % 60 > 0 ? 1 : 0)
     }
     /// Called synchronously BEFORE launching the native Apple sheet, only on a user tap.
     public func beginAppleAuthorization() -> AuthChannelAppleAttempt? {
@@ -314,10 +376,16 @@ public final class AuthChannelCoordinator {
     public func cancel() {
         generation = UUID(); appleAttempt = nil; appleRawNonce = nil
         state.work = nil; state.issue = nil; state.requiresAppUpdate = false; state.smsSent = false; state.signedIn = false
+        state.passwordLockedUntil = nil; state.passwordDisabled = false
         publish()
     }
     public func resetPhoneFeedback() {
         guard !state.isWorking else { return }
-        state.smsSent = false; state.issue = nil; state.requiresAppUpdate = false; publish()
+        state.smsSent = false; state.issue = nil; state.requiresAppUpdate = false; state.passwordLockedUntil = nil; publish()
+    }
+    /// The person edits the password or switches between code and password: only the message goes, a sent code stays usable.
+    public func clearIssue() {
+        guard !state.isWorking, state.issue != nil || state.requiresAppUpdate else { return }
+        state.issue = nil; state.requiresAppUpdate = false; publish()
     }
 }

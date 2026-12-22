@@ -17,9 +17,24 @@ struct SupportRequestsScreen: View {
     var body: some View {
         if let number = params["no"], SupportRequestsRules.validNumber(number) {
             SupportRequestDetailScreen(number: number, state: state)
+        } else if let number = Self.sampleOne(state) {
+            SupportRequestDetailScreen(number: number, state: "normal")
         } else {
             SupportRequestListScreen(state: state)
         }
+    }
+}
+
+extension SupportRequestsScreen {
+    /// CheinHost `support-requests@steps` (proto C2, one request with its steps): the first sample request. Debug
+    /// samples only; a Release build has no such state and keeps the list.
+    @MainActor static func sampleOne(_ state: String) -> String? {
+        #if DEBUG
+        guard state == "steps", CheinData.samplesAllowed, SupportRequestsSource.data == nil else { return nil }
+        return SupportRequestsSample.rows().first?.number
+        #else
+        return nil
+        #endif
     }
 }
 
@@ -72,7 +87,6 @@ private struct SupportRequestListScreen: View {
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         // Runs again each time the page shows: after 写新的反馈 the new request is on top.
         .task { await load(reset: true) }
-        .modifier(LaneChrome())
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
@@ -144,7 +158,7 @@ private struct SupportRequestListScreen: View {
         case .off, .missing: rows = []; phase = .off
         case .failed:
             // A failed refresh keeps the rows already shown.
-            if rows.isEmpty { phase = .error } else { hub.say(C("没有刷新，请稍后重试", "Not refreshed. Try again later"), haptic: .warning) }
+            if rows.isEmpty { phase = .error } else { hub.say(C("刷新失败，请稍后重试", "Couldn’t refresh. Try again later"), haptic: .warning) }
         }
     }
 
@@ -166,7 +180,7 @@ private struct SupportRequestListScreen: View {
 }
 
 /// `.foot .wbtn`: white 52 pt capsule on a fade to black; opens the existing feedback form (`complaint`).
-/// On C1, and on a 等你补充 request (C2), because the page itself cannot send anything.
+/// On C1, and on a 待补充 request (C2), because the page itself cannot send anything.
 private struct SupportRequestsWriteButton: View {
     @EnvironmentObject private var hub: AccountHub
 
@@ -280,13 +294,12 @@ private struct SupportRequestDetailScreen: View {
             .refreshable { await load() }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Review 12-22: 等你补充 asks for something this page cannot send, so it offers the feedback form.
+                // Review 12-22: 待补充 asks for something this page cannot send, so it offers the feedback form.
                 if phase == .normal, detail?.summary.status == .pendingMember { SupportRequestsWriteButton() }
             }
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         .task { await load() }
-        .modifier(LaneChrome())
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
@@ -337,7 +350,7 @@ private struct SupportRequestDetailScreen: View {
         case .signedOut: detail = nil; phase = .signedOut
         case .off: detail = nil; phase = .off
         case .missing: detail = nil; phase = .missing
-        case .failed: if detail == nil { phase = .error } else { hub.say(C("没有刷新，请稍后重试", "Not refreshed. Try again later"), haptic: .warning) }
+        case .failed: if detail == nil { phase = .error } else { hub.say(C("刷新失败，请稍后重试", "Couldn’t refresh. Try again later"), haptic: .warning) }
         }
     }
 }
@@ -359,11 +372,11 @@ private struct SupportRequestBody: View {
                     .textSelection(.enabled)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 16)
 
         SupportRequestSteps(steps: detail.shownSteps)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 30)
 
         // `.gl`: 类型 and 编号 (tap copies).

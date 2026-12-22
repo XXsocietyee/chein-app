@@ -247,8 +247,7 @@ final class MerchantNPCKnowledgeValidationTests: XCTestCase {
         return try JSONDecoder().decode(MerchantOperationsAccess.self, from: JSONSerialization.data(withJSONObject: fields))
     }
     func waitForPending() async {
-        for _ in 0..<1_000 { if pending != nil { return }; await Task.yield() }
-        XCTFail("Expected the controlled access read to be waiting")
+        await waitUntil("the controlled access read to be suspended") { pending != nil }
     }
     func release() { let value = pending; pending = nil; delay = false; value?.resume() }
     func hasPending(_ destination: MerchantOperationsDestination) -> Bool { false }

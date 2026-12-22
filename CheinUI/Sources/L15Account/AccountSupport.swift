@@ -787,6 +787,8 @@ struct AccountLargeTitle: View {
     @EnvironmentObject private var scroll: AccountScrollModel
     let title: CheinCopy
     var subtitle: CheinCopy?
+    /// What VoiceOver says for a subtitle that reads badly, such as a masked number.
+    var subtitleSpoken: String? = nil
     /// The marketing title is set at 28 pt in the prototype.
     var style: CheinTextStyle = .largeTitle
 
@@ -817,6 +819,7 @@ struct AccountLargeTitle: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(1 - scroll.collapse)
+                    .accessibilityLabel(Text(subtitleSpoken ?? hub.text(subtitle)))
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -835,13 +838,16 @@ struct AccountLargeTitle: View {
 struct AccountGroup<Content: View>: View {
     /// Position in the page's entrance stagger (proto `.rise`, 40 ms apart).
     var rise: Int = 0
+    /// `.group{padding:6px 0}`: the room above the first row and below the last.
+    var inset: CGFloat = 6
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
             content()
         }
-        // `.r5a .group`: --card #231D17, 26 pt corners, 20 pt margins.
+        .padding(.vertical, inset)
+        // `.r5a .group`: --card #231D17, 26 pt corners, 16 pt margins.
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .padding(.horizontal, CheinPaper.side)
@@ -852,17 +858,19 @@ struct AccountGroup<Content: View>: View {
 struct AccountSectionTitle: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
+    // `.group-title` as the page renders it: 600 15 pt --ink2, 32 pt from the edge, 30 above, 12 below.
+    var top: CGFloat = 30
+    var bottom: CGFloat = 12
 
     var body: some View {
         Text(hub.text(title))
-            .font(.chein(.footnote))
+            .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinPaper.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `.r5a .group-title`: margin 30 36 8, 13 pt --ink2.
-            .padding(.horizontal, 36)
-            .padding(.top, 30)
-            .padding(.bottom, 8)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, top)
+            .padding(.bottom, bottom)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -877,9 +885,9 @@ struct AccountFoot: View {
             .foregroundStyle(CheinPaper.ink3)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `.r5a .group-foot`: margin 8 36 0, --ink3.
-            .padding(.horizontal, 36)
-            .padding(.top, 8)
+            // `.group-foot` as the page renders it: 32 pt from the edge, 16 above, --ink3.
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, CheinSpace.cardGap)
     }
 }
 
@@ -901,6 +909,7 @@ struct AccountRow: View {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
+                        .cheinBarText()
                         .foregroundStyle(Color.white)
                         .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                         .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))

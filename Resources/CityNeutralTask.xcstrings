@@ -109,7 +109,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结规则版本"
+            "value": "规则版本"
           }
         },
         "en": {
@@ -177,7 +177,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结资格与配置"
+            "value": "本轮规则"
           }
         },
         "en": {
@@ -347,13 +347,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求标识"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -398,7 +398,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求结果尚未确认。只能查询同一原请求，不自动重发或创建新的尝试。"
+            "value": "结果待确认。请查询结果，不要重复提交。"
           }
         },
         "en": {
@@ -415,13 +415,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求回执"
+            "value": "查询结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check status"
+            "value": "Check result"
           }
         }
       }
@@ -432,7 +432,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已记录。答题是否通过以任务结果为准。"
+            "value": "已收到答案，是否通过以任务结果为准。"
           }
         },
         "en": {
@@ -449,7 +449,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已明确拒绝，未执行此次变更。"
+            "value": "请求未通过，未作任何更改。"
           }
         },
         "en": {
@@ -653,7 +653,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取真实冻结任务与团队状态。"
+            "value": "题目与队伍状态已是最新。"
           }
         },
         "en": {
@@ -670,7 +670,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，保留原请求并仅查询回执。"
+            "value": "结果待确认，请先查询结果。"
           }
         },
         "en": {
@@ -687,7 +687,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先处理尚未确认的原请求。"
+            "value": "请先查询上次答题的结果。"
           }
         },
         "en": {
@@ -704,7 +704,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已记录，已重新读取任务状态。"
+            "value": "已完成，题目已刷新。"
           }
         },
         "en": {
@@ -721,7 +721,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求被拒绝，已重新读取状态。"
+            "value": "请求未通过，题目已刷新。"
           }
         },
         "en": {

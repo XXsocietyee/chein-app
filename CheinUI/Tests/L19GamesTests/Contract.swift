@@ -9,6 +9,8 @@ enum L19GamesContract {
         "orienteering",
         "orient-world",
         "play-session",
+        "play-story",
+        "play-chapter",
         "play-nav",
         "theme-picker",
         "theme-editor",

@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // r17 L15 team social layer (mini-program cy-team-social + director takeover). Hidden unless the shipped
@@ -81,6 +82,9 @@ extension EnvironmentValues {
                 if let model { TeamSocialPauseCover(state: model.state, onLeave: leave) }
             }
             .task(id: "\(activityID ?? 0)|\(scenePhase == .active)") {
+                // 1.0: the team social layer is not served (`api/team/social/*`, CheinUnservedFeature.playExtras): no poll,
+                // so no model, and the pills, panel, cover and vote buttons are not drawn.
+                guard CheinUnservedFeature.playExtras.isShown else { return }
                 guard let activityID, activityID > 0, let service, scenePhase == .active else { return }
                 let coordinator = model?.activityID == activityID ? model! : TeamSocialCoordinator(service: service, activityID: activityID)
                 model = coordinator

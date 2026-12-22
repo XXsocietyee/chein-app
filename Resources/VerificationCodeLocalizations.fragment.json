@@ -406,13 +406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This pass or voucher is unavailable. Check the latest server record."
+            "value": "This pass or voucher is unavailable. Check the latest record."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此票或据点码暂不可用，请查看最新服务端记录。"
+            "value": "此票或据点码暂不可用，请查看最新记录。"
           }
         }
       }

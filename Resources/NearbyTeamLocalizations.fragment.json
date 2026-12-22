@@ -662,13 +662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Application deadline (server value)"
+            "value": "Application deadline"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请截止时间（服务端原文）"
+            "value": "申请截止时间"
           }
         }
       }

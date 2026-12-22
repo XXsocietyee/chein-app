@@ -118,11 +118,7 @@ import FoundationNetworking
     }
 
     private func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
-        // All work is on this actor and fixtures do not sleep or access the network.
-        for _ in 0..<2048 {
-            if condition() { return }
-            await Task.yield()
-        }
+        await waitUntil("the queued read to finish", file: file, line: line) { condition() }
         XCTAssertTrue(condition(), "Expected queued read did not finish", file: file, line: line)
     }
 }

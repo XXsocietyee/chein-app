@@ -8,3 +8,5 @@ theme-picker
 theme-editor
 xmas-intro
 xmas-hunt
+play-story
+play-chapter

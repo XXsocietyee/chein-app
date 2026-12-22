@@ -340,13 +340,13 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "服务端已记录凭证；此页面暂不支持图片预览。"
+          "value": "凭证已记录；此页面暂不支持图片预览。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Evidence recorded by the server. Image preview is unavailable on this screen."
+          "value": "Evidence recorded. Image preview isn't available on this screen."
         }
       }
     }

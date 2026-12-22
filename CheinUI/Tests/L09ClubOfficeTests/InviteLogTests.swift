@@ -83,7 +83,7 @@ private let drawing: [InviteLogRecord] = [
     #expect(InviteLogWord.withdrawn.copy.zh == "已撤回")
     #expect(InviteLogWord.expired.copy.zh == "已过期")
     #expect(InviteLogWord.none.copy.zh == "未邀请")
-    #expect(InviteLogWord.invited.rowCopy.zh == "已邀请 · 等回复")
+    #expect(InviteLogWord.invited.rowCopy.zh == "待回复")
 }
 
 @Test func recordsWithoutAStationOrForAnotherStationAreLeftOut() {
@@ -103,12 +103,12 @@ private let drawing: [InviteLogRecord] = [
 @Test func titleCountsTheStationsNobodyHasTakenYet() {
     let stations = InviteLogGrouping.stations(snap(drawing))
     #expect(InviteLogGrouping.openCount(stations) == 2)
-    #expect(InviteLogGrouping.title(stations).zh == "2 站还没人接")
-    #expect(InviteLogGrouping.title(InviteLogGrouping.stations(snap([]))).zh == "4 站还没人接")
+    #expect(InviteLogGrouping.title(stations).zh == "2 站待承接")
+    #expect(InviteLogGrouping.title(InviteLogGrouping.stations(snap([]))).zh == "4 站待承接")
     let all = drawing.map { $0.id == 6 ? rec(6, station: 103, "街角酒馆", .accepted, sent: at(22, 10, 12), handled: at(22, 11)) : $0 }
         + [rec(7, station: 104, "老码头茶室", .accepted, sent: at(20, 9), handled: at(20, 13))]
     #expect(InviteLogGrouping.openCount(InviteLogGrouping.stations(snap(all))) == 0)
-    #expect(InviteLogGrouping.title(InviteLogGrouping.stations(snap(all))).zh == "每站都有人接了")
+    #expect(InviteLogGrouping.title(InviteLogGrouping.stations(snap(all))).zh == "全部已承接")
 }
 
 // MARK: Entries
@@ -120,8 +120,8 @@ private let drawing: [InviteLogRecord] = [
     #expect(entries.map(\.record.id) == [6, 5, 5, 4, 4])
     #expect(entries[3].actor == .system)
     #expect(entries[3].at == at(19, 10))
-    #expect(entries[3].what.zh == "渡口书店过期了")
-    #expect(entries[1].what.zh == "撤回了夜泊小馆")
+    #expect(entries[3].word.zh == "已过期" && entries[3].record.merchantName == "渡口书店")
+    #expect(entries[1].word.zh == "已撤回" && entries[1].record.merchantName == "夜泊小馆")
 }
 
 @Test func aDeclineCarriesItsReasonAndTheMerchantAsActor() {
@@ -153,7 +153,7 @@ private let drawing: [InviteLogRecord] = [
     let reminders = [InviteLogReminder(inviteID: 6, at: at(22, 11, 40), by: "林然")]
     let entries = InviteLogTimeline.entries(InviteLogGrouping.stations(snap(drawing))[2], reminders: reminders)
     #expect(entries.first?.kind == .remind)
-    #expect(entries.first?.what.zh == "提醒了街角酒馆")
+    #expect(entries.first?.word.zh == "已提醒" && entries.first?.record.merchantName == "街角酒馆")
 }
 
 // MARK: Withdraw

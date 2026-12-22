@@ -40,7 +40,7 @@ CLUB = {
     'create.city.name.xian': ('Xi’an', '西安'),
     'create.city.name.chongqing': ('Chongqing', '重庆'),
     'create.currentRecord.label': ('Club records in this read', '当前读取的俱乐部记录数'),
-    'create.currentRecord.note': ('These are current records, not available slots or confirmation of the original creation request. That request remains unconfirmed. Do not submit it again.', '这只是当前记录，不是可用名额，也不能确认原创建请求。原请求仍待确认，请勿再次提交。'),
+    'create.currentRecord.note': ('These are current records, not available slots, and they don’t confirm the creation. It isn’t confirmed yet. Don’t submit it again.', '这只是当前记录，不是可用名额，也不能确认创建结果。结果仍待确认，请勿再次提交。'),
     # MC-20 member actions, MC-33 consequence sheet, page-end rows
     'member.action.report': ('Report', '举报'),
     'member.action.makeAdmin': ('Make admin', '设为管理员'),

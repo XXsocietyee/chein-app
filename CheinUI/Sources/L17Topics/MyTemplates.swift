@@ -317,7 +317,7 @@ struct L17MyTemplates: View {
 
     /// QA-175: game import shows in sample builds or when `CheinSessionPage.gameImportLive` is on.
     private static var gameImportShown: Bool {
-        CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive
+        CheinSessionPage.gameImportShown
     }
 
     /// The list's add action, or nil (收藏 has none; an empty list carries the action in its empty state).
@@ -397,9 +397,10 @@ struct L17MyTemplates: View {
             return L17ProjStateBox(
                 symbol: "play",
                 title: L17Copy("还没有导入的游戏", "No imported games"),
-                actionTitle: L17Copy("导入游戏", "Import a game"),
-                bordered: false
-            ) { session.go("game-import") }
+                actionTitle: Self.gameImportShown ? L17Copy("导入游戏", "Import a game") : nil,
+                bordered: false,
+                action: Self.gameImportShown ? { session.go("game-import") } : nil
+            )
         }
     }
 

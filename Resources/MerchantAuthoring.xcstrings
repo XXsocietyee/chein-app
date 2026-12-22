@@ -214,13 +214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown. Query the original request; do not generate or publish again."
+            "value": "Not confirmed yet. Check the result; don't generate or publish again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知，只查询原请求，不重新生成或发布"
+            "value": "结果待确认，请查询结果，不要重新生成或发布"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Query original request"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求"
+            "value": "查询结果"
           }
         }
       }
@@ -854,13 +854,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The version or original request conflicts. Read back the current state before continuing."
+            "value": "The version or request conflicts. Refresh before continuing."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "版本或原请求发生冲突，请回读后再操作。"
+            "value": "版本或请求发生冲突，请刷新后再操作。"
           }
         }
       }
@@ -902,13 +902,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result cannot be confirmed. Query the original request."
+            "value": "The result can't be confirmed yet. Check the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法确认结果，请回读原请求。"
+            "value": "暂时无法确认结果，请查询结果。"
           }
         }
       }
@@ -1254,13 +1254,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load a newer revision without marking the old request successful"
+            "value": "Load a newer revision without marking the earlier request successful"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取更新修订，不将原请求标为成功"
+            "value": "加载更新的修订，不会将之前的请求标为成功"
           }
         }
       }
@@ -1446,13 +1446,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original-request marker could not be saved or read. No new decision can be sent."
+            "value": "The request record couldn't be saved or read. No new decision can be sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存或读取原请求记录，不能发送新的审核决定。"
+            "value": "无法保存或读取请求记录，暂不能发送新的审核决定。"
           }
         }
       }
@@ -2406,13 +2406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request result"
+            "value": "Request result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果"
+            "value": "请求结果"
           }
         }
       }
@@ -2422,13 +2422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求编号"
+            "value": "编号"
           }
         }
       }
@@ -2550,13 +2550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is still unresolved. Keep its ID; do not send a replacement."
+            "value": "Not confirmed yet. Keep its reference number; don't send a new request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求仍待确认，请保留原编号，不要用新请求替代。"
+            "value": "结果待确认，请保留编号，不要发送新请求。"
           }
         }
       }
@@ -2598,13 +2598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request ended without success."
+            "value": "The request ended without success."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已结束，但并未成功。"
+            "value": "请求已结束，但未成功。"
           }
         }
       }
@@ -2646,13 +2646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again to read this account’s original result."
+            "value": "Sign in again to check this account's result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录，读取当前账号的原请求结果。"
+            "value": "请重新登录，查询当前账号的请求结果。"
           }
         }
       }
@@ -3334,13 +3334,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original generated draft"
+            "value": "Generated draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求生成稿"
+            "value": "生成稿"
           }
         }
       }
@@ -3366,13 +3366,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "编号"
           }
         }
       }
@@ -3446,13 +3446,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original output is not available yet. Keep this request and retry reading; no new generation is sent."
+            "value": "The result isn't available yet. The request is kept; check again. Nothing is generated again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无法读取原结果。保留该原请求并重试读取，不会重新生成。"
+            "value": "暂时无法加载结果。请求已保留，请再次查询，不会重新生成。"
           }
         }
       }
@@ -3766,13 +3766,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New generation is unavailable until all limits and their configuration version are approved. Existing original requests remain readable."
+            "value": "New generation is unavailable until all limits and their configuration version are approved. Existing requests can still be checked."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上限及配置版本尚未完整批准，新生成不可用；仍可查询已有原请求。"
+            "value": "上限及配置版本尚未完整批准，新生成不可用；仍可查询已有请求。"
           }
         }
       }
@@ -3830,13 +3830,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My original requests"
+            "value": "My requests"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我的原请求"
+            "value": "我的请求"
           }
         }
       }
@@ -3846,13 +3846,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No original requests on this page."
+            "value": "No requests on this page."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本页没有原请求。"
+            "value": "本页没有请求。"
           }
         }
       }
@@ -3862,13 +3862,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request result"
+            "value": "Request result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果"
+            "value": "请求结果"
           }
         }
       }
@@ -3942,13 +3942,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not confirm the original result. Keep this request and read it again; do not start a replacement."
+            "value": "Couldn't confirm the result. The request is kept; check again instead of generating a new one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未能确认原结果。请保留原请求并重新查询，不要换请求重新生成。"
+            "value": "未能确认结果。请求已保留，请再次查询，不要重新生成。"
           }
         }
       }
@@ -4102,13 +4102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original outcome unresolved"
+            "value": "Not confirmed yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果未决"
+            "value": "结果待确认"
           }
         }
       }

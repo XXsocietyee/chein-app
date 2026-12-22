@@ -10,7 +10,14 @@ final class AuthChannelModel: ObservableObject {
     @Published var code = ""
     /// i18n r1: +86 / +1. China sends the bare 11 digits as before; the US sends E.164.
     /// US launch r1: defaults from the device region (`Locale.current.region`), else the storefront market.
-    @Published var country: PhoneCountryCode = .launchDefault
+    @Published var country: PhoneCountryCode = .launchDefault {
+        didSet { if country != .china { leavePasswordForm() } }
+    }
+    /// Phone number and password: in memory only, until the answer, the page closes or the app goes to the background.
+    @Published var password = ""
+    @Published private(set) var usesPassword = false
+    /// The server's `passwordSignIn` flag; off until it was read.
+    @Published private(set) var passwordOffered = false
     /// One-app: the country of the last phone sign-in attempt (nil after an Apple attempt). The view hands it to
     /// `UserMarketMemory` once the sign-in succeeds; this model itself never writes defaults.
     private(set) var signInCountry: PhoneCountryCode?
@@ -26,6 +33,47 @@ final class AuthChannelModel: ObservableObject {
         coordinator.onStateChange = { [weak self] in
             guard let self, self.coordinator.ownsPresentation(self.presentation) else { return }
             self.state = self.coordinator.state
+            if self.state.passwordDisabled, self.passwordOffered { self.passwordOffered = false; self.leavePasswordForm() }
+        }
+    }
+    /// Mainland numbers only, and only while the server offers it.
+    func offersPassword(for country: PhoneCountryCode?) -> Bool { passwordOffered && country == .china }
+    func showsPasswordForm(for country: PhoneCountryCode?) -> Bool { usesPassword && offersPassword(for: country) }
+    func loadPasswordOffer(_ read: @MainActor () async -> Bool) async {
+        let offered = await read()
+        guard !Task.isCancelled else { return }
+        passwordOffered = offered
+        if !offered { leavePasswordForm() }
+    }
+    /// The number stays, and a code that was already sent stays usable.
+    func switchPasswordForm() {
+        guard passwordOffered, !isScheduled, !state.isWorking else { return }
+        if usesPassword { leavePasswordForm() } else { usesPassword = true; code = "" }
+        if coordinator.ownsPresentation(presentation) { coordinator.clearIssue() }
+    }
+    func leavePasswordForm() {
+        wipePassword()
+        if usesPassword { usesPassword = false }
+    }
+    /// The embedded page is popped while its sheet stays: the number is the sheet's, the password goes.
+    func leavePage() { leavePasswordForm() }
+    func wipePassword() { if !password.isEmpty { password = "" } }
+    func passwordChanged() {
+        guard !password.isEmpty, coordinator.ownsPresentation(presentation) else { return }
+        coordinator.clearIssue()
+    }
+    /// Minutes until the server takes a password for this number again, rounded up; nil when it does now.
+    func passwordLockMinutes(at date: Date) -> Int? {
+        let minutes = AuthChannelCoordinator.passwordLockMinutes(until: state.passwordLockedUntil, now: date)
+        return minutes > 0 ? minutes : nil
+    }
+    func signInWithPassword() {
+        guard canStart, usesPassword, passwordOffered, let intent = coordinator.captureIntent(for: .passwordLogin) else { return }
+        let phoneValue = country.wireValue(country.sanitize(phone)) ?? phone, passwordValue = password
+        signInCountry = country
+        schedule { [weak self, coordinator] in
+            await coordinator.loginWithPassword(phone: phoneValue, password: passwordValue, intent: intent)
+            self?.wipePassword()
         }
     }
     var canStart: Bool { coordinator.ownsPresentation(presentation) && !isScheduled && coordinator.canStart }
@@ -76,6 +124,7 @@ final class AuthChannelModel: ObservableObject {
         taskIdentity = nil
         task?.cancel(); task = nil; isScheduled = false
         coordinator.cancel(presentation: presentation); code = ""; phone = ""
+        leavePasswordForm()
     }
     func phoneChanged() {
         code = ""

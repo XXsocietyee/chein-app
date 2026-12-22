@@ -107,7 +107,6 @@ struct L02SearchMap: View {
         .animation(CheinMotion.pop, value: askLocation)
         .l02Screen()
         .cheinHaptic(.selection, trigger: layerTaps)
-        .u3SearchArea(pan: pan, ready: !mode.isEmpty && live != "loading", legacyButton: $showArea) { await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)); return live == "error" || live == "offline" ? .failed : points.isEmpty ? .empty : .found(points.count) }
         .onAppear {
             if mode.isEmpty { mode = isLive ? "loading" : state }
             listID = mapPoints.first?.id
@@ -200,7 +199,8 @@ struct L02SearchMap: View {
             .onEnded { value in
                 panStart = nil
                 let moved = hypot(value.translation.width, value.translation.height)
-                if moved > L02MCMetric.areaDrag, !showArea {
+                // A live search has no map centre or radius yet, so it could not search the visible area.
+                if moved > L02MCMetric.areaDrag, !showArea, !isLive {
                     showArea = true
                 }
             }
@@ -793,7 +793,12 @@ struct L02CityPicker: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func groups(_ q: String) -> [(String, [L02City])] {
-        let hits = L02City.all.filter { city in
+        Self.groups(q, in: L02City.all)
+    }
+
+    /// Letter groups for a search: only letters with a hit, so no group is ever empty.
+    static func groups(_ q: String, in cities: [L02City]) -> [(String, [L02City])] {
+        let hits = cities.filter { city in
             q.isEmpty || city.zh.contains(q) || city.letter.lowercased() == q.lowercased()
                 || (q.count > 1 && city.en.localizedCaseInsensitiveContains(q))
         }
@@ -802,8 +807,9 @@ struct L02CityPicker: View {
         }
     }
 
-    /// The A–Z index always lists every open city's initial (groups('') in the prototype).
-    private var letters: [String] { groups("").map(\.0) }
+    /// The A–Z index lists the initials of the groups on screen (every open city's initial without a search), so
+    /// no letter scrolls to a group that is not there.
+    private var letters: [String] { groups(trimmed).map(\.0) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -816,8 +822,10 @@ struct L02CityPicker: View {
                 .scrollDismissesKeyboard(.immediately)
                 // The A–Z index sits in its own 44 pt column, grey, centred on the screen height (as the prototype shot shows).
                 .overlay(alignment: .trailing) {
-                    indexStrip(proxy)
-                        .padding(.top, CheinSpace.sectionTop)
+                    if !letters.isEmpty {
+                        indexStrip(proxy)
+                            .padding(.top, CheinSpace.sectionTop)
+                    }
                 }
             }
             if ask {
@@ -1020,10 +1028,24 @@ struct L02CityPicker: View {
     @ViewBuilder
     private var cityList: some View {
         let found = groups(trimmed)
-        if found.isEmpty {
+        if found.isEmpty, !trimmed.isEmpty {
+            // No result: one line and the way back to every city, no empty groups.
+            HStack(spacing: CheinRadius.s) {
+                Text(L02MCCopy.noCity.l02(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .l02Wrap()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                L02MCSmallPill(title: CheinCopy(zh: "清除", en: "Clear").l02(lang), haptic: .light) { query = "" }
+                    .accessibilityLabel(Text(CheinCopy(zh: "清除搜索", en: "Clear search").l02(lang)))
+            }
+            .padding(.leading, CheinPaperMetric.side)
+            .padding(.trailing, CheinHit.minimum + CheinSpace.side)
+            .padding(.top, 22)
+        } else if found.isEmpty {
             L02StateBox(
                 title: L02MCCopy.noCity.l02(lang),
-                detail: (trimmed.isEmpty ? L02MCCopy.noCityOpen : L02MCCopy.noCityTry).l02(lang),
+                detail: L02MCCopy.noCityOpen.l02(lang),
                 symbol: "magnifyingglass"
             )
             .padding(.trailing, CheinHit.minimum)

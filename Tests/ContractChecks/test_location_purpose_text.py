@@ -54,7 +54,7 @@ class LocationPurposeText(unittest.TestCase):
         gate = read('App/UsageConsentGateView.swift')
         self.assertIn('refused: policy.refused', gate)
         self.assertNotIn('declinedThisLaunch', gate)
-        decline = read('Core/UsageConsentPolicy.swift').split('public func decline()', 1)[1].split('\n    }', 1)[0]
+        decline = read('Core/UsageConsentPolicy.swift').split('public func decline(accountID: Int? = nil)', 1)[1].split('\n    }', 1)[0]
         self.assertIn('storeCurrentVersions(Self.refusalKey)', decline)
 
     def test_diagnostics_and_analytics_wait_for_the_agreement(self):
@@ -71,6 +71,16 @@ class LocationPurposeText(unittest.TestCase):
                            r'|CLLocationUpdate|CLMonitor\b')
         # The SOS sheet shows the person their own coordinate; it never prompts.
         exempt = {'App/CloudB3Production.swift'}
+        # A CheinUI file cannot use the app's gate: it asks through `Studio2Account`, which the app fills with the gate,
+        # and refuses when nothing is registered. Each row: the file that reads, the file that asks first, its line.
+        bridged = {
+            'CheinUI/Sources/L08Clubs/ClubArrivalModel.swift':
+                ('CheinUI/Sources/L08Clubs/ClubArrivalModel.swift',
+                 'guard let account = CheinData.resolve(Studio2Account.self), await account.askForLocation() else { return .denied }'),
+            'CheinUI/Sources/L21Collect/L21ShopReality.swift':
+                ('CheinUI/Sources/L21Collect/L21ShopViews.swift',
+                 'guard await gate.askForLocation() else { return .denied }'),
+        }
         found = set()
         for folder in ('App', 'Core', 'CheinUI/Sources'):
             for path in (ROOT / folder).rglob('*.swift'):
@@ -78,10 +88,18 @@ class LocationPurposeText(unittest.TestCase):
                 if reads.search(re.sub(r'//.*', '', text)):
                     name = path.relative_to(ROOT).as_posix()
                     found.add(name)
-                    if name not in exempt:
+                    if name in bridged:
+                        asker, line = bridged[name]
+                        self.assertIn(line, read(asker), name)
+                    elif name not in exempt:
                         self.assertIn('UsageConsentLocationGate.', text, name)
         self.assertIn('App/RuntimeNativeLocationProvider.swift', found)
         self.assertTrue(exempt <= found)
+        self.assertTrue(set(bridged) <= found)
+        # The shop's reader is made in one place only: the page that asks first.
+        shop = [path.name for path in (ROOT / 'CheinUI/Sources/L21Collect').rglob('*.swift') if 'L21ShopLocator()' in path.read_text(encoding='utf-8')]
+        self.assertEqual(shop, ['L21ShopViews.swift'])
+        self.assertIn('askForLocation: { await UsageConsentLocationGate.ensure() }', read('App/CheinDataL18PublishLive.swift'))
 
     def test_buttons_ask_and_repeated_reads_stay_silent(self):
         for path in ('App/RuntimeNativeLocationProvider.swift', 'App/PlayNativeDeviceProvider.swift',
@@ -110,7 +128,7 @@ class LocationPurposeText(unittest.TestCase):
         # Signed in and guest: a guest can agree at first launch.
         self.assertEqual(page.count('withdrawRow'), 3)
         decline = read('App/CheinDataL15SettingsLive.swift').split('func privacyDecline() {', 1)[1].split('\n    }', 1)[0]
-        self.assertIn('policy.decline()', decline)
+        self.assertIn('policy.decline(accountID: session.account?.id)', decline)
         self.assertIn('UsageConsentLocationGate.stopSessions()', decline)
         self.assertEqual(read('App/PrivacyProtectionView.swift').count('UsageConsentLocationGate.stopSessions()'), 2)
 

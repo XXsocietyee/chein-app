@@ -23,7 +23,7 @@ public enum SupportRequestStatus: String, Sendable, CaseIterable {
     var label: CheinCopy {
         switch self {
         case .open: C("已提交", "Submitted")
-        case .pendingMember: C("等你补充", "Needs your reply")
+        case .pendingMember: C("待补充", "More info needed")
         case .pendingAgent: C("处理中", "In progress")
         case .resolved: C("已解决", "Resolved")
         case .closed: C("已关闭", "Closed")

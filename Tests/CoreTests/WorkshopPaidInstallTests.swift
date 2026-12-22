@@ -28,7 +28,7 @@ import XCTest
         var committed:WorkshopPaidInstallCommand?
         var suspended:CheckedContinuation<(Data,Int),Never>?
         init(_ context:RuntimeDependencyContext){self.context=context}
-        func wait()async{for _ in 0..<1000{if suspended != nil{return};await Task.yield()};XCTFail("Expected suspended synthetic transport")}
+        func wait()async{await waitUntil("the synthetic transport to suspend") { suspended != nil }}
         func resume(_ value:(Data,Int)){let old=suspended;suspended=nil;old?.resume(returning:value)}
         func send(_ request:URLRequest)async throws->(Data,Int){
             requests.append(request)

@@ -678,13 +678,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上次保存的结果仍待确认，先查询原请求。"
+            "value": "上次保存的结果仍待确认，请先查询结果。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The previous save is unresolved. Check its original request first."
+            "value": "Your last save isn't confirmed yet. Check the result first."
           }
         }
       }
@@ -694,13 +694,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求结果"
+            "value": "查询结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original result"
+            "value": "Check result"
           }
         }
       }
@@ -710,13 +710,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询后重试原请求"
+            "value": "查询后重新提交"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check then retry original request"
+            "value": "Check, then submit again"
           }
         }
       }
@@ -726,13 +726,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果待确认。尚未找到回执不代表保存未发生。"
+            "value": "结果待确认。暂未查到不代表保存失败。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unknown. A missing receipt does not prove the save failed."
+            "value": "Not confirmed yet. Not finding it doesn't mean the save failed."
           }
         }
       }
@@ -758,13 +758,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求暂时无法安全保存或清理，请稍后重试。"
+            "value": "暂时无法安全保存，请稍后重试。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request could not be safely saved or cleared. Try again later."
+            "value": "Couldn't save safely. Try again later."
           }
         }
       }
@@ -774,13 +774,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已确认保存。下方是该请求的历史结果。"
+            "value": "已保存，下方是这次保存的结果。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was applied. Its historical result is shown below."
+            "value": "Saved. The result is shown below."
           }
         }
       }
@@ -1238,7 +1238,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求恢复"
+            "value": "上次修改"
           }
         },
         "en": {
@@ -1254,7 +1254,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知时会保留原请求，不会重发，也不会标记为完成。频道权限被撤销后，仍可在个人设置中查看此结果，但不会恢复频道权限。"
+            "value": "结果待确认时不会重复提交，也不会标记为完成。频道权限被撤销后，仍可在个人设置中查看此结果，但不会恢复频道权限。"
           }
         },
         "en": {
@@ -1270,7 +1270,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看原请求结果"
+            "value": "查看上次修改"
           }
         },
         "en": {
@@ -1622,7 +1622,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果未确认；不能发起另一个修改。"
+            "value": "上次修改待确认，暂不能再次修改。"
           }
         },
         "en": {
@@ -1798,7 +1798,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已保存。下方重新读取当前设置，不把旧回执当现行授权。"
+            "value": "已保存，下方是当前设置。"
           }
         },
         "en": {
@@ -1814,7 +1814,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求因版本冲突未修改设置。请查看当前值后重新确认。"
+            "value": "设置在此期间已变化，修改未保存。请查看当前值后重新确认。"
           }
         },
         "en": {

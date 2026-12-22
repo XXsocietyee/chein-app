@@ -151,7 +151,7 @@ struct CharacterPage: View {
         case "unavailable":
             return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "暂时无法查看该主题", en: "Can't view this theme right now"), detail: CheinCopy(zh: "主题已下架或暂停", en: "Theme unpublished or paused"))
         case "upgrade":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "请更新 App", en: "Please update the app"))
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "需要更新 App", en: "Update required"))
         case "error":
             return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "角色卡没有加载出来", en: "Couldn’t load the card"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 phase = "normal"

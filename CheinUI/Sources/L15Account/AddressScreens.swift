@@ -22,14 +22,17 @@ struct AddressListScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav()
             ScrollView {
-                AccountLargeTitle(
-                    title: C("参与人信息", "Attendee info"),
-                    subtitle: choosing ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
-                )
-                if phase == "refreshing" {
-                    AccountBanner(tone: .info, text: C("正在更新参与人信息…", "Updating participant info…"), busy: true)
+                VStack(spacing: 0) {
+                    AccountLargeTitle(
+                        title: C("参与人信息", "Attendee info"),
+                        subtitle: choosing ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
+                    )
+                    if phase == "refreshing" {
+                        AccountBanner(tone: .info, text: C("正在更新参与人信息…", "Updating participant info…"), busy: true)
+                            .padding(.bottom, CheinRadius.s)
+                    }
+                    bodyContent
                 }
-                bodyContent
             }
             if !["signed-out", "loading", "error", "retrying"].contains(phase), !showsEmpty {
                 CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
@@ -747,7 +750,7 @@ struct LaneDanger {
             line: C("姓名和手机号只用于报名联系与到场核验，删除只影响之后报名时选用。", "Name and phone are only used for sign-up contact and check-in; deleting only affects future sign-ups."),
             consequences: [
                 C("此操作不可撤销，删除后需要重新填写参与人资料", "This can't be undone; you'll need to fill in the participant again"),
-                C("已经产生的报名不会因此取消，历史报名记录仍然有效", "Existing sign-ups are not cancelled; past sign-up records stay valid")
+                C("已经产生的报名不会因此取消，历史报名记录仍然有效", "Existing sign-ups are not canceled; past sign-up records stay valid")
             ],
             confirm: C("删除参与人信息", "Delete participant"),
             doneTitle: C("参与人信息已删除", "Participant deleted"),
@@ -816,7 +819,7 @@ struct LaneItem: Identifiable {
 
 struct LaneCard: Identifiable {
     enum Kind {
-        case sheet(AnyView)
+        case sheet(AnyView, CheinPresentationKind)
         case menu(CheinCopy?, [LaneItem])
         case dialog(CheinCopy, CheinCopy?, CheinCopy, CheinCopy?, Bool, () -> Void)
         case danger(LaneDanger)
@@ -850,8 +853,9 @@ final class LaneDeck: ObservableObject {
         layers.removeSubrange(index...)
     }
 
-    func sheet<V: View>(@ViewBuilder _ content: () -> V) {
-        layers.append(LaneCard(kind: .sheet(AnyView(content()))))
+    /// `.medium` for a short body (`cheinSheetBody`): the sheet is as tall as its content.
+    func sheet<V: View>(_ kind: CheinPresentationKind = .tall, @ViewBuilder _ content: () -> V) {
+        layers.append(LaneCard(kind: .sheet(AnyView(content()), kind)))
     }
 
     func menu(_ title: CheinCopy?, _ items: [LaneItem]) {
@@ -902,9 +906,9 @@ private struct LaneLevel: View {
             let card = deck.layers[depth]
             Group {
                 switch card.kind {
-                case .sheet(let view):
-                    CheinSheetHost(kind: .tall, onClose: { deck.close(from: card.id) }) {
-                        LaneCloser { view }
+                case .sheet(let view, let kind):
+                    CheinSheetHost(kind: kind, onClose: { deck.close(from: card.id) }) {
+                        LaneCloser { CheinSheetRoot { view } }
                             .overlay { next }
                             .environmentObject(deck)
                             .environmentObject(hub)
@@ -961,27 +965,6 @@ private struct LaneCloser<Content: View>: View {
 
     var body: some View {
         content().environment(\.laneDismiss, { dismiss() })
-    }
-}
-
-struct LaneSheetTitle: View {
-    @EnvironmentObject private var hub: AccountHub
-    @Environment(\.laneDismiss) private var dismiss
-    let title: CheinCopy
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close")), action: dismiss)
-                .accessibilityIdentifier("sheet.close")
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 }
 

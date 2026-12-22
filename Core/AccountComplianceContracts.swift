@@ -48,6 +48,8 @@ public enum ComplianceSubject: Equatable {
         if let id = scopeID, id <= 0 { throw ComplianceFailure.invalidInput }
         var fields: [String: Any] = ["docType": docType, "scene": scene]
         if let id = scopeID { fields["scopeId"] = id; fields["scopeType"] = "MERCHANT" }
+        // The version shown on this phone. The other documents send none.
+        if isLocationScene { fields["docVersion"] = UsageConsentDocument.privacyPolicy.currentVersion }
         return fields
     }
 }

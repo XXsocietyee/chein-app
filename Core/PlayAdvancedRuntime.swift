@@ -226,6 +226,14 @@ public struct PlayKitSilentOrderGiveUp: Equatable {
         gaveUp = true
     }
 }
+/// QA-097: on return, the plain question after a special game opens only when the server recorded the game
+/// COMPLETED and the state read back says the base task is ready (the same `readyForBase` that 继续 needs today).
+public enum PlayAdvancedRecordedRestore {
+    public static func opensBaseTask(told: PlayAdvancedGameState?, restored: PlayAdvancedState?) -> Bool {
+        guard told == .completed, let restored else { return false }
+        return restored.readyForBase
+    }
+}
 public struct PlayAdvancedPending: Codable, Equatable {
     public let sessionID: Int; public let version: Int; public let key: String
     public let action: String; public let payload: [String: PlayWireValue]
@@ -413,6 +421,54 @@ extension PlayExperienceService {
             failure(error, session: session, generation: generation)
         }
     }
+    /// QA-097: a stop page opened again shows what the server recorded for this stop's special game.
+    /// Only the existing state read (GET /api/play/advanced/state) for the session play/nodes named; never start.
+    /// Any doubt leaves today's screen (尚未开始 and 开始本次玩法): no session named, a durable record of a start
+    /// or action whose outcome is unknown (that recovery keeps precedence), an unreadable store, a mod-installation
+    /// game, or a failed or mismatched read. Returns the state it shows, or nil when it shows nothing new.
+    @discardableResult
+    public func restoreRecorded(sessionID: Int?) async -> PlayAdvancedState? {
+        guard let sessionID, sessionID > 0 else { return nil }
+        guard canRestoreRecorded, service.enabled.contains(.reads), let session = currentSession() else { return nil }
+        if let recovery {
+            let stored: PlayAdvancedRecoverySnapshot?
+            do { stored = try await recovery.read() } catch { return nil }
+            if stored != nil { return nil }
+        }
+        if let modJournal {
+            let record: ModInstallationNativeRuntimeRecord?
+            do {
+                record = try modJournal.load(owner: session, realm: service.configuration.baseURL.absoluteString,
+                                             activity: activityID, topic: topicID, node: nodeID, gameplayMode: modGameplayMode)
+            } catch { return nil }
+            if record != nil { return nil }
+        }
+        // The awaits above may have let the player tap start, or the account change.
+        guard canRestoreRecorded, currentSession() == session, !Task.isCancelled else { return nil }
+        generation &+= 1
+        let generation = generation
+        let previousOwner = owner
+        owner = session
+        phase = "loading"
+        do {
+            let result = try await service.advancedState(sessionID: sessionID, token: session.token)
+            guard result.modInstallationRuntime == .null else { throw PlayExperienceError.unsupported }
+            try accept(result, session: session, generation: generation)
+            return result
+        } catch {
+            // Not an error page: back to today's start screen, unless something newer owns the coordinator.
+            if self.generation == generation, state == nil, pending == nil, !startOutcomeUnknown {
+                owner = previousOwner
+                issue = nil
+                phase = "idle"
+            }
+            return nil
+        }
+    }
+    private var canRestoreRecorded: Bool {
+        state == nil && phase == "idle" && pending == nil && !startOutcomeUnknown
+            && recoverySnapshot == nil && !modInstallationRecoveryRequired
+    }
     public var isCurrent: Bool { owner != nil && owner == currentSession() }
     /// MP `story-resume.js#draftKey` account part: drafts are kept per signed-in account and namespace.
     public var draftScope: String? {
@@ -576,6 +632,8 @@ extension PlayExperienceService {
             if delay > 0 { do { try await deadlineSleep(delay) } catch { return } }
             guard !Task.isCancelled, PlayAdvancedDeadlineCheck.needsRead(watched: watched, latest: state) else { return }
             await refreshAuthoritative()
+            // The end state is here: no further wait.
+            guard PlayAdvancedDeadlineCheck.needsRead(watched: watched, latest: state) else { return }
             delay = PlayAdvancedDeadlineCheck.retryIntervalMilliseconds
         }
     }

@@ -137,7 +137,7 @@ final class SettingsNativeTests: XCTestCase {
     }
     func testSourceLegalMetadataAndSectionCountsArePreserved() {
         let agreement = SettingsSourceLegalCatalog.userAgreement
-        XCTAssertEqual(agreement.version, "v2.2"); XCTAssertEqual(agreement.effectiveDate, "2026-08-12")
+        XCTAssertEqual(agreement.version, "v2.2"); XCTAssertEqual(agreement.effectiveDate, "2026-12-22")
         XCTAssertEqual(agreement.sections.count, 13); XCTAssertEqual(agreement.languageCode, "zh-Hans")
         XCTAssertFalse(agreement.isReleaseApproved)
         let cancellation = SettingsSourceLegalCatalog.cancellationNotice

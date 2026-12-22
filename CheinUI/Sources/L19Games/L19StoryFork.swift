@@ -101,6 +101,8 @@ public struct L19StoryDecision: Sendable, Equatable {
 /// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 走这边.
 struct L19StoryForkSheet: View {
     let stationID: Int
+    /// CheinHost / previews only (`L19StoryHostPage`): a fixed read instead of the live one; nothing is sent.
+    var sample: L19StoryForkRead? = nil
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -162,14 +164,14 @@ struct L19StoryForkSheet: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 160)
         case .empty:
-            ContentUnavailableView(L19StoryForkCopy.unavailable.text(lang), systemImage: "arrow.triangle.branch")
+            // The sheet's state box (proto `stateBox`, as play-story's error state): icon, one short title, one button.
+            L19Empty(title: L19StoryForkCopy.unavailable.text(lang), detail: "", actionTitle: L19StoryForkCopy.close.text(lang),
+                     icon: "arrow.triangle.branch") { dismiss() }
+                .accessibilityIdentifier("play.story.fork.empty")
         case .failed:
-            ContentUnavailableView {
-                Label(L19StoryForkCopy.loadFailed.text(lang), systemImage: "wifi.exclamationmark")
-            } actions: {
-                Button(L19StoryForkCopy.retryLoad.text(lang)) { Task { await reload() } }
-                    .frame(minHeight: CheinHit.minimum)
-            }
+            L19Empty(title: L19StoryForkCopy.loadFailed.text(lang), detail: "", actionTitle: L19StoryForkCopy.retryLoad.text(lang),
+                     icon: "wifi.exclamationmark") { Task { await reload() } }
+                .accessibilityIdentifier("play.story.fork.failed")
         case .loaded(let read):
             fork(read)
         }
@@ -259,6 +261,11 @@ struct L19StoryForkSheet: View {
     private func dismiss() { model.liveStop = nil }
 
     private func reload() async {
+        if let sample {
+            if let only = Self.preselected(sample) { pick = only }
+            load = .loaded(sample)
+            return
+        }
         guard let data = CheinData.resolve(L19GamesData.self), let scope = model.livePlay?.scope else { load = .empty; return }
         let next = await data.l19StoryFork(scope: scope, stationID: stationID)
         if case .loaded(let read) = next {
@@ -375,16 +382,93 @@ struct L19StoryForkEntry: View {
 
 enum L19StoryForkCopy {
     static let fork = CheinCopy(zh: "岔路", en: "Fork")
-    static let go = CheinCopy(zh: "走这边", en: "Go this way")
-    static let notNow = CheinCopy(zh: "先不选", en: "Not now")
+    static let go = CheinCopy(zh: "确认选择", en: "Confirm choice")
+    static let notNow = CheinCopy(zh: "稍后选择", en: "Not now")
     static let sending = CheinCopy(zh: "正在提交", en: "Sending")
-    static let retry = CheinCopy(zh: "再试一次", en: "Try again")
-    static let unknown = CheinCopy(zh: "没收到结果。再试一次只会重发刚才的选择。", en: "No answer yet. Trying again resends the same choice.")
-    static let conflict = CheinCopy(zh: "故事刚更新过，请再选一次", en: "The story just changed. Please choose again.")
-    static let refused = CheinCopy(zh: "这次没选上，请再选一次", en: "That choice didn’t go through. Please choose again.")
-    static let unavailable = CheinCopy(zh: "现在不能在这里选", en: "You can’t choose here right now")
-    static let loadFailed = CheinCopy(zh: "岔路没有读到", en: "Couldn’t load the fork")
+    static let retry = CheinCopy(zh: "重试", en: "Retry")
+    static let unknown = CheinCopy(zh: "结果待确认，重试不会重复选择。", en: "Not confirmed yet. Trying again won’t choose twice.")
+    static let conflict = CheinCopy(zh: "故事已更新，请重新选择", en: "The story was updated. Choose again.")
+    static let refused = CheinCopy(zh: "选择未成功，请重新选择", en: "Your choice didn’t go through. Choose again.")
+    static let unavailable = CheinCopy(zh: "暂时无法选择", en: "Choices aren’t available right now")
+    static let loadFailed = CheinCopy(zh: "岔路加载失败", en: "Couldn’t load the fork")
     static let retryLoad = CheinCopy(zh: "重试", en: "Retry")
-    static let entryHint = CheinCopy(zh: "还没选，点开继续", en: "Not chosen yet. Tap to continue.")
+    static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let entryHint = CheinCopy(zh: "待选择", en: "Choose to continue")
     static let stationPage = CheinCopy(zh: "这一站的其他内容", en: "More at this stop")
 }
+
+// MARK: - CheinHost pages (play-story, play-chapter)
+
+/// `--page play-story --state fork|chapter` and `--page play-chapter`: the fork sheet and the chapter page (with its
+/// narration bar) on the design's sample (theme 一猫三主). Samples exist only in a Debug build and only where
+/// `CheinData.samplesAllowed` (CheinHost, previews); everywhere else these ids show 链接已失效.
+struct L19StoryHostPage: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @State private var forkShown = true
+
+    static let ids: Set<String> = ["play-story", "play-chapter"]
+
+    var body: some View {
+        #if DEBUG
+        if CheinData.samplesAllowed {
+            sample
+        } else {
+            unavailable
+        }
+        #else
+        unavailable
+        #endif
+    }
+
+    private var unavailable: some View {
+        L19Empty(title: L19Copy.linkExpired.text(lang), detail: "", actionTitle: L19Copy.back.text(lang), icon: "link") {
+            model.back(quietly: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    #if DEBUG
+    @ViewBuilder private var sample: some View {
+        if model.pageID == "play-story", model.state.hasPrefix("fork") {
+            CheinColor.ground.ignoresSafeArea()
+                .sheet(isPresented: $forkShown) {
+                    L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
+                                      sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
+                        .environmentObject(model)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                }
+        } else {
+            L19ChapterPage(chapter: model.state == "no-audio" || model.state == "chapter-no-audio"
+                           ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter)
+                .environmentObject(model)
+        }
+    }
+    #endif
+}
+
+#if DEBUG
+/// The design's sample fork and chapter (proto ui1-play/play-story.js, theme 一猫三主). Debug only, never app data.
+enum L19StorySamples {
+    static let fork = L19StoryForkRead(
+        stationID: 1, title: "弄堂口的岔路",
+        body: "猫在弄堂口停了一下。左边有人在树下喂它，右边那扇窗里，还有另一只在等。",
+        options: [L19StoryForkOption(id: "opt-feeder", text: "跟着喂猫的人"), L19StoryForkOption(id: "opt-window", text: "去窗边看看")]
+    )
+    static let forkOne = L19StoryForkRead(stationID: fork.stationID, title: fork.title, body: fork.body, options: Array(fork.options.prefix(1)))
+    private static let text = """
+    每天下午三点，有人提着一只小碗，坐到这棵梧桐树下。
+    黑猫先到，后面还跟着两只。它们不急，等碗放稳了才过来。
+    碗换过好几只，坐的位置一直没变。
+    """
+    static let chapter = L19PlayChapter(
+        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: "https://example.invalid/chapter/2.jpg",
+        narration: L19ChapterNarration(id: 2, title: "树下喂猫的人", rawURL: "https://example.invalid/chapter/2.m4a"), open: true
+    )
+    static let chapterNoAudio = L19PlayChapter(
+        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: "https://example.invalid/chapter/2.jpg", narration: nil, open: true
+    )
+}
+#endif

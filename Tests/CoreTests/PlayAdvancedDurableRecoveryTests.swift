@@ -237,7 +237,7 @@ import FoundationNetworking
         let player = try model(w, j, current: { current }); await player.start()
         w.responses[action] = .reply(reply(3), 200); w.pauseResponse = true
         let operation = Task { await player.submit(kind: "coinFlip", action: "FLIP_COIN") }
-        for _ in 0..<1000 { if w.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("w.isAwaitingResponse") { w.isAwaitingResponse }
         XCTAssertTrue(w.isAwaitingResponse); current = try owner(account: 8)
         w.resumeResponse(); await operation.value
         XCTAssertFalse(player.isCurrent); XCTAssertEqual(player.phase, "stale"); XCTAssertNotNil(player.pending)
@@ -249,7 +249,7 @@ import FoundationNetworking
         let a = Anchors(), b = Blobs(), s = try owner(), j = try journal(a, b), w = wire()
         let player = try model(w, j, current: { s }); await player.start(); w.pauseResponse = true
         let operation = Task { await player.submit(kind: "coinFlip", action: "FLIP_COIN") }
-        for _ in 0..<1000 { if w.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("w.isAwaitingResponse") { w.isAwaitingResponse }
         XCTAssertTrue(w.isAwaitingResponse); operation.cancel(); w.resumeResponse(); await operation.value
         let saved = try await j.read(); XCTAssertNotNil(saved?.value.pending); XCTAssertEqual(player.phase, "unknown")
         XCTAssertEqual(w.requests.filter { $0.url?.path == action }.count, 1)

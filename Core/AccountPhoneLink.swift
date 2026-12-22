@@ -118,7 +118,7 @@ public struct AccountPhoneLinkService: AccountPhoneLinkServing {
     }
 
     /// Only an 11-digit mainland number can be linked. A `+1` number is a valid sign-in, not a valid link.
-    static func mainlandPhone(_ raw: String) throws -> String {
+    nonisolated static func mainlandPhone(_ raw: String) throws -> String {
         let phone = try AuthChannelInput.phone(raw)
         guard !phone.hasPrefix("+") else { throw AuthChannelError.invalidPhone }
         return phone

@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original result is unconfirmed. Do not create or award again."
+            "value": "The result isn’t confirmed yet. Check it first; don’t create or award again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原操作结果尚未确认，请勿重复创建或颁发。"
+            "value": "操作结果待确认。请先查看结果，不要重复创建或颁发。"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original result"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看原操作结果"
+            "value": "查看操作结果"
           }
         }
       }
@@ -150,13 +150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original result before trying again."
+            "value": "Check the result before trying again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再次操作前请先查看原结果。"
+            "value": "再次操作前请先查看结果。"
           }
         }
       }
@@ -326,13 +326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original operation log could not be verified. Submissions are paused; do not repeat a previous action."
+            "value": "We couldn’t check the action record. Submitting is paused; don’t repeat the earlier action."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实原操作记录，已暂停提交；请勿重复之前的操作。"
+            "value": "无法确认操作记录，已暂停提交；请不要重复之前的操作。"
           }
         }
       }

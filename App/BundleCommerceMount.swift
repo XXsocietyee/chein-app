@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 // Mounts the existing bundle screens. Payment, payout, withdrawal, virtual goods,
@@ -88,8 +89,12 @@ enum BundleCommerceCatalog {
     /// Purchase, pay, payout, withdrawal, and virtual goods are not entries.
     static var mountsMoneyActions: Bool { false }
 
-    static func shows(_ entry: BundleCommerceEntry, baseURL: URL?) -> Bool {
+    /// `moneyExtrasShown` is `CheinUnservedFeature.moneyExtras.isShown`; tests pass it in.
+    static func shows(_ entry: BundleCommerceEntry, baseURL: URL?,
+                      moneyExtrasShown: Bool = CheinUnservedFeature.moneyExtras.isShown) -> Bool {
         guard !mountsMoneyActions else { return false }
+        // 1.0: shelf, voucher, transfer, renewal and appeal are not served (CheinUnservedFeature.moneyExtras).
+        guard UnservedFeatureEntries.showsBundleEntry(entry, shown: moneyExtrasShown) else { return false }
         // Owner 2026-12-01 (v1 without IAP): 续期意向 is the start of a renewal purchase; hidden while payment is closed.
         if case .renewal = entry, !ReleaseMoneyWriteSwitch.paymentEnabled { return false }
         let route = entry.route
@@ -98,9 +103,10 @@ enum BundleCommerceCatalog {
         return ChinaReviewedRouteCapability.offersFeature(route, baseURL: baseURL)
     }
 
-    static func visible(baseURL: URL?, capabilityAvailable: Bool) -> [BundleCommerceEntry] {
+    static func visible(baseURL: URL?, capabilityAvailable: Bool,
+                        moneyExtrasShown: Bool = CheinUnservedFeature.moneyExtras.isShown) -> [BundleCommerceEntry] {
         guard capabilityAvailable else { return [] }
-        return BundleCommerceEntry.allCases.filter { shows($0, baseURL: baseURL) }
+        return BundleCommerceEntry.allCases.filter { shows($0, baseURL: baseURL, moneyExtrasShown: moneyExtrasShown) }
     }
 }
 

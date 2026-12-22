@@ -65,7 +65,7 @@ private func studio2SiteBerlin() -> Calendar {
 
     // 15:00: Monday is on its break, Friday not open yet, Sunday closed.
     #expect(Studio2SiteLogic.closedDays(days, at: 900) == [0, 4, 6])
-    #expect(Studio2SiteLogic.hoursTitle(days, at: 900) == "周一、五、日没开门")
+    #expect(Studio2SiteLogic.hoursTitle(days, at: 900) == "周一、五、日未营业")
     // The break ends at 17:00 exactly.
     #expect(Studio2SiteLogic.isOpen(days, weekday: 0, at: 1019) == false)
     #expect(Studio2SiteLogic.isOpen(days, weekday: 0, at: 1020))
@@ -74,11 +74,11 @@ private func studio2SiteBerlin() -> Calendar {
     #expect(Studio2SiteLogic.isOpen(days, weekday: 5, at: 60))
     #expect(Studio2SiteLogic.isOpen(days, weekday: 5, at: 120) == false) // closes at 2:00
     // Late evening: only Friday is open.
-    #expect(Studio2SiteLogic.hoursTitle(days, at: 1350) == "只有周五开门")
-    #expect(Studio2SiteLogic.hoursTitle(days, at: 1350, english: true) == "Only open Fri")
+    #expect(Studio2SiteLogic.hoursTitle(days, at: 1350) == "仅周五营业")
+    #expect(Studio2SiteLogic.hoursTitle(days, at: 1350, english: true) == "Open Fri only")
     // Nothing is open at 7:00 on any day (Friday's night ended at 2:00).
-    #expect(Studio2SiteLogic.hoursTitle(days, at: 420) == "哪天都没开门")
-    #expect(Studio2SiteLogic.hoursTitle(Array(repeating: Studio2SiteDay(open: 540, close: 1320), count: 7), at: 720) == "每天都开门")
+    #expect(Studio2SiteLogic.hoursTitle(days, at: 420) == "全周未营业")
+    #expect(Studio2SiteLogic.hoursTitle(Array(repeating: Studio2SiteDay(open: 540, close: 1320), count: 7), at: 720) == "每天营业")
     // The axis grows to the latest closing time so the night shows.
     #expect(Studio2SiteLogic.axis(days) == 480...1560)
     #expect(Studio2SiteLogic.clock(1500) == "次日 1:00")
@@ -135,32 +135,34 @@ private func studio2SiteBerlin() -> Calendar {
 
 // MARK: answer gone
 
-@Test func studio2SiteAnswerGoneNeverCounts() {
-    let chapter = studio2SiteChapter(question: "门牌上写的是几号？")
-    #expect(Studio2SiteLogic.questions(for: chapter) == [.answerVisible, .crowd, .sign, .wheelchair])
+@Test func studio2SiteAsksTheSameThreeQuestionsAtEveryDoor() {
+    // A chapter refers to a gameplay template; a puzzle in it adds no question at the door.
+    #expect(Studio2SiteLogic.questions(for: studio2SiteChapter(question: "门牌上写的是几号？")) == [.crowd, .sign, .wheelchair])
     #expect(Studio2SiteLogic.questions(for: studio2SiteChapter()) == [.crowd, .sign, .wheelchair])
-    // A blank question is no 现场问题.
-    #expect(!Studio2SiteLogic.hasSiteQuestion(studio2SiteChapter(question: "   ")))
+}
 
-    var visit = Studio2SiteVisit(chapterID: "c3", number: 3, title: "靠窗的位子", questions: Studio2SiteLogic.questions(for: chapter))
-    visit.photo = Data([1])
-    visit.step = 1
-    visit.answer(false)
-    #expect(visit.answerGone)
-    #expect(!visit.isDone)
-    #expect(visit.step == 1)
-    // No more questions are asked once the answer is gone.
-    visit.answer(true)
-    #expect(visit.step == 1)
-    #expect(visit.answers == [.answerVisible: false])
-
-    let gone = Studio2SiteCheck(chapterID: "c3", placeKey: Studio2SiteLogic.placeKey(chapter.place!), checkedAt: Date(),
-                                photoFile: nil, answers: [.answerVisible: false], answerGone: true)
-    #expect(Studio2SiteLogic.status(of: chapter, check: gone, now: Date()) == .answerGone)
-    #expect(!Studio2SiteLogic.status(of: chapter, check: gone, now: Date()).counts)
-    // Even fresh and with every other answer yes, it stays missing.
-    let draft = Studio2Draft(id: "d1", chapters: [chapter])
-    #expect(Studio2SiteLogic.missing(draft, checks: ["c3": gone], now: Date()) == 1)
+@Test func studio2SiteOldVisitWithAnAnswerVisibilityStillReads() throws {
+    // Written by an earlier build: an extra answer key and an answerGone flag. Both are ignored.
+    let json = """
+    {"chapterID":"c3","placeKey":"k","checkedAt":"2026-12-20T10:00:00Z","photoFile":"c3-a.jpg",
+     "answers":{"answerVisible":false,"crowd":true,"wheelchair":false},"answerGone":true}
+    """
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    let check = try decoder.decode(Studio2SiteCheck.self, from: Data(json.utf8))
+    #expect(check.answers == [.crowd: true, .wheelchair: false])
+    #expect(check.photoFile == "c3-a.jpg")
+    // It counts by its date like any other visit.
+    let chapter = studio2SiteChapter()
+    var fresh = check
+    fresh.placeKey = Studio2SiteLogic.placeKey(chapter.place!)
+    #expect(Studio2SiteLogic.status(of: chapter, check: fresh, now: check.checkedAt.addingTimeInterval(60)).counts)
+    // Written again, only the known answers remain.
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    let again = try decoder.decode(Studio2SiteCheck.self, from: encoder.encode(check))
+    #expect(again == check)
+    #expect(String(decoding: try encoder.encode(check), as: UTF8.self).contains("answerVisible") == false)
 }
 
 @Test func studio2SiteVisitWalksEveryQuestion() {
@@ -233,7 +235,7 @@ private func studio2SiteBerlin() -> Calendar {
     var file = Studio2SiteFile()
     let when = Date(timeIntervalSince1970: 1_800_000_000)
     file.checks["c3"] = Studio2SiteCheck(chapterID: "c3", placeKey: "k", checkedAt: when, photoFile: nil,
-                                         answers: [.answerVisible: true, .crowd: false])
+                                         answers: [.crowd: false, .sign: true])
     var hours = Studio2SiteHours.fresh
     hours.days[2] = nil
     hours.wheelchair = .oneStep
@@ -266,22 +268,22 @@ private func studio2SiteBerlin() -> Calendar {
 
 @Test func studio2SiteHoursNobodyEnteredAreUnknown() {
     var hours = Studio2SiteHours.fresh
-    #expect(hours.title() == "还没填几点开门")
-    #expect(hours.title(english: true) == "Hours not filled in")
+    #expect(hours.title() == "未填写营业时间")
+    #expect(hours.title(english: true) == "Hours not set")
     #expect(hours.closedDays.isEmpty)
-    // One day entered: only that day is named, never 每天都开门 or 只有.
+    // One day entered: only that day is named, never 每天营业 or 仅….
     hours.days[5] = Studio2SiteDay(open: 540, close: 1320)
     hours.filled = [5]
-    #expect(hours.title() == "周六开门")
+    #expect(hours.title() == "周六营业")
     hours.days[0] = nil
     hours.filled.insert(0)
     #expect(hours.closedDays == [0])
-    #expect(hours.title() == "周一没开门")
-    // Five closed but two unknown: no "只有".
+    #expect(hours.title() == "周一未营业")
+    // Five closed but two unknown: no "仅".
     hours.filled = [0, 1, 2, 3, 5]
     hours.days[1] = nil; hours.days[2] = nil; hours.days[3] = nil
     hours.days[5] = nil
-    #expect(hours.title() == "周一、二、三、四、六没开门")
+    #expect(hours.title() == "周一、二、三、四、六未营业")
 }
 
 // MARK: the model: coming back while a write is slow, and the wheelchair answer

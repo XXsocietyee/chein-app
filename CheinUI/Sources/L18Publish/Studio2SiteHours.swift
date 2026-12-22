@@ -5,7 +5,7 @@ import SwiftUI
 
 /// studio2-site · 几点到才开门 (spec §st phone S2). Seven bars, one per weekday; the line is when the player arrives.
 /// Dragging it (or the stepper beside it, or VoiceOver's adjust) turns the days that are closed then grey, and the
-/// title names them. Below: 没开门时去 (optional), 站在哪, 轮椅. 存好 keeps it; going back keeps it too.
+/// title names them. Below: 备选地点 (optional), 等候位置, 轮椅通行. 保存 keeps it; going back keeps it too.
 struct Studio2SiteHoursPage: View {
     @ObservedObject var model: Studio2SiteModel
     let chapterID: String
@@ -45,7 +45,7 @@ struct Studio2SiteHoursPage: View {
                 plot
                 weekdayRow
                 Stepper(value: arrival, in: axis.lowerBound + 20...axis.upperBound - 20, step: 10) {
-                    LabeledContent(t("走到", "Arrive"), value: arriveText)
+                    LabeledContent(t("到达", "Arrival"), value: arriveText)
                         .monospacedDigit()
                 }
             } header: {
@@ -56,28 +56,28 @@ struct Studio2SiteHoursPage: View {
             }
             Section {
                 LabeledContent {
-                    TextField(t("没开门时去", "If closed, go to"), text: $hours.rainPlace, prompt: Text(t("可不填", "Optional")))
+                    TextField(t("备选地点", "Backup place"), text: $hours.rainPlace, prompt: Text(t("选填", "Optional")))
                         .multilineTextAlignment(.trailing)
                 } label: {
-                    Label(t("没开门时去", "If closed, go to"), systemImage: "umbrella")
+                    Label(t("备选地点", "Backup place"), systemImage: "umbrella")
                 }
                 LabeledContent {
-                    TextField(t("站在哪", "Where to stand"), text: $hours.standAt, prompt: Text(t("未填", "Not set")))
+                    TextField(t("等候位置", "Waiting spot"), text: $hours.standAt, prompt: Text(t("未填写", "Not set")))
                         .multilineTextAlignment(.trailing)
                 } label: {
-                    Label(t("站在哪", "Where to stand"), systemImage: "figure.stand")
+                    Label(t("等候位置", "Waiting spot"), systemImage: "figure.stand")
                 }
                 Picker(selection: $hours.wheelchair) {
-                    Text(t("未填", "Not set")).tag(Studio2SiteWheelchair?.none)
+                    Text(t("未填写", "Not set")).tag(Studio2SiteWheelchair?.none)
                     ForEach(Studio2SiteWheelchair.allCases, id: \.self) { option in
                         Text(option.label(english: en)).tag(Optional(option))
                     }
                 } label: {
-                    Label(t("轮椅", "Wheelchair"), systemImage: "figure.roll")
+                    Label(t("轮椅通行", "Wheelchair access"), systemImage: "figure.roll")
                 }
             } footer: {
                 if failed {
-                    Text(t("没能存好，再试一次", "Not saved. Try again."))
+                    Text(t("保存失败，请重试", "Couldn't save. Try again"))
                 }
             }
         }
@@ -92,7 +92,7 @@ struct Studio2SiteHoursPage: View {
             Button {
                 Task { await keep(thenLeave: true) }
             } label: {
-                Text(t("存好", "Save"))
+                Text(t("保存", "Save"))
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             .disabled(saving)
@@ -117,7 +117,7 @@ struct Studio2SiteHoursPage: View {
         .onChange(of: hours.rainPlace) { hours.rainPlace = String(hours.rainPlace.prefix(30)) }
         .onChange(of: hours.standAt) { hours.standAt = String(hours.standAt.prefix(30)) }
         .onDisappear {
-            // Going back keeps what was changed, like 存好.
+            // Going back keeps what was changed, like 保存.
             if hours != kept { Task { await keep(thenLeave: false) } }
         }
     }
@@ -152,7 +152,7 @@ struct Studio2SiteHoursPage: View {
                 .foregroundStyle(Color.primary)
                 .lineStyle(StrokeStyle(lineWidth: 2))
                 .annotation(position: .overlay, alignment: .center) {
-                    Text(t("\(arriveText) 走到", "Arrive \(arriveText)"))
+                    Text(t("\(arriveText) 到达", "Arrive \(arriveText)"))
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.background)
@@ -184,7 +184,7 @@ struct Studio2SiteHoursPage: View {
                 }
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(t("走到这里的时间", "Arrival time"))
+        .accessibilityLabel(t("到达时间", "Arrival time"))
         .accessibilityValue("\(arriveText)，\(title)")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -211,9 +211,9 @@ struct Studio2SiteHoursPage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(isFilled(index)
                     ? t("周\(Studio2SiteLogic.weekdayZH[index])，\(Studio2SiteLogic.dayText(week[index]))", "\(Studio2SiteLogic.weekdayEN[index]), \(Studio2SiteLogic.dayText(week[index], english: true))")
-                    : t("周\(Studio2SiteLogic.weekdayZH[index])，未填", "\(Studio2SiteLogic.weekdayEN[index]), not filled in"))
-                .accessibilityValue(!isFilled(index) ? "" : closed.contains(index) ? t("那时没开门", "closed then") : t("那时开门", "open then"))
-                .accessibilityHint(t("改营业时间", "Edit hours"))
+                    : t("周\(Studio2SiteLogic.weekdayZH[index])，未填写", "\(Studio2SiteLogic.weekdayEN[index]), not set"))
+                .accessibilityValue(!isFilled(index) ? "" : closed.contains(index) ? t("未营业", "Closed") : t("营业中", "Open"))
+                .accessibilityHint(t("编辑营业时间", "Edit hours"))
             }
         }
     }
@@ -288,26 +288,26 @@ struct Studio2SiteDaySheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle(t("开门", "Open"), isOn: $isOpen)
+                    Toggle(t("营业", "Open"), isOn: $isOpen)
                         .toggleStyle(.chein)
                     if isOpen {
-                        Picker(t("开门", "Opens"), selection: $day.open) {
+                        Picker(t("开门时间", "Opens"), selection: $day.open) {
                             ForEach(times(0, 23 * 60 + 30), id: \.self) { Text(clock($0)).tag($0) }
                         }
-                        Picker(t("关门", "Closes"), selection: $day.close) {
+                        Picker(t("关门时间", "Closes"), selection: $day.close) {
                             ForEach(times(day.open + 30, Studio2SiteDay.latestClose), id: \.self) { Text(clock($0)).tag($0) }
                         }
                     }
                 }
                 if offerSame {
                     Section {
-                        Toggle(t("每天都一样", "Same every day"), isOn: $sameEveryDay)
+                        Toggle(t("应用到每天", "Apply to every day"), isOn: $sameEveryDay)
                             .toggleStyle(.chein)
                     }
                 }
                 if isOpen {
                     Section {
-                        Toggle(t("中间休息", "Break"), isOn: hasBreak)
+                        Toggle(t("休息时段", "Break"), isOn: hasBreak)
                             .toggleStyle(.chein)
                             .disabled(day.close - day.open < 180 && !day.hasBreak)
                         if day.hasBreak, let start = day.breakStart, let end = day.breakEnd {
@@ -333,7 +333,7 @@ struct Studio2SiteDaySheet: View {
                     Button(t("取消", "Cancel"), role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(t("好", "Done")) {
+                    Button(t("完成", "Done")) {
                         done(isOpen ? day : nil, offerSame && sameEveryDay)
                         dismiss()
                     }

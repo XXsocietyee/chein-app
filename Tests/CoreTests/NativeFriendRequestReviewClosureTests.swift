@@ -91,8 +91,7 @@ import XCTest
         XCTAssertEqual(try NativeFriendIntentJournal(storage: journal.intentStorage, ownerKey: "deployment|owner-2").restore(), original)
     }
     private func waitForWrite(_ service: Service) async {
-        for _ in 0..<100 { if service.writeGate != nil { return }; await Task.yield() }
-        XCTFail("held write did not start")
+        await waitUntil("the held write to start") { service.writeGate != nil }
     }
     func testExactIncomingReviewCancelAndReopenUseOneImmutablePeerAndVersion() async throws {
         let (flow, service, journal) = await setup()

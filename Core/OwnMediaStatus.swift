@@ -13,13 +13,13 @@ public struct OwnMediaStatus: Equatable {
             let reviewState: String
             let reviewReason: String?
             let mediaType: String?
-            let uploadDate: String
+            let upload: (at: Date?, day: String)
             enum CodingKeys: String, CodingKey { case assetId, reviewState, reviewReason, mediaType, createdAt }
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 let createdText: String? = try? c.decode(String.self, forKey: .createdAt)
                 let createdMilliseconds: Double? = try? c.decode(Double.self, forKey: .createdAt)
-                uploadDate = OwnMediaAsset.uploadDateText(milliseconds: createdMilliseconds, text: createdText)
+                upload = OwnMediaAsset.uploadMoment(milliseconds: createdMilliseconds, text: createdText)
                 if let raw = try? c.decode(String.self, forKey: .assetId), let id = OwnMediaPage.identifier(raw) {
                     assetId = id
                 } else { assetId = try c.decode(Int64.self, forKey: .assetId) }
@@ -46,7 +46,7 @@ public struct OwnMediaStatus: Equatable {
         }
         return .init(asset: .init(id: row.assetId, reviewState: state,
             reviewReason: String((row.reviewReason ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)), mediaType: type,
-            uploadDate: row.uploadDate))
+            uploadedAt: row.upload.at, uploadDay: row.upload.day))
     }
 }
 

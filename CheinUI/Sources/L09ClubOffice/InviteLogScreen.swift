@@ -178,14 +178,14 @@ struct InviteLogScreen: View {
         case "error":
             OfficeStatus(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "邀请记录没加载出来", en: "Couldn’t load invitations"),
+                title: CheinCopy(zh: "加载失败", en: "Couldn’t load"),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 action: retry
             )
         case "no-permission":
             OfficeStatus(
                 symbol: "lock",
-                title: CheinCopy(zh: "只有主理人和导演台管理员能看", en: "Hosts and director admins only"),
+                title: CheinCopy(zh: "无权限", en: "No access"),
                 actionTitle: CheinCopy(zh: "返回", en: "Back"),
                 primary: false,
                 hugAction: true,
@@ -194,16 +194,23 @@ struct InviteLogScreen: View {
         case "not-open":
             OfficeStatus(
                 symbol: "clock",
-                title: CheinCopy(zh: "邀请记录还没开放", en: "Invitations aren’t open yet"),
+                title: CheinCopy(zh: "暂未开放", en: "Not available yet"),
                 actionTitle: CheinCopy(zh: "返回", en: "Back"),
                 primary: false,
                 hugAction: true,
                 action: { office.back() }
             )
         case "missing-param":
-            OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "请从活动导演台进入", en: "Open this from the director desk"))
+            OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "无场次", en: "No session"))
         case "signed-out":
-            L09SignedOutStatus(detail: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to see invitations")) { office.back() }
+            OfficeStatus(
+                symbol: "person",
+                title: CheinCopy(zh: "未登录", en: "Not signed in"),
+                actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                primary: false,
+                hugAction: true,
+                action: { office.back() }
+            )
         default:
             if let snapshot { log(snapshot) }
         }
@@ -271,7 +278,7 @@ struct InviteLogScreen: View {
                         onFind: { findMerchant(station.id) }
                     )
                 } else {
-                    OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "这一站不在了", en: "This stop is gone"))
+                    OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "无此站点", en: "Stop not found"))
                 }
             }
             .background(Color.black.ignoresSafeArea())
@@ -324,7 +331,7 @@ struct InviteLogScreen: View {
             let result = await source.inviteLogWithdraw(inviteID: record.id)
             busy = nil
             await finish(result, done: CheinCopy(zh: "已撤回", en: "Withdrawn"),
-                         failed: CheinCopy(zh: "没撤回成功", en: "Couldn’t withdraw"))
+                         failed: CheinCopy(zh: "未成功，请重试", en: "Failed. Try again"))
         }
     }
 
@@ -347,8 +354,8 @@ struct InviteLogScreen: View {
         Task { @MainActor in
             let result = await source.inviteLogRemind(inviteID: record.id)
             busy = nil
-            await finish(result, done: CheinCopy(zh: "提醒发出去了", en: "Reminder sent"),
-                         failed: CheinCopy(zh: "没提醒成功", en: "Couldn’t send the reminder"))
+            await finish(result, done: CheinCopy(zh: "已提醒", en: "Reminded"),
+                         failed: CheinCopy(zh: "未成功，请重试", en: "Failed. Try again"))
         }
     }
 
@@ -369,7 +376,7 @@ struct InviteLogScreen: View {
             sheetNotice = failed
         case .notOpen:
             failTick += 1
-            sheetNotice = CheinCopy(zh: "这个操作还没开放", en: "Not open yet")
+            sheetNotice = CheinCopy(zh: "暂未开放", en: "Not available yet")
         }
     }
 
@@ -401,7 +408,7 @@ struct InviteLogStationCard: View {
     /// Tapping opens the merchant picker (an untouched station while a real picker can open).
     private var findsMerchant: Bool { station.isUntouched && pickerOpen }
     private var slot: CheinCopy {
-        pickerOpen ? CheinCopy(zh: "找一家", en: "Find one") : CheinCopy(zh: "还没人接", en: "Nobody yet")
+        pickerOpen ? CheinCopy(zh: "邀请商家", en: "Invite merchant") : CheinCopy(zh: "待邀请", en: "To invite")
     }
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 44
@@ -451,7 +458,7 @@ struct InviteLogStationCard: View {
         .accessibilityLabel(Text(label))
         .accessibilityHint(Text(findsMerchant
             ? CheinCopy(zh: "打开商家选择", en: "Opens the merchant picker").text(lang)
-            : CheinCopy(zh: "打开这一站的来回", en: "Opens this stop’s history").text(lang)))
+            : CheinCopy(zh: "打开这一站的邀请记录", en: "Opens this stop’s invitations").text(lang)))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -459,8 +466,8 @@ struct InviteLogStationCard: View {
         let word = station.word.rowCopy.text(lang)
         let who = station.current?.merchantName ?? slot.text(lang)
         let before = station.earlier.count
-        let zh = "第 \(station.number) 站，\(word)，\(who)" + (before > 0 ? "，之前 \(before) 家没成" : "")
-        let en = "Stop \(station.number), \(word), \(who)" + (before > 0 ? ", \(before) earlier didn’t work out" : "")
+        let zh = "第 \(station.number) 站，\(word)，\(who)" + (before > 0 ? "，此前 \(before) 家未成功" : "")
+        let en = "Stop \(station.number), \(word), \(who)" + (before > 0 ? ", \(before) earlier not taken" : "")
         return lang == .en ? en : zh
     }
 
@@ -566,7 +573,7 @@ struct InviteLogStationSheet: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if entries.isEmpty {
-                    Text(CheinCopy(zh: "还没邀请过", en: "Nobody asked yet").text(lang))
+                    Text(CheinCopy(zh: "暂无邀请", en: "No invitations").text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
@@ -610,9 +617,14 @@ struct InviteLogStationSheet: View {
             .frame(width: dot)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.what.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(.primary)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(entry.record.merchantName)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text(entry.word.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(.secondary)
+                }
                 if let reason = entry.reason {
                     Text(verbatim: "「\(reason)」")
                         .font(.chein(.subhead))
@@ -648,14 +660,14 @@ struct InviteLogStationSheet: View {
             if busy == record.id {
                 ProgressView()
             } else {
-                Text(sure ? CheinCopy(zh: "确定撤回", en: "Confirm").text(lang) : CheinCopy(zh: "撤回", en: "Withdraw").text(lang))
+                Text(sure ? CheinCopy(zh: "撤回邀请？", en: "Withdraw invitation?").text(lang) : CheinCopy(zh: "撤回", en: "Withdraw").text(lang))
             }
         }
         .buttonStyle(CheinButtonStyle(sure ? .primary : .secondary))
         .controlSize(.large)
         .disabled(busy != nil)
         .accessibilityLabel(Text(sure
-            ? CheinCopy(zh: "确定撤回\(record.merchantName)", en: "Confirm withdrawing \(record.merchantName)").text(lang)
+            ? CheinCopy(zh: "撤回邀请？\(record.merchantName)，再点一次撤回", en: "Withdraw invitation? \(record.merchantName). Tap again to withdraw").text(lang)
             : CheinCopy(zh: "撤回\(record.merchantName)", en: "Withdraw \(record.merchantName)").text(lang)))
     }
 
@@ -669,7 +681,7 @@ struct InviteLogStationSheet: View {
                 } label: {
                     Text(can
                         ? CheinCopy(zh: "再提醒一次", en: "Remind again").text(lang)
-                        : CheinCopy(zh: "提醒过了，今天不能再发", en: "Reminded today").text(lang))
+                        : CheinCopy(zh: "今日已提醒", en: "Reminded today").text(lang))
                 }
                 .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                 .disabled(!can || busy != nil)
@@ -677,8 +689,8 @@ struct InviteLogStationSheet: View {
         } else if station.current == nil, snapshot.canDirect, pickerOpen {
             Button(action: onFind) {
                 Text(station.attempts.isEmpty
-                    ? CheinCopy(zh: "找一家", en: "Find one").text(lang)
-                    : CheinCopy(zh: "再找一家", en: "Find another").text(lang))
+                    ? CheinCopy(zh: "邀请商家", en: "Invite merchant").text(lang)
+                    : CheinCopy(zh: "再邀一家", en: "Invite another").text(lang))
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         }

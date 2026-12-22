@@ -136,7 +136,7 @@ public enum NativeChannelOnboardingPolicy {
     private func recover(_ command:Command,run:Int) async throws {
         let data=try await exchange(NativeChannelOnboardingApproval.receipts+command.id,body:nil,run:run)
         guard let row=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],row["request_id"] as? String==command.id else{throw APIError.malformedResponse}
-        guard row["state"] as? String=="APPLIED" else{issue="原回答仍为 UNKNOWN/PENDING；保留原请求，不重发。";return}
+        guard row["state"] as? String=="APPLIED" else{issue="回答结果待确认，不会重复提交。";return}
         guard row["operation"] as? String=="ONBOARDING_SUBMIT",NativeChannelOnboardingPolicy.number(row["guild_kind"])==Int64(scope.guildKind),row["guild_id"] as? String==scope.guildID.rawValue,NativeChannelOnboardingPolicy.number(row["object_id"])==0,
               let hash=row["request_hash"] as? String,NativeOnboardingSnapshot.hash(hash),let result=row["result"] as? [String:Any],result["request_id"] as? String==command.id,result["state"] as? String=="APPLIED",result["viewer_id"] as? String==String(context.session.accountID),result["guild_id"] as? String==scope.guildID.rawValue,NativeChannelOnboardingPolicy.number(result["guild_kind"])==Int64(scope.guildKind),NativeChannelOnboardingPolicy.number(result["submitted"])==1,result["configuration_hash"] as? String==command.configurationHash,result["effects_state"] as? String=="NONE",
               let roles=result["granted_role_ids"] as? [String],roles.isEmpty,let channels=result["joined_channel_ids"] as? [String],channels.isEmpty,

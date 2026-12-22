@@ -13,13 +13,11 @@ public struct WalkingNavigationProgress: Equatable {
     public static func estimate(route: SearchRoutePreview, fix: RoamDeviceFix, destination: RoamCoordinate) -> Self? {
         guard !route.isStraightLine, route.coordinates.count >= 2, route.distanceMeters > 0 else { return nil }
         let points = route.coordinates
-        let lengths = zip(points, points.dropFirst()).map { SearchRoutePreview.distance($0, $1) }
-        let total = lengths.reduce(0, +)
-        guard total > 0 else { return nil }
         var best = Double.infinity, along = 0.0, traversed = 0.0
         let latitudeScale = 111_195.0
         let longitudeScale = latitudeScale * max(0.00001, abs(cos(fix.coordinate.latitude * .pi / 180)))
-        for index in lengths.indices {
+        for index in 0..<(points.count - 1) {
+            let length = SearchRoutePreview.distance(points[index], points[index + 1])
             func offset(_ point: RoamCoordinate) -> (Double, Double) {
                 var longitude = point.longitude - fix.coordinate.longitude
                 if longitude > 180 { longitude -= 360 }; if longitude < -180 { longitude += 360 }
@@ -29,10 +27,11 @@ public struct WalkingNavigationProgress: Equatable {
             let dx = b.0 - a.0, dy = b.1 - a.1, square = dx * dx + dy * dy
             let t = square > 0 ? min(1, max(0, -(a.0 * dx + a.1 * dy) / square)) : 0
             let distance = hypot(a.0 + t * dx, a.1 + t * dy)
-            if distance < best { best = distance; along = traversed + lengths[index] * t }
-            traversed += lengths[index]
+            if distance < best { best = distance; along = traversed + length * t }
+            traversed += length
         }
-        let fraction = min(1, max(0, along / total))
+        guard traversed > 0 else { return nil }
+        let fraction = min(1, max(0, along / traversed))
         var stepIndex: Int?, stepDistance = 0.0
         for (index, step) in route.steps.enumerated() {
             stepDistance += step.distanceMeters

@@ -11,8 +11,8 @@ public enum L01Frame {
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),
         CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error"]),
         CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "error", "signed-out"]),
-        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out"]),
-        CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "code", "code-filled", "code-error", "code-loading", "consent"]),
+        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out", "live", "live-dm"]),
+        CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "code", "code-filled", "code-error", "code-loading", "consent"] + L01LoginFixture.passwordStates),
         CheinPageSpec(id: "onb-hero", title: "欢迎", states: ["normal"]),
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
         CheinPageSpec(id: "onb-stamp", title: "第一枚印", states: ["normal", "stamp-approx", "stamp-manual", "stamp-done"]),
@@ -102,6 +102,15 @@ struct L01Screen: View {
         }
     }
 
+    /// `live` and `live-dm`: the page of the signed-in app with scripted answers, for the picture pairs.
+    @ViewBuilder private var sampleChannel: some View {
+        #if DEBUG
+        if state.hasPrefix("live") { U3ChannelLiveSampleRoot() } else { ChannelRoot(state: state) }
+        #else
+        ChannelRoot(state: state)
+        #endif
+    }
+
     @ViewBuilder private var localPage: some View {
         switch id {
         case "home": HomePage(state: state)
@@ -111,8 +120,8 @@ struct L01Screen: View {
         case "template": TemplateRoot(state: state)
         case "me": MeRoot(state: state)
         case "channel":
-            if case .host = loginHost { L01LinkedPage(id: "im-list") }
-            else { ChannelRoot(state: state) }
+            if case .host = loginHost { U3ChannelLiveRoot() }
+            else { sampleChannel }
         case "login": loginPage
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")

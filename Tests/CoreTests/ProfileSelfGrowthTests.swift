@@ -33,7 +33,7 @@ import XCTest
                          progress:String=#"{"level":4,"totalCheckins":12,"totalMileage":13.45,"streakDays":2}"#) throws->ProfileSelfGrowthSummary {
         .init(.init(center:.content(try JSONDecoder().decode(GrowthCenterRecord.self,from:Data(center.utf8))),progress:.content(try JSONDecoder().decode(GrowthPlayProgress.self,from:Data(progress.utf8))),completed:.failure(.failed),rank:.failure(.failed)))
     }
-    private func waitPending() async { for _ in 0..<100 where reader.pending == nil {await Task.yield()};XCTAssertNotNil(reader.pending) }
+    private func waitPending() async { await waitUntil("reader.pending is set") { reader.pending != nil };XCTAssertNotNil(reader.pending) }
     func testSixMetricsUseExactSourceValues() throws { let s=try summary();XCTAssertEqual(s.level,4);XCTAssertEqual(s.experience,2450);XCTAssertEqual(s.points,700);XCTAssertEqual(s.checkins,12);XCTAssertEqual(s.mileage,13.45);XCTAssertEqual(s.streakDays,2) }
     func testKnownZeroIsPreservedInsteadOfUnknown() throws {
         let s=try summary(center:#"{"growth":{"levelNo":0,"expValue":0},"points":0,"badges":[],"missions":[]}"#,progress:#"{"level":0,"totalCheckins":0,"totalMileage":0,"streakDays":0}"#)

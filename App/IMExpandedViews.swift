@@ -273,7 +273,7 @@ func imShownName(_ name: String) -> String {
                     }
                 }
             }
-            if showsAdmissionEntry && focus == nil { admissionSection }
+            if UnservedMessagesEntryGate.showsAdmission(entry: showsAdmissionEntry) && focus == nil { admissionSection }
             if replyPolicy.isSystemNotice {
                 Section { Text("im.reply.systemNotice").accessibilityIdentifier("im.reply.controlsNotice") }
             }
@@ -316,7 +316,7 @@ func imShownName(_ name: String) -> String {
                 }
                 }
             }
-            if !writerReady && !showsAdmissionEntry && !replyPolicy.isSystemNotice && !hasPendingState {
+            if !writerReady && !UnservedMessagesEntryGate.showsAdmission(entry: showsAdmissionEntry) && !replyPolicy.isSystemNotice && !hasPendingState {
                 CYEmptyState(systemImage: "bubble.left.and.exclamationmark.bubble.right", "d7.chatInfo.unavailable")
             }
         }

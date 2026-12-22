@@ -441,7 +441,7 @@ private enum G1CMIPasteboard {
 // MARK: - light A1 pieces
 
 private enum G1CMIMetric {
-    /// The A1 page margin (`margin: 0 20px`, CheinSealMetric.side).
+    /// The A1 page margin (CheinSealMetric.side).
     static let side = CheinSealMetric.side
     /// `.a1-row .li` stone tile (通知).
     static let stone = CheinSealTone.tileStone

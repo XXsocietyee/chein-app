@@ -2,7 +2,7 @@ import CheinRoute
 import Foundation
 import SwiftUI
 
-/// One visit at the door, from the photo to the last answer. Nothing is written until 存好 (or 看不到了).
+/// One visit at the door, from the photo to the last answer. Nothing is written until 保存.
 struct Studio2SiteVisit: Identifiable, Equatable {
     let chapterID: String
     let number: Int
@@ -14,22 +14,17 @@ struct Studio2SiteVisit: Identifiable, Equatable {
     /// DEBUG sample only: a bundled picture instead of a photo.
     var samplePicture: String?
     var answers: [Studio2SiteQuestion: Bool] = [:]
-    var answerGone = false
     var cameraRefused = false
 
     var id: String { chapterID }
     var hasPhoto: Bool { photo != nil || samplePicture != nil }
-    var isDone: Bool { !answerGone && step > questions.count }
+    var isDone: Bool { step > questions.count }
     var question: Studio2SiteQuestion? { step >= 1 && step <= questions.count ? questions[step - 1] : nil }
 
-    /// Records an answer and moves on; 看不到了 on the first question ends the visit.
+    /// Records an answer and moves on to the next question (or the summary).
     mutating func answer(_ yes: Bool) {
-        guard !answerGone, let question else { return }
+        guard let question else { return }
         answers[question] = yes
-        if question == .answerVisible && !yes {
-            answerGone = true
-            return
-        }
         step += 1
     }
 
@@ -38,7 +33,6 @@ struct Studio2SiteVisit: Identifiable, Equatable {
         photo = nil
         samplePicture = nil
         answers = [:]
-        answerGone = false
     }
 }
 
@@ -262,7 +256,7 @@ final class Studio2SiteModel: ObservableObject {
         return task
     }
 
-    /// Keeps the visit: the cleaned photo, the answers and the time. 看不到了 keeps it too, as not counting.
+    /// Keeps the visit: the cleaned photo, the answers and the time.
     /// The door changes at once; when the phone cannot write it, the change is taken back and false is returned
     /// (the page then says so and keeps the visit open).
     func keep(_ visit: Studio2SiteVisit) async -> Bool {
@@ -278,9 +272,9 @@ final class Studio2SiteModel: ObservableObject {
         let previousHours = site.hours[chapterID]
         let name = (visit.photo != nil && !isSample) ? (try? Studio2SiteStore.photoName(chapterID: chapterID)) : nil
         let check = Studio2SiteCheck(chapterID: chapterID, placeKey: key, checkedAt: Date(), photoFile: name,
-                                     answers: visit.answers, answerGone: visit.answerGone)
+                                     answers: visit.answers)
         site.checks[chapterID] = check
-        // 轮椅进得去吗？ fills the hours page's 轮椅 when the author has not set it.
+        // 轮椅可通行？ fills the hours page's 轮椅通行 when the author has not set it.
         var hours = site.hours(for: door.chapter)
         if hours.wheelchair == nil, let wheel = visit.answers[.wheelchair] {
             hours.wheelchair = wheel ? .level : .steps
@@ -288,7 +282,7 @@ final class Studio2SiteModel: ObservableObject {
         }
         if let name, let photo = visit.photo { photos[name] = photo }
         now = Date()
-        justChecked = visit.answerGone ? nil : chapterID
+        justChecked = chapterID
         if isSample {
             if let picture = visit.samplePicture { samplePictures[chapterID] = picture }
             return true
@@ -376,8 +370,8 @@ final class Studio2SiteModel: ObservableObject {
         }
         let draft = Studio2Draft(id: "sample", title: "雨夜的来信", chapters: [
             Studio2Chapter(id: "c1", title: "外滩源", place: places[0], blocks: [.placeGate, text("门口捡到一封没有署名的信。")]),
-            Studio2Chapter(id: "c2", title: "钟楼下", place: places[1], blocks: [.placeGate, .puzzle(Studio2Puzzle(question: "楼顶的大钟有几面？", answers: ["4"]))]),
-            Studio2Chapter(id: "c3", title: "靠窗的位子", place: places[2], blocks: [.placeGate, .puzzle(Studio2Puzzle(question: "门牌上写的是几号？", answers: ["21"]))]),
+            Studio2Chapter(id: "c2", title: "钟楼下", place: places[1], blocks: [.placeGate, text("信封里只有一张旧船票。")]),
+            Studio2Chapter(id: "c3", title: "靠窗的位子", place: places[2], blocks: [.placeGate, text("二楼靠窗的位子上，有人留了一杯茶。")]),
             Studio2Chapter(id: "c4", title: "外白渡桥", place: places[3], blocks: [.placeGate, text("桥上的风很大。")]),
         ])
         let day: TimeInterval = 86_400

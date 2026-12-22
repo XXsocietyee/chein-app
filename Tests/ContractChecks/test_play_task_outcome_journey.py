@@ -9,7 +9,10 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
     def read(self, path): return (ROOT / path).read_text()
     def test_normal_result_host_survives_missing_node_during_readback(self):
         source = self.read('App/PlayExperienceView.swift').split('@MainActor private struct PlayExperienceNodeView:', 1)[1]
-        self.assertIn('List {\n            PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)', source)
+        # QA-095: first in the list, shown only when there is something to report (Core `showsCard`).
+        self.assertIn('List {\n            // QA-095: the result card only when there is something to report; an open stop starts with its story.\n'
+                      '            if showsOutcomeCard {\n                PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)', source)
+        self.assertIn('PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,', source)
         self.assertLess(source.index('PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)'), source.index('if let node {'))
         self.assertIn('await model.submit(review)', source)
         self.assertIn('PlayExperienceNodeView(nodeID: id, model: model', self.read('App/PlayExperienceView.swift'))
@@ -44,7 +47,7 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
             for lang in ['en', 'zh-Hans']:
                 row = strings[key]['localizations'][lang]['stringUnit']
                 self.assertEqual(row['state'], 'translated'); self.assertTrue(row['value'])
-        self.assertIn('does not resend', strings['detail.unknown']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('doesn’t send it again', strings['detail.unknown']['localizations']['en']['stringUnit']['value'])
         self.assertIn('does not mean', strings['detail.failed']['localizations']['en']['stringUnit']['value'])
 
     def test_read_only_action_has_current_owner_visit_and_consumption(self):

@@ -67,11 +67,7 @@ final class MapPublicLayerLaunchTests: XCTestCase {
     }
 
     private func settle(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
-        for _ in 0..<1000 {
-            if condition() { return }
-            await Task.yield()
-        }
-        XCTFail("Request did not reach the expected state", file: file, line: line)
+        await waitUntil("the request to reach the expected state", file: file, line: line) { condition() }
     }
 
     private func makeService(_ wire: Wire) throws -> MapPublicLayerService {

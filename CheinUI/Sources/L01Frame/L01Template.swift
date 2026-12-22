@@ -478,10 +478,14 @@ struct L01TplCover: View {
 struct L01TplAmbient: View {
     let tint: Color
     var picture: String? = nil
+    /// A live cover; the plain ground shows while it loads and when it fails.
+    var remote: URL? = nil
 
     var body: some View {
         if let picture {
-            photo(picture)
+            photo { CheinPicture(picture) }
+        } else if let remote {
+            photo { CheinRemotePicture(url: remote) { _ in Color.clear } }
         } else {
             wash
         }
@@ -489,10 +493,10 @@ struct L01TplAmbient: View {
 
     /// proto `.amb > i.img > b`: the cover blurred 46 px, saturate 1.35, brightness 0.72 at 0.9, under a
     /// 15% → 45% → ground (78%) wash; the cross-fade is the caller's `.transition(.opacity)`.
-    private func photo(_ path: String) -> some View {
+    private func photo<Picture: View>(@ViewBuilder _ picture: () -> Picture) -> some View {
         ZStack {
             CheinColor.ground
-            CheinPicture(path)
+            picture()
                 .padding(-CheinSpace.rowHeight * 1.8)
                 .blur(radius: 46)
                 .saturation(1.35)

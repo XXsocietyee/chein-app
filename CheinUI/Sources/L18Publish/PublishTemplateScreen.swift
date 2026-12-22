@@ -278,25 +278,30 @@ struct PublishTemplateScreen: View {
                     .padding(.bottom, 6)
             }
             CheinButton(CheinCopy(zh: "开始创建", en: "Start creating").text(lang), action: startCreating)
-            Button {
-                guard pushed == nil else { return }
-                opened = CheinLink.to("game-import")
-                pushed = L18Route("game-import")
-            } label: {
-                Label {
-                    Text(CheinCopy(zh: "导入已有游戏", en: "Import a game").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                } icon: {
-                    Image(systemName: "doc.badge.plus")
-                        .font(.chein(.subhead, weight: .semibold))
-                }
-                .foregroundStyle(CheinColor.accent)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(L18PressStyle())
+            // Owner 2026-12-22 (#823): no 导入已有游戏 where the import is hidden (App Store build).
+            if CheinSessionPage.gameImportShown { importButton }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var importButton: some View {
+        Button {
+            guard pushed == nil else { return }
+            opened = CheinLink.to("game-import")
+            pushed = L18Route("game-import")
+        } label: {
+            Label {
+                Text(CheinCopy(zh: "导入已有游戏", en: "Import a game").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+            } icon: {
+                Image(systemName: "doc.badge.plus")
+                    .font(.chein(.subhead, weight: .semibold))
+            }
+            .foregroundStyle(CheinColor.accent)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L18PressStyle())
     }
 
     private var orbit: some View {

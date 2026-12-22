@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Counts use participation dates, not purchase dates. Only dates returned by the server are shown."
+            "value": "Counts use participation dates, not purchase dates."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按参与日期统计，不是下单日期。仅展示服务端返回的日期。"
+            "value": "按参与日期统计，不是下单日期。"
           }
         }
       }

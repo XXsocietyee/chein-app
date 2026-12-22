@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original-request reading is unavailable for this account, editor target or current read permission. This does not mean the local record is empty."
+            "value": "This request can't be viewed with this account, editor target or access. That doesn't mean there's no record on this device."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号、编辑目标或读取权限不支持查看原请求。这不代表本机没有记录。"
+            "value": "当前账号、编辑对象或权限不支持查看此请求。这不代表此设备上没有记录。"
           }
         }
       }
@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the original saved requests and their captured summaries. A matching server receipt confirms only that immutable release. Current approval is stated at the last successful check; public listing and player access are not established here."
+            "value": "Shows only saved requests and their summaries. A matching result confirms only that unchangeable release. Approval is as of the last successful check; it doesn't mean the release is public or open to players."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里只读原请求和当时保存的摘要。匹配的服务端回执仅确认该不可变版本；审核状态以最后一次成功查询为准，不代表公开上架或玩家可进入。"
+            "value": "这里只显示保存的请求及当时的摘要。匹配的结果只确认这个不可变版本；审核状态以最后一次成功查询为准，不代表已公开上架或玩家可进入。"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result unconfirmed. The exact request remains saved. No result, NOT_FOUND or a failed check does not prove success or failure."
+            "value": "Not confirmed yet. The request is still saved. No result, not found or a failed check doesn't prove success or failure."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果尚未确认。原请求仍已保存；无结果、未找到或查询失败均不能确认发布成功或失败。"
+            "value": "结果待确认。请求仍已保存；无结果、未找到或查询失败都不能确认发布成功或失败。"
           }
         }
       }
@@ -143,13 +143,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved server receipt"
+            "value": "Saved result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的服务端回执"
+            "value": "已保存的结果"
           }
         }
       }
@@ -211,13 +211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check only the latest original request"
+            "value": "Check the latest request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅查询最新一条原请求的状态"
+            "value": "查询最新一条请求的结果"
           }
         }
       }
@@ -228,13 +228,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original request…"
+            "value": "Checking the result…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查询原请求…"
+            "value": "正在查询结果…"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最新保存的原请求"
+            "value": "最新保存的请求"
           }
         }
       }
@@ -330,13 +330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved immutable release ID"
+            "value": "Saved version number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的不可变版本 ID"
+            "value": "已保存的版本编号"
           }
         }
       }
@@ -347,13 +347,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求 ID"
+            "value": "编号"
           }
         }
       }

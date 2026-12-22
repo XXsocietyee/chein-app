@@ -208,15 +208,15 @@ import SwiftUI
                     .disabled(unready)
                     .accessibilityIdentifier("channel.message.originalImageEntry")
             }
-            if let video = expanded?.videoCoordinator?(history.conversation.id), video.isCurrent {
+            if UnservedMessagesEntryGate.showsMediaComposer, let video = expanded?.videoCoordinator?(history.conversation.id), video.isCurrent {
                 Button("d7.channelChat.video", systemImage: "video") { videoPresented = true }
                     .disabled(unready)
             }
-            if let voice = expanded?.voiceCoordinator?(history.conversation.id), voice.isCurrent {
+            if UnservedMessagesEntryGate.showsMediaComposer, let voice = expanded?.voiceCoordinator?(history.conversation.id), voice.isCurrent {
                 Button("d7.channelChat.voice", systemImage: "waveform") { voicePresented = true }
                     .disabled(unready)
             }
-            if let file = expanded?.fileCoordinator?(history.conversation.id), file.isCurrent {
+            if UnservedMessagesEntryGate.showsMediaComposer, let file = expanded?.fileCoordinator?(history.conversation.id), file.isCurrent {
                 Button("d7.channelChat.file", systemImage: "doc") { filePresented = true }
                     .disabled(unready)
             }
@@ -236,7 +236,7 @@ import SwiftUI
                     .disabled(unready)
                     .accessibilityIdentifier("channel.message.originalPollEntry")
             }
-            if expanded?.chainCoordinator != nil {
+            if UnservedMessagesEntryGate.showsSignUpLists, expanded?.chainCoordinator != nil {
                 Button("d7.channelChat.chain", systemImage: "list.number") { chainPresented = true }
                     .disabled(unready)
                     .accessibilityIdentifier("channel.message.originalChainEntry")

@@ -226,7 +226,7 @@ import XCTest
         let model = coordinator(service, journal)
         service.delayOwned = true
         let old = Task { await model.openManagement() }
-        for _ in 0..<100 where service.delayedOwned == nil { await Task.yield() }
+        await waitUntil("service.delayedOwned is set") { service.delayedOwned != nil }
         let pending = try XCTUnwrap(service.delayedOwned)
         XCTAssertEqual(model.ownedReadState, .loading)
         service.ownedValues = [RecoveryPresentationService.grant]

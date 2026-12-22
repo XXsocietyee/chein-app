@@ -29,8 +29,8 @@ enum L03FogText {
     static let layers = CheinCopy(zh: "图层", en: "Layers")
     static let title = CheinCopy(zh: "地图显示", en: "Map display")
     static let fog = CheinCopy(zh: "迷雾", en: "Fog")
-    static let fogSub = CheinCopy(zh: "关掉也照样记录", en: "Still recording when off")
-    static let earlier = CheinCopy(zh: "以前走亮的地方", en: "Places you lit before")
+    static let fogSub = CheinCopy(zh: "关闭后仍会记录", en: "Still recording when off")
+    static let earlier = CheinCopy(zh: "已点亮的区域", en: "Places you've lit")
     static let earlierSub = CheinCopy(zh: "来自你的全部漫游", en: "From all your walks")
     static let close = CheinCopy(zh: "关闭", en: "Close")
 }
@@ -47,7 +47,9 @@ struct L03FogLayersButton: View {
     }
 }
 
-/// 地图显示: a system sheet (grabber, Close leading, title in the middle) with one inset group of two switches.
+/// 地图显示: a system sheet (grabber, Close leading, title in the middle) over one card of two switch rows
+/// (proto `zzzzz-fog-memory-1222.js` `.fm-gl` / `.fm-row`: card 16 pt in from the sides, radius 16, rows 12 / 14 pt
+/// padding, at least 48 pt, a hairline between them, 15 pt title and a 12 pt grey line).
 struct L03MapDisplaySheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -57,16 +59,19 @@ struct L03MapDisplaySheet: View {
 
     var body: some View {
         L03SheetNav {
-            Form {
-                Section {
+            ScrollView {
+                L03CardGroup {
                     row(L03FogText.fog, L03FogText.fogSub, on: $fog)
                         .accessibilityIdentifier("roam.mapDisplay.fog")
+                    L03CardDivider()
                     row(L03FogText.earlier, L03FogText.earlierSub, on: $earlier)
                         .accessibilityIdentifier("roam.mapDisplay.earlier")
                 }
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            .cheinListSkin()
             .scrollBounceBehavior(.basedOnSize)
+            .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(L03FogText.title.text(lang))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { closeButton }
@@ -92,7 +97,7 @@ struct L03MapDisplaySheet: View {
         Toggle(isOn: on) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.text(lang))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(note.text(lang))
                     .font(.chein(.caption))
@@ -100,9 +105,40 @@ struct L03MapDisplaySheet: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        // Black, white and grey only: a grey track instead of the system green.
-        .tint(CheinColor.textSecondary)
-        .frame(minHeight: CheinHit.minimum)
+        .toggleStyle(.chein)
+        .modifier(L03CardRow())
+    }
+}
+
+/// `.fm-gl`: one rounded card (radius 16, raised fill) 16 pt in from the sheet's sides. Shared by the walk's sheets.
+struct L03CardGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// `.fm-row`: 12 pt top and bottom, 14 pt sides, at least 48 pt tall.
+struct L03CardRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, CheinRadius.s)
+            .padding(.horizontal, CheinSpace.bannerInset)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - 10, alignment: .leading)
+    }
+}
+
+/// `.fm-row + .fm-row`: the hairline between two rows.
+struct L03CardDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(CheinColor.separator)
+            .frame(height: 0.5)
+            .accessibilityHidden(true)
     }
 }
 

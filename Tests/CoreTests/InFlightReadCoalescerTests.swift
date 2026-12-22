@@ -196,6 +196,7 @@ final class InFlightReadCoalescerTests: XCTestCase {
                 return 1
             }
         }
+        while reads.waiterCount("k") < 2 { await Task.yield() } // the second call has joined before the read fails
         pause.resume()
         let firstResult = await first.result
         let secondResult = await second.result
@@ -221,8 +222,11 @@ final class InFlightReadCoalescerTests: XCTestCase {
         let first = Task { try await service.banners() }
         await transport.waitUntilPaused()
         let second = Task { try await service.banners() }
-        let deadline = Date().addingTimeInterval(0.5)
-        while Date() < deadline { await Task.yield() }
+        // Resume only after the second call has joined; otherwise it sends on its own.
+        let reads = try XCTUnwrap(Mirror(reflecting: service).descendant("reads") as? InFlightReadCoalescer<InFlightHTTPBody>)
+        let key = InFlightReadKey.fields(method: "POST", path: "api/common/banner",
+                                         fields: ["showType": "1", "linkType": "0"], token: nil, tag: "false")
+        await waitUntil("the second call to join the first read") { reads.waiterCount(key) == 2 }
         XCTAssertEqual(transport.sends, 1)
         transport.resume()
         _ = try await first.value

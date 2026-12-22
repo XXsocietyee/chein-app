@@ -7,7 +7,7 @@ import CheinAssets
 import UIKit
 #endif
 
-// Live data for the u3 chat pages (U3ChannelChatView, U3TeamChat). The app registers `U3ChatLiveData`
+// Live data for the chat pages (L06ChatView with a real conversation, see ChatLive.swift). The app registers `U3ChatLiveData`
 // (App/CheinDataL06MessagesLive.swift, built on the existing message engine). Nothing here imports Core: the app maps
 // its engine values onto the plain values below. With nothing registered the pages keep their sample states
 // (previews, CheinHost) or say that messages are unavailable (release).
@@ -15,8 +15,24 @@ import UIKit
 // MARK: - Values
 
 /// What kind of chat a conversation is. `team`: a team's own chat (no leave, nothing about the game's clues or places).
-public enum U3ChatLiveKind: Sendable, Equatable {
+public enum U3ChatLiveKind: String, Sendable, Equatable {
     case direct, group, team, system
+
+    /// The `kind` a list puts into the route; nil when it did not say.
+    init?(param: String?) {
+        guard let param, let kind = U3ChatLiveKind(rawValue: param) else { return nil }
+        self = kind
+    }
+
+    /// The kind of a row in the message list; nil when the server named one the app does not know.
+    init?(_ row: L06LiveConversationKind) {
+        switch row {
+        case .group: self = .group
+        case .system: self = .system
+        case .direct, .merchant: self = .direct
+        case .other: return nil
+        }
+    }
 }
 
 /// The conversation row the chat opens with. Empty `title` = the server sent no name.
@@ -231,12 +247,15 @@ public struct U3ChatLiveRoute: Sendable, Equatable, Identifiable {
     public let title: String
     /// One line under the name (the theme's place name); empty when the server sent none.
     public let detail: String
+    /// The theme's picture for the route sheet; an https address or nil.
+    public let cover: URL?
     public var id: Int { topicID }
 
-    public init(topicID: Int, title: String, detail: String = "") {
+    public init(topicID: Int, title: String, detail: String = "", cover: URL? = nil) {
         self.topicID = topicID
         self.title = title
         self.detail = detail
+        self.cover = cover
     }
 }
 
@@ -395,8 +414,8 @@ public protocol U3ChatLiveData: AnyObject {
     /// the list's unread count is out of date and must not stop the mark.
     func markRead(conversationID: Int, afterNewMessages: Bool) async
     func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome
-    /// `messageID` nil: the latest message someone else sent.
-    func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome
+    /// `messageID` nil: the latest message someone else sent. `reason`: the approved reason the person chose.
+    func report(messageID: Int?, reason: String, conversationID: Int) async -> U3ChatLiveOutcome
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome
     /// Hides the chat from this person's list only; the next message brings it back.
     func hide(conversationID: Int) async -> U3ChatLiveOutcome
@@ -462,24 +481,13 @@ public enum U3ChatLive {
         return (conversation, message)
     }
 
-    /// The cover of a route card: the lane's bundled cover for sample topics, none for a live message.
-    static func cover(_ bubble: L06Bubble) -> String {
-        if bubble.id.hasPrefix(prefix) { return noCover }
-        return L06ChatPhoto.topicCovers[bubble.topicID ?? ""] ?? "fe-night.jpg"
-    }
+    /// A picture this page reads itself: a message's, a local one, or none at all (a grey tile).
+    static func isLivePath(_ path: String) -> Bool { path.hasPrefix(prefix) }
 
-    /// The page for a live conversation from the 消息 list, or nil when the live chat is not registered
-    /// (the catalog then keeps the old screen).
-    public static func entry(conversationID: Int) -> AnyView? {
-        guard conversationID > 0, let live = U3ChatLive.data, live.isSignedIn else { return nil }
-        return AnyView(U3ChatLiveEntry(conversationID: conversationID))
-    }
-
-    static func route(conversationID: Int, kind: U3ChatLiveKind) -> L06Route {
-        var params: [String: String] = ["conversation": String(conversationID)]
-        if kind == .team { params["team"] = "1" }
-        let room = kind == .group || kind == .team
-        return L06Route(pageID: room ? "channel-chat" : "im-chat", state: "normal", params: params)
+    /// The page for a real conversation, or nil when the live chat is not registered or nobody is signed in.
+    static func entry(conversationID: Int, route: L06Route) -> AnyView? {
+        guard conversationID > 0, let data, data.isSignedIn else { return nil }
+        return AnyView(U3ChatLiveEntry(conversationID: conversationID, route: route))
     }
 }
 
@@ -501,47 +509,36 @@ enum U3ChatLiveNames {
         return value
     }
 
-    static func letter(_ id: String) -> String? { name(id).map { String($0.prefix(1)) } }
+    /// What a real chat calls an author: the server's name, never a sample one.
+    static func display(_ id: String) -> CheinCopy {
+        if let name = name(id) { return CheinCopy(zh: name, en: name) }
+        switch id {
+        case "me": return CheinCopy(zh: "我", en: "Me")
+        case "sys": return CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
+        default: return CheinCopy(zh: "用户", en: "Member")
+        }
+    }
+
+    /// Width / height of the pictures read so far, by path: a row keeps its size when it scrolls back in.
+    nonisolated(unsafe) static var aspects: [String: CGFloat] = [:]
 
     static func clear() {
         table = [:]
         pictures = [:]
         localPictures = [:]
+        aspects = [:]
     }
 
     /// Pictures written on this device and not answered yet, by local id (the preview while sending).
     nonisolated(unsafe) static var localPictures: [String: Data] = [:]
 }
 
-/// Opens a live conversation once its kind is known (a group opens the group chat).
-@MainActor
-struct U3ChatLiveEntry: View {
-    let conversationID: Int
-    @State private var kind: U3ChatLiveKind?
-
-    var body: some View {
-        Group {
-            if let kind {
-                U3ChannelChatView(kind: kind == .group || kind == .team ? .room : .direct,
-                                  route: U3ChatLive.route(conversationID: conversationID, kind: kind))
-            } else {
-                U3ChannelChatDirectSkeleton()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CheinColor.ground.ignoresSafeArea())
-            }
-        }
-        .task(id: conversationID) {
-            guard kind == nil else { return }
-            let row = await U3ChatLive.data?.conversation(id: conversationID)
-            kind = row?.kind ?? .direct
-        }
-    }
-}
-
 /// A picture in a chat: a live message's picture is read through the engine; anything else is a bundled path.
 struct U3ChatLivePhoto: View {
     let path: String
     var mode: ContentMode = .fill
+    /// The picture's own size once it is read.
+    var onSize: (CGSize) -> Void = { _ in }
     #if canImport(UIKit)
     @State private var image: UIImage?
     #endif
@@ -558,6 +555,7 @@ struct U3ChatLivePhoto: View {
                 if let bytes = U3ChatLiveNames.localPictures[String(path.dropFirst(U3ChatLive.localPicturePrefix.count))],
                    let picked = UIImage(data: bytes) {
                     Color.clear.overlay { Image(uiImage: picked).resizable().aspectRatio(contentMode: mode) }.clipped()
+                        .onAppear { onSize(picked.size) }
                 }
                 #endif
             }
@@ -579,7 +577,12 @@ struct U3ChatLivePhoto: View {
             .task(id: path) {
                 let bytes = await U3ChatLive.data?.picture(messageID: ids.message, conversationID: ids.conversation)
                 #if canImport(UIKit)
-                if let bytes, let decoded = UIImage(data: bytes) { image = decoded } else { missing = true }
+                if let bytes, let decoded = UIImage(data: bytes) {
+                    image = decoded
+                    onSize(decoded.size)
+                } else {
+                    missing = true
+                }
                 #else
                 missing = bytes == nil
                 #endif
@@ -590,159 +593,29 @@ struct U3ChatLivePhoto: View {
     }
 }
 
-/// The lane's route sheet with live rows: search, loading, empty, error with 重试, more. A tap sends and closes.
-struct U3ChatLiveRouteList: View {
-    @Environment(\.cheinLang) private var lang
-    let load: @MainActor (_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage?
-    let choose: (U3ChatLiveRoute) -> Void
-
-    @State private var query = ""
-    @State private var rows: [U3ChatLiveRoute] = []
-    @State private var nextPage = 1
-    @State private var hasMore = false
-    @State private var loading = false
-    @State private var failed = false
-    @State private var loaded = false
-
-    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
-
-    var body: some View {
-        List {
-            ForEach(rows) { row in
-                Button { choose(row) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.title).font(.chein(.body))
-                        if !row.detail.isEmpty {
-                            Text(row.detail).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(t("发送这条路线", "Sends this route"))
-            }
-            if hasMore, !failed {
-                Button { Task { await read(reset: false) } } label: {
-                    HStack(spacing: 6) {
-                        if loading { ProgressView().controlSize(.small) }
-                        Text(t("加载更多", "Load more"))
-                    }
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(.plain)
-                .disabled(loading)
-            }
-        }
-        .cheinListSkin()
-        .searchable(text: $query, prompt: t("搜索路线", "Search routes"))
-        .overlay {
-            if rows.isEmpty {
-                if loading {
-                    ProgressView()
-                } else if failed {
-                    ContentUnavailableView {
-                        Label(t("路线没有加载", "Routes didn't load"), systemImage: "map")
-                    } actions: {
-                        Button(t("重试", "Try again")) { Task { await read(reset: true) } }
-                            .buttonStyle(CheinButtonStyle(.primary))
-                    }
-                } else if loaded {
-                    if query.isEmpty {
-                        ContentUnavailableView(t("还没有路线", "No routes yet"), systemImage: "map")
-                    } else {
-                        ContentUnavailableView.search(text: query)
-                    }
-                }
-            }
-        }
-        .task(id: query) {
-            // A short pause while typing, then one read from the first page.
-            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
-            guard !Task.isCancelled else { return }
-            await read(reset: true)
-        }
-    }
-
-    private func read(reset: Bool) async {
-        if reset {
-            nextPage = 1
-            hasMore = false
-        }
-        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let page = nextPage
-        loading = true
-        failed = false
-        let answer = await load(keyword, page)
-        // A newer search replaced this one.
-        guard !Task.isCancelled, keyword == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-        loading = false
-        loaded = true
-        guard let answer else {
-            failed = true
-            if reset { rows = [] }
-            return
-        }
-        if reset { rows = [] }
-        let known = Set(rows.map(\.topicID))
-        rows += answer.routes.filter { $0.topicID > 0 && !known.contains($0.topicID) }
-        hasMore = answer.hasMore
-        nextPage = page + 1
-    }
-}
-
-/// One picture of the chat for the viewer: the bubble id and its picture path.
-struct U3ChatLivePictureRef: Identifiable, Equatable {
-    let id: String
+/// A picture row: at most `width` × `maxHeight`, in the picture's own proportions once they are known.
+struct U3ChatLiveThumbnail: View {
     let path: String
-}
+    let width: CGFloat
+    let maxHeight: CGFloat
+    @State private var read: CGFloat?
 
-/// Full-screen pictures of a live chat: swipe between them, close in the bar. The lane's own viewer draws bundled
-/// pictures only, so a live chat uses this one.
-struct U3ChatLiveViewer: View {
-    @Environment(\.cheinLang) private var lang
-    let paths: [U3ChatLivePictureRef]
-    @State var current: String
-    /// A picture that got its server id while open (local id → `live-40`): where `current` moves to.
-    var follow: (String) -> String = { $0 }
-    let close: () -> Void
+    private var aspect: CGFloat { min(max(read ?? U3ChatLiveNames.aspects[path] ?? 8 / 5, 0.5), 2.2) }
 
     var body: some View {
-        CheinNavigationRoot {
-            TabView(selection: $current) {
-                ForEach(paths) { item in
-                    U3ChatLivePhoto(path: item.path, mode: .fit)
-                        .tag(item.id)
-                        .accessibilityLabel(lang == .en ? "Photo" : "图片")
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: paths.count > 1 ? .automatic : .never))
-            .onChange(of: paths) { _, now in
-                guard !now.contains(where: { $0.id == current }) else { return }
-                let moved = follow(current)
-                if now.contains(where: { $0.id == moved }) { current = moved }
-            }
-            .background(CheinColor.ground.ignoresSafeArea())
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(lang == .en ? "Close" : "关闭", action: close)
-                }
-            }
+        let height = min(width / aspect, maxHeight)
+        U3ChatLivePhoto(path: path) { size in
+            guard size.width > 0, size.height > 0 else { return }
+            U3ChatLiveNames.aspects[path] = size.width / size.height
+            read = size.width / size.height
         }
-    }
-
-    private var title: String {
-        guard let index = paths.firstIndex(where: { $0.id == current }), paths.count > 1 else { return "" }
-        return "\(index + 1) / \(paths.count)"
+        .frame(width: height * aspect, height: height)
     }
 }
 
 // MARK: - Store
 
-/// One live conversation for the u3 chat. It keeps the server's messages and this device's unsent ones, and writes
+/// One live conversation for the chat page. It keeps the server's messages and this device's unsent ones, and writes
 /// them into the page's existing chat model (`L06ChatBox`), so the layout draws live values the way it draws samples.
 @MainActor
 final class U3ChatLiveStore: ObservableObject {
@@ -809,17 +682,27 @@ final class U3ChatLiveStore: ObservableObject {
     private var inFlight: Set<String> = []
     private weak var box: L06ChatBox?
 
-    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil) {
+    /// Whether options and counts of polls are read. The page shows a poll as its line only, so it asks for none.
+    private let readsPolls: Bool
+
+    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil, readsPolls: Bool = true) {
         self.conversationID = conversationID
         self.data = data
+        self.readsPolls = readsPolls
         hint = kind
     }
 
-    /// From the page's route: `conversation` (a server id) and, for a team's chat, `team`.
-    convenience init(route: L06Route) {
-        let id = route.params["conversation"].flatMap { Int($0) } ?? 0
-        let kind: U3ChatLiveKind? = route.params["team"] != nil ? .team : (route.pageID == "channel-chat" ? .group : nil)
-        self.init(conversationID: id, data: id > 0 ? U3ChatLive.data : nil, kind: kind)
+    /// From the page's route: `conversation` (a server id) and, for a team's chat, `team`. `kind`: what the list said.
+    convenience init(route: L06Route, kind: U3ChatLiveKind? = nil, data: (any U3ChatLiveData)? = nil) {
+        let hint: U3ChatLiveKind? = route.params["team"] != nil ? .team : (kind ?? (route.pageID == "channel-chat" ? .group : nil))
+        self.init(conversationID: Self.conversationID(route), data: Self.source(route, data), kind: hint, readsPolls: false)
+    }
+
+    static func conversationID(_ route: L06Route) -> Int { route.params["conversation"].flatMap { Int($0) } ?? 0 }
+
+    /// Where a route's messages come from; nil for the prototype's samples.
+    static func source(_ route: L06Route, _ data: (any U3ChatLiveData)?) -> (any U3ChatLiveData)? {
+        conversationID(route) > 0 ? (data ?? U3ChatLive.data) : nil
     }
 
     /// True for a real conversation with the live chat registered. Off, the page keeps its sample or unavailable state.
@@ -1093,7 +976,6 @@ final class U3ChatLiveStore: ObservableObject {
         phase = .signedOut
         messages = []
         pending = []
-        renamed = [:]
         polls = [:]
         pollReads = []
         pollRefreshes = []
@@ -1202,6 +1084,7 @@ final class U3ChatLiveStore: ObservableObject {
         pending.remove(at: index)
         U3ChatLiveNames.localPictures[localID] = nil
         push()
+        return true
     }
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
@@ -1214,12 +1097,6 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// The last photo picker could not open (the page says so; a cancelled one says nothing).
     private(set) var pickUnavailable = false
-
-    /// The server bubble id a local picture became once sent (for the open viewer).
-    private(set) var renamed: [String: String] = [:]
-
-    /// Where an open viewer's picture is now: a sent local picture has its server id.
-    func pictureID(following id: String) -> String { renamed[id] ?? id }
 
     /// A failed picture that never became a request (the upload failed): it can only be chosen again or deleted.
     func needsChoosingAgain(_ localID: String) -> Bool {
@@ -1263,7 +1140,10 @@ final class U3ChatLiveStore: ObservableObject {
         if let clientID { pending[index].clientID = clientID }
         switch result {
         case .sent(let message):
-            if case .picture? = pending[index].attachment { renamed[localID] = U3ChatLive.bubbleID(message.id) }
+            // The same picture under its server path: the row keeps its size.
+            if let aspect = U3ChatLiveNames.aspects[U3ChatLive.localPicturePath(localID)] {
+                U3ChatLiveNames.aspects[U3ChatLive.picturePath(conversationID: conversationID, messageID: message.id)] = aspect
+            }
             pending.remove(at: index)
             U3ChatLiveNames.localPictures[localID] = nil
             insertSent(message)
@@ -1311,10 +1191,10 @@ final class U3ChatLiveStore: ObservableObject {
         return outcome
     }
 
-    func report(messageID: Int?) async -> U3ChatLiveOutcome {
+    func report(messageID: Int?, reason: String) async -> U3ChatLiveOutcome {
         guard let data, allowed.report, !busy, current() else { return .unavailable }
         busy = true
-        let outcome = await data.report(messageID: messageID, conversationID: conversationID)
+        let outcome = await data.report(messageID: messageID, reason: reason, conversationID: conversationID)
         busy = false
         return outcome
     }
@@ -1341,7 +1221,7 @@ final class U3ChatLiveStore: ObservableObject {
     // MARK: Polls
 
     private func readPolls(refreshOpen: Bool = false) {
-        guard let data, allowed.poll || kind == .group || kind == .team else { return }
+        guard readsPolls, let data, allowed.poll || kind == .group || kind == .team else { return }
         for message in messages {
             guard case .poll = message.body else { continue }
             let id = message.id
@@ -1395,30 +1275,6 @@ final class U3ChatLiveStore: ObservableObject {
         busy = false
         if outcome == .done { await refreshLatest() }
         return outcome
-    }
-
-    /// The page's poll items, anchored after the line that announces each poll.
-    var pollItems: [U3ChannelChatPoll] {
-        messages.compactMap { message in
-            guard let poll = polls[message.id] else { return nil }
-            return Self.pollItem(poll, author: Self.author(message.sender, kind: kind))
-        }
-    }
-
-    static func pollItem(_ poll: U3ChatLivePoll, author: String) -> U3ChannelChatPoll {
-        let options = poll.options.enumerated().map { index, option in
-            U3ChannelChatPoll.Option(id: index, title: CheinCopy(zh: option.title, en: option.title), votes: max(0, option.votes ?? 0))
-        }
-        return U3ChannelChatPoll(
-            id: U3ChatLive.pollItemID(poll.messageID),
-            author: poll.creatorIsMe ? "me" : author,
-            question: CheinCopy(zh: poll.question, en: poll.question),
-            options: options,
-            mine: poll.myOptionID.flatMap { mine in poll.options.firstIndex { $0.id == mine } },
-            after: U3ChatLive.bubbleID(poll.messageID),
-            deadline: poll.deadline,
-            closed: !poll.open
-        )
     }
 
     // MARK: Mapping into the page's model
@@ -1482,22 +1338,6 @@ final class U3ChatLiveStore: ObservableObject {
             out.append(bubble)
         }
         return out
-    }
-
-    /// hh:mm above each message in the one-person chat.
-    var stamps: [String: String] {
-        var out: [String: String] = [:]
-        for message in messages { if let at = message.sentAt { out[U3ChatLive.bubbleID(message.id)] = Self.clock(at) } }
-        for row in pending { out[row.localID] = Self.clock(row.at) }
-        return out
-    }
-
-    /// The chat's pictures in order (server and local), for the full-screen viewer.
-    var picturePaths: [U3ChatLivePictureRef] {
-        bubbles().compactMap { bubble in
-            guard bubble.kind == .image, let src = bubble.src else { return nil }
-            return U3ChatLivePictureRef(id: bubble.id, path: src)
-        }
     }
 
     /// Local ids of messages whose answer is not confirmed (they draw a check-again mark, not a failure).
@@ -1567,6 +1407,7 @@ final class U3ChatLiveStore: ObservableObject {
         guard let box else { return }
         box.messages = bubbles()
         box.phase = modelPhase
+        box.liveName = title
         box.noMore = !hasMore
         box.loadingEarlier = loadingOlder
         box.loadFailed = olderFailed

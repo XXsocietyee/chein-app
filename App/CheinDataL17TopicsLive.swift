@@ -30,6 +30,10 @@ import L17Topics
         self.session = session
     }
 
+    /// For `AppSession+SelfPlayStart.swift`.
+    var startSession: AppSession? { session }
+    func readTopic(_ id: Int) -> TopicDetail? { details[id] }
+
     var l17SignedIn: Bool {
         guard let session else { return false }
         return session.account != nil && session.walletHistoryReader.scope != nil
@@ -275,9 +279,24 @@ extension L17TopicsLive {
         do {
             let detail: TopicDetail = try await reader.topicDetail(id: id)
             details[id] = detail
+            SelfPlayStartRuntime.shared(for: session).read(detail)
             return .loaded(L17TopicsLiveFormat.topic(detail))
         } catch {
             if (error as? APIError) == .httpStatus(404) || (error as? TopicReadFailure) == .unavailable { return .empty }
+            return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+
+    /// `api/play/theme/history`, the same read as the retired `TopicThemeRecordsView`. A run without a result is still
+    /// being played and has no report yet.
+    func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> {
+        guard let session, l17SignedIn else { return .empty }
+        let reader: TopicSessionReader = session.topicReader
+        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        do {
+            let page: TopicThemeHistoryPage = try await reader.themeHistory(topicID: topicID, beforeSessionID: before)
+            return .loaded(L17LiveRunPage(runs: page.rows.compactMap { L17TopicsLiveFormat.run($0) }, next: page.nextBefore))
+        } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
     }
@@ -354,17 +373,45 @@ enum L17TopicsLiveFormat {
         return ("\(month)月", en)
     }
 
+    private static func day(_ text: String) -> Date? {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.timeZone = BeijingServerTime.beijing
+        format.dateFormat = "yyyy-MM-dd"
+        return format.date(from: text)
+    }
+
+    /// Nil for a run that is still being played.
+    static func run(_ row: TopicThemeRecord) -> L17LiveRun? {
+        let result: L17LiveRun.Result
+        switch row.title {
+        case .server(let name): result = .ending(name)
+        case .completed: result = .cleared
+        case .ended: result = .stopped
+        case .playing:
+            guard row.endedAt != nil else { return nil }
+            result = .stopped
+        }
+        var ended: Date?
+        var hasTime = true
+        if let raw = row.endedAt, raw.count >= 13, let millis = Int64(raw) {
+            ended = Date(timeIntervalSince1970: Double(millis) / 1000)
+        } else {
+            switch BeijingServerTime(row.endedAt) {
+            case .instant(let value): ended = value
+            case .calendarDay(let text): (ended, hasTime) = (day(text), false)
+            case .unknown: break
+            }
+        }
+        return L17LiveRun(id: row.sessionID, result: result, endedAt: ended, hasTime: hasTime, scene: row.sceneName, summary: row.summary)
+    }
+
     static func dateLabel(_ raw: String?) -> (zh: String, en: String) {
         let date: Date?
         switch BeijingServerTime(raw) {
         case .instant(let value): date = value
-        case .calendarDay(let day):
-            let format = DateFormatter()
-            format.locale = Locale(identifier: "en_US_POSIX")
-            format.calendar = Calendar(identifier: .gregorian)
-            format.timeZone = BeijingServerTime.beijing
-            format.dateFormat = "yyyy-MM-dd"
-            date = format.date(from: day)
+        case .calendarDay(let text): date = day(text)
         case .unknown: date = nil
         }
         guard let date else { return (raw ?? "", raw ?? "") }

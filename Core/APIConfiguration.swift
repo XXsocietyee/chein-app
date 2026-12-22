@@ -32,6 +32,8 @@ public enum AuthEndpoint: String {
     case appleNonce = "api/login/apple/nonce"
     case smsSend = "api/sms/send"
     case phone = "api/login/phone"
+    /// chengyin `docs/api/password-sign-in.md` section 1: phone number and the password a member set. Not `.password`.
+    case phonePassword = "api/login/password"
     case userInfo = "api/userInfo"
     case logout = "api/logout"
     // No refresh or Google/Facebook route is invented without a verified server contract.

@@ -20,7 +20,7 @@ public struct L13OrdersRoot: View {
     public var body: some View {
         CheinLaneStack(path: $session.path) {
             L13Page(id: pageID, state: state, params: params)
-                .modifier(L13RootBack())
+                .modifier(L13RootBack(page: pageID))
         } destination: { hop in
             L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
                 .id(hop)
@@ -54,11 +54,15 @@ public struct L13OrdersRoot: View {
 
 /// The root page's back: inside another lane's stack it pops this lane's page, not the outer frame.
 private struct L13RootBack: ViewModifier {
+    let page: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLocalBack) private var localBack
 
     func body(content: Content) -> some View {
-        content.onAppear { session.rootBack = localBack }
+        content.onAppear {
+            session.rootBack = localBack
+            session.rootPage = page
+        }
     }
 }
 
@@ -90,19 +94,21 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state, focus: params["focusId"])
         case CheinLink.to("ticket-detail"):
-            if session.data != nil && session.liveTickets == nil {
+            if state == "focus-missing" {
+                L13TicketNoCode(reason: L13Copy.focusMissing)
+            } else if session.data != nil && session.liveTickets == nil {
                 // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
                 L13TicketDetailLoading()
             } else if let ref = ref ?? (session.data == nil ? session.tickets.first?.id : nil),
                       let ticket = session.tickets.first(where: { $0.id == ref }) {
                 // Without a live provider (review host, previews) a bare link shows the first fixture ticket.
                 if let reason = session.codeBlockReason(for: ref) {
-                    L13StatusBlock(title: reason)
+                    L13TicketNoCode(reason: reason)
                 } else {
                     L13TicketDetailView(state: state, ticket: ticket)
                 }
             } else {
-                L13StatusBlock(title: L13Copy.focusMissing)
+                L13TicketNoCode(reason: L13Copy.focusMissing)
             }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
@@ -115,6 +121,21 @@ struct L13Page: View {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
             }
         }
+    }
+}
+
+/// `ticket-detail` without a code to show: the ticket is not in the wallet, or it was refunded, cancelled or used.
+/// The page keeps its bar and leads to the wallet, where the approved prototype sends this page.
+struct L13TicketNoCode: View {
+    let reason: CheinCopy
+    @EnvironmentObject private var session: L13Session
+
+    var body: some View {
+        L13StatusBlock(title: reason, detail: reason == L13Copy.focusMissing ? L13Copy.focusMissingDetail : nil,
+                       actionTitle: L13Copy.goTickets) {
+            session.goTickets()
+        }
+        .modifier(L13Chrome(title: L13Copy.entryCode, inline: true))
     }
 }
 

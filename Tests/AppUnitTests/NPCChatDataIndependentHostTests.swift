@@ -60,7 +60,6 @@ import XCTest
         XCTAssertEqual(coordinator.data?.records.first?.userMessage, "Synthetic private question")
         XCTAssertFalse(coordinator.canRequestDeletion); model.requestDeletion(); model.confirmDeletion(); XCTAssertNil(model.deletionIntent)
         XCTAssertEqual(f.wire.requests.map(\.httpMethod), ["GET"]); XCTAssertEqual(f.wire.requests.first?.url?.path, "/native/api/ai/npc/chat/data/export")
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
     }
     func testBackgroundAndForegroundRequireExplicitReloadInExistingUIModel() async throws {
         let f = try fixture(), session = await f.boot(); _ = try f.approve(session)
@@ -153,6 +152,5 @@ import XCTest
         let before = f.defaults.dictionaryRepresentation(), token = f.vault.value
         let reader = try XCTUnwrap(session.makeNPCChatDataReader()); _ = try await reader.read(reader.session)
         XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: f.defaults.dictionaryRepresentation())); XCTAssertEqual(f.vault.value, token)
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
     }
 }

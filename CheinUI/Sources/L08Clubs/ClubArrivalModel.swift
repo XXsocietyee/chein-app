@@ -444,9 +444,8 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
         guard !busy else { return .unavailable }
         busy = true
         defer { busy = false }
-        if let account = CheinData.resolve(Studio2Account.self) {
-            guard await account.askForLocation() else { return .denied }
-        }
+        // No agreement asked, no location read: a host that registered nothing is a refusal too.
+        guard let account = CheinData.resolve(Studio2Account.self), await account.askForLocation() else { return .denied }
         return await withCheckedContinuation { (continuation: CheckedContinuation<Result, Never>) in
             waiting = continuation
             manager.delegate = self

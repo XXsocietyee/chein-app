@@ -246,9 +246,6 @@ public protocol L06MessagesData: AnyObject {
     /// im-list: the player's conversations, newest first is not required (the page sorts).
     func conversations() async -> CheinLoad<[L06LiveConversation]>
 
-    /// im-list → im-chat: the session's own chat screen for one conversation, or nil when unavailable.
-    func chatDestination(conversationID: Int) -> AnyView?
-
     /// post-detail: one Square post and its first page of comments.
     func postDetail(id: Int, community: Bool) async -> L06LivePostRead
 

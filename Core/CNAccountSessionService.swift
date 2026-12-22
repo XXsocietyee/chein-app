@@ -148,6 +148,11 @@ extension CNAccountSessionService {
         }
         if let phone = fields["phone"], (try? AuthChannelInput.phone(phone)) != phone { return false }
         if let code = fields["code"], (try? AuthChannelInput.code(code)) != code { return false }
+        // st-devices: the phone sign-in may carry `deviceName` / `systemVersion` (SignInDeviceFields), nothing else.
+        if url == configuration.url(for: .phone) {
+            guard let device = SignInDeviceFields.optionalFields(inMultipart: text, boundary: boundary) else { return false }
+            fields.merge(device) { own, _ in own }
+        }
         guard let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields,
             token: token, boundary: boundary) else { return false }
         // Byte equality rejects extra/duplicate fields, role/identity injection, alternate

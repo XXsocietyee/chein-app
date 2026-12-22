@@ -135,10 +135,13 @@ public struct L18PublishScreen: View {
     @ViewBuilder private var page: some View {
         switch pageID {
         case "publish-template", "template-editor":
-            if let sessionPage, CheinData.resolve(L18PublishData.self) != nil,
+            if pageID == "template-editor", params["from"] == "story" {
+                // 创建玩法 from a story: the native editor saves (`l18SaveTemplate`) and hands the template back.
+                TemplateEditorScreen(state: state, from: "story")
+            } else if let sessionPage, CheinData.resolve(L18PublishData.self) != nil,
                let path = CheinSessionPage.path(for: "publish-template") {
-                // The native editor's 保存草稿 / 发布玩法 have no write; the app's authoring flow posts
-                // /api/template/draft and /api/template/publish.
+                // Every other entry keeps the app's authoring flow, which publishes with the server's categories,
+                // 人数 and 时长 (the native form has no place for 人数 / 时长 yet).
                 sessionPage(path).id(path)
             } else if pageID == "publish-template" {
                 PublishTemplateScreen(state: state)

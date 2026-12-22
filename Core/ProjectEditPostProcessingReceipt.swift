@@ -42,7 +42,7 @@ public struct ProjectEditPostProcessingReceipt: Codable, Equatable {
         case "IGNORED_STALE": return "旧媒体回调已忽略"
         case "MANUAL_REVIEW": return "需要原流程人工复核"
         case "NOT_CONFIGURED": return "送检服务尚未配置"
-        case "REGISTERED": return "原送检回执已登记"
+        case "REGISTERED": return "已送检"
         case "WRITER_BUNDLE_SUBMISSION": return "本次组合提审"
         case "SPOT_CHECK_REUSED": return "复用原开放抽检单（未新提审）"
         case "SPOT_CHECK_CREATED": return "本次新增原抽检单"

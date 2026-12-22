@@ -8,6 +8,7 @@ struct PostDetailView: View {
     @Environment(\.cheinPosts) private var posts
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinMe) private var me
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -76,6 +77,11 @@ struct PostDetailView: View {
         }
         .animation(CheinMotion.push, value: phase)
         .onAppear(perform: load)
+        // Signing in or out: likes, own posts and the reply field belong to the person.
+        .onChange(of: me != nil) {
+            guard let liveID else { return }
+            Task { @MainActor in await loadLive(liveID) }
+        }
         .l06EdgeBack()
         .overlay {
             L06DragSheet(isPresented: replyPresented) { replySheet }
@@ -562,7 +568,7 @@ struct PostDetailView: View {
             CheinData.samplesAllowed ? L06MenuItem("收藏", "Save", action: { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") }) : nil,
             session.copyLinkItem,
             CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
-            L06MenuItem("举报", "Report", destructive: true) { session.report(target: item.id == postID ? postTarget : nil) }
+            L06MenuItem("举报", "Report", destructive: true) { report(item.id == postID ? postTarget : nil) }
         ].compactMap { $0 })
     }
 
@@ -577,7 +583,7 @@ struct PostDetailView: View {
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
-            items.append(L06MenuItem("举报", "Report", destructive: true) { session.report(target: Self.commentTarget(reply)) })
+            items.append(L06MenuItem("举报", "Report", destructive: true) { report(Self.commentTarget(reply)) })
         }
         stageMenu(reply.who, items: items)
     }
@@ -627,35 +633,61 @@ struct PostDetailView: View {
             .accessibilityAddTraits(.isButton)
     }
 
+    /// One line; at larger text sizes more lines when one is too narrow, so no icon covers a count.
     private var actionRow: some View {
-        HStack(spacing: 0) {
-            Button { like(force: false) } label: {
-                actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinPaper.ink2)
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
-            Button {
-                replyTarget = nil
-                writing = true
-            } label: {
-                actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinPaper.ink2)
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
-            if livePost == nil {
-                Button { repost() } label: {
-                    actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinPaper.ink2)
+        Group {
+            if typeSize >= .xLarge {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) { likeAct; replyAct; repostAct; shareAct }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 0) { likeAct; replyAct }
+                        HStack(spacing: 0) { repostAct; shareAct }
+                    }
+                    VStack(alignment: .leading, spacing: 0) { likeAct; replyAct; repostAct; shareAct }
                 }
-                .buttonStyle(L06ChannelViewsPressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
+            } else {
+                HStack(spacing: 0) { likeAct; replyAct; repostAct; shareAct }
             }
-            Button { stageShare() } label: {
-                actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
         }
         .padding(.leading, -CheinRadius.xs)
+    }
+
+    private var likeAct: some View {
+        Button { like(force: false) } label: {
+            actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinPaper.ink2)
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+    }
+
+    private var replyAct: some View {
+        Button {
+            replyTarget = nil
+            writing = true
+        } label: {
+            actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinPaper.ink2)
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
+    }
+
+    @ViewBuilder
+    private var repostAct: some View {
+        if livePost == nil {
+            Button { repost() } label: {
+                actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinPaper.ink2)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
+        }
+    }
+
+    private var shareAct: some View {
+        Button { stageShare() } label: {
+            actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
     }
 
     private func actionLabel(_ icon: some View, _ value: String, tint: Color) -> some View {
@@ -1149,7 +1181,20 @@ struct PostDetailView: View {
         return id
     }
 
+    /// A guest reads a live post; what needs an account opens sign-in, as on the signed-out page.
+    private func asksSignIn() -> Bool {
+        guard livePost != nil, L06Live.data?.isSignedIn == false else { return false }
+        open("login")
+        return true
+    }
+
+    private func report(_ target: CheinReportTarget?) {
+        if asksSignIn() { return }
+        session.report(target: target)
+    }
+
     private func blockAuthor() {
+        if asksSignIn() { return }
         guard let safety = CheinSafety.data else {
             if CheinData.samplesAllowed {
                 session.toast("已屏蔽", "Blocked")
@@ -1181,6 +1226,7 @@ struct PostDetailView: View {
     // MARK: live writes (MP 广场: like, comment, delete); the page changes only after the server confirms
 
     private func likeLive(_ id: Int) {
+        if asksSignIn() { return }
         guard let community = CheinCommunity.data, !sending else {
             session.toast("暂时无法点赞", "Liking isn't available right now", haptic: .warning)
             return
@@ -1355,7 +1401,7 @@ struct PostDetailView: View {
         stageMenu(nil, items: [
             session.copyLinkItem,
             CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
-            L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
+            L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
         ].compactMap { $0 })
     }
 
@@ -1384,7 +1430,7 @@ struct PostDetailView: View {
             stageMenu(nil, items: [
                 session.copyLinkItem,
                 L06MenuItem("屏蔽", "Block") { blockAuthor() },
-                L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
+                L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
             ].compactMap { $0 })
             return
         }
@@ -1393,7 +1439,7 @@ struct PostDetailView: View {
             session.copyLinkItem,
             CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
             L06MenuItem("屏蔽", "Block") { blockAuthor() },
-            L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
+            L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
         ].compactMap { $0 })
     }
 
@@ -1403,7 +1449,7 @@ struct PostDetailView: View {
             CheinData.samplesAllowed ? L06MenuItem("识别图中二维码", "Scan QR code in image", action: { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) }) : nil,
             L06MenuItem("举报", "Report") {
                 showViewer = false
-                session.report(target: postTarget)
+                report(postTarget)
             }
         ].compactMap { $0 })
     }

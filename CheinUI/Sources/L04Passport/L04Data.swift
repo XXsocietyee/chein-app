@@ -215,13 +215,22 @@ enum L04City {
         return CGPoint(x: x, y: y)
     }
 
-    static func project(_ point: CGPoint, box: CGRect, size: CGSize, meet: Bool) -> CGPoint {
-        let scaleX = size.width / box.width
-        let scaleY = size.height / box.height
-        let scale = meet ? min(scaleX, scaleY) : max(scaleX, scaleY)
-        let originX = (size.width - box.width * scale) / 2
-        let originY = (size.height - box.height * scale) / 2
-        return CGPoint(x: originX + (point.x - box.minX) * scale, y: originY + (point.y - box.minY) * scale)
+    /// The map fills its card, like `preserveAspectRatio="xMidYMid slice"`.
+    static func scale(box: CGRect, size: CGSize) -> CGFloat {
+        max(size.width / box.width, size.height / box.height)
+    }
+
+    static func project(_ point: CGPoint, box: CGRect, size: CGSize) -> CGPoint {
+        let scale = scale(box: box, size: size)
+        return CGPoint(x: size.width / 2 + (point.x - box.midX) * scale, y: size.height / 2 + (point.y - box.midY) * scale)
+    }
+
+    /// Lets a canvas draw in map units.
+    static func fit(_ context: inout GraphicsContext, box: CGRect, size: CGSize) {
+        let scale = scale(box: box, size: size)
+        context.translateBy(x: size.width / 2, y: size.height / 2)
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -box.midX, y: -box.midY)
     }
 
     static func walked(_ points: [CGPoint], fraction: CGFloat) -> [CGPoint] {

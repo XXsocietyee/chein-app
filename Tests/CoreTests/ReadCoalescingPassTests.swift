@@ -20,9 +20,10 @@ final class ReadCoalescingPassTests: XCTestCase {
         let first = Task { _ = try? await service.orders(token: "perf-profile-orders") }
         await transport.waitUntilPaused()
         let second = Task { _ = try? await service.orders(token: "perf-profile-orders") }
-        // One yield did not let the second call reach the join under full-suite load (it then sent on its own).
-        for _ in 0..<20 { await Task.yield() }
-        try? await Task.sleep(nanoseconds: 100_000_000)
+        // Resume only after the second call has joined; otherwise it sends on its own.
+        let reads = try XCTUnwrap(Mirror(reflecting: service).descendant("reads") as? InFlightReadCoalescer<InFlightHTTPBody>)
+        let key = InFlightReadKey.request(try XCTUnwrap(transport.firstRequest))
+        await waitUntil("the second call to join the first read") { reads.waiterCount(key) == 2 }
         XCTAssertEqual(transport.sends, 1)
         transport.resume()
         _ = await first.value
@@ -164,13 +165,18 @@ private final class GateTransport: HTTPTransport, @unchecked Sendable {
     private let pause = ReadPassPause()
     private let lock = NSLock()
     private var sendCount = 0
+    private var first: URLRequest?
     private var waiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    var firstRequest: URLRequest? {
+        lock.lock(); defer { lock.unlock() }
+        return first
+    }
     var sends: Int {
         lock.lock(); defer { lock.unlock() }
         return sendCount
     }
     func send(_ request: URLRequest) async throws -> (Data, Int) {
-        let count = note()
+        let count = note(request)
         if count == 1 { await pause.pause() }
         return (Data("{}".utf8), 200)
     }
@@ -188,8 +194,9 @@ private final class GateTransport: HTTPTransport, @unchecked Sendable {
         }
     }
     func resume() { pause.resume() }
-    private func note() -> Int {
+    private func note(_ request: URLRequest) -> Int {
         lock.lock()
+        if first == nil { first = request }
         sendCount += 1
         let count = sendCount
         let ready = waiters.filter { $0.0 <= count }

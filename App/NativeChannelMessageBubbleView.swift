@@ -83,7 +83,7 @@ import SwiftUI
                 case .chain:
                     kindLine("type.14", symbol: "list.number")
                     verbatimBody
-                    if let reference = NativeChannelChainReference(message: snapshot.message), let chainCoordinator {
+                    if UnservedMessagesEntryGate.showsSignUpLists, let reference = NativeChannelChainReference(message: snapshot.message), let chainCoordinator {
                         openLink("chain.open", identifier: "ncm47.originalChain") {
                             NativeChannelChainLaunchView(makeFlow: { chainCoordinator(snapshot.message.conversationID, reference) }, current: isCurrent)
                         }

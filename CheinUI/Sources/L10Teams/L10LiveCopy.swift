@@ -10,7 +10,7 @@ enum L10LiveCopy {
         if let joined {
             return CheinCopy(zh: "已组 \(joined) 人", en: "Teamed \(joined)")
         }
-        return CheinCopy(zh: "人数没读到", en: "Member count unavailable")
+        return CheinCopy(zh: "人数加载失败", en: "Member count unavailable")
     }
 
     static func distance(_ meters: Double?) -> String? {
@@ -26,11 +26,11 @@ enum L10LiveCopy {
         switch result {
         case .rejected(let message):
             if let message, !message.isEmpty { return CheinCopy(zh: message, en: message) }
-            return CheinCopy(zh: "操作没成功，稍后再试", en: "That didn't go through. Try again later.")
+            return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         case .notSent:
             return CheinCopy(zh: "暂时不能操作，请稍后再试", en: "Not available right now. Try again later.")
         case .unknown:
-            return CheinCopy(zh: "结果还没确认，稍后刷新看看", en: "Result not confirmed yet. Refresh later.")
+            return CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result not confirmed yet. Refresh later.")
         case .signedOut:
             return CheinCopy(zh: "登录后再操作", en: "Sign in to continue")
         case .done:

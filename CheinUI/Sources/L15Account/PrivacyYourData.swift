@@ -3,7 +3,7 @@ import CheinDesign
 import SwiftUI
 
 // ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A1: 隐私与定位 › 你的数据.
-// Three rows: 使用数据 (switch), 我的资料副本 (→ my-data-copy, lane st-data-copy), 我同意过的 (→ consent-record).
+// Three rows: 使用数据 (switch), 我的资料副本 (→ my-data-copy, lane st-data-copy), 同意记录 (→ consent-record).
 // Every row is behind its server switch: a row the server does not offer is left out, never shown as an error.
 // The app registers `PrivacyYourDataSource` (App/CheinDataPrivacyYourDataLive.swift). With nothing registered (previews,
 // CheinHost, unit tests) the group shows the design's sample rows in Debug only, and nothing in Release.
@@ -12,7 +12,7 @@ public enum PrivacyUsageRead: Sendable, Equatable {
     /// The server does not offer the switch (route not admitted, 404, unreadable answer).
     case hidden
     case ready(on: Bool)
-    /// Signed out: the choice lives on this phone and is sent right after sign-in.
+    /// Signed out: the choice lives on this phone and is sent right after sign-in. Off until the person turns it on.
     case onPhone(on: Bool)
 }
 
@@ -42,7 +42,7 @@ public struct ConsentRecordItem: Sendable, Equatable, Identifiable {
 }
 
 public enum ConsentRecordRead: Sendable, Equatable {
-    /// 403 / not admitted: hide 我同意过的.
+    /// 403 / not admitted: hide 同意记录.
     case notOffered
     case failed
     case page([ConsentRecordItem], next: String?)
@@ -73,18 +73,17 @@ public struct ConsentRecordOriginal: Sendable, Equatable {
 struct PrivacyYourDataGroup: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var hub: AccountHub
-    /// Review state of the page (proto states usage-off, usage-failed, copy-off, consent-off, data-server-off, signed-out).
+    /// Review state of the page (proto states usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
     let state: String
 
     @State private var usage: PrivacyUsageRead?
-    @State private var usageOn = true
+    @State private var usageOn = false
     @State private var saving = false
     @State private var failed = false
     @State private var copyOffered = false
     @State private var consentOffered = false
     @State private var window = PrivacyUsageWindow()
 
-    private var signedOut: Bool { state == "signed-out" || { if case .onPhone = usage { return true }; return false }() }
     private var showsUsage: Bool { if let usage, usage != .hidden { return true }; return false }
 
     var body: some View {
@@ -100,13 +99,13 @@ struct PrivacyYourDataGroup: View {
                         }
                     }
                     if consentOffered {
-                        AccountRow(title: C("我同意过的", "What I agreed to"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
+                        AccountRow(title: C("同意记录", "Consent history"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
                             hub.go("consent-record")
                         }
                     }
                 }
                 if failed {
-                    AccountBanner(tone: .failure, text: C("使用数据没有改成，请重试", "Usage data wasn't changed. Try again."), actionTitle: C("重试", "Try again"), busy: saving) {
+                    AccountBanner(tone: .failure, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Try again"), busy: saving) {
                         set(!usageOn)
                     }
                 }
@@ -123,14 +122,15 @@ struct PrivacyYourDataGroup: View {
                 .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                 .background(PrivacyYourDataStyle.well, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 .accessibilityHidden(true)
-            // System switch (NATIVE-RULES §1: no custom switches); the label and its state line are one element.
+            // System switch (NATIVE-RULES §1: no custom switches); the label and its line are one element.
             Toggle(isOn: Binding(get: { usageOn }, set: { set($0) })) {
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(C("使用数据", "Usage data")))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(hub.text(subtitle))
+                    // What it is for, next to the switch that asks for it: the one line consent needs.
+                    Text(hub.text(C("用于改进服务和推荐", "Improves the app and suggestions")))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -144,18 +144,13 @@ struct PrivacyYourDataGroup: View {
         .padding(.horizontal, 18)
     }
 
-    private var subtitle: CheinCopy {
-        if signedOut { return C("保存在本机，登录后同步", "Kept on this phone until you sign in") }
-        return usageOn ? C("正在发送", "Sending") : C("已停止", "Stopped")
-    }
-
     private func load() async {
         failed = false
         guard let source = PrivacyYourDataResolver.source else {
             // Samples: Debug previews / CheinHost only.
             guard CheinData.showsSample("privacy"), state != "data-server-off" else { usage = .hidden; return }
-            usage = state == "signed-out" ? .onPhone(on: true) : .ready(on: state != "usage-off")
-            if case .ready(let on) = usage { usageOn = on } else { usageOn = true }
+            usageOn = state == "usage-on"
+            usage = state == "signed-out" ? .onPhone(on: usageOn) : .ready(on: usageOn)
             copyOffered = !["copy-off", "signed-out"].contains(state)
             consentOffered = !["consent-off", "signed-out"].contains(state)
             failed = state == "usage-failed"
@@ -200,7 +195,7 @@ struct PrivacyYourDataGroup: View {
                 revert(to: before)
             case .signInRequired:
                 revert(to: before)
-                hub.say(C("登录后再改", "Sign in to change this"), haptic: .warning)
+                hub.say(C("请先登录", "Sign in first"), haptic: .warning)
             }
         }
     }
@@ -223,7 +218,6 @@ struct PrivacyUsageWindow: Equatable {
 }
 
 enum PrivacyYourDataStyle {
-    /// Black-and-white icon well for this page (owner rule: black, white and grey only). CheinPaper has no neutral
-    /// well other than `leadWell`; listed under "For U10" in the PR.
+    /// The approved page's own tile for a row without a colour, as on 漫游定位.
     static var well: Color { CheinPaper.leadWell }
 }

@@ -38,14 +38,16 @@ import Foundation
         client.voucherOutcomes = [.voucher(voucher(version: "v1"))]
         client.versionOutcomes = [.version("v1", pollIntervalHint: nil)]
         // Short real sleep, so while visible the loop polls continuously.
+        var sleeping = 0
         let model = BundleVoucherModel(registrationID: "11", client: client, sleep: { _ in
+            sleeping += 1; defer { sleeping -= 1 }
             try await Task.sleep(nanoseconds: 1_000_000)
         })
         await model.appear()
         for _ in 0..<400 where client.versionCalls == 0 { try? await Task.sleep(nanoseconds: 5_000_000) }
         XCTAssertGreaterThan(client.versionCalls, 0, "polls while visible")
         model.disappear()
-        await settle()
+        await waitUntil("the poll loop to leave its sleep") { sleeping == 0 }
         let after = client.versionCalls
         try? await Task.sleep(nanoseconds: 30_000_000)
         await settle()

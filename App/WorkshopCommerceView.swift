@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct WorkshopCommerceAccountLink: View {
@@ -153,10 +154,13 @@ import SwiftUI
                             if let makeInstallationPair { return makeInstallationPair(reference)?.controller }
                             return makeInstallationController(reference)
                         })
-                        ModUpgradeOriginalRecoveryLink(reference: original)
+                        // 1.0: creator upgrades are not served (`api/mod-upgrade/*`, CheinUnservedFeature.creatorWork).
+                        if CheinUnservedFeature.creatorWork.isShown { ModUpgradeOriginalRecoveryLink(reference: original) }
                         if item.status == "ACTIVE" {
-                            ModUpgradeLicenseLink(reference: .init(licenseId: item.licenseId, moduleId: item.moduleId,
-                                releaseId: item.purchasedVersionId, contentHash: item.terms.contentHash, termsHash: item.terms.hash))
+                            if CheinUnservedFeature.creatorWork.isShown {
+                                ModUpgradeLicenseLink(reference: .init(licenseId: item.licenseId, moduleId: item.moduleId,
+                                    releaseId: item.purchasedVersionId, contentHash: item.terms.contentHash, termsHash: item.terms.hash))
+                            }
                             ModInstallationLicenseLink(reference: .init(licenseId: item.licenseId, moduleId: item.moduleId,
                                 releaseId: item.purchasedVersionId, contentHash: item.terms.contentHash, termsHash: item.terms.hash),
                                 makeController: makeInstallationController, makeOriginalReader: makeOriginalReader, makeInstallationPair: makeInstallationPair)

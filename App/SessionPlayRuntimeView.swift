@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -23,7 +24,8 @@ import UIKit
             switch destination {
             case .journey(let scope):
                 VStack(spacing: 0) {
-                    if let recovery=session.cityOriginalRecovery(scope:scope) {
+                    // 1.0: city board receipts (`api/city-game/*`) are not served (CheinUnservedFeature.territoryGame).
+                    if CheinUnservedFeature.territoryGame.isShown, let recovery=session.cityOriginalRecovery(scope:scope) {
                         CityOrientationOriginalRecoveryView(model:recovery)
                     }
                 if let model = session.playExperience(for: scope) {
@@ -97,10 +99,11 @@ import UIKit
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
         .task(id: session.sessionRevision) { await session.nativePlatformRuntime?.reconcileOwnedRequests() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in session.nativePlatformRuntime?.clockChanged() }
-        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
+        // QA-093: leaving (also when a stop page is pushed over this one) ends device work, unless the pushed page has
+        // already started a capture of its own.
+        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))
         .onChange(of: session.sessionRevision) { _, _ in session.playNativeDeviceProvider.cancel() }
         .onChange(of: scenePhase) { _, phase in if phase == .background { session.nativePlatformRuntime?.suspendMotion() }; if phase == .active { Task { await session.nativePlatformRuntime?.reconcileOwnedRequests() } }; if phase == .background || (phase != .active && !session.playNativeDeviceProvider.authorizationInFlight) { session.playNativeDeviceProvider.cancel() } }
-        .onDisappear { session.playNativeDeviceProvider.cancel() }
     }
 
     /// PLAYC-r7-1: one join per opened link. The coordinator keeps its own guards (signed-in owner, offers read,
