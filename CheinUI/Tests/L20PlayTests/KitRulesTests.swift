@@ -40,3 +40,49 @@ import Testing
     #expect(KitCountdown.left(elapsed: 6.01, step: 0.3) == 0)
     #expect(KitCountdown.left(elapsed: 60, step: 0.3) == 0)
 }
+
+// QA-318: the classify result counts the wrong rows and names only those.
+private let kitClues = ["扇骨磨得发亮的折扇", "钴蓝色水彩痕", "毛笔字启事"]
+private let kitAnswers = [0, 1, 0]
+
+@Test func classifyFindsTheWrongRows() {
+    #expect(KitClassify.wrongRows([0, 1, 0], answers: kitAnswers).isEmpty)
+    #expect(KitClassify.wrongRows([0, 0, 0], answers: kitAnswers) == [1])
+    #expect(KitClassify.wrongRows([1, 1, 2], answers: kitAnswers) == [0, 2])
+    #expect(KitClassify.wrongRows([2, 2, 1], answers: kitAnswers) == [0, 1, 2])
+}
+
+@Test func classifyNamesOnlyTheWrongRow() {
+    let copy = KitClassify.verdict(wrong: [1], clues: kitClues.map(L20Copy.s))
+    #expect(copy.title.zh == "有一条分错了")
+    #expect(copy.body.zh.contains("钴蓝色水彩痕"))
+    #expect(!copy.body.zh.contains("毛笔字"))
+    #expect(!copy.body.zh.contains("折扇"))
+    #expect(copy.body.en.contains("Cobalt watercolor wash"))
+}
+
+@Test func classifyCountsTwoWrongRows() {
+    let copy = KitClassify.verdict(wrong: [0, 2], clues: kitClues.map(L20Copy.s))
+    #expect(copy.title.zh == "有 2 条分错了")
+    #expect(copy.title.en == "2 are in the wrong group")
+    #expect(copy.body.zh.contains("扇骨磨得发亮的折扇"))
+    #expect(copy.body.zh.contains("毛笔字启事"))
+    #expect(!copy.body.zh.contains("钴蓝色"))
+}
+
+@Test func classifyAllWrongAndAllRight() {
+    let all = KitClassify.verdict(wrong: [0, 1, 2], clues: kitClues.map(L20Copy.s))
+    #expect(all.title.zh == "3 条都分错了")
+    let right = KitClassify.verdict(wrong: [], clues: kitClues.map(L20Copy.s))
+    #expect(right.title.zh == "分对了")
+}
+
+@Test func classifyResultNeverNamesAPerson() {
+    for wrong in [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]] {
+        let copy = KitClassify.verdict(wrong: wrong, clues: kitClues.map(L20Copy.s))
+        for name in ["周伯", "林眠", "小苏"] {
+            #expect(!copy.title.zh.contains(name))
+            #expect(!copy.body.zh.contains(name))
+        }
+    }
+}

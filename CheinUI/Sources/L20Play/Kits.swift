@@ -771,7 +771,7 @@ struct ClassifyKit: View {
     private let answers = [0, 1, 0]
     /// `P.ui.chips` selects the first chip of each row.
     @State private var picks = [0, 0, 0]
-    @State private var verdict: (Bool, String, String)?
+    @State private var verdict: (Bool, CheinCopy, CheinCopy)?
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
@@ -799,14 +799,16 @@ struct ClassifyKit: View {
                 }
             }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1.zh, titleEn: verdict.1.en, bodyText: verdict.2.zh, bodyEn: verdict.2.en, retry: { self.verdict = nil }, onContinue: onContinue)
             }
         }
     }
 
+    /// The title counts the wrong rows; the text names only those rows, never a right one or the right person.
     private func grade() {
-        let ok = zip(picks, answers).allSatisfy { $0 == $1 }
-        verdict = (ok, ok ? "分对了" : "有一条分错了", ok ? "折扇和毛笔字都是周伯的笔路。" : "再看看毛笔字的笔路。")
+        let wrong = KitClassify.wrongRows(picks, answers: answers)
+        let copy = KitClassify.verdict(wrong: wrong, clues: clues.map(L20Copy.s))
+        verdict = (wrong.isEmpty, copy.title, copy.body)
     }
 }
 
@@ -2423,6 +2425,30 @@ enum KitCountdown {
 
     static func counts(started: Bool, finished: Bool) -> Bool {
         started && !finished
+    }
+}
+
+/// 分类: the rows whose pick is not the answer, and a result that names only those rows (never the right person).
+enum KitClassify {
+    static func wrongRows(_ picks: [Int], answers: [Int]) -> [Int] {
+        zip(picks, answers).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
+    }
+
+    static func verdict(wrong: [Int], clues: [CheinCopy]) -> (title: CheinCopy, body: CheinCopy) {
+        guard !wrong.isEmpty else {
+            return (L20Copy.s("分对了"), L20Copy.s("折扇和毛笔字都是周伯的笔路。"))
+        }
+        let rows = wrong.filter { clues.indices.contains($0) }.map { clues[$0] }
+        if rows.count == clues.count {
+            return (L20Copy.both("\(rows.count) 条都分错了", "All \(rows.count) are in the wrong group"),
+                    L20Copy.both("每一条都再看看该归谁。", "Look again at who each one belongs to."))
+        }
+        let title = rows.count == 1
+            ? L20Copy.s("有一条分错了")
+            : L20Copy.both("有 \(rows.count) 条分错了", "\(rows.count) are in the wrong group")
+        let zh = rows.map { "「\($0.zh)」" }.joined(separator: "和")
+        let en = rows.map { "“\($0.en)”" }.joined(separator: " and ")
+        return (title, L20Copy.both("再看看\(zh)该归谁。", "Look again at who \(en) \(rows.count == 1 ? "belongs" : "belong") to."))
     }
 }
 

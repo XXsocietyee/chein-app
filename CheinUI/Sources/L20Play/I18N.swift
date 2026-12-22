@@ -110,7 +110,6 @@ enum L20I18N {
         "再扫一次": "Scan again",
         "再玩一个": "Play another",
         "再玩一局": "Play again",
-        "再看看毛笔字的笔路。": "Look again at the brush strokes.",
         "再试一次": "Try again",
         "再转一点": "Turn a bit more",
         "写一句只属于你的话": "Write a line that's yours alone",
