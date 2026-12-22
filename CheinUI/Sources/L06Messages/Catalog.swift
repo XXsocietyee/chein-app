@@ -212,10 +212,6 @@ private struct L06RouteStack: View {
             // never the prototype chat seeded with sample messages.
             if let raw = route.params["conversation"], let conversationID = Int(raw), conversationID > 0,
                let data = L06Live.data {
-                // u3 live chat: a live conversation opens the new chat page. Without U3ChatLiveData the old screen below stays.
-                if let live = U3ChatLive.entry(conversationID: conversationID) {
-                    live
-                } else
                 if let chat = data.chatDestination(conversationID: conversationID) {
                     // Pushed, the chat keeps the system bar and back; at the lane root it draws its own back.
                     // Its message-detail links still need a NavigationStack, or they render disabled (QA-040).
