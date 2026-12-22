@@ -3955,10 +3955,8 @@ extension CompositionHTTPTransport {
         guard let range = text.range(of: marker),
               let end = text[range.upperBound...].range(of: "\r\n") else { return false }
         let token = String(text[range.upperBound..<end.lowerBound])
-        // st-devices: Apple / WeChat sign-in may carry `deviceName` / `systemVersion` (SignInDeviceFields), nothing else.
         guard AuthRequestBuilder.isValidToken(token),
-              let device = SignInDeviceFields.optionalFields(inMultipart: text, boundary: boundary),
-              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: device.merging([field: token]) { _, own in own },
+              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: [field: token],
                   token: nil, boundary: boundary) else { return false }
         return canonical.httpBody == body
     }
