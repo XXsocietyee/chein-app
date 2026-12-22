@@ -26,7 +26,7 @@ public enum Studio2EditorInsert: String, CaseIterable, Sendable {
     /// The grey second label in the menu (empty when none).
     var detail: (zh: String, en: String) {
         switch self {
-        case .place: return ("到这里才继续", "Continue on arrival")
+        case .place: return ("在地图上指路", "Shows the way on the map")
         case .puzzle: return ("文字 · 选项 · 拍照", "Text · choice · photo")
         default: return ("", "")
         }

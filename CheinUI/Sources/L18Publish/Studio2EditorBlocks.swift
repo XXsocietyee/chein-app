@@ -141,7 +141,7 @@ struct Studio2EditorBlockView: View {
 
     private var arrivalText: String {
         let name = store.chapter.place?.name ?? s2c("这一章的地点", "this chapter’s place").text(lang)
-        return lang == .en ? "Continue on arrival at \(name)" : "到达\(name)后继续"
+        return lang == .en ? "Go to \(name)" : "去\(name)"
     }
 }
 
