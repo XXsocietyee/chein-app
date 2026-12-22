@@ -145,7 +145,7 @@ enum L19RecoveryCopy {
     static let savedLocal = CheinCopy(zh: "已退出，进度保存在本机", en: "Exited. Progress saved on this device")
     static let saveFailed = CheinCopy(zh: "保存未确认，计时可能未保存。可重试，再点一次直接退出",
                                       en: "Save not confirmed. The timer may not be saved. Try again, or tap again to exit")
-    static let leftUnsaved = CheinCopy(zh: "已退出，计时未保存", en: "Exited. Timer not saved")
+    static let leftUnsaved = CheinCopy(zh: "已退出，计时可能未保存", en: "Exited. The timer may not be saved")
     static let checkAgain = CheinCopy(zh: "再核对一次", en: "Check again")
     static let sendSame = CheinCopy(zh: "重新发送同一个答案", en: "Send the same answer again")
     static let viewStops = CheinCopy(zh: "先看站点", en: "See the stops")

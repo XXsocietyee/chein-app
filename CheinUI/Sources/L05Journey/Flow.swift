@@ -179,7 +179,7 @@ public struct L05JourneyFlow: View {
         case "p3-stamp-camera": StampCameraPage(state: state)
         case "p3-object-cards": ObjectCardsPage(state: state)
         case "game-recap": GameRecapCover(state: state)
-        case "crew-diary": U3CrewDiaryPage(state: state)
+        case "crew-diary": CrewDiaryPage(state: state)
         case "quest-cert": QuestCertView(state: state, params: params)
         default: L05ExternalPage(pageID: id, params: params)
         }

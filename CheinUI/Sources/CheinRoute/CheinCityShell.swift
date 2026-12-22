@@ -29,6 +29,11 @@ public final class CheinCityShell: ObservableObject {
         }
     }
 
+    /// The page behind the channel button, when it belongs to a module that L19Games cannot import. Set once in
+    /// `CheinApp.install`, like `CheinGameReportEntry.sheet`; nil shows `L19CityChannel`. The page brings its own close button
+    /// (`visit.close`) and its own navigation stack, and no tab bar: it lies over the game as a full page.
+    public var channelPage: (@MainActor (Visit) -> AnyView)?
+
     /// Something in front of the game wants it paused, e.g. the channel page. See `cheinHoldsCityGame`.
     @Published public private(set) var held = false
     private var holders: Set<UUID> = []

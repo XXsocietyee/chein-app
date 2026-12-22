@@ -91,10 +91,8 @@ struct UserProfileScreen: View {
                         }
                     }
                 }
-                .padding(.top, CheinHit.minimum - AccountMetrics.hair)
                 // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
                 AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" || phase == "signed-out" ? nil : AnyView(navButtons))
-                    .padding(.top, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             }
         }
         .task(id: reloadTick) { await liveLoad() }
@@ -543,26 +541,31 @@ private struct PostCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .padding(.bottom, AccountMetrics.thumbGap)
-            // shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
-            L15ARemotePicture(path: post.picture)
-                .frame(maxWidth: .infinity)
-                .frame(height: CheinProfile.mediaHeight)
-                .overlay {
-                    L15ARemotePicture(path: post.picture)
-                        .blur(radius: CheinRadius.s, opaque: true)
-                        .mask(LinearGradient(stops: [
-                            .init(color: .clear, location: 0.42),
-                            .init(color: CheinColor.ground, location: 0.8)
-                        ], startPoint: .top, endPoint: .bottom))
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.45),
-                        .init(color: CheinColor.primaryText.opacity(0.42), location: 1)
-                    ], startPoint: .top, endPoint: .bottom)
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
+            // A post without a photo has no media block.
+            if !post.picture.isEmpty { media }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    /// shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
+    private var media: some View {
+        L15ARemotePicture(path: post.picture)
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinProfile.mediaHeight)
+            .overlay {
+                L15ARemotePicture(path: post.picture)
+                    .blur(radius: CheinRadius.s, opaque: true)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0.42),
+                        .init(color: CheinColor.ground, location: 0.8)
+                    ], startPoint: .top, endPoint: .bottom))
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0.45),
+                    .init(color: CheinColor.primaryText.opacity(0.42), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 }

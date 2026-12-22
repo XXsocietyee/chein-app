@@ -486,10 +486,10 @@ enum L03Text {
     static let fogCity = CheinCopy(zh: "整座城还在迷雾里。走一次，就亮一片。", en: "The whole city is still in the mist. Walk once and a patch lights up.")
     static let recommended = CheinCopy(zh: "推荐线路", en: "Recommended routes")
     static let recentTitle = CheinCopy(zh: "最近记录", en: "Recent records")
-    static let offlineCache = CheinCopy(zh: "网络未连接，显示上次内容", en: "Offline. Showing last saved content")
+    static let offlineCache = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
     /// State-gap lane (play): roam-start without a connection — the run still starts and records locally.
-    static let offlineStart = CheinCopy(zh: "网络未连接，可先出发，联网后同步轨迹", en: "Offline. You can start; your route syncs when online")
-    static let offlineTrack = CheinCopy(zh: "网络未连接，联网后同步轨迹", en: "Offline. Your route syncs when online")
+    static let offlineStart = CheinCopy(zh: "网络未连接，可以先出发，轨迹先存在本机，联网后同步", en: "No connection. You can still set off; your route is saved on this device and syncs when online")
+    static let offlineTrack = CheinCopy(zh: "网络未连接，轨迹先存在本机，联网后同步", en: "No connection. Your route is saved on this device first and syncs when online")
     static let locationOff = CheinCopy(zh: "定位已关闭", en: "Location turned off")
     static let locationFollow = CheinCopy(zh: "打开定位后，地图才能跟着你走、点亮街区", en: "Turn on location so the map can follow you and light up districts")
     static let goTurnOn = CheinCopy(zh: "去开启", en: "Turn on")

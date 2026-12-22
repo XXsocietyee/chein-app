@@ -180,7 +180,8 @@ struct L02Square: View {
         .onAppear {
             guard !booted else { return }
             booted = true
-            reset(state)
+            reset(state == "report" ? "normal" : state)
+            if state == "report" { openSheet(.report) }
         }
         .onChange(of: state) { _, next in reset(next) }
         .task { await loadLive(first: true) }

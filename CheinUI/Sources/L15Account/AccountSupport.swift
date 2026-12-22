@@ -1656,7 +1656,7 @@ struct AccountAvatar: View {
     var gray: Bool = false
 
     var body: some View {
-        L15ARemotePicture(path: path)
+        L15ARemotePicture(path: path, symbol: "person.fill")
             .frame(width: size, height: size)
             .grayscale(gray ? 1 : 0)
             .clipShape(Circle())

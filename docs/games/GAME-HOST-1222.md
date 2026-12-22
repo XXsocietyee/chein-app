@@ -45,8 +45,8 @@ This file says what the app adds around them. It is the shared brief for G1 to G
 - **G2:** the save button saves that picture to Photos (add-only permission) and then says `已保存到相册` / `Saved to Photos`.
 - The picture is the card itself: use the page's own canvas when there is one, otherwise a `WKWebView` snapshot of the
   card's rectangle, taken when the button is tapped, before the card closes. No app chrome in the picture, no link.
-- The demo message is not shown when the app takes over. If no picture can be made: `没能生成图片，请再试一次` /
-  `Couldn't make the picture. Try again`. If Photos access is refused, use the copy in `CheinPhotoSave.denied`.
+- The demo message is not shown when the app takes over. If no picture can be made: `图片生成失败` /
+  `Picture not created`. If Photos access is refused, use the copy in `CheinPhotoSave.denied`.
 - The Photos permission text must name game pictures (`Config/Info.plist`, `Resources/InfoPlist.xcstrings`, tests).
 - References: [Garmin Connect](https://mobbin.com/screens/39703e8b-2335-4d34-aaa5-71fbb271574c) (saved message),
   [Rodeo](https://mobbin.com/screens/7e9dc638-8fa0-4756-a54f-678a96e55bf3). No new page: the system share sheet already previews.
@@ -78,7 +78,7 @@ This file says what the app adds around them. It is the shared brief for G1 to G
 - One sheet: which game, what went wrong, an optional note, send. Structure from
   [Linktree](https://mobbin.com/screens/7720b121-0d31-4c8f-b176-fe0d884c0617) (short sheet, reasons, note, one button) and
   [DoorDash](https://mobbin.com/screens/c9f01a2f-af83-4b7a-b15a-5cef728b47ac).
-- Reasons: 打不开 / Won't open · 卡住了 / Got stuck · 画面不对 / Looks wrong · 声音不对 / Sound is wrong · 其他 / Something else (note required).
+- Reasons: 无法打开 / Won't open · 无响应 / Not responding · 画面异常 / Display problem · 声音异常 / Sound problem · 其他 / Other (note required).
 - Two ways in: a row `报告游戏问题` / `Report a game problem` under the TestFlight games in 关于, and a button on the
   `recover-web` screen, where the game is already chosen. Nothing is added over the games themselves.
 - Sends `POST /api/support/ticket` (`type`, `contact`, `orderId`, `content`; exists on the server's master branch, guests
@@ -96,8 +96,8 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 
 ## G9 Tell English players the game is in Chinese
 
-- App language English: the first time each game is opened, a system alert: `This game is in Chinese` /
-  `The game itself has no English version yet.` with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
+- App language English: the first time each game is opened, a system alert: `This game is in Chinese`
+  with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
 - The rows in 关于 say `Local game · In Chinese` in English (the owner wants the games labelled 本地试玩 / Local game).
 
 ## The channel button (City Orienteering only)
@@ -108,7 +108,8 @@ Waits for #614 (usage records only with consent). Do not add any counting before
   is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
   this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
 - It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
-  language, `close` and `signIn`. To show another page, change `L19CityChannelButton.page`.
+  language, `close` and `signIn`. A page from another module is set in `CheinApp.install`: `CheinCityShell.shared.channelPage`.
+  Not `CheinRoute.view("channel")`: for a page of the frame that builds a second app frame with its tab bar, and drops the params.
 - The game stays loaded under the page and pauses (the G3 pause). Anything in front of the game can pause it with
   `.cheinHoldsCityGame(while:)`; each holder lets go for itself, and the game goes on when none is left.
 - The channel hears "game opened" and "game closed" from `L19CityVisitMark`, not from onAppear / onDisappear: the full page may

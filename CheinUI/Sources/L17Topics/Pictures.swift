@@ -128,7 +128,7 @@ enum L17Pic {
     static let photoPool: [String] = ["fe-night.jpg", "flavor-tour.jpg", "shanghai-slice.jpg", "city-camera.jpg", "heat-escape.jpg", "midlife-day.jpg"]
 
     static func usable(_ path: String?) -> String? {
-        guard let path, CheinAssets.exists(path) else { return nil }
+        guard let path, CheinAssets.isBundled(path) else { return nil }
         return path
     }
 }

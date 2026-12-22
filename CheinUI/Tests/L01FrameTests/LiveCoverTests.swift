@@ -41,3 +41,11 @@ import CheinDesign
     #expect(home.cover(sample: false).shown(sample: home.localCover) == .neutral)
     #expect(home.cover(sample: true).shown(sample: home.localCover) == .sample("flavor-tour.jpg"))
 }
+
+/// The "cover-missing" review state has no bundled picture to fall back on, so it shows what a live card without one shows.
+@MainActor
+@Test func missingCoverStateDrawsNoSamplePhoto() {
+    let content = L01HomeContent.coverMissing
+    #expect(content.reco.first.map { $0.cover(sample: true).shown(sample: $0.localCover) } == .neutral)
+    #expect(content.nearby.allSatisfy { $0.cover(sample: true).shown(sample: $0.localCover) == .neutral })
+}

@@ -493,6 +493,7 @@ enum L02Live {
 struct L02LivePicture: View {
     let url: String?
     let fallback: String
+    var title = ""
 
     static func link(_ raw: String?) -> URL? {
         guard let raw else { return nil }
@@ -506,19 +507,13 @@ struct L02LivePicture: View {
 
     var body: some View {
         if let link = Self.link(url) {
-            Color.clear.overlay {
-                CheinAsyncImage(url: link) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else if case .failure = phase {
-                        CheinPicture(fallback)
-                    } else {
-                        CheinColor.secondaryFill
-                    }
+            CheinRemotePicture(url: link) { state in
+                if state == .failed, title.isEmpty {
+                    CheinPicture(fallback)
+                } else {
+                    CheinPicturePlaceholder(state, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
                 }
             }
-            .clipped()
-            .accessibilityHidden(true)
         } else {
             CheinPicture(fallback)
         }

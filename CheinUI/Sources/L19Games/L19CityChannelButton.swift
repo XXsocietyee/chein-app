@@ -75,8 +75,14 @@ struct L19CityChannelButton: View {
 
     private var page: some View {
         let visit = visit
-        return L19CityChannel(visit: visit, close: { visit.close() }, signIn: { visit.signIn() })
-            .cheinHoldsCityGame(while: true)
+        return Group {
+            if let channelPage = CheinCityShell.shared.channelPage {
+                channelPage(visit)
+            } else {
+                L19CityChannel(visit: visit, close: { visit.close() }, signIn: { visit.signIn() })
+            }
+        }
+        .cheinHoldsCityGame(while: true)
     }
 
     private func closed() {

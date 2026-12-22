@@ -31,6 +31,19 @@ import XCTest
         }
     }
 
+    /// Guide and report-list links open the live CheinUI page; a page without one keeps the parity screen.
+    func testGuideAndReportLinksOpenTheNativePage() {
+        func request(_ path: String, _ query: [String: String] = [:]) -> CheinOpenRequest? {
+            MiniProgramPageLink(path: path, query: query).flatMap { NativeSessionLinkPage.request($0) }
+        }
+        XCTAssertEqual(request("subpackageA/pages/infomation/infomation")?.page, "info-guide")
+        XCTAssertEqual(request("subpackageMember/report-mine/index")?.page, "report-list")
+        let article = request("subpackageA/pages/infomationdetail/infomationdetail", ["id": "12"])
+        XCTAssertEqual(article?.page, "info-detail")
+        XCTAssertEqual(article?.params, ["id": "12"])
+        XCTAssertNil(request("subpackageMember/market/passes/index"))
+    }
+
     func testGiftAndJourneyLandingAreReachable() {
         let gift = MiniProgramPageLink(path: "/subpackageMember/market/gift/index", query: ["token": "gift-token"])!
         XCTAssertEqual(MPParityRoute(link: gift), .gift(token: "gift-token"))

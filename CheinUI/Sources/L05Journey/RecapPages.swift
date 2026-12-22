@@ -658,7 +658,7 @@ struct CrewDiaryPage: View {
             L05Status(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看城市日记", en: "Sign in to see the city diary"),
-                detail: CheinCopy(zh: "同步票夹、俱乐部和城市印记", en: "Sync tickets, clubs and city stamps"),
+                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 boxed: true
             ) { l05.open("login") }

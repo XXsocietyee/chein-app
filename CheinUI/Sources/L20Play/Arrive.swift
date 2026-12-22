@@ -192,7 +192,7 @@ struct PlayArrivePage: View {
 
     private var offline: some View {
         VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
-            VisitNotice(zh: "网络未连接，显示上次内容", en: "Offline. Showing last saved content", role: .destructive, system: "wifi.slash")
+            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time", role: .destructive, system: "wifi.slash")
                 .padding(.horizontal, CheinSpace.side)
             VerificationCard {
                 Txt("网络没连上", style: .title3, weight: .bold)

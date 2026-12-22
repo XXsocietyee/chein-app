@@ -8,9 +8,9 @@ import CheinDesign
 // words of `utils/template-market.js` (`marketView`) and `utils/audit-timeline.js` (`templateTarget`).
 // Prototype: proto/pages/zzzzzz-u3/my-projects-templates.js.
 
-/// The switch the Shared entries read: my-projects' 模板 tab and the old id my-templates show this page.
+/// Off: the 模板 tab and my-templates show the pages built from the approved HTML (owner, 12-22).
 enum U3MyProjectsTemplatesGate {
-    static let enabled = true
+    static let enabled = false
 }
 
 /// Writes whose backend endpoint exists but which have no writer in Core (`L17LiveProjectAction`) yet.

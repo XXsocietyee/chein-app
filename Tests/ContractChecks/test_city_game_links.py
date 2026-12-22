@@ -70,7 +70,7 @@ class LanguageNotice(unittest.TestCase):
         self.assertIn('Button(L19Copy.languageNoticeNotNow.text(lang), role: .cancel)', notice)
         self.assertIn('model.back()', notice)
         self.assertIn('en: "This game is in Chinese"', notice)
-        self.assertIn('en: "The game itself has no English version yet."', notice)
+        self.assertNotIn('} message: {', notice)
         self.assertIn('en: "Play"', notice)
         self.assertIn('en: "Not now"', notice)
         for banned in ['AVAudio', 'AudioServices', 'SystemSoundID', 'NSSound']:
