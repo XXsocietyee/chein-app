@@ -272,7 +272,8 @@ struct Studio2ResultsScreen: View {
 
     var body: some View {
         content
-            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+            // The state views sit at the top like the HTML `.er` block; the ground fills the page behind them.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .navigationTitle(isCompare ? s2r("版本对比", "Compare versions").text(lang) : s2r("试玩结果", "Results").text(lang))
             .l18TitleMode(large: false)
             .toolbar { toolbar }
@@ -295,11 +296,8 @@ struct Studio2ResultsScreen: View {
                 await store.load()
                 if state == "sheet", store.phase == .ready, store.draft.chapters.count > 2 { sheet = Studio2ResultsSheetItem(index: 2) }
             }
-            // Author pages are light, like 发布主题: grouped ground, white cards, black primary (the kit's button style).
-            .environment(\.colorScheme, .light)
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
+            // Author pages are light, like 发布主题: palette ground, white cards, black primary capsule.
+            .studio2AuthorSide()
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -340,26 +338,16 @@ struct Studio2ResultsScreen: View {
         case .loading:
             Studio2ResultsSkeleton()
         case .closed:
-            ContentUnavailableView {
-                Label(s2r("试玩结果暂未开放", "Results not available yet").text(lang), systemImage: "chart.bar.doc.horizontal")
-            }
+            L18Cuv(icon: "chart.bar.doc.horizontal", title: s2r("试玩结果暂未开放", "Results not available yet"))
         case .signedOut:
-            ContentUnavailableView {
-                Label(s2r("登录后查看", "Sign in to view").text(lang), systemImage: "person.crop.circle")
-            } actions: {
-                Button(s2r("登录", "Sign in").text(lang)) { pushed = L18Route("login") }
-                    .buttonStyle(.cheinPrimary)
+            L18Cuv(icon: "person.crop.circle", title: s2r("登录后查看", "Sign in to view"), button: s2r("登录", "Sign in")) {
+                pushed = L18Route("login")
             }
         case .unpublished:
-            ContentUnavailableView {
-                Label(s2r("暂无上线版本", "No live version").text(lang), systemImage: "doc.badge.clock")
-            }
+            L18Cuv(icon: "doc.badge.clock", title: s2r("暂无上线版本", "No live version"))
         case .failed:
-            ContentUnavailableView {
-                Label(s2r("加载失败", "Couldn’t load").text(lang), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(s2r("重试", "Try again").text(lang)) { Task { await store.load() } }
-                    .buttonStyle(.cheinPrimary)
+            L18Cuv.error(s2r("加载失败", "Couldn’t load"), icon: "exclamationmark.triangle", detail: nil, button: s2r("重试", "Try again")) {
+                Task { await store.load() }
             }
         case .ready:
             if isCompare {
@@ -367,7 +355,7 @@ struct Studio2ResultsScreen: View {
                     Studio2ResultsCompareView(plan: plan) { pushed = editorRoute(chapterIndex: store.chapterIndex(plan.chapterID) ?? 0, change: plan.change) }
                         .environmentObject(store)
                 } else {
-                    ContentUnavailableView(s2r("未找到复测", "Re-test not found").text(lang), systemImage: "questionmark.circle")
+                    L18Cuv(icon: "questionmark.circle", title: s2r("未找到复测", "Re-test not found"))
                 }
             } else {
                 Studio2ResultsBoard(open: { sheet = Studio2ResultsSheetItem(index: $0) },
@@ -388,6 +376,7 @@ struct Studio2ResultsSheetItem: Identifiable {
 private struct Studio2ResultsBoard: View {
     @EnvironmentObject private var store: Studio2ResultsStore
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     var open: (Int) -> Void
     var compare: (Studio2ResultsPlan) -> Void
 
@@ -398,46 +387,52 @@ private struct Studio2ResultsBoard: View {
         let headline = Studio2Results.headline(store.week, chapterIDs: ids)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // `.H`: 33 pt / 800, 16 pt above, 4 pt in from the card edge.
                 Text(Studio2Results.headlineText(headline, count: ids.count, en: en))
                     .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, 4)
-                    .padding(.top, 12)
+                    .padding(.top, CheinSpace.cardGap)
                 if let week = store.week {
+                    // `.S`: 13.5 pt grey, 4 pt under the title.
                     Text(Studio2Results.subline(week, en: en))
                         .font(.chein(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                         .padding(.horizontal, 4)
                         .padding(.top, 4)
                 }
                 Studio2ResultsCard(headline: headline, open: open)
-                    .padding(.top, 16)
+                    .padding(.top, CheinSpace.cardGap)
                 ForEach(store.plansFinishing(in: store.version)) { plan in
                     let i = store.chapterIndex(plan.chapterID) ?? 0
-                    Button { compare(plan) } label: {
-                        HStack(spacing: 12) {
-                            Text(en ? "Ch. \(i + 1) · \(plan.change.word(en: true))" : "第 \(i + 1) 章 · \(plan.change.word(en: false))")
-                                .font(.chein(.subhead, weight: .semibold))
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.forward")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
+                    // `.pl`: one white card row, 15 pt / 600, chevron in ink3, 10 pt under the card.
+                    Studio2Card {
+                        Button { compare(plan) } label: {
+                            HStack(spacing: CheinFormMetrics.fieldGap) {
+                                Text(en ? "Ch. \(i + 1) · \(plan.change.word(en: true))" : "第 \(i + 1) 章 · \(plan.change.word(en: false))")
+                                    .font(.chein(.subhead, weight: .semibold))
+                                    .foregroundStyle(palette.textPrimary)
+                                Spacer(minLength: CheinRadius.xs)
+                                Image(systemName: "chevron.forward")
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(palette.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.vertical, CheinRadius.s)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 14)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .buttonStyle(Studio2RowPress())
                     }
-                    .buttonStyle(.plain)
-                    .padding(.top, 10)
+                    .padding(.top, CheinFormMetrics.buttonGap)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
         }
     }
 }
@@ -448,9 +443,11 @@ private struct Studio2ResultsCard: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
+    // `.crd`: 92 pt road column, 94 pt chapter rows, 52 pt start/finish rows, 26 pt numbered dot.
     @ScaledMetric(relativeTo: .body) private var column: CGFloat = 92
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 94
-    @ScaledMetric(relativeTo: .body) private var edgeHeight: CGFloat = 52
+    @ScaledMetric(relativeTo: .body) private var edgeHeight: CGFloat = CheinSpace.cta
     @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 26
     @State private var mids: [Int: CGFloat] = [:]
     @State private var height: CGFloat = 0
@@ -464,6 +461,15 @@ private struct Studio2ResultsCard: View {
     var body: some View {
         let ids = store.chapterIDs
         let lows = Studio2Results.lows(headline)
+        Studio2Card {
+            rows(ids: ids, lows: lows)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .background(alignment: .leading) { road(count: ids.count) }
+                .coordinateSpace(.named(Self.space))
+        }
+    }
+
+    private func rows(ids: [String], lows: Set<Int>) -> some View {
         VStack(spacing: 0) {
             edgeRow(key: -1, label: s2r("开局", "Started").text(lang),
                     value: Studio2Results.started(store.week).text(en: en), pending: Studio2Results.started(store.week).isPending)
@@ -473,11 +479,6 @@ private struct Studio2ResultsCard: View {
             let done = Studio2Results.finished(store.week)
             edgeRow(key: ids.count, label: s2r("走完", "Finished").text(lang), value: done.word(en: en), pending: !done.isReadable)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .background(alignment: .leading) { road(count: ids.count) }
-        .coordinateSpace(.named(Self.space))
-        .background(.background, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func road(count: Int) -> some View {
@@ -486,9 +487,9 @@ private struct Studio2ResultsCard: View {
         let widths = Studio2Results.roadWidths(store.week, chapterIDs: store.chapterIDs)
         return ZStack {
             Studio2ResultsDottedLine()
-                .stroke(.tertiary, style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
+                .stroke(palette.systemFillStrong, style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
             Studio2ResultsRoadShape(widths: Studio2ResultsWidths(widths), stops: stops.count == keys.count + 1 ? stops : [])
-                .fill(.primary)
+                .fill(palette.textPrimary)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.5), value: Studio2ResultsWidths(widths))
         }
         .frame(width: column)
@@ -502,19 +503,19 @@ private struct Studio2ResultsCard: View {
     }
 
     private func edgeRow(key: Int, label: String, value: String, pending: Bool) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: CheinRadius.xs) {
             Text(label)
                 .font(.chein(.footnote))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
+                .foregroundStyle(palette.textSecondary)
+            Spacer(minLength: CheinRadius.xs)
             Text(value)
                 .font(.chein(.footnote, weight: pending ? .regular : .semibold))
                 .monospacedDigit()
-                .foregroundStyle(pending ? .tertiary : .primary)
+                .foregroundStyle(pending ? palette.textTertiary : palette.textPrimary)
         }
         .padding(.leading, column)
-        .padding(.trailing, 18)
-        .padding(.vertical, 8)
+        .padding(.trailing, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs)
         .frame(maxWidth: .infinity, minHeight: edgeHeight)
         .background { track(key) }
         .accessibilityElement(children: .combine)
@@ -528,9 +529,10 @@ private struct Studio2ResultsCard: View {
                 Text("\(i + 1)")
                     .font(.chein(.caption, weight: .bold))
                     .monospacedDigit()
+                    .foregroundStyle(palette.textPrimary)
                     .frame(width: dot, height: dot)
-                    .background(Circle().fill(.background))
-                    .overlay(Circle().strokeBorder(.primary, lineWidth: 1.5))
+                    .background(Circle().fill(palette.surface))
+                    .overlay(Circle().strokeBorder(palette.textPrimary, lineWidth: 1.5))
                     .frame(width: column)
                 if stacked {
                     VStack(alignment: .leading, spacing: 4) {
@@ -540,16 +542,16 @@ private struct Studio2ResultsCard: View {
                     Spacer(minLength: 0)
                 } else {
                     nameText(name, low: low)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: CheinRadius.xs)
                     wordText(word, share: share, low: low)
                 }
             }
-            .padding(.trailing, 18)
-            .padding(.vertical, 12)
+            .padding(.trailing, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Studio2RowPress())
         .background { track(i) }
         .accessibilityLabel(en ? "Chapter \(i + 1), \(name)" : "第 \(i + 1) 章，\(name)")
         .accessibilityValue(share.isReadable ? (en ? "\(word) of groups passed" : "\(word)队伍走过") : word)
@@ -559,6 +561,7 @@ private struct Studio2ResultsCard: View {
     private func nameText(_ name: String, low: Bool) -> some View {
         Text(name)
             .font(.chein(.body, weight: low ? .bold : .semibold))
+            .foregroundStyle(palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .multilineTextAlignment(.leading)
     }
@@ -566,27 +569,30 @@ private struct Studio2ResultsCard: View {
     private func wordText(_ word: String, share: Studio2ResultsShare, low: Bool) -> some View {
         Text(word)
             .font(low ? .chein(.title3, weight: .bold) : .chein(.subhead, weight: share.isReadable ? .semibold : .regular))
-            .foregroundStyle(low ? .primary : share.isReadable ? .secondary : .tertiary)
+            .foregroundStyle(low ? palette.textPrimary : share.isReadable ? palette.textSecondary : palette.textTertiary)
             .contentTransition(.opacity)
     }
 }
 
 private struct Studio2ResultsSkeleton: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // `.studio2-results-sk`: title bar, date bar, then the tall card, 10 pt apart.
+        VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
             Text("卡在第 3 章").font(.chein(.largeTitle, weight: .bold))
             Text("12月7日–13日").font(.chein(.footnote))
-            VStack(alignment: .leading, spacing: 36) {
-                ForEach(0..<5, id: \.self) { _ in Text("靠窗的位子 · 一半左右").font(.chein(.body)) }
+            Studio2Card(padded: true) {
+                VStack(alignment: .leading, spacing: 36) {
+                    ForEach(0..<5, id: \.self) { _ in Text("靠窗的位子 · 一半左右").font(.chein(.body)) }
+                }
+                .padding(.vertical, CheinRadius.xs)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
+        .foregroundStyle(palette.textPrimary)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.cardGap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .redacted(reason: .placeholder)
         .accessibilityElement(children: .ignore)
@@ -599,7 +605,13 @@ private struct Studio2ResultsSkeleton: View {
 struct Studio2ResultsMeter: View {
     var share: Studio2ResultsShare
     var muted = false
-    @ScaledMetric(relativeTo: .caption) private var thickness: CGFloat = 8
+    /// `.vs .mt3` in the comparison is 14 pt tall; the sheet's `.mt3` is 8 pt.
+    var tall = false
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .caption) private var thin: CGFloat = 8
+    @ScaledMetric(relativeTo: .caption) private var thick: CGFloat = 14
+
+    private var thickness: CGFloat { tall ? thick : thin }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -607,7 +619,7 @@ struct Studio2ResultsMeter: View {
                 UnevenRoundedRectangle(topLeadingRadius: i == 0 ? thickness / 2 : 0, bottomLeadingRadius: i == 0 ? thickness / 2 : 0,
                                        bottomTrailingRadius: i == 2 ? thickness / 2 : 0, topTrailingRadius: i == 2 ? thickness / 2 : 0,
                                        style: .continuous)
-                    .fill(i < share.steps ? (muted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)) : AnyShapeStyle(Color(uiColor: .systemFill)))
+                    .fill(i < share.steps ? (muted ? palette.textTertiary : palette.textPrimary) : palette.systemFill)
                     .frame(height: thickness)
             }
         }
@@ -622,6 +634,7 @@ private struct Studio2ResultsChapterSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinPalette) private var palette
     @ScaledMetric(relativeTo: .subheadline) private var meterWidth: CGFloat = 60
     @State private var choice: Studio2ResultsChange?
     var index: Int
@@ -633,62 +646,66 @@ private struct Studio2ResultsChapterSheet: View {
 
     var body: some View {
         let id = store.chapterIDs.indices.contains(index) ? store.chapterIDs[index] : ""
+        let title = en ? "Ch. \(index + 1) · \(store.title(index, en: true))" : "第 \(index + 1) 章 · \(store.title(index, en: false))"
         CheinNavigationRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    // `.hx b`: 20 pt / 700 leading title; the close control stays in the toolbar.
+                    Studio2SheetHeader(title)
                     VStack(spacing: 0) {
                         // A game nobody can get wrong (a sealed note, a coin flip) has no 答错过 row.
                         if let wrong = Studio2Results.wrong(store.week, chapterID: id) {
                             fact(s2r("答错", "Answered wrong").text(lang), wrong)
-                            Divider()
+                            Studio2Hairline(inset: 0)
                         }
                         fact(s2r("停留超过 2 分钟", "Over 2 min").text(lang), Studio2Results.fact(store.week, chapterID: id, \.slow))
                     }
-                    .padding(.top, 14)
+                    .padding(.top, CheinRadius.xs)
                     // Self-reported: only from groups that chose to say. Nobody saying is 没人说, not 没有 or 待积累.
                     Text(s2r("愿意告诉你的组里", "Among groups that told us").text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 14)
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.top, CheinRadius.s)
                     VStack(spacing: 0) {
                         fact(s2r("中途离开", "Left midway").text(lang), Studio2Results.fact(store.week, chapterID: id, \.left))
-                        Divider()
+                        Studio2Hairline(inset: 0)
                         fact(s2r("查看第二条提示", "Opened 2nd hint").text(lang), Studio2Results.fact(store.week, chapterID: id, \.deepHint))
                     }
+                    // `.lab`: 15 pt / 700, 16 pt above; the choice 10 pt under it.
                     Text(s2r("修改", "Change").text(lang))
                         .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                        .padding(.top, 20)
+                        .padding(.top, CheinSpace.cardGap)
                     CheinSegmentedChoice(s2r("修改", "Change").text(lang), selection: $choice,
                                          options: Studio2ResultsChange.allCases.map { (Optional($0), $0.word(en: en)) })
-                        .padding(.top, 10)
+                        .padding(.top, CheinFormMetrics.buttonGap)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
+                .padding(.bottom, CheinSpace.side)
             }
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
+                VStack(spacing: CheinRadius.xs) {
                     if failed > 0 {
                         Label(s2r("未成功，请重试", "Failed. Try again").text(lang), systemImage: "exclamationmark.circle")
                             .font(.chein(.footnote))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.textSecondary)
                     }
-                    Button {
+                    Button(choice.map { en ? "Edit \($0.word(en: true).lowercased())" : "修改\($0.word(en: false))" } ?? s2r("修改", "Edit").text(lang)) {
                         if let choice, !go(choice) { failed += 1 }
-                    } label: {
-                        Text(choice.map { en ? "Edit \($0.word(en: true).lowercased())" : "修改\($0.word(en: false))" } ?? s2r("修改", "Edit").text(lang))
                     }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(choice == nil)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.xs)
             }
             .sensoryFeedback(.error, trigger: failed)
             .onChange(of: failed) { _, _ in
                 AccessibilityNotification.Announcement(s2r("未成功，请重试", "Failed. Try again").text(lang)).post()
             }
-            .navigationTitle(en ? "Ch. \(index + 1) · \(store.title(index, en: true))" : "第 \(index + 1) 章 · \(store.title(index, en: false))")
+            // The title is drawn by `Studio2SheetHeader` (the HTML `.hx`); the bar keeps only the close control.
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -702,7 +719,7 @@ private struct Studio2ResultsChapterSheet: View {
         }
         .cheinOwnsNavigation()
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .studio2Sheet()
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.light)
     }
@@ -711,25 +728,26 @@ private struct Studio2ResultsChapterSheet: View {
         let word = share.word(en: en)
         Group {
             if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(label).font(.chein(.subhead))
-                    HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+                    Text(label).font(.chein(.subhead)).foregroundStyle(palette.textPrimary)
+                    HStack(spacing: CheinFormMetrics.buttonGap) {
                         Studio2ResultsMeter(share: share).frame(width: meterWidth)
                         factWord(word, share)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                HStack(spacing: 10) {
-                    Text(label).font(.chein(.subhead))
-                    Spacer(minLength: 8)
+                // `.fc .r`: label, 60 pt meter, 66 pt word column, 10 pt gaps, 44 pt rows.
+                HStack(spacing: CheinFormMetrics.buttonGap) {
+                    Text(label).font(.chein(.subhead)).foregroundStyle(palette.textPrimary)
+                    Spacer(minLength: CheinRadius.xs)
                     Studio2ResultsMeter(share: share).frame(width: meterWidth)
                     factWord(word, share).frame(minWidth: 66, alignment: .trailing)
                 }
             }
         }
-        .padding(.vertical, 10)
-        .frame(minHeight: 44)
+        .padding(.vertical, CheinFormMetrics.buttonGap)
+        .frame(minHeight: CheinHit.minimum)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(word)
@@ -738,7 +756,7 @@ private struct Studio2ResultsChapterSheet: View {
     private func factWord(_ word: String, _ share: Studio2ResultsShare) -> some View {
         Text(word)
             .font(.chein(.footnote, weight: share.steps > 0 ? .semibold : .regular))
-            .foregroundStyle(share.steps > 0 ? .primary : .tertiary)
+            .foregroundStyle(share.steps > 0 ? palette.textPrimary : palette.textTertiary)
     }
 }
 
@@ -747,6 +765,7 @@ private struct Studio2ResultsChapterSheet: View {
 /// A gameplay template's picture (the template is referred to, never edited here). Decorative: the name beside it
 /// is what VoiceOver reads.
 private struct Studio2ResultsCover: View {
+    @Environment(\.cheinPalette) private var palette
     var url: String?
     var size: CGFloat
 
@@ -758,15 +777,15 @@ private struct Studio2ResultsCover: View {
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
-                        Color(uiColor: .secondarySystemFill)
+                        palette.systemFill
                     }
                 }
             } else {
                 Image(systemName: "dice")
                     .font(.chein(.body))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(uiColor: .secondarySystemFill))
+                    .background(palette.systemFill)
             }
         }
         .frame(width: size, height: size)
@@ -778,10 +797,13 @@ private struct Studio2ResultsCover: View {
 private struct Studio2ResultsCompareView: View {
     @EnvironmentObject private var store: Studio2ResultsStore
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @State private var settled = false
     @State private var settleFailed = 0
     @ScaledMetric(relativeTo: .body) private var coverSmall: CGFloat = 36
     @ScaledMetric(relativeTo: .title2) private var coverLarge: CGFloat = 56
+    /// `.btm .kb.w`: the secondary capsule keeps 122 pt beside the primary one.
+    @ScaledMetric(relativeTo: .body) private var againWidth: CGFloat = 122
     var plan: Studio2ResultsPlan
     var again: () -> Void
 
@@ -793,82 +815,85 @@ private struct Studio2ResultsCompareView: View {
         let verdict = Studio2Results.verdict(before: before, after: after, goal: plan.goal)
         let i = store.chapterIndex(plan.chapterID) ?? 0
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            // `.dif`, `.vs` and `.tgt` stack 10 pt apart.
+            VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
+                // `.H` + `.S`: 16 pt above the title, 16 pt under the grey line (10 of it is the stack gap).
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Studio2ResultsCompare.headline(verdict, before: before, after: after, chapter: i, en: en))
                         .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text("\(store.title(i, en: en)) · \(plan.change.word(en: en))")
                         .font(.chein(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
                 .padding(.horizontal, 4)
-                .padding(.top, 12)
-                .padding(.bottom, 6)
+                .padding(.top, CheinSpace.cardGap)
+                .padding(.bottom, CheinFormMetrics.helperGap)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(plan.change.word(en: en))
-                        .font(.chein(.caption))
-                        .foregroundStyle(.secondary)
-                    if !plan.beforeText.isEmpty {
-                        HStack(spacing: 10) {
-                            if plan.change == .game { Studio2ResultsCover(url: plan.beforeCover, size: coverSmall).opacity(0.5) }
-                            Text(plan.beforeText)
-                                .font(.chein(.body))
+                Studio2Card(padded: true) {
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        Text(plan.change.word(en: en))
+                            .font(.chein(.caption))
+                            .foregroundStyle(palette.textSecondary)
+                        if !plan.beforeText.isEmpty {
+                            HStack(spacing: CheinFormMetrics.buttonGap) {
+                                if plan.change == .game { Studio2ResultsCover(url: plan.beforeCover, size: coverSmall).opacity(0.5) }
+                                Text(plan.beforeText)
+                                    .font(.chein(.body))
+                                    .fontDesign(.serif)
+                                    .strikethrough(true)
+                                    .foregroundStyle(palette.textTertiary)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel((en ? "Before: " : "原来：") + plan.beforeText)
+                        }
+                        HStack(spacing: CheinFormMetrics.fieldGap) {
+                            if plan.change == .game { Studio2ResultsCover(url: store.afterCover(plan), size: coverLarge) }
+                            Text(store.afterText(plan))
+                                .font(.chein(.title2, weight: .semibold))
                                 .fontDesign(.serif)
-                                .strikethrough(true)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel((en ? "Before: " : "原来：") + plan.beforeText)
+                        .accessibilityLabel((en ? "Now: " : "现在：") + store.afterText(plan))
                     }
-                    HStack(spacing: 12) {
-                        if plan.change == .game { Studio2ResultsCover(url: store.afterCover(plan), size: coverLarge) }
-                        Text(store.afterText(plan))
-                            .font(.chein(.title2, weight: .semibold))
-                            .fontDesign(.serif)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel((en ? "Now: " : "现在：") + store.afterText(plan))
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
-                VStack(spacing: 0) {
-                    versionRow(plan.observedVersion, before, muted: true)
-                    Divider()
-                    versionRow(plan.targetVersion, after, muted: false)
+                // `.vs`: 8 pt above and below two 58 pt rows.
+                Studio2Card {
+                    VStack(spacing: 0) {
+                        versionRow(plan.observedVersion, before, muted: true)
+                        Studio2Hairline(inset: 0)
+                        versionRow(plan.targetVersion, after, muted: false)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinRadius.xs)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 4)
-                .background(.background, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
                 target(verdict, after: after)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.titleToContent)
         }
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 8) {
-                Button { again() } label: {
-                    Text(s2r("继续修改", "Edit again").text(lang))
-                }
-                .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+            // `.btm`: 继续修改 (secondary, 122 pt) beside the one primary capsule, 8 pt apart.
+            HStack(spacing: CheinRadius.xs) {
+                Button(s2r("继续修改", "Edit again").text(lang)) { again() }
+                    .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+                    .frame(maxWidth: verdict != .pending ? againWidth : .infinity)
                 if verdict != .pending {
-                    Button {
+                    Button(settled || plan.resolved ? s2r("已采用", "In use").text(lang) : s2r("采用此版本", "Use this version").text(lang)) {
                         if store.resolve(plan) { settled = true } else { settleFailed += 1 }
-                    } label: {
-                        Text(settled || plan.resolved ? s2r("已采用", "In use").text(lang) : s2r("采用此版本", "Use this version").text(lang))
                     }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(settled || plan.resolved)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs)
         }
         .sensoryFeedback(.success, trigger: settled) { _, now in now }
         .sensoryFeedback(.error, trigger: settleFailed)
@@ -879,19 +904,20 @@ private struct Studio2ResultsCompareView: View {
 
     private func versionRow(_ v: Int, _ share: Studio2ResultsShare, muted: Bool) -> some View {
         let word = share.word(en: en)
-        return HStack(spacing: 12) {
+        // `.vs .r`: 56 pt label column, 14 pt meter, 78 pt word column, 12 pt gaps, 58 pt rows.
+        return HStack(spacing: CheinFormMetrics.fieldGap) {
             Text(en ? "v\(v)" : "第 \(v) 版")
                 .font(.chein(.subhead))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary)
                 .frame(minWidth: 56, alignment: .leading)
-            Studio2ResultsMeter(share: share, muted: muted)
+            Studio2ResultsMeter(share: share, muted: muted, tall: true)
             Text(word)
                 .font(muted || !share.isReadable ? .chein(.body, weight: share.isReadable ? .semibold : .regular) : .chein(.title3, weight: .bold))
-                .foregroundStyle(share.isReadable ? (muted ? .secondary : .primary) : .tertiary)
+                .foregroundStyle(share.isReadable && !muted ? palette.textPrimary : palette.textTertiary)
                 .frame(minWidth: 78, alignment: .trailing)
         }
-        .padding(.vertical, 12)
-        .frame(minHeight: 58)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinSpace.fieldHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(en ? "Version \(v)" : "第 \(v) 版")
         .accessibilityValue(word)
@@ -910,20 +936,27 @@ private struct Studio2ResultsCompareView: View {
                 return (en ? "v\(v) pending" : "第 \(v) 版待积累", "clock")
             }
         }()
-        HStack(spacing: 12) {
+        // `.tgt`: black (reached) or white card, 14 / 18 pt padding, 12 pt gap; ink on the black fill is primaryText.
+        let ink = reached ? palette.primaryText : palette.textPrimary
+        HStack(spacing: CheinFormMetrics.fieldGap) {
             Image(systemName: info.symbol)
                 .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(ink)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(info.title).font(.chein(.body, weight: .semibold))
-                Text(goal).font(.chein(.caption)).opacity(0.75)
+                Text(info.title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(ink)
+                Text(goal)
+                    .font(.chein(.caption))
+                    .foregroundStyle(reached ? palette.primaryText.opacity(0.75) : palette.textSecondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .foregroundStyle(reached ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-        .background(reached ? AnyShapeStyle(.primary) : AnyShapeStyle(.background), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinFormMetrics.rowHeight)
+        .background(reached ? palette.primaryFill : palette.surface, in: CheinRadius.continuous(CheinRadius.card))
         .accessibilityElement(children: .combine)
     }
 }
@@ -963,7 +996,7 @@ struct Studio2ResultsScreen: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ContentUnavailableView(s2r("试玩结果", "Results").text(lang), systemImage: "iphone")
+        L18Cuv(icon: "iphone", title: s2r("试玩结果", "Results"))
     }
 }
 #endif
