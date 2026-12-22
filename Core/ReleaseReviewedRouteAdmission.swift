@@ -16,7 +16,7 @@ import FoundationNetworking
 /// path prefix: a community read names its one variable segment from the app's own closed list.
 public enum ReleaseReviewedRouteAdmission {
     /// The chengyin master commit these routes were checked against.
-    public static let masterCommit = "ebff74be80efde11523f51e900a09b373ed8b0a8"
+    public static let masterCommit = "d498bc17a0df919bd03edd68be787027958a1a3a"
 
     /// Paths the production route table admits by path. `GET /api/topic/publish-status`: ApiTopicStateKeyController
     /// `@RequestMapping("/api/topic")` `@GetMapping("/publish-status")`; already `.liveInProduction`.
