@@ -205,6 +205,9 @@ enum L14Copy {
     static let stageDoneBody = CheinCopy(zh: "失败时金额全部退回可提现余额。", en: "On failure, the full amount returns to your withdrawable balance.")
     static let liveSupport = CheinCopy(zh: "在线客服", en: "Live support")
     static let liveSupportDetail = CheinCopy(zh: "在消息里联系城瘾客服", en: "Message Chein support")
+    static let phoneSupport = CheinCopy(zh: "电话客服", en: "Phone support")
+    static let phoneNumber = CheinCopy(zh: CheinSupportLine.display, en: CheinSupportLine.display)
+    static let callUnavailable = CheinCopy(zh: "这台设备无法拨号，号码已复制", en: "This device can’t place calls. Number copied")
     static let feedback = CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")
     static let feedbackDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in \"My complaints\" after submitting")
 

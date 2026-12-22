@@ -88,6 +88,7 @@ enum L12Data {
     static let priceMonth = "¥19.90"
     static let priceYear = "¥168.00"
     static let orderNumber = "CY202612022103"
+    static let supportDial = CheinSupportLine.digits
     /// The order number as the order page prints it (`CY2026120221`).
     static let shortOrderNumber = "CY2026120221"
 

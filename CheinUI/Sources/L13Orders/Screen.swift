@@ -557,6 +557,10 @@ struct L13SheetHost: View {
             service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
                 session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
             }
+            service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                session.sheet = nil
+                CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
+            }
             service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
                 session.go("complaint")
             }
