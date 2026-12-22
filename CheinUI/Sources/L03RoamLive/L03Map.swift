@@ -167,7 +167,7 @@ struct L03Map: View {
                     Button { onCluster(cluster) } label: {
                         Text("\(cluster.count)")
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.horizontal, L03Measure.tight)
                             .background(CheinColor.accent, in: Capsule())

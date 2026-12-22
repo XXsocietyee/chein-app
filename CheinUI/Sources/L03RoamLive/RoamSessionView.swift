@@ -1023,7 +1023,7 @@ struct RoamSessionPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .tint(CheinColor.success)
+        .toggleStyle(CheinToggleStyle())
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -1070,7 +1070,7 @@ struct RoamSessionPage: View {
                         Text(L03Text.visibleSub.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .onChange(of: live.visible) { _, on in
                     chrome.say(on ? L03Text.visibleOn : L03Text.visibleOff, lang)
                 }
@@ -1511,7 +1511,7 @@ struct RoamSessionPage: View {
             } else {
                 Toggle("", isOn: on)
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
         }

@@ -998,7 +998,7 @@ struct EventOpsScreen: View {
                         set: { new in withAnimation(CheinMotion.push) { waitlist = new } }
                     ))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .accessibilityLabel(Text(CheinCopy(zh: "满员后开启候补", en: "Waitlist opens when full").text(lang)))
                 }

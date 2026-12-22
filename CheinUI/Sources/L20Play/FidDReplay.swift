@@ -278,7 +278,7 @@ struct FidDReplay: View {
                 Text(L20Copy.s("隐藏起终点").text(lang))
             }
             .labelsHidden()
-            .tint(CheinColor.success)
+            .toggleStyle(CheinToggleStyle())
             .frame(minHeight: CheinSpace.hit)
             .accessibilityLabel(Text(L20Copy.s("隐藏起终点").text(lang)))
         }

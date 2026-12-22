@@ -941,7 +941,7 @@ struct L09DirThemeCard: View {
                     HStack(spacing: 6) {
                         ForEach(Array(activity.themePills.enumerated()), id: \.offset) { _, pill in
                             Text(pill.0.text(lang))
-                                .font(.chein(.caption, weight: .medium))
+                                .font(.chein(.caption, weight: pill.1 ? .bold : .medium))
                                 .foregroundStyle(pill.1 ? CheinColor.success : CheinColor.textPrimary)
                                 .padding(.horizontal, 8)
                                 .frame(minHeight: 21)
@@ -1026,7 +1026,7 @@ struct L09DirToolsCard: View {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: tool.symbol)
                             .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinPaper.onSeal)
+                            .foregroundStyle(CheinPaper.onAccent)
                             .frame(width: 30, height: 30)
                             .background(CheinColor.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         Text(tool.title.text(lang))

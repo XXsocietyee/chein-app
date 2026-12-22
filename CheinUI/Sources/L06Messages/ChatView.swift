@@ -2094,7 +2094,7 @@ struct L06ChatView: View {
                         if id == "all" {
                             Text("@")
                                 .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(CheinColor.primaryText)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(CheinColor.accent, in: Circle())
                         } else {

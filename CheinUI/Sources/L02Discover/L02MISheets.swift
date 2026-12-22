@@ -285,7 +285,7 @@ struct L02MIDayButton: View {
                 .font(.chein(.subhead, weight: .semibold))
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(maxWidth: .infinity)
                 .aspectRatio(1, contentMode: .fit)
                 .background(isOn ? CheinColor.accent : CheinColor.secondaryFill.opacity(0.6), in: Circle())

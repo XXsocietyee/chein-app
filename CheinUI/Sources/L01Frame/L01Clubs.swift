@@ -356,7 +356,7 @@ private enum L01ClubsMetric {
 
 enum L01ClubsTone {
     /// `tint: '#9A5B00'` on the merchant 同城 warning row.
-    static let warnTile = Color(red: 0x9A / 255, green: 0x5B / 255, blue: 0x00 / 255)
+    static let warnTile = CheinColor.strong
 }
 
 /// `.a1-clubcard`: a 196 pt cover (radius 20) with the club's 朱印 overlapping its lower-right edge, then name

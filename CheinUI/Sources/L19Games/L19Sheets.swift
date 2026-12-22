@@ -208,7 +208,7 @@ struct L19SheetHost: View {
             L19MenuCell(icon: icon, tint: CheinColor.secondaryFill, title: title, sub: sub, chevron: false)
             Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .padding(.trailing, 16)
         }
     }
@@ -538,7 +538,7 @@ struct L19SheetHost: View {
             }
             Toggle("", isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
-                .tint(CheinColor.primaryFill)
+                .toggleStyle(CheinToggleStyle())
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)

@@ -47,8 +47,7 @@
       "untinted_toggle": 1
     },
     "App/ChapterStoryView.swift": {
-      "default_list_form": 1,
-      "untinted_toggle": 1
+      "default_list_form": 1
     },
     "App/CityCurrentSnapshotView.swift": {
       "default_list_form": 1
@@ -771,8 +770,7 @@
       "default_list_form": 1
     },
     "App/NativeChannelManagementViews.swift": {
-      "default_list_form": 4,
-      "untinted_toggle": 1
+      "default_list_form": 4
     },
     "App/NativeChannelMentionEntry.swift": {
       "default_list_form": 1,
@@ -823,9 +821,6 @@
       "unstyled_link": 2
     },
     "App/NativeFriendChannelInviteEntry.swift": {
-      "untinted_toggle": 1
-    },
-    "App/NativeFriendDirectoryView.swift": {
       "untinted_toggle": 1
     },
     "App/NativeFriendMetadataView.swift": {
@@ -1407,20 +1402,17 @@
     "App/WorkshopPurchasedLibraryView.swift": {
       "default_list_form": 1
     },
-    "CheinUI/Sources/L06Messages/IMListView.swift": {
-      "untinted_toggle": 1
-    },
     "CheinUI/Sources/L08Clubs/Chrome.swift": {
       "bordered_button": 1
     }
   },
-  "files_scanned": 2644,
+  "files_scanned": 2724,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 726,
+  "total": 722,
   "totals": {
     "bordered_button": 5,
     "default_list_form": 447,
@@ -1428,6 +1420,6 @@
     "segmented_picker": 10,
     "system_blue": 13,
     "unstyled_link": 20,
-    "untinted_toggle": 216
+    "untinted_toggle": 212
   }
 }
