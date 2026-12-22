@@ -22,6 +22,8 @@ struct L17SheetRouter: View {
             L17StageShare(text: text, session: $session)
         case .audit(let id):
             L17AuditSheet(projectID: id, session: $session)
+        case .funnel(let id):
+            L17FunnelBody(projectID: id, session: $session)
         case .appeal(let id):
             L17AppealSheet(projectID: id, session: $session)
         case .clubs:

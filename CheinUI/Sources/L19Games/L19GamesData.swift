@@ -196,6 +196,12 @@ public struct L19PlayRead: Sendable, Equatable {
     public let retryAllowed: Bool
     /// O5: the play's content version; a change mid-play asks the player before the run goes on.
     public let contentVersion: String?
+    /// r17-L16 / L21: the kept copy of the last read, shown because the network is gone. Nothing can be submitted.
+    public let offline: Bool
+    /// r17-L17: straight line from the last finished stop through the stops left, in metres; nil when unknown or short.
+    public let remainingMeters: Double?
+    /// r17-L17: the route has codes on site. A street route has none, so the page never offers to scan one.
+    public let hasStationCodes: Bool
 
     public init(
         scope: L19PlayScope,
@@ -210,7 +216,10 @@ public struct L19PlayRead: Sendable, Equatable {
         submission: L19Submission? = nil,
         rollSeed: String? = nil,
         retryAllowed: Bool = false,
-        contentVersion: String? = nil
+        contentVersion: String? = nil,
+        offline: Bool = false,
+        remainingMeters: Double? = nil,
+        hasStationCodes: Bool = true
     ) {
         self.scope = scope
         self.title = title
@@ -225,6 +234,9 @@ public struct L19PlayRead: Sendable, Equatable {
         self.rollSeed = rollSeed
         self.retryAllowed = retryAllowed
         self.contentVersion = contentVersion
+        self.offline = offline
+        self.remainingMeters = remainingMeters
+        self.hasStationCodes = hasStationCodes
     }
 }
 
@@ -255,6 +267,14 @@ public protocol L19GamesData: AnyObject {
     func l19SaveAndExit(scope: L19PlayScope) async -> Bool
     /// O5: skip a closed / unsafe station where the server allows it (`L19PlayStation.skippable`).
     func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome
+    /// r17-L16: progress clocks and festival lines; nil when they could not be read (keep what is shown).
+    func l19Extras(scope: L19PlayScope) async -> L19PlayExtras?
+    /// r17-L16: device speed in m/s while a run is on screen; nil without location access. Never asks for it.
+    func l19Speeds() -> AsyncStream<Double>?
+    /// r17-L22: 遇到问题 can be sent for this play.
+    func l19CanReportIssue(scope: L19PlayScope) -> Bool
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int?, choice: L19IssueChoice) async -> L19IssueOutcome
+    func l19Note(_ note: L19PlayNote, scope: L19PlayScope)
 }
 
 extension L19GamesData {
@@ -263,4 +283,9 @@ extension L19GamesData {
     public func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { .unavailable(.notOpen) }
     public func l19SaveAndExit(scope: L19PlayScope) async -> Bool { true }
     public func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .unavailable(.notOpen) }
+    public func l19Extras(scope: L19PlayScope) async -> L19PlayExtras? { nil }
+    public func l19Speeds() -> AsyncStream<Double>? { nil }
+    public func l19CanReportIssue(scope: L19PlayScope) -> Bool { false }
+    public func l19ReportIssue(scope: L19PlayScope, stationID: Int?, choice: L19IssueChoice) async -> L19IssueOutcome { .failed("") }
+    public func l19Note(_ note: L19PlayNote, scope: L19PlayScope) {}
 }

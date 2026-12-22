@@ -302,9 +302,15 @@ public struct L17LiveTopic: Sendable, Identifiable {
     public let tickets: [L17LiveTicket]
     /// Route length in km (`totalMileage`); 0 when the server sends none.
     public let km: Double
+    /// "easy" / "medium" / "hard"; empty when the server sends none.
+    public let difficulty: String
+    /// Review count behind `rating`; 0 when unknown.
+    public let reviews: Int
 
-    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = [], km: Double = 0) {
+    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = [], km: Double = 0, difficulty: String = "", reviews: Int = 0) {
         self.km = km.isFinite ? max(km, 0) : 0
+        self.difficulty = difficulty
+        self.reviews = max(reviews, 0)
         self.coverURL = coverURL
         self.selfPlayPrice = selfPlayPrice
         self.tickets = tickets
@@ -365,11 +371,57 @@ public struct L17LiveThemeDetail: Sendable {
     func l17SelfPlayPage(topicID: Int) -> AnyView?
     /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
+    /// r17-L16: 节点漏斗 for the author's own topic; false while this build or account can't read it (no menu row then).
+    func l17OffersFunnel(topicID: Int) -> Bool
+    func l17Funnel(topicID: Int) async -> CheinLoad<L17LiveFunnel>
+}
+
+/// One stop of the author funnel. `passRate` is nil when nobody reached it.
+public struct L17LiveFunnelStop: Sendable, Identifiable, Equatable {
+    public let id: Int
+    public let title: String
+    public let order: Int
+    public let reached: Int
+    public let passed: Int
+    public let hints: Int
+    /// Runs that ended after this stop.
+    public let left: Int
+    public let passRate: String?
+    /// More runs ended here than anywhere else.
+    public let mostLeft: Bool
+
+    public init(id: Int, title: String, order: Int, reached: Int, passed: Int, hints: Int, left: Int, passRate: String?, mostLeft: Bool) {
+        self.id = id
+        self.title = title
+        self.order = order
+        self.reached = reached
+        self.passed = passed
+        self.hints = hints
+        self.left = left
+        self.passRate = passRate
+        self.mostLeft = mostLeft
+    }
+}
+
+public struct L17LiveFunnel: Sendable, Equatable {
+    public let runs: Int
+    public let finished: Int
+    public let finishedRate: String?
+    public let stops: [L17LiveFunnelStop]
+
+    public init(runs: Int, finished: Int, finishedRate: String?, stops: [L17LiveFunnelStop]) {
+        self.runs = runs
+        self.finished = finished
+        self.finishedRate = finishedRate
+        self.stops = stops
+    }
 }
 
 public extension L17TopicsData {
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
+    func l17OffersFunnel(topicID: Int) -> Bool { false }
+    func l17Funnel(topicID: Int) async -> CheinLoad<L17LiveFunnel> { .failed(message: "") }
 }
 
 // MARK: - Lane-side cache
@@ -509,6 +561,16 @@ enum L17LiveCache {
         }
     }
 
+    /// The mini program's words for the three levels; nil draws no cell.
+    static func difficulty(_ level: String) -> CheinCopy? {
+        switch level {
+        case "easy": return L17Copy("轻松", "Easy")
+        case "medium": return L17Copy("适中", "Medium")
+        case "hard": return L17Copy("烧脑", "Hard")
+        default: return nil
+        }
+    }
+
     static func topic(_ live: L17LiveTopic) -> L17Topic {
         let free = live.productType != 1
         return L17Topic(
@@ -525,7 +587,9 @@ enum L17LiveCache {
             city: copy(city(live.place)),
             symbol: free ? "point.topleft.down.to.point.bottomright.curvepath" : "flag",
             look: L17Copy("城市", "City"),
-            km: live.km
+            km: live.km,
+            difficulty: difficulty(live.difficulty),
+            reviews: live.reviews
         )
     }
 
