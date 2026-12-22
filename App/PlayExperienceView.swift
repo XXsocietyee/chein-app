@@ -123,6 +123,9 @@ struct PlayThemeMusicKey: Equatable {
     /// G11 §6.10: fires the edge glow in the route's look colour when a station is completed.
     @State private var arrivalGlowTrigger = 0
     @State private var lastArrivalDoneCount: Int?
+    /// 看路线，出发: the route fly-over sheet; `nr2FlyGo` opens the current chapter once it has closed.
+    @State private var nr2Fly = false
+    @State private var nr2FlyGo = false
     @Environment(\.playThemePresentationReader) private var themeReader
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.mpParity) private var mpParity
@@ -242,6 +245,25 @@ struct PlayThemeMusicKey: Equatable {
             characterCardDestination.cyPushedChrome(domain: screenDomain)
         }
         .task(id: attributeHUDToken) { await refreshAttributeHUD() }
+        .sheet(isPresented: $nr2Fly, onDismiss: {
+            guard nr2FlyGo else { return }
+            nr2FlyGo = false
+            if let snapshot = model.snapshot,
+               let current = NR2StoryRoute.currentChapterID(rows: PlayChapterPickRow.rows(snapshot), readable: nr2ReadableChapters(snapshot)) {
+                nr2ReaderChapter = current
+            }
+        }) {
+            if let snapshot = model.snapshot {
+                NR2RouteFlyView(title: NR2StoryRoute.title(snapshot.result.topicName), stops: nr2FlyStops(snapshot),
+                                chapters: PlayChapterPickRow.rows(snapshot).map {
+                                    NR2RouteFlyView.Chapter(id: $0.id, title: NR2StoryRoute.title($0.title), stops: $0.nodeCount)
+                                },
+                                tint: themeFacts?.look?.colors.a.swiftUIColor ?? .accentColor,
+                                serverKilometres: snapshot.result.totalMileageKm,
+                                totalTimeSeconds: snapshot.result.totalTimeSeconds,
+                                onGo: { nr2FlyGo = true })
+            }
+        }
         .navigationDestination(isPresented: $showBackpack) {
             backpackDestination.cyPushedChrome(domain: screenDomain)
         }
@@ -469,7 +491,8 @@ struct PlayThemeMusicKey: Equatable {
     private var playExperienceTail: some View {
         playExperienceOuter
         .cyFullScreenCover(isPresented: $finishScreen) {
-            if NativeR2Flags.cityOrientation {
+            if let xmas = xmasFinale { xmasFinaleScreen(xmas) }
+            else if NativeR2Flags.cityOrientation {
                 if model.snapshot?.result.allDone == true, model.snapshot?.result.mode != 2, !finishFinaleDismissed { finishFinale }
                 else if model.snapshot?.result.allDone == true, !finishMedalDismissed { finishMedalScreen }
                 else { cityFinishSummary }
@@ -602,7 +625,9 @@ struct PlayThemeMusicKey: Equatable {
                                       cast: castModel?.config?.cast ?? [],
                                       readableChapterIDs: nr2ReadableChapters(snapshot),
                                       openChapter: { nr2ReaderChapter = $0 },
-                                      openCast: castModel?.config == nil ? nil : { showingCastRoster = true })
+                                      openCast: castModel?.config == nil ? nil : { showingCastRoster = true },
+                                      brief: PlayDepartureBrief.make(look: themeFacts?.lookTokens, result: snapshot.result),
+                                      onFly: nr2FlyStops(snapshot).count >= 2 && themeFacts?.lookTokens?.isXmas != true ? { nr2Fly = true } : nil)
             }
             // Template 6 order: (1) Current goal + location/arrival + 6-state status + primary CTA FIRST,
             // (2) Progress & runtime header, (3) Ordered stops (`CYRouteNodeRow`) & recovery/records.
@@ -1121,7 +1146,7 @@ struct PlayThemeMusicKey: Equatable {
     private var cityRunSheetBlocked: Bool {
         finishScreen || stageSettlement != nil || showEmergencyHelp || showChapterPicker || showRouteMap || showBackpack
             || selectedNode != nil || titleCardTopic != nil || castCover || showingCastRoster || gatherCurtainShown
-            || showReportIssue || headsUp.askingPassenger
+            || showReportIssue || headsUp.askingPassenger || nr2Fly
     }
     private var cityPunchBinding: Binding<CityOrientationPunchTarget?> {
         Binding(get: { headsUp.triggersPaused ? nil : cityPunchNode }, set: { cityPunchNode = $0 })
@@ -1600,6 +1625,15 @@ struct PlayThemeMusicKey: Equatable {
             return chapter.id
         })
     }
+    /// Stops in server order with real coordinates, numbered as the route card shows them.
+    private func nr2FlyStops(_ snapshot: PlaySnapshot) -> [NR2RouteFlyView.Stop] {
+        snapshot.result.nodes.enumerated().compactMap { index, node in
+            guard let lat = node.latitude, let lng = node.longitude, lat.isFinite, lng.isFinite,
+                  abs(lat) <= 90, abs(lng) <= 180, !(lat == 0 && lng == 0) else { return nil }
+            return NR2RouteFlyView.Stop(id: node.id, order: index + 1, name: PlayDepartureBrief.stripOrdinal(node.name ?? ""),
+                                        coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng))
+        }
+    }
     /// The same `ChapterStoryView` the r1 chapter link pushed, for the chapter's first unlocked stop.
     @ViewBuilder private func nr2ReaderDestination(_ chapterID: Int) -> some View {
         if let snapshot = model.snapshot,
@@ -1676,6 +1710,20 @@ struct PlayThemeMusicKey: Equatable {
                         CYStoryStat(key: "mp.report.stat.score", value: (puzzle?.count ?? 0) > 0 ? puzzle.map { String($0.score) } : nil),
                      ].filter { $0.value != nil },
                      onContinue: { finishFinaleDismissed = true })
+    }
+    /// `xmas-play.js _xmasFinale`: the 星尘 · 圣诞 look replaces the finish screen once every stop is done.
+    private var xmasFinale: (finale: PlayXmasFinale, runKey: String)? {
+        guard themeFacts?.lookTokens?.isXmas == true, let snapshot = model.snapshot, snapshot.result.allDone else { return nil }
+        let runKey = "\(snapshot.result.topicID ?? 0):\(snapshot.route?.sessionID.map { "\($0)" } ?? "")"
+        let finale = PlayXmasFinale.make(topicID: snapshot.result.topicID, topicName: snapshot.result.topicName,
+                                         nodes: snapshot.result.nodes, stored: NR2XmasCardMemory.card(runKey: runKey))
+        return (finale, runKey)
+    }
+    @ViewBuilder private func xmasFinaleScreen(_ xmas: (finale: PlayXmasFinale, runKey: String)) -> some View {
+        NR2XmasFinaleView(finale: xmas.finale, elapsedText: Self.finishClockText(model.clock.elapsedSeconds),
+                          replay: xmas.finale.carol ? model.snapshot?.route?.sessionID.map { AnyView(PlayThemeReplayButton(sessionID: $0)) } : nil,
+                          onClose: { finishScreen = false })
+            .onAppear { NR2XmasCardMemory.save(runKey: xmas.runKey, finale: xmas.finale) }
     }
     @ViewBuilder private var finishMedalScreen: some View {
         let snapshot = model.snapshot
