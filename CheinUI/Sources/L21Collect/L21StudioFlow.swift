@@ -27,16 +27,38 @@ import Foundation
     private var loaded = false
     private var lang: (String, String) -> String = { zh, _ in zh }
 
+    /// The signed-in account (the app's one account source); nil when signed out.
+    let account: @MainActor () -> String?
+    /// account + shop: nil until both are known, and then no draft is read or written before it.
+    private(set) var storeKey: String?
+
+    static func currentAccount() -> String? {
+        if let account = CheinData.resolve(Studio2Account.self) { return account.id() }
+        #if DEBUG
+        if CheinData.samplesAllowed { return "sample" }
+        #endif
+        return nil
+    }
+
     init(initial: String, source: L21StudioSource, store: L21StudioDraftStore = .standard, canScan: Bool,
-         builder: L21StudioBuilder = .shared, now: @escaping () -> Date = Date.init) {
+         builder: L21StudioBuilder = .shared, account: @escaping @MainActor () -> String? = { L21StudioFlow.currentAccount() },
+         now: @escaping () -> Date = Date.init) {
         self.source = source
         self.builder = builder
         self.store = store
         self.now = now
         self.canScan = canScan
+        self.account = account
         let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        draft = store.load() ?? L21StudioDraft(today: L21StudioDay(now(), in: zone))
+        // Nothing of any draft is shown before the account and the shop are known (`open(key:)`).
+        draft = L21StudioDraft(today: L21StudioDay(now(), in: zone))
         state = initial == "normal" ? "loading" : initial
+    }
+
+    /// Reads the draft of this account and shop.
+    func open(key: String) {
+        storeKey = key
+        draft = store.load(key) ?? L21StudioDraft(today: L21StudioDay(now(), in: zone))
         if draft.model.map({ !FileManager.default.fileExists(atPath: L21StudioFiles.url(for: $0.relativePath).path) }) == true {
             // The system emptied the caches folder: the model has to be made again.
             draft.model = nil
@@ -59,6 +81,13 @@ import Foundation
             if let page = failure.page { state = page } else { note = message(failure); if state == "loading" { state = startPage } }
         case .done(let list):
             self.list = list
+            guard let account = account() else { state = "signed-out"; return }
+            guard let shop = list.shop else {
+                // No shop (location, time zone) in the merchant profile: nothing can be made or kept.
+                state = "not-open"
+                return
+            }
+            if storeKey == nil { open(key: L21StudioDraftStore.key(account: account, shop: shop.id)) }
             item = list.current
             if let item, item.status != .draft {
                 if routeByServer || state == "loading" { state = item.status.page }
@@ -114,7 +143,10 @@ import Foundation
         save()
     }
 
-    func save() { store.save(draft) }
+    func save() {
+        guard let storeKey else { return }
+        store.save(draft, key: storeKey)
+    }
 
     // MARK: Writing
 
@@ -203,7 +235,7 @@ import Foundation
     private func sent() {
         L21StudioFiles.removeAll()
         builder.reset()
-        store.clear()
+        if let storeKey { store.clear(storeKey) }
         let today = L21StudioDay(now(), in: zone)
         draft = L21StudioDraft(today: today)
     }

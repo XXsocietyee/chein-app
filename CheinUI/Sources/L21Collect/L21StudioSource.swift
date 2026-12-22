@@ -36,6 +36,8 @@ enum L21StudioResult<Value: Sendable>: Sendable {
 }
 
 struct L21StudioShop: Equatable, Sendable {
+    /// The merchant id: with the account it owns the draft on this phone.
+    var id: String
     var name: String
     var timeZone: String
     var cityName: String
@@ -239,7 +241,7 @@ enum L21StudioSources {
 /// Previews, CheinHost and tests only. Follows the server's status machine and its text rule.
 @MainActor final class L21StudioSample: L21StudioSource {
     static let shared = L21StudioSample()
-    static let shop = L21StudioShop(name: "河畔咖啡", timeZone: "Asia/Shanghai", cityName: "上海", districtName: "静安",
+    static let shop = L21StudioShop(id: "5", name: "河畔咖啡", timeZone: "Asia/Shanghai", cityName: "上海", districtName: "静安",
                                     lat: 31.2421, lng: 121.4605, coordSystem: "WGS84", radiusM: 100)
     var items: [L21StudioItem] = []
     private var byRequest: [String: Int] = [:]

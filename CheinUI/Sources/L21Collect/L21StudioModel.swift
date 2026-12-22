@@ -432,12 +432,24 @@ struct L21StudioDraft: Codable, Equatable, Sendable {
     }
 }
 
-/// One JSON file in Application Support: the draft outlives a restart; pictures and models stay in Caches.
+/// One JSON file per account and shop in Application Support: the draft outlives a restart, and another account or
+/// shop on the same phone never sees it. Pictures and models stay in Caches.
 struct L21StudioDraftStore: Sendable {
-    let file: URL
+    let directory: URL
 
     init(directory: URL) {
-        file = directory.appendingPathComponent("sc-make-draft.json")
+        self.directory = directory
+    }
+
+    /// The owner of a draft: the signed-in account and the shop. Both must be known.
+    static func key(account: String, shop: String) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+        let clean: (String) -> String = { String($0.map { allowed.contains($0) ? $0 : "_" }) }
+        return clean(account) + "-" + clean(shop)
+    }
+
+    func file(_ key: String) -> URL {
+        directory.appendingPathComponent("sc-make-draft-\(key).json")
     }
 
     static var standard: L21StudioDraftStore {
@@ -446,23 +458,23 @@ struct L21StudioDraftStore: Sendable {
         return L21StudioDraftStore(directory: base.appendingPathComponent("L21Studio", isDirectory: true))
     }
 
-    func load() -> L21StudioDraft? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
+    func load(_ key: String) -> L21StudioDraft? {
+        guard let data = try? Data(contentsOf: file(key)) else { return nil }
         return try? JSONDecoder().decode(L21StudioDraft.self, from: data)
     }
 
-    func save(_ draft: L21StudioDraft) {
+    func save(_ draft: L21StudioDraft, key: String) {
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(draft)
-            try data.write(to: file, options: .atomic)
+            try data.write(to: file(key), options: .atomic)
         } catch {
             // A full disk keeps the draft in memory for this session; the page still works.
         }
     }
 
-    func clear() {
-        try? FileManager.default.removeItem(at: file)
+    func clear(_ key: String) {
+        try? FileManager.default.removeItem(at: file(key))
     }
 }
 

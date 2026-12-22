@@ -132,7 +132,7 @@ private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso
 
 // MARK: what may be sent
 
-private let shop = L21StudioShop(name: "河畔咖啡", timeZone: "Asia/Shanghai", cityName: "上海", districtName: "静安",
+private let shop = L21StudioShop(id: "5", name: "河畔咖啡", timeZone: "Asia/Shanghai", cityName: "上海", districtName: "静安",
                                  lat: 31.2421, lng: 121.4605, coordSystem: "WGS84", radiusM: 100)
 
 private func filledDraft() -> L21StudioDraft {
@@ -265,13 +265,14 @@ private func filledDraft() -> L21StudioDraft {
     defer { try? FileManager.default.removeItem(at: folder) }
     var draft = filledDraft()
     _ = draft.beginAttempt()
-    L21StudioDraftStore(directory: folder).save(draft)
+    let key = L21StudioDraftStore.key(account: "a1", shop: "5")
+    L21StudioDraftStore(directory: folder).save(draft, key: key)
     // A new store on the same folder = the app after a restart.
-    let read = L21StudioDraftStore(directory: folder).load()
+    let read = L21StudioDraftStore(directory: folder).load(key)
     #expect(read == draft)
     #expect(read?.pendingRequestID == draft.pendingRequestID)
-    L21StudioDraftStore(directory: folder).clear()
-    #expect(L21StudioDraftStore(directory: folder).load() == nil)
+    L21StudioDraftStore(directory: folder).clear(key)
+    #expect(L21StudioDraftStore(directory: folder).load(key) == nil)
 }
 
 @Test func filesStayInsideTheirFolder() {
@@ -493,5 +494,47 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     await flow.send { nil }
     #expect(sample.items.first?.story == "老板从苏州河边的旧货摊淘来。")
     #expect(sample.items.first?.status == .review)
+}
+#endif
+
+
+// MARK: review 788 · 5 · one draft per account and shop
+
+@Test func anotherAccountOrShopNeverSeesTheDraft() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-owner-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = L21StudioDraftStore(directory: folder)
+    var draft = filledDraft()
+    draft.itemID = 42
+    store.save(draft, key: L21StudioDraftStore.key(account: "a1", shop: "5"))
+    #expect(store.load(L21StudioDraftStore.key(account: "a1", shop: "5"))?.itemID == 42)
+    #expect(store.load(L21StudioDraftStore.key(account: "a2", shop: "5")) == nil)
+    #expect(store.load(L21StudioDraftStore.key(account: "a1", shop: "6")) == nil)
+    // No path tricks from an id.
+    #expect(!L21StudioDraftStore.key(account: "../x", shop: "5").contains("/"))
+}
+
+#if DEBUG
+@MainActor @Test func nothingIsShownBeforeAccountAndShopAreKnown() async {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-before-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = L21StudioDraftStore(directory: folder)
+    var other = filledDraft()
+    other.name = "别人的壶"
+    store.save(other, key: L21StudioDraftStore.key(account: "a1", shop: "5"))
+    // Signed out: no draft, the signed-out page.
+    let out = L21StudioFlow(initial: "normal", source: L21StudioSample(), store: store, canScan: false, builder: L21StudioBuilder(), account: { nil })
+    #expect(out.draft.name.isEmpty)
+    await out.load(routeByServer: true)
+    #expect(out.state == "signed-out")
+    #expect(out.draft.name.isEmpty)
+    // Another account of the same shop: an empty draft of its own.
+    let second = L21StudioFlow(initial: "normal", source: L21StudioSample(), store: store, canScan: false, builder: L21StudioBuilder(), account: { "a2" })
+    await second.load(routeByServer: true)
+    #expect(second.draft.name.isEmpty)
+    // The owner of the draft gets it back.
+    let first = L21StudioFlow(initial: "normal", source: L21StudioSample(), store: store, canScan: false, builder: L21StudioBuilder(), account: { "a1" })
+    await first.load(routeByServer: true)
+    #expect(first.draft.name == "别人的壶")
 }
 #endif
