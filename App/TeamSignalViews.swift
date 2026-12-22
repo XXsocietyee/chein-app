@@ -38,7 +38,16 @@ import SwiftUI
     }
 }
 
-/// The compact team row on the play screen: 找队友, or the newest signal a teammate sent.
+private struct TeamSignalChipKey: EnvironmentKey { static let defaultValue: AnyView? = nil }
+extension EnvironmentValues {
+    /// The 找队友 chip. `TeamSocialHostModifier` shows it in its top row, so the play screen has one team row, not two.
+    var teamSignalChip: AnyView? {
+        get { self[TeamSignalChipKey.self] }
+        set { self[TeamSignalChipKey.self] = newValue }
+    }
+}
+
+/// The compact team chip on the play screen: 找队友, or the newest signal a teammate sent.
 @MainActor struct TeamSignalHostModifier: ViewModifier {
     let activityID: Int?
     @Environment(\.playerGapService) private var service
@@ -49,26 +58,21 @@ import SwiftUI
 
     private var live: TeamSignalCoordinator? { model?.state.available == true ? model : nil }
 
+    private func chip(_ live: TeamSignalCoordinator) -> some View {
+        Button { panel = true } label: {
+            Label {
+                Text(verbatim: live.fresh.map { TeamSignalCopy.line($0, live.state, locale) }
+                    ?? appLocalized("teamSignal.open", locale: locale))
+                    .lineLimit(1)
+            } icon: { Image(systemName: "person.2.wave.2") }
+        }
+        .buttonStyle(CYPillButtonStyle(style: live.fresh == nil ? .tertiary : .primary, fullWidth: false))
+        .accessibilityIdentifier("teamSignal.open")
+    }
+
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let live {
-                    HStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        Button { panel = true } label: {
-                            Label {
-                                Text(verbatim: live.fresh.map { TeamSignalCopy.line($0, live.state, locale) }
-                                    ?? appLocalized("teamSignal.open", locale: locale))
-                                    .lineLimit(1)
-                            } icon: { Image(systemName: "person.2.wave.2") }
-                        }
-                        .buttonStyle(CYPillButtonStyle(style: live.fresh == nil ? .tertiary : .primary, fullWidth: false))
-                        .accessibilityIdentifier("teamSignal.open")
-                    }
-                    .padding(.horizontal, CYSpacing.pageHorizontal)
-                    .padding(.vertical, CYSpacing.xs)
-                }
-            }
+            .environment(\.teamSignalChip, live.map { AnyView(chip($0)) })
             .sheet(isPresented: $panel) { if let model { TeamSignalPanel(model: model) } }
             .task(id: "\(activityID ?? 0)|\(scenePhase == .active)") {
                 guard let activityID, activityID > 0, let service else { model = nil; return }
