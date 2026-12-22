@@ -83,8 +83,6 @@ extension L18PublishLive {
         guard l18TopicNeedsIdentity(draft) else { return true }
         return await l18PublisherIdentity() == .registered
     }
-        return ProjectEditIdentityRule.requiresIdentity(wire)
-    }
 
     // MARK: drafts
 
