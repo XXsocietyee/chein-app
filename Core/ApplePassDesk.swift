@@ -201,18 +201,21 @@ public struct ApplePassSnapshot: Equatable, Sendable {
         if value.overview.holding.active { refundable = await ownTransaction() != nil }
         guard ticket == generation, person == viewer() else { return }
         let sale = ApplePassSale.decide(storefront: country, viewer: person, offer: value.offer, products: products)
-        if case .open(let plans) = sale { snapshot.plans = plans } else { snapshot.plans = [] }
-        snapshot.refundable = refundable
+        var next = snapshot
+        if case .open(let plans) = sale { next.plans = plans } else { next.plans = [] }
+        next.refundable = refundable
         // While the server does not sell, only a pass bought through Apple changes the page.
         if let offer = value.offer, case .player = person, value.overview.holding.active, offer.available || refundable {
             approvalViewer = nil
-            snapshot.phase = .owned(validTo: value.overview.holding.coverageEnd ?? value.overview.holding.validTo)
+            next.phase = .owned(validTo: value.overview.holding.coverageEnd ?? value.overview.holding.validTo)
+            snapshot = next // one change, so the page never sees plans of one phase with the state of another
             return
         }
         switch sale {
-        case .closed(let reason): snapshot.phase = .notAvailable(reason)
-        case .open: snapshot.phase = approvalViewer == person ? .waitingForApproval : .ready
+        case .closed(let reason): next.phase = .notAvailable(reason)
+        case .open: next.phase = approvalViewer == person ? .waitingForApproval : .ready
         }
+        snapshot = next
     }
 
     private func reset(for person: ApplePassViewer) {
@@ -225,9 +228,11 @@ public struct ApplePassSnapshot: Equatable, Sendable {
 
     private func close(_ reason: ApplePassClosed) {
         overview = nil
-        snapshot.plans = []
-        snapshot.refundable = false
-        snapshot.phase = .notAvailable(reason)
+        var next = snapshot
+        next.plans = []
+        next.refundable = false
+        next.phase = .notAvailable(reason)
+        snapshot = next
     }
 
     private var holdsPayment: Bool {
