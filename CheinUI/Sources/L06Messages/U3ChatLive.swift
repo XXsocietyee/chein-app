@@ -450,6 +450,10 @@ final class U3ChatLiveStore: ObservableObject {
     var now: () -> Date = { Date() }
 
     private var sessionKey: String?
+    /// False while the page is mounted off screen: no re-read and no read mark.
+    private(set) var visible = true
+    /// A read mark held back while off screen; sent when the page shows. `afterNew`: a re-read brought news.
+    private var owedRead: Bool?
     private var serial = 0
     /// Polls read (or being read). An id leaves this set when its read failed, so the next re-read tries again.
     private var pollReads: Set<Int> = []
@@ -540,7 +544,7 @@ final class U3ChatLiveStore: ObservableObject {
             phase = .ready
             push()
             readPolls()
-            await data.markRead(conversationID: conversationID, afterNewMessages: false)
+            await markRead(afterNewMessages: false)
         case .failed(let failure):
             messages = []
             phase = failure == .signedOut ? .signedOut : .failed(failure)
@@ -555,7 +559,7 @@ final class U3ChatLiveStore: ObservableObject {
         var failures = 0
         while !Task.isCancelled {
             try? await Task.sleep(for: interval)
-            guard !Task.isCancelled, current() else { return }
+            guard !Task.isCancelled, current(), visible else { return }
             guard phase == .ready, !loadingOlder, !pending.contains(where: { $0.state == .sending }) else { continue }
             if skip > 0 { skip -= 1; continue }
             if await refreshLatest() {
@@ -583,7 +587,7 @@ final class U3ChatLiveStore: ObservableObject {
             readPolls(refreshOpen: rereads % Self.pollRefreshEvery == 0)
             // Someone else's new message is on screen: mark read again, once for this re-read.
             if page.messages.contains(where: { !known.contains($0.id) && !$0.sender.isMe }) {
-                await data.markRead(conversationID: conversationID, afterNewMessages: true)
+                await markRead(afterNewMessages: true)
             }
             return true
         case .failed(let failure):
@@ -591,6 +595,24 @@ final class U3ChatLiveStore: ObservableObject {
             if failure == .closed { ended = true; push() }
             return false
         }
+    }
+
+    func setVisible(_ value: Bool) {
+        guard visible != value else { return }
+        visible = value
+        guard value, let owed = owedRead, phase == .ready else { return }
+        owedRead = nil
+        Task { @MainActor [weak self] in await self?.markRead(afterNewMessages: owed) }
+    }
+
+    /// Silent. Off screen it is held back until the page shows.
+    private func markRead(afterNewMessages: Bool) async {
+        guard let data, current() else { return }
+        guard visible else {
+            owedRead = (owedRead ?? false) || afterNewMessages
+            return
+        }
+        await data.markRead(conversationID: conversationID, afterNewMessages: afterNewMessages)
     }
 
     func loadOlder() async {
@@ -677,6 +699,7 @@ final class U3ChatLiveStore: ObservableObject {
         pollReads = []
         pollRefreshes = []
         rereads = 0
+        owedRead = nil
         allowed = .none
         U3ChatLiveNames.clear()
         push()

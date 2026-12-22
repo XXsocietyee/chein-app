@@ -23,6 +23,8 @@ struct U3ChannelChatView: View {
     let embedded: Bool
     /// Drawn above the input; the host's own controls.
     let above: AnyView?
+    /// False while a host keeps the page mounted off screen (the game's pager): no re-read, no read mark.
+    let visible: Bool
 
     @StateObject var model: L06ChatBox
     /// The live conversation (`route.params["conversation"]`); off for samples and when nothing is registered.
@@ -53,11 +55,12 @@ struct U3ChannelChatView: View {
     @State var viewerStart: Int?
     @FocusState var fieldFocused: Bool
 
-    init(kind: L06ChatView.Kind, route: L06Route, embedded: Bool = false, above: AnyView? = nil) {
+    init(kind: L06ChatView.Kind, route: L06Route, embedded: Bool = false, above: AnyView? = nil, visible: Bool = true) {
         self.kind = kind
         self.route = route
         self.embedded = embedded
         self.above = above
+        self.visible = visible
         _model = StateObject(wrappedValue: L06ChatBox(kind: kind, state: route.state))
         _live = StateObject(wrappedValue: U3ChatLiveStore(route: route))
     }
@@ -162,6 +165,7 @@ struct U3ChannelChatView: View {
             }
             .sensoryFeedback(.success, trigger: voteTick)
             .onAppear(perform: bootstrap)
+            .onChange(of: visible) { _, now in live.setVisible(now) }
             // New messages the old screen's way: re-read while visible and active; leaving or sign-out stops it.
             .task(id: livePollKey) {
                 guard livePollKey != nil else { return }
@@ -186,6 +190,7 @@ struct U3ChannelChatView: View {
         loaded = true
         if live.isOn {
             // A real conversation: no sample is seeded, also not after an error or an empty answer.
+            live.setVisible(visible)
             live.attach(model)
             Task { @MainActor in await live.open() }
             return
@@ -1068,7 +1073,7 @@ struct U3ChannelChatView: View {
     /// Keyed so the re-read loop runs only while the page is visible, the app is active and the chat is loaded;
     /// a sign-out ends it (the store stops itself when the session key changes).
     var livePollKey: String? {
-        guard live.isOn, scenePhase == .active, live.phase == .ready else { return nil }
+        guard live.isOn, visible, scenePhase == .active, live.phase == .ready else { return nil }
         return "\(live.conversationID)"
     }
 

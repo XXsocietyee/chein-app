@@ -28,6 +28,8 @@ public struct U3TeamChat: View {
     private let above: AnyView
     /// A server conversation id with the live chat registered.
     private let isLive: Bool
+    /// False while the pager keeps this page mounted off screen: no re-read and no read mark then.
+    private let isVisible: Bool
     @StateObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.l06Presentation) private var presentation
@@ -35,10 +37,12 @@ public struct U3TeamChat: View {
     public init<Above: View>(
         conversationID: String,
         kind: Kind = .team,
+        isVisible: Bool = true,
         open: @escaping (_ pageID: String, _ params: [String: String]) -> Void,
         @ViewBuilder above: () -> Above
     ) {
         self.kind = kind
+        self.isVisible = isVisible
         let page = kind == .person ? "im-chat" : "channel-chat"
         let state = kind == .team ? "team" : "normal"
         var params: [String: String] = switch kind {
@@ -69,7 +73,8 @@ public struct U3TeamChat: View {
                     kind: kind == .person ? .direct : .room,
                     route: route,
                     embedded: true,
-                    above: above
+                    above: above,
+                    visible: isVisible
                 )
                 .overlay { L06Chrome() }
             }

@@ -578,3 +578,19 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     await store.refreshLatest()
     #expect(U3ChatLiveNames.picture("u42") == nil)
 }
+
+@MainActor
+@Test func offScreenThereIsNoReReadAndNoReadMark() async throws {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a")]), page([text(1, "a"), text(2, "b")])]
+    let store = U3ChatLiveStore(conversationID: 7, data: data, kind: .team)
+    store.setVisible(false)
+    await store.open()
+    #expect(data.markedRead == 0)
+    // The re-read loop ends at once while the page is off screen.
+    await store.pollWhileVisible(interval: .milliseconds(1))
+    #expect(data.latestCalls == [true])
+    store.setVisible(true)
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(data.markedRead == 1)
+}
