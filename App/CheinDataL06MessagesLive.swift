@@ -361,7 +361,9 @@ final class U3ImListLive {
         self.session = session
     }
 
-    private var sessionKey: String { session?.messagingViewIdentity ?? "" }
+    /// Only the account, as `U3ChatLiveAdapter.accountKey`: the read approval inside `messagingViewIdentity` is reissued
+    /// every hour for the same person, and that must not drop what is held (above all the send progress).
+    private var sessionKey: String { session?.account.map { String($0.id) } ?? "" }
 
     private func sync() {
         let now = sessionKey
@@ -554,6 +556,8 @@ final class U3SendToChatLive: U3SendToChatData {
     /// Per page client id: which parts the server acknowledged, and the text sender's id once the text started.
     private struct Progress {
         var cardDone: Bool
+        /// The card's send was confirmed once: from then on it is only retried as that same message, never reviewed anew.
+        var cardStarted = false
         var textDone: Bool
         var text: String
         var textWireID: String?
@@ -568,12 +572,14 @@ final class U3SendToChatLive: U3SendToChatData {
     }
 
     var isSignedIn: Bool { session?.account != nil }
-    /// No reachability reader in the app's engine: a send that cannot reach the server comes back not confirmed.
-    var isOffline: Bool { false }
+    /// The state now (the app's `NWPathMonitor` feeds it), read again on every tap.
+    var isOffline: Bool { !SharedNetworkReachabilityState.shared.isOnline }
     var cards: U3SendToChatCards { .routeOnly }
     var searchesServer: Bool { false }
 
-    private var sessionKey: String { session?.messagingViewIdentity ?? "" }
+    /// Only the account, as `U3ChatLiveAdapter.accountKey`: the read approval inside `messagingViewIdentity` is reissued
+    /// every hour for the same person, and that must not drop what is held (above all the send progress).
+    private var sessionKey: String { session?.account.map { String($0.id) } ?? "" }
 
     private func sync() {
         let now = sessionKey
@@ -711,7 +717,10 @@ final class U3SendToChatLive: U3SendToChatData {
         }
 
         if !state.cardDone, let topic {
-            let outcome = await sendCard(topic: topic, wire: wire, conversationID: id, captured: captured)
+            let outcome = await sendCard(topic: topic, wire: wire, started: state.cardStarted, conversationID: id, captured: captured)
+            // Sent or without an answer: from now on only that same message. A refused card was never stored.
+            state.cardStarted = state.cardStarted || outcome != .failed
+            progress[message.clientID] = state
             guard outcome == .sent else { return outcome }
             state.cardDone = true
             progress[message.clientID] = state
@@ -726,9 +735,19 @@ final class U3SendToChatLive: U3SendToChatData {
         return .sent
     }
 
-    private func sendCard(topic: Int, wire: String, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
+    private func sendCard(topic: Int, wire: String, started: Bool, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return .failed }
         let authorized: () -> Bool = { [weak self] in self?.still(captured) ?? false }
+        if started {
+            switch owner.visibleState {
+            case .outcomeUnknown(.send(let intent)) where intent.clientMessageID == wire: break
+            case .rejected(.send(let intent)) where intent.clientMessageID == wire: break
+            default:
+                // The engine no longer holds this card: only its receipt is read. A card without an answer is never
+                // sent as a new one.
+                return await readCard(topic: topic, wire: wire, owner: owner, conversationID: id, captured: captured)
+            }
+        }
         switch owner.visibleState {
         case .outcomeUnknown(.send(let intent)) where intent.clientMessageID == wire:
             // A retry of this same card: the receipt first; the same id goes out again only on a miss.
@@ -760,6 +779,21 @@ final class U3SendToChatLive: U3SendToChatData {
         await owner.confirm(stillAuthorized: authorized)
         guard authorized() else { return .timedOut }
         return finishCard(owner, wire: wire, conversationID: id)
+    }
+
+    /// Read-only `api/im/send-receipt` for a card the engine let go of.
+    private func readCard(topic: Int, wire: String, owner: IMExpandedCoordinator, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
+        guard owner.writer.canRecoverRoute,
+              let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .route(topicID: topic), clientMessageID: wire) else { return .timedOut }
+        let found: MessagingMessage?
+        do {
+            found = try await owner.writer.recoverRoute(intent, expectedIdentity: owner.scope.identity)
+        } catch {
+            return .timedOut
+        }
+        guard still(captured), found != nil else { return .timedOut }
+        complete(wire, conversationID: id)
+        return .sent
     }
 
     private func finishCard(_ owner: IMExpandedCoordinator, wire: String, conversationID id: Int) -> U3SendToChatOutcome {
@@ -895,7 +929,9 @@ final class U3ChatPhotosLive: U3ChatPhotosData {
         self.session = session
     }
 
-    private var sessionKey: String { session?.messagingViewIdentity ?? "" }
+    /// Only the account, as `U3ChatLiveAdapter.accountKey`: the read approval inside `messagingViewIdentity` is reissued
+    /// every hour for the same person, and that must not drop what is held (above all the send progress).
+    private var sessionKey: String { session?.account.map { String($0.id) } ?? "" }
 
     private func sync() {
         let now = sessionKey
@@ -914,7 +950,8 @@ final class U3ChatPhotosLive: U3ChatPhotosData {
         guard let id = Int(conversationID), id > 0, let session, session.account != nil,
               session.messagingReader.identity != nil else { return nil }
         let captured = sessionKey
-        return U3ChatPhotosMessagesSource(loaded: [], fetchOlder: { [weak self] before, _ in
+        // One message page per call: the store reads on by itself when a page brings no picture, so the source never loops.
+        return U3ChatPhotosMessagesSource(loaded: [], maxFetchesPerPage: 1, fetchOlder: { [weak self] before, _ in
             guard let self else { throw CancellationError() }
             return try await self.batch(conversationID: id, before: before, captured: captured)
         })
