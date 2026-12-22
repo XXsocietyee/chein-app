@@ -492,3 +492,37 @@ extension View {
         })
     }
 }
+
+/// S2: `CheinUnavailable` in the page's palette. The kit view draws the player ink, which on the merchant paper is
+/// light-on-light (about 1.1:1); this one reads `cheinPalette`, so sc-merchant-home and sc-make keep ≥ 4.5:1 text in
+/// their light role. Same copy, layout and identifier as the kit view.
+struct L21Unavailable: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            Image(systemName: "clock")
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .accessibilityHidden(true)
+            Text(CheinUnavailable.notOpenTitle.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(CheinUnavailable.notOpenDetail.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinSpace.sectionTop)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chein.unavailable")
+    }
+}

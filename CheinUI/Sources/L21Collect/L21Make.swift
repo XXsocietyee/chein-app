@@ -95,9 +95,11 @@ struct L21MakePage: View {
             CheinPopupAction(t("从扫描 App 导入", "From a scanning app")) { fromAppOpen = true },
             CheinPopupAction(t("收藏品怎么运作", "How collectibles work")) { rulesOpen = true }
         ])
-        .cheinSheet(isPresented: $fromAppOpen) { L21FromAppSheet().environment(\.cheinPalette, .merchant) }
+        // S2: every sheet takes the role of the state that opens it (U10d): light from the merchant form and import
+        // steps, dark from the camera steps (capturing, process-error); palette, status bar and keyboard together.
+        .cheinSheet(isPresented: $fromAppOpen) { L21FromAppSheet().l21SheetRole(palette) }
         .cheinSheet(isPresented: $rarityOpen) {
-            L21RaritySheet(selection: $rarity).environment(\.cheinPalette, .merchant)
+            L21RaritySheet(selection: $rarity).l21SheetRole(palette)
         }
         .cheinSheet(isPresented: $fileOpen, kind: .tall) {
             CheinSearchSheet(title: t("从「文件」选择", "Choose from Files"), options: [
@@ -107,14 +109,24 @@ struct L21MakePage: View {
                 file = option.title
                 fileOpen = false
             }
-            .environment(\.cheinPalette, .merchant)
+            .l21SheetRole(palette)
         }
-        .cheinTallSheet(isPresented: $rulesOpen, title: t("收藏品怎么运作", "How collectibles work"),
-                        subtitle: t("给商家看的规则，玩家看到的只有收藏品本身", "Rules for merchants; players only see the collectible"),
-                        legal: Text(t("提交即表示你有权使用这件东西的样子", "Submitting means you have the right to use how it looks"))) {
-            L21RulesBody().environment(\.cheinPalette, .merchant)
-        } dock: {
-            CheinCapsuleButton(t("知道了", "Got it"), haptic: .light) { rulesOpen = false }
+        .cheinSheet(isPresented: $rulesOpen, kind: .tall) {
+            // The kit tall sheet (CheinTallSheet) draws the player surface and ink only, so the merchant side gets the
+            // same layout on its own paper (L21RulesSheet); the camera steps keep the kit sheet, dark.
+            if palette.side == .merchant {
+                L21RulesSheet { rulesOpen = false }
+                    .l21SheetRole(palette)
+            } else {
+                CheinTallSheet(title: t("收藏品怎么运作", "How collectibles work"),
+                               subtitle: t("给商家看的规则，玩家看到的只有收藏品本身", "Rules for merchants; players only see the collectible"),
+                               legal: Text(t("提交即表示你有权使用这件东西的样子", "Submitting means you have the right to use how it looks"))) {
+                    L21RulesBody()
+                } dock: {
+                    CheinCapsuleButton(t("知道了", "Got it"), haptic: .light) { rulesOpen = false }
+                }
+                .l21SheetRole(palette)
+            }
         }
     }
 
@@ -134,7 +146,7 @@ struct L21MakePage: View {
 
     @ViewBuilder private var page: some View {
         if !samples {
-            ScrollView { CheinUnavailable() }
+            ScrollView { L21Unavailable() }
                 .background(palette.ground.ignoresSafeArea())
         } else {
             switch state {
@@ -676,6 +688,76 @@ struct L21FromAppSheet: View {
     }
 }
 
+extension View {
+    /// S2: a sheet opened from sc-make in the role of the step that opened it (U10d role appearance): the merchant
+    /// steps present light (`cheinMerchantSide()`: palette, light presentation, dark status bar and keyboard), the camera
+    /// steps dark.
+    @ViewBuilder func l21SheetRole(_ palette: CheinPalette) -> some View {
+        if palette.side == .merchant {
+            cheinMerchantSide()
+        } else {
+            environment(\.cheinPalette, .player)
+                .cheinPageColorScheme(.dark)
+                .preferredColorScheme(.dark)
+        }
+    }
+}
+
+/// `scm-rules` on the merchant side: the D tall sheet layout (large title, scrolling body, pinned legal + Got it) on
+/// the merchant paper, Close leading in the system bar.
+struct L21RulesSheet: View {
+    let done: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(t("收藏品怎么运作", "How collectibles work"))
+                        .font(.chein(.title1, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(t("给商家看的规则，玩家看到的只有收藏品本身", "Rules for merchants; players only see the collectible"))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, 14)
+                L21RulesBody()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 10) {
+                    Text(t("提交即表示你有权使用这件东西的样子", "Submitting means you have the right to use how it looks"))
+                        .font(.chein(.caption))
+                        // textSecondary, not textTertiary: merchant tertiary on the paper is 4.1:1 (< 4.5:1 for caption).
+                        .foregroundStyle(palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                    CheinCapsuleButton(t("知道了", "Got it"), haptic: .light) { done() }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+                .background(palette.sheet.ignoresSafeArea(edges: .bottom))
+            }
+            .background(palette.sheet.ignoresSafeArea())
+            .l21LargeTitle(false)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { done() } label: {
+                        Image(systemName: "xmark").foregroundStyle(palette.textPrimary)
+                    }
+                    .accessibilityLabel(Text(t("关闭", "Close")))
+                }
+            }
+        }
+    }
+}
+
 /// `scm-rules`: the rules, content-heavy (D tall sheet body).
 struct L21RulesBody: View {
     @Environment(\.cheinLang) private var lang
@@ -711,6 +793,7 @@ struct L21RulesBody: View {
                 .l21Wrap()
                 .padding(.horizontal, 6)
         }
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 12)
     }
 }

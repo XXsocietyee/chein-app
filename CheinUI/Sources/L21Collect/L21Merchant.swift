@@ -29,7 +29,7 @@ struct L21MerchantHomePage: View {
             if samples {
                 content
             } else {
-                CheinUnavailable()
+                L21Unavailable()
             }
         }
         .background(palette.ground.ignoresSafeArea())
