@@ -502,8 +502,8 @@ public struct TeamTrailState: Equatable {
 ///
 /// O9 (wave-1224) location privacy, on top of the MP port:
 /// - What leaves the phone is one coarse area (`CoarseArea`, 500 m cell centre), never fixes or a route.
-/// - Sharing is two-sided: the server's `mutual` flag (when sent) must say a teammate also consented before my area
-///   uploads; teammates' areas show only while I share too.
+/// - Sharing is two-sided: the server's `mutual` flag must say a teammate also consented before my area uploads
+///   (a missing flag is no); teammates' areas show only while I share too.
 /// - Sharing expires (`TeamAreaShareSession.defaultTTL`); renewing is an explicit tap.
 /// - Stop means stop: player stop, run end, leaving, permission revoke, account change and expiry all end local
 ///   recording and sharing synchronously, purge local data, and revoke on the server (retried until confirmed).
@@ -530,8 +530,16 @@ public struct TeamTrailState: Equatable {
     public func load() async {
         let reply = await service.teamTrailState(activityID: activityID)
         guard let data = reply.data, data.object != nil, data["available"].bool == true else { state = .init(); return }
-        state = .init(available: true, share: data["share"].bool == true, decided: data["decided"].bool == true)
-        // A server default of share=true is not the player's consent (L01-039): nothing records until they choose.
+        let serverShares = data["share"].bool == true
+        guard serverShares, !session.isRecording else {
+            state = .init(available: true, share: serverShares, decided: data["decided"].bool == true)
+            return
+        }
+        // The server still has sharing on but this session is not sharing (relaunch, crash, a stop that never
+        // arrived, or a server default — L01-039: a default is not consent). Show it off, ask again, and tell the
+        // server to stop so the two sides agree.
+        state = .init(available: true, share: false, decided: false)
+        _ = await serverStop()
     }
 
     /// When the server does not confirm, the player's own choice wins locally: off stays off.
@@ -626,11 +634,19 @@ public struct TeamTrailState: Equatable {
     }
 
     private func revoke() async -> Bool {
-        _ = await service.teamTrailConsent(activityID: activityID, share: false)
-        let reply = await service.teamTrailSync(activityID: activityID, points: [], done: 0, finished: true)
-        guard let data = reply.data, data.object != nil else { return false }
+        guard await serverStop() else { return false }
         session.revokeConfirmed()
         return true
+    }
+
+    /// Consent off and my area dropped. True only when the server confirmed both: a failed consent call with a
+    /// successful sync would leave sharing on server-side, so it is not a confirmed stop.
+    private func serverStop() async -> Bool {
+        let consent = await service.teamTrailConsent(activityID: activityID, share: false)
+        let consentOff = consent.data?.object != nil && consent.data?["share"].bool != true
+        let sync = await service.teamTrailSync(activityID: activityID, points: [], done: 0, finished: true)
+        let dropped = sync.data?.object != nil
+        return consentOff && dropped
     }
 
     private func apply(_ effects: [TeamShareEffect]) {
@@ -643,10 +659,10 @@ public struct TeamTrailState: Equatable {
         }
     }
 
-    /// `mutual`: the server says at least one teammate also consented. A server that does not send the flag is
-    /// treated as the MP contract (the server returns teams only to sharers) — see the backend checklist.
+    /// `mutual`: the server says at least one teammate also consented. Missing means no: nothing uploads until
+    /// the server says a teammate agreed (backend checklist: the server must send it).
     static func mutual(_ data: PlayWireValue) -> Bool {
-        data["mutual"].bool ?? true
+        data["mutual"].bool ?? false
     }
 
     static func shapeTeams(_ rows: [PlayWireValue]?, colors: inout [String: Int]) -> [TeamTrailTeam] {

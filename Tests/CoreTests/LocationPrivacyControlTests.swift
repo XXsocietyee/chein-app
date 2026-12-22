@@ -185,6 +185,71 @@ final class LocationPrivacyControlTests: XCTestCase {
         XCTAssertFalse(transport.bodies.contains { $0.contains("\"share\":true") }, "no share=true request without permission")
     }
 
+    /// Review #592 point 1: a stop is confirmed only when both the consent-off and the drop succeed.
+    @MainActor func testStopIsNotConfirmedWhenConsentOffFails() async {
+        let transport = Scripted()
+        let service = PlayerGapService(baseURL: URL(string: "https://fixture.example")!, accountID: 7, token: { "fixture-token" }, transport: transport)
+        let model = TeamTrailModel(service: service, activityID: 9, access: { .precise })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true,"mutual":true}}"#
+        _ = await model.consent(true)
+        XCTAssertTrue(model.canRun)
+        transport.consent = nil // consent-off fails; the drop succeeds
+        let stopped = await model.stopSharing(.playerStopped)
+        XCTAssertFalse(stopped)
+        XCTAssertFalse(model.canRun, "local stop happens anyway")
+        XCTAssertTrue(model.session.revokePending, "keeps retrying until both succeed")
+        XCTAssertTrue(model.wantsTick)
+        transport.consent = #"{"code":200,"data":{"available":true,"share":false}}"#
+        _ = await model.tick(points: [], done: 0)
+        XCTAssertFalse(model.session.revokePending)
+    }
+
+    /// Review #592 point 2: a missing `mutual` flag is not consent.
+    @MainActor func testMissingMutualFlagUploadsNothing() async {
+        let transport = Scripted()
+        let service = PlayerGapService(baseURL: URL(string: "https://fixture.example")!, accountID: 7, token: { "fixture-token" }, transport: transport)
+        let model = TeamTrailModel(service: service, activityID: 9, access: { .precise })
+        transport.consent = #"{"code":200,"data":{"available":true,"share":true}}"#
+        transport.sync = #"{"code":200,"data":{"available":true,"share":true,"teams":[]}}"#
+        _ = await model.consent(true)
+        XCTAssertFalse(model.session.isUploading)
+        _ = await model.tick(points: trail(31.2), done: 0)
+        XCTAssertEqual(transport.lastSyncBody?.contains("[]"), true, "no area without a teammate's consent")
+        XCTAssertFalse(model.session.isUploading)
+    }
+
+    /// Review #592 point 3: after a relaunch the server may still say share=true; the page shows off, asks again,
+    /// and the server is told to stop.
+    @MainActor func testRelaunchWithServerSharingOnShowsOffAndStopsTheServer() async {
+        let transport = Scripted()
+        let service = PlayerGapService(baseURL: URL(string: "https://fixture.example")!, accountID: 7, token: { "fixture-token" }, transport: transport)
+        let model = TeamTrailModel(service: service, activityID: 9, access: { .precise })
+        transport.state = #"{"code":200,"data":{"available":true,"share":true,"decided":true}}"#
+        transport.consent = #"{"code":200,"data":{"available":true,"share":false}}"#
+        await model.load()
+        XCTAssertFalse(model.state.share)
+        XCTAssertTrue(model.needsConsent, "asked again")
+        XCTAssertFalse(model.canRun)
+        XCTAssertTrue(transport.consentBodies.contains { $0.contains("\"share\":false") })
+        XCTAssertEqual(transport.lastSyncBody?.contains("\"finished\":true"), true)
+    }
+
+    private final class Scripted: HTTPTransport, @unchecked Sendable {
+        var state: String?, consent: String?, sync: String? = #"{"code":200,"data":{"available":true,"share":true,"mutual":true,"teams":[]}}"#
+        var consentBodies: [String] = []
+        var lastSyncBody: String?
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            let path = request.url?.path ?? ""
+            let reply: String?
+            if path.hasSuffix("trail/state") { reply = state }
+            else if path.hasSuffix("trail/consent") { consentBodies.append(body); reply = consent }
+            else { lastSyncBody = body; reply = sync }
+            guard let reply else { throw URLError(.notConnectedToInternet) }
+            return (Data(reply.utf8), 200)
+        }
+    }
+
     private final class Recording: HTTPTransport, @unchecked Sendable {
         var bodies: [String] = []
         func send(_ request: URLRequest) async throws -> (Data, Int) {

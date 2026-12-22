@@ -8,7 +8,7 @@ privacy, fog isolation. TEST backend only. Every coordinate in tests and fixture
 | Area | Change | File |
 |---|---|---|
 | State machine (new) | `LocationAccess` (auth + Precise → one value), `LocationNoLocationMatrix` (a working path per feature × access), `LocationPromptGate` (never re-prompt in a loop; Settings only from a tap), `CoarseArea` (fixed 500 m grid cell centre), `TeamAreaShareSession` (off → awaitingPeer → sharing → ended(reason); every stop reason emits stopSampling + purgeLocal + hidePeers + revokeOnServer in one transition), `RoamProgressWritePolicy`, `TeamShareLatencyFixture` (virtual clock) | `Core/LocationPrivacyControl.swift` |
-| Team sync | Uploads **one coarse area** (newest point's cell centre), only when it changes; never the walked route. Two-sided: honours the server's `mutual` flag; peers show only while I share. 30 min expiry (bounded 1 min–2 h). Stop/leave/run end/permission revoke/expiry: local stop before any await, server revoke (`consent false` + `sync finished`) retried by the loop until confirmed. | `Core/PlayerGapRoutes.swift` (`TeamTrailModel`) |
+| Team sync | Uploads **one coarse area** (newest point's cell centre), only when it changes; never the walked route. Two-sided: uploads only when the server's `mutual` flag is true (missing = no); peers show only while I share. A stop is confirmed only when both consent-off and the drop succeed. On load, a server-side `share=true` without a local session is shown off, asked again, and stopped on the server. 30 min expiry (bounded 1 min–2 h). Stop/leave/run end/permission revoke/expiry: local stop before any await, server revoke (`consent false` + `sync finished`) retried by the loop until confirmed. | `Core/PlayerGapRoutes.swift` (`TeamTrailModel`) |
 | Team sampler | `kCLLocationAccuracyHundredMeters`, distance filter 100 m, `allowsBackgroundLocationUpdates = false`, works with Precise off; `stop()` purges the buffer. | `App/TeamTrailForegroundRecorder.swift` |
 | Team UI | "Sharing your area · ends in N min" indicator (`gap.trail.sharingIndicator`) while anything is recorded/shared; loop no longer skips `tick` when permission is gone (so revoke reaches the server); scene activation with location off stops sharing at once. Copy "route" → "approximate area". | `App/PlayerGapViews.swift`, `Resources/Localizable.xcstrings` |
 | Roam no-permission | The existing "Allow" action on roam-start / roam-map / roam-nearby used to fail silently once denied (iOS cannot re-show the prompt). It now opens this app's Settings page (denied / Location Services off), prompts once when not determined, and does nothing for restricted. No visual change. | `App/CheinDataL03RoamLiveLive.swift` |
@@ -75,8 +75,8 @@ a 500 m cell edge, by design.
 
 - [ ] `api/team/trail/sync`: accept at most one point per call and snap it to the same 500 m grid server-side
       (reject or re-snap finer input from old clients); never store a route for team area sharing.
-- [ ] Return `mutual: Bool` from `consent` and `sync` (true when at least one teammate in the same activity/team
-      has consented). Until it is sent, the client treats the absence as the MP contract.
+- [ ] **Blocking:** return `mutual: Bool` from `consent` and `sync` (true when at least one teammate in the same
+      activity/team has consented). A missing flag means no consent: until the server sends it, no area uploads.
 - [ ] Return teammates' areas only to a caller whose own `share` is on (reciprocity), only for members of the same
       team / activity, only for members whose consent is on.
 - [ ] Server TTL: drop a shared area 30 min after the last consent, independent of the client (covers killed apps,
