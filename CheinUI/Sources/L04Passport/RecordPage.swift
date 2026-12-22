@@ -13,6 +13,8 @@ struct RecordPage: View {
     @State private var progress: Int = 100
     @State private var hasPlayed = false
     @State private var showCard: Bool
+    /// ui-1 walk-share: 分享这次漫游 (`RecordShareSheet`); its 存成图片 opens the card above.
+    @State private var showWalkShare = false
     @State private var askPhotos: Bool
     @State private var pinID: String?
     @State private var showDirections = false
@@ -45,7 +47,7 @@ struct RecordPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                L04Header(title: L04Copy.thisRoam, showsShare: showsRecord && mode != "server-fact", onShare: { showCard = true })
+                L04Header(title: L04Copy.thisRoam, showsShare: showsRecord && mode != "server-fact", onShare: { showWalkShare = true })
                 content
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -54,7 +56,7 @@ struct RecordPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // `.r4-cta`: the one primary capsule, sticky over a fade into the page ground.
             if showsRecord && mode != "server-fact" {
-                CheinButton(L04Copy.shareCard.text(lang)) { showCard = true }
+                CheinButton(RecordShareText.title.text(lang)) { showWalkShare = true }
                     .padding(.horizontal, CheinPaperMetric.side)
                     .padding(.top, 14)
                     .padding(.bottom, 10)
@@ -65,6 +67,7 @@ struct RecordPage: View {
             }
         }
         .overlay { recordSheets }
+        .recordShareSheet(isPresented: $showWalkShare, runID: params["ts"] ?? run.id) { showCard = true }
         .overlay {
             if askPhotos {
                 L04Confirm(

@@ -438,6 +438,8 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
     var hero: Namespace.ID? = nil
     @State private var record: RoamHistoryRecord?
     @State private var showShare = false
+    /// ui-1 walk-share: 分享这次漫游 first; its 存成图片 opens the card sheet (`showShare`) without a link.
+    @State private var showWalkShare = false
     @State private var selectedMedal: RoamMedalShareSelection?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var detailTypeSize
@@ -559,7 +561,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                     }
                     .padding(.horizontal, RoamSessionMP.pageX)
                     // vf 12-11 (MP `.ss-ctaw` / `.ss-cta`): 分享足迹卡 alone on a white pill, 46rpx above, 38rpx gutter, no icon.
-                    Button { showShare = true } label: {
+                    Button { showWalkShare = true } label: {
                         Text("roam.share.title").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.primary, fullWidth: true))
@@ -588,14 +590,15 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
         .modifier(RoamHistoryHeroDestination(id: timestamp, hero: hero))
         .cyPageTitle("roam.experience.session")
         .cyHideTabBar()
-        .task(id: readKey) { showShare = false; selectedMedal = nil; load() }
-        .onChange(of: readKey) { _, _ in showShare = false; selectedMedal = nil }
+        .task(id: readKey) { showShare = false; showWalkShare = false; selectedMedal = nil; load() }
+        .onChange(of: readKey) { _, _ in showShare = false; showWalkShare = false; selectedMedal = nil }
         .cySheet(isPresented: $showShare) {
             // subpackageRoam/session: image card, 正在生成足迹卡, 保存到相册, 返回本次漫游.
             // The map-home C2 composer stays on the finish report.
-            Group { if let record = currentRecord { RoamSessionShareSheet(record: record) } }
+            Group { if let record = currentRecord { RoamSessionShareSheet(record: record, publishesLink: false) } }
                 .cySheet(detents: [.large])
         }
+        .roamWalkShareSheet(isPresented: $showWalkShare, timestamp: timestamp) { showShare = true }
         // burn6 (std-refs §10.1): the medal share composer switches card styles, so it is a pushed page, not a sheet.
         .navigationDestination(isPresented: selectedMedalShown) {
             if let medal = selectedMedal, currentRecord == medal.record {
@@ -650,6 +653,8 @@ struct RoamHexagon: Shape {
 /// file is hosted. It does not open the app.
 @MainActor struct RoamSessionShareSheet: View {
     let record: RoamHistoryRecord
+    /// False from 分享这次漫游 → 存成图片: a picture only, no share link (只有我 never creates one).
+    var publishesLink = true
     @Environment(\.locale) private var locale
     @Environment(\.roamShareSnapshotPublisher) private var makePublisher
     @State private var content: CYShareCardContent?
@@ -678,7 +683,7 @@ struct RoamHexagon: Shape {
     /// `_drawShareCard` draws none).
     private func prepare() async {
         var scan: URL? = nil
-        if let publisher = makePublisher?(), record.serverSessionID != nil {
+        if publishesLink, let publisher = makePublisher?(), record.serverSessionID != nil {
             let reason = await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone)
             if case .ready(let token) = reason,
                let link = RoamShareSnapshotPublisher.link(token: token), PlayerShareScanLink.accepts(link) {
