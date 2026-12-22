@@ -53,6 +53,14 @@ enum L19GamePolicy {
     static func vendorURL(_ path: String) -> URL? { CheinVendorFile.url(path) }
 }
 
+extension L19Session {
+    /// orient-world's pinned 开始导航 (zz-games.js `withEntry('orient-world', 'story')`). orient-world has no nav
+    /// state, so nav-turn.js `GP.on('tn-open')` pushes play-nav in `navigating` with the story key.
+    func openWorldTurnNav() {
+        go("play-nav", state: "navigating", params: ["tn": "story"])
+    }
+}
+
 #if canImport(WebKit)
 /// The content rule list that blocks the network, compiled once per launch and shared by every game web view.
 @MainActor

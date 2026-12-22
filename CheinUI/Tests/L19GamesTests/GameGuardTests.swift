@@ -71,6 +71,11 @@ private let monopoly = installed.appendingPathComponent("monopoly.html")
     #expect(rules.first?["action"]?["type"] == "block")
 }
 
+@Test func orientWorldUsesTheWorldTitleAndCover() {
+    #expect(L19GameFile.title(for: "orient-world") == L19GameFile.title(for: "orienteering"))
+    #expect(L19GameFile.cover(for: "orient-world") == L19GameFile.cover(for: "orienteering"))
+}
+
 @Test func bundledThreeJSIsTheCDNFile() throws {
     let url = try #require(L19GamePolicy.vendorURL(L19GamePolicy.threePath))
     let size = try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)

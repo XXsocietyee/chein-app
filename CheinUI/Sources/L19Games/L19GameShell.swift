@@ -12,7 +12,8 @@ enum L19GameFile {
         case "monopoly": relative = "proto/games/monopoly.html"
         case "city-fog": relative = "proto/games/mist.html"
         // owner 12-12 (decision 22): play-session and orienteering are the embedded theme-world game, never a stand-in page.
-        case "orienteering", "play-session": relative = "proto/games/world/index.html"
+        // zz-games.js def('orient-world', 'orient'): the theme-world home is the same embedded build.
+        case "orienteering", "play-session", "orient-world": relative = "proto/games/world/index.html"
         default: return nil
         }
         // Simulator builds must exercise the same installed files as real devices.
@@ -68,7 +69,7 @@ struct L19GameShell: View {
     /// zz-games.js pins 开始导航 over the theme-world game, and zzz-1219c-play-menu.js draws a glass 更多 pill that opens
     /// the in-play tools; both only outside the nav states. Monopoly and City Fog keep their own in-game HUD.
     private var showsPlayHUD: Bool {
-        (model.pageID == "play-session" || model.pageID == "orienteering") && reviewPhase == nil
+        (model.pageID == "play-session" || model.pageID == "orienteering" || model.pageID == "orient-world") && reviewPhase == nil
             && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
     }
 
@@ -135,7 +136,9 @@ struct L19GameShell: View {
             }
             if showsPlayHUD {
                 // the reference draws the glass 更多 pill over play-session only; orienteering keeps just 开始导航
-                L19GamePlayHUD(showsTools: model.pageID == "play-session", onStartNav: resumeNav)
+                L19GamePlayHUD(showsTools: model.pageID == "play-session") {
+                    if model.pageID == "orient-world" { model.openWorldTurnNav() } else { resumeNav() }
+                }
             }
             if sessionPage != nil {
                 Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))

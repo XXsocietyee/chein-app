@@ -146,7 +146,7 @@ struct L19Stage: View {
                 }
             }
             .task(id: model.routeParams) { await model.loadLivePlay() }
-        case "monopoly", "city-fog", "orienteering":
+        case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.localGameAllowed {
                 L19GameShell()
             } else {
@@ -157,8 +157,6 @@ struct L19Stage: View {
             L19PlayNavPage()
         case "theme-picker":
             L19ThemePicker()
-        case "orient-world":
-            L19ThemePicker(world: true)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":
