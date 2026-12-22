@@ -261,5 +261,9 @@ import QuestifyCore
 @MainActor enum L19GamesLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L19GamesData.self, L19GamesLive(session: session))
+        // v4 (owner 12-19): the 更多 tools sheet; only the review build shows it (CheinFeature.v4Review1219).
+        if CheinFeature.v4Review1219 {
+            CheinData.register(L19PlayToolsData.self, L19PlayToolsLive(session: session))
+        }
     }
 }

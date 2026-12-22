@@ -68,12 +68,18 @@ enum L19Sheet: String, Identifiable {
     case card
     case item
     case freeMenu
+    // v4 (owner 12-19, CheinFeature.v4Review1219): the 更多 tools sheet's own sheets (zzz-1219c-play-menu.js, zz-team-broadcast.js).
+    case v4Board
+    case v4TeamPos
+    case v4Broadcast
+    case v4BroadcastOff
+    case v4Station
 
     var id: String { rawValue }
 
     var prefersLarge: Bool {
         switch self {
-        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare: return true
+        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare, .v4TeamPos, .v4Broadcast: return true
         default: return false
         }
     }
@@ -95,6 +101,8 @@ enum L19DialogKind {
     case leaveHunt
     case scanLocked
     case dropItem
+    /// v4: 拨打「…」的电话？ — the A alert before the system call (tel:).
+    case callContact
 }
 
 struct L19Dialog: Identifiable {
@@ -228,6 +236,8 @@ final class L19Session: ObservableObject {
     @Published var busy = false
     @Published var itemPrompt: L19Item?
     @Published var ambientOn = true
+    /// v4 (owner 12-19): 更多 tools-sheet state — the contact to dial, the station card, broadcast limits.
+    @Published var v4 = L19V4State()
 
     var theme: L19Theme { L19Content.theme(themeIndex) }
     var city: L19XmasCity? { L19Content.city(xmasCityID) }
@@ -400,6 +410,9 @@ final class L19Session: ObservableObject {
         case .leaveStory:
             self.dialog = nil
             back()
+        case .callContact:
+            self.dialog = nil
+            dialPending()
         case .pauseRound:
             paused.toggle()
             self.dialog = nil
@@ -554,6 +567,15 @@ final class L19Session: ObservableObject {
         shutSheets()
         show("normal")
         report(CheinCopy(zh: "背包 +1 · \(prize.zh)", en: "Backpack +1 · \(prize.en)"), haptic: .success)
+        // v4: the station card (第 n 站 · 已完成, story, 去<下一站> ›) after a solved stop.
+        if v4Menu {
+            v4.stationID = stop.id
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                guard let self, self.sheet == nil else { return }
+                self.sheet = .v4Station
+            }
+        }
     }
 
     func scanArrive() {

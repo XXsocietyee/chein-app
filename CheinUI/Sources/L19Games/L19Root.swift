@@ -163,6 +163,12 @@ struct L19Stage: View {
                     L19GameShell()
                 }
             }
+            .overlay {
+                // v4 (owner 12-19): the glass 更多 pill over the game / live run, and the pinned 广播.
+                if model.v4Menu, !model.livePlayGated {
+                    L19V4PlayOverlay()
+                }
+            }
             .task(id: model.routeParams) { await model.loadLivePlay() }
         case "monopoly", "city-fog", "orienteering":
             if model.localGameAllowed {
