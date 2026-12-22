@@ -260,7 +260,7 @@ struct U3ImListView: View {
                     }
                 }
             }
-            .tint(CheinColor.primaryFill)
+            .toggleStyle(.chein)
         }
         Button {
             session.toast(CheinCopy(zh: "预测待答在主办工具里", en: "Predictions live in the host tools"), haptic: .light)

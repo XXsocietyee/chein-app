@@ -5,15 +5,11 @@ import CheinRoute
 // u3b · 消息 back to the mini-program layout (handoff/u3b/im-list.md, 12-22) — models, capability switches, provider
 // protocols and DEBUG samples. Prototype: proto/pages/zzzzzz-u3/im-list.js.
 
-/// Features decided for v1 whose endpoint is not live on the backend's master yet. Off outside DEBUG; when off the
+/// Features decided for v1 whose endpoint is not live on the backend's master yet. Off wherever samples are not allowed; when off the
 /// feature is hidden, never greyed out.
 enum U3ImListCapability {
-    #if DEBUG
     /// The 私信请求 row (draft server PR `im-dm-gate-group-extras`: message requests).
-    static let requests = true
-    #else
-    static let requests = false
-    #endif
+    static var requests: Bool { CheinData.samplesAllowed }
 }
 
 /// Conversation actions whose endpoints exist on the backend (read, mute, delete) but are not yet part of
