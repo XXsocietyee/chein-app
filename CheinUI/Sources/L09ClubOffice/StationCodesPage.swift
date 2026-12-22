@@ -141,6 +141,8 @@ struct StationCodesPage: View {
     @State private var printFailed = false
     @State private var sizeTick = 0
     @State private var toggleTick = 0
+    /// `.task` runs again when the check page pops; load and seed only the first time.
+    @State private var started = false
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
     @Environment(\.cheinPushedPage) private var pushed
@@ -193,6 +195,8 @@ struct StationCodesPage: View {
             .cheinHaptic(.selection, trigger: sizeTick)
             .cheinHaptic(.selection, trigger: toggleTick)
             .task {
+                guard !started else { return }
+                started = true
                 if isSample, state == "loading" { return }
                 if isSample, state == "error" { store.phase = .error; return }
                 if isSample, state == "not-open" { store.phase = .notOpen; return }

@@ -191,7 +191,8 @@ public struct StationCodesCheck: Sendable, Equatable {
     public mutating func record(_ verdict: StationCodesVerdict, for stationID: String, in stations: [StationCodesStation]) {
         results[stationID] = verdict
         if verdict.isRight {
-            // A wrong door that was fixed by swapping clears the other half of the pair too.
+            // Only this station's result changes; the other door of a swapped pair stays as it was until it is scanned.
+            // The header moves on to the next station that still has a problem, if any.
             focus = stations.first { results[$0.id].map { !$0.isRight } ?? false }?.id
         } else {
             focus = stationID
