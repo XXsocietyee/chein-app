@@ -44,6 +44,15 @@ final class JoinedAccountLocalWorkTests: XCTestCase {
         XCTAssertNil(text("Studio2Drafts/9/a-7.json"))
     }
 
+    func testThePostDraftFollowsOnlyWhenTheKeptAccountHasNone() throws {
+        try put("PostComposeDrafts/7/draft.json", "old post"); try put("PostComposeDrafts/8/draft.json", "other member")
+        XCTAssertTrue(JoinedAccountLocalWork.move(from: 7, to: 9, root: root))
+        XCTAssertEqual(text("PostComposeDrafts/9/draft.json"), "old post"); XCTAssertNil(text("PostComposeDrafts/7/draft.json"))
+        XCTAssertEqual(text("PostComposeDrafts/8/draft.json"), "other member")
+        XCTAssertFalse(JoinedAccountLocalWork.move(from: 8, to: 9, root: root))
+        XCTAssertEqual(text("PostComposeDrafts/9/draft.json"), "old post"); XCTAssertEqual(text("PostComposeDrafts/8/draft.json"), "other member")
+    }
+
     func testNothingToMoveAndSameAccountChangeNothing() throws {
         XCTAssertTrue(JoinedAccountLocalWork.move(from: 7, to: 9, root: root))
         try put("Studio2Drafts/7/a.json", "x")
