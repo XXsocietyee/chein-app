@@ -781,7 +781,8 @@ struct L02Square: View {
     private func commentAvatar(_ item: L02Comment) -> some View {
         Button {
             if livePost != nil {
-                openMember(commentAuthors[item.id])
+                // My own comment, just posted, has no author id yet: my picture opens nothing.
+                if !item.mine { openMember(commentAuthors[item.id]) }
             } else {
                 session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
             }
