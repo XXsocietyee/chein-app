@@ -132,3 +132,20 @@ private func story(theme: String = "9914601", done: Int = 6, total: Int = 8, nex
     let unknown = L19CityPetMemory(questionID: "quiet", answerID: "quiet", place: nil, stop: 2)
     #expect(L19CityPetRules.said(unknown).zh == "第 2 站那次你说的")
 }
+
+@MainActor @Test func anExpiredSessionKeepsTheBoxSignOutAndDeletionRemoveIt() {
+    #expect(!L19CityPetKeepRule.forgets(.expired))
+    #expect(L19CityPetKeepRule.forgets(.signedOut))
+    #expect(L19CityPetKeepRule.forgets(.deleted))
+    let store = freshStore()
+    let q = L19CityPetRules.questions[0]
+    store.answer(q, q.answers[0], place: "永嘉路", stop: 1, account: "a")
+    store.keep(L19CityPetLetter(day: "2026-12-22", character: "c", stopsDone: 3, stopsTotal: 8, meters: nil), account: "a")
+    // Expired: the provider leaves the box alone, and the same account finds it again after signing back in.
+    if L19CityPetKeepRule.forgets(.expired) { store.forget(account: "a") }
+    #expect(store.box("a").memories.count == 1)
+    #expect(store.box("a").letters.count == 1)
+    // Signed out: gone.
+    if L19CityPetKeepRule.forgets(.signedOut) { store.forget(account: "a") }
+    #expect(store.box("a") == L19CityPetBox())
+}
