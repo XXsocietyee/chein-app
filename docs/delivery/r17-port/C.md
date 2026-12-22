@@ -1,5 +1,13 @@
 STATUS: ready to compile 34a0e610f
 
+## Action for the integrator: `ui/batch-r17-launch-1222` (read at `c8560c6af`)
+
+**Bug (row 19, 遇到问题).** Choosing 卡住了 now queues `stage_issue_report` with `issueKind: "STUCK"`. The backend master the contract fixture is copied from (`8026a0c9`, `ApiAnalyticsController.STAGE_ISSUE_KINDS`) accepts only `ALT_MATERIAL`, `NOT_FOUND`, `UNREADABLE`, `LOGIC_ERROR` and refuses the batch with 问题分类不合法. The event-name gate (`awaitingServerEvents`) does not catch it, because the name itself is allowed.
+Fix, in `Core/PlayFeedbackLoop.swift` `issueEvent`: `guard let kind = choice.issueKind, kind != "STUCK" else { return nil }` until r17 is on production. The written feedback (`play/feedback/submit`) still goes. Lane C's version and its test are in `PlayFeedbackLoop.awaitingIssueKinds` and `PlayFeedbackLoopTests`.
+
+Checked on that commit and present: run layer, text copy when offline, both offline guards, no-code routes, team hint rows, flawless, keepGoing, deadline stop, safe messages.
+Not there yet: 城市日课 card (row 12), 节点漏斗 (row 13), score from 3 reviews up with the count (row 21), 难度 on `topic-detail` (part of L17; no row lists it). Rows 12 and 13 use `CityRetentionClient.opens(_:)`, which b19's `CityRetentionBridge` does not have. Carry it over: the 节点漏斗 menu row needs it to stay hidden in production, where its route is closed.
+
 # r17 port, lane C (L18, L22, L23, L16, L17, L21, L24, L27)
 
 Branch `ui/r17-port-C`, cut from `ef699b748`. Sources: `feat/r17-L16/17/18/21/22/23/24/27` at their current heads; contracts from chengyin `b6a9e3999`.
