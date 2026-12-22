@@ -275,7 +275,7 @@ struct L02TopicList: View {
         Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
             HStack(alignment: .center, spacing: 16) {
                 CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
-                    L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
+                    L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id), title: topic.title.text(lang))
                         .frame(width: 64, height: 80)
                 }
                 VStack(alignment: .leading, spacing: 0) {

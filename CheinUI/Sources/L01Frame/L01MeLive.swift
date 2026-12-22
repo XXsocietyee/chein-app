@@ -180,7 +180,7 @@ struct L01MeLive: View {
 
     private func orderRow(_ order: L01LiveOrderCard, divider: Bool) -> some View {
         CheinPaperA1Row(
-            lead: .picture(AnyView(L01LiveCoverOverlay(url: order.coverURL))),
+            lead: .picture(AnyView(L01LivePicture(local: "", url: order.coverURL, symbol: "ticket"))),
             title: order.title.isEmpty ? "—" : order.title,
             sub: L01MeFormat.orderLine(order, lang: lang),
             divider: divider,

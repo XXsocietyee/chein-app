@@ -346,7 +346,7 @@ private struct L01RoamShareSheet: View {
                             taps += 1
                             let snapshot = card
                             Task { @MainActor in
-                                let saved = await CheinPhotoSave.save(snapshot)
+                                let saved = await CheinPhotoSave.save(snapshot.environment(\.cheinPicturesImmediate, true))
                                 session.toast(saved ? CheinPhotoSave.saved : CheinPhotoSave.denied)
                             }
                         } label: {

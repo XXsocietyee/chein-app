@@ -1,3 +1,4 @@
+import CheinRoute
 import XCTest
 @testable import Questify
 
@@ -28,6 +29,19 @@ import XCTest
             guard let link = MiniProgramPageLink(path: page, query: samples[page] ?? [:]) else { XCTFail(page); continue }
             XCTAssertNotNil(MPParityRoute(link: link), page)
         }
+    }
+
+    /// Guide and report-list links open the live CheinUI page; a page without one keeps the parity screen.
+    func testGuideAndReportLinksOpenTheNativePage() {
+        func request(_ path: String, _ query: [String: String] = [:]) -> CheinOpenRequest? {
+            MiniProgramPageLink(path: path, query: query).flatMap { NativeSessionLinkPage.request($0) }
+        }
+        XCTAssertEqual(request("subpackageA/pages/infomation/infomation")?.page, "info-guide")
+        XCTAssertEqual(request("subpackageMember/report-mine/index")?.page, "report-list")
+        let article = request("subpackageA/pages/infomationdetail/infomationdetail", ["id": "12"])
+        XCTAssertEqual(article?.page, "info-detail")
+        XCTAssertEqual(article?.params, ["id": "12"])
+        XCTAssertNil(request("subpackageMember/market/passes/index"))
     }
 
     func testGiftAndJourneyLandingAreReachable() {

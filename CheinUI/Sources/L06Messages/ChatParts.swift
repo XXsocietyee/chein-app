@@ -225,7 +225,7 @@ struct L06ChatPhoto: View {
     func thumbnail(width: CGFloat, maxHeight: CGFloat) -> some View {
         var aspect: CGFloat = 8 / 5
         #if canImport(UIKit)
-        if let size = CheinAssets.uiImage(path)?.size, size.width > 0, size.height > 0 {
+        if let size = CheinAssets.pixelSize(path) {
             aspect = size.width / size.height
         }
         #endif

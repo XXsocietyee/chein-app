@@ -280,24 +280,16 @@ enum L03Wire {
 /// A bundled prototype picture, or a remote one for live data (same frame and fill as `CheinPicture`).
 struct L03Picture: View {
     let path: String
+    let title: String
 
-    init(_ path: String) {
+    init(_ path: String, title: String = "") {
         self.path = path
+        self.title = title
     }
 
     var body: some View {
         if L03Wire.isRemote(path), let url = URL(string: path) {
-            Color.clear.overlay {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        CheinColor.textPrimary.opacity(0.06)
-                    }
-                }
-            }
-            .clipped()
-            .accessibilityHidden(true)
+            CheinRemotePicture(url: url, title: title, fill: CheinColor.raised, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(path)
         }

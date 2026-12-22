@@ -1103,7 +1103,7 @@ struct SettingsMeHeader: View {
 
     @ViewBuilder private var remoteOrPlaceholder: some View {
         if let url = passport?.avatarURL, !url.isEmpty {
-            L15ARemotePicture(path: url)
+            L15ARemotePicture(path: url, symbol: "person.fill")
         } else if L15SettingsSource.data == nil {
             // CheinHost / previews: the prototype's account picture (proto 00-base store.profile).
             CheinPicture(AccountProfile.sample.avatar)

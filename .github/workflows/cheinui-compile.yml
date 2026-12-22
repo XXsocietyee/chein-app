@@ -99,4 +99,5 @@ jobs:
             --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
           python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
             --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_plain_async_image.py CheinUI/Sources || status=1
           exit $status

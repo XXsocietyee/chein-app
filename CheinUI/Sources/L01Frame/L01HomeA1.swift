@@ -92,7 +92,7 @@ struct HomePage: View {
         }
     }
 
-    private var content: L01HomeContent { isSample ? .sample : model.content }
+    private var content: L01HomeContent { isSample ? (state == "cover-missing" ? .coverMissing : .sample) : model.content }
 
     // MARK: top bar (`.nav` · `.a1-city` · `.t` · search `.glass-btn` · `.a1-bellb` + `.a1-badge`)
 
@@ -315,7 +315,7 @@ struct HomePage: View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
-                    L01LivePicture(local: card.localCover, url: card.coverURL)
+                    L01LivePicture(local: card.localCover, url: card.coverURL, title: card.title)
                         .frame(width: L01A1.stampWidth - 12, height: L01A1.stampHeight - 12)
                         .background(CheinPaper.well)
                 }
@@ -353,7 +353,7 @@ struct HomePage: View {
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
-                            L01LivePicture(local: card.localCover, url: card.coverURL)
+                            L01LivePicture(local: card.localCover, url: card.coverURL, title: card.title)
                                 .frame(width: 56, height: 56)
                                 .background(CheinPaper.well)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -490,7 +490,7 @@ struct HomePage: View {
     private func feedCard(_ card: L01LiveHomeCard) -> some View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                L01LivePicture(local: card.localCover, url: card.coverURL)
+                L01LivePicture(local: card.localCover, url: card.coverURL, title: card.title)
                     .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210)
                     .background(CheinPaper.well)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -698,6 +698,21 @@ struct L01HomeContent: Equatable {
     static let placeholders: [L01LiveHomeCard] = (0..<3).map {
         L01LiveHomeCard(id: "placeholder-\($0)", isActivity: false, title: "推荐主题名称", eyebrow: "主题", place: "城市")
     }
+
+    /// Review state: the sample home when its covers have no picture (no address, and an address that cannot load).
+    static let coverMissing: L01HomeContent = {
+        var content = sample
+        content.reco = sample.reco.enumerated().map { index, card in
+            L01LiveHomeCard(id: "no-cover-\(index)", isActivity: false, title: card.title, place: card.place,
+                            coverURL: index == 0 ? nil : "https://picture.invalid/\(index).jpg",
+                            beta: card.beta, productType: card.productType, stops: card.stops)
+        }
+        content.nearby = sample.nearby.enumerated().map { index, card in
+            L01LiveHomeCard(id: "no-cover-near-\(index)", isActivity: card.isActivity, title: card.title, time: card.time,
+                            distance: card.distance, productType: card.productType)
+        }
+        return content
+    }()
 
     /// Prototype values (`zzz-a1-1219f.js` home) for previews and the review host only.
     static let sample = L01HomeContent(

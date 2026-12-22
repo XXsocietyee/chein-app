@@ -5,7 +5,7 @@ import SwiftUI
 public enum L01Frame {
     /// Prototype registration order. Titles and states are copied from `proto/pages`.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner"]),
+        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner", "cover-missing"]),
         CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "passport", "passport-loading", "passport-error", "passport-tile", "loading", "empty", "error", "city", "fold", "locate", "denied", "no-permission", "loc-error", "recover", "signed-out", "continue", "teams-live", "card-map", "card-teams", "entry-activity", "entry-joined", "entry-team", "entry-place", "entry-sources", "tasks", "map", "paused", "hold", "pace", "pace-far", "pace-done", "pace-err", "pace-sources", "nearby", "event", "event-paused", "footprint", "prompt", "visit", "visit-ok", "multi", "shops", "shops-error", "live", "map-slow", "idle", "map-recover", "offline", "pin-count", "search", "cam", "more", "settings", "clear", "rules", "topic", "checkin", "runner", "place-card", "reward", "arrive", "arrive-err", "arrive-incomplete", "share"]),
         CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out", "denied", "refreshing", "merchant", "merchant-empty", "merchant-city"]),
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),

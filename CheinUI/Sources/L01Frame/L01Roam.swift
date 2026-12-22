@@ -455,8 +455,37 @@ struct RoamPage: View {
             .padding(.horizontal, CheinSpace.side)
     }
 
-    /// `.xcx-empty`: opens the map to look around.
+    /// `.xcx-empty`: opens the map to look around. The official routes do not depend on where the player is, so the card
+    /// offers them instead of ending at "nothing nearby".
     private func peekEmpty(_ title: CheinCopy) -> some View {
+        VStack(spacing: 0) {
+            peekEmptyMap(title)
+            Rectangle().fill(CheinColor.separator).frame(height: 0.5).accessibilityHidden(true)
+            Button {
+                taps += 1
+                session.open("official-routes")
+            } label: {
+                HStack(spacing: CheinRadius.xs) {
+                    L01Text(CheinCopy(zh: "官方路线", en: "Official routes"))
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                }
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.accent)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L01CardTap())
+            .accessibilityIdentifier("roam.empty.officialRoutes")
+        }
+        .frame(minHeight: L01RoamMetric.cardHeight)
+        .background(
+            LinearGradient(colors: [CheinColor.surface, CheinColor.settingsGround], startPoint: .top, endPoint: .bottom),
+            in: CheinRadius.continuous(CheinRadius.m)
+        )
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func peekEmptyMap(_ title: CheinCopy) -> some View {
         Button {
             taps += 1
             session.open("roam-nearby")
@@ -470,15 +499,11 @@ struct RoamPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
-            .background(
-                LinearGradient(colors: [CheinColor.surface, CheinColor.settingsGround], startPoint: .top, endPoint: .bottom),
-                in: CheinRadius.continuous(CheinRadius.m)
-            )
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+            .padding(CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight - CheinHit.minimum, maxHeight: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L01CardTap())
-        .padding(.horizontal, CheinSpace.side)
     }
 
     /// `.xcx-cards`: the three mode tickets of the mini-program roam root.
@@ -640,8 +665,7 @@ struct RoamPage: View {
     /// `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line.
     private func bandCard(picture: String, coverURL: String?, tag: CheinCopy?, tagFree: Bool, title: CheinCopy, caption: CheinCopy) -> some View {
         ZStack(alignment: .bottomLeading) {
-            L01HomePhoto(picture)
-            L01LiveCoverOverlay(url: coverURL)
+            L01LivePicture(local: picture, url: coverURL)
             LinearGradient(
                 stops: [
                     .init(color: Color.black.opacity(0), location: 0.3),

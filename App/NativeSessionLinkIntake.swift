@@ -76,6 +76,10 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = CheinOpenRequest(page: page)
+        } else if case .miniProgramPage(let link) = entry.intent, let request = NativeSessionLinkPage.request(link) {
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
             // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
             session.dismissNativeEntry()
@@ -103,6 +107,18 @@ enum NativeSessionLinkPage {
         case .ticket(let id): return CheinOpenRequest(page: "ticket-detail", params: ["id": String(id)])
         case .clubJoin(let id): return CheinOpenRequest(page: "club-detail", params: ["id": String(id)])
         case .referral, .gift, .seat: return nil
+        }
+    }
+
+    /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
+    static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
+        switch link.page {
+        case "subpackageA/pages/infomation/infomation": return CheinOpenRequest(page: "info-guide")
+        case "subpackageA/pages/infomationdetail/infomationdetail":
+            guard let id = link.query["id"], !id.isEmpty else { return nil }
+            return CheinOpenRequest(page: "info-detail", params: ["id": id])
+        case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        default: return nil
         }
     }
 

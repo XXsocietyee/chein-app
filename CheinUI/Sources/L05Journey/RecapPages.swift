@@ -480,7 +480,7 @@ struct L05RecapPoster: View {
 
     @MainActor
     func image() -> Image? {
-        let renderer = ImageRenderer(content: self)
+        let renderer = ImageRenderer(content: self.environment(\.cheinPicturesImmediate, true))
         renderer.scale = 3
         guard let cg = renderer.cgImage else { return nil }
         return Image(decorative: cg, scale: 3)

@@ -394,7 +394,7 @@ struct RevealMarkerThumb: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { CheinColor.raised }
+                CheinRemotePicture(url: url, fill: CheinColor.raised, ink: CheinColor.textSecondary)
             } else if sample {
                 CheinPicture(L20RevealSample.marker)
             } else {
@@ -404,6 +404,8 @@ struct RevealMarkerThumb: View {
         .frame(width: 52, height: 52)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
         .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.textPrimary.opacity(0.7), lineWidth: 2))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
         .accessibilityLabel(Text(L20Copy.both("要找的那张图", "The picture to find").text(lang)))
     }
 }
@@ -433,7 +435,11 @@ struct RevealFlat: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { CheinColor.raised.aspectRatio(4 / 3, contentMode: .fit) }
+                CheinRemotePicture(url: url, mode: .fit, hugs: true) { state in
+                    CheinPicturePlaceholder(state, title: L20Copy.both("图片没有加载出来", "Couldn't load the picture").text(lang),
+                                            fill: CheinColor.raised, ink: CheinColor.textSecondary)
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                }
             } else if sample {
                 CheinPicture(L20RevealSample.picture, mode: .fit)
                     .aspectRatio(16 / 9, contentMode: .fit)
@@ -448,6 +454,8 @@ struct RevealFlat: View {
         }
         .clipShape(CheinRadius.continuous(18))
         .shadow(color: CheinColor.ground.opacity(0.5), radius: 25, y: 18)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
         .accessibilityLabel(Text(L20Copy.both("显形出来的图", "The revealed picture").text(lang)))
     }
 }

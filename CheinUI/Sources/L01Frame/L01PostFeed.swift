@@ -367,7 +367,7 @@ private struct L01FeedAvatar: View {
     var size: CGFloat = L01FeedSize.avatar
 
     var body: some View {
-        L01LivePicture(local: picture, url: url)
+        L01LivePicture(local: picture, url: url, symbol: "person.fill")
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
