@@ -31,8 +31,29 @@ struct L17Cart: Equatable {
 final class L17PrepStore: ObservableObject {
     static let shared = L17PrepStore()
     @Published var checks = [false, false, false]
+    /// The topic page's prep state (topic.js `S.prepMode`): `prep-night` closes the play window, `prep-refused`
+    /// makes the safety pre-check refuse the start.
+    @Published var mode: String?
+    /// topic.js `S.prepRefused`: the pre-check said no; the sheet keeps its note and the start stays off.
+    @Published var refused = false
+    private var seeded: String?
     var openCount: Int { checks.filter { !$0 }.count }
     var ready: Bool { checks.allSatisfy { $0 } }
+    var closed: Bool { mode == "prep-night" }
+
+    /// topic.js `render`: ticks are re-seeded only when the page state changes (done / refused all ticked, a bought
+    /// ticket one of three), so ticks made in the sheet survive a re-render.
+    func seed(for state: String, mode next: String?) {
+        mode = next
+        guard seeded != state else { return }
+        seeded = state
+        refused = false
+        switch state {
+        case "prep-done", "prep-refused": checks = [true, true, true]
+        case "applied", "club-session": checks = [true, false, false]
+        default: checks = [false, false, false]
+        }
+    }
 }
 
 struct L17Character: Identifiable, Equatable {
@@ -235,8 +256,13 @@ struct L17TopicDetail: View {
     private var prepMode: String? {
         ["prep-done", "prep-night", "prep-loading", "prep-error", "prep-refused"].contains(state) ? state : nil
     }
-    /// A bought ticket: `applied`, or one of the prep previews on top of it.
-    private var applied: Bool { state == "applied" || prepMode != nil }
+    /// zz-bets-clubs/event.js: a member reached from a club meetup (`club-session` on the bought ticket,
+    /// `club-ended` on the topic as it is). L08 picks the state from the meetup's live status.
+    private var clubMode: String? {
+        ["club-session", "club-ended"].contains(state) ? state : nil
+    }
+    /// A bought ticket: `applied`, one of the prep previews on top of it, or a club meetup the member goes to.
+    private var applied: Bool { state == "applied" || prepMode != nil || state == "club-session" }
     /// A live topic read while the provider reports no account: topic.js `signed-out` (login banner, buy / save /
     /// vote ask to log in, no journey strip) on top of the live state, so `route` keeps its tab jump.
     private var liveSignedOut: Bool {
@@ -244,7 +270,7 @@ struct L17TopicDetail: View {
         return !provider.l17SignedIn && !applied
     }
     private var signedOut: Bool { state == "signed-out" || liveSignedOut }
-    private var showsJourney: Bool { signedOut || ["normal", "route"].contains(state) || applied }
+    private var showsJourney: Bool { signedOut || ["normal", "route", "club-ended"].contains(state) || applied }
     private var saved: Bool { session.favorited.contains(topic.id) }
 
     var body: some View {
@@ -279,11 +305,13 @@ struct L17TopicDetail: View {
         .l17NavEdge(navEdge)
         .l17HidesTabBar()
         .onAppear {
+            prep.seed(for: state, mode: prepMode)
             session.cart.topicID = topicID
             // Chapters shown are this topic's live chapters (or the samples).
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
+        .onChange(of: state) { _, next in prep.seed(for: next, mode: prepMode) }
         .sheet(item: $selfPlay, onDismiss: { Task { await loadLive() } }) { $0.page }
         .alert(selfPlayRefusal?.text(lang) ?? "", isPresented: Binding(get: { selfPlayRefusal != nil }, set: { if !$0 { selfPlayRefusal = nil } })) {
             Button(L17Copy("知道了", "Got it").text(lang), role: .cancel) {}
@@ -467,6 +495,7 @@ struct L17TopicDetail: View {
                             .padding(.top, 8)
                         statusLine
                         bigStats
+                        clubBlock
                         stopSeals
                         ZStack(alignment: .bottom) {
                             if showsJourney { journey.padding(.bottom, 30) } else { Color.clear.frame(height: 30) }
@@ -765,7 +794,7 @@ struct L17TopicDetail: View {
             .padding(.vertical, 12)
             .background(CheinPaper.card, in: CheinRadius.continuous(16))
             .padding(.horizontal, 20)
-            .padding(.top, 14)
+            .padding(.top, hasPublisher || topic.rating > 0 ? 6 : 14)
         } else if let status {
             HStack(spacing: 10) {
                 Circle().fill(status.tint).frame(width: 8, height: 8)
@@ -779,7 +808,8 @@ struct L17TopicDetail: View {
             }
             .font(.chein(.subhead, weight: .medium))
             .padding(.horizontal, 20)
-            .padding(.top, 18)
+            // `.r2a-status` sits 18 pt under the hero text; the publisher row already holds a 44 pt hit height.
+            .padding(.top, hasPublisher || topic.rating > 0 ? 0 : 18)
         }
     }
 
@@ -852,6 +882,98 @@ struct L17TopicDetail: View {
                 .padding(.top, hasPublisher || topic.rating > 0 ? 10 : 26)
             }
         }
+    }
+
+    // MARK: club meetup (zz-bets-clubs/event.js `added`)
+
+    /// The meetup block on the existing topic page: club · 本场, who goes, then the meetup actions (going) or the
+    /// photo wall and the club calendar (ended).
+    /// The meetup content (club row, faces, guest count, photo wall) is prototype sample data with no live read
+    /// behind it, so it only draws on the sample path (previews / CheinHost), never for a signed-in user.
+    @ViewBuilder
+    private var clubBlock: some View {
+        if let clubMode, L17Data.showsSamples {
+            let ended = clubMode == "club-ended"
+            VStack(alignment: .leading, spacing: 8) {
+                Button(action: { session.go(CheinLink.to("club-detail"), params: clubParams) }) {
+                    HStack(spacing: 12) {
+                        L17Mark(symbol: "person.3.fill", picture: L17Pic.clubHero)
+                            .frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L17Copy("外滩夜行俱乐部 · 本场", "Bund Night Walk Club · this meetup").text(lang))
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(L17Copy("12月20日 周五 19:30 · 外白渡桥北堍", "Fri Dec 20, 19:30 · north end of Garden Bridge").text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinPaper.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                Button(action: { session.present(.guests) }) {
+                    HStack(spacing: 10) {
+                        L17TdFaces(paths: L17TdClub.faces, more: 8)
+                        Text((ended ? L17Copy("13 人去过", "13 went") : L17Copy("13 人去 · 你也去", "13 going · you too")).text(lang))
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinPaper.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityLabel(Text(L17Copy("查看谁会去", "See who is going").text(lang)))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 22)
+            if ended {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                    ForEach(L17TdClub.wall.indices, id: \.self) { index in
+                        Color.clear
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay { L17TdArt(symbol: "photo", picture: L17TdClub.wall[index], showsSymbol: false) }
+                            .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+            }
+            CheinPaperList {
+                if ended {
+                    CheinPaperRow(L17Copy("照片墙 · 28 张", "Photo wall · 28").text(lang), subtitle: L17Copy("只对来过的人和俱乐部成员可见", "Only people who came and club members can see it").text(lang), action: {
+                        session.go(CheinLink.to("club-detail"), params: clubParams)
+                    }) { CheinPaperLeadIcon("camera") }
+                    CheinPaperRow(L17Copy("俱乐部日历", "Club calendar").text(lang), subtitle: L17Copy("接下来还有 3 场", "3 more coming up").text(lang), separator: 70, action: {
+                        session.go(CheinLink.to("club-calendar"), params: clubParams)
+                    }) { CheinPaperLeadIcon("calendar") }
+                } else {
+                    CheinPaperRow(L17Copy("加到日历", "Add to Calendar").text(lang), action: {
+                        session.go(CheinLink.to("club-calendar"), params: clubParams)
+                    }) { CheinPaperLeadIcon("calendar") }
+                    CheinPaperRow(L17Copy("到场签到", "Check in on site").text(lang), subtitle: L17Copy("开始前 30 分钟起，在集合点 200 米内签到", "From 30 min before the start, within 200 m of the meeting point").text(lang), separator: 70, action: {
+                        session.go(CheinLink.to("meetup-checkin"), params: clubParams)
+                    }) { CheinPaperLeadIcon("mappin.and.ellipse") }
+                    CheinPaperRow(L17Copy("找队友", "Find teammates").text(lang), subtitle: L17Copy("2–4 人一队，游戏结束自动解散", "Teams of 2–4, disbanded when the game ends").text(lang), separator: 70, action: {
+                        session.go(CheinLink.to("pickup-teams"), params: clubParams)
+                    }) { CheinPaperLeadIcon("person.2.fill") }
+                    CheinPaperRow(L17Copy("邀请朋友", "Invite friends").text(lang), subtitle: L17Copy("对方打开的是活动邀请页，不用下载", "They open the invite page, no download needed").text(lang), separator: 70, action: {
+                        session.present(.share(L17Copy("外滩夜行 · 周五夜游\n外滩夜行俱乐部 · 12月20日 19:30", "Bund Night Walk · Friday night\nBund Night Walk Club · Dec 20, 19:30").text(lang)))
+                    }) { CheinPaperLeadIcon("square.and.arrow.up") }
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    /// The club the member came from (`clubId` from L08), kept on every meetup push.
+    private var clubParams: [String: String] {
+        session.params["clubId"].map { ["id": $0, "clubId": $0] } ?? [:]
     }
 
     /// Route length: the live `totalMileage`, else the sample topic's (zzz-r2-1219f-a.js shows 3.2 公里 for t1).
@@ -1057,9 +1179,7 @@ struct L17TopicDetail: View {
                     .background(CheinPaper.ink.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         case "prep-error":
-            CheinPaperRow(title, subtitle: L17Copy("加载失败 · 轻点重试", "Couldn't load · tap to retry").text(lang), action: {
-                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "applied" }
-            }) {
+            CheinPaperRow(title, subtitle: L17Copy("加载失败 · 轻点重试", "Couldn't load · tap to retry").text(lang), action: retryPrep) {
                 CheinPaperLeadIcon("exclamationmark.triangle", tint: CheinColor.destructive)
             }
         case "prep-night":
@@ -1076,6 +1196,16 @@ struct L17TopicDetail: View {
                     CheinPaperLeadIcon("info.circle", tint: CheinPaper.gold)
                 }
             }
+        }
+    }
+
+    /// topic.js `busy-then { state: 'applied' }`: the row reloads (prep-loading) and lands on the bought ticket.
+    private func retryPrep() {
+        withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "prep-loading" }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard session.pageState == "prep-loading" else { return }
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "applied" }
         }
     }
 
@@ -2702,6 +2832,9 @@ struct L17PrepSheet: View {
     @Binding var session: L17Session
     @ObservedObject private var store = L17PrepStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+    /// 安全预检 in flight (topic.js `prep-start` busy, 700 ms).
+    @State private var checking = false
     private var checks: [Bool] { store.checks }
 
     private var items: [CheinCopy] {
@@ -2711,20 +2844,28 @@ struct L17PrepSheet: View {
             L17Copy("已和同行伙伴确认集合点", "Meeting point confirmed with your companions")
         ]
     }
-    private var ready: Bool { checks.allSatisfy { $0 } }
+    /// topic.js `ready`: every tick, the play window open, and no refusal from the pre-check.
+    private var ready: Bool { !store.closed && !store.refused && checks.allSatisfy { $0 } }
     private var missing: CheinCopy {
+        if store.closed { return L17Copy("夜间 20:00–06:00 开放", "Opens 20:00–06:00") }
+        if store.refused { return L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this topic right now.") }
         if let index = checks.firstIndex(of: false) { return items[index] }
         return L17Copy("请勾选全部准备项", "Check every prep item")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), isComplete: ready, missing: missing, onConfirm: start) { session.dismissSheet() }
+            L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), onClose: { session.dismissSheet() })
                 .padding(.bottom, L17Metric.tight)
             HStack {
                 L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
                 Spacer()
-                L17Text(L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"), style: .footnote, color: CheinColor.textSecondary)
+                // 12-19 v4: a night-only topic outside its window says so in red.
+                L17Text(
+                    store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
+                    style: .footnote,
+                    color: store.closed ? CheinColor.destructive : CheinColor.textSecondary
+                )
             }
             .padding(.vertical, CheinRadius.s)
             ForEach(items.indices, id: \.self) { index in
@@ -2753,11 +2894,20 @@ struct L17PrepSheet: View {
                 .accessibilityAddTraits(checks[index] ? .isSelected : [])
                 .accessibilityIdentifier("topic.prep.item.\(index)")
             }
-            L17Commit(title: L17Copy("开始游玩", "Start playing"), isComplete: ready, missing: missing, action: start)
+            CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
+                .disabled(!ready || checking)
                 .accessibilityIdentifier("topic.prep.start")
                 .padding(.top, CheinRadius.s)
+            if store.refused {
+                // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
+                L17Text(L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this topic right now."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.s)
+                    .transition(.opacity)
+            }
         }
         .padding(L17Metric.inset)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: store.refused)
     }
 
     private func start() {
@@ -2765,8 +2915,17 @@ struct L17PrepSheet: View {
             session.report(missing)
             return
         }
-        session.dismissSheets()
-        session.go(CheinLink.to("play-session"))
+        checking = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            checking = false
+            if store.mode == "prep-refused" {
+                store.refused = true
+                return
+            }
+            session.dismissSheets()
+            session.go(CheinLink.to("play-session"))
+        }
     }
 }
 
@@ -2814,7 +2973,6 @@ struct L17TopicTickets: View {
     @State private var open: Int?
     @State private var retrying = false
     @State private var pulse = false
-    @State private var didScroll = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -2859,21 +3017,29 @@ struct L17TopicTickets: View {
 
     private var topics: [L17Topic] { L17Data.topics }
 
+    /// Live topics as tickets; without a provider the sample path shows the captured tickets (zzz-r2-1219f-a.js `TTK`).
+    private var cards: [L17TicketCard] {
+        if provider == nil && L17Data.showsSamples { return L17TicketCard.samples }
+        return topics.enumerated().map { index, topic in
+            L17TicketCard(
+                id: topic.id,
+                title: topic.title,
+                city: topic.city,
+                place: place(topic),
+                cover: topic.cover,
+                symbol: topic.symbol,
+                desc: topic.subtitle,
+                stats: stats(topic, index: index),
+                topicID: topic.id
+            )
+        }
+    }
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ticketContent
-                }
-            }
-            .onAppear {
-                // `open` state: the second ticket starts at the top of the page.
-                guard session.pageState == "open", !didScroll, topics.count > 1 else { return }
-                didScroll = true
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 150_000_000)
-                    proxy.scrollTo("ticket-1", anchor: .top)
-                }
+        // `open` state: the second ticket is open; the page still starts at its top (topic-tickets@open).
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ticketContent
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -2919,8 +3085,8 @@ struct L17TopicTickets: View {
         default:
             lead
             VStack(spacing: 14) {
-                ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
-                    ticket(topic, index: index).id("ticket-\(index)")
+                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                    ticket(card, index: index).id("ticket-\(index)")
                 }
             }
             .padding(.horizontal, CheinPaperMetric.side)
@@ -2932,8 +3098,8 @@ struct L17TopicTickets: View {
 
     /// `.r2a-lead`: 张数 · 城市, 15 pt ink2 under the large title.
     private var lead: some View {
-        let city = topics.first?.city ?? L17Copy("", "")
-        let count = topics.count
+        let city = cards.first?.city ?? L17Copy("", "")
+        let count = cards.count
         let zh = city.zh.isEmpty ? "\(count) 张" : "\(count) 张 · \(city.zh)"
         let en = city.en.isEmpty ? "\(count) tickets" : "\(count) tickets · \(city.en)"
         return Text(L17Copy(zh, en).text(lang))
@@ -2993,10 +3159,10 @@ struct L17TopicTickets: View {
 
     /// `.r2a-tk`: the 22 pt card with the stamp across its top (16:7 folded, 16:9 open), the serif name with the
     /// place and a chevron, and for the open ticket the blurb, four stats and 选择这张.
-    private func ticket(_ topic: L17Topic, index: Int) -> some View {
-        let on = open == index
+    private func ticket(_ topic: L17TicketCard, index: Int) -> some View {
+        let on = open == index && topic.opens
         return VStack(alignment: .leading, spacing: 0) {
-            Button(action: { open = on ? nil : index }) {
+            Button(action: { if topic.opens { open = on ? nil : index } }) {
                 VStack(alignment: .leading, spacing: 0) {
                     L17TkStamp(ratio: on ? 16 / 9 : 16 / 7) {
                         L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: false)
@@ -3008,15 +3174,18 @@ struct L17TopicTickets: View {
                             .foregroundStyle(CheinPaper.ink)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(place(topic).text(lang))
+                        Text(topic.place.text(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink2)
                             .lineLimit(1)
                             .fixedSize()
-                        Image(systemName: "chevron.right")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinPaper.ink3)
-                            .accessibilityHidden(true)
+                        // `TTK` tickets without copy stay folded and draw no chevron.
+                        if topic.opens {
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink3)
+                                .accessibilityHidden(true)
+                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
@@ -3024,10 +3193,10 @@ struct L17TopicTickets: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L17PressStyle())
-            .accessibilityLabel(Text(L17Copy("\(topic.title.zh)，\(place(topic).zh)", "\(topic.title.en), \(place(topic).en)").text(lang)))
-            .accessibilityValue(Text(on ? L17Copy("已展开", "Expanded").text(lang) : L17Copy("已收起", "Collapsed").text(lang)))
+            .accessibilityLabel(Text(L17Copy("\(topic.title.zh)，\(topic.place.zh)", "\(topic.title.en), \(topic.place.en)").text(lang)))
+            .accessibilityValue(Text(topic.opens ? (on ? L17Copy("已展开", "Expanded").text(lang) : L17Copy("已收起", "Collapsed").text(lang)) : ""))
             if on {
-                ticketBody(topic, index: index)
+                ticketBody(topic)
                     .transition(.opacity)
             }
         }
@@ -3051,12 +3220,12 @@ struct L17TopicTickets: View {
         return items
     }
 
-    private func ticketBody(_ topic: L17Topic, index: Int) -> some View {
-        let items = stats(topic, index: index)
+    private func ticketBody(_ topic: L17TicketCard) -> some View {
+        let items = topic.stats
         let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: typeSize.isAccessibilitySize ? 2 : 4)
         return VStack(alignment: .leading, spacing: 0) {
-            if !topic.subtitle.text(lang).isEmpty {
-                Text(topic.subtitle.text(lang))
+            if !topic.desc.text(lang).isEmpty {
+                Text(topic.desc.text(lang))
                     .font(.chein(.subhead))
                     .lineSpacing(4)
                     .foregroundStyle(CheinPaper.ink2)
@@ -3084,8 +3253,13 @@ struct L17TopicTickets: View {
                 .padding(.bottom, 16)
             }
             Button(action: {
-                L17Handoff.topicID = topic.id
-                session.go(CheinLink.to("topic-detail"), params: ["id": topic.id])
+                guard let id = topic.topicID else {
+                    // A captured sample ticket only confirms the pick (zzz-r2-1219f-a.js `ttk-pick`).
+                    session.report(L17Copy("已选择「\(topic.title.zh)」", "Chose “\(topic.title.en)”"))
+                    return
+                }
+                L17Handoff.topicID = id
+                session.go(CheinLink.to("topic-detail"), params: ["id": id])
             }) {
                 Text(L17Copy("选择这张", "Choose").text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -3100,6 +3274,47 @@ struct L17TopicTickets: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
     }
+}
+
+/// One stamp ticket on 主题票: a live topic, or a captured sample ticket (no topic behind it).
+struct L17TicketCard: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let city: CheinCopy
+    let place: CheinCopy
+    let cover: String?
+    let symbol: String
+    let desc: CheinCopy
+    let stats: [(String, CheinCopy)]
+    /// The topic 选择这张 opens; nil for a captured sample ticket.
+    let topicID: String?
+
+    /// A live topic always unfolds (选择这张); a sample ticket only with copy (TTK: 末日寒冬 and 一猫三主).
+    var opens: Bool { topicID != nil || !stats.isEmpty || !desc.zh.isEmpty }
+
+    /// zzz-r2-1219f-a.js `TTK` (captured topic-tickets shots): five Shanghai tickets, two with copy.
+    static let samples: [L17TicketCard] = {
+        let city = L17Copy("上海", "Shanghai")
+        let stardust = L17Copy("上海 · 星尘", "Shanghai · Stardust")
+        let look = L17Copy("星尘", "Stardust")
+        func stats(_ minutes: String, _ km: String, _ chapters: String) -> [(String, CheinCopy)] {
+            [(minutes, L17Copy("分钟", "min")), (km, L17Copy("公里", "km")), (chapters, L17Copy("章", "ch")), (look.zh, L17Copy("外观", "look"))]
+        }
+        let none = L17Copy("", "")
+        // Captured covers missing from the bundle fall back to a bundled cover of the same story, never a blank card.
+        func cover(_ path: String, else fallback: String) -> String { L17Pic.usable(path) ?? fallback }
+        return [
+            L17TicketCard(id: "ttk-0", title: L17Copy("末日寒冬", "Deep Winter"), city: city, place: stardust, cover: cover("gameplay/cover-9915101.jpg", else: L17Pic.cover("topic-apocalypse-broadcast")), symbol: "snowflake",
+                          desc: L17Copy("2043 极寒应急电台：零下 28°C 静安热网红警，05:40 维护窗口倒计时", "2043 deep-freeze emergency radio: −28°C, the Jing'an heat grid on red alert, counting down to the 05:40 maintenance window"),
+                          stats: stats("120", "1.53", "12"), topicID: nil),
+            L17TicketCard(id: "ttk-1", title: L17Copy("一猫三主", "One Cat, Three Owners"), city: city, place: stardust, cover: "gameplay/cover-9914601.jpg", symbol: "cat",
+                          desc: L17Copy("借一只在三条街干饭的胖猫，慢逛徐汇梧桐区的红砖洋房与老弄堂", "Follow a chubby cat that eats on three streets through Xuhui's red-brick villas and old lanes"),
+                          stats: stats("85", "1.38", "6"), topicID: nil),
+            L17TicketCard(id: "ttk-2", title: L17Copy("冒牌货", "The Impostor"), city: city, place: stardust, cover: cover("gameplay/cover-9914501.jpg", else: L17Pic.cover("topic-fe-friends")), symbol: "theatermasks", desc: none, stats: [], topicID: nil),
+            L17TicketCard(id: "ttk-3", title: L17Copy("陌生同学", "Strange Classmates"), city: city, place: stardust, cover: cover("gameplay/cover-9914401.jpg", else: L17Pic.cover("topic-shanghai-slice")), symbol: "person.2", desc: none, stats: [], topicID: nil),
+            L17TicketCard(id: "ttk-4", title: L17Copy("旧物罢工", "Old Things on Strike"), city: city, place: L17Copy("上海 · 城市", "Shanghai · City"), cover: "gameplay/cover-9914301.jpg", symbol: "shippingbox", desc: none, stats: [], topicID: nil)
+        ]
+    }()
 }
 
 /// `.r2a-tk .r2-stamp` (`filter:none`): the perforated paper frame of `CheinPaperStamp` without its drop shadow,
@@ -3346,4 +3561,123 @@ private struct L17TdSegment: View {
 #Preview("topic-detail · applied · parity 1220") {
     L17TopicsScreen(pageID: "topic-detail", state: "applied")
         .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · club-session") {
+    L17TopicsScreen(pageID: "topic-detail", state: "club-session")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · club-ended") {
+    L17TopicsScreen(pageID: "topic-detail", state: "club-ended")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · prep-done") {
+    L17TopicsScreen(pageID: "topic-detail", state: "prep-done")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · prep-error") {
+    L17TopicsScreen(pageID: "topic-detail", state: "prep-error")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · prep-loading") {
+    L17TopicsScreen(pageID: "topic-detail", state: "prep-loading")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · prep-night") {
+    L17TopicsScreen(pageID: "topic-detail", state: "prep-night")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-detail · prep-refused") {
+    L17TopicsScreen(pageID: "topic-detail", state: "prep-refused")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("topic-tickets · open") {
+    L17TopicsScreen(pageID: "topic-tickets", state: "open")
+        .preferredColorScheme(.dark)
+}
+
+// MARK: - club meetup block (zz-bets-clubs/event.js)
+
+/// The prototype meetup: `X.AV` faces, `X.PEOPLE` and the ended meetup's photo wall (sample path only — the meetup
+/// itself and its state come from L08).
+enum L17TdClub {
+    static let faces: [String] = [
+        "clubs-b/memoji-1.webp", "clubs-b/memoji-2.webp", "clubs-b/memoji-3.webp", "avatar.jpg", "clubs-b/d_profile.webp"
+    ]
+    static let allFaces: [String] = faces + ["city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg"]
+    static let people: [String] = ["阿柚", "老周", "小满", "Kiki", "夜猫子", "林夏", "Momo", "周一一", "小鹿", "阿哲", "Leo", "豆豆"]
+    static let wall: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "midlife-day.jpg"]
+}
+
+/// `.bc-faces`: overlapping 30 pt round avatars ringed in the page ground, then a `+n` bubble.
+struct L17TdFaces: View {
+    let paths: [String]
+    var more: Int = 0
+    var side: CGFloat = 30
+
+    var body: some View {
+        HStack(spacing: -side * 0.28) {
+            ForEach(Array(paths.prefix(6).enumerated()), id: \.offset) { _, path in
+                L17Mark(symbol: "person.fill", picture: path)
+                    .frame(width: side, height: side)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(CheinPaper.ground, lineWidth: 2))
+            }
+            if more > 0 {
+                Text(verbatim: "+\(more)")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .frame(width: side, height: side)
+                    .background(CheinPaper.raised, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinPaper.ground, lineWidth: 2))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// `ev-guests`: 谁会去 — the meetup's people, the host first.
+struct L17GuestsSheet: View {
+    @Binding var session: L17Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                L17SheetHeader(title: L17Copy("谁会去", "Who's going"), onClose: { session.dismissSheet() })
+                    .padding(.bottom, L17Metric.tight)
+                ForEach(L17TdClub.people.indices, id: \.self) { index in
+                    let name = L17TdClub.people[index]
+                    HStack(spacing: 12) {
+                        L17Mark(symbol: "person.fill", picture: L17TdClub.allFaces[index % L17TdClub.allFaces.count])
+                            .frame(width: 36, height: 36)
+                            .clipShape(Circle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: name)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                            if index == 0 {
+                                Text(L17Copy("主理人", "Host").text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinPaper.ink2)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .padding(.horizontal, L17Metric.tight)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(L17Metric.inset)
+        }
+        .background(CheinPaper.ground.ignoresSafeArea())
+    }
 }

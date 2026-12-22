@@ -53,6 +53,8 @@ public enum L13CouponCodePhase: Sendable, Equatable {
     case expired
     /// Invalidated or no longer available.
     case void
+    /// The shop withdrew the coupon, or it no longer exists (`coupon-detail` · revoked).
+    case revoked
     case notMine
     case needsSignIn
     /// Background: the code is dropped until the page is active again.
@@ -128,10 +130,14 @@ public protocol L13OrdersData: AnyObject {
     func entryCode(ticketID: String) async -> L13EntryCode
     /// 出示核销码 for one owned coupon (`coupon-detail?id=`); nil when the app has no coupon-code session to give.
     func couponCode(id: String) -> L13CouponCodeSession?
+    /// 接收活动消息 for one order's organiser. Nil when this build has no consent write (the toggle keeps its
+    /// local state); a refused or unknown result shows the page's consent-failed footer.
+    func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult?
 }
 
 public extension L13OrdersData {
     func couponCode(id: String) -> L13CouponCodeSession? { nil }
+    func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult? { nil }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.

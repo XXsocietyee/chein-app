@@ -213,7 +213,7 @@ struct MinorHelpButton: View {
     @State private var open = false
 
     var body: some View {
-        AccountIconButton(systemImage: "questionmark", label: title) { open = true }
+        AccountIconButton(systemImage: "questionmark.circle", label: title) { open = true }
             .cheinInfoSheet(isPresented: $open, title: hub.text(title), message: hub.text(message), button: hub.text(C("知道了", "Got it")))
     }
 }
