@@ -280,6 +280,120 @@ import QuestifyCore
     }
 }
 
+/// Live data for the 队伍 panel over 城市定向 (ui-1 live-team, CheinUI `L19TeamPanelData`). It only reads what the app
+/// already reads for a running play session and keeps no second copy of it:
+/// - team: `PlayExperienceCoordinator.probeLead` (`GET api/club/lead/team-progress`, the same runtime as `l19Play`);
+/// - rank: `readLeaderboard()` (`GET api/play/leaderboard`, `me.rank`);
+/// - 联系主办 / 联系商家: `PlayContact.read` (`GET api/play/contact`), as `PlayContactReader` reads it;
+/// - sending: `PlayerGapService.leadBroadcast` (`POST api/club/lead/broadcast`), as the old 游玩工具 sheet sends it.
+/// Positions have no client yet (server draft): `l19TeamPositions` keeps the protocol's nil.
+@MainActor final class L19TeamPanelLive: L19TeamPanelData {
+    private weak var session: AppSession?
+    /// Keys whose reply was lost, with their text: a retry reads the team first and never sends a landed line twice.
+    private var unsettled: [String: String] = [:]
+    private var sending = false
+    private var owner: String?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var l19TeamOwner: String? {
+        guard let context = session?.currentRuntimeDependencyContext else { return nil }
+        let now = "\(context.session.accountID):\(context.session.epoch)"
+        if now != owner { owner = now; unsettled = [:] }
+        return now
+    }
+
+    var l19TeamPollSeconds: Double { Double(PlayLeadProgressPolling.intervalNanoseconds) / 1_000_000_000 }
+
+    func l19Team(scope: L19PlayScope) async -> CheinLoad<L19TeamRead> {
+        guard case .activity(let activityID) = scope, activityID > 0, let session, let accountID = session.account?.id,
+              let runtime = session.playExperience(for: .activity(activityID)) else { return .empty }
+        if runtime.interactionContext == nil, runtime.snapshot == nil { await runtime.load() }
+        // Not ready (a command is settling, the session changed): keep what the panel shows.
+        guard let context = runtime.interactionContext else { return .failed(message: "") }
+        await runtime.probeLead(context: context)
+        if runtime.leadReadFailed { return .failed(message: "") }
+        guard let lead = runtime.lead, lead.exists, !lead.members.isEmpty else { return .empty }
+        return .loaded(Self.team(lead, accountID: accountID, canSend: session.playerGapService != nil))
+    }
+
+    func l19TeamRank(scope: L19PlayScope) async -> Int? {
+        guard let session, let runtime = session.playExperience(for: Self.core(scope)), runtime.snapshot != nil,
+              let board = try? await runtime.readLeaderboard() else { return nil }
+        return board.me.rank
+    }
+
+    func l19TeamContact(scope: L19PlayScope) async -> L19TeamContactRead? {
+        guard let session, (session.account?.id ?? 0) > 0, let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let api = session.regionalConfiguration?.apiConfiguration,
+              let client = try? PlayRuntimeClient(configuration: api, transport: session.runtimeHTTPTransport, token: token) else { return nil }
+        let core = Self.core(scope)
+        let node = session.playExperience(for: core)?.snapshot.flatMap { PlayTaskSummaryPresentation(snapshot: $0).currentNodeID }
+        guard let contact = await PlayContact.read(client: client, scope: core, currentNodeID: node) else { return nil }
+        return L19TeamContactRead(merchant: contact.merchant, name: contact.name, phone: contact.phone)
+    }
+
+    func l19TeamBroadcast(scope: L19PlayScope, text: String, key: String) async -> L19TeamSendOutcome {
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sending, !line.isEmpty, line.count <= 50, case .activity(let activityID) = scope, activityID > 0,
+              let session, let accountID = session.account?.id, let service = session.playerGapService,
+              let runtime = session.playExperience(for: .activity(activityID)),
+              runtime.lead?.allows(.broadcast, accountID: accountID) == true else { return .unavailable }
+        sending = true
+        defer { sending = false }
+        // A retry of a lost reply: the team's line already being this text means it landed. The route takes no key.
+        if unsettled[key] != nil, let context = runtime.interactionContext {
+            await runtime.probeLead(context: context)
+            if !runtime.leadReadFailed, runtime.lead?.broadcast?.trimmingCharacters(in: .whitespacesAndNewlines) == line {
+                unsettled[key] = nil
+                return .sent
+            }
+        }
+        let reply = await service.leadBroadcast(activityID: activityID, text: line)
+        switch reply {
+        case .ok:
+            unsettled[key] = nil
+            // MP `leadBroadcast` reads the team progress again.
+            if let context = runtime.interactionContext { await runtime.probeLead(context: context) }
+            return .sent
+        case .refused(_, let message):
+            unsettled[key] = nil
+            return .refused(PlayerGapReply.sentence(message) ?? "")
+        case .unauthorized:
+            unsettled[key] = nil
+            return .unavailable
+        case .retryable(let message):
+            unsettled[key] = line
+            return .unknown(PlayerGapReply.sentence(message))
+        case .unknown:
+            unsettled[key] = line
+            return .unknown(nil)
+        }
+    }
+
+    // MARK: Mapping
+
+    static func team(_ lead: PlayLeadProgress, accountID: Int, canSend: Bool) -> L19TeamRead {
+        L19TeamRead(
+            members: lead.members.map { member in
+                L19TeamMemberRead(id: member.id, name: member.name, arrived: member.arrived, isLeader: member.isLeader, isMe: member.id == accountID)
+            },
+            total: lead.total.flatMap { $0 > 0 ? $0 : nil },
+            canBroadcast: canSend && lead.allows(.broadcast, accountID: accountID),
+            broadcast: lead.broadcast
+        )
+    }
+
+    private static func core(_ scope: L19PlayScope) -> PlaySessionScope {
+        switch scope {
+        case .activity(let id): return .activity(id)
+        case .topic(let id): return .topic(id)
+        }
+    }
+}
+
 @MainActor enum L19GamesLiveRegistration {
     static func register(_ session: AppSession) {
         #if DEBUG
@@ -289,5 +403,6 @@ import QuestifyCore
         if L19FixtureWorld.launchRequested, L19FixtureWorld.installFromBundle(.main) { return }
         #endif
         CheinData.register(L19GamesData.self, L19GamesLive(session: session))
+        CheinData.register(L19TeamPanelData.self, L19TeamPanelLive(session: session))
     }
 }

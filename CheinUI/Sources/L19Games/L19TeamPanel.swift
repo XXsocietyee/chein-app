@@ -20,7 +20,8 @@ struct L19TeamPanelMate: Identifiable, Equatable {
 }
 
 struct L19TeamPanelTeam: Equatable {
-    let name: CheinCopy
+    /// The team's name; the server's team-progress sends none, so the live panel leaves it out.
+    let name: CheinCopy?
     /// The stop the team is heading to / standing at, when known.
     var stop: Int?
     var mates: [L19TeamPanelMate]
@@ -44,13 +45,23 @@ struct L19TeamPanelMessage: Identifiable, Equatable {
     let text: String
 }
 
-/// What the panel shows. Live data only: nothing here is filled in Release or the signed-in app until a team source
-/// exists (see the PR); previews, CheinHost and unit tests get the sample of the B1 phone.
+/// What the panel shows. Live data comes from `L19TeamPanelData` (`L19TeamPanelInfo.live`, L19TeamPanelData.swift);
+/// previews, CheinHost and unit tests get the sample of the B1 phone.
 struct L19TeamPanelInfo: Equatable {
     var team: L19TeamPanelTeam?
     var contact: L19TeamPanelContact?
-    /// The director's 允许队员广播.
+    /// The director's 允许队员广播 (samples); live: the server lets me send the team broadcast.
     var broadcastAllowed: Bool
+    /// Built from the live provider.
+    var live = false
+    /// 本场全部 can be chosen. The app has no whole-session broadcast call, so the live panel has none.
+    var wholeSession = true
+    /// Members open 队伍位置 and the rank row opens 同行者榜. Those sheets hold sample content, so live does not open them.
+    var opensSheets = true
+    /// Why this player cannot send (live: only the captain sends the team broadcast).
+    var senderBlocked: CheinCopy?
+    /// Broadcasts left in this session (live, counted on this device); nil uses the review state's count.
+    var broadcastLeft: Int?
 
     static let empty = L19TeamPanelInfo(team: nil, contact: nil, broadcastAllowed: false)
 
@@ -142,6 +153,13 @@ enum L19TeamPanelCopy {
     static let off = CheinCopy(zh: "导演关掉了队员广播", en: "The director turned player broadcasts off")
     static let noneLeft = CheinCopy(zh: "本场的广播次数用完了", en: "No broadcasts left in this session")
     static let noSender = CheinCopy(zh: "队伍广播暂时不能发送", en: "Team broadcasts can’t be sent yet")
+    static let leaderOnly = CheinCopy(zh: "队长可以发队伍广播", en: "The team captain can send team broadcasts")
+    static let unconfirmed = CheinCopy(zh: "还没确认是否发出，可以再发一次", en: "Not confirmed yet. You can send it again.")
+    static let me = CheinCopy(zh: "我", en: "Me")
+    static let teammate = CheinCopy(zh: "队友", en: "Teammate")
+    static let captain = CheinCopy(zh: "队长", en: "Captain")
+    static let hostName = CheinCopy(zh: "主办", en: "the host")
+    static let shopName = CheinCopy(zh: "商家", en: "the shop")
     static let send = CheinCopy(zh: "发送", en: "Send")
     static let sendHint = CheinCopy(zh: "发给我的队伍，按住可选本场全部", en: "Sends to your team; touch and hold to choose the whole session")
     static let teamPositions = CheinCopy(zh: "队伍位置", en: "Team positions")
@@ -246,7 +264,21 @@ struct L19TeamPanelOverlay: View {
     @StateObject private var panel = L19TeamPanelState()
     @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 48
 
-    private var info: L19TeamPanelInfo { L19TeamPanelInfo.current(state: model.state) }
+    /// The live panel once a provider and a play scope exist (never in previews / CheinHost samples).
+    @State private var liveInfo: L19TeamPanelInfo?
+    @State private var watch = L19TeamMessageWatch()
+
+    private var provider: L19TeamPanelData? {
+        CheinData.samplesAllowed ? nil : CheinData.resolve(L19TeamPanelData.self)
+    }
+
+    private var scope: L19PlayScope? { L19PlayScope.from(params: model.routeParams) }
+
+    /// Live: what the provider sent (empty until the first read, so only hold-to-end shows). Else the review state.
+    private var info: L19TeamPanelInfo {
+        if provider != nil, scope != nil { return liveInfo ?? .empty }
+        return L19TeamPanelInfo.current(state: model.state)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -261,11 +293,107 @@ struct L19TeamPanelOverlay: View {
         .padding(.bottom, CheinRadius.xs)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .sheet(isPresented: $panel.open, onDismiss: afterClose) {
-            L19TeamPanelSheet(panel: panel, info: info)
+            L19TeamPanelSheet(panel: panel, info: info, onSend: liveSend)
                 .environmentObject(model)
                 .environment(\.cheinLang, lang)
+                // Refresh every part when the sheet opens.
+                .task { await refresh() }
         }
         .task(id: model.state) { arrive(model.state) }
+        // Live: watch the team while this game is open; the task ends when the game closes.
+        .task(id: scope) { await follow() }
+    }
+
+    // MARK: live
+
+    /// Reads every part alone and shows each as it lands: the members never wait for the rank or the contact, and
+    /// one part failing leaves the others.
+    @MainActor private func refresh() async {
+        guard let provider, let scope else { return }
+        let ledger = L19TeamBroadcastLedger.shared
+        ledger.adopt(owner: provider.l19TeamOwner)
+        guard provider.l19TeamOwner != nil else {
+            liveInfo = .empty
+            watch.reset()
+            return
+        }
+        var parts = L19TeamPanelParts(kept: liveInfo)
+        func publish() -> Bool {
+            guard !Task.isCancelled, self.scope == scope else { return false }
+            liveInfo = parts.info(left: ledger.left(scope))
+            return true
+        }
+        parts.take(await provider.l19Team(scope: scope))
+        if !parts.teamFailed { _ = watch.next(parts.team) }
+        guard publish() else { return }
+        parts.contact = await provider.l19TeamContact(scope: scope)
+        guard publish() else { return }
+        guard parts.team != nil || parts.teamFailed else { return }
+        parts.rank = await provider.l19TeamRank(scope: scope)
+        guard publish() else { return }
+        parts.positions = await provider.l19TeamPositions(scope: scope)
+        _ = publish()
+    }
+
+    /// First read, then team progress at the app's own interval while a team exists. A new captain line shows B2 and
+    /// refreshes the panel. Sign-out or another account clears it.
+    @MainActor private func follow() async {
+        guard let provider, let scope else { liveInfo = nil; return }
+        watch.reset()
+        await refresh()
+        let interval = max(provider.l19TeamPollSeconds, 4)
+        while !Task.isCancelled, liveInfo?.team != nil {
+            try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+            guard !Task.isCancelled, self.scope == scope else { return }
+            let ledger = L19TeamBroadcastLedger.shared
+            ledger.adopt(owner: provider.l19TeamOwner)
+            guard provider.l19TeamOwner != nil else {
+                liveInfo = .empty
+                watch.reset()
+                return
+            }
+            let load = await provider.l19Team(scope: scope)
+            guard !Task.isCancelled, self.scope == scope else { return }
+            let read: L19TeamRead?
+            switch load {
+            case .loaded(let team): read = team
+            case .empty: read = nil
+            // A failed poll keeps what is shown; the next tick tries again.
+            case .failed, .loading: continue
+            }
+            if let message = watch.next(read) {
+                show(message)
+                await refresh()
+            } else if let current = liveInfo {
+                // Only the team part changes; the rank, the contact and known distances stay until the next full read.
+                liveInfo = L19TeamPanelParts.polled(read, keeping: current, left: ledger.left(scope))
+            }
+        }
+    }
+
+    /// One at a time, the same key on a retry, the server's refusal in its own words.
+    @MainActor private var liveSend: (@MainActor (String) async -> L19TeamSendOutcome)? {
+        guard let provider, let scope, liveInfo?.team != nil, liveInfo?.broadcastAllowed == true else { return nil }
+        return { @MainActor text in
+            let ledger = L19TeamBroadcastLedger.shared
+            ledger.adopt(owner: provider.l19TeamOwner)
+            guard provider.l19TeamOwner != nil, ledger.left(scope) > 0, ledger.begin(scope) else { return .unavailable }
+            let key = ledger.key(for: text, scope: scope)
+            let outcome = await provider.l19TeamBroadcast(scope: scope, text: text, key: key)
+            ledger.finish(scope, outcome)
+            await refresh()
+            return outcome
+        }
+    }
+
+    @MainActor private func show(_ message: L19TeamPanelMessage) {
+        if panel.open { return }
+        panel.receive(message, reduceMotion: reduceMotion)
+        model.pulse(.light)
+        #if os(iOS)
+        let spoken: String = message.from.text(lang) + "：" + message.text
+        AccessibilityNotification.Announcement(spoken).post()
+        #endif
     }
 
     private var teamButton: some View {
@@ -334,12 +462,7 @@ struct L19TeamPanelOverlay: View {
     private func arrive(_ state: String) {
         guard model.pageID == "play-session" else { return }
         if let message = L19TeamPanelInfo.received(state: state) {
-            panel.receive(message, reduceMotion: reduceMotion)
-            model.pulse(.light)
-            #if os(iOS)
-            let spoken: String = message.from.text(lang) + "：" + message.text
-            AccessibilityNotification.Announcement(spoken).post()
-            #endif
+            show(message)
             return
         }
         switch state {
@@ -372,6 +495,8 @@ struct L19TeamPanelOverlay: View {
 struct L19TeamPanelSheet: View {
     @ObservedObject var panel: L19TeamPanelState
     let info: L19TeamPanelInfo
+    /// The live sender (`L19TeamPanelData.l19TeamBroadcast`); nil when this player has none.
+    var onSend: (@MainActor (String) async -> L19TeamSendOutcome)? = nil
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.openURL) private var openURL
@@ -476,10 +601,27 @@ struct L19TeamPanelSheet: View {
         .accessibilityLabel(Text(L19TeamPanelCopy.teamPositions.text(lang)))
     }
 
+    @ViewBuilder
     private func mateButton(_ mate: L19TeamPanelMate, stop: Int?) -> some View {
-        Button {
-            panel.close(then: .sheet(.teamPos))
-        } label: {
+        if info.opensSheets {
+            Button {
+                panel.close(then: .sheet(.teamPos))
+            } label: {
+                mateFace(mate)
+            }
+            .buttonStyle(L19Press())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L19TeamPanelCopy.mate(mate, stop: stop).text(lang)))
+            .accessibilityHint(Text(L19TeamPanelCopy.teamPositions.text(lang)))
+        } else {
+            // Live: no position source yet, so a member is shown, not a link to a map of samples.
+            mateFace(mate)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L19TeamPanelCopy.mate(mate, stop: stop).text(lang)))
+        }
+    }
+
+    private func mateFace(_ mate: L19TeamPanelMate) -> some View {
             VStack(spacing: 5) {
                 Text(L19TeamBroadcastRules.initial(mate.name, lang: lang))
                     .font(.chein(.title3, weight: .semibold))
@@ -495,11 +637,6 @@ struct L19TeamPanelSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(minWidth: CheinHit.minimum)
-        }
-        .buttonStyle(L19Press())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L19TeamPanelCopy.mate(mate, stop: stop).text(lang)))
-        .accessibilityHint(Text(L19TeamPanelCopy.teamPositions.text(lang)))
     }
 
     private func label(_ mate: L19TeamPanelMate) -> CheinCopy {
@@ -509,12 +646,13 @@ struct L19TeamPanelSheet: View {
 
     // MARK: broadcast (`.bcf` + `.qk`)
 
-    private var left: Int { model.broadcastLeft }
-    /// There is no broadcast sender yet: sending is only simulated, so only previews / CheinHost may send. A live team
-    /// (when a provider fills it) shows the field disabled until a real sender exists — never a fake 已发出.
-    private var hasSender: Bool { CheinData.samplesAllowed }
+    private var left: Int { info.broadcastLeft ?? model.broadcastLeft }
+    /// Live: the provider's sender (the captain's team broadcast). Previews / CheinHost keep the simulated 12-19 flow.
+    /// Never a fake 已发出 with live data.
+    private var hasSender: Bool { info.live ? onSend != nil : CheinData.samplesAllowed }
 
     private var blocked: CheinCopy? {
+        if let reason = info.senderBlocked { return reason }
         if !hasSender { return L19TeamPanelCopy.noSender }
         if !info.broadcastAllowed { return L19TeamPanelCopy.off }
         if left <= 0 { return L19TeamPanelCopy.noneLeft }
@@ -581,20 +719,41 @@ struct L19TeamPanelSheet: View {
     }
 
     /// Tap sends to my team; touch and hold opens the system menu with 本场全部 (once per 10 minutes).
+    @ViewBuilder
     private func sendButton(_ team: L19TeamPanelTeam) -> some View {
+        if info.wholeSession {
+            wholeSessionMenu(team)
+        } else {
+            // Live: the app has no whole-session call, so the send circle only sends to my team.
+            Button {
+                send(.team, team)
+            } label: {
+                sendCircle
+            }
+            .buttonStyle(L19Press())
+            .disabled(!canSend)
+            .accessibilityLabel(Text(L19TeamPanelCopy.send.text(lang)))
+        }
+    }
+
+    private var sendCircle: some View {
+        Image(systemName: "arrow.up")
+            .font(.chein(.body, weight: .bold))
+            .foregroundStyle(canSend ? Color.black : L19TeamPanelPalette.secondary)
+            .frame(width: 36, height: 36)
+            .background(canSend ? Color.white : L19TeamPanelPalette.away, in: Circle())
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .contentShape(Rectangle())
+    }
+
+    private func wholeSessionMenu(_ team: L19TeamPanelTeam) -> some View {
         let sessionOpen = L19TeamBroadcastRules.wholeSessionOpen(lastWholeSession: panel.lastWholeSession, now: Date())
         return Menu {
             Button(L19TeamPanelCopy.toTeam(team.teamReach).text(lang)) { send(.team, team) }
             Button((sessionOpen ? L19TeamPanelCopy.toSession(team.sessionReach) : L19TeamPanelCopy.sessionLater).text(lang)) { send(.all, team) }
                 .disabled(!sessionOpen)
         } label: {
-            Image(systemName: "arrow.up")
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(canSend ? Color.black : L19TeamPanelPalette.secondary)
-                .frame(width: 36, height: 36)
-                .background(canSend ? Color.white : L19TeamPanelPalette.away, in: Circle())
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+            sendCircle
         } primaryAction: {
             send(.team, team)
         }
@@ -615,6 +774,31 @@ struct L19TeamPanelSheet: View {
         }
         panel.sending = true
         let reach = target == .all ? (team.sessionReach ?? team.teamReach) : team.teamReach
+        if info.live {
+            guard let onSend, target == .team else { panel.sending = false; return }
+            Task { @MainActor in
+                let outcome = await onSend(text)
+                panel.sending = false
+                switch outcome {
+                case .sent:
+                    model.broadcastSent = L19BroadcastSent(count: reach, text: text)
+                    model.broadcastText = ""
+                    fieldFocused = false
+                    model.report(L19TeamPanelCopy.sent(reach), haptic: .success)
+                case .refused(let words):
+                    // The server's words, verbatim; the draft stays.
+                    let line = words.trimmingCharacters(in: .whitespacesAndNewlines)
+                    model.report(line.isEmpty ? L19TeamPanelCopy.noSender : CheinCopy(zh: line, en: line), haptic: .warning)
+                case .unknown(let words):
+                    // The draft stays; sending it again uses the same key. The server's sentence when it sent one.
+                    let line = (words ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    model.report(line.isEmpty ? L19TeamPanelCopy.unconfirmed : CheinCopy(zh: line, en: line), haptic: .warning)
+                case .unavailable:
+                    model.report(L19TeamPanelCopy.noSender, haptic: .warning)
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000)
             panel.sending = false
@@ -633,7 +817,9 @@ struct L19TeamPanelSheet: View {
     private var group: some View {
         let contact = info.contact
         let rank = info.team?.rank
-        if contact != nil || info.team != nil {
+        // Live: the rank row only when the server ranks me (no board sheet of samples to open).
+        let showsBoard = info.team != nil && (info.opensSheets || rank != nil)
+        if contact != nil || showsBoard {
             VStack(spacing: 0) {
                 if let contact {
                     row(symbol: "phone", title: contact.kind == .shop ? L19TeamPanelCopy.contactShop : L19TeamPanelCopy.contactHost, value: nil) {
@@ -641,11 +827,10 @@ struct L19TeamPanelSheet: View {
                         model.pulse(.warning)
                     }
                 }
-                if info.team != nil {
+                if showsBoard {
                     if contact != nil { Divider().overlay(L19TeamPanelPalette.field).padding(.leading, 45) }
-                    row(symbol: "chart.bar", title: L19TeamPanelCopy.board, value: rank.map { L19TeamPanelCopy.rank($0) }) {
-                        panel.close(then: .sheet(.board))
-                    }
+                    row(symbol: "chart.bar", title: L19TeamPanelCopy.board, value: rank.map { L19TeamPanelCopy.rank($0) },
+                        action: info.opensSheets ? { panel.close(then: .sheet(.board)) } : nil)
                 }
             }
             .background(L19TeamPanelPalette.group, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -654,8 +839,21 @@ struct L19TeamPanelSheet: View {
         }
     }
 
-    private func row(symbol: String, title: CheinCopy, value: CheinCopy?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    /// `action` nil: a plain fact row (no chevron), e.g. the live rank, whose board sheet still holds samples.
+    @ViewBuilder
+    private func row(symbol: String, title: CheinCopy, value: CheinCopy?, action: (() -> Void)?) -> some View {
+        if let action {
+            Button(action: action) {
+                rowContent(symbol: symbol, title: title, value: value, chevron: true)
+            }
+            .buttonStyle(L19PressStyle())
+        } else {
+            rowContent(symbol: symbol, title: title, value: value, chevron: false)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func rowContent(symbol: String, title: CheinCopy, value: CheinCopy?, chevron: Bool) -> some View {
             HStack(spacing: 11) {
                 Image(systemName: symbol)
                     .font(.chein(.body))
@@ -671,17 +869,17 @@ struct L19TeamPanelSheet: View {
                         .font(.chein(.body).monospacedDigit())
                         .foregroundStyle(L19TeamPanelPalette.secondary)
                 }
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(L19TeamPanelPalette.tertiary)
-                    .accessibilityHidden(true)
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(L19TeamPanelPalette.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(L19PressStyle())
     }
 
     // MARK: 联系主办 / 联系商家: dial only, the number is not shown
