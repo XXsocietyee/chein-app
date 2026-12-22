@@ -556,8 +556,8 @@ struct Studio2PublicScreen: View {
         case "pass-ask": sheet = .ask
         case "pass-drop": sheet = .giveBack
         case "region": sheet = .region
-        case "confirm": sheet = .go
-        case "reason-bad": sheet = .goWith("想聊剧情加微信号 yuye")
+        case "confirm": sheet = .goWith("第一次公开", own: false)
+        case "reason-bad": sheet = .goWith("想聊剧情加微信号 yuye", own: true)
         case "stop": sheet = .stop
         default: break
         }

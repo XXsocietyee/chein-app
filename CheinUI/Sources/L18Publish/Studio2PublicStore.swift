@@ -324,6 +324,10 @@ final class Studio2PublicStore: ObservableObject {
             }
         case "changed":
             note = .changed
+        case "signed-out": phase = .signedOut
+        case "closed": phase = .closed
+        case "error": phase = .error
+        case "loading": phase = .loading
         case "more":
             share = 50
         case "swap", "stopped", "appeal-won":
