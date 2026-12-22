@@ -363,7 +363,7 @@ final class L10TeamsLive: L10TeamsData {
             return coordinator.readFailure == .network ? .failed(message: "") : .empty
         }
         let members: [L10TeamMemberData] = detail.members.filter(\.identified).map {
-            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain)
+            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain, avatar: Self.httpsImage($0.memberAvatar))
         }
         let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
         return .loaded(L10TeamDetailData(
@@ -374,15 +374,70 @@ final class L10TeamsLive: L10TeamsData {
             inviteCode: detail.joined == true ? detail.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 } : nil,
             members: members,
             leader: detail.leader == true,
-            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail)
+            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail),
+            cover: Self.httpsImage(detail.topic?.cover),
+            status: Self.status(detail.team.status),
+            timeText: detail.team.expireTime.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
+            canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
+            removableMemberIDs: Set(members.map(\.id).filter { TeamAction.remove(teamID: id, memberID: $0).isAllowed(detail: detail) }),
+            activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { $0 > 0 ? $0 : nil } : nil
         ))
     }
 
+    static func status(_ status: TeamStatus) -> L10TeamStatus {
+        switch status {
+        case .recruiting: return .recruiting
+        case .full: return .full
+        case .inProgress: return .inProgress
+        case .ended: return .ended
+        case .disbanded: return .disbanded
+        case .unknown: return .unknown
+        }
+    }
+
+    /// MP `app.getImgUrl` for team pictures: backend OSS links stored as `http://` are read over https; anything that
+    /// is not a plain https URL is dropped (same rule as the ticket wallet cover).
+    static func httpsImage(_ raw: String?) -> URL? {
+        guard var text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        if text.hasPrefix("//") { text = "https:" + text }
+        if text.lowercased().hasPrefix("http://") { text = "https://" + text.dropFirst("http://".count) }
+        guard text.utf8.count <= 512, !text.contains(where: \.isWhitespace), let url = URL(string: text),
+              url.scheme == "https", let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        return url
+    }
+
     func leaveTeam(id: Int) async -> L10TeamWriteResult {
+        let result = await write(.leave(teamID: id), teamID: id)
+        // O5: leaving stops this phone's team location uploads right away (TeamTrailSection).
+        if result == .done { NotificationCenter.default.post(name: .cheinTeamLeft, object: nil) }
+        return result
+    }
+
+    func removeMember(teamID: Int, memberID: Int) async -> L10TeamWriteResult {
+        await write(.remove(teamID: teamID, memberID: memberID), teamID: teamID)
+    }
+
+    func disbandTeam(id: Int) async -> L10TeamWriteResult {
+        let result = await write(.disband(teamID: id), teamID: id)
+        if result == .done { NotificationCenter.default.post(name: .cheinTeamLeft, object: nil) }
+        return result
+    }
+
+    func teamInviteQR(id: Int) async -> L10TeamInviteQR {
+        guard let service = session?.playerGapService, id > 0 else { return .failed(message: nil) }
+        switch await service.teamInviteQRCode(teamID: id) {
+        case .ready(let qr, let code): return .ready(qr: qr, code: code)
+        case .code(let code): return .code(code)
+        case .error(let message): return .failed(message: message)
+        }
+    }
+
+    /// One reviewed, journaled team write on the coordinator that read this team (same path as the old screen).
+    private func write(_ action: TeamAction, teamID id: Int) async -> L10TeamWriteResult {
         guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }
         let coordinator: TeamCoordinator = held.coordinator
         guard coordinator.authenticated else { return .signedOut }
-        coordinator.prepare(.leave(teamID: id))
+        coordinator.prepare(action)
         guard let review = coordinator.review else {
             if coordinator.messageKey == "team.signIn" { return .signedOut }
             if coordinator.pending != nil { return .unknown }
@@ -395,8 +450,6 @@ final class L10TeamsLive: L10TeamsData {
         await coordinator.confirm(review)
         switch coordinator.writeState {
         case .acknowledged:
-            // O5: leaving stops this phone's team location uploads right away (TeamTrailSection).
-            NotificationCenter.default.post(name: .cheinTeamLeft, object: nil)
             return .done
         case .unknown:
             return .unknown

@@ -944,6 +944,8 @@ struct L10Scaffold<Content: View>: View {
     var teamFooter: AnyView? = nil
     /// Trailing toolbar circles drawn instead of the share button (team detail: ＋ invite and ⋯).
     var trailing: AnyView? = nil
+    /// Team page phase 1: a fixed picture behind the page (the route cover) instead of the plain ground.
+    var backdrop: AnyView? = nil
     @State private var teamHeight: CGFloat?
     @ViewBuilder var content: () -> Content
 
@@ -956,7 +958,7 @@ struct L10Scaffold<Content: View>: View {
     var body: some View {
         ZStack(alignment: .top) {
             if teamPage {
-                CheinPaper.ground.ignoresSafeArea()
+                if let backdrop { backdrop } else { CheinPaper.ground.ignoresSafeArea() }
             } else {
                 CheinPaper.ground.ignoresSafeArea()
                 LinearGradient(

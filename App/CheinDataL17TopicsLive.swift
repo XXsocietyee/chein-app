@@ -224,6 +224,37 @@ extension L17TopicsLive {
         }
     }
 
+    /// Team page phase 1 (brief §4): /api/team/my rows whose `topicId` is this route, status 0/1/2. The first running team
+    /// wins, else the first recruiting or full one, in the server's order. A failed read draws no card.
+    func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam? {
+        guard let session, topicID > 0, session.account != nil else { return nil }
+        let reader: TeamCoordinator = session.makeTeamCoordinator()
+        guard reader.configured else { return nil }
+        await reader.loadTeams()
+        guard reader.messageKey == nil, reader.authenticated else { return nil }
+        let mine = reader.teams.filter { $0.topicID == topicID && [.recruiting, .full, .inProgress].contains($0.status) }
+        guard let row = mine.first(where: { $0.status == .inProgress }) ?? mine.first else { return nil }
+        let named = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let leader = (row.leaderName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = !named.isEmpty ? named : (!leader.isEmpty ? leader + "的队伍" : "队伍")
+        let status: L17TopicTeam.Status = row.status == .inProgress ? .inProgress : (row.status == .full ? .full : .recruiting)
+        let time = (row.expireTime ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return L17TopicTeam(id: row.id, title: title, status: status, joined: row.joinedCount, maxMembers: row.maxMembers,
+                            timeText: time.isEmpty ? nil : time)
+    }
+
+    /// The expanded card's rows: one /api/team/info read for a team the viewer is in.
+    func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]> {
+        guard let session, teamID > 0, session.account != nil else { return .failed(message: "") }
+        let reader: TeamCoordinator = session.makeTeamCoordinator()
+        guard reader.configured else { return .failed(message: "") }
+        await reader.loadDetail(.id(teamID), requireMembership: true)
+        guard let detail = reader.detail, detail.team.id == teamID else { return .failed(message: "") }
+        return .loaded(detail.members.filter(\.identified).map {
+            L17TopicTeamMember(id: $0.id, name: $0.name, captain: $0.isCaptain, avatar: L10TeamsLive.httpsImage($0.memberAvatar))
+        })
+    }
+
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
         let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()

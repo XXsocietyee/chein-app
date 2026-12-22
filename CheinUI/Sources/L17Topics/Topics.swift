@@ -591,6 +591,13 @@ struct L17TopicDetail: View {
                                     .allowsHitTesting(false)
                             }
                         }
+                        // Team page phase 1 (brief §4): the viewer's team on a city route, under 开局前准备, above 组队.
+                        if liveMode, !signedOut, L17LiveCache.productTypes[topicID] == 1, let serverID = L17Live.serverID(topicID) {
+                            L17TopicTeamCard(topicID: serverID) { teamID in
+                                session.go(CheinLink.to("team-detail"), params: ["teamId": String(teamID)])
+                            }
+                            .padding(.horizontal, CheinPaperMetric.side)
+                        }
                         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                             Section {
                                 pane
