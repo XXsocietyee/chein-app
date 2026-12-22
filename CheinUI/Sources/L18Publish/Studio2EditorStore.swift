@@ -83,6 +83,8 @@ final class Studio2EditorStore: ObservableObject {
     @Published var slash: Slash?
     /// A menu row was tapped: the text segment that owns the `/query` removes it, then inserts.
     @Published var pendingSlashCommit: Studio2EditorInsert?
+    /// The 玩法 sheet: open while set.
+    @Published var gamePick: Studio2EditorGamePick?
     @Published var formatting = false
     /// A text segment or a block field has the keyboard.
     @Published var editing = false
@@ -285,6 +287,11 @@ final class Studio2EditorStore: ObservableObject {
     func insert(_ kind: Studio2EditorInsert) {
         let caret = selection?.start ?? endCaret()
         slash = nil
+        if kind == .game {
+            // A template is picked first; the block goes in where the caret was when the sheet opened.
+            gamePick = Studio2EditorGamePick(replacing: nil, current: nil, caret: caret)
+            return
+        }
         if kind == .place {
             let name = chapter.place?.name ?? Studio2EditorDocument.firstPlaceName(chapter.blocks) ?? Self.unsetPlace
             var after = caret
@@ -308,8 +315,8 @@ final class Studio2EditorStore: ObservableObject {
     }
 
     /// Inserts a ready-made block (an image) at the caret.
-    func insertBlock(_ block: Studio2Block) {
-        let caret = selection?.start ?? endCaret()
+    func insertBlock(_ block: Studio2Block, at caret: Studio2EditorCaret? = nil) {
+        let caret = caret ?? selection?.start ?? endCaret()
         slash = nil
         var index = 0
         edit { chapter in
@@ -318,7 +325,31 @@ final class Studio2EditorStore: ObservableObject {
             index = at
         }
         revision += 1
-        fieldFocus = .field(block: index, field: 0)
+        if case .game = block {
+            // A gameplay card has no field to type in: the caret goes to the line after it.
+            textFocus = Studio2EditorCaret(block: index + 1, offset: 0)
+        } else {
+            fieldFocus = .field(block: index, field: 0)
+        }
+    }
+
+    /// Tapping a gameplay card: the sheet again, with this template checked.
+    func editGame(at index: Int) {
+        guard chapter.blocks.indices.contains(index), case .game(let game) = chapter.blocks[index] else { return }
+        slash = nil
+        gamePick = Studio2EditorGamePick(replacing: index, current: game, caret: nil)
+    }
+
+    /// 确定 in the sheet (or a template the games editor created): a new block, or the tapped one changed.
+    func pickGame(_ game: Studio2GameRef, for pick: Studio2EditorGamePick) {
+        gamePick = nil
+        if let index = pick.replacing {
+            guard chapter.blocks.indices.contains(index), case .game = chapter.blocks[index] else { return }
+            updateBlock(index, typing: false, .game(game))
+            revision += 1
+        } else {
+            insertBlock(.game(game), at: pick.caret)
+        }
     }
 
     /// The chip's name when the chapter has no place yet; tapping it opens studio2-place.

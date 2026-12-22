@@ -5,7 +5,9 @@ import SwiftUI
 // studio2-test (试玩): the author plays their own draft before submitting it.
 // HTML: proto/pages/studio2/zz-studio2-test.js · spec handoff/ui2-1222/studio2-phones.html §C.
 //
-// The page is the player's play page (dark ground, the play kit's question card, hints, verdict and white 提交).
+// The page is the player's play page (dark ground, the chapter text, the gameplay card, verdict and white button).
+// A story never edits a gameplay template (owner, 22 Dec): a chapter's template shows its card with 开始, then
+// 完成 or 跳过. The template itself is played in the games section.
 // Two things are added:
 // - the test bar (试玩 · 不计分 and the chapter stepper) as the navigation bar's principal item, so it never sits in
 //   the Dynamic Island or takes content space;
@@ -21,26 +23,15 @@ enum Studio2TestCopy {
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let simulate = CheinCopy(zh: "模拟到达", en: "Simulate arrival")
     static let metres = CheinCopy(zh: "米", en: "m")
-    static let answerPlaceholder = CheinCopy(zh: "输入答案", en: "Answer")
-    static let answer = CheinCopy(zh: "答案", en: "Answer")
-    static let answerOnlyHere = CheinCopy(zh: "只在试玩时能看", en: "Only visible in a test")
-    static let show = CheinCopy(zh: "显示", en: "Show")
-    static let hide = CheinCopy(zh: "隐藏", en: "Hide")
-    static let hint = CheinCopy(zh: "看提示", en: "Hint")
-    static let moreHint = CheinCopy(zh: "再看一条", en: "Another hint")
-    static let submit = CheinCopy(zh: "提交", en: "Submit")
-    static let writeFirst = CheinCopy(zh: "先写下答案", en: "Write an answer first")
-    static let pickFirst = CheinCopy(zh: "先选一个选项", en: "Pick an option first")
-    static let wrong = CheinCopy(zh: "不对", en: "Not quite")
-    static let tryAgain = CheinCopy(zh: "再想想", en: "Try again")
-    static let opened = CheinCopy(zh: "门开了", en: "The door opens")
+    static let start = CheinCopy(zh: "开始", en: "Start")
+    static let complete = CheinCopy(zh: "完成", en: "Done")
+    static let skip = CheinCopy(zh: "跳过", en: "Skip")
+    static let completed = CheinCopy(zh: "已完成", en: "Completed")
+    static let skippedWord = CheinCopy(zh: "已跳过", en: "Skipped")
+    static let gameplay = CheinCopy(zh: "玩法", en: "Gameplay")
     static let read = CheinCopy(zh: "读完了", en: "Chapter read")
     static let nextChapter = CheinCopy(zh: "下一章", en: "Next chapter")
     static let seeResult = CheinCopy(zh: "看结果", en: "See result")
-    static let markPassed = CheinCopy(zh: "标记为通过", en: "Mark as passed")
-    static let cannotJudgePhoto = CheinCopy(zh: "拍照题试玩时没法判断", en: "Photo steps can't be judged in a test")
-    static let cannotJudgeScan = CheinCopy(zh: "扫码题试玩时没法判断", en: "Scan steps can't be judged in a test")
-    static let uncheckedPass = CheinCopy(zh: "标记通过 · 未核对", en: "Marked passed · unchecked")
     static let photo = CheinCopy(zh: "图片", en: "Picture")
     static let playAgain = CheinCopy(zh: "再玩一遍", en: "Play again")
     static let backToEdit = CheinCopy(zh: "回到编辑", en: "Back to editing")
@@ -64,8 +55,6 @@ enum Studio2TestCopy {
         switch issue {
         case .noPlace: CheinCopy(zh: "没有选地点", en: "No place")
         case .noText: CheinCopy(zh: "正文没写完", en: "Text unfinished")
-        case .puzzleNoQuestion: CheinCopy(zh: "谜题没有问题", en: "Puzzle has no question")
-        case .puzzleNoAnswer: CheinCopy(zh: "谜题没有答案", en: "Puzzle has no answer")
         case .forkNowhere: CheinCopy(zh: "分支没有去处", en: "A choice leads nowhere")
         case .unreachable: CheinCopy(zh: "没有路走到这一章", en: "No way to reach it")
         }
@@ -73,19 +62,9 @@ enum Studio2TestCopy {
 
     static func chapter(_ n: Int) -> CheinCopy { CheinCopy(zh: "第 \(n) 章", en: "Chapter \(n)") }
     static func walkTo(_ place: String) -> CheinCopy { CheinCopy(zh: "走到\(place)", en: "Walk to \(place)") }
-    static func arrivalArea(_ radius: Int, _ n: Int) -> CheinCopy {
-        CheinCopy(zh: "进入 \(radius) 米范围，第 \(n) 章打开", en: "Within \(radius) m, chapter \(n) opens")
-    }
     static func distanceLeft(_ m: Int) -> CheinCopy { CheinCopy(zh: "还有 \(m) 米", en: "\(m) m to go") }
-    static func arrived(_ place: String, _ n: Int) -> CheinCopy {
-        CheinCopy(zh: "到达\(place)，第 \(n) 章打开", en: "Arrived at \(place), chapter \(n) opens")
-    }
-    static func maxPoints(_ p: Int) -> CheinCopy { CheinCopy(zh: "当前最高 \(p) 解谜分", en: "Up to \(p) puzzle points") }
-    static func points(_ p: Int) -> CheinCopy { CheinCopy(zh: "+\(p) 解谜分", en: "+\(p) puzzle points") }
-    static func hintsSeen(_ n: Int) -> CheinCopy { CheinCopy(zh: "看了 \(n) 条提示", en: "\(n) hint\(n == 1 ? "" : "s") used") }
-    static func wrongTimes(_ n: Int) -> CheinCopy { CheinCopy(zh: "答错 \(n) 次", en: "\(n) wrong") }
-    static let firstTry = CheinCopy(zh: "一次答对", en: "First try")
-    static let noPuzzle = CheinCopy(zh: "没有谜题", en: "No puzzle")
+    static func arrived(_ place: String) -> CheinCopy { CheinCopy(zh: "已到达\(place)", en: "Arrived at \(place)") }
+    static let noGame = CheinCopy(zh: "无玩法", en: "No gameplay")
     static func minutesValue(_ n: Int) -> CheinCopy { CheinCopy(zh: "\(n) 分钟", en: "\(n) min") }
     static func stillToFix(_ n: Int) -> CheinCopy {
         let zh = ["", "一", "两", "三", "四", "五", "六", "七", "八", "九", "十"]
@@ -292,7 +271,7 @@ struct Studio2TestRun: View {
             // A new identity on every entry, also when the same chapter is picked again: no walk state carries over.
             Studio2TestGate(engine: $engine)
                 .id(engine.entry)
-        case .story, .solved, .choosing:
+        case .story, .playing, .solved, .choosing:
             Studio2TestStory(engine: $engine, cluesShown: $cluesShown)
                 .id(engine.entry)
         case .finished:
@@ -307,18 +286,11 @@ struct Studio2TestRun: View {
     }
 }
 
-/// The chapter in the 线索册 sheet look: the text, then the play kit's question card.
+/// The chapter in the 线索册 sheet look: the text, then the chapter's gameplay card.
 struct Studio2TestStory: View {
     @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L20Session
     @Binding var engine: Studio2TestEngine
     @Binding var cluesShown: Bool
-    @State private var answer = ""
-    @State private var picked: String?
-    /// The option that was last submitted: only it can carry the wrong mark.
-    @State private var submitted: String?
-    @State private var answerShown = false
-    @State private var wrongTick = 0
     @State private var solvedTick = 0
 
     @ViewBuilder var body: some View {
@@ -327,28 +299,22 @@ struct Studio2TestStory: View {
                 header
                 PlayCard {
                     blocks
-                    if let puzzle = engine.puzzle {
-                        question(puzzle)
+                    if let game = engine.game {
+                        gameCard(game)
                     }
-                }
-                if let puzzle = engine.puzzle, puzzle.kind == .text || puzzle.kind == .choice, engine.phase == .story {
-                    answerRow(puzzle)
                 }
                 if engine.phase == .solved {
                     verdict
                 }
-                if engine.phase == .choosing || (engine.phase == .story && engine.puzzle == nil && engine.fork != nil) {
+                if engine.phase == .choosing || (engine.phase == .story && engine.game == nil && engine.fork != nil) {
                     forkChoices
                 }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
-            .animation(CheinMotion.push, value: engine.hintsShown)
             .animation(CheinMotion.pop, value: engine.phase)
         }
-        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) { bottom }
-        .cheinHaptic(.error, trigger: wrongTick)
         .cheinHaptic(.success, trigger: solvedTick)
     }
 
@@ -380,106 +346,52 @@ struct Studio2TestStory: View {
         }
     }
 
-    @ViewBuilder private func question(_ puzzle: Studio2Puzzle) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            switch puzzle.kind {
-            case .text:
-                KitHead(kicker: "文字问答", title: puzzle.question, system: "bubble.left")
-                if engine.phase == .story {
-                    CheinField(Studio2TestCopy.answerPlaceholder.text(lang), text: $answer)
-                        .accessibilityLabel(Text(Studio2TestCopy.answer.text(lang)))
-                        .onSubmit(send)
-                }
-            case .choice:
-                KitHead(kicker: "选项问答", title: puzzle.question, system: "bubble.left")
-                ForEach(Array(puzzle.options.enumerated()), id: \.offset) { index, option in
-                    FidAOption(label: option, badge: index < 26 ? String(UnicodeScalar(UInt8(65 + index))) : nil, mark: mark(option)) {
-                        guard engine.phase == .story else { return }
-                        picked = option
-                    }
-                }
-            case .photo, .scan:
-                KitHead(kicker: puzzle.kind == .photo ? "拍照打卡" : "扫码参与", title: puzzle.question, system: puzzle.kind == .photo ? "camera" : "qrcode.viewfinder")
-                Txt(copy: puzzle.kind == .photo ? Studio2TestCopy.cannotJudgePhoto : Studio2TestCopy.cannotJudgeScan, style: .footnote, role: .tertiary)
-            }
-            if engine.phase == .story, engine.lastAnswerWrong {
-                // The play kit's verdict, as a player sees it; the run stays on this chapter.
-                KitVerdict(ok: false, title: Studio2TestCopy.wrong.zh, titleEn: Studio2TestCopy.wrong.en, bodyText: Studio2TestCopy.tryAgain.zh, bodyEn: Studio2TestCopy.tryAgain.en, onContinue: {})
-                    .id(engine.wrongAnswers)
-            }
-            if engine.phase == .story, puzzle.kind == .text || puzzle.kind == .choice {
-                ForEach(Array(engine.shownHints.enumerated()), id: \.offset) { index, hint in
-                    FidAHint(text: "提示 \(index + 1)/\(puzzle.hints.count)　\(hint)", en: "Hint \(index + 1)/\(puzzle.hints.count)  \(hint)")
-                }
-                hintRow(puzzle)
-            }
-        }
-    }
-
-    private func mark(_ option: String) -> FidAOptionMark {
-        guard picked == option else { return .idle }
-        if engine.phase == .solved { return .correct }
-        return engine.lastAnswerWrong && submitted == option ? .wrong : .selected
-    }
-
-    private func hintRow(_ puzzle: Studio2Puzzle) -> some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            if engine.hasMoreHints {
-                Tap(action: { engine.revealHint() }, haptic: .light) {
-                    Text((engine.hintsShown == 0 ? Studio2TestCopy.hint : Studio2TestCopy.moreHint).text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .underline()
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-            }
-            Spacer(minLength: 0)
-            Txt(copy: Studio2TestCopy.maxPoints(engine.maxPoints), style: .footnote, role: .tertiary, align: .trailing)
-        }
-        .frame(minHeight: CheinHit.minimum)
-    }
-
-    /// Covered because a test may show it.
-    private func answerRow(_ puzzle: Studio2Puzzle) -> some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: "eye")
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textTertiary)
+    /// The template's card: name and 人数 · 时长. The template's own questions are not shown or edited here.
+    private func gameCard(_ game: Studio2GameRef) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            Image(systemName: "gamecontroller")
+                .font(.chein(.title3))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.s))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                Txt(copy: Studio2TestCopy.answer, weight: .semibold)
-                if answerShown {
-                    Txt(puzzle.answers.filter { !$0.isEmpty }.joined(separator: " · "), weight: .semibold)
-                } else {
-                    Txt(copy: Studio2TestCopy.answerOnlyHere, style: .footnote, role: .tertiary)
+            VStack(alignment: .leading, spacing: 2) {
+                Txt(copy: Studio2TestCopy.gameplay, style: .caption, role: .secondary)
+                Txt(game.title, weight: .semibold)
+                let detail = Self.detail(game, en: lang == .en)
+                if !detail.isEmpty {
+                    Txt(detail, style: .footnote, role: .secondary)
                 }
             }
             Spacer(minLength: 0)
-            Tap(action: { answerShown.toggle() }, haptic: .selection) {
-                Text((answerShown ? Studio2TestCopy.hide : Studio2TestCopy.show).text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.cardGap)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.raised, in: Capsule())
-            }
-            .accessibilityLabel(Text("\((answerShown ? Studio2TestCopy.hide : Studio2TestCopy.show).text(lang))\(Studio2TestCopy.answer.text(lang))"))
         }
-        .padding(CheinSpace.side)
+        .padding(CheinRadius.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// `2–4 人 · 20 分钟`, each part only when known (the same words as the editor's card).
+    static func detail(_ game: Studio2GameRef, en: Bool) -> String {
+        var parts: [String] = []
+        if let players = game.players?.trimmingCharacters(in: .whitespaces), !players.isEmpty {
+            parts.append(en ? "\(players) players" : "\(players) 人")
+        }
+        if let minutes = game.minutes, minutes > 0 {
+            parts.append(en ? "\(minutes) min" : "\(minutes) 分钟")
+        }
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder private var verdict: some View {
-        // The play kit's verdict; its button leaves the chapter.
+        // The play kit's verdict; its button leaves the chapter. No points: a test is not scored.
+        let title: CheinCopy = engine.game == nil ? Studio2TestCopy.read : (engine.skipped ? Studio2TestCopy.skippedWord : Studio2TestCopy.completed)
         KitVerdict(
             ok: true,
-            title: (engine.puzzle == nil ? Studio2TestCopy.read : Studio2TestCopy.opened).zh,
-            titleEn: (engine.puzzle == nil ? Studio2TestCopy.read : Studio2TestCopy.opened).en,
-            bodyText: engine.unchecked ? Studio2TestCopy.uncheckedPass.zh : "",
-            bodyEn: engine.unchecked ? Studio2TestCopy.uncheckedPass.en : nil,
-            points: Studio2TestCopy.points(engine.maxPoints).text(lang),
-            reward: !engine.unchecked,
+            title: title.zh,
+            titleEn: title.en,
+            bodyText: "",
+            reward: false,
             nextTitle: nextTitle.text(lang),
             onContinue: { engine.advance() }
         )
@@ -503,17 +415,15 @@ struct Studio2TestStory: View {
     }
 
     @ViewBuilder private var bottom: some View {
-        if engine.phase == .story {
+        if engine.phase == .story || engine.phase == .playing {
             Group {
-                if let puzzle = engine.puzzle {
-                    if engine.needsMark {
-                        PButton(Studio2TestCopy.markPassed.zh, en: Studio2TestCopy.markPassed.en) {
-                            engine.markPassed()
-                            solvedTick += 1
-                        }
+                if engine.game != nil {
+                    if engine.phase == .story {
+                        PButton(Studio2TestCopy.start.zh, en: Studio2TestCopy.start.en) { engine.startGame() }
                     } else {
-                        PButton(Studio2TestCopy.submit.zh, en: Studio2TestCopy.submit.en) {
-                            if puzzle.kind == .choice { pick() } else { send() }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: CheinRadius.xs) { gameButtons }
+                            VStack(spacing: CheinRadius.xs) { gameButtons }
                         }
                     }
                 } else if engine.fork == nil {
@@ -528,22 +438,14 @@ struct Studio2TestStory: View {
         }
     }
 
-    private func send() {
-        guard engine.phase == .story else { return }
-        guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            session.report(Studio2TestCopy.writeFirst, haptic: .warning)
-            return
+    @ViewBuilder private var gameButtons: some View {
+        PButton(Studio2TestCopy.skip.zh, en: Studio2TestCopy.skip.en, kind: .secondary, haptic: .light) {
+            engine.skipGame()
         }
-        if engine.submit(answer) { solvedTick += 1 } else { wrongTick += 1 }
-    }
-
-    private func pick() {
-        guard let picked else {
-            session.report(Studio2TestCopy.pickFirst, haptic: .warning)
-            return
+        PButton(Studio2TestCopy.complete.zh, en: Studio2TestCopy.complete.en) {
+            engine.completeGame()
+            solvedTick += 1
         }
-        submitted = picked
-        if engine.submit(picked) { solvedTick += 1 } else { wrongTick += 1 }
     }
 }
 
@@ -583,7 +485,13 @@ struct Studio2TestBlock: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                 .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
-        case .placeGate, .puzzle, .fork:
+        case .puzzle(let puzzle):
+            // Saved before 22 Dec: read as its question; nothing writes a puzzle any more.
+            if !puzzle.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Txt(puzzle.question, style: .subhead, role: .secondary)
+            }
+        case .placeGate, .fork, .game:
+            // The gameplay card is drawn under the text (`Studio2TestStory.gameCard`).
             EmptyView()
         }
     }
