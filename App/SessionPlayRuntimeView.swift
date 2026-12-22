@@ -139,3 +139,50 @@ import UIKit
         await coordinator.show(origin: origin)
     }
 }
+
+/// QA-410: a page pushed on the shell's NavigationStack is built in the stack's environment, not in the environment
+/// of the page that pushed it, so the three run values set on the play page above never reached it. They belong to
+/// one run (session, scope, topic), so they are not set at the app root: the pushing page reads them from its own
+/// environment (`\.playPushedRuntime`) and puts `.playPushedRuntime(values)` on each page it pushes.
+struct PlayPushedRuntimeValues {
+    var nativePlatform: NativePlatformRuntime?
+    var runtimeGap: PlayRuntimeGapProduction?
+    var themeReplay: (any PlayThemeReplayBinding)?
+
+    /// Only a value the pushing page holds is written. A missing one is left as the pushed page's own environment
+    /// has it (nil on the shell stack); nothing is made up here.
+    func apply(to environment: inout EnvironmentValues) {
+        if let nativePlatform { environment.nativePlatformRuntime = nativePlatform }
+        if let runtimeGap { environment.playRuntimeGap = runtimeGap }
+        if let themeReplay { environment.playThemeReplay = themeReplay }
+    }
+}
+
+extension PlayPushedRuntimeValues: Equatable {
+    /// Same objects, not equal contents: each value is one run's binding.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.nativePlatform === rhs.nativePlatform && lhs.runtimeGap === rhs.runtimeGap && lhs.themeReplay === rhs.themeReplay
+    }
+}
+
+extension EnvironmentValues {
+    /// The three run values of the page that reads them, in one value to hand to a pushed page.
+    var playPushedRuntime: PlayPushedRuntimeValues {
+        PlayPushedRuntimeValues(nativePlatform: nativePlatformRuntime, runtimeGap: playRuntimeGap, themeReplay: playThemeReplay)
+    }
+}
+
+/// See `PlayPushedRuntimeValues`.
+struct PlayPushedRuntime: ViewModifier {
+    let values: PlayPushedRuntimeValues
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.self) { environment in values.apply(to: &environment) }
+    }
+}
+
+extension View {
+    /// QA-410: hands the pushing page's run values to a page pushed on the shell's NavigationStack.
+    func playPushedRuntime(_ values: PlayPushedRuntimeValues) -> some View {
+        modifier(PlayPushedRuntime(values: values))
+    }
+}
