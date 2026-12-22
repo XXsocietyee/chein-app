@@ -128,9 +128,16 @@ final class L21ShopFlow: ObservableObject {
     private var wrongCode: String?
     /// Why the code page was opened, restored after a wrong code is changed.
     private var codeWhy: L21ShopCodeWhy = .asked
-    /// What to do on 重试 after `offline`.
+    /// What 重试 does.
     private var retry: Retry = .load
-    private enum Retry { case load, collect(L21ShopProof), delete }
+    private enum Retry {
+        case load
+        /// After an unknown result only: the same proof and the same request id.
+        case resend(L21ShopProof)
+        /// After any other failure: a new position (or the typed code again), with a new request id.
+        case again(code: String?)
+        case delete
+    }
 
     init(itemID: String, source: any L21ShopSource, phase: L21ShopPhase = .loading) {
         self.itemID = itemID
@@ -211,27 +218,51 @@ final class L21ShopFlow: ObservableObject {
             openCode(.noLocation)
             return
         }
+        busy = true
+        defer { busy = false }
         await collect(proof)
     }
 
     /// 收下 on the code page.
     func takeWithCode() async {
         guard codeReady else { return }
+        busy = true
+        defer { busy = false }
         await collect(.code(code))
     }
 
     /// 重试. `position` reads a new position when the last attempt needs one.
     func retryNow(arSupported: Bool, position: @escaping () async -> L21ShopFix = { .unavailable }) async {
+        guard !busy else { return }
         switch retry {
-        case .load: await load(arSupported: arSupported)
-        case let .collect(proof): await collect(proof)
-        case .delete: await deleteNow()
+        case .load:
+            busy = true
+            defer { busy = false }
+            await load(arSupported: arSupported)
+        case let .resend(proof):
+            busy = true
+            defer { busy = false }
+            await collect(proof)
+        case let .again(code?):
+            busy = true
+            defer { busy = false }
+            await collect(.code(code))
+        case .again(code: nil):
+            // An old position is never sent again: read a new one.
+            busy = true
+            defer { busy = false }
+            guard let proof = await position().proof else {
+                openCode(.noLocation)
+                return
+            }
+            await collect(proof)
+        case .delete:
+            await deleteNow()
         }
     }
 
+    /// Sends one attempt. Callers hold `busy`, so a second tap cannot send a second request.
     private func collect(_ proof: L21ShopProof) async {
-        busy = true
-        defer { busy = false }
         let requestID = attempt.begin(proof)
         // The tick only goes with a position; a code alone says nothing about where the person is.
         let keepPlace = recordPlace && !proof.isCode
@@ -243,7 +274,13 @@ final class L21ShopFlow: ObservableObject {
         } catch {
             let failure = error as? L21ShopFailure ?? .unknownResult
             attempt.finish(unknown: failure == .unknownResult)
-            retry = .collect(proof)
+            if failure == .unknownResult {
+                retry = .resend(proof)
+            } else if case let .code(typed) = proof {
+                retry = .again(code: typed)
+            } else {
+                retry = .again(code: nil)
+            }
             if case .code = proof, failure == .notAtShop || failure == .badRequest { wrongCode = code }
             let next = Self.phase(for: failure, proof: proof)
             if case let .code(why) = next, why != .wrong {
