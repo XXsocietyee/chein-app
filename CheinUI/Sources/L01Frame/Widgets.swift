@@ -83,17 +83,17 @@ struct L01WidgetLook: Equatable {
         let color = CheinColor.widget
         switch sky {
         case "dawn":
-            return (color(0xF4A98F, 1), color(0x7A69B6, 1), color(0xFFE2C4, 1),
-                    color(0xFFE7C2, 1), color(0xFFE2D6, 0.74))
+            return (color(0x9A9A9F, 1), color(0x48484A, 1), color(0xF2F2F7, 1),
+                    color(0xF2F2F7, 1), color(0xE5E5EA, 0.74))
         case "dusk":
-            return (color(0xFF965C, 1), color(0x5E3486, 1), color(0xFFD28A, 1),
-                    color(0xFFD48A, 1), color(0xFFC8B0, 0.66))
+            return (color(0x7C7C80, 1), color(0x2C2C2E, 1), color(0xE5E5EA, 1),
+                    color(0xE5E5EA, 1), color(0xD8D8DC, 0.66))
         case "night":
-            return (color(0x283A68, 1), color(0x090D1C, 1), color(0x7FA2FF, 1),
-                    color(0xFFD27A, 1), color(0x6E82BA, 0.55))
+            return (color(0x3A3A3C, 1), color(0x0E0E10, 1), color(0xAEAEB2, 1),
+                    color(0xE5E5EA, 1), color(0x8E8E93, 0.55))
         default:
-            return (color(0x6EC3F5, 1), color(0x2C6FD6, 1), color(0xDDF3FF, 1),
-                    .white, color(0xD6EAFF, 0.42))
+            return (color(0x8E8E93, 1), color(0x3A3A3C, 1), color(0xF2F2F7, 1),
+                    .white, color(0xE5E5EA, 0.42))
         }
     }
 

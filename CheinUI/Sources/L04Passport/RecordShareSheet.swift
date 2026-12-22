@@ -133,7 +133,7 @@ enum RecordShareInk {
     static let note = Color.secondary
     static let quiet = Color.gray
     /// Errors only: system red (#FF453A in dark)
-    static let error = Color.red
+    static let error = CheinColor.destructive
 }
 
 enum RecordShareMetric {
