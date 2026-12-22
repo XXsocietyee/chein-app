@@ -45,10 +45,17 @@ class CommunityMediaIntegration(unittest.TestCase):
   self.assertIn('case cmsActivity, cmsTopic, omsTicket',read('Core/ProfileContracts.swift'))
  def test_play_host_repair_is_preserved(self):
   s=read('App/SessionPlayRuntimeView.swift')
-  for n in ['session.playDevice(', 'session.playPlayer(', 'session.playCircle(', 'session.playStillness(', 'session.platformConsumers.audioFactory','.modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))']:self.assertIn(n,s)
+  for n in ['session.playDevice(', 'session.playPlayer(', 'session.playCircle(', 'session.playStillness(', 'session.platformConsumers.audioFactory','.modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))']:self.assertIn(n,s)
   # QA-093 (cf3e453ed): the camera sheet moved from this view into PlayNativeDeviceSheets, which the host still mounts.
   d=read('App/PlayNativeDeviceProvider.swift');sheets=d[d.index('struct PlayNativeDeviceSheets: ViewModifier'):d.index('struct PlayNativeCameraSheet:')]
   self.assertIn('PlayNativeCameraSheet(provider: provider)',sheets)
+  # QA-093 (pushed pages): leaving cancels through the modifier, which skips it while a page pushed over this one captures.
+  self.assertNotIn('.onDisappear { session.playNativeDeviceProvider.cancel() }',s)
+  self.assertIn('if let onLeave, !provider.runsCaptureForAnotherHost(host) { onLeave() }',sheets)
+  # Pushed pages host the sheets with the provider found from their own device, not the page below's environment.
+  self.assertIn('device?.nativeDeviceHost ?? environmentDeviceHost',read('App/PlayAdvancedView.swift'))
+  for f in ['App/PlayExperienceView.swift','App/FreeExplorationViews.swift','App/ChapterStoryView.swift','App/PlayerTaskEvidenceView.swift']:
+   self.assertIn('.modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost',read(f),f)
  def test_real_catalog_contains_exact_fragments(self):
   actual=json.loads(read('Resources/Localizable.xcstrings'))['strings']
   for name in ['ClubCommunity','PublicMerchantHome','PlatformConsumers']:

@@ -1855,6 +1855,12 @@ struct PlayThemeMusicKey: Equatable {
     }
 }
 
+/// QA-097: restart key for the recorded special-game read: the session play/nodes named and the game object's lifetime.
+private struct RecordedAdvancedRestoreKey: Equatable {
+    let sessionID: Int?
+    let lifetimeID: String?
+}
+
 @MainActor private struct PlayExperienceNodeView: View {
     private var journeyNodeNames: [Int: String] {
         Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
@@ -2015,8 +2021,15 @@ struct PlayThemeMusicKey: Equatable {
         nodeExperienceChrome
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
             // QA-097: on return, show what the server recorded for this stop's special game. A read only, never start.
-            .task(id: node?.recordedAdvancedSessionID) { await restoreRecordedAdvanced() }
-            .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
+            // The id has both parts: a new route read makes a new game object for the same session, and that
+            // object must read again. `canRestoreRecorded` stops a second read on an object that already has a state.
+            .task(id: RecordedAdvancedRestoreKey(sessionID: node?.recordedAdvancedSessionID, lifetimeID: advanced?.readLifetimeID)) {
+                await restoreRecordedAdvanced()
+            }
+            .onDisappear { journey?.roleContent.close(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
+            // QA-093: this stop page hosts its own camera / library sheets (it is often pushed, so the play page's
+            // environment never reaches it). 特殊玩法 pushed from here shares `device`; leaving keeps its capture.
+            .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
     }
 
 
@@ -2026,10 +2039,14 @@ struct PlayThemeMusicKey: Equatable {
         guard let advanced, let node, node.hasAdvancedPrerequisite else { return }
         guard let sessionID = node.recordedAdvancedSessionID else { return }
         let told = node.advancedGameState
-        let context = model.interactionContext
         let restored = await advanced.restoreRecorded(sessionID: sessionID)
         guard PlayAdvancedRecordedRestore.opensBaseTask(told: told, restored: restored) else { return }
         guard let restored else { return }
+        // The context is read after the read, and used only while this game object's read lifetime is still the
+        // current one. A route read during the state read retires the lifetime: the coordinator then refuses the
+        // state itself, and the new object reruns this task. `acceptAdvanced` still checks run, activity and stop.
+        guard advanced.hasCurrentReadLifetime else { return }
+        let context = model.interactionContext
         try? model.acceptAdvanced(restored, context: context)
     }
 
@@ -3526,8 +3543,8 @@ struct PlayLeadGatherAvatars: View {
             }
         }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
-        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
-        .onDisappear { session.playNativeDeviceProvider.cancel() }
+        // QA-093: a page pushed over this station (特殊玩法) hosts its own sheets; covering this page must not cancel them.
+        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))
     }
 }
 
