@@ -60,8 +60,9 @@ def problems(table):
 
 def main():
     table = rows(SOURCE.read_text(encoding='utf-8'))
-    if len(table) != 20:
-        print(f'FAIL look contrast: expected 20 palette rows in {SOURCE.relative_to(ROOT)}, found {len(table)}')
+    # 4 looks x 5 palettes + stardust xmas (the generated table from check_look_palettes.py, integ/r17)
+    if len(table) != 21:
+        print(f'FAIL look contrast: expected 21 palette rows in {SOURCE.relative_to(ROOT)}, found {len(table)}')
         return 1
     bad = problems(table)
     if bad:

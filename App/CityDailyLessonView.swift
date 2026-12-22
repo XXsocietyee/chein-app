@@ -210,7 +210,7 @@ import SwiftUI
         ZStack {
             switch state {
             case .done?: shape.fill(Color.green)
-            case .frozen?: shape.fill(Color.cyan.opacity(0.35)); Image(systemName: "snowflake").font(.caption).foregroundStyle(.cyan)
+            case .frozen?: shape.fill(Color.cyan.opacity(0.35)); Image(systemName: "snowflake").font(.caption).foregroundStyle(.cyan).accessibilityHidden(true)
             case .miss?: shape.fill(Color.secondary.opacity(0.25))
             case .open?: shape.strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3]))
             case nil: shape.fill(Color.secondary.opacity(0.08))
