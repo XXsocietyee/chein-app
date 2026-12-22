@@ -15231,7 +15231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review content check code"
+            "value": "Review content checksum"
           }
         },
         "zh-Hans": {
@@ -15537,7 +15537,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -15809,7 +15809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answers and private guide text stay private. The check codes cover all content, including fields not shown in this summary."
+            "value": "Answers and private guide text stay private. The checksums cover all content, including fields not shown in this summary."
           }
         },
         "zh-Hans": {
@@ -15877,7 +15877,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template check code"
+            "value": "Template checksum"
           }
         },
         "zh-Hans": {
@@ -34664,7 +34664,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit evidence check code"
+            "value": "Submit evidence checksum"
           }
         },
         "zh-Hans": {
@@ -38331,7 +38331,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence check code (64-character SHA-256)"
+            "value": "Evidence checksum (64-character SHA-256)"
           }
         },
         "zh-Hans": {
@@ -117240,7 +117240,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The content check code doesn't match."
+            "value": "The content checksum doesn't match."
           }
         },
         "zh-Hans": {
@@ -187748,7 +187748,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comparison check code"
+            "value": "Comparison checksum"
           }
         },
         "zh-Hans": {
@@ -187782,7 +187782,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -187816,7 +187816,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Draft check code"
+            "value": "Draft checksum"
           }
         },
         "zh-Hans": {
@@ -187867,7 +187867,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This check code only matches the version at purchase. It isn't an approval signature or a license to use."
+            "value": "This checksum only matches the version at purchase. It isn't an approval signature or a license to use."
           }
         },
         "zh-Hans": {
@@ -188037,7 +188037,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Licensed content check code"
+            "value": "Licensed content checksum"
           }
         },
         "zh-Hans": {
@@ -188054,7 +188054,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combination license check code"
+            "value": "Combination license checksum"
           }
         },
         "zh-Hans": {
@@ -188173,7 +188173,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source check code"
+            "value": "Source checksum"
           }
         },
         "zh-Hans": {
@@ -188258,7 +188258,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms check code"
+            "value": "Terms checksum"
           }
         },
         "zh-Hans": {
@@ -400986,7 +400986,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image check code"
+            "value": "Image checksum"
           }
         },
         "zh-Hans": {
@@ -401162,7 +401162,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -401663,7 +401663,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -401850,7 +401850,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gameplay check code"
+            "value": "Gameplay checksum"
           }
         },
         "zh-Hans": {
@@ -412187,7 +412187,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grant check code: %@"
+            "value": "Grant checksum: %@"
           }
         },
         "zh-Hans": {

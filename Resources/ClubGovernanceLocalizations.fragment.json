@@ -1996,7 +1996,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit evidence check code"
+            "value": "Submit evidence checksum"
           }
         },
         "zh-Hans": {
@@ -4274,7 +4274,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence check code (64-character SHA-256)"
+            "value": "Evidence checksum (64-character SHA-256)"
           }
         },
         "zh-Hans": {
