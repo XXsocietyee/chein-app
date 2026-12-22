@@ -479,6 +479,8 @@ struct GoalsPage: View {
     @State private var creating = false
     /// Live goals when the app registered `L04PassportData`; nil keeps the prototype goals.
     @State private var liveGoals: [L04LiveGoal]?
+    /// r17-L16 城市日课; nil draws nothing.
+    @State private var lesson: L04LiveLesson?
     @State private var livePeriods: [L04LiveRange] = []
     @State private var selectedGoalID: String?
     @State private var liveTick = 0
@@ -596,7 +598,7 @@ struct GoalsPage: View {
                     .padding(.horizontal, CheinSpace.side)
                 }
                 if mode == "detail", let goal = selectedGoal { detail(goal) }
-                if mode == "creating" { form.padding(.top, CheinRadius.xs) }
+                if mode == "creating" { form.padding(.top, CheinRadius.xs) } else if lesson != nil, mode != "signed-out" { L04CityLessonCard(lesson: $lesson) }
                 header
                     .padding(.top, CheinRadius.s)
                 if mode == "loading" {
@@ -646,6 +648,7 @@ struct GoalsPage: View {
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
         .task(id: liveTick) { await loadLive() }
+        .task(id: liveTick) { await L04CityLessonCard.load(into: $lesson) }
     }
 
     @ViewBuilder private var cancelLayer: some View {

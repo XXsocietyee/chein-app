@@ -13,7 +13,7 @@ import L04Passport
 /// (4:5 crop, upload, `api/roam/stamp/create`), `AppSession.exchangeStamp` (`api/roam/stamp/exchange`),
 /// `RoamStampSlip` for the ticket and `RoamSharePhotoLibraryWriter` (add-only) for 保存到相册.
 @MainActor final class L04PassportLive: L04PassportData {
-    private weak var session: AppSession?
+    private(set) weak var session: AppSession?
 
     private var goalsCoordinator: RoamGoalsCoordinator?
     private var goalsOwner: RoamExperienceIdentity?

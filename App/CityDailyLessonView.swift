@@ -2,21 +2,6 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-/// Account entry for 「城市日课」. Hidden outside the signed-in root (no `cityRetention` client).
-@MainActor struct CityDailyLessonAccountLink: View {
-    @Environment(\.cityRetention) private var retention
-    var body: some View {
-        // 1.0: daily question, streak and festival calendar are not served (`api/retention/*`, `api/festival/calendar`,
-        // CheinUnservedFeature.playExtras).
-        if CheinUnservedFeature.playExtras.isShown, let retention, retention.isConfigured {
-            NavigationLink { CityDailyLessonView(client: retention).cyPushedChrome() } label: {
-                Label("cityLesson.title", systemImage: "calendar.badge.checkmark")
-            }
-            .accessibilityIdentifier("account.cityLesson")
-        }
-    }
-}
-
 /// r17-L16 §1/§3/§4: today's city question (question → answer → result, the correct option, the teased route and the
 /// spoiler-free grid to share), the weekly streak with its earned freezes, and the city festival calendar.
 /// Freezes are earned only; there is no purchase here.

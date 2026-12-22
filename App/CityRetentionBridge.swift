@@ -23,6 +23,13 @@ import SwiftUI
     }
 
     var isConfigured: Bool { service != nil }
+
+    /// True when this build may send `path` to the configured host. The China production list decides there; while a route
+    /// is not on it, its surface is not drawn at all.
+    func opens(_ path: String) -> Bool {
+        guard let api = session?.regionalConfiguration?.apiConfiguration else { return false }
+        return (try? ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(URLRequest(url: api.baseURL.appendingPathComponent(path)))) != nil
+    }
     var isSignedIn: Bool { token != nil && (session?.account?.id ?? 0) > 0 }
 
     func topicDestination(_ id: Int) -> AnyView {
