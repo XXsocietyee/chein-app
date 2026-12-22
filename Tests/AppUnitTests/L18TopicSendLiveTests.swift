@@ -240,6 +240,133 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(merged.chapters.first?.blocks?.count == 2)
 }
 
+// MARK: rows are matched by id (review of 8edb5d651)
+
+@MainActor private func topicSendStoredRoute() -> ProjectEditDraft {
+    var draft = ProjectEditDraft(product: .city)
+    var chapters: [ProjectEditChapter] = []
+    for (c, title) in ["第一章", "第二章"].enumerated() {
+        var chapter = ProjectEditChapter()
+        chapter.name = title
+        chapter.preserved["id"] = .number(Decimal(100 + c))
+        var nodes: [ProjectEditNode] = []
+        for n in 0..<3 {
+            var node = ProjectEditNode()
+            node.name = "\(title)-站\(n + 1)"; node.address = "地址\(n + 1)"
+            node.latitude = "31.\(c)\(n)"; node.longitude = "121.\(c)\(n)"; node.templateID = 10 * (c + 1) + n
+            node.localMetadata["id"] = .number(Decimal(1000 + 10 * c + n))
+            nodes.append(node)
+        }
+        chapter.nodes = nodes
+        chapters.append(chapter)
+    }
+    draft.chapters = chapters
+    var tickets: [ProjectEditTicket] = []
+    for t in 0..<2 {
+        var ticket = ProjectEditTicket()
+        ticket.name = "票\(t + 1)"; ticket.price = "\(29 + t * 10)"; ticket.meetingPoint = "门\(t + 1)"
+        ticket.localMetadata["id"] = .number(Decimal(500 + t))
+        tickets.append(ticket)
+    }
+    draft.tickets = tickets
+    return draft
+}
+
+@MainActor private func topicSendMerged(_ change: (inout L18TopicDraft) -> Void) -> ProjectEditDraft {
+    let baseline = topicSendStoredRoute()
+    let loaded = L18PublishLive.l18Draft(from: baseline)
+    var page = loaded
+    change(&page)
+    // `fresh` stands for the page's draft built from scratch: it never carries stored positions or ids.
+    var fresh = baseline
+    fresh.chapters = page.chapters.map { row in
+        var chapter = ProjectEditChapter(); chapter.name = row.title
+        chapter.nodes = row.stops.map { stop in var node = ProjectEditNode(); node.name = stop.name; node.address = stop.address; return node }
+        return chapter
+    }
+    fresh.tickets = page.tickets.map { row in var ticket = ProjectEditTicket(); ticket.name = row.name; ticket.price = row.price; return ticket }
+    return L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: baseline, fresh: fresh)
+}
+
+@MainActor @Test func deletingTheFirstOfThreeStopsKeepsTheOthersOnTheirOwnPlaces() {
+    let merged = topicSendMerged { $0.chapters[0].stops.removeFirst() }
+    let nodes = merged.chapters[0].nodes
+    #expect(nodes.count == 2)
+    #expect(nodes.map { $0.name } == ["第一章-站2", "第一章-站3"])
+    #expect(nodes.map { $0.latitude } == ["31.01", "31.02"])
+    #expect(nodes.map { $0.templateID } == [11, 12])
+    #expect(nodes.map { $0.localMetadata["id"] } == [.number(1001), .number(1002)])
+}
+
+@MainActor @Test func swappingTwoStopsMovesTheirPlacesWithThem() {
+    let merged = topicSendMerged { $0.chapters[0].stops.swapAt(0, 2) }
+    let nodes = merged.chapters[0].nodes
+    #expect(nodes.map { $0.name } == ["第一章-站3", "第一章-站2", "第一章-站1"])
+    #expect(nodes.map { $0.latitude } == ["31.02", "31.01", "31.00"])
+    #expect(nodes.map { $0.templateID } == [12, 11, 10])
+    #expect(nodes.map { $0.localMetadata["id"] } == [.number(1002), .number(1001), .number(1000)])
+}
+
+@MainActor @Test func swappingTwoChaptersKeepsEachChaptersStops() {
+    let merged = topicSendMerged { $0.chapters.swapAt(0, 1) }
+    #expect(merged.chapters.map { $0.name } == ["第二章", "第一章"])
+    #expect(merged.chapters.map { $0.preserved["id"] } == [.number(101), .number(100)])
+    #expect(merged.chapters.first?.nodes.first?.latitude == "31.10")
+    #expect(merged.chapters.first?.nodes.first?.templateID == 20)
+}
+
+@MainActor @Test func deletingTheFirstTicketKeepsTheSecondOnItsOwnID() {
+    let merged = topicSendMerged { $0.tickets.removeFirst() }
+    #expect(merged.tickets.count == 1)
+    #expect(merged.tickets.first?.name == "票2")
+    #expect(merged.tickets.first?.price == "39")
+    #expect(merged.tickets.first?.meetingPoint == "门2")
+    #expect(merged.tickets.first?.localMetadata["id"] == .number(501))
+}
+
+@MainActor @Test func aNewStopIsNewAndAGoneOneIsRemoved() {
+    let merged = topicSendMerged { page in
+        page.chapters[1].stops.removeLast()
+        page.chapters[1].stops.append(L18TopicStop(name: "新站", address: "新地址", about: "", minutes: 30, id: "page-n9"))
+    }
+    let nodes = merged.chapters[1].nodes
+    #expect(nodes.map { $0.name } == ["第二章-站1", "第二章-站2", "新站"])
+    #expect(nodes.last?.localMetadata["id"] == nil)
+    #expect(nodes.last?.latitude == "")
+}
+
+@MainActor @Test func learnedRowsRekeyAPageDraftAfterAWrite() {
+    let stored = topicSendStoredRoute()
+    var page = L18PublishLive.l18Draft(from: stored)
+    for c in page.chapters.indices {
+        page.chapters[c].id = "page-c\(c)"
+        for n in page.chapters[c].stops.indices { page.chapters[c].stops[n].id = "page-c\(c)n\(n)" }
+    }
+    let map = L18PublishLive.l18Learn(page: page, stored: stored)
+    #expect(map["page-c0"] == "s100")
+    #expect(map["page-c1n2"] == "s1012")
+    var later = page
+    later.chapters[0].stops.removeFirst()
+    let keyed = L18PublishLive.l18Rekeyed(later, map)
+    #expect(keyed.chapters[0].stops.map { $0.id } == ["s1001", "s1002"])
+}
+
+@MainActor @Test func contentThePageWouldCutOpensViewOnly() {
+    var long = ProjectEditDraft(product: .city)
+    long.name = String(repeating: "长", count: 31)
+    #expect(L18PublishLive.l18Representable(long) == false)
+    var text = ProjectEditDraft(product: .city)
+    text.description = String(repeating: "字", count: 201)
+    #expect(L18PublishLive.l18Representable(text) == false)
+    var cents = ProjectEditDraft(product: .city)
+    var ticket = ProjectEditTicket(); ticket.price = "29.90"
+    cents.tickets = [ticket]
+    #expect(L18PublishLive.l18Representable(cents) == false)
+    ticket.price = "29"
+    cents.tickets = [ticket]
+    #expect(L18PublishLive.l18Representable(cents) == true)
+}
+
 @MainActor @Test func aStoryThePageCannotShowOpensViewOnly() {
     var draft = ProjectEditDraft(product: .city)
     var chapter = ProjectEditChapter()

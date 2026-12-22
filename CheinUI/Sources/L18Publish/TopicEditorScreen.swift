@@ -1085,7 +1085,9 @@ struct TopicEditorScreen: View {
                         }
                     }
                     .l18TopicRise(6)
-                    L18TopicEdPill(title: c("修改实名请联系客服", "To change your real name, contact support"), kind: .secondary, small: true) { askRealName() }
+                    L18TopicEdPill(title: c("修改实名请联系客服", "To change your real name, contact support"), kind: .secondary, small: true) {
+                        if liveSend != nil { openPage("complaint") } else { askRealName() }
+                    }
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.xs + 2)
                 }
@@ -1269,8 +1271,11 @@ struct TopicEditorScreen: View {
                 L18TopicEdTag(copy: liveOutcome.map { L18TopicSend.outcomeWords($0).tag } ?? c("审核中", "Under review"),
                               icon: liveOutcome == .published ? "checkmark.circle" : "clock", tone: liveOutcome == .published ? .ok : .warn)
                 Spacer(minLength: CheinRadius.xs)
-                L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
-                    if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
+                // With live data there is no withdraw route on the server: the action is not offered.
+                if liveSend == nil {
+                    L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
+                        if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
+                    }
                 }
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary) {
                     openPage("my-projects")
@@ -3419,7 +3424,7 @@ struct TopicEditorScreen: View {
                     L18MenuItem(id: "detail", title: c("查看项目详情", "View project details")),
                     L18MenuItem(id: "cancel", title: c("取消发布", "Unpublish"), destructive: true),
                     L18MenuItem(id: "off", title: c("下架", "Unlist"), destructive: true)
-                ]
+                ].filter { liveSend == nil || !["cancel", "off", "detail"].contains($0.id) }
                 : [
                     L18MenuItem(id: "preview", title: c("预览", "Preview")),
                     L18MenuItem(id: "draft", title: c("保存草稿", "Save draft")),
@@ -3501,15 +3506,18 @@ struct TopicEditorScreen: View {
         case .discard:
             leave()
         case .withdraw(let back):
+            guard liveSend == nil else { return }
             go(back)
             buzz.play(.success)
             report(c("已撤回，回到草稿", "Withdrawn, back to drafts"))
         case .unlist:
+            guard liveSend == nil else { return }
             go("off-shelf")
             soldLocked = false
             buzz.play(.success)
             report(c("已下架", "Unlisted"))
         case .cancelPublish:
+            guard liveSend == nil else { return }
             go("draft")
             buzz.play(.success)
             report(c("已取消发布", "Unpublished"))
@@ -3556,6 +3564,8 @@ struct TopicEditorScreen: View {
         case .saveEdit:
             go("submitting")
         case .realName:
+            // With live data the support page opens; nothing is claimed.
+            if liveSend != nil { return openPage("complaint") }
             report(c("已为你接入客服", "Connected you to support"))
         case .restoreDraft:
             liveRestoreOffer()
@@ -5580,6 +5590,22 @@ struct L18MotionSheet<Layer, Front: View>: View {
 /// How the page saves and sends with a live provider: the calls go through `L18TopicLive` (L18TopicSend.swift); this
 /// extension only moves their answers into the page's own state. The prototype paths above stay for previews.
 extension TopicEditorScreen {
+    /// The page's wire draft with each chapter, stop and ticket carrying its own row id (the stored key for a loaded
+    /// route), so the provider matches rows by id and never by position. `liveTopicDraft` builds the rows in form order.
+    private func liveDraftWithIDs() -> L18TopicDraft {
+        var draft: L18TopicDraft = liveTopicDraft()
+        for (index, chapter) in form.chapters.enumerated() where index < draft.chapters.count {
+            draft.chapters[index].id = chapter.id
+            for (stopIndex, stop) in chapter.nodes.enumerated() where stopIndex < draft.chapters[index].stops.count {
+                draft.chapters[index].stops[stopIndex].id = stop.id
+            }
+        }
+        for (index, ticket) in form.tickets.enumerated() where index < draft.tickets.count {
+            draft.tickets[index].id = ticket.id
+        }
+        return draft
+    }
+
     /// 重新加载: an opened route reads its edit detail again; the prototype just returns to the editor.
     private func reloadPage() {
         if liveSend != nil, editTopicID != nil, CheinData.resolve(L18PublishData.self) != nil {
@@ -5602,7 +5628,7 @@ extension TopicEditorScreen {
                 let seeded: Draft = L18TopicForm.seeded(seed.draft, base: form)
                 form = seeded
                 // The page's own wire shape of the loaded route: fields still equal to it keep the stored values.
-                sender.adopt(seed, echo: liveTopicDraft())
+                sender.adopt(seed, echo: liveDraftWithIDs())
                 baseline = seeded
                 if let restored = L18TopicForm.restore(seed.page) {
                     form = restored
@@ -5637,7 +5663,9 @@ extension TopicEditorScreen {
     private func liveRestoreOffer() {
         guard let saved = liveOffer, let sender = liveSend else { return }
         liveOffer = nil
-        let restored: Draft = L18TopicForm.restore(saved.page) ?? L18TopicForm.seeded(saved.draft, base: form)
+        var restored: Draft = L18TopicForm.restore(saved.page) ?? L18TopicForm.seeded(saved.draft, base: form)
+        // A cloud draft's rows take the stored keys (the form was kept together with that stored state, in order).
+        if saved.place == .cloud { L18TopicForm.rekey(&restored, to: saved.draft) }
         withAnimation(CheinMotion.push) { form = restored }
         baseline = restored
         sender.adopt(saved)
@@ -5654,7 +5682,7 @@ extension TopicEditorScreen {
             live = "no-permission"
             return
         }
-        let draft: L18TopicDraft = liveTopicDraft()
+        let draft: L18TopicDraft = liveDraftWithIDs()
         let result: L18TopicDraftSaveResult = await sender.save(draft, form: snapshot)
         withAnimation(CheinMotion.glass) { busy = nil }
         switch result {
@@ -5688,7 +5716,7 @@ extension TopicEditorScreen {
             if editTopicID != nil { live = "no-permission" } else { signInResume = "step3"; live = data.l18SignedIn ? "step3" : "signed-out" }
             return
         }
-        let draft: L18TopicDraft = liveTopicDraft()
+        let draft: L18TopicDraft = liveDraftWithIDs()
         if data.l18TopicNeedsIdentity(draft) {
             liveIdentity = await sender.readIdentity()
             if sender.needsRegistration(draft) {
@@ -5836,7 +5864,7 @@ extension TopicEditorScreen {
 
     /// Fields left for 发布者实名: only a priced route that is not registered yet.
     private var liveIdentityGaps: Int {
-        guard let sender = liveSend, sender.data.l18TopicNeedsIdentity(liveTopicDraft()) else { return 0 }
+        guard let sender = liveSend, sender.data.l18TopicNeedsIdentity(liveDraftWithIDs()) else { return 0 }
         if liveIdentity == .registered || liveIdentity == .notRequired { return 0 }
         return (form.realName.isEmpty ? 1 : 0) + (form.idNo.isEmpty ? 1 : 0) + (liveConsent ? 0 : 1)
     }

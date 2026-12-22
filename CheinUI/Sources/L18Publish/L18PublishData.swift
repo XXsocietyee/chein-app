@@ -317,12 +317,15 @@ public struct L18TopicStop: Sendable, Equatable {
     public var about: String
     /// Minutes at this stop (`nodeTime`).
     public var minutes: Int
+    /// The page's stop id; `L18TopicStoryBlock.stopID` of a node block refers to it.
+    public var id: String
 
-    public init(name: String, address: String, about: String, minutes: Int) {
+    public init(name: String, address: String, about: String, minutes: Int, id: String = "") {
         self.name = name
         self.address = address
         self.about = about
         self.minutes = minutes
+        self.id = id
     }
 }
 
@@ -332,12 +335,15 @@ public struct L18TopicChapter: Sendable, Equatable {
     public var stops: [L18TopicStop]
     /// 章节奖励 (`rewardText`, one line on the chapter-end card; empty = none).
     public var reward: String
+    /// The row's id: the stored chapter's key for a loaded route, the page's own id for a new chapter.
+    public var id: String
 
-    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "") {
+    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "", id: String = "") {
         self.title = title
         self.story = story
         self.stops = stops
         self.reward = reward
+        self.id = id
     }
 }
 
@@ -349,14 +355,17 @@ public struct L18TopicTicket: Sendable, Equatable {
     public var saleStart: String
     public var saleEnd: String
     public var note: String
+    /// The row's id: the stored ticket's key for a loaded route, the page's own id for a new ticket.
+    public var id: String
 
-    public init(name: String, price: String, stock: String, saleStart: String, saleEnd: String, note: String) {
+    public init(name: String, price: String, stock: String, saleStart: String, saleEnd: String, note: String, id: String = "") {
         self.name = name
         self.price = price
         self.stock = stock
         self.saleStart = saleStart
         self.saleEnd = saleEnd
         self.note = note
+        self.id = id
     }
 }
 

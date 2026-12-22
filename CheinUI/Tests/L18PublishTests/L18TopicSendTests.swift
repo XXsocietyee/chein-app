@@ -303,3 +303,33 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(visit.refusal == .some("封面需要更换"))
     #expect(visit.outcome == nil)
 }
+
+// MARK: rows carry their stored keys
+
+@Test func seededRowsCarryTheStoredKeys() {
+    var draft = topicSendDraft()
+    draft.chapters[0].id = "s100"
+    draft.chapters[0].stops[0].id = "s1000"
+    draft.tickets[0].id = "s500"
+    let form = L18TopicForm.seeded(draft)
+    #expect(form.chapters.first?.id == "s100")
+    #expect(form.chapters.first?.nodes.first?.id == "s1000")
+    #expect(form.tickets.first?.id == "s500")
+}
+
+@Test func restoredCloudDraftRowsTakeTheStoredKeysInOrder() {
+    var form = topicSendForm()
+    var stored = topicSendDraft()
+    stored.chapters[0].id = "s100"
+    stored.chapters[0].stops[0].id = "s1000"
+    stored.tickets[0].id = "s500"
+    L18TopicForm.rekey(&form, to: stored)
+    #expect(form.chapters.first?.id == "s100")
+    #expect(form.chapters.first?.nodes.first?.id == "s1000")
+    #expect(form.tickets.first?.id == "s500")
+    // A list whose length differs keeps the page's own ids (those rows stay new).
+    var other = topicSendForm()
+    other.tickets.append(TopicEditorScreen.Ticket(id: "t2", name: "亲子票", price: 59, stock: 10, child: true, saleStart: "", saleEnd: "", note: ""))
+    L18TopicForm.rekey(&other, to: stored)
+    #expect(other.tickets.map { $0.id } == ["t1", "t2"])
+}

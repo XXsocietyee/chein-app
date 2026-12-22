@@ -125,6 +125,7 @@ extension L18PublishLive {
             guard await l18IdentityReady(draft), await l18SaveCloud(wire, on: target) else { return .saved(.device, topicID: topicID) }
             await l18ContinueIfAcknowledged(target)
             if let fresh = target.snapshot {
+                l18Remember(draft, topicID: topicID, stored: fresh.draft, session: session)
                 // Keep this device's copy on the fresh revision, so reopening restores it without a conflict.
                 wire.baseRevision = fresh.draft.baseRevision
                 _ = l18SaveLocal(wire, on: target)
@@ -250,7 +251,8 @@ extension L18PublishLive {
             await target.confirm(confirmation)
             switch target.state {
             case .acknowledged:
-                break
+                await l18ContinueIfAcknowledged(target)
+                if let stored = target.snapshot?.draft { l18Remember(draft, topicID: topicID, stored: stored, session: session) }
             case .blocked:
                 if target.messageKey == "projectEdit.preflightFailed" {
                     return .failed(step: step, topicID: topicID, network: false, message: nil)
@@ -401,6 +403,12 @@ extension L18PublishLive {
 
 // MARK: - helpers
 
+/// Page row id → stored row key, per account and topic, for this app run (see `l18Remember`). After a restart the
+/// page re-keys a restored cloud draft from the stored draft itself.
+@MainActor enum L18TopicRowMemory {
+    static var maps: [String: [String: String]] = [:]
+}
+
 extension L18PublishLive {
     enum L18CountryOutcome: Equatable { case saved, unauthorized, rejected(String?), unconfirmed, network }
 
@@ -422,6 +430,22 @@ extension L18PublishLive {
     func l18ContinueIfAcknowledged(_ editor: ProjectEditCoordinator) async {
         guard editor.state == .acknowledged, let capture = editor.acknowledgedContinuation else { return }
         _ = await editor.continueAcknowledged(capture)
+    }
+
+    /// Page row id → stored row key for one topic, learned after each write in this app run (per account).
+    func l18Rows(topicID: Int, session: AppSession) -> [String: String] {
+        L18TopicRowMemory.maps["\(session.account?.id ?? 0):\(topicID)"] ?? [:]
+    }
+
+    func l18Remember(_ draft: L18TopicDraft, topicID: Int, stored: ProjectEditDraft, session: AppSession) {
+        let key = "\(session.account?.id ?? 0):\(topicID)"
+        let keyed: L18TopicDraft = Self.l18Rekeyed(draft, L18TopicRowMemory.maps[key] ?? [:])
+        var map: [String: String] = L18TopicRowMemory.maps[key] ?? [:]
+        for (pageID, storedKey) in Self.l18Learn(page: keyed, stored: stored) {
+            map[pageID] = storedKey
+            for (original, mapped) in map where mapped == pageID { map[original] = storedKey }
+        }
+        L18TopicRowMemory.maps[key] = map
     }
 
     /// The cloud draft a new-route editor created: its acknowledged `saveDraft = 1` record.
@@ -455,6 +479,7 @@ extension L18PublishLive {
     /// The page form travels with the cloud draft: its editor's local copy, on the server draft's own revision.
     func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, session: AppSession) async {
         guard let target = await l18Target(session, topicID: topicID), let baseline = target.snapshot, !target.isLocked else { return }
+        l18Remember(draft, topicID: topicID, stored: baseline.draft, session: session)
         var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: target, session: session)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         _ = l18SaveLocal(wire, on: target)
@@ -466,9 +491,10 @@ extension L18PublishLive {
     /// created, the stored draft read back in the page's shape stands in for it.
     func l18Compose(_ draft: L18TopicDraft, loaded: L18TopicDraft?, baseline: ProjectEditSnapshot,
                     coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft {
-        let fresh: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: coordinator, session: session)
+        let keyed: L18TopicDraft = Self.l18Rekeyed(draft, baseline.topicID.map { l18Rows(topicID: $0, session: session) } ?? [:])
+        let fresh: ProjectEditDraft = await l18Wire(keyed, baseline: baseline, coordinator: coordinator, session: session)
         let reference: L18TopicDraft = loaded ?? Self.l18Draft(from: baseline.draft)
-        return Self.l18Merge(page: draft, loaded: reference, baseline: baseline.draft, fresh: fresh)
+        return Self.l18Merge(page: keyed, loaded: reference, baseline: baseline.draft, fresh: fresh)
     }
 
     static func l18Merge(page: L18TopicDraft, loaded: L18TopicDraft, baseline: ProjectEditDraft, fresh: ProjectEditDraft) -> ProjectEditDraft {
@@ -492,19 +518,34 @@ extension L18PublishLive {
         return out
     }
 
+    /// Rows are matched by id, never by position: the page deletes and reorders chapters, stops and tickets. A page
+    /// row whose id is stored keeps that stored row (position, template, server id, blocks) and takes the fields the page
+    /// changed; an id that is not stored is a new row; a stored id the page no longer has is removed. The page's order
+    /// wins. `loaded` rows give what the page showed; a stored row without one takes every page field.
     static func l18MergeChapters(page: [L18TopicChapter], loaded: [L18TopicChapter], baseline: [ProjectEditChapter],
                                  fresh: [ProjectEditChapter]) -> [ProjectEditChapter] {
+        var stored: [String: ProjectEditChapter] = [:]
+        var storedNodes: [String: ProjectEditNode] = [:]
+        for chapter in baseline {
+            stored[l18Key(chapter)] = chapter
+            for node in chapter.nodes { storedNodes[l18Key(node)] = node }
+        }
+        var before: [String: L18TopicChapter] = [:]
+        var beforeStops: [String: L18TopicStop] = [:]
+        for chapter in loaded {
+            if !chapter.id.isEmpty { before[chapter.id] = chapter }
+            for stop in chapter.stops where !stop.id.isEmpty { beforeStops[stop.id] = stop }
+        }
         var out: [ProjectEditChapter] = []
         for (index, row) in page.enumerated() {
-            guard index < baseline.count, index < loaded.count else {
-                if index < fresh.count { out.append(fresh[index]) }
+            let made: ProjectEditChapter? = index < fresh.count ? fresh[index] : nil
+            guard !row.id.isEmpty, var chapter = stored[row.id] else {
+                if let made { out.append(made) }
                 continue
             }
-            var chapter = baseline[index]
-            let was = loaded[index]
-            let made: ProjectEditChapter? = index < fresh.count ? fresh[index] : nil
-            if row.title != was.title { chapter.name = made?.name ?? row.title }
-            if row.story != was.story {
+            let was: L18TopicChapter? = before[row.id]
+            if was == nil || row.title != was?.title { chapter.name = made?.name ?? row.title }
+            if was == nil || row.story != was?.story {
                 chapter.description = made?.description ?? row.story
                 if var blocks = chapter.blocks {
                     let head: Int = blocks.firstIndex(where: { $0.kind == .node }) ?? blocks.count
@@ -516,28 +557,37 @@ extension L18PublishLive {
                     chapter.blocks = blocks
                 }
             }
-            if row.reward != was.reward { ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter) }
-            if row.stops != was.stops {
-                var nodes: [ProjectEditNode] = []
-                for (stopIndex, stop) in row.stops.enumerated() {
-                    if stopIndex < chapter.nodes.count, stopIndex < was.stops.count {
-                        var node = chapter.nodes[stopIndex]
-                        let before = was.stops[stopIndex]
-                        let built: ProjectEditNode? = made.flatMap { stopIndex < $0.nodes.count ? $0.nodes[stopIndex] : nil }
-                        if stop.name != before.name { node.name = built?.name ?? stop.name }
-                        if stop.address != before.address { node.address = built?.address ?? stop.address }
-                        if stop.about != before.about { node.description = built?.description ?? stop.about }
-                        if stop.minutes != before.minutes { node.nodeTime = built?.nodeTime ?? stop.minutes }
-                        nodes.append(node)
-                    } else if let built = made.flatMap({ stopIndex < $0.nodes.count ? $0.nodes[stopIndex] : nil }) {
-                        nodes.append(built)
-                        if chapter.blocks != nil { chapter.blocks?.append(ProjectEditBlock(kind: .node, nodeID: built.id)) }
-                    }
+            if was == nil || row.reward != was?.reward { ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter) }
+            var nodes: [ProjectEditNode] = []
+            for (stopIndex, stop) in row.stops.enumerated() {
+                let built: ProjectEditNode? = made.flatMap { stopIndex < $0.nodes.count ? $0.nodes[stopIndex] : nil }
+                if !stop.id.isEmpty, var node = storedNodes[stop.id] {
+                    let prior: L18TopicStop? = beforeStops[stop.id]
+                    if prior == nil || stop.name != prior?.name { node.name = built?.name ?? stop.name }
+                    if prior == nil || stop.address != prior?.address { node.address = built?.address ?? stop.address }
+                    if prior == nil || stop.about != prior?.about { node.description = built?.description ?? stop.about }
+                    if prior == nil || stop.minutes != prior?.minutes { node.nodeTime = built?.nodeTime ?? stop.minutes }
+                    nodes.append(node)
+                } else if let built {
+                    nodes.append(built)
                 }
-                let kept: Set<String> = Set(nodes.map(\.id))
-                for node in chapter.nodes where !kept.contains(node.id) { chapter.removeNode(id: node.id) }
-                chapter.nodes = nodes
             }
+            if var blocks = chapter.blocks {
+                let kept: Set<String> = Set(nodes.map(\.id))
+                for node in chapter.nodes where !kept.contains(node.id) {
+                    blocks.removeAll { ($0.kind == .node || $0.isNarrative) && $0.nodeID == node.id }
+                }
+                let present: Set<String> = Set(blocks.filter { $0.kind == .node }.map(\.nodeID))
+                for node in nodes where !present.contains(node.id) { blocks.append(ProjectEditBlock(kind: .node, nodeID: node.id)) }
+                // The stop blocks follow the page's stop order; the text around them stays where it is.
+                var byNode: [String: ProjectEditBlock] = [:]
+                for block in blocks where block.kind == .node { byNode[block.nodeID] = block }
+                let slots: [Int] = blocks.indices.filter { blocks[$0].kind == .node }
+                let order: [ProjectEditBlock] = nodes.compactMap { byNode[$0.id] }
+                for (slot, position) in slots.enumerated() where slot < order.count { blocks[position] = order[slot] }
+                chapter.blocks = blocks
+            }
+            chapter.nodes = nodes
             out.append(chapter)
         }
         return out
@@ -545,28 +595,77 @@ extension L18PublishLive {
 
     static func l18MergeTickets(page: [L18TopicTicket], loaded: [L18TopicTicket], baseline: [ProjectEditTicket],
                                 fresh: [ProjectEditTicket]) -> [ProjectEditTicket] {
+        var stored: [String: ProjectEditTicket] = [:]
+        for ticket in baseline { stored[l18Key(ticket)] = ticket }
+        var before: [String: L18TopicTicket] = [:]
+        for ticket in loaded where !ticket.id.isEmpty { before[ticket.id] = ticket }
         var out: [ProjectEditTicket] = []
         for (index, row) in page.enumerated() {
-            guard index < baseline.count, index < loaded.count else {
-                if index < fresh.count { out.append(fresh[index]) }
+            let made: ProjectEditTicket? = index < fresh.count ? fresh[index] : nil
+            guard !row.id.isEmpty, var ticket = stored[row.id] else {
+                if let made { out.append(made) }
                 continue
             }
-            var ticket = baseline[index]
-            let was = loaded[index]
-            let made: ProjectEditTicket? = index < fresh.count ? fresh[index] : nil
-            if row.name != was.name { ticket.name = made?.name ?? row.name }
-            if row.price != was.price { ticket.price = made?.price ?? row.price }
-            if row.stock != was.stock { ticket.totalStock = made?.totalStock ?? row.stock }
-            if row.saleStart != was.saleStart { ticket.saleStartTime = made?.saleStartTime ?? row.saleStart }
-            if row.saleEnd != was.saleEnd { ticket.saleEndTime = made?.saleEndTime ?? row.saleEnd }
-            if row.note != was.note { ticket.description = made?.description ?? row.note }
+            let was: L18TopicTicket? = before[row.id]
+            if was == nil || row.name != was?.name { ticket.name = made?.name ?? row.name }
+            if was == nil || row.price != was?.price { ticket.price = made?.price ?? row.price }
+            if was == nil || row.stock != was?.stock { ticket.totalStock = made?.totalStock ?? row.stock }
+            if was == nil || row.saleStart != was?.saleStart { ticket.saleStartTime = made?.saleStartTime ?? row.saleStart }
+            if was == nil || row.saleEnd != was?.saleEnd { ticket.saleEndTime = made?.saleEndTime ?? row.saleEnd }
+            if was == nil || row.note != was?.note { ticket.description = made?.description ?? row.note }
             out.append(ticket)
+        }
+        return out
+    }
+
+    /// A stored row's key: its server id when it has one (stable across reads), else the editor's local id.
+    static func l18Key(_ chapter: ProjectEditChapter) -> String { chapter.preserved["id"]?.integer.map { "s\($0)" } ?? chapter.id }
+    static func l18Key(_ node: ProjectEditNode) -> String { node.localMetadata["id"]?.integer.map { "s\($0)" } ?? node.id }
+    static func l18Key(_ ticket: ProjectEditTicket) -> String { ticket.localMetadata["id"]?.integer.map { "s\($0)" } ?? ticket.id }
+
+    /// After a write of `page`, the stored rows are in the order they were sent: page row id → stored key, for rows
+    /// whose list lengths agree (any doubt maps nothing, and the row stays new).
+    static func l18Learn(page: L18TopicDraft, stored: ProjectEditDraft) -> [String: String] {
+        var map: [String: String] = [:]
+        if page.chapters.count == stored.chapters.count {
+            for (row, chapter) in zip(page.chapters, stored.chapters) {
+                if !row.id.isEmpty { map[row.id] = l18Key(chapter) }
+                guard row.stops.count == chapter.nodes.count else { continue }
+                for (stop, node) in zip(row.stops, chapter.nodes) where !stop.id.isEmpty { map[stop.id] = l18Key(node) }
+            }
+        }
+        if page.tickets.count == stored.tickets.count {
+            for (row, ticket) in zip(page.tickets, stored.tickets) where !row.id.isEmpty { map[row.id] = l18Key(ticket) }
+        }
+        return map
+    }
+
+    static func l18Rekeyed(_ draft: L18TopicDraft, _ map: [String: String]) -> L18TopicDraft {
+        guard !map.isEmpty else { return draft }
+        var out = draft
+        for index in out.chapters.indices {
+            if let key = map[out.chapters[index].id] { out.chapters[index].id = key }
+            for stop in out.chapters[index].stops.indices {
+                if let key = map[out.chapters[index].stops[stop].id] { out.chapters[index].stops[stop].id = key }
+            }
+        }
+        for index in out.tickets.indices {
+            if let key = map[out.tickets[index].id] { out.tickets[index].id = key }
         }
         return out
     }
 
     /// The page can show every chapter's story: at most one text block before the first stop, and nothing else there.
     static func l18Representable(_ draft: ProjectEditDraft) -> Bool {
+        // The page's fields hold 30 / 200 characters, chapter titles 30, stories 500, whole-yuan prices and whole stock.
+        if draft.name.count > 30 || draft.description.count > 200 { return false }
+        for ticket in draft.tickets {
+            let price = ticket.price.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !price.isEmpty, Int(price) == nil { return false }
+            let stock = ticket.totalStock.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !stock.isEmpty, Int(stock) == nil { return false }
+        }
+        for chapter in draft.chapters where chapter.name.count > 30 || chapter.story.count > 500 { return false }
         for chapter in draft.chapters {
             guard let blocks = chapter.blocks else { continue }
             let head = blocks.prefix(while: { $0.kind != .node })
@@ -581,15 +680,17 @@ extension L18PublishLive {
         for chapter in wire.chapters {
             var stops: [L18TopicStop] = []
             for node in chapter.nodes {
-                stops.append(L18TopicStop(name: node.name, address: node.address, about: node.description, minutes: node.nodeTime))
+                stops.append(L18TopicStop(name: node.name, address: node.address, about: node.description, minutes: node.nodeTime,
+                                          id: l18Key(node)))
             }
             chapters.append(L18TopicChapter(title: chapter.name, story: chapter.story, stops: stops,
-                                            reward: ProjectEditChapterAuthoring.rewardText(in: chapter)))
+                                            reward: ProjectEditChapterAuthoring.rewardText(in: chapter), id: l18Key(chapter)))
         }
         var tickets: [L18TopicTicket] = []
         for ticket in wire.tickets {
             tickets.append(L18TopicTicket(name: ticket.name, price: ticket.price, stock: ticket.totalStock,
-                                          saleStart: ticket.saleStartTime, saleEnd: ticket.saleEndTime, note: ticket.description))
+                                          saleStart: ticket.saleStartTime, saleEnd: ticket.saleEndTime, note: ticket.description,
+                                          id: l18Key(ticket)))
         }
         let gallery: [String] = wire.imgArr.split(separator: ",").map(String.init).filter { !$0.isEmpty }
         return L18TopicDraft(name: wire.name, about: wire.description, categoryIDs: wire.categoryIDs,
