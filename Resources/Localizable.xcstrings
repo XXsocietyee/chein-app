@@ -278509,13 +278509,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm this went through. Tap again to check."
+            "value": "Result not confirmed. Tap again to check."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未确认，再点一次会查询原请求"
+            "value": "结果未确认，请再点一次查询"
           }
         }
       }
@@ -370726,13 +370726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Done. Refresh to see the latest team details."
+            "value": "Submitted. Refresh to see the latest team details."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器已确认收到请求。请刷新查看队伍的最新详情。"
+            "value": "已提交，刷新可查看最新队伍信息。"
           }
         }
       }
@@ -373231,13 +373231,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this action"
+            "value": "Cancel request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止尚未执行的请求"
+            "value": "取消请求"
           }
         }
       }
@@ -373248,13 +373248,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canceling only stops an action that hasn’t gone through. Anything already done stays done."
+            "value": "Completed changes aren’t undone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+            "value": "已完成的操作不会撤销。"
           }
         }
       }
@@ -373265,13 +373265,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check status"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求"
+            "value": "查询结果"
           }
         }
       }
@@ -373282,13 +373282,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原输入重试"
+            "value": "重新提交"
           }
         }
       }
