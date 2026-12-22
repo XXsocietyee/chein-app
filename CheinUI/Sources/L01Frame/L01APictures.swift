@@ -35,6 +35,7 @@ extension L01Pictures {
         switch key {
         case "history": return "roam-journey/passport/history.png"
         case "stamp": return "roam-journey/passport/stamp.png"
+        case "seasons": return "badges/set-winter-old.webp"
         default: return "roam-journey/passport/goals.png"
         }
     }
