@@ -21,6 +21,7 @@ Read before B: `handoff/NATIVE-RULES.md`, `handoff/AGENTS.md`, and on `origin/na
 - Live data only. A value the server does not send is left out, never shown as 0 and never invented. Sample data only inside `#if DEBUG`, `#Preview` or CheinHost fixtures.
 - iOS 17 is the minimum; guard newer APIs. You have no Xcode, so read the real declarations of every type you call (`git grep`) before you use it.
 - Tap targets 44 pt. Dynamic Type must reflow (check the largest accessibility size in code: no fixed heights around text). VoiceOver labels on icon buttons. Reduce Motion: no springs, jump to the end state. Haptics, never sounds. Buttons, not hidden swipes, for every action.
+- Close is always leading (`.cancellationAction`), never top right (owner, 12-19). No Back button at the bottom.
 - Every string in zh-Hans and en, in the style the file already uses.
 - No macOS CI: do not start or re-run workflows, no empty commits, no `ci-mac` label. Run the Linux checks: `python3 Tests/ContractChecks/...` that cover your files, plus `check_native_rules.py` and `check_default_styling.py` with `--baseline`.
 - The repo is PUBLIC: no secrets, tokens, real people's data, or screenshots of other apps.
@@ -37,18 +38,18 @@ Native: `CheinUI/Sources/L01Frame/L01Roam.swift` (`RoamPage`) and its helpers; p
 - A2: the mini-program passport (percent, today's letter, four totals, three picture tiles) plus the season strip under the totals. The strip shows earned and open stamps from the stamp data the app already reads and opens the stamp album page; no data → no strip. The old red seal book is not shown any more on this tab.
 
 ### place-card — phone A3 (sheet that replaces the `roam-map` page)
-New file `CheinUI/Sources/L03RoamLive/PlaceCardSheet.swift`. A system sheet with a grabber, share left, close right, name in the middle, three equal buttons (路线, 电话, 收藏), one row of facts (walking time, distance, opening), a flat dark MapKit map with the walking line, then address and meeting time.
+New file `CheinUI/Sources/L03RoamLive/PlaceCardSheet.swift`. A system sheet with a grabber, Close leading, share trailing, name in the middle, three equal buttons (路线, 电话, 收藏), one row of facts (walking time, distance, opening), a flat dark MapKit map with the walking line, then address and meeting time.
 - Input is one place (name, coordinate, address, optional phone, opening text, photo, meeting time). Rows and buttons without a value are left out. 收藏 only where the app already has a favourite call for that kind of place.
 - Walking line and time: `MKDirections`, walking. No location permission → show the pin only, no request pop-up. Offline or failed → pin only.
 - 路线 opens a system menu: Apple 地图, 高德地图 (only when installed; the URL scheme goes in Shared entries for Info.plist).
 - Find every place that opens `roam-map` (native and prototype), list them in the PR with what each should pass, and switch the ones inside your own lane's files. For files owned by others, list the exact one-line change.
 
 ### team-panel — phones B1 and B2 (what the app adds over the 城市定向 game)
-Native: `CheinUI/Sources/L19Games/L19PlayMenu.swift`, `L19GameShell.swift`. PR #631 (`ui/games-embed-1222`, games lead) edits `L19GameShell.swift`: branch from it, not from preview, and write "merge after #631" at the top of your PR. Prototype: `proto/pages/core/zz-games.js` (`pinStart`), `proto/pages/gameplay/zz-team-broadcast.js`, `zzz-1219c-play-menu.js`.
+Native: `CheinUI/Sources/L19Games/L19PlayMenu.swift`, `L19GameShell.swift`. PR #631 (games lead) edits `L19GameShell.swift`. Best base: `origin/ui/games-b3-ready-1222` (#630 + #631 on batch 2, already merged and compiling); if you started from `ui/games-embed-1222`, merge it in. Write "merge after #631" at the top of your PR. Prototype: `proto/pages/core/zz-games.js` (`pinStart`), `proto/pages/gameplay/zz-team-broadcast.js`, `zzz-1219c-play-menu.js`.
 - The game already has theme choice, navigation in the Dynamic Island, pause, chapters, journal, vouchers, track recording and arrival alerts. Remove the app's copies: the 开始导航 button, the app's turn-by-turn sheet and island over THIS game, and the repeated rows in 更多. Do not remove navigation from Monopoly.
 - Keep what the owner asked for on 12-19 and the game lacks: 队伍广播 (50 characters, 5 per player and session, whole session once per 10 minutes, director can switch it off), 队伍位置, 联系主办 / 联系商家, 同行者榜, hold 3 s to end. They move into one round 队伍 button at the bottom left and one sheet. Without a team the sheet has only 联系商家 (when a number exists) and hold to end.
 - Proof that the copies overlap: with the game embedded, the app's island hides the game's own island text, 开始导航 covers the companion button and 广播 covers the title. So hide the app's in-app island for Orienteering / play-session only. The real Live Activity (lock screen, other apps) and Monopoly stay as they are.
-- Agreed with the games lead: in `L19GameShell.swift` edit only `L19GamePlayHUD` and the one `islandLive` condition. The branch is rebased on #631 after batch 3.
+- Agreed with the games lead: in `L19GameShell.swift` edit only `L19GamePlayHUD` and the one `islandLive` condition. The branch is rebased on #631 after batch 3. Keep the `onNav` callback and `webLive`: turn data must still reach the real Live Activity. The review-only nav states use the same island view, so hide it by page and do not delete it.
 - A received message shows for 6 s above the button, tap opens the sheet, light haptic. Keep every existing rule, server call and test for broadcast.
 - Pages `play-nav`, `theme-picker` and `theme-editor` are retired: list every link to them and the replacement; do not delete the files in this PR.
 
