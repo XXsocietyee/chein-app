@@ -1,94 +1,255 @@
+import Foundation
 import Testing
 import CheinApp
 import CheinDesign
 import CheinRoute
 @testable import L01Frame
 
-@MainActor @Test func switchingRootReplacesPushedPagesAndDismissesBothSheets() {
-    let previousExit = CheinRoute.exit
-    defer { CheinRoute.exit = previousExit }
-    let dock: [String: CheinTab] = ["home": .home, "roam": .roam, "clubs": .clubs, "post-feed": .posts]
-    for target in ["home", "roam", "clubs", "post-feed", "template", "me", "channel"] {
-        let session = L01Session()
-        session.boot(page: target == "home" ? "clubs" : "home", state: "normal")
-        session.dockCollapsed = true
-        session.roamTab = 1
-        session.open("post-detail", params: ["id": "p1"])
-        session.open("post-compose", fromCard: true)
-        #expect(session.composePresented)
-        session.composePresented = false
-        session.presentSheet(.share)
-        session.presentSheet(.qr)
-        session.dismissSheet()
-        #expect(CheinRoute.hasExit)
-        #expect(session.sheet == .share)
-        #expect(session.coveredSheets.isEmpty)
+/// QA-349: `CheinRoute` keeps one exit per frame. Every test that reads or sets the frames' exits runs here, one at a
+/// time, and ends with no exit registered, so none leaks into another test.
+@Suite(.serialized) @MainActor struct FrameExitTests {
+    @Test func switchingRootReplacesPushedPagesAndDismissesBothSheets() {
+        let dock: [String: CheinTab] = ["home": .home, "roam": .roam, "clubs": .clubs, "post-feed": .posts]
+        for target in ["home", "roam", "clubs", "post-feed", "template", "me", "channel"] {
+            let session = L01Session()
+            session.boot(page: target == "home" ? "clubs" : "home", state: "normal")
+            session.dockCollapsed = true
+            session.roamTab = 1
+            session.open("post-detail", params: ["id": "p1"])
+            session.open("post-compose", fromCard: true)
+            #expect(session.composePresented)
+            session.composePresented = false
+            session.presentSheet(.share)
+            session.presentSheet(.qr)
+            session.dismissSheet()
+            #expect(CheinRoute.hasExit)
+            #expect(session.sheet == .share)
+            #expect(session.coveredSheets.isEmpty)
 
-        session.switchRoot(target, nil, nil)
+            session.switchRoot(target, nil, nil)
 
-        #expect(session.rootID == target)
-        #expect(session.stack.isEmpty)
-        #expect(!CheinRoute.hasExit)
-        #expect(!session.cardOrigin)
-        #expect(!session.dockCollapsed)
-        #expect(!session.hidesDock)
-        #expect(session.sheet == nil)
-        #expect(session.coveredSheets.isEmpty)
-        #expect(!session.composePresented)
-        if let tab = dock[target] { #expect(session.tab == tab) }
-        if target == "roam" { #expect(session.roamTab == 0) }
-        session.back()
-        #expect(session.currentID == target)
+            #expect(session.rootID == target)
+            #expect(session.stack.isEmpty)
+            #expect(!CheinRoute.hasExit)
+            #expect(!session.cardOrigin)
+            #expect(!session.dockCollapsed)
+            #expect(!session.hidesDock)
+            #expect(session.sheet == nil)
+            #expect(session.coveredSheets.isEmpty)
+            #expect(!session.composePresented)
+            if let tab = dock[target] { #expect(session.tab == tab) }
+            if target == "roam" { #expect(session.roamTab == 0) }
+            session.back()
+            #expect(session.currentID == target)
+        }
     }
-}
 
-@MainActor @Test func rootStateAndBilingualOutcomeSurviveNavigation() {
-    let previousExit = CheinRoute.exit
-    defer { CheinRoute.exit = previousExit }
-    let session = L01Session()
-    session.boot(page: "clubs", state: "signed-out")
-    session.open("friend-profile")
-    session.switchRoot("me", "signed-out", nil)
-    #expect(session.state(for: "me") == "signed-out")
-    #expect(session.outcome == nil)
+    @Test func rootStateAndBilingualOutcomeSurviveNavigation() {
+        let session = L01Session()
+        session.boot(page: "clubs", state: "signed-out")
+        session.open("friend-profile")
+        session.switchRoot("me", "signed-out", nil)
+        #expect(session.state(for: "me") == "signed-out")
+        #expect(session.outcome == nil)
 
-    session.switchRoot("clubs", nil, nil)
-    #expect(session.state(for: "clubs") == "signed-out")
-    session.switchRoot("me", "normal", nil)
-    #expect(session.state(for: "me") == "normal")
-    #expect(session.state(for: "clubs") == "signed-out")
+        session.switchRoot("clubs", nil, nil)
+        #expect(session.state(for: "clubs") == "signed-out")
+        session.switchRoot("me", "normal", nil)
+        #expect(session.state(for: "me") == "normal")
+        #expect(session.state(for: "clubs") == "signed-out")
 
-    session.open("post-compose")
-    #expect(session.composePresented)
-    let result = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
-    session.switchRoot("post-feed", nil, result)
-    #expect(session.currentID == "post-feed")
-    #expect(session.outcome == result)
-}
+        session.open("post-compose")
+        #expect(session.composePresented)
+        let result = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
+        session.switchRoot("post-feed", nil, result)
+        #expect(session.currentID == "post-feed")
+        #expect(session.outcome == result)
+    }
 
-@MainActor @Test func invalidRootLeavesTheCurrentFlowIntact() {
-    let previousExit = CheinRoute.exit
-    defer { CheinRoute.exit = previousExit }
-    let session = L01Session()
-    session.boot(page: "roam", state: "normal")
-    session.roamTab = 1
-    session.open("channel-info", params: ["id": "c2"])
-    session.presentSheet(.server)
-    session.presentSheet(.invite)
-    let states = session.states
-    let oldMessage = CheinCopy(zh: "已复制", en: "Copied")
-    session.toast(oldMessage)
-    for id in ["", "channel-info", "unknown-root"] {
-        session.switchRoot(id, "signed-out", CheinCopy(zh: "已退出", en: "Left"))
-        #expect(session.rootID == "roam")
-        #expect(session.roamTab == 1)
-        #expect(session.tab == .roam)
-        #expect(session.stack == ["channel-info"])
+    @Test func invalidRootLeavesTheCurrentFlowIntact() {
+        let session = L01Session()
+        session.boot(page: "roam", state: "normal")
+        session.roamTab = 1
+        session.open("channel-info", params: ["id": "c2"])
+        session.presentSheet(.server)
+        session.presentSheet(.invite)
+        let states = session.states
+        let oldMessage = CheinCopy(zh: "已复制", en: "Copied")
+        session.toast(oldMessage)
+        for id in ["", "channel-info", "unknown-root"] {
+            session.switchRoot(id, "signed-out", CheinCopy(zh: "已退出", en: "Left"))
+            #expect(session.rootID == "roam")
+            #expect(session.roamTab == 1)
+            #expect(session.tab == .roam)
+            #expect(session.stack == ["channel-info"])
+            #expect(CheinRoute.hasExit)
+            #expect(session.states == states)
+            #expect(session.sheet == .invite)
+            #expect(session.coveredSheets == [.server])
+            #expect(session.outcome == oldMessage)
+        }
+    }
+
+    /// `exitRoute()` runs its exit on the next main-queue turn.
+    private func nextMainTurn() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in DispatchQueue.main.async { done.resume() } }
+    }
+
+    private func mainFrame(with page: String) -> L01Session {
+        let main = L01Session()
+        main.boot(page: "post-feed", state: "normal")
+        main.open(page)
+        return main
+    }
+
+    @Test func aReleasedSecondFrameGivesTheExitBackToTheMainFrame() async {
+        let main = mainFrame(with: "post-detail")
+        do {
+            let second = L01Session()
+            second.stack = ["login"]
+            #expect(CheinRoute.hasExit)
+            withExtendedLifetime(second) {}
+        }
         #expect(CheinRoute.hasExit)
-        #expect(session.states == states)
-        #expect(session.sheet == .invite)
-        #expect(session.coveredSheets == [.server])
-        #expect(session.outcome == oldMessage)
+        #expect(CheinRoute.exitRoute())
+        await nextMainTurn()
+        #expect(main.stack.isEmpty)
+        #expect(main.currentID == "post-feed")
+        #expect(!CheinRoute.hasExit)
+    }
+
+    @Test func aLivingSecondFrameWithTwoPagesPopsOnlyItsOwnTop() async {
+        let main = mainFrame(with: "post-detail")
+        let second = L01Session()
+        second.stack = ["login", "legal"]
+        #expect(CheinRoute.exitRoute())
+        await nextMainTurn()
+        #expect(second.stack == ["login"])
+        #expect(main.stack == ["post-detail"])
+        second.stack = []
+        main.back()
+        #expect(!CheinRoute.hasExit)
+    }
+
+    @Test func theMainFrameChangingItsStackDoesNotTakeTheExitBack() async {
+        let main = mainFrame(with: "post-detail")
+        do {
+            let second = L01Session()
+            second.stack = ["login", "legal"]
+            main.open("topic-list")
+            #expect(main.stack == ["post-detail", "topic-list"])
+            #expect(CheinRoute.exitRoute())
+            await nextMainTurn()
+            #expect(second.stack == ["login"])
+            #expect(main.stack == ["post-detail", "topic-list"])
+            withExtendedLifetime(second) {}
+        }
+        #expect(CheinRoute.exitRoute())
+        await nextMainTurn()
+        #expect(main.stack == ["post-detail"])
+        main.back()
+        #expect(!CheinRoute.hasExit)
+    }
+
+    @Test func noExitOnceTheMainStackIsEmptyAndTheSecondFrameEnded() {
+        let main = mainFrame(with: "post-detail")
+        do {
+            let second = L01Session()
+            second.stack = ["login"]
+            main.back()
+            #expect(CheinRoute.hasExit)
+            withExtendedLifetime(second) {}
+        }
+        #expect(!CheinRoute.hasExit)
+        #expect(!CheinRoute.exitRoute())
+        withExtendedLifetime(main) {}
+    }
+
+    @Test func aDelayedExitNeverPopsAReplacementFrame() async {
+        let main = mainFrame(with: "post-detail")
+        let revision = CheinRoute.exitRevision
+        #expect(CheinRoute.exitRoute())
+        let replacement = L01Session()
+        replacement.stack = ["login"]
+        #expect(CheinRoute.exitRevision != revision)
+        await nextMainTurn()
+        #expect(replacement.stack == ["login"])
+        #expect(main.stack == ["post-detail"])
+        // The main frame updating its exit while the replacement lives is no change in force: a pending exit still runs.
+        let inForce = CheinRoute.exitRevision
+        main.open("topic-list")
+        #expect(CheinRoute.exitRevision == inForce)
+        replacement.stack = []
+        #expect(CheinRoute.exitRevision != inForce)
+        main.stack = []
+        #expect(!CheinRoute.hasExit)
+    }
+
+    @Test func aHostedFrameLeavesThePageAroundItInsteadOfShowingItsRoots() {
+        let hosted = L01FrameShell.l01Preboot(page: "login", state: "normal", hosted: true)
+        var leaves = 0
+        hosted.hostedLeave = { leaves += 1 }
+        #expect(hosted.stack == ["login"])
+
+        hosted.back()
+        #expect(leaves == 1)
+        #expect(hosted.currentID == "login")
+
+        hosted.finishLogin(authenticated: true)
+        #expect(leaves == 2)
+        #expect(hosted.currentID == "login")
+        #expect(hosted.rootID == "home")
+
+        hosted.open("me")
+        #expect(leaves == 3)
+        #expect(hosted.currentID == "login")
+
+        // Deeper pages still go back one at a time.
+        hosted.open("legal")
+        #expect(hosted.stack == ["login", "legal"])
+        hosted.back()
+        #expect(hosted.stack == ["login"])
+        #expect(leaves == 3)
+        hosted.open("legal")
+        hosted.stack.append("login")
+        hosted.finishLogin(authenticated: true)
+        #expect(hosted.stack == ["login", "legal"])
+        #expect(leaves == 3)
+    }
+
+    @Test func aRootPageALaneOpensOnPurposeStaysReachable() {
+        let hosted = L01FrameShell.l01Preboot(page: "me", state: "normal", hosted: true)
+        var leaves = 0
+        hosted.hostedLeave = { leaves += 1 }
+        #expect(hosted.hostsRoot)
+        #expect(hosted.currentID == "me")
+        #expect(!CheinRoute.hasExit)
+
+        hosted.open("login")
+        hosted.back()
+        #expect(hosted.currentID == "me")
+        #expect(leaves == 0)
+
+        hosted.open("login")
+        hosted.finishLogin(authenticated: true)
+        #expect(hosted.currentID == "me")
+        #expect(leaves == 0)
+
+        hosted.open("channel")
+        #expect(leaves == 1)
+        #expect(hosted.currentID == "me")
+    }
+
+    @Test func theAppsOwnFrameKeepsItsRootsAfterSignIn() {
+        let session = L01Session()
+        session.boot(page: "home", state: "normal")
+        session.stack = ["login"]
+        session.back()
+        #expect(session.currentID == "home")
+        session.stack = ["login"]
+        session.finishLogin(authenticated: true)
+        #expect(session.stack.isEmpty && session.rootID == "me")
+        #expect(!CheinRoute.hasExit)
     }
 }
 
