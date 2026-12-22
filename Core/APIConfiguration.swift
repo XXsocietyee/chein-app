@@ -28,6 +28,8 @@ public enum AuthEndpoint: String {
     case password = "api/login"
     case wechatApp = "api/login/wechat/app"
     case apple = "api/login/apple"
+    /// Backend feature/apple-auth-nonce-revoke: one-time rawNonce for Sign in with Apple. Older backends 404 it.
+    case appleNonce = "api/login/apple/nonce"
     case smsSend = "api/sms/send"
     case phone = "api/login/phone"
     case userInfo = "api/userInfo"
