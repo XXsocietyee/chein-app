@@ -129,8 +129,8 @@ struct PrivacyYourDataGroup: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    // What is collected and why, next to the switch that asks for it: the one line consent needs.
-                    Text(hub.text(C("浏览和操作记录，用于改进服务和推荐", "What you view and tap, to improve the app and suggestions")))
+                    // What it is for, next to the switch that asks for it: the one line consent needs.
+                    Text(hub.text(C("用于改进服务和推荐", "Improves the app and suggestions")))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
