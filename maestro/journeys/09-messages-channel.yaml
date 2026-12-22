@@ -18,6 +18,12 @@ tags:
       "-AppleLanguages": "(en)"
       "-AppleLocale": "en_US"
 - tapOn:
+    id: "dock.avatar"
+- extendedWaitUntil:
+    visible:
+      id: "page.me"
+    timeout: 20000
+- tapOn:
     id: "dock.channel"
 - takeScreenshot: "j09-channel-from-dock"
 - launchApp:

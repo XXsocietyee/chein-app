@@ -27,7 +27,7 @@ maestro test maestro/journeys
 | 06-club-roles-director | clubs tab → club; club detail as visitor / member / admin; 导演台 admin vs no-permission |
 | 07-registration-ticket | activity detail → 报名; 报名成功 → 查看票夹 → 票夹 |
 | 08-passport-stamps | roam passport, stamp sets, city stamp |
-| 09-messages-channel | dock 频道, messages, channel chat |
+| 09-messages-channel | dock avatar → 主页 menu → 频道, messages, channel chat |
 | 10-merchant-entry | settings merchant entry, merchant intro |
 | 11-settings-legal | settings, legal, privacy, about |
 | 12-game-import | 导入游戏 |
