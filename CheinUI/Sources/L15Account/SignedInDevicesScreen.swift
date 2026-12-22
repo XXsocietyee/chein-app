@@ -32,7 +32,6 @@ struct SignedInDevicesScreen: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @StateObject private var scroll = AccountScrollModel()
     let state: String
     @State private var phase: Phase = .loading
     @State private var devices: [SignedInDevice] = []
@@ -51,7 +50,8 @@ struct SignedInDevicesScreen: View {
     private var source: CheinSource<SignedInDevicesData> { CheinData.source(SignedInDevicesData.self, page: "signed-in-devices") }
 
     var body: some View {
-        VStack(spacing: 0) {
+        // The settings pages' own frame: ground, inline bar, scroll model (AccountScreen, batch 18).
+        AccountScreen(ground: .settings) {
             AccountNav()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -63,12 +63,6 @@ struct SignedInDevicesScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .coordinateSpace(.named(AccountScrollModel.space))
-        .environmentObject(scroll)
-        .background(SignedInDevicesPalette.ground.ignoresSafeArea())
-        .accountInlineBar()
-        .tint(SignedInDevicesPalette.ink)
         .confirmationDialog(askTitle, isPresented: askShown, titleVisibility: .visible, presenting: ask) { item in
             // The design's confirm is white, not red: red is only for errors on this page.
             Button(hub.text(C("退出", "Sign out"))) { confirm(item) }
@@ -87,11 +81,11 @@ struct SignedInDevicesScreen: View {
         case .loading:
             loadingView
         case .signedOut:
-            status(C("登录后查看登录的设备", "Sign in to see your devices"), action: C("登录", "Sign in")) { hub.go("login") }
+            status(C("登录后查看", "Sign in to view"), action: C("登录", "Sign in")) { hub.go("login") }
         case .unavailable:
-            status(C("暂时不能查看登录的设备", "Signed-in devices aren't available yet"), action: nil, perform: nil)
+            status(C("暂不可用", "Not available"), action: nil, perform: nil)
         case .failed:
-            status(C("设备列表暂未加载", "Couldn't load your devices"), action: C("重试", "Retry")) {
+            status(C("加载失败", "Couldn't load"), action: C("重试", "Retry")) {
                 Task { await load(first: true) }
             }
         case .loaded:
@@ -107,53 +101,43 @@ struct SignedInDevicesScreen: View {
         if let line {
             Text(hub.text(line))
                 .font(.chein(.subhead))
-                .foregroundStyle(lineIsError ? SignedInDevicesPalette.error : SignedInDevicesPalette.glyph)
+                .foregroundStyle(lineIsError ? CheinColor.destructive : CheinPaper.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, SignedInDevicesMetrics.rowSide)
                 .padding(.vertical, AccountMetrics.tight)
-                .background(SignedInDevicesPalette.card, in: RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.m)
                 .transition(.opacity)
         }
         if !parts.rows.isEmpty {
-            Text(hub.text(C("其他设备", "Other devices")))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(SignedInDevicesPalette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, SignedInDevicesMetrics.groupTitleSide)
-                .padding(.top, CheinSpace.side + 4)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
+            AccountSectionTitle(title: C("其他设备", "Other devices"))
+            AccountGroup {
                 ForEach(Array(parts.rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
-                        Rectangle().fill(SignedInDevicesPalette.raised).frame(height: 1).accessibilityHidden(true)
+                        Rectangle().fill(CheinPaper.line).frame(height: 1).padding(.leading, SignedInDevicesMetrics.rowSide).accessibilityHidden(true)
                     }
                     rowView(row)
                         .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
                 }
             }
-            .background(SignedInDevicesPalette.card, in: RoundedRectangle(cornerRadius: SignedInDevicesMetrics.cardRadius, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: SignedInDevicesMetrics.cardRadius, style: .continuous))
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, AccountMetrics.tight)
             Button { ask = .others } label: {
                 Text(hub.text(C("退出其他全部设备", "Sign out of all other devices")))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(SignedInDevicesPalette.ink)
+                    .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, AccountMetrics.tight)
                     .frame(maxWidth: .infinity, minHeight: SignedInDevicesMetrics.capsule)
-                    .background(SignedInDevicesPalette.card, in: Capsule())
+                    .background(CheinPaper.card, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(AccountPressStyle())
             .disabled(busy.contains(Self.othersKey))
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop - 2)
+            .padding(.top, CheinSpace.sectionTop)
         }
     }
 
@@ -163,20 +147,20 @@ struct SignedInDevicesScreen: View {
         let text = VStack(alignment: .leading, spacing: 0) {
             Text(hub.text(lines[0]))
                 .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(SignedInDevicesPalette.ink)
+                .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(lines.dropFirst().dropLast().enumerated()), id: \.offset) { index, item in
                 Text(hub.text(item))
                     .font(.chein(.subhead))
-                    .foregroundStyle(SignedInDevicesPalette.secondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, index == 0 ? 5 : 1)
             }
             HStack(spacing: 6) {
-                Circle().fill(SignedInDevicesPalette.ink).frame(width: SignedInDevicesMetrics.dot, height: SignedInDevicesMetrics.dot)
+                Circle().fill(CheinPaper.ink).frame(width: SignedInDevicesMetrics.dot, height: SignedInDevicesMetrics.dot)
                 Text(hub.text(SignedInDevicesModel.thisPhone))
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(SignedInDevicesPalette.ink)
+                    .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, AccountMetrics.tight)
@@ -198,7 +182,7 @@ struct SignedInDevicesScreen: View {
                 }
             }
         }
-        .padding(.horizontal, SignedInDevicesMetrics.headerSide)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, 6)
     }
@@ -209,10 +193,10 @@ struct SignedInDevicesScreen: View {
         return CheinPicture("fe-night.jpg")
             .frame(width: SignedInDevicesMetrics.phoneWidth, height: SignedInDevicesMetrics.phoneHeight)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(SignedInDevicesPalette.glyph, lineWidth: SignedInDevicesMetrics.phoneBorder))
+            .overlay(shape.strokeBorder(CheinPaper.ink2, lineWidth: SignedInDevicesMetrics.phoneBorder))
             .overlay(alignment: .top) {
                 Capsule()
-                    .fill(SignedInDevicesPalette.ground)
+                    .fill(CheinPaper.ground)
                     .frame(width: SignedInDevicesMetrics.notchWidth, height: SignedInDevicesMetrics.notchHeight)
                     .padding(.top, 7)
             }
@@ -225,12 +209,12 @@ struct SignedInDevicesScreen: View {
         let label = VStack(alignment: .leading, spacing: 1) {
             Text(hub.text(name))
                 .font(.chein(.body))
-                .foregroundStyle(SignedInDevicesPalette.ink)
+                .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
                 Text(hub.text(detail))
                     .font(.chein(.footnote))
-                    .foregroundStyle(SignedInDevicesPalette.secondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -239,17 +223,17 @@ struct SignedInDevicesScreen: View {
         let exit = Button { ask = .row(row) } label: {
             ZStack {
                 if busy.contains(row.id) {
-                    ProgressView().tint(SignedInDevicesPalette.ink)
+                    ProgressView().tint(CheinPaper.ink)
                 } else {
                     Text(hub.text(C("退出", "Sign out")))
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(SignedInDevicesPalette.ink)
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize()
                 }
             }
             .padding(.horizontal, SignedInDevicesMetrics.pillSide)
             .frame(minHeight: SignedInDevicesMetrics.pillHeight)
-            .background(SignedInDevicesPalette.raised, in: Capsule())
+            .background(CheinPaper.raised, in: Capsule())
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
@@ -288,19 +272,19 @@ struct SignedInDevicesScreen: View {
         }
         return Image(systemName: symbol)
             .font(.chein(.body))
-            .foregroundStyle(SignedInDevicesPalette.glyph)
+            .foregroundStyle(CheinPaper.ink2)
             .accessibilityHidden(true)
     }
 
     private var loadingView: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             RoundedRectangle(cornerRadius: SignedInDevicesMetrics.phoneRadius, style: .continuous)
-                .fill(SignedInDevicesPalette.card)
+                .fill(CheinPaper.card)
                 .frame(width: SignedInDevicesMetrics.phoneWidth, height: SignedInDevicesMetrics.phoneHeight)
-                .padding(.horizontal, SignedInDevicesMetrics.headerSide)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
-            RoundedRectangle(cornerRadius: SignedInDevicesMetrics.cardRadius, style: .continuous)
-                .fill(SignedInDevicesPalette.card)
+            RoundedRectangle(cornerRadius: 26, style: .continuous) // AccountGroup's corners
+                .fill(CheinPaper.card)
                 .frame(height: SignedInDevicesMetrics.rowMin * 3)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
@@ -313,19 +297,19 @@ struct SignedInDevicesScreen: View {
         VStack(spacing: CheinRadius.m) {
             Text(hub.text(title))
                 .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(SignedInDevicesPalette.ink)
+                .foregroundStyle(CheinPaper.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let action, let perform {
                 Button(action: perform) {
                     Text(hub.text(action))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(SignedInDevicesPalette.ground)
+                        .foregroundStyle(CheinPaper.onPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side + 10)
                         .padding(.vertical, AccountMetrics.hair)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(SignedInDevicesPalette.ink, in: Capsule())
+                        .background(CheinPaper.primary, in: Capsule())
                 }
                 .buttonStyle(AccountPressStyle())
             }
@@ -355,10 +339,8 @@ struct SignedInDevicesScreen: View {
         }
     }
 
-    private func askMessage(_ item: Ask) -> CheinCopy? {
-        guard case .row(let row) = item, row.kind == .miniProgram, row.count > 1 else { return nil }
-        return C("\(row.count) 个小程序登录都会退出。", "All \(row.count) mini-program sign-ins will end.")
-    }
+    /// Labels, not notes: the confirmation is its title and two buttons.
+    private func askMessage(_ item: Ask) -> CheinCopy? { nil }
 
     private func confirm(_ item: Ask) {
         ask = nil
@@ -404,7 +386,7 @@ struct SignedInDevicesScreen: View {
     }
     #endif
 
-    private static let rateLine = C("操作太频繁，请稍后再试", "Too many tries. Try again in a minute.")
+    private static let rateLine = C("操作太频繁", "Too many tries")
 
     private func apply(_ read: SignedInDevicesRead) {
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
@@ -414,7 +396,7 @@ struct SignedInDevicesScreen: View {
                 phase = .loaded
             case .loaded:
                 // No entry for this phone (an empty list included): couldn't load, with 重试.
-                if devices.isEmpty { phase = .failed } else { setLine(C("设备列表暂未更新", "Couldn't refresh your devices"), error: true) }
+                if devices.isEmpty { phase = .failed } else { setLine(C("列表未更新", "List not updated"), error: true) }
             case .signedOut:
                 phase = .signedOut
             case .unavailable:
@@ -423,7 +405,7 @@ struct SignedInDevicesScreen: View {
                 // Keep what is on screen; one short line.
                 if devices.isEmpty { phase = .failed } else { setLine(Self.rateLine, error: false) }
             case .failed:
-                if devices.isEmpty { phase = .failed } else { setLine(C("设备列表暂未更新", "Couldn't refresh your devices"), error: true) }
+                if devices.isEmpty { phase = .failed } else { setLine(C("列表未更新", "List not updated"), error: true) }
             }
         }
     }
@@ -502,7 +484,7 @@ struct SignedInDevicesScreen: View {
         case .failed:
             hub.pulse(.error)
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
-                setLine(C("没有退出，请重试", "Couldn't sign out. Try again."), error: true)
+                setLine(C("退出失败", "Sign-out failed"), error: true)
             }
         }
     }

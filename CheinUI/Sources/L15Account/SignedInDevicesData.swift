@@ -197,14 +197,11 @@ public enum SignedInDevicesModel {
         return (ended, nil, 0)
     }
 
-    /// The honest line after a merged sign-out stopped early.
+    /// The line after a merged sign-out stopped early: how many sessions are still signed in.
     public static func leftLine(_ left: Int, because failure: SignedInDevicesRevoke) -> CheinCopy {
-        if failure == .rateLimited {
-            return CheinCopy(zh: "操作太频繁，还有 \(left) 个小程序登录没有退出，请稍后再试",
-                             en: "Too many tries. \(left) mini-program sign-in\(left == 1 ? "" : "s") still active. Try again in a minute.")
-        }
-        return CheinCopy(zh: "还有 \(left) 个小程序登录没有退出，请重试",
-                         en: "\(left) mini-program sign-in\(left == 1 ? "" : "s") still active. Try again.")
+        let rest = CheinCopy(zh: "还有 \(left) 个小程序登录未退出", en: "\(left) mini-program sign-in\(left == 1 ? "" : "s") still active")
+        guard failure == .rateLimited else { return rest }
+        return CheinCopy(zh: "操作太频繁，\(rest.zh)", en: "Too many tries. \(rest.en)")
     }
 }
 

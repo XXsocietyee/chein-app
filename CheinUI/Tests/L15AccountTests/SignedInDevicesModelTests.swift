@@ -87,7 +87,7 @@ private func device(_ id: String, _ name: String?, _ kind: SignedInDeviceKind, l
     #expect(outcome.ended == ["mp-1"])
     #expect(outcome.stopped == .failed)
     #expect(outcome.left == 2)
-    #expect(SignedInDevicesModel.leftLine(outcome.left, because: .failed).zh == "还有 2 个小程序登录没有退出，请重试")
+    #expect(SignedInDevicesModel.leftLine(outcome.left, because: .failed).zh == "还有 2 个小程序登录未退出")
 }
 
 @Test func mergedSignOutTreatsNotFoundAsGone() async {
