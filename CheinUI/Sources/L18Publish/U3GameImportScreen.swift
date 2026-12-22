@@ -44,6 +44,8 @@ struct U3GameImportScreen: View {
     @State private var importFailed = false
     @State private var lastSource: U3GameImportSource?
     @State private var readTask: Task<Void, Never>?
+    /// The current read. A result, progress or delayed move from an older read (cancelled, restarted) is dropped.
+    @State private var readID = UUID()
     @State private var pushed: L18Route?
     @State private var ticks = 0
     @State private var successes = 0
@@ -400,8 +402,13 @@ struct U3GameImportScreen: View {
                 startRead(.link(link))
             }
         case .scan:
-            if let data, let scanner = data.u3ScannerView(onCode: { code in sheet = nil; startRead(.code(code)) }, onClose: { sheet = nil }) {
-                scanner.cheinOwnsNavigation()
+            if let data {
+                // Live: the provider's scanner, or the honest unavailable state; never the sample scanner.
+                if let scanner = data.u3ScannerView(onCode: { code in sheet = nil; startRead(.code(code)) }, onClose: { sheet = nil }) {
+                    scanner.cheinOwnsNavigation()
+                } else {
+                    U3GameImportUnavailableSheet { sheet = nil }
+                }
             } else {
                 U3GameImportSampleScanSheet { code in
                     sheet = nil
@@ -436,8 +443,13 @@ struct U3GameImportScreen: View {
 
     @ViewBuilder private var trialView: some View {
         // The imported game only ever runs in the app's existing sandboxed web view (the provider's runner).
-        if let data, let runner = data.u3TrialView(ref: draft.ref, onClose: { trialShown = false }) {
-            runner
+        if let data {
+            // Live: the provider's sandboxed runner, or the honest unavailable state; never the sample trial.
+            if let runner = data.u3TrialView(ref: draft.ref, onClose: { trialShown = false }) {
+                runner
+            } else {
+                U3GameImportUnavailableSheet { trialShown = false }
+            }
         } else {
             U3GameImportSampleTrial(cover: draft.cover ?? U3GameImportSample.cover) { trialShown = false }
         }
@@ -460,6 +472,7 @@ struct U3GameImportScreen: View {
 
     private func reset(to next: U3GameImportPhase) {
         readTask?.cancel()
+        readID = UUID()
         phase = next
         draft = U3GameImportSample.seed(next, lang)
         finished = next == .checking ? [.open, .cover] : next == .reading ? [.open] : []
@@ -479,10 +492,12 @@ struct U3GameImportScreen: View {
         case .reading, .checking, .uploading:
             let source: U3GameImportSource = fromFile ? .file(URL(fileURLWithPath: "/night-walk")) : .link(draft.link.isEmpty ? U3GameImportSample.link : draft.link)
             lastSource = source
+            let id = UUID()
+            readID = id
             readTask = Task { @MainActor in
-                let result = await U3GameImportSampleReader.read(source, from: finished, reduceMotion: reduceMotion, lang: lang) { apply($0) }
+                let result = await U3GameImportSampleReader.read(source, from: finished, reduceMotion: reduceMotion, lang: lang) { apply($0, id: id) }
                 guard !Task.isCancelled else { return }
-                finish(result, link: draft.link)
+                finish(result, link: draft.link, id: id)
             }
         default: break
         }
@@ -504,19 +519,25 @@ struct U3GameImportScreen: View {
         if case .file = source { fromFile = true } else { fromFile = false }
         go(fromFile ? .uploading : .reading)
         let link = fresh.link
+        let id = UUID()
+        readID = id
         readTask = Task { @MainActor in
             let result: U3GameImportReadResult
             if let data {
-                result = await data.u3Read(source) { apply($0) }
+                result = await data.u3Read(source) { apply($0, id: id) }
             } else {
-                result = await U3GameImportSampleReader.read(source, from: [], reduceMotion: reduceMotion, lang: lang) { apply($0) }
+                result = await U3GameImportSampleReader.read(source, from: [], reduceMotion: reduceMotion, lang: lang) { apply($0, id: id) }
             }
             guard !Task.isCancelled else { return }
-            finish(result, link: link)
+            finish(result, link: link, id: id)
         }
     }
 
-    private func apply(_ progress: U3GameImportProgress) {
+    /// Still the current read, and the page is still on the reading screen (not cancelled, restarted or left).
+    private func isCurrent(_ id: UUID) -> Bool { id == readID && phase.isReading }
+
+    private func apply(_ progress: U3GameImportProgress, id: UUID) {
+        guard isCurrent(id) else { return }
         switch progress {
         case .uploading(let fraction):
             uploadPercent = max(0, min(100, Int(fraction * 100)))
@@ -529,7 +550,8 @@ struct U3GameImportScreen: View {
         }
     }
 
-    private func finish(_ result: U3GameImportReadResult, link: String) {
+    private func finish(_ result: U3GameImportReadResult, link: String, id: UUID) {
+        guard isCurrent(id) else { return }
         switch result {
         case .found(let found):
             var next = U3GameImportSample.draft(found, link: link)
@@ -540,6 +562,8 @@ struct U3GameImportScreen: View {
             if draft.complete { successes += 1 }
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: reduceMotion ? 200_000_000 : 420_000_000)
+                // 取消 (or a new read) in these 420 ms wins: never open the check with an empty draft.
+                guard isCurrent(id) else { return }
                 withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.5, dampingFraction: 0.86)) {
                     phase = draft.complete ? .ready : .incomplete
                 }
@@ -569,6 +593,7 @@ struct U3GameImportScreen: View {
 
     private func restart() {
         readTask?.cancel()
+        readID = UUID()
         draft = U3GameImportDraft()
         finished = []
         scanEnded = false

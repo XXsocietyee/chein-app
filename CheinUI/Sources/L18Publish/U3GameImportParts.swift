@@ -456,7 +456,8 @@ struct U3GameImportLinkSheet: View {
                     }
                     .labelStyle(.titleOnly)
                     .buttonBorderShape(.capsule)
-                    .tint(CheinColor.primaryFill)
+                    // The system draws the label white: a dark fill keeps it readable.
+                    .tint(CheinColor.strong)
                     #endif
                 }
                 CheinCapsuleButton(U3GameImportCopy.read.text(lang)) { onRead(trimmed) }
@@ -695,6 +696,21 @@ struct U3GameImportShotsSheet: View {
         }
     }
     #endif
+}
+
+/// A live build whose provider has no scanner / runner here: the honest unavailable state in a sheet, with Close.
+struct U3GameImportUnavailableSheet: View {
+    var onClose: () -> Void
+
+    var body: some View {
+        CheinNavigationRoot {
+            CheinUnavailable()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(CheinColor.ground)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { U3GameImportClose(action: onClose) } }
+        }
+        .cheinOwnsNavigation()
+    }
 }
 
 // MARK: - Samples (DEBUG / previews / CheinHost only; Release has no sample path, see `available`)
