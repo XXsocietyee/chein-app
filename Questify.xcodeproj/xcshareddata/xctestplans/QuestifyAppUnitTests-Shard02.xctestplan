@@ -45,6 +45,7 @@
         "AppCompositionRootTests",
         "AppSecKeychainClearTests",
         "AppStoreSubmissionReadinessSectionViewTests",
+        "ApplePassAppTests",
         "ApprovedReleaseAuthorPresentationTests",
         "ApprovedReleaseCompositionTests",
         "ApprovedReleaseOriginalRecoveryTests",

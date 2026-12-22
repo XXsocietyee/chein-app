@@ -42,6 +42,7 @@
         "Adapt5PasswordLoginOffTests",
         "Adapt6PublisherCancelTests",
         "AppStoreSubmissionReadinessSectionViewTests",
+        "ApplePassAppTests",
         "ApprovedReleaseAuthorPresentationTests",
         "ApprovedReleaseCompositionTests",
         "ApprovedReleaseOriginalRecoveryTests",
