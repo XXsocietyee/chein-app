@@ -471,13 +471,18 @@ struct U3ImListView: View {
         }
     }
 
+    /// The live call for a conversation; nil for sample rows, which change on screen only.
+    private func call(_ c: U3ImListConv, _ work: @escaping @MainActor (U3ImListActions, Int) async -> Bool) -> (@MainActor () async -> Bool)? {
+        guard let id = c.liveID, let api = liveActions else { return nil }
+        return { await work(api, id) }
+    }
+
     private func markRead(_ c: U3ImListConv) {
         guard let i = convs.firstIndex(where: { $0.id == c.id }) else { return }
         let before = convs[i].unread
         withAnimation(CheinMotion.push) { convs[i].unread = 0 }
-        let live = c.liveID.flatMap { id in liveActions.map { (id, $0) } }
         finish(CheinCopy(zh: "已标为已读", en: "Marked as read"),
-               server: live.map { id, api in { @MainActor in await api.markRead(conversationID: id) } }) {
+               server: call(c) { await $0.markRead(conversationID: $1) }) {
             if let i = convs.firstIndex(where: { $0.id == c.id }) { convs[i].unread = before }
         }
     }
@@ -486,9 +491,8 @@ struct U3ImListView: View {
         guard let i = convs.firstIndex(where: { $0.id == c.id }) else { return }
         let now = !convs[i].muted
         withAnimation(CheinMotion.push) { convs[i].muted = now }
-        let live = c.liveID.flatMap { id in liveActions.map { (id, $0) } }
         finish(now ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已恢复提醒", en: "Unmuted"),
-               server: live.map { id, api in { @MainActor in await api.setMuted(conversationID: id, muted: now) } }) {
+               server: call(c) { await $0.setMuted(conversationID: $1, muted: now) }) {
             if let i = convs.firstIndex(where: { $0.id == c.id }) { convs[i].muted = !now }
         }
     }
@@ -499,9 +503,8 @@ struct U3ImListView: View {
                     message: CheinCopy(zh: "只从你的列表里移除，有新消息时会再出现。", en: "It leaves your list only and comes back with the next message."),
                     confirm: CheinCopy(zh: "移除", en: "Remove")) {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : CheinMotion.push) { convs.removeAll { $0.id == c.id } }
-            let live = c.liveID.flatMap { id in liveActions.map { (id, $0) } }
             finish(CheinCopy(zh: "已移除", en: "Removed"), haptic: .success,
-                   server: live.map { id, api in { @MainActor in await api.delete(conversationID: id) } }) {
+                   server: call(c) { await $0.delete(conversationID: $1) }) {
                 if !convs.contains(where: { $0.id == c.id }) { convs.append(c) }
             }
         }
@@ -511,8 +514,9 @@ struct U3ImListView: View {
         if let i = received.firstIndex(where: { $0.id == invite.id }) {
             withAnimation(CheinMotion.push) { received[i].status = ok ? .accepted : .declined }
         }
-        finish(ok ? CheinCopy(zh: "已接受合作", en: "Accepted") : CheinCopy(zh: "已拒绝邀请", en: "Declined"), haptic: ok ? .success : .light,
-               server: inviteSource.map { api in { @MainActor in await api.answer(inviteID: invite.id, accept: ok) } }) {
+        var server: (@MainActor () async -> Bool)?
+        if let api = inviteSource { server = { await api.answer(inviteID: invite.id, accept: ok) } }
+        finish(ok ? CheinCopy(zh: "已接受合作", en: "Accepted") : CheinCopy(zh: "已拒绝邀请", en: "Declined"), haptic: ok ? .success : .light, server: server) {
             if let i = received.firstIndex(where: { $0.id == invite.id }) { received[i].status = invite.status }
         }
     }
@@ -529,8 +533,9 @@ struct U3ImListView: View {
             return
         }
         withAnimation(CheinMotion.pop) { _ = followed.insert(n.id) }
-        finish(CheinCopy(zh: "已回关", en: "Following"),
-               server: noticeSource.map { api in { @MainActor in await api.followBack(personID: n.id) } }) {
+        var server: (@MainActor () async -> Bool)?
+        if let api = noticeSource { server = { await api.followBack(personID: n.id) } }
+        finish(CheinCopy(zh: "已回关", en: "Following"), server: server) {
             followed.remove(n.id)
         }
     }
