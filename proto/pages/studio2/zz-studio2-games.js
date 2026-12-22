@@ -585,7 +585,10 @@
     states: ['normal', 'group', 'search', 'none', 'write', 'dup', 'nook', 'few', 'try', 'solved', 'loading', 'error'],
     refs: {},
     nav: false, tabbar: false,
-    render: ({ state }) => {
+    render: ({ state, params }) => {
+      // opened from the editor's game block ({ ch, game }): start on 写内容 of that game, with what was written last time
+      if (params && params.game && byId(params.game) && !params._g) { params._g = 1; M.game = params.game; M.cur = params.game; M.fresh = false; M.search = ''; M.show = false; M.shuf = null; M.view = 'write'; }
+      if (M.view && state === 'normal') state = M.view; else M.view = null;
       const pick = ['normal', 'group', 'search', 'none', 'loading', 'error'].includes(state);
       if (!pick) {
         // review panel entry points for the three mistakes: a fresh form that shows its error
@@ -604,7 +607,9 @@
       M.opened = true;
       const root = screen.querySelector('[data-g-root]');
       if (!root) return;
-      if (root.querySelector('.g-shp')) bindPick(root, ctx.state); else bindWrite(root, ctx.state);
+      const st = M.view || ctx.state;
+      M.view = null;
+      if (root.querySelector('.g-shp')) bindPick(root, st); else bindWrite(root, st);
     },
   });
 
@@ -685,6 +690,8 @@
         }
         if (R('answer') && R('answer').code) c.answer = trim(c.answer).toUpperCase();
         M.show = false; M.pick = { game: id, question: c.q, content: JSON.parse(JSON.stringify(c)) };
+        // the editor puts a block at the caret, or replaces the block it was opened from
+        document.dispatchEvent(new CustomEvent('studio2-game:saved', { detail: { game: id, name: byId(id).name, line: c.q, content: M.pick.content } }));
         leave(); setTimeout(() => P.toast(`已加入「${byId(id).name}」`), 60);
       } else if (a === 'guess') {
         const v = trim(body.querySelector('[data-f=guess]').value);
