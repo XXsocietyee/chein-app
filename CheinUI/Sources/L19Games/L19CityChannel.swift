@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The in-game channel of City Orienteering (design/ui1-1222, ui1-citygame C1, C2, C3, C5): who else is in this game now,
 /// invites, and the team of up to four. A full-height system sheet over the game, Close leading. Everything shown comes
-/// from `L19CityPlay`; nobody's place, distance, station or progress is ever shown.
-struct L19CityChannel: View {
+/// from `L19CityPlay`; nobody's place, distance, station or progress is ever shown. Public for lane city-messages, which
+/// opens the same sheet from the team strip and from 找人一起玩.
+public struct L19CityChannel: View {
     let visit: CheinCityShell.Visit
     let close: () -> Void
     let signIn: () -> Void
@@ -29,7 +30,13 @@ struct L19CityChannel: View {
     /// VoiceOver and accessibility text sizes get a plain list instead of the circle.
     private var plain: Bool { voiceOver || typeSize.isAccessibilitySize }
 
-    var body: some View {
+    public init(visit: CheinCityShell.Visit, close: @escaping () -> Void, signIn: @escaping () -> Void) {
+        self.visit = visit
+        self.close = close
+        self.signIn = signIn
+    }
+
+    public var body: some View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -280,6 +287,19 @@ struct L19CityChannel: View {
         .padding(.top, 14)
     }
 
+    /// A face in the team state: a tap opens the same small menu as the long press (拉黑 / 举报), so both have a visible way
+    /// in. Without block and report (a 404) the face is only a face.
+    @ViewBuilder private func personTap<Label: View>(_ person: L19CityPerson, @ViewBuilder label: () -> Label) -> some View {
+        if play.safetyAvailable {
+            Menu { personMenu(person) } label: { label().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .contextMenu { personMenu(person) }
+        } else {
+            label()
+        }
+    }
+
     @ViewBuilder private func personMenu(_ person: L19CityPerson) -> some View {
         // 查看资料 is not offered: a `personRef` is not a member id, so the app has no profile to open for it.
         if play.safetyAvailable {
@@ -371,7 +391,7 @@ struct L19CityChannel: View {
         Toggle(isOn: Binding(get: { play.visible }, set: { play.setVisible($0) })) {
             Text(L19CityChannelCopy.visibleSwitch.text(lang)).font(.subheadline)
         }
-        .tint(Color.white)
+        .toggleStyle(.chein)
         .frame(minHeight: 44)
         .padding(.horizontal, 4)
     }
@@ -388,23 +408,26 @@ struct L19CityChannel: View {
                     switch seat {
                     case .me:
                         L19CityFace(name: me?.nickname ?? L19CityChannelCopy.me.text(lang), avatar: nil, size: 66, isMe: true)
+                            .accessibilityElement()
                             .accessibilityLabel(Text(L19CityChannelCopy.me.text(lang)))
                     case .mate(let person):
-                        VStack(spacing: 5) {
-                            L19CityFace(name: person.nickname, avatar: person.avatar, key: person.personRef)
-                            Text(verbatim: person.nickname).font(.footnote.weight(.medium)).foregroundStyle(L19CityChannelPalette.name).lineLimit(1)
+                        personTap(person) {
+                            VStack(spacing: 5) {
+                                L19CityFace(name: person.nickname, avatar: person.avatar, key: person.personRef)
+                                Text(verbatim: person.nickname).font(.footnote.weight(.medium)).foregroundStyle(L19CityChannelPalette.name).lineLimit(1)
+                            }
                         }
-                        .contextMenu { personMenu(person) }
                         .accessibilityLabel(Text(verbatim: person.nickname))
                     case .taken:
                         L19CityFace(name: "", avatar: nil, key: "\(index)")
+                            .accessibilityElement()
                             .accessibilityLabel(Text(L19CityChannelCopy.takenSeat.text(lang)))
                     case .open:
                         L19CityOpenSeat()
+                            .accessibilityElement()
                             .accessibilityLabel(Text(L19CityChannelCopy.openSeat.text(lang)))
                     }
                 }
-                .accessibilityElement(children: .ignore)
                 .offset(x: point.x, y: point.y)
             }
         }
@@ -415,7 +438,7 @@ struct L19CityChannel: View {
 
     @ViewBuilder private func teamBody(_ team: L19CityTeam) -> some View {
         seatsOrbit(team: team, pose: team.count > 1 ? 1 : 3)
-        if team.isLeader, let code = team.code, team.count < L19CityTeam.seats {
+        if team.isLeader, let code = team.code, team.count == 1 {
             codeCard(code, team: team)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -439,7 +462,10 @@ struct L19CityChannel: View {
         let state = L19CityPlayRules.button(for: person, sent: play.sent[person.personRef])
         return VStack(spacing: 5) {
             ZStack(alignment: .bottomTrailing) {
-                L19CityFace(name: person.nickname, avatar: person.avatar, key: person.personRef, size: 50)
+                personTap(person) {
+                    L19CityFace(name: person.nickname, avatar: person.avatar, key: person.personRef, size: 50)
+                }
+                .accessibilityLabel(Text(verbatim: person.nickname))
                 if !full, state == .invite {
                     Button { play.invite(person) } label: {
                         Image(systemName: "plus")
@@ -462,11 +488,11 @@ struct L19CityChannel: View {
                 Text(L19CityChannelCopy.expired.text(lang)).font(.caption2).foregroundStyle(L19CityChannelPalette.secondary)
             }
         }
-        .contextMenu { personMenu(person) }
         .accessibilityElement(children: .contain)
     }
 
-    /// `.cod`: the code (leader only), with the time the team has left as a bar. Never written to a log.
+    /// `.cod`: the code (leader only). The phone's bar under it is left out: the contract gives `expiresAt` and no start
+    /// time, so a fraction would be invented. Never written to a log.
     private func codeCard(_ code: String, team: L19CityTeam) -> some View {
         VStack(spacing: 6) {
             Text(L19CityChannelCopy.code.text(lang)).font(.subheadline).foregroundStyle(L19CityChannelPalette.secondary)
@@ -491,11 +517,12 @@ struct L19CityChannel: View {
         if play.phase == .ready {
             VStack(spacing: 4) {
                 if let team = play.team {
-                    if team.isLeader, let code = team.code, team.count < L19CityTeam.seats {
-                        ShareLink(item: L19CityChannelCopy.shareText(code: code, game: L19CityChannelCopy.gameName.text(lang)).text(lang)) {
+                    // C3 after 创建队伍: the code and 发给朋友. Once others joined (C5) only 去聊天 stays here; 发给朋友 is in ⋯.
+                    if team.isLeader, let code = team.code, team.count == 1 {
+                        ShareLink(item: shareText(code)) {
                             Text(L19CityChannelCopy.sendToFriend.text(lang)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
                         }
-                        .buttonStyle(L19CityPillStyle(kind: team.count > 1 ? .grey : .white))
+                        .buttonStyle(L19CityPillStyle(kind: .white))
                     }
                     if team.count > 1 || !team.isLeader {
                         Button {
@@ -530,6 +557,10 @@ struct L19CityChannel: View {
         }
     }
 
+    private func shareText(_ code: String) -> String {
+        L19CityChannelCopy.shareText(code: code, game: L19CityChannelCopy.gameName.text(lang)).text(lang)
+    }
+
     /// ⋯: create / join while there is no team, the switch away from C2, 离开队伍 in a team (with its question).
     private var moreMenu: some View {
         Menu {
@@ -539,6 +570,9 @@ struct L19CityChannel: View {
                     Button { joining = true } label: { Label(L19CityChannelCopy.haveCode.text(lang), systemImage: "number") }
                 }
             } else {
+                if let team = play.team, team.isLeader, let code = team.code, (2..<L19CityTeam.seats).contains(team.count) {
+                    ShareLink(item: shareText(code)) { Label(L19CityChannelCopy.sendToFriend.text(lang), systemImage: "square.and.arrow.up") }
+                }
                 Button(role: .destructive) { confirmLeave = true } label: {
                     Label(L19CityChannelCopy.leaveTeam.text(lang), systemImage: "rectangle.portrait.and.arrow.right")
                 }
@@ -547,7 +581,7 @@ struct L19CityChannel: View {
                 Toggle(isOn: Binding(get: { play.visible }, set: { play.setVisible($0) })) {
                     Text(L19CityChannelCopy.visibleSwitch.text(lang))
                 }
-                .tint(Color.white)
+                .toggleStyle(.automatic)
             }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.bold)).frame(minWidth: 44, minHeight: 44)
