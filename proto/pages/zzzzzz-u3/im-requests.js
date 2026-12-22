@@ -1,7 +1,7 @@
 /* u3 · 私信请求 (im-requests), new page id, parent im-list. One stranger at a time: a deck of cards (the next two peek
    out below). Card: 96 pt picture, name, what you share or the city, the one text message, 忽略 and 接受; ⋯ = 查看主页 /
    举报并拉黑. The card follows the finger and rotates up to 14°; past 90 pt or a fast flick it leaves with the finger's
-   speed, otherwise it springs back; the deck moves up. 接受 opens nothing by itself (toast 可以和…聊天了 + 打开).
+   speed, otherwise it springs back; the deck moves up. 接受 opens nothing by itself (toast 已接受 + 打开).
    More than five requests: 列表 switches to a plain list with the same two actions.
    State waiting / declined-silent = the sender's locked chat after the one request message (both look the same).
    Owner decision 33 + App Review 1.2: one text only, report and block always reachable. No endpoint yet. */
@@ -44,16 +44,16 @@
       <button class="u3-c sm mo" data-u3r-more="${esc(r.id)}" aria-label="更多"${k ? ' tabindex="-1"' : ''}>${ic('more', 17)}</button>
       ${ini(r.n, 96)}<h4>${esc(r.n)}</h4><div class="cm">${esc(r.cm)}</div><div class="q">${esc(r.q)}</div>
       <div class="bt"><button class="gbtn" data-u3r-no="${esc(r.id)}"${k ? ' tabindex="-1"' : ''}${off ? ' disabled' : ''}>忽略</button><button class="wbtn" data-u3r-yes="${esc(r.id)}"${k ? ' tabindex="-1"' : ''}${off ? ' disabled' : ''}>接受</button></div></article>`;
-  const deckInner = (off) => `<div class="u3-done" aria-hidden="${Q.length ? 'true' : 'false'}">${ic('check', 34)}<span>都处理完了</span></div>` + Q.slice(0, 3).map((r, k) => card(r, k, off)).reverse().join('');
+  const deckInner = (off) => `<div class="u3-done" aria-hidden="${Q.length ? 'true' : 'false'}">${ic('check', 34)}<span>暂无请求</span></div>` + Q.slice(0, 3).map((r, k) => card(r, k, off)).reverse().join('');
   const listRow = (r) => `<div class="u3-lr" data-u3r-row="${esc(r.id)}"><button class="u3-lr-main" data-u3r-more="${esc(r.id)}" aria-label="${esc(r.n)}，${esc(r.q)}">${ini(r.n, 44)}<span class="tx"><b>${esc(r.n)}</b><small>${esc(r.q)}</small></span></button><button class="u3-act g" data-u3r-no="${esc(r.id)}">忽略</button><button class="u3-act" data-u3r-yes="${esc(r.id)}">接受</button></div>`;
-  const listInner = () => (Q.length ? Q.map(listRow).join('') : `<div class="u3-done static">${ic('check', 34)}<span>都处理完了</span></div>`);
+  const listInner = () => (Q.length ? Q.map(listRow).join('') : `<div class="u3-done static">${ic('check', 34)}<span>暂无请求</span></div>`);
   const barRight = () => (Q.length > LIST_AT || mode === 'list' ? `<button class="u3-pillbtn" data-u3r-mode aria-pressed="${mode === 'list'}">${mode === 'list' ? '卡片' : '列表'}</button>` : '<span style="width:44px"></span>');
-  const foot = () => `<div class="u3-foot"><p>接受之前，对方不知道你看过</p><button class="u3-act g" data-u3r-privacy>谁可以私信我</button></div>`;
+  const foot = () => `<div class="u3-foot"><button class="u3-act g" data-u3r-privacy>谁可以私信我</button></div>`;
 
   function requestsHtml(state) {
     const bar = `<div class="u3-bar"><button class="u3-c" data-back aria-label="返回">${ic('back', 18)}</button><b role="heading" aria-level="1">私信请求</b><span data-u3r-right>${barRight()}</span></div>`;
     if (state === 'loading') return bar + `<div class="u3-deck" aria-busy="true"><article class="u3-card u3-sk" style="--k:0" aria-hidden="true"><i class="u3-av" style="width:96px;height:96px"></i><em style="width:80px;height:18px;margin-top:16px"></em><em style="width:150px"></em><em class="q"></em><div class="bt"><em class="b"></em><em class="b"></em></div></article><article class="u3-card u3-sk" style="--k:1" aria-hidden="true"></article><article class="u3-card u3-sk" style="--k:2" aria-hidden="true"></article></div><span class="u3-sr" role="status">正在加载</span>` + foot();
-    if (state === 'error') return bar + `<div class="u3-deck"><div class="u3-done" role="alert">${ic('warn', 32)}<span>请求没能加载</span><button class="u3-act" data-u3r-retry>重试</button></div></div>` + foot();
+    if (state === 'error') return bar + `<div class="u3-deck"><div class="u3-done" role="alert">${ic('warn', 32)}<span>加载失败</span><button class="u3-act" data-u3r-retry>重试</button></div></div>` + foot();
     const off = state === 'offline';
     const top = off ? `<div class="u3-off" role="status">${ic('wifi', 16)}没有网络连接<button class="u3-act g sm" data-u3r-retry>重试</button></div>` : '';
     const body = mode === 'list' ? `<div class="u3-list" data-u3r-list>${listInner()}</div>` : `<div class="u3-deck" data-u3r-deck>${deckInner(off)}</div>`;
@@ -65,7 +65,7 @@
     const text = params.text || '你好，我也常走武康路那条线，想约你周末一起'; const time = params.time || '21:10';
     return `<div class="u3-wt">
       <div class="u3-wt-who">${ini(n, 92, params.l || (params.name ? '' : '夕'))}<b>${esc(n)}</b><small>${esc(city)}</small></div>
-      <div class="u3-ms"><div class="u3-tm">今天 ${esc(time)}</div><div class="u3-m me t"><div class="u3-b">${esc(text)}<time>${esc(time)}${ic('check', 11)}</time></div></div><div class="u3-tm s">对方接受后可以继续聊</div></div>
+      <div class="u3-ms"><div class="u3-tm">今天 ${esc(time)}</div><div class="u3-m me t"><div class="u3-b">${esc(text)}<time>${esc(time)}${ic('check', 11)}</time></div></div></div>
       <div class="u3-ch"><button class="u3-c lg" data-back aria-label="返回">${ic('back', 22)}</button><div class="u3-pill"><b>${esc(n)}</b></div><button class="u3-c lg" data-u3r-wmore aria-label="更多">${ic('more', 22)}</button></div>
       <div class="u3-comp"><div class="u3-sf" role="textbox" aria-readonly="true" aria-disabled="true" aria-label="等待${esc(n)}接受">等待${esc(n)}接受</div></div>
     </div>`;
@@ -77,7 +77,7 @@
     const el = scr(); if (!el) return;
     el.querySelectorAll('.u3-toast').forEach((t) => t.remove());
     const t = document.createElement('div'); t.className = 'u3-toast'; t.setAttribute('role', 'status');
-    t.innerHTML = `<span>可以和${esc(r.n)}聊天了</span><button>打开</button>`;
+    t.innerHTML = `<span>已接受</span><button>打开</button>`;
     el.appendChild(t); requestAnimationFrame(() => t.classList.add('on'));
     t.querySelector('button').addEventListener('click', () => P.nav.push('im-chat', { id: r.id, name: r.n }));
     setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 400); }, 4000);
@@ -140,7 +140,7 @@
   }
   function block(id) {
     const r = Q.find((x) => x.id === id); if (!r) return;
-    setTimeout(() => P.openDialog({ title: `举报并拉黑${r.n}？`, msg: '对方不会收到通知，也不能再给你发消息。', ok: '举报并拉黑', danger: true, then: { u3act: 'blockGo', u3arg: id } }), 300);
+    setTimeout(() => P.openDialog({ title: `举报并拉黑${r.n}？`, msg: '对方将无法给你发消息。', ok: '举报并拉黑', danger: true, then: { u3act: 'blockGo', u3arg: id } }), 300);
   }
   // own actions run before the shared report interception (window capture precedes document capture)
   window.addEventListener('click', (e) => {
@@ -239,7 +239,7 @@
   Object.entries({ one: '只有一条', many: '超过五条', list: '列表', waiting: '等待对方接受', 'declined-silent': '已被忽略（同等待）' })
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
   const EN = window.__EN = window.__EN || {};
-  Object.entries({ 私信请求: 'Message requests', 忽略: 'Ignore', 接受: 'Accept', 都处理完了: 'All caught up', '接受之前，对方不知道你看过': "They won't know you've seen it until you accept", 谁可以私信我: 'Who can message me', 列表: 'List', 卡片: 'Cards', 查看主页: 'View profile', 举报并拉黑: 'Report and block', 你们都在外滩夜行俱乐部: "You're both in Bund Night Walk Club", 对方接受后可以继续聊: 'You can keep chatting once they accept', 撤回请求: 'Withdraw request', 拉黑: 'Block', 打开: 'Open', 请求没能加载: "Couldn't load requests", 没有网络连接: 'No internet connection', 已忽略: 'Ignored', 已举报并拉黑: 'Reported and blocked', 已撤回请求: 'Request withdrawn' })
+  Object.entries({ 私信请求: 'Message requests', 忽略: 'Ignore', 接受: 'Accept', 暂无请求: 'No requests', 谁可以私信我: 'Who can message me', 列表: 'List', 卡片: 'Cards', 查看主页: 'View profile', 举报并拉黑: 'Report and block', 你们都在外滩夜行俱乐部: "You're both in Bund Night Walk Club", 撤回请求: 'Withdraw request', 拉黑: 'Block', 打开: 'Open', 加载失败: "Couldn't load", 没有网络连接: 'No internet connection', 已忽略: 'Ignored', 已举报并拉黑: 'Reported and blocked', 已撤回请求: 'Request withdrawn' })
     .forEach(([k, v]) => { if (!EN[k]) EN[k] = v; });
 
   const css = `
