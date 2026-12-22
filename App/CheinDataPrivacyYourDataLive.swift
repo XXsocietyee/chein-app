@@ -134,7 +134,7 @@ import SwiftUI
         return flags.isOn("personalDataCopy")
     }
 
-    // MARK: 我同意过的
+    // MARK: 同意记录
 
     private func coordinator() -> (UsageConsentReadCoordinator, UsageConsentReadPresentation)? {
         if let records, let recordsLease, records.resume(recordsLease) { return (records, recordsLease) }

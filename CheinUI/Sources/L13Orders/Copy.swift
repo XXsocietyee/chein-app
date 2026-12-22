@@ -258,7 +258,7 @@ enum L13Copy {
     static let refundAmount = CheinCopy(zh: "退款金额", en: "Refund amount")
     static let ticketRefund = CheinCopy(zh: "退票金额", en: "Ticket refund amount")
     static let fee = CheinCopy(zh: "退款手续费", en: "Refund fee")
-    static let noFee = CheinCopy(zh: "¥0.00 · 开场前 24 小时外免手续费", en: "¥0.00 · no fee when cancelled more than 24 h before start")
+    static let noFee = CheinCopy(zh: "¥0.00 · 开场前 24 小时外免手续费", en: "¥0.00 · no fee when canceled more than 24 h before start")
     static let pointsBack = CheinCopy(zh: "积分返还", en: "Points refunded")
     static let pointsUnit = CheinCopy(zh: "积分", en: "pts")
     static let cashBack = CheinCopy(zh: "预计退回微信", en: "Estimated refund to WeChat")

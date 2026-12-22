@@ -553,7 +553,7 @@ struct RenameSheet: View {
                     note = CheinCopy(zh: "网络开小差了，没改成", en: "Network hiccup; the name didn't change").text(lang)
                 case .failed(let message):
                     let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    note = sentence.isEmpty ? CheinCopy(zh: "没改成，请稍后再试", en: "Couldn't rename; try again later").text(lang) : sentence
+                    note = sentence.isEmpty ? CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later").text(lang) : sentence
                 }
             }
             return

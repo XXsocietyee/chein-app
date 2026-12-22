@@ -3,7 +3,7 @@ import CheinDesign
 import SwiftUI
 
 // ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A1: 隐私与定位 › 你的数据.
-// Three rows: 使用数据 (switch), 我的资料副本 (→ my-data-copy, lane st-data-copy), 我同意过的 (→ consent-record).
+// Three rows: 使用数据 (switch), 我的资料副本 (→ my-data-copy, lane st-data-copy), 同意记录 (→ consent-record).
 // Every row is behind its server switch: a row the server does not offer is left out, never shown as an error.
 // The app registers `PrivacyYourDataSource` (App/CheinDataPrivacyYourDataLive.swift). With nothing registered (previews,
 // CheinHost, unit tests) the group shows the design's sample rows in Debug only, and nothing in Release.
@@ -42,7 +42,7 @@ public struct ConsentRecordItem: Sendable, Equatable, Identifiable {
 }
 
 public enum ConsentRecordRead: Sendable, Equatable {
-    /// 403 / not admitted: hide 我同意过的.
+    /// 403 / not admitted: hide 同意记录.
     case notOffered
     case failed
     case page([ConsentRecordItem], next: String?)
@@ -99,7 +99,7 @@ struct PrivacyYourDataGroup: View {
                         }
                     }
                     if consentOffered {
-                        AccountRow(title: C("我同意过的", "What I agreed to"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
+                        AccountRow(title: C("同意记录", "Consent history"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
                             hub.go("consent-record")
                         }
                     }

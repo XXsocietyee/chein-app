@@ -988,7 +988,7 @@ enum L04GoalsLive {
             status = L04Copy.c("已结束", "Ended")
             tone = .off
         case .cancelled:
-            status = L04Copy.c("已取消", "Cancelled")
+            status = L04Copy.c("已取消", "Canceled")
             tone = .off
         }
         return L04Goal(

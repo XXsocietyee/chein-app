@@ -87,7 +87,7 @@ enum L20EN {
         "已更换商家": "Merchant changed",
         "已豁免取消": "Cancellation waived",
         "预约状态：待使用": "Reservation: ready to use",
-        "已取消预约": "Reservation cancelled",
+        "已取消预约": "Reservation canceled",
         "评价已提交，审核通过后公开": "Review submitted. It goes public after review",
         "已是最新": "Already up to date",
         "没有更多评价了": "No more reviews",

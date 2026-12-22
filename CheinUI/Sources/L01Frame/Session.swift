@@ -710,7 +710,7 @@ final class L01Session: ObservableObject {
                 self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存", en: "Saved") : CheinCopy(zh: "这条内容暂时不能保存", en: "This post can't be saved right now"))
             },
             L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in
-                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "这条内容暂时没有链接", en: "This post has no link right now"))
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "该内容暂无链接", en: "No link for this post yet"))
             },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
             // QA-166: a card with no server id cannot be blocked or reported; outside previews say so instead of a fake success.
@@ -1423,7 +1423,7 @@ struct L01LinkedPage: View {
     @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             L01PushedHeader(title: L01Copy.title(id))
-            L01Text(CheinCopy(zh: "这个页面暂时打不开，请稍后再试", en: "This page can't be opened right now. Try again later."))
+            L01Text(CheinCopy(zh: "页面暂时无法打开，请稍后重试", en: "This page can't be opened right now. Try again later."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
