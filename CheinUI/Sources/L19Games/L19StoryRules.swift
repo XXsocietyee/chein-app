@@ -443,7 +443,9 @@ public struct L19StoryProgress: Codable, Hashable, Sendable {
         if rule.check != nil, result == nil { throw L19StoryError.notRolled }
         var consumed: [String] = []
         if rule.consumesRequired {
-            for id in rule.requires where backpack.remove(id) { consumed.append(id) }
+            for id in rule.requires {
+                if backpack.remove(id) { consumed.append(id) }
+            }
         }
         var gifts: [String] = []
         if result?.outcome.passed ?? true || rule.grantsOnFail { gifts = rule.grants }

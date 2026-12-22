@@ -200,20 +200,20 @@ final class L19Narrator: NSObject, ObservableObject {
     private func stop() {
         #if canImport(AVFoundation) && !os(watchOS)
         speaking = nil
-        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        if synthesizer.isSpeaking { _ = synthesizer.stopSpeaking(at: .immediate) }
         #endif
     }
 
     private func pauseAudio() {
         #if canImport(AVFoundation) && !os(watchOS)
-        if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
+        if synthesizer.isSpeaking { _ = synthesizer.pauseSpeaking(at: .word) }
         #endif
     }
 
     private func speak(_ line: L19NarrationLine) {
         #if canImport(AVFoundation) && !os(watchOS)
         if speaking == line {
-            if synthesizer.isPaused { synthesizer.continueSpeaking() }
+            if synthesizer.isPaused { _ = synthesizer.continueSpeaking() }
             return
         }
         #if os(iOS)
@@ -221,7 +221,7 @@ final class L19Narrator: NSObject, ObservableObject {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
-        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        if synthesizer.isSpeaking { _ = synthesizer.stopSpeaking(at: .immediate) }
         let text = lang == .en && !line.en.isEmpty ? line.en : line.zh
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: lang == .en ? "en-US" : "zh-CN")
