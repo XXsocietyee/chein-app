@@ -189,6 +189,7 @@ public enum CheinApp {
         CheinPhoneLinkSample.form = L01PhoneLinkSampleHost.form
         #endif
         CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
+        U3GameChannelEntry.install()
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
