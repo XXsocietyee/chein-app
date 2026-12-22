@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Team run section of the hint dialog and run header (contract §4 / §25.1).
@@ -249,6 +250,9 @@ import SwiftUI
 extension AppSession {
     /// The team pool for one stop (or `nodeID == 0` for run-level shared score/timer/pool bar) of a run.
     func teamPoolHint(topicID: Int?, nodeID: Int, runTeamID: Int? = nil) -> TeamPoolHintModel? {
+        // 1.0: the team pool is not served (`api/team/pool*`, CheinUnservedFeature.teamPool). No model: the help section,
+        // the run status and the read the station page sends on opening all stay away.
+        guard CheinUnservedFeature.teamPool.isShown else { return nil }
         guard let topicID, topicID > 0, nodeID >= 0, let configuration = regionalConfiguration?.apiConfiguration,
               let context = currentRuntimeDependencyContext, composition.playerWriteGrant(context) != nil else { return nil }
         let service = TeamPoolService(configuration: configuration, transport: runtimeHTTPTransport, token: { [weak self] in
