@@ -117,7 +117,7 @@
     return `<div class="lg-cl3">${rows.join('')}</div>`;
   };
   const ring = (s) => {
-    const T = { idle: ['长按', ''], hold: ['长按', ''], on: ['已停止', s.at], fail: ['发送失败', ''] }[s.stop];
+    const T = { idle: ['停止全队', '长按'], hold: ['停止全队', '长按'], on: ['已停止', s.at], fail: ['发送失败', ''] }[s.stop];
     return `<button type="button" class="lg-rg" data-lg="ring" aria-label="长按停止全队"><svg class="o" viewBox="0 0 216 216" aria-hidden="true"><circle cx="108" cy="108" r="104" stroke="#3a3a3c"/><circle class="p" cx="108" cy="108" r="104" stroke="#fff" stroke-dasharray="654" stroke-dashoffset="${654 * (1 - (s.stop === 'hold' ? s.k : s.stop === 'on' ? 1 : 0))}" stroke-linecap="round"/></svg><b>${T[0]}</b><small>${esc(T[1])}</small></button>`;
   };
   const msg = (s) => ({
@@ -225,8 +225,8 @@
         let t0 = 0, on = false, held = false;
         const D = 800;
         const run = (t) => { const k = Math.min(1, (t - t0) / D); p.style.strokeDashoffset = 654 * (1 - k); if (k < 1) raf = requestAnimationFrame(run); else { on = false; held = true; sendStop(); } };
-        const down = () => { if (on || s.stop === 'on') return; if (RM()) return; on = true; sm.textContent = ''; t0 = performance.now(); raf = requestAnimationFrame(run); };
-        const up = () => { if (!on) return; on = false; cancelAnimationFrame(raf); p.style.strokeDashoffset = 654; sm.textContent = ''; };
+        const down = () => { if (on || s.stop === 'on') return; if (RM()) return; on = true; sm.textContent = '长按'; t0 = performance.now(); raf = requestAnimationFrame(run); };
+        const up = () => { if (!on) return; on = false; cancelAnimationFrame(raf); p.style.strokeDashoffset = 654; sm.textContent = s.stop === 'fail' ? '' : '长按'; };
         b.addEventListener('pointerdown', down);
         ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => b.addEventListener(n, up));
         b.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); down(); } });
