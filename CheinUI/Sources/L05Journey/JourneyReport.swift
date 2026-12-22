@@ -180,6 +180,8 @@ struct JourneyReportPage: View {
     /// registered; then `route` / `extras` above are ignored and every value comes from the provider.
     var params: [String: String] = [:]
     @State private var live = JourneyReportLiveState()
+    /// One refresh at a time; the shown report stays while it runs.
+    @State private var refreshing = false
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
@@ -365,22 +367,74 @@ struct JourneyReportPage: View {
             return
         }
         guard let value = live.report else { return }
+        await loadParts(provider, ask: ask, report: value, account: account, keepOnFailure: false)
+    }
+
+    /// Memory + play together, then nearby (finished runs only). On a refresh (`keepOnFailure`) a part that fails
+    /// keeps what was already shown.
+    private func loadParts(_ provider: JourneyReportData, ask: JourneyReportAsk, report value: JourneyReportLive,
+                           account: String, keepOnFailure: Bool) async {
         async let memory = provider.journeyReportMemory(ask, runID: value.runID)
         async let play = provider.journeyReportPlay(ask, runID: value.runID)
         let (memoryLoad, playLoad) = await (memory, play)
         guard !Task.isCancelled, provider.journeyReportAccount == account, live.report == value else { return }
-        switch memoryLoad {
-        case .loaded(let moments): live.memory = moments.moments.isEmpty && moments.participants == nil ? .empty : .ready(moments)
-        case .empty: live.memory = .empty
-        case .failed, .loading: live.memory = .failed
+        let nextMemory = JourneyReportLiveState.Memory(memoryLoad)
+        if !(keepOnFailure && nextMemory == .failed && live.memory.value != nil) { live.memory = nextMemory }
+        if case .loaded(let read) = playLoad {
+            live.play = read
+        } else if !keepOnFailure {
+            live.play = nil
         }
-        if case .loaded(let value) = playLoad { live.play = value }
         live.route = JourneyReportLiveMapping.route(report: value, play: live.play, memory: live.memory.value)
-        live.extras = JourneyReportLiveMapping.extras(play: live.play, nearby: nil)
+        // Choices now; on a refresh the nearby card already shown stays until the new read answers.
+        var extras = JourneyReportLiveMapping.extras(play: live.play, nearby: nil) ?? JourneyReportExtras()
+        extras.nearby = keepOnFailure ? live.extras?.nearby : nil
+        live.extras = extras.choices.isEmpty && extras.nearby == nil ? nil : extras
         guard value.finished, !value.inProgress else { return }
         let nearby = await provider.journeyReportNearby(ask, report: value, play: live.play)
         guard !Task.isCancelled, provider.journeyReportAccount == account, live.report == value else { return }
         live.extras = JourneyReportLiveMapping.extras(play: live.play, nearby: nearby)
+    }
+
+    /// 刷新结果: read the head again while the shown report stays. A new head for the same account replaces it;
+    /// a failed read keeps the page as it is and says so once.
+    private func refreshLive() {
+        guard !refreshing, report != nil else { return }
+        refreshing = true
+        Task {
+            await refreshNow()
+            refreshing = false
+        }
+    }
+
+    private func refreshNow() async {
+        guard let provider, let ask = JourneyReportAsk.from(params), let account = provider.journeyReportAccount else {
+            toast = Self.refreshFailed
+            return
+        }
+        let head = await provider.journeyReport(ask)
+        guard provider.journeyReportAccount == account else { return }
+        guard live.applyRefresh(head, account: account), let value = live.report else {
+            toast = Self.refreshFailed
+            return
+        }
+        state = JourneyReportLiveMapping.state(value)
+        await loadParts(provider, ask: ask, report: value, account: account, keepOnFailure: true)
+    }
+
+    private static let refreshFailed = CheinCopy(zh: "刷新失败，仍显示上次的结果", en: "Couldn't refresh. Showing the last result.")
+
+    /// The memory sheet's 重试: reads only the memory again.
+    private func retryMemory() {
+        guard let provider, let ask = JourneyReportAsk.from(params), let account = provider.journeyReportAccount,
+              let value = report else { return }
+        live.memory = .loading
+        Task {
+            let load = await provider.journeyReportMemory(ask, runID: value.runID)
+            guard provider.journeyReportAccount == account, live.report == value else { return }
+            live.memory = JourneyReportLiveState.Memory(load)
+            live.route = JourneyReportLiveMapping.route(report: value, play: live.play, memory: live.memory.value)
+        }
     }
 
     /// Signed out or switched account while the page was away: drop what was read and read again.
@@ -606,7 +660,7 @@ struct JourneyReportPage: View {
         }
     }
 
-    private var pill: CheinCopy {
+    private var pill: CheinCopy? {
         if let report { return JourneyReportLiveMapping.pill(report) }
         if inProgress { return CheinCopy(zh: "进行中", en: "In progress") }
         if legacy { return CheinCopy(zh: "主题记录", en: "Theme record") }
@@ -645,7 +699,7 @@ struct JourneyReportPage: View {
         L05RptCTA(vertical: typeSize.isAccessibilitySize || inProgress) {
             if inProgress {
                 L05BusyButton(title: CheinCopy(zh: "刷新结果", en: "Refresh results"), kind: .secondary) {
-                    if isLive { reloadLive() } else { toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date") }
+                    if isLive { refreshLive() } else { toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date") }
                 }
             } else if isLive {
                 // 结算 stays out until `journey-settle` has a live page (it would open 链接已失效 today).
@@ -734,14 +788,22 @@ struct JourneyReportPage: View {
     @ViewBuilder
     private var livePhoto: some View {
         if let photo = live.photo, let url = URL(string: photo) {
-            AsyncImage(url: url) { image in
-                image.resizable().aspectRatio(contentMode: .fit)
-            } placeholder: {
-                ProgressView().tint(CheinColor.textPrimary).frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().aspectRatio(contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+                case .failure:
+                    L05Text(copy: CheinCopy(zh: "照片暂未加载", en: "Photo hasn't loaded"), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                @unknown default:
+                    ProgressView()
+                        .tint(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
-            .accessibilityElement()
-            .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
         }
     }
 
@@ -759,7 +821,7 @@ struct JourneyReportPage: View {
             VStack(spacing: CheinSpace.side) {
                 L05Text(copy: CheinCopy(zh: "回忆暂未加载", en: "Memories haven't loaded"), style: .body, weight: .bold, align: .center)
                     .frame(maxWidth: .infinity)
-                L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry")) { reloadLive() }
+                L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry")) { retryMemory() }
             }
             .padding(.vertical, CheinSpace.sectionTop)
         case .ready(let memory):
@@ -900,4 +962,24 @@ struct JourneyReportLiveState: Equatable {
     }
 
     func loadKey(_ ask: JourneyReportAsk?) -> LoadKey { LoadKey(ask: ask, reload: reload) }
+
+    /// A refresh result. Only a new report for the same account replaces the shown one (and its route, keeping the
+    /// play and memory already read); a failure, an empty answer or another account's report leaves everything as it
+    /// is. Returns whether it replaced.
+    mutating func applyRefresh(_ head: CheinLoad<JourneyReportLive>, account: String) -> Bool {
+        guard report != nil, case .loaded(let value) = head, value.account == account else { return false }
+        report = value
+        route = JourneyReportLiveMapping.route(report: value, play: play, memory: memory.value)
+        return true
+    }
+}
+
+extension JourneyReportLiveState.Memory {
+    init(_ load: CheinLoad<JourneyReportLiveMemory>) {
+        switch load {
+        case .loaded(let memory): self = memory.moments.isEmpty && memory.participants == nil ? .empty : .ready(memory)
+        case .empty: self = .empty
+        case .failed, .loading: self = .failed
+        }
+    }
 }

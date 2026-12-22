@@ -434,25 +434,20 @@ import L05Journey
     }
 
     /// Stops with their coordinates, and the choices of the signed-in player's OWN route state (the route-state read
-    /// is per account; a teammate's log is never read). The route state describes the current session of this
-    /// topic: when it names another session than the report's run, its choices are dropped.
+    /// is per account; a teammate's log is never read). `sessionId` and the report's `runId` are the same id
+    /// (`topic_route_session.id`); the choices show only when both are present and equal (`JourneyReportOwnRun`).
     static func play(_ base: PlayNodesResult, runID: String?) -> JourneyReportLivePlay {
         let stops = base.nodes.map { node in
             JourneyReportLiveStop(nodeID: node.id, name: node.name, latitude: node.latitude, longitude: node.longitude)
         }
         var choices: [JourneyReportLiveChoice] = []
-        if let route = base.routeState, let log = route.decisionLog, ownRun(route.sessionID, runID: runID) {
+        if let route = base.routeState, let log = route.decisionLog, JourneyReportOwnRun.matches(sessionID: route.sessionID, runID: runID) {
             choices = log.entries.map { entry in
                 JourneyReportLiveChoice(fromNodeID: entry.fromNodeID, toNodeID: entry.toNodeID, at: entry.recordedAt?.displayText)
             }
         }
         // No saved-track read and no walked distance exist for a play run today: left empty / nil.
         return JourneyReportLivePlay(topicName: base.topicName, stops: stops, choices: choices)
-    }
-
-    static func ownRun(_ sessionID: Int?, runID: String?) -> Bool {
-        guard let sessionID, let runID else { return true }
-        return String(sessionID) == runID
     }
 
     // MARK: Nearby

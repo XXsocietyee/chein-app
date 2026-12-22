@@ -12,10 +12,11 @@ private func node(_ id: String, _ name: String?, photo: String? = nil, score: In
 
 private func report(
     nodes: [JourneyReportLiveNode] = [], account: String = "7", inProgress: Bool = false, legacy: Bool = false,
-    nodesText: String? = "2/3", elapsedText: String? = "1:42", score: Int? = 905
+    nodesText: String? = "2/3", elapsedText: String? = "1:42", score: Int? = 905,
+    result: JourneyReportLive.Result?? = .none
 ) -> JourneyReportLive {
     JourneyReportLive(
-        account: account, legacy: legacy, result: inProgress ? .inProgress : .cleared, finished: !inProgress, inProgress: inProgress,
+        account: account, legacy: legacy, result: result ?? (inProgress ? .inProgress : .cleared), finished: !inProgress, inProgress: inProgress,
         dateText: "12月10日", nodesText: nodesText, elapsedText: elapsedText, score: score, rank: 3,
         penaltyText: "-30", backpackItems: 2, runID: "55", activityID: "9", topicID: "4", nodes: nodes, shareURL: nil
     )
@@ -155,7 +156,8 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     #expect(JourneyReportLiveMapping.state(report()) == "normal")
     #expect(JourneyReportLiveMapping.state(report(inProgress: true)) == "in-progress")
     #expect(JourneyReportLiveMapping.state(report(legacy: true)) == "legacy")
-    #expect(JourneyReportLiveMapping.pill(report(legacy: true)).zh == "主题记录")
+    #expect(JourneyReportLiveMapping.pill(report(legacy: true))?.zh == "主题记录")
+    #expect(JourneyReportLiveMapping.pill(report())?.zh == "通关")
     for failure in JourneyReportFailure.allCases {
         #expect(JourneyReportFailure.state(failure.rawValue) == failure.rawValue)
     }
@@ -186,4 +188,51 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     #expect(L05Entry.resolve("journey-settle", hosted: true) == .missing("missing-param"))
     #expect(L05Entry.resolve("journey-seats", hosted: true) == .missing("missing-param"))
     CheinData.reset()
+}
+
+// MARK: Review 12-22
+
+@Test func liveReportPillForNotStartedAndForNoResult() {
+    #expect(JourneyReportLiveMapping.pill(report(result: .some(.notStarted)))?.zh == "未开始")
+    #expect(JourneyReportLiveMapping.pill(report(result: .some(.notStarted)))?.en == "Not started")
+    #expect(JourneyReportLiveMapping.pill(report(result: .some(.ended)))?.zh == "已结束")
+    // No result from the server → no pill.
+    #expect(JourneyReportLiveMapping.pill(report(result: .some(nil))) == nil)
+}
+
+/// `runId` and `sessionId` are both `topic_route_session.id`: choices only when both are there and equal.
+@Test func liveReportOwnRunNeedsBothIds() {
+    #expect(JourneyReportOwnRun.matches(sessionID: 55, runID: "55"))
+    #expect(!JourneyReportOwnRun.matches(sessionID: 55, runID: "56"))
+    #expect(!JourneyReportOwnRun.matches(sessionID: 55, runID: nil))
+    #expect(!JourneyReportOwnRun.matches(sessionID: 55, runID: " "))
+    #expect(!JourneyReportOwnRun.matches(sessionID: nil, runID: "55"))
+    #expect(!JourneyReportOwnRun.matches(sessionID: nil, runID: nil))
+}
+
+@Test func liveReportFailedRefreshKeepsTheReport() {
+    let shown = report(nodes: [node("1", "甲")])
+    var state = JourneyReportLiveState()
+    state.report = shown
+    state.route = JourneyReportLiveMapping.route(report: shown, play: nil, memory: nil)
+    let before = state
+
+    #expect(!state.applyRefresh(.failed(message: "error"), account: "7"))
+    #expect(state == before)
+    #expect(!state.applyRefresh(.empty, account: "7"))
+    #expect(state == before)
+    // Another account's answer never replaces it.
+    #expect(!state.applyRefresh(.loaded(report(nodes: [node("2", "乙")], account: "8")), account: "7"))
+    #expect(state == before)
+
+    let next = report(nodes: [node("1", "甲"), node("2", "乙")], nodesText: "3/3")
+    #expect(state.applyRefresh(.loaded(next), account: "7"))
+    #expect(state.report == next)
+    #expect(state.route?.stops.count == 2)
+}
+
+@Test func liveReportRefreshNeedsAShownReport() {
+    var empty = JourneyReportLiveState()
+    #expect(!empty.applyRefresh(.loaded(report()), account: "7"))
+    #expect(empty.report == nil)
 }

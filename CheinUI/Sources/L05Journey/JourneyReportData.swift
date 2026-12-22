@@ -237,6 +237,17 @@ public struct JourneyReportLivePlay: Sendable, Equatable {
     }
 }
 
+/// Whether the route state's choices belong to the report's run. In the backend both ids are
+/// `topic_route_session.id` (`PlayerRunReportApplication`: `vo.setRunId(session.getId())`;
+/// `TopicRouteRuntimeServiceImpl`: `view.setSessionId(session.getId())`), so they are compared as the same id.
+/// Both must be present and equal: a report without a run id (a theme record) never shows a session's choices.
+public enum JourneyReportOwnRun {
+    public static func matches(sessionID: Int?, runID: String?) -> Bool {
+        guard let sessionID, let runID = runID?.trimmingCharacters(in: .whitespacesAndNewlines), !runID.isEmpty else { return false }
+        return String(sessionID) == runID
+    }
+}
+
 // MARK: - Nearby (附近还有一条)
 
 public struct JourneyReportLiveNearby: Sendable, Equatable {
@@ -367,13 +378,17 @@ enum JourneyReportLiveMapping {
         return items
     }
 
-    static func pill(_ report: JourneyReportLive) -> CheinCopy {
+    /// Nil when the server sent no result: no pill rather than a guessed one.
+    static func pill(_ report: JourneyReportLive) -> CheinCopy? {
         if report.inProgress { return CheinCopy(zh: "进行中", en: "In progress") }
         if report.legacy { return CheinCopy(zh: "主题记录", en: "Theme record") }
         switch report.result {
         case .cleared: return CheinCopy(zh: "通关", en: "Cleared")
         case .assisted: return CheinCopy(zh: "协助完成", en: "Completed with help")
-        case .ended, .notStarted, .inProgress, nil: return CheinCopy(zh: "已结束", en: "Ended")
+        case .ended: return CheinCopy(zh: "已结束", en: "Ended")
+        case .inProgress: return CheinCopy(zh: "进行中", en: "In progress")
+        case .notStarted: return CheinCopy(zh: "未开始", en: "Not started")
+        case nil: return nil
         }
     }
 
