@@ -238,6 +238,8 @@ public struct L06PostComposeImage: Sendable {
 public protocol L06MessagesData: AnyObject {
     /// False for a guest; pages that need sign-in show their prototype signed-out state.
     var isSignedIn: Bool { get }
+    /// The signed-in account, for what the phone keeps per account (the post draft); nil for a guest.
+    var accountID: Int? { get }
     /// The signed-in player's nickname for the composer header; nil when unknown (no sample name stands in).
     var viewerName: String? { get }
 
@@ -267,6 +269,8 @@ public protocol L06MessagesData: AnyObject {
 }
 
 extension L06MessagesData {
+    public var accountID: Int? { nil }
+
     public func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage],
                             progress: @escaping @MainActor (_ started: Int, _ total: Int) -> Void) async -> L06PostComposePrepared {
         await preparePost(body: body, visibility: visibility, editingPostID: editingPostID, images: images)
