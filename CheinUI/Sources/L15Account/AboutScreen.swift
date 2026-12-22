@@ -20,6 +20,9 @@ struct AboutScreen: View {
     @State private var checking = false
     /// Live bundle facts, filing number and contact; nil keeps the prototype lines.
     @State private var live: L15SettingsAbout?
+    /// G3: the paused city game (its row says 继续) and the game tapped while another one is paused.
+    @ObservedObject private var pausedGame = CheinPausedGame.shared
+    @State private var openingGame: String?
 
     init(state: String) {
         self.state = state
@@ -185,11 +188,18 @@ struct AboutScreen: View {
         AccountSectionTitle(title: C("城市游戏 · 仅测试版", "City games · TestFlight only"))
         AccountGroup(rise: 2) {
             ForEach(CheinCityGames.pages, id: \.self) { page in
-                AccountRow(title: Self.gameTitle(page), value: C("本地试玩", "Local game · In Chinese"), systemImage: Self.gameSymbol(page), action: {
-                    hub.go(CheinLink.to(page))
+                AccountRow(title: Self.gameTitle(page), value: Self.gameValue(continues: CheinGamePause.continues(page, paused: pausedGame.pageID)), systemImage: Self.gameSymbol(page), action: {
+                    openingGame = page
                 })
             }
         }
+        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: hub.lang) { hub.go(CheinLink.to($0)) })
+        .onAppear { pausedGame.refresh() }
+    }
+
+    /// Owner decision 12-22: these rows always say 本地试玩, also while the game is paused.
+    private static func gameValue(continues: Bool) -> CheinCopy {
+        continues ? C("继续 · 本地试玩", "Continue · Local game") : C("本地试玩", "Local game · In Chinese")
     }
 
     private static func gameTitle(_ page: String) -> CheinCopy {

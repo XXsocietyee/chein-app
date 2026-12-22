@@ -84,7 +84,9 @@ class LanguageNotice(unittest.TestCase):
 
     def test_about_rows_say_in_chinese(self):
         about = code('CheinUI/Sources/L15Account/AboutScreen.swift')
-        self.assertIn('value: C("本地试玩", "Local game · In Chinese")', about)
+        self.assertIn('C("本地试玩", "Local game · In Chinese")', about)
+        # A paused game's row still says 本地试玩 (owner decision 12-22).
+        self.assertIn('C("继续 · 本地试玩", "Continue · Local game")', about)
         self.assertNotIn('"Local game"', about)
 
 
