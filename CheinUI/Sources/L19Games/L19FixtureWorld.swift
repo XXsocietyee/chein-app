@@ -35,6 +35,27 @@ public enum L19FixtureWorld {
         #endif
     }
 
+    /// QA-290: the live app was launched with `--fixture-world` and the fixture is installed (Debug only; false in
+    /// Release). CheinHost installs the fixture without the argument, and unit tests never pass it, so neither sees true.
+    public static var opensPages: Bool {
+        #if DEBUG
+        return active && launchRequested
+        #else
+        return false
+        #endif
+    }
+
+    /// QA-290: the one check every gameplay redirect and preview gate shares. True only for a page hosted in the live
+    /// app's frame (`hosted`: `cheinSessionPage != nil`) while `fixture` is on; such a page renders its own native view
+    /// instead of redirecting to the live list it borrows. `fixture` defaults to `opensPages`; tests pass it explicitly.
+    public static func opensNative(hosted: Bool, fixture: Bool = opensPages) -> Bool {
+        #if DEBUG
+        return hosted && fixture
+        #else
+        return false
+        #endif
+    }
+
     /// Finds `gameplay-fixture-1220.json` in `bundle` and installs it. Returns false when it is missing or malformed.
     @discardableResult
     public static func installFromBundle(_ bundle: Bundle = .main) -> Bool {
@@ -117,7 +138,8 @@ public enum L19FixtureWorld {
     }
     #endif
 
-    /// Tests only.
+    #if DEBUG
+    /// Tests only (Debug): removes an installed fixture so it cannot leak into other tests.
     static func reset() {
         themes = nil
         tickets = []
@@ -125,6 +147,7 @@ public enum L19FixtureWorld {
         activePlayTitle = nil
         kits = []
     }
+    #endif
 }
 
 // MARK: - The fixture's JSON shape
