@@ -319,6 +319,8 @@ final class L01Session: ObservableObject {
             case "muted":
                 channelServer = "c1"
                 mutedServers.insert("c1")
+            case "live": channelServer = "101"
+            case "live-dm": channelServer = "dm"
             case "empty", "offline", "normal", "loading", "signed-out":
                 channelServer = "c1"
                 mutedServers.remove("c1")
