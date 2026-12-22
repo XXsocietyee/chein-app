@@ -38,7 +38,14 @@ public final class CheinImagePipeline: @unchecked Sendable {
     /// The last decoded key per source, so a re-created view (a recycled list row) can draw synchronously.
     private var latestKey: [String: String] = [:]
     private var decoding: [String: Task<CGImage?, Never>] = [:]
-    private var downloading: [String: Task<Data?, Never>] = [:]
+    private var downloading: [String: ByteFlight] = [:]
+
+    /// One shared read or download and how many callers still wait for it.
+    private final class ByteFlight {
+        let task: Task<Data?, Never>
+        var waiters = 0
+        init(_ task: Task<Data?, Never>) { self.task = task }
+    }
 
     init() {
         decoded.totalCostLimit = 96 * 1024 * 1024
@@ -56,7 +63,7 @@ public final class CheinImagePipeline: @unchecked Sendable {
     // MARK: - Loading
 
     /// The picture decoded for a box of `points` at `scale` (aspect-fill coverage, so it is sharp for `.fill` and
-    /// `.fit`). A zero box decodes the full picture. Concurrent calls for the same picture and size share one decode.
+    /// `.fit`). An unknown box decodes at most `unknownBoxPixels` on the longest side, never at full size. Concurrent calls for the same picture and size share one decode.
     public func image(_ source: Source, points: CGSize, scale: CGFloat) async -> CGImage? {
         guard let data = await data(for: source) else { return nil }
         if Task.isCancelled { return nil }
@@ -103,16 +110,77 @@ public final class CheinImagePipeline: @unchecked Sendable {
     private func data(for source: Source) async -> Data? {
         let key = source.id as NSString
         if let hit = bytes.object(forKey: key) { return hit as Data }
-        let task: Task<Data?, Never> = lock.withLock {
-            if let running = downloading[source.id] { return running }
-            let started = Task.detached(priority: .userInitiated) { await Self.read(source) }
-            downloading[source.id] = started
-            return started
+        let flight: ByteFlight = lock.withLock {
+            let flight: ByteFlight
+            if let running = downloading[source.id] {
+                flight = running
+            } else {
+                flight = ByteFlight(Task.detached(priority: .userInitiated) { await Self.read(source) })
+                downloading[source.id] = flight
+            }
+            flight.waiters += 1
+            return flight
         }
-        let data = await task.value
-        lock.withLock { downloading[source.id] = nil }
+        // PERF-1224 review: a view that leaves stops waiting at once; the last one to leave cancels the download.
+        let data = await Self.wait(for: flight.task)
+        let cancelled = Task.isCancelled
+        lock.withLock {
+            flight.waiters -= 1
+            if downloading[source.id] === flight, data != nil || flight.waiters == 0 {
+                downloading[source.id] = nil
+            }
+            if cancelled, data == nil, flight.waiters == 0 { flight.task.cancel() }
+        }
         if let data { bytes.setObject(data as NSData, forKey: key, cost: data.count) }
         return data
+    }
+
+    /// Awaits a shared read, returning nil as soon as the caller is cancelled.
+    private static func wait(for task: Task<Data?, Never>) async -> Data? {
+        let gate = ResumeOnce()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+                gate.install(continuation)
+                Task { gate.resume(await task.value) }
+            }
+        } onCancel: {
+            gate.resume(nil)
+        }
+    }
+
+    /// Resumes a continuation exactly once, whichever of completion or cancellation comes first.
+    private final class ResumeOnce: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Data?, Never>?
+        private var pending: Data??
+        private var done = false
+
+        func install(_ continuation: CheckedContinuation<Data?, Never>) {
+            lock.lock()
+            if let pending {
+                done = true
+                self.pending = nil
+                lock.unlock()
+                continuation.resume(returning: pending)
+                return
+            }
+            self.continuation = continuation
+            lock.unlock()
+        }
+
+        func resume(_ value: Data?) {
+            lock.lock()
+            guard !done else { lock.unlock(); return }
+            guard let continuation else {
+                if pending == nil { pending = .some(value) }
+                lock.unlock()
+                return
+            }
+            done = true
+            self.continuation = nil
+            lock.unlock()
+            continuation.resume(returning: value)
+        }
     }
 
     private static func read(_ source: Source) async -> Data? {
@@ -139,19 +207,26 @@ public final class CheinImagePipeline: @unchecked Sendable {
 
     // MARK: - Decoding
 
+    /// The longest side decoded while a view's box is still unknown (0 x 0): about a phone screen's width at 3x,
+    /// so a first layout pass never decodes a large remote picture at full size.
+    static let unknownBoxPixels = 1600
+
     /// The longest side, in pixels, that covers `points` at `scale` (rounded up to 64 px so small layout changes
-    /// reuse one decode), or nil for the full picture (no box, or the box needs the full resolution anyway).
+    /// reuse one decode), or nil for the full picture (the box needs the full resolution anyway). A box with one
+    /// known side covers that side; an unknown box is capped at `unknownBoxPixels`.
     static func maxPixel(_ source: CGImageSource, points: CGSize, scale: CGFloat) -> Int? {
-        guard points.width > 0, points.height > 0, scale > 0,
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               var width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
               var height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
               width > 0, height > 0 else { return nil }
         if let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue, orientation >= 5 {
             swap(&width, &height)
         }
-        let cover = max(Double(points.width) / width, Double(points.height) / height)
         let longest = max(width, height)
+        guard scale > 0, points.width > 0 || points.height > 0 else {
+            return Int(longest) > unknownBoxPixels ? unknownBoxPixels : nil
+        }
+        let cover = max(Double(max(points.width, 0)) / width, Double(max(points.height, 0)) / height)
         let needed = (longest * cover * Double(scale)).rounded(.up)
         let bucketed = Int((needed / 64).rounded(.up)) * 64
         return bucketed >= Int(longest) ? nil : bucketed
@@ -224,7 +299,8 @@ public struct CheinAsyncImage<Content: View>: View {
                 guard let url else { return }
                 let key = CheinImageBox(box, scale: displayScale)
                 if key.isEmpty {
-                    // Not laid out yet: give layout a frame to report the box before decoding at full size.
+                    // Not laid out yet: give layout a frame to report the box. If it stays unknown, the pipeline
+                    // decodes with the known side, or at most `unknownBoxPixels`, never at full size.
                     try? await Task.sleep(nanoseconds: 50_000_000)
                     if Task.isCancelled { return }
                 }
