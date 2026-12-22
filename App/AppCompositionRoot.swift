@@ -585,7 +585,7 @@ extension KeychainTokenStore: AppTokenStorage {}
             self.profileFavoriteRemovalAccesses = { [gates] context, scope in
                 gates.profileFavoriteRemoval(context, scope: scope)
             }
-            self.memberRoleInfoReadApproval = { [gates] context in gates.playerReads.memberRole(context) }; self.ownMediaReadApproval = { [gates] context in gates.playerReads.ownMediaList(context) }
+            self.memberRoleInfoReadApproval = { [gates] context in gates.playerReads.memberRole(context) }; self.ownMediaReadApproval = { [gates] context in gates.playerReads.ownMediaList(context) }; self.profileFollowListApproval = { [gates] context in gates.playerReads.followList(context) }
             self.roamPrivateToolsWriteAccess = { [gates] context in
                 gates.roamPrivateToolsWrite(context)
             }
