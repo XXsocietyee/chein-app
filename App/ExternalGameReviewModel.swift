@@ -280,9 +280,9 @@ import QuestifyCore
         return ok
     }
 
-    func startPlaySession(gameID: String, nodeID: Int? = nil, topicID: Int? = nil, activityID: Int? = nil, session: ExternalGameSessionBridge?) async -> ExternalGameSessionTicket? {
+    func startPlaySession(gameID: String, expectedSHA256: String, nodeID: Int? = nil, topicID: Int? = nil, activityID: Int? = nil, session: ExternalGameSessionBridge?) async -> ExternalGameSessionTicket? {
         guard let client = client(session), let token = session?.token else { return nil }
-        return await client.startSession(gameID: gameID, nodeID: nodeID, topicID: topicID, activityID: activityID, token: token)
+        return await client.startSession(gameID: gameID, expectedSHA256: expectedSHA256, nodeID: nodeID, topicID: topicID, activityID: activityID, token: token)
     }
 
     func submitSignedResult(ticket: ExternalGameSessionTicket, passed: Bool, score: Int?, durationMs: Int64, digest: String? = nil, session: ExternalGameSessionBridge?) async -> ExternalGameResultOutcome? {

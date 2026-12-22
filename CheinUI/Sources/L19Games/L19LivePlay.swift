@@ -155,7 +155,7 @@ struct L19LiveStopSheet: View {
     }
 
     private var busy: Bool { model.liveBusy != nil }
-    private var canSubmit: Bool { model.livePlay?.canSubmit == true }
+    private var canSubmit: Bool { model.livePlay?.canSubmit == true && model.liveStation(stationID)?.kit != true }
 
     @ViewBuilder
     private func actions(_ station: L19PlayStation) -> some View {

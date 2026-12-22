@@ -362,6 +362,8 @@ public struct PlayNodesResult: Decodable, Equatable {
     /// Optional theme facts from the same `/api/play/nodes` object. Missing keys stay empty.
     /// A bad `look_json` or cover does not fail the route.
     public let themeFacts: PlayThemeServerFacts
+    /// A frozen snapshot and a live publication can have the same number.
+    public let contentVersion: String?
     /// The viewer's `play_team` id for a team run (channels contract §5, item 17). Nil when absent or malformed;
     /// a bad value never fails the route.
     public let teamID: Int?
@@ -382,12 +384,20 @@ public struct PlayNodesResult: Decodable, Equatable {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
         case topicAiGenerated, productType, topicCover, topicAudioUrl
+        case contentSnapshotVersion, publishedConfigVersion
         case look
         case lookJSON = "look_json"
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly, puzzlePersonalBest
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let frozen = (try? c.decode(PlayWireValue.self, forKey: .contentSnapshotVersion))?.tolerantInteger, frozen > 0 {
+            contentVersion = "s\(frozen)"
+        } else if let published = (try? c.decode(PlayWireValue.self, forKey: .publishedConfigVersion))?.tolerantInteger, published > 0 {
+            contentVersion = "p\(published)"
+        } else {
+            contentVersion = nil
+        }
         eggs = JourneyEgg.project((try? c.decode(PlayWireValue.self, forKey: .eggs)) ?? .null)
         topicID = try c.playInt(.topicId); topicName = try c.decodeIfPresent(String.self, forKey: .topicName)
         topicDescription = try c.decodeIfPresent(String.self, forKey: .topicDesc)

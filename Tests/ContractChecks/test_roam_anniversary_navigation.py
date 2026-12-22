@@ -1,7 +1,7 @@
 """C3 anniversary -> current route -> return source contracts.
 
 Static only: these checks do not compile Swift or run the app. They pin the
-entry-to-result chain across the three Roam views owned by this lane; the
+entry-to-result chain across the passport and history hosts; the
 production SessionRoam host injection is deliberately NOT applied here.
 """
 from pathlib import Path
@@ -21,13 +21,22 @@ class RoamAnniversaryNavigationContracts(unittest.TestCase):
         cls.views = read('App/RoamPassportToolsViews.swift')
         cls.home = read('App/RoamHomeTabsView.swift')
         cls.hub = read('App/RoamExperienceHubView.swift')
+        cls.history = read('App/RoamHistoryViews.swift')
+        cls.history_row = read('App/RoamSubpageParityViews.swift').split(
+            '@MainActor struct RoamHistoryToolsRow: View {', 1)[1].split('\n}\n', 1)[0]
 
     def test_both_production_entries_forward_a_destination(self):
         self.assertIn('RoamPassportToolsSection(reader: toolsReader, routeDestination: anniversaryRouteDestination, privateTools: privateToolsReader)', self.home)
         self.assertIn('var anniversaryRouteDestination: ((String) -> AnyView)? = nil', self.home)
-        self.assertIn('RoamPassportToolsSection(reader: toolsReader, routeDestination: anniversaryRouteDestination, privateTools: privateToolsReader)', self.hub)
+        self.assertIn('NavigationLink { RoamHistoryView(reader: reader, liveDestination: liveDestination, toolsReader: toolsReader, privateToolsReader: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination) }', self.hub)
         self.assertIn('var anniversaryRouteDestination: ((String) -> AnyView)? = nil', self.hub)
         self.assertIn('anniversaryRouteDestination: anniversaryRouteDestination).id(reader.identity)', self.hub)
+        # Both the empty and populated history states route through the same screen-level owner.
+        row = 'RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool)'
+        self.assertEqual(self.history.count(row), 2)
+        self.assertIn('toolButton(.anniversary,', self.history_row)
+        self.assertIn('Button { openTool(destination) }', self.history_row)
+        self.assertIn('case .anniversary:\n                RoamAnniversaryView(reader: toolsReader, routeDestination: anniversaryRouteDestination)', self.history)
 
     def test_cards_resolve_real_topic_id_and_report_unavailable(self):
         self.assertIn('RoamAnniversaryRouteAvailability.resolve(memory: item, hasDestination: routeDestination != nil)', self.views)
@@ -75,12 +84,26 @@ class RoamAnniversaryNavigationContracts(unittest.TestCase):
         self.assertIn('.navigationDestination(item: openedTool)', self.views)
         hoist = '.roamPassportToolsDestinations(reader: toolsReader, routeDestination: anniversaryRouteDestination, privateTools: privateToolsReader)'
         self.assertIn(hoist, self.home)
-        self.assertIn(hoist, self.hub)
+        self.assertNotIn('navigationDestination', self.history_row)
+        self.assertIn('historyTool = tool', self.history)
+        destination = '.navigationDestination(item: $historyTool) { tool in historyToolPage(tool) }'
+        self.assertEqual(self.history.count(destination), 1)
+        self.assertLess(self.history.rindex('RoamHistoryToolsRow('), self.history.index(destination))
+        self.assertLess(self.history.index('.cyLargePageTitle("roam.experience.history")'), self.history.index(destination))
 
     def test_no_play_start_or_new_api_or_permission(self):
-        for source in (self.core, self.views, self.home, self.hub):
+        # Settings displays the existing OS status on appearance and activation. Neither
+        # expression requests permission; no manager use is allowed on either anniversary path.
+        menu, rest = self.hub.split('@MainActor private struct RoamHubSettingsView: View {', 1)
+        settings, other = rest.split('@MainActor struct RoamLivePreparationView: View {', 1)
+        status = 'locationStatus = CLLocationManager().authorizationStatus'
+        self.assertEqual(settings.count(status), 2)
+        self.assertIn('if phase == .active { ' + status + ' }', settings)
+        for source in (self.core, self.views, self.home, menu, settings.replace(status, ''), other,
+                       self.history, self.history_row):
             for banned in ('startRoam', 'continueRoam', 'makeRoamLiveSessionController',
-                           'requestWhenInUseAuthorization', 'CLLocationManager'):
+                           'requestWhenInUseAuthorization', 'requestAlwaysAuthorization',
+                           'requestLocation(', 'startUpdatingLocation(', 'CLLocationManager'):
                 self.assertNotIn(banned, source)
         self.assertNotIn('api/', self.core)
 

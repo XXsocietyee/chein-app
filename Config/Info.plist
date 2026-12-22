@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+    <key>NSLocalNetworkUsageDescription</key><string>连接附近的队友，在双人电台中交换线索、对话和恢复录音。</string>
+    <key>NSBonjourServices</key><array><string>_cy-radio-duet._tcp</string></array>
     <key>QuestifyMarket</key><string>$(QUESTIFY_MARKET)</string>
     <key>QuestifyAPIBaseURL</key><string>$(QUESTIFY_API_BASE_URL)</string>
     <key>QuestifySessionRealm</key><string>$(QUESTIFY_SESSION_REALM)</string>

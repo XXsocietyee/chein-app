@@ -18,7 +18,13 @@ import SwiftUI
             }, webhook: session.nativeWebhookManagementDestination(for: scope), contextProgress: { channelID, channels, route in
                 AnyView(NativeChannelProgressEntry(channelID: channelID, provider: channels, makeFlow: { captured, current in
                     session.makeNativeChannelProgressFlow(channels: channels, captured: captured, sourceCurrent: current)
-                }, teams: { board in session.nativeChannelProgressTeams(channelID: channelID, board: board) }, routeIsPresented: route))
+                }, teams: { board in session.nativeChannelProgressTeams(channelID: channelID, board: board) }, routeIsPresented: route,
+                   detail: { target in
+                       switch target {
+                       case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
+                       case .topic(let id): return AnyView(SessionTopicDetailView(id: id, session: session))
+                       }
+                   }))
             }, progressPrivacy: { channels, channelID in
                 AnyView(NativeChannelOverviewPrivacyEntry(channels: channels, channelID: channelID, makeFlow: { captured in
                     session.makeNativeChannelProgressPrivacyFlow(channels: channels, captured: captured)

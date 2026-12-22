@@ -67,6 +67,9 @@ struct MessagingHistoryView: View {
     @State private var history: MessagingHistory
     @State private var loadedIdentity: MessagingReadIdentity?
     @State private var loadedReaderID: ObjectIdentifier?
+    @State private var teamSource: TeamChannelReference?
+    @State private var teamViewer: MessagingReadIdentity?
+    @State private var showsTeamPlay = false
     /// Two independent fetch lifecycles (docs/release/state-machines/views.md): the transcript and the earlier-page fetch.
     /// Messages live in `history`, so the phases carry no value (`.loaded(())` = last fetch succeeded).
     @State private var phase: CYPhase<Void, MessagingLoadIssue> = .loading
@@ -381,10 +384,26 @@ struct MessagingHistoryView: View {
         // QA-257: one bar. A lane-root chat (no system back) puts the host's back in the same system bar as ⋯;
         // a second hand-made bar under it repeated ⋯ and, on a pushed chat, the back.
         .toolbar {
+            if currentHistoryReady, teamViewer == loadedIdentity,
+               teamSource?.conversationID == conversationID, expanded?.teamChannelDestination != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("队伍协作", systemImage: "person.2") { showsTeamPlay = true }
+                        .accessibilityIdentifier("channel.teamPlay")
+                }
+            }
             if let hostBack, !pushedPage {
                 ToolbarItem(placement: .topBarLeading) { CheinBackButton { hostBack() } }
             }
             ToolbarItem(placement: .topBarTrailing) { moreControls }
+        }
+        .cySheet(isPresented: $showsTeamPlay) {
+            if currentHistoryReady, let source = teamSource, source.conversationID == conversationID,
+               let viewer = teamViewer, viewer == loadedIdentity,
+               let destination = expanded?.teamChannelDestination?(source, viewer) {
+                NavigationStack { destination }
+            } else {
+                ContentUnavailableView("队伍信息已变化", systemImage: "person.2")
+            }
         }
         .cySheet(item: $safety) { presentation in
             ChatSafetySheet(owner: presentation.owner) { action in
@@ -405,11 +424,31 @@ struct MessagingHistoryView: View {
             // Returning from a message detail keeps earlier pages and the visible anchor.
             // Only a new account epoch or an unfinished first load starts an automatic read.
             if !currentHistoryReady { await reload() }
+            await resolveTeamChannel()
         }
         // MP im/chat startPoll/pollNew (index.js:1245-1320): while the chat is visible and in the foreground it
         // re-reads the newest page every 8 s, backing off 1/3/7 ticks after failures; leaving stops the timer.
         .task(id: scenePhase == .active && currentHistoryReady) { await pollWhileVisible() }
         .onDisappear { generation &+= 1; settleLoadingEarlier() }
+    }
+
+    /// The live message list and message links may pass only a conversation ID.
+    /// Recover the typed group from the account's own list, never from message text.
+    private func resolveTeamChannel() async {
+        teamSource = nil
+        teamViewer = nil
+        guard currentHistoryReady, let viewer = loadedIdentity, expanded?.teamChannelDestination != nil else { return }
+        let source: TeamChannelReference?
+        if let conversation {
+            source = TeamChannelReference(conversation)
+        } else {
+            guard let rows = try? await reader.messagingConversations() else { return }
+            source = TeamChannelReference.lookup(conversationID, in: rows)
+        }
+        guard !Task.isCancelled, currentHistoryReady, loadedIdentity == viewer,
+              source?.conversationID == conversationID else { return }
+        teamSource = source
+        teamViewer = viewer
     }
     static let pollInterval: Duration = .seconds(8)
     private func pollWhileVisible() async {

@@ -116,21 +116,26 @@ import UIKit
         let rig = try ResumeEntryRig(); try rig.seed(.unfinished)
         let window = mount(rig); defer { close(window) }
         let bytes = rig.storage.rows, writes = rig.storage.writes
-        try await tap("roam.home.recovery.continue", in: window)
-        try await waitFor { self.find("roam.live.session", in: window) != nil && rig.live.phase == .unavailable }
+        XCTAssertEqual(rig.live.phase, .ready)
+        let (nav, home) = try await push("roam.home.recovery.continue", in: window) { _ in rig.live.phase == .unavailable }
         XCTAssertEqual(rig.live.phase, .unavailable)
         XCTAssertEqual(rig.storage.rows, bytes); XCTAssertEqual(rig.storage.writes, writes)
         try rig.seed(.finishPending); let reads = rig.storage.reads
-        XCTAssertNotNil(try XCTUnwrap(navigation(window.rootViewController)).popViewController(animated: false))
-        try await waitFor { self.find("roam.home.recovery.check", in: window) != nil }
+        XCTAssertNotNil(nav.popViewController(animated: true))
+        try await waitFor { rig.storage.reads > reads }
+        try await waitFor {
+            nav.topViewController === home && nav.transitionCoordinator == nil &&
+                self.find("roam.home.recovery.check", in: home.view) != nil
+        }
         XCTAssertNil(find("roam.home.recovery.continue", in: window)); XCTAssertGreaterThan(rig.storage.reads, reads)
     }
     func testOriginalPendingCheckDestinationRemainsIndependentAndDoesNotAutoRead() async throws {
         let rig = try ResumeEntryRig(); try rig.seed(.finishPending)
         let window = mount(rig); defer { close(window) }
         let writes = rig.storage.writes
-        try await tap("roam.home.recovery.check", in: window)
-        try await waitFor { self.find("roam.experience.recovery", in: window) != nil }
+        _ = try await push("roam.home.recovery.check", in: window) { view in
+            self.find("roam.experience.recovery.check", in: view) != nil
+        }
         XCTAssertNil(find("roam.home.recovery.continue", in: window)); XCTAssertEqual(rig.storage.writes, writes)
         XCTAssertEqual(rig.live.phase, .ready, "Check must not construct or prepare the live screen")
     }
@@ -160,22 +165,40 @@ import UIKit
         return window
     }
     private func close(_ window: UIWindow) { window.isHidden = true; window.rootViewController = nil }
-    private func waitFor(_ condition: () -> Bool) async throws {
+    private func waitFor(line: UInt = #line, _ condition: () -> Bool) async throws {
         // The continue/check push is delivered on a run-loop turn. Task.sleep does not return to that loop on the iOS 27 host.
         for _ in 0..<150 {
             if condition() { return }
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail("Original resume control did not settle" + " " + hostedDiagnostics()); throw APIError.notConfigured
+        XCTFail("Original resume control did not settle" + " " + hostedDiagnostics(), line: line); throw APIError.notConfigured
     }
-    private func tap(_ id: String, in window: UIWindow) async throws {
-        try await waitFor { self.find(id, in: window) != nil }
-        let target = try XCTUnwrap(find(id, in: window))
-        if let control = target as? UIControl { control.sendActions(for: .touchUpInside) }
-        else { XCTAssertTrue(target.accessibilityActivate()) }
+    private func push(_ id: String, in window: UIWindow, destination: (UIView) -> Bool) async throws
+        -> (UINavigationController, UIViewController) {
+        let nav = try XCTUnwrap(navigation(window.rootViewController)), depth = nav.viewControllers.count
+        let home = try XCTUnwrap(nav.topViewController)
+        try await waitFor {
+            nav.transitionCoordinator == nil && home.viewIfLoaded?.window === window &&
+                self.find(id, in: home.view) != nil
+        }
+        let target = try XCTUnwrap(find(id, in: home.view))
+        if let control = target as? UIControl, control.allControlEvents.contains(.primaryActionTriggered) {
+            control.sendActions(for: .primaryActionTriggered)
+        } else if let control = target as? UIControl, control.allControlEvents.contains(.touchUpInside) {
+            control.sendActions(for: .touchUpInside)
+        } else { XCTAssertTrue(target.accessibilityActivate()) }
+        try await waitFor {
+            // Both views can be attached before UIKit installs the transition coordinator.
+            guard nav.viewControllers.count == depth + 1, nav.transitionCoordinator == nil,
+                  home.viewIfLoaded?.window == nil,
+                  let top = nav.topViewController, top !== home, let view = top.viewIfLoaded,
+                  view.window === window else { return false }
+            return destination(view)
+        }
+        return (nav, home)
     }
-    private func find(_ id: String, in window: UIWindow) -> NSObject? {
+    private func find(_ id: String, in window: UIView) -> NSObject? {
         var seen = Set<ObjectIdentifier>()
         func visit(_ root: NSObject) -> NSObject? {
             guard seen.insert(ObjectIdentifier(root)).inserted, !hostedHiddenView(root) else { return nil }

@@ -279,8 +279,12 @@ public struct PlayCompletionReview: Equatable {
     /// U05-04: download model bound to this run's current reader. Nil without a current read.
     public func makeOfflinePackModel(store: PlayContentPrefetchStore, fetch: @escaping @Sendable (URL) async throws -> Data) -> PlayOfflinePackModel? {
         guard service.enabled.contains(.reads), let session = loadedSession, session == currentSession() else { return nil }
-        let currentSession = self.currentSession
-        return PlayOfflinePackModel(scope: scope, service: service, session: session, isCurrent: { currentSession() == session }, store: store, fetch: fetch)
+        // A new run can reuse both the account session and the cache directory.
+        let request = generation
+        return PlayOfflinePackModel(scope: scope, service: service, session: session, isCurrent: { [weak self] in
+            guard let self else { return false }
+            return self.generation == request && self.loadedSession == session && self.currentSession() == session
+        }, store: store, fetch: fetch)
     }
     /// Uploads an `audio_clip` sensor recording using the active read-bound session.
     public func uploadAudio(_ bytes: Data, mimeType: String) async throws -> String {

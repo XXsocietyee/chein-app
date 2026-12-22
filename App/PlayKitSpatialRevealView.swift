@@ -6,6 +6,21 @@ import RealityKit
 import Combine
 import simd
 
+/// Keep placement and marker tracking on the light path. No AR session at critical heat.
+enum PlayKitSpatialRenderBudget {
+    case full, trackingOnly, fallback
+
+    static func resolve(thermal: ProcessInfo.ThermalState, lowPower: Bool) -> Self {
+        if thermal == .critical { return .fallback }
+        return lowPower || thermal == .serious ? .trackingOnly : .full
+    }
+
+    static var current: Self {
+        let info = ProcessInfo.processInfo
+        return resolve(thermal: info.thermalState, lowPower: info.isLowPowerModeEnabled)
+    }
+}
+
 @MainActor struct PlayKitSpatialRevealButton: View {
     let segment: PlayWireValue; let approval: PlayKitSpatialApproval
     let identity: String; let active: Bool
@@ -70,6 +85,7 @@ import simd
     private func prepare() {
         guard active, !working, !failedThisVisit, let configuration, ARWorldTrackingConfiguration.isSupported,
               let purpose = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String, !purpose.isEmpty else { return }
+        guard PlayKitSpatialRenderBudget.current != .fallback else { issue = .deviceUnavailable; return }
         generation = UUID(); let token = generation; working = true; issue = nil
         loadTask = Task {
             do {
@@ -81,6 +97,7 @@ import simd
                 if let url = configuration.markerURL { marker = try await PlayKitSpatialAssets.loadImage(url, approvedHosts: approval.artworkHosts) }
                 else { marker = nil }
                 guard token == generation, !Task.isCancelled else { return }
+                guard PlayKitSpatialRenderBudget.current != .fallback else { throw PlayKitSpatialError.deviceUnavailable }
                 let allowed = await PlayKitSpatialCamera.authorize { authorizing = $0 }
                 guard token == generation else { return }; authorizing = false
                 guard allowed else {
@@ -160,6 +177,9 @@ import simd
             .padding(.vertical, CYDS.Space.x2)
         }
         .cyPlainPlayer()
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            if PlayKitSpatialRenderBudget.current == .fallback { fallback() }
+        }
         .cyMotion(.smooth, value: phase)
         .cyMotion(.smooth, value: coaching)
         .cyHaptic(.success, trigger: phase == .placed, where: CYHapticTransition.turnedOn)
@@ -250,14 +270,21 @@ import simd
         view.session.delegate = context.coordinator
         view.session.delegateQueue = .main; context.coordinator.view = view
         let configuration = ARWorldTrackingConfiguration(); configuration.planeDetection = [.horizontal]
-        configuration.environmentTexturing = .automatic
-        if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
-            configuration.frameSemantics.insert(.personSegmentationWithDepth)
+        let budget = PlayKitSpatialRenderBudget.current
+        guard budget != .fallback else {
+            Task { @MainActor in if !context.coordinator.stopped { onFailure() } }
+            return view
         }
-        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
-            // LiDAR: the room mesh hides the model behind real furniture.
-            configuration.sceneReconstruction = .mesh
-            view.environment.sceneUnderstanding.options.insert(.occlusion)
+        if budget == .full {
+            configuration.environmentTexturing = .automatic
+            if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
+                configuration.frameSemantics.insert(.personSegmentationWithDepth)
+            }
+            if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+                // LiDAR: the room mesh hides the model behind real furniture.
+                configuration.sceneReconstruction = .mesh
+                view.environment.sceneUnderstanding.options.insert(.occlusion)
+            }
         }
         if prepared.request.mode == .marker {
             guard let marker = prepared.marker?.cgImage, let width = prepared.request.markerWidthMeters else {
@@ -285,6 +312,8 @@ import simd
     }
     static func dismantleUIView(_ uiView: ARView, coordinator: Coordinator) {
         coordinator.stopped = true; coordinator.facing?.cancel(); uiView.session.pause(); uiView.session.delegate = nil
+        coordinator.content?.stopAllAnimations(recursive: true)
+        coordinator.content = nil; coordinator.facing = nil
         uiView.scene.anchors.removeAll(); coordinator.view = nil
     }
     @MainActor final class Coordinator: NSObject, ARSessionDelegate, ARCoachingOverlayViewDelegate {
@@ -344,10 +373,10 @@ import simd
             Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.placement.fail(); self.onFailure() }
         }
         nonisolated func coachingOverlayViewWillActivate(_ coachingOverlayView: ARCoachingOverlayView) {
-            Task { @MainActor [weak self] in self?.onCoaching(true) }
+            Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.onCoaching(true) }
         }
         nonisolated func coachingOverlayViewDidDeactivate(_ coachingOverlayView: ARCoachingOverlayView) {
-            Task { @MainActor [weak self] in self?.onCoaching(false) }
+            Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.onCoaching(false) }
         }
         func finishDecorativeMotion() {
             guard let shown, let rest else { return }

@@ -10,7 +10,8 @@ import SwiftUI
     /// The raw `/api/map/weather` reading for the cell (fix/1128c: the AI guide reads it; no second request).
     @Published private(set) var mapReading: MapSearchPlayerService.Weather?
 
-    private var mapCache: [String: (at: Date, weather: MapSearchPlayerService.Weather?)] = [:]
+    private typealias MapSample = (origin: WeatherReadingOrigin, weather: MapSearchPlayerService.Weather?)
+    private var mapCache: [String: MapSample] = [:]
     private var environmentCache: [Int: (at: Date, snapshot: PlayEnvironmentService.Snapshot?)] = [:]
     /// Same 10 minutes as `MapWeatherServiceImpl.TTL_MINUTES` and `WeatherContext.mapFreshFor`.
     static let ttl: TimeInterval = WeatherContext.mapFreshFor
@@ -19,6 +20,7 @@ import SwiftUI
         let cell: String
         let topicID: Int?
         let account: Int?
+        var scope: String? = nil
     }
 
     static func request(latitude: Double?, longitude: Double?, topicID: Int?, account: Int?) -> Request {
@@ -34,9 +36,9 @@ import SwiftUI
     func refresh(latitude: Double?, longitude: Double?, topicID: Int?, client: PlayerCapabilityClient?, now: Date = Date()) async {
         var hasPoint = false
         if let latitude, let longitude, MapSearchPlayerService.cell(latitude: latitude, longitude: longitude) != nil { hasPoint = true }
-        var map: MapSearchPlayerService.Weather?
+        var sample: MapSample?
         if hasPoint, let latitude, let longitude, let client {
-            map = await mapWeather(latitude: latitude, longitude: longitude, client: client, now: now)
+            sample = await mapWeather(latitude: latitude, longitude: longitude, client: client, now: now)
         }
         var snapshot: PlayEnvironmentService.Snapshot?
         if let topicID, topicID > 0, let client {
@@ -48,23 +50,29 @@ import SwiftUI
         }
         guard !Task.isCancelled else { return }
         environment = snapshot
+        let map = sample?.weather
         if mapReading != map { mapReading = map }
         attribution = device == nil ? nil : WeatherKitReader.shared.attribution
         let composed = WeatherContext.compose(environmentWeather: snapshot?.weather, environmentDaypart: snapshot?.daypart,
                                               map: map.map { (kind: $0.kind, intensity: $0.intensity) }, device: device,
+                                              mapOrigin: sample?.origin,
                                               latitude: latitude, longitude: longitude, now: now)
         context = composed
         WeatherContextBoard.shared.publish(composed)
     }
 
-    private func mapWeather(latitude: Double, longitude: Double, client: PlayerCapabilityClient, now: Date) async -> MapSearchPlayerService.Weather? {
+    private func mapWeather(latitude: Double, longitude: Double, client: PlayerCapabilityClient, now: Date) async -> MapSample? {
         guard let cell = MapSearchPlayerService.cell(latitude: latitude, longitude: longitude) else { return nil }
         let key = "\(cell.0):\(cell.1)"
-        if let hit = mapCache[key], now.timeIntervalSince(hit.at) < Self.ttl { return hit.weather }
+        if let hit = mapCache[key], now.timeIntervalSince(hit.origin.fetchedAt) < Self.ttl { return hit }
         let value = await MapSearchPlayerService(client: client).weather(latitude: latitude, longitude: longitude)
-        mapCache[key] = (now, value)
-        if mapCache.count > 64, let oldest = mapCache.min(by: { $0.value.at < $1.value.at })?.key { mapCache[oldest] = nil }
-        return value
+        // The endpoint supplies no observation time. Retain the original fetch time even when recomposing a cache hit.
+        let sample: MapSample = (WeatherReadingOrigin(cell: key, fetchedAt: now, observedAt: now), value)
+        mapCache[key] = sample
+        if mapCache.count > 64, let oldest = mapCache.min(by: { $0.value.origin.fetchedAt < $1.value.origin.fetchedAt })?.key {
+            mapCache[oldest] = nil
+        }
+        return sample
     }
 
     private func environmentSnapshot(topicID: Int, client: PlayerCapabilityClient, now: Date) async -> PlayEnvironmentService.Snapshot? {
@@ -76,9 +84,14 @@ import SwiftUI
 
     /// Refreshes now and then every ten minutes while the host is on screen (the light follows the sun, the cache TTL
     /// matches `weather-core.js`). Cancelled with the hosting `.task`.
-    func keepFresh(latitude: Double?, longitude: Double?, topicID: Int?, client: PlayerCapabilityClient?) async {
+    func keepFresh(latitude: Double?, longitude: Double?, topicID: Int?, client: PlayerCapabilityClient?,
+                   guide: AIGuideJournal? = nil) async {
+        guard !Task.isCancelled else { return }
+        guide?.playWeather = nil
         while !Task.isCancelled {
             await refresh(latitude: latitude, longitude: longitude, topicID: topicID, client: client)
+            guard !Task.isCancelled else { return }
+            guide?.playWeather = context
             try? await Task.sleep(nanoseconds: UInt64(Self.ttl * 1_000_000_000))
         }
     }
@@ -207,14 +220,18 @@ struct MapSceneWeather: ViewModifier {
     var onChipTap: (() -> Void)? = nil
     var strength: Double = 1
     @ObservedObject var model: SceneWeatherModel
+    var guide: AIGuideJournal? = nil
+    var guideScope: String? = nil
     @Environment(\.socialRoamCapabilities) private var capabilities
 
     func body(content: Content) -> some View {
-        content
+        var request = SceneWeatherModel.request(latitude: latitude, longitude: longitude, topicID: topicID, account: capabilities?.accountID)
+        request.scope = guideScope
+        return content
             .overlay { MapWeatherOverlay(context: model.context, strength: strength) }
             .overlay(alignment: chipAlignment) { chip }
-            .task(id: SceneWeatherModel.request(latitude: latitude, longitude: longitude, topicID: topicID, account: capabilities?.accountID)) {
-                await model.keepFresh(latitude: latitude, longitude: longitude, topicID: topicID, client: capabilities?.client)
+            .task(id: request) {
+                await model.keepFresh(latitude: latitude, longitude: longitude, topicID: topicID, client: capabilities?.client, guide: guide)
             }
     }
 

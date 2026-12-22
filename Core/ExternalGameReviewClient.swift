@@ -671,13 +671,22 @@ public struct ExternalGameReviewClient {
         return parsed.ok
     }
 
+    private static func matchesNode(_ data: [String: Any], _ expected: Int?) -> Bool {
+        guard let raw = data["nodeId"], !(raw is NSNull) else { return expected == nil }
+        guard let expected, expected > 0, let number = raw as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+        return number.stringValue == String(expected)
+    }
+
     public func startSession(
         gameID: String,
+        expectedSHA256: String? = nil,
         nodeID: Int? = nil,
         topicID: Int? = nil,
         activityID: Int? = nil,
         token: String
     ) async -> ExternalGameSessionTicket? {
+        guard ExternalGameValidator.isValidPackageID(gameID), nodeID.map({ $0 > 0 }) ?? true else { return nil }
         var payload: [String: Any] = ["gameId": gameID]
         if let nodeID { payload["nodeId"] = nodeID }
         if let topicID { payload["topicId"] = topicID }
@@ -687,7 +696,10 @@ public struct ExternalGameReviewClient {
               let parsed = await perform(req), parsed.ok,
               let data = parsed.data as? [String: Any],
               let sessionID = Self.text(data, "sessionId"),
-              let resolvedGameID = Self.text(data, "gameId"),
+              let resolvedGameID = Self.text(data, "gameId"), resolvedGameID == gameID,
+              sessionID.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil,
+              Self.matchesNode(data, nodeID),
+              expectedSHA256 == nil || Self.text(data, "sha256") == expectedSHA256,
               let nonce = Self.text(data, "nonce"),
               let sessionSignature = Self.text(data, "sessionSignature") else { return nil }
         return ExternalGameSessionTicket(
@@ -735,12 +747,14 @@ public struct ExternalGameReviewClient {
               let parsed = await perform(req), parsed.ok,
               let data = parsed.data as? [String: Any],
               let sessionID = Self.text(data, "sessionId"),
-              let gameID = Self.text(data, "gameId") else { return nil }
+              let gameID = Self.text(data, "gameId"), gameID == ticket.gameID,
+              sessionID == ticket.sessionID, Self.matchesNode(data, ticket.nodeID),
+              let passedByServer = Self.bool(data, "passed") else { return nil }
         return ExternalGameResultOutcome(
             sessionID: sessionID,
             gameID: gameID,
             nodeID: Self.int(data, "nodeId"),
-            passed: Self.bool(data, "passed") ?? false,
+            passed: passedByServer,
             score: Self.int(data, "score"),
             xpAwarded: Self.int(data, "xpAwarded") ?? 0,
             medalRank: Self.int(data, "medalRank"),

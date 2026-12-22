@@ -1,3 +1,4 @@
+import L01Frame
 import CheinApp
 import CheinRoute
 import CheinDesign
@@ -38,6 +39,7 @@ struct QuestifyApp: App {
                     .onAppear { CheinDataLiveRegistry.clear() }
                 }
             }
+            .environment(\.localEpisode, { AnyView(RadioEpisodeView()) })
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
@@ -423,6 +425,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // NativeSessionDestination's `.environmentObject(session)`. Injecting the session at the shell root gives every
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
+            .environment(\.studioRemotePreview, StudioRemotePreviewView.destination(session))
+            #if DEBUG
+            .environment(\.studioVault, StudioRemoteAPI(session))
+            #endif
             .modifier(NativeSessionServices(session: session))
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))

@@ -89,7 +89,8 @@ public struct InGameChannelRef: Decodable, Equatable, Identifiable {
     public var isMuted: Bool { muted == 1 }
 
     public var asConversation: MessagingConversation {
-        let counterparty = MessagingCounterparty(id: 0, nickname: title, avatar: "", bizKey: bizKey)
+        let counterparty = MessagingCounterparty(id: 0, nickname: title, avatar: "", bizKey: bizKey,
+            teamID: scope == "team" && type == 4 ? teamId : nil)
         return MessagingConversation(
             id: conversationId,
             type: type ?? 4,
@@ -134,6 +135,78 @@ public struct InGameChannelRef: Decodable, Equatable, Identifiable {
         self.lastMsgText = lastMsgText
         self.teamId = teamId
         self.cityTeamId = cityTeamId
+    }
+}
+
+/// A candidate for navigation only. Chat membership is never play authority.
+public struct TeamChannelReference: Equatable {
+    public let conversationID: Int
+    public let teamID: Int
+
+    public init?(_ row: MessagingConversation) {
+        guard row.id > 0, row.kind == .group, row.directoryContext == nil,
+              let peer = row.counterparty, let team = peer.teamID, team > 0,
+              peer.bizKey == "team_\(team)" else { return nil }
+        conversationID = row.id
+        teamID = team
+    }
+
+    public static func lookup(_ id: Int, in rows: [MessagingConversation]) -> Self? {
+        let matches = rows.filter { $0.id == id }
+        guard matches.count == 1, let row = matches.first else { return nil }
+        return Self(row)
+    }
+
+    public func activity(detail: TeamDetail, actorID: Int) -> Int? {
+        guard actorID > 0, detail.team.id == teamID, detail.joined == true,
+              detail.members.filter({ $0.identified && $0.id == actorID }).count == 1,
+              detail.team.walletEligible, let owner = detail.team.ownerKey, owner.type == 2 else { return nil }
+        return owner.id
+    }
+}
+
+/// A real PLAYER view binds one existing session to the current activity and team.
+/// No channel ID or team ID is sent as a substitute for the activity.
+public struct ChannelPlayerSession: Equatable {
+    public let sessionID: Int
+    public let activityID: Int
+    public let teamID: Int
+    public let isRoute: Bool
+
+    public init?(_ raw: PlayWireValue, activity: Int, team: Int) {
+        guard activity > 0, team > 0, raw["perspective"].text == "PLAYER",
+              raw["activityId"].integer == activity, raw["player"]["teamId"].integer == team,
+              let id = raw["sessionId"].integer, id > 0,
+              let revision = raw["revision"].integer, revision >= 0,
+              let status = raw["status"].text, ["READY", "RUNNING", "FINISHED"].contains(status) else { return nil }
+        if raw["player"]["playMode"].text == "ROUTE" {
+            let run = raw["player"]["run"]
+            guard status == "RUNNING", run["operationStatus"].text == "RUNNING",
+                  run["authorityMode"].text == "ONLINE" else { return nil }
+            if let exits = run.object?["exitedTeams"] {
+                guard let map = exits.object, map[String(team)] == nil else { return nil }
+            }
+            isRoute = true
+        } else {
+            guard (try? PlayPlayerGameProjection(raw)) != nil else { return nil }
+            isRoute = false
+        }
+        sessionID = id
+        activityID = activity
+        teamID = team
+    }
+}
+
+extension PlayPlayerGameCoordinator {
+    /// Read through the same approved player service without creating a session, issuing
+    /// a command, or disturbing the retained coordinator's pending receipt journal.
+    @MainActor public func channelSession(teamID: Int) async throws -> ChannelPlayerSession? {
+        guard teamID > 0, let captured = currentSession() else { return nil }
+        let raw = try await service.request("api/game/session/view",
+            query: ["activityId": String(activityID), "perspective": "PLAYER"],
+            capability: .reads, token: captured.token)
+        guard !Task.isCancelled, captured == currentSession() else { return nil }
+        return ChannelPlayerSession(raw, activity: activityID, team: teamID)
     }
 }
 
@@ -210,7 +283,14 @@ public struct InGameChannelService {
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
         guard (200..<300).contains(status) else { throw MessagingReadFailure(httpStatus: status) }
-        return try Self.decodeEnvelope(InGameChannelRef.self, from: data)
+        let channel = try Self.decodeEnvelope(InGameChannelRef.self, from: data)
+        if case .team(let teamID) = target {
+            guard channel.scope == "team", channel.teamId == teamID, channel.bizKey == "team_\(teamID)",
+                  channel.type == 4 else {
+                throw APIError.malformedResponse
+            }
+        }
+        return channel
     }
 
     public func summary(token: String, target: InGameChannelScope) async throws -> InGameChannelSummary {
@@ -233,7 +313,14 @@ public struct InGameChannelService {
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
         guard (200..<300).contains(status) else { throw MessagingReadFailure(httpStatus: status) }
-        return try Self.decodeEnvelope(InGameChannelSummary.self, from: data)
+        let summary = try Self.decodeEnvelope(InGameChannelSummary.self, from: data)
+        if case .team(let teamID) = target {
+            guard summary.exists else { return InGameChannelSummary(exists: false) }
+            guard summary.scope == "team", summary.bizKey == "team_\(teamID)", (summary.conversationId ?? 0) > 0 else {
+                throw APIError.malformedResponse
+            }
+        }
+        return summary
     }
 
     private struct APIEnvelope<Payload: Decodable>: Decodable {

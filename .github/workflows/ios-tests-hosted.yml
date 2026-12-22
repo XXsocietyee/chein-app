@@ -16,7 +16,7 @@ on:
         required: false
         default: macos-26
       suites:
-        description: 'Suites to run, comma separated (cheinui,core,appunit); empty = all'
+        description: 'Suites to run, comma separated (cheinui,core,appunit); empty = regular suites; studio alone = Studio simulator'
         required: false
         default: ''
       shards:
@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-tests-hosted-${{ github.ref }}
+  group: ios-tests-hosted-${{ github.ref }}-${{ inputs.suites == 'studio' && 'studio' || 'regular' }}
   cancel-in-progress: true
 env:
   MIN_XCODE_MAJOR: '26'
@@ -254,3 +254,55 @@ jobs:
             logs/${{ env.SCHEME }}.log
           retention-days: 14
           if-no-files-found: ignore
+
+  studio:
+    # Explicit opt-in. Keep the regular shard plans and nightly schedule unchanged.
+    if: github.event_name == 'workflow_dispatch' && inputs.suites == 'studio'
+    needs: plan
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      SCHEME: Questify
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Select Xcode and simulator
+        id: env
+        run: bash tools/ci/select_xcode_and_sim.sh
+      - name: Run Studio from the home screen and verify the game tests
+        env:
+          UDID: ${{ steps.env.outputs.udid }}
+        run: |
+          set -eo pipefail
+          test -n "$UDID"
+          python3 tools/generate_project.py
+          python3 -B - <<'PY' > studio-classes.txt
+          from tools.check_test_shards import test_classes
+          for name in sorted(test_classes()):
+              if name.startswith(('Studio', 'LocalStoryStudio', 'Radio')):
+                  print(name)
+          PY
+          test -s studio-classes.txt
+          options=(-only-testing:QuestifyUITests/LocalStoryStudioUITests)
+          while read -r name; do options+=("-only-testing:QuestifyAppUnitTests/$name"); done < studio-classes.txt
+          xcodebuild test -project Questify.xcodeproj -scheme "$SCHEME" -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath DerivedData \
+            -parallel-testing-enabled NO -enableCodeCoverage NO -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO "${options[@]}" 2>&1 \
+            | tee studio.log | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|Executed [0-9]+ tests?|\*\* TEST)'
+          grep -q "Test Suite 'LocalStoryStudioUITests' passed" studio.log
+          while read -r name; do
+            grep -Fq "Test Suite '$name' passed" studio.log || { echo "Missing suite $name"; exit 1; }
+          done < studio-classes.txt
+      - name: Upload simulator log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: studio-simulator
+          path: |
+            studio-classes.txt
+            studio.log
+          retention-days: 5

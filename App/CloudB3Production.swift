@@ -16,7 +16,7 @@ import UIKit
         guard let owner = currentOwner() else { self.owner = nil; byTopic.removeAll(); return }
         if self.owner != owner { byTopic.removeAll(); self.owner = owner }
         guard let topicID = result.topicID, topicID > 0 else { return }
-        byTopic[topicID] = PlayThemePresentationFacts(server: result.themeFacts)
+        byTopic[topicID] = PlayThemePresentationFacts(server: result.themeFacts, contentVersion: result.contentVersion)
     }
 
     func facts(topicID: Int) -> PlayThemePresentationFacts? {

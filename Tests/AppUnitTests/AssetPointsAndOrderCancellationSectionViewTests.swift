@@ -315,6 +315,8 @@ final class G1ProductionGatesEndToEndTests: XCTestCase {
         // submitting session, so the screen asks for a fresh login while the status stays PENDING.
         XCTAssertEqual(coordinator.state.step, .freshLogin)
         XCTAssertEqual(coordinator.state.status?.status, "PENDING")
+        XCTAssertNil(session.account)
+        XCTAssertNil(vault.value)
         XCTAssertTrue(wire.requests.contains { $0.url?.path == "/api/user/deregister/apply" })
     }
 

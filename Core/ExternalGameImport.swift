@@ -565,7 +565,8 @@ public enum ExternalGameBridgeHandler {
     public static func handle(
         rawJSON: Data,
         manifest: ExternalGameManifest,
-        progressStore: inout [String: String]
+        progressStore: inout [String: String],
+        onResult: (ExternalGameBridgeResult) -> Void = { _ in }
     ) -> ExternalGameBridgeResponse {
         guard rawJSON.count <= maxPayloadBytes,
               let req = try? JSONDecoder().decode(ExternalGameBridgeRequest.self, from: rawJSON) else {
@@ -647,6 +648,7 @@ public enum ExternalGameBridgeHandler {
             var data: [String: String] = ["accepted": "true", "passed": passed ? "true" : "false"]
             if let score { data["score"] = String(score) }
             if let digest = payload["digest"], !digest.isEmpty, digest.count <= 128 { data["digest"] = digest }
+            onResult(.init(gameID: manifest.id, passed: passed, score: score, digest: data["digest"]))
             return ExternalGameBridgeResponse(ok: true, data: data)
         default:
             return ExternalGameBridgeResponse(ok: false, error: "ACTION_NOT_ALLOWLISTED")
@@ -1037,24 +1039,19 @@ public struct ExternalGameBridgeResult: Codable, Equatable, Sendable {
         saveRegistryToDisk()
     }
 
-    public func handleBridgeMessage(_ rawJSON: Data, for gameID: String) -> ExternalGameBridgeResponse {
+    public func handleBridgeMessage(_ rawJSON: Data, for gameID: String,
+                                    onResult: (ExternalGameBridgeResult) -> Void = { _ in }) -> ExternalGameBridgeResponse {
         guard let game = installedGames.first(where: { $0.manifest.id == gameID }) else {
             return ExternalGameBridgeResponse(ok: false, error: "GAME_NOT_INSTALLED")
         }
         var progress = progressByGameID[gameID] ?? [:]
-        let response = ExternalGameBridgeHandler.handle(rawJSON: rawJSON, manifest: game.manifest, progressStore: &progress)
-        progressByGameID[gameID] = progress
-        saveProgressToDisk(for: gameID, progress: progress)
-        if response.ok, let passedStr = response.data?["passed"] {
-            let parsedScore = response.data?["score"].flatMap { Int($0) }
-            let result = ExternalGameBridgeResult(
-                gameID: gameID,
-                passed: passedStr == "true",
-                score: parsedScore,
-                digest: response.data?["digest"],
-                reportedAt: Date()
-            )
+        let response = ExternalGameBridgeHandler.handle(rawJSON: rawJSON, manifest: game.manifest, progressStore: &progress) { result in
             lastBridgeResultByGameID[gameID] = result
+            onResult(result)
+        }
+        if progress != (progressByGameID[gameID] ?? [:]) {
+            progressByGameID[gameID] = progress
+            saveProgressToDisk(for: gameID, progress: progress)
         }
         return response
     }
