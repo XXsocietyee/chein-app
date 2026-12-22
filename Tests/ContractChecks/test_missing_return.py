@@ -52,8 +52,94 @@ class Caught(unittest.TestCase):
         }
         """), [2, 6, 10])
 
+    def test_the_fault_of_batch_21(self):
+        """ChatView.swift and ChatParts.swift, 22 December 2026: after an early return the switch no longer gives the value."""
+        self.assertEqual(lines("""
+        struct S {
+            func name(_ id: String) -> CheinCopy {
+                if live { return shown(id) }
+                switch id {
+                case "me": CheinCopy(zh: "a", en: "b")
+                default: People.name(id)
+                }
+            }
+            private var tint: Color {
+                if live { return grey }
+                switch id {
+                case "host": Color(red: 1, green: 0, blue: 0)
+                default: People.color(id)
+                }
+            }
+        }
+        """), [3, 10])
+
+    def test_if_without_else_and_a_branch_that_runs_on(self):
+        self.assertEqual(lines("""
+        func a(_ x: Int) -> Int {
+            log(x)
+            if x > 1 { return 1 }
+        }
+        func b(_ x: Int) -> Int {
+            log(x)
+            if x > 1 { return 1 } else { log(2) }
+        }
+        func c(_ x: Int) -> Int {
+            log(x)
+            switch x {
+            case 1: return 1
+            case 2:
+                if x > 1 { return 2 }
+            default: return 3
+            }
+        }
+        """), [2, 6, 10])
+
 
 class Allowed(unittest.TestCase):
+    def test_switch_that_gives_the_value(self):
+        self.assertEqual(lines("""
+        func a(_ id: String) -> Text {
+            switch id {
+            case "me": Text("a")
+            default: Text("b")
+            }
+        }
+        func b(_ id: String) -> Text {
+            if live { return one }
+            return switch id {
+            case "me": Text("a")
+            default: Text("b")
+            }
+        }
+        func c(_ x: Int) -> Int {
+            log(x)
+            switch x {
+            case 1: return 1; case 2: return 2
+            case 3 where x > 1:
+                if x > 2 { return 3 } else { return 4 }
+            case 4: fatalError()
+            case 5: fallthrough
+            default:
+                log(x)
+                throw Bad.one
+            }
+        }
+        func d(_ x: Int) -> Int {
+            log(x)
+            if x > 1 { return 1 }; log(3); return 2
+        }
+        func e(_ x: Int?) -> Int {
+            log(x)
+            if let x, list.contains(where: { $0 == x }) {
+                return x
+            } else if let y {
+                return y
+            } else {
+                return 0
+            }
+        }
+        """), [])
+
     def test_one_expression(self):
         self.assertEqual(lines('''
         func a() -> Int { 1 }
