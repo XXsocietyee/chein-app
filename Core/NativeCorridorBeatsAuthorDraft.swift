@@ -30,6 +30,10 @@ public struct NativeCorridorBeatsAuthorDraft {
         fileprivate var extra: [String: ProjectEditJSON] = [:]
         public init(id: String) { self.id = id }
         var isProgress: Bool { triggerType.uppercased() == "PROGRESS" }
+        /// Free `speaker` kept from L29 proposals (no Cast yet); shown when the cast id has no Cast member.
+        public var looseSpeaker: String? { extra["speaker"]?.text }
+        /// The author picked a speaker: the old free speaker no longer applies (same as the mini program).
+        public mutating func choose(castID id: String) { castID = id; extra["speaker"] = nil }
         /// Distance triggers need a point or a station (coordinates come from the station when stored); PROGRESS needs neither.
         var needsPoint: Bool { !isProgress && !((nodeID ?? 0) > 0) }
     }

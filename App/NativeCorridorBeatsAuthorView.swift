@@ -91,8 +91,8 @@ private func corridorAuthorText(_ key: String, locale: Locale) -> String {
                     Button(s.name) { mutate(beat.id, token) { $0.nodeID = s.id; $0.phase = $0.phase ?? .enroute; $0.latitude = s.latitude; $0.longitude = s.longitude } }
                 }
             }
-            Menu(speakers.first(where: { $0.id == beat.castID })?.name ?? text("narrator")) {
-                ForEach(speakers, id: \.id) { s in Button(s.name) { mutate(beat.id, token) { $0.castID = s.id } } }
+            Menu(speakers.first(where: { $0.id == beat.castID })?.name ?? beat.looseSpeaker ?? text("narrator")) {
+                ForEach(speakers, id: \.id) { s in Button(s.name) { mutate(beat.id, token) { $0.choose(castID: s.id) } } }
             }
             TextField(text("line"), text: binding(beat.id, \.text), axis: .vertical)
             LabeledContent(text("audio"), value: beat.audioURL.isEmpty ? text("subtitleOnly") : (beat.aiVoice ? text("aiVoice") : text("recorded")))

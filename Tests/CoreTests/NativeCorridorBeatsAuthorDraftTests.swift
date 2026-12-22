@@ -68,5 +68,9 @@ final class NativeCorridorBeatsAuthorDraftTests: XCTestCase {
         let rows = try XCTUnwrap(try story(try editor.applying(to: d))["corridorBeats"]?.array)
         XCTAssertEqual(rows[0].object, progress)
         XCTAssertEqual(rows[1].object, approach)
+        XCTAssertEqual(editor.beats[1].looseSpeaker, "主播")
+        editor.beats[1].choose(castID: "")
+        XCTAssertNil(editor.beats[1].looseSpeaker)
+        XCTAssertNil(try XCTUnwrap(try story(try editor.applying(to: d))["corridorBeats"]?.array)[1].object?["speaker"])
     }
 }
