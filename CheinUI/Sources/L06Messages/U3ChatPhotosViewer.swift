@@ -315,10 +315,12 @@ struct U3ChatPhotosViewer: View {
             } action: {
                 if let item { save(item) }
             }
-            actionButton(CheinCopy(zh: "发给朋友", en: "Send to a friend"), spoken: nil) {
-                Image(systemName: "paperplane")
-            } action: {
-                if let item { actions.send(item) }
+            if U3ChatPhotosCapability.sendToChat {
+                actionButton(CheinCopy(zh: "发给朋友", en: "Send to a friend"), spoken: nil) {
+                    Image(systemName: "paperplane")
+                } action: {
+                    if let item { actions.send(item) }
+                }
             }
             actionButton(CheinCopy(zh: "在聊天里看", en: "Show in chat"), spoken: nil) {
                 Image(systemName: "bubble.left")

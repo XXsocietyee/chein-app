@@ -283,8 +283,10 @@ struct U3ChatPhotosView: View {
         .modifier(U3ChatPhotosZoomSource(id: item.id, namespace: reduceMotion ? nil : zoom))
         .accessibilityLabel(U3ChatPhotosFormat.photoLabel(item, lang: lang))
         .contextMenu {
-            Button { send(item) } label: {
-                Label(session.text(CheinCopy(zh: "发给朋友", en: "Send to a friend")), systemImage: "paperplane")
+            if U3ChatPhotosCapability.sendToChat {
+                Button { send(item) } label: {
+                    Label(session.text(CheinCopy(zh: "发给朋友", en: "Send to a friend")), systemImage: "paperplane")
+                }
             }
             Button { showInChat(item) } label: {
                 Label(session.text(CheinCopy(zh: "在聊天里看", en: "Show in chat")), systemImage: "bubble.left")

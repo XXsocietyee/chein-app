@@ -9,6 +9,8 @@ import CheinRoute
 enum U3ChatPhotosCapability {
     /// 撤回 in the viewer's ⋯ menu — needs `api/im/recall` (draft server PR `im-dm-gate-group-extras`).
     static var recall: Bool { CheinData.samplesAllowed }
+    /// 发给朋友: hidden until `send-to-chat` can be opened, so the button never ends on an empty page.
+    static var sendToChat: Bool { CheinData.samplesAllowed || CheinRoute.canOpen("send-to-chat") }
 }
 
 /// Where a picture comes from: a bundled prototype picture (previews, CheinHost, tests) or the server.
