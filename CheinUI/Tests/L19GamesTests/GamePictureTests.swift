@@ -36,7 +36,15 @@ private func rectMessage(_ button: String, kind: String = "share", id: Any = 1) 
 
 @Test func pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate() {
     let page = L19GamePicture.page
-    #expect(page.contains("messageHandlers.cheinPicture"))
+    // The script takes the handler table once (`hs`) and keeps only `hs.cheinPicture` (`h`).
+    let count = { (text: String) in page.components(separatedBy: text).count - 1 }
+    #expect(count("window.webkit.messageHandlers") == 1)
+    #expect(count("messageHandlers") == 1)
+    #expect(count("hs.cheinPicture") == 1)
+    #expect(count("hs.") == count("hs.cheinPicture"), "no other message handler is read")
+    #expect(count("hs[") == 0, "no handler is read by name at run time")
+    #expect(count(".postMessage(") == count("h.postMessage("), "only the cheinPicture handler is posted to")
+    #expect(count("h.postMessage(") >= 1)
     #expect(page.contains("12 * 1024 * 1024"))
     for word in ["geolocation", "localStorage", "fetch(", "XMLHttpRequest", "location.href", "document.cookie", "Audio("] {
         #expect(page.contains(word) == false, "\(word)")
