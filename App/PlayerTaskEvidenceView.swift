@@ -54,6 +54,8 @@ import UIKit
                 }
         }.privacySensitive().accessibilityIdentifier("playerEvidence.sheet")
             .background { PlayerTaskEvidenceRoot(owner: reviewOwner).frame(width: 0, height: 0) }
+            // QA-093: this page is pushed from 本局线索, so it hosts the camera / library sheets itself.
+            .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost))
             .onAppear { reviewOwner.appear(active: scenePhase == .active) }
             .onDisappear { reviewOwner.disappear() }
             .onChange(of: scenePhase) { _, phase in

@@ -4,6 +4,8 @@ import Foundation
 /// captured account/role/epoch. Location takes the audited source conversion path.
 @MainActor final class RuntimePlayDeviceProvider: PlayKitFramedPhotoProviding, PlayKitPhotoLibraryProviding, PlayDevicePermissionStateProviding {
     private let native: PlayNativeDeviceProvider
+    /// QA-093: the session's native provider, read-only, for the screen that hosts its camera / library sheets.
+    var nativeProvider: PlayNativeDeviceProvider { native }
     private let location: any RoamDeviceLocationProviding
     private let grants: Set<PlayDeviceKind>
     private let isCurrent: () -> Bool
