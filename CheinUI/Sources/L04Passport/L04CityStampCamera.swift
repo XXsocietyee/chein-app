@@ -86,7 +86,7 @@ struct L04RemotePicture: View {
 
     var body: some View {
         if let link = URL(string: url), url.isEmpty == false {
-            CheinRemotePicture(url: link, label: CheinCopy(zh: "换到的照片", en: "The photo you received").text(lang),
+            CheinRemotePicture(url: link, label: CheinCopy(zh: "交换的照片", en: "Exchanged photo").text(lang),
                                fill: CheinColor.surface, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(placeholder)

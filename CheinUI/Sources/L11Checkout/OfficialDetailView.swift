@@ -631,22 +631,22 @@ struct OfficialDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             CheinPaperSection(t("报名结果待确认", "Sign-up result pending"))
             CheinPaperList {
-                CheinPaperRow(t("查询原请求", "Check the request"), titleWeight: .semibold, action: {
-                    store.toast(t("已查询原请求", "Checked"))
+                CheinPaperRow(t("查询报名结果", "Check sign-up result"), titleWeight: .semibold, action: {
+                    store.toast(t("已查询", "Checked"))
                 }) { CheinPaperLeadIcon("magnifyingglass") }
-                CheinPaperRow(t("按原输入重试", "Retry with the same input"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("已按原输入重试", "Retried"))
+                CheinPaperRow(t("重新提交", "Submit again"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("已重新提交", "Submitted again"))
                 }) { CheinPaperLeadIcon("arrow.clockwise") }
-                CheinPaperRow(t("复制请求号", "Copy request ID"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("请求号已复制", "Request ID copied"))
+                CheinPaperRow(t("复制编号", "Copy reference"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("编号已复制", "Reference copied"))
                 }) { CheinPaperLeadIcon("doc.on.doc") }
-                CheinPaperRow(t("终止尚未执行的请求", "Stop the pending request"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("已终止尚未执行的请求", "Stopped"))
+                CheinPaperRow(t("取消报名请求", "Cancel request"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("已取消", "Cancelled"))
                 }) { CheinPaperLeadIcon("stop.circle", tint: CheinPaper.danger) }
             }
             L11PaperNote(
                 title: t("说明", "Details"),
-                text: t("输入已保留。终止只针对未执行的原请求；已经提交的业务不会撤销。", "Your input is kept. Stopping only affects a request that hasn’t run; anything already submitted is not undone.")
+                text: t("仅可取消未处理的请求，已完成的报名不受影响。", "Only a pending request can be cancelled. Completed sign-ups are not affected.")
             )
         }
     }

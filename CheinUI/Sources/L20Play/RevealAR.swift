@@ -436,7 +436,7 @@ struct RevealFlat: View {
         Group {
             if let url {
                 CheinRemotePicture(url: url, mode: .fit, hugs: true) { state in
-                    CheinPicturePlaceholder(state, title: L20Copy.both("图片没有加载出来", "Couldn't load the picture").text(lang),
+                    CheinPicturePlaceholder(state, title: L20Copy.both("图片加载失败", "Image unavailable").text(lang),
                                             fill: CheinColor.raised, ink: CheinColor.textSecondary)
                         .aspectRatio(4 / 3, contentMode: .fit)
                 }

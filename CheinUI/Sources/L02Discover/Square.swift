@@ -1465,7 +1465,7 @@ struct L02Square: View {
     private func openMember(_ id: Int?) {
         guard let id else {
             buzz(.warning)
-            say(CheinCopy(zh: "暂时打不开这位玩家的主页", en: "This player's profile can't be opened right now"))
+            say(CheinCopy(zh: "主页暂不可用", en: "Profile unavailable"))
             return
         }
         session.open("member-profile", params: ["id": String(id)])

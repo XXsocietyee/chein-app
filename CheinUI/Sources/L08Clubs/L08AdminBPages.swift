@@ -171,7 +171,7 @@ struct L08GroupCodeImage: View {
                     ProgressView()
                 } else {
                     // Dark on the code's white card.
-                    CheinPicturePlaceholder(state, title: CheinCopy(zh: "二维码没有加载出来", en: "Couldn't load the QR code").text(lang),
+                    CheinPicturePlaceholder(state, title: CheinCopy(zh: "二维码加载失败", en: "QR code unavailable").text(lang),
                                             symbol: "qrcode", fill: Color.clear, ink: CheinPaper.onPrimary)
                 }
             }
