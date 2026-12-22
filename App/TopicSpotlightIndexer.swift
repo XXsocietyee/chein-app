@@ -17,8 +17,8 @@ import UniformTypeIdentifiers
 /// - When: only when the digest of what the index should hold changed (`TopicSpotlightPlan.change`), and again when
 ///   the app language changes. Writes run off the main thread, `TopicSpotlightPlan.batchSize` items per call.
 /// - Off switch: `enabledKey` false (default on) removes the whole theme domain and the saved state.
-/// - Tap: `NativeSessionLinkIntake` opens `topic-detail` over `topic-list`; a theme that is gone shows that page's
-///   own missing state.
+/// - Tap: `NativeSessionLinkIntake` asks for `topic-detail` over `topic-list` (param `openOver`, read by the shell
+///   once the shared `L01OpenIntake` entry lands); a theme that is gone shows that page's own missing state.
 @MainActor final class TopicSpotlightIndexer {
     static let shared = TopicSpotlightIndexer()
 

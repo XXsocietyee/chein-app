@@ -31,7 +31,7 @@ import SwiftUI
                 guard let id = TopicSpotlightIndexer.themeID(activity) else { return }
                 if session.nativeEntry != nil { session.dismissNativeEntry() }
                 landing = nil
-                open = CheinOpenRequest(page: "topic-detail", params: ["id": String(id), "via": "topic-list"])
+                open = CheinOpenRequest(page: "topic-detail", params: ["id": String(id), "openOver": "topic-list"])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 session.receiveUniversalLink(activity)
