@@ -471,9 +471,10 @@ struct IMListView: View {
             let mute = L06IMListSwipe(id: "mute", title: item.muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"), symbol: item.muted ? "bell" : "bell.slash", tint: CheinColor.secondaryFill) {
                 toggleMute(key)
             }
-            return [read, mute, delete]
+            // No read / mute write for live conversations: those only flipped the local row, so a live inbox leaves them out.
+            return live ? [delete] : [read, mute, delete]
         case .note:
-            return [read, delete]
+            return live ? [delete] : [read, delete]
         case .invite:
             if item.invite?.tone == .wait {
                 let decline = L06IMListSwipe(id: "decline", title: CheinCopy(zh: "拒绝", en: "Decline"), symbol: "xmark", tint: CheinColor.secondaryFill) {
@@ -560,17 +561,15 @@ struct IMListView: View {
         var list: [L06MenuItem] = []
         switch item.kind {
         case .conv:
-            list = [
-                L06MenuItem("打开会话", "Open conversation") { open(key) },
-                L06MenuItem("标为已读", "Mark as read") { markRead(key) },
-                L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Restore reminders" : "Do not disturb") { toggleMute(key) },
-                L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) }
-            ]
+            list = [L06MenuItem("打开会话", "Open conversation") { open(key) }]
+            if !live {
+                list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) })
+                list.append(L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Restore reminders" : "Do not disturb") { toggleMute(key) })
+            }
+            list.append(L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) })
         case .note:
-            list = [
-                L06MenuItem("查看", "View") { open(key) },
-                L06MenuItem("标为已读", "Mark as read") { markRead(key) }
-            ]
+            list = [L06MenuItem("查看", "View") { open(key) }]
+            if !live { list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) }) }
             if item.interaction {
                 let person = item.person
                 list.append(L06MenuItem("查看主页", "View profile") {

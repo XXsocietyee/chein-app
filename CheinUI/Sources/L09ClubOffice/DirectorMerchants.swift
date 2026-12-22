@@ -114,6 +114,9 @@ enum L09DirMerchantFixture {
         CheinCopy(zh: "苏河面馆", en: "Suhe Noodles"), CheinCopy(zh: "第 4 站 · 苏河湾", en: "Stop 4 · Suhe Bay")
     )
 
+    /// The open stop's line once the application above is accepted.
+    static let acceptedDetail: CheinCopy? = CheinCopy(zh: "苏河面馆 · 老苏 · 139****7730", en: "Suhe Noodles · Lao Su · 139****7730")
+
     /// The form's 站点 picker (forms-1219g `club-director`).
     static let formStops: [CheinCopy] = [
         CheinCopy(zh: "第 1 站 · 外滩源", en: "Stop 1 · Bund Origin"), CheinCopy(zh: "第 2 站 · 信号塔", en: "Stop 2 · Signal Tower"),
@@ -124,6 +127,7 @@ enum L09DirMerchantFixture {
     static let stops: [L09DirStop] = []
     static let invites: [L09DirInvite] = []
     static let application: (shop: CheinCopy, stop: CheinCopy)? = nil
+    static let acceptedDetail: CheinCopy? = nil
     static let formStops: [CheinCopy] = []
     #endif
 }
@@ -270,7 +274,7 @@ struct L09DirMerchantsSheet: View {
     @ViewBuilder private func stopRow(_ stop: L09DirStop, first: Bool) -> some View {
         let taken: L09DirStop.Taken = stop.taken == .open && applied ? .taken : stop.taken
         let detail = stop.taken == .open && applied
-            ? CheinCopy(zh: "苏河面馆 · 老苏 · 139****7730", en: "Suhe Noodles · Lao Su · 139****7730")
+            ? (L09DirMerchantFixture.acceptedDetail ?? stop.detail)
             : stop.detail
         row(title: stop.title, detail: detail, first: first) {
             switch taken {

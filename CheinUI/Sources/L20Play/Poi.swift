@@ -400,12 +400,18 @@ struct PoiChallengePage: View {
 
     /// Prototype `tn-open` with tn=poi. play-nav belongs to L19; previews that cannot open it keep Maps.
     private func navigate() {
-        if CheinRoute.canOpen("play-nav") {
+        // Live: play-nav is the prototype's scripted turn card (fixed street and distance), so a live stop opens
+        // walking directions in Maps to its own coordinates instead.
+        if data == nil, CheinRoute.canOpen("play-nav") {
             session.open("play-nav", state: "navigating", params: ["tn": "poi"])
             return
         }
         guard data != nil, let node = live.node, let lat = node.latitude, let lng = node.longitude else {
-            session.report("已在地图打开步行导航")
+            if data == nil {
+                session.report("已在地图打开步行导航")
+            } else {
+                session.report(L20Copy.both("这一站还没有位置，暂时不能导航", "This stop has no location yet, so navigation isn't available"), haptic: .warning)
+            }
             return
         }
         var parts = URLComponents(string: "https://maps.apple.com/")

@@ -1087,7 +1087,8 @@ struct L17TopicDetail: View {
                 }
                 .buttonStyle(CheinDockButtonStyle(.glass))
                 .accessibilityLabel(Text(L17Copy("票夹", "Tickets").text(lang)))
-            } else if state != "ended" {
+            } else if state != "ended" && !liveMode {
+                // Live has no topic favourite write, so the local-only heart is hidden there.
                 // `.r2-btn.glass` heart: the filled glyph in ink, the seal red once saved.
                 Button(action: toggleFav) {
                     Image(systemName: "heart.fill")
@@ -1995,7 +1996,11 @@ struct L17TopicDetail: View {
 
 /// Sample route lengths for the prototype topics (previews and CheinHost only; live topics send `totalMileage`).
 fileprivate enum L17TdSampleRoute {
+    #if DEBUG
     static let km: [String: Double] = ["t1": 3.2, "t2": 2.4, "t3": 4.1, "t4": 3.6, "t5": 2.8, "t6": 1.9]
+    #else
+    static let km: [String: Double] = [:]
+    #endif
 }
 
 fileprivate func l17TdYuan(_ value: Double) -> String {

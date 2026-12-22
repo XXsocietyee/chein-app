@@ -926,7 +926,8 @@ struct ClubDetailPage: View {
                     .id(post.id)
                     .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                     .swipeActions {
-                        if role.manage || post.mine {
+                        // Delete only drops the local row (no club-post write yet): sample clubs only.
+                        if live == nil && (role.manage || post.mine) {
                             Button(role: .destructive) {
                                 swipeDelete(post)
                             } label: {
@@ -1065,6 +1066,7 @@ struct ClubDetailPage: View {
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(post.author.text(lang)))
                 .overlay(alignment: .bottomTrailing) {
+                    // #607: follow only flips local state (no follow write in L08ClubsData): sample clubs only.
                     if L08PostAuthor.showsFollowBadge(post, live: live != nil) {
                         Button {
                             guard !holdLock else { return }
@@ -1117,11 +1119,14 @@ struct ClubDetailPage: View {
                             color: CheinPaper.ink2
                         )
                         Spacer(minLength: CheinRadius.xs)
-                        L08IconButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                            guard !holdLock else { return }
-                            sheet = .postMenu(post.id)
+                        // A live post of your own has no moderation write yet: no ⋯ that opens an empty list.
+                        if !postModerationItems(post.id).isEmpty {
+                            L08IconButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                                guard !holdLock else { return }
+                                sheet = .postMenu(post.id)
+                            }
+                            .padding(.vertical, -10)
                         }
-                        .padding(.vertical, -10)
                     }
                     Button {
                         guard !holdLock else { return }
@@ -1166,6 +1171,8 @@ struct ClubDetailPage: View {
                             .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { burstLike(post) }
                     }
                     HStack(spacing: CheinSpace.side) {
+                        // Like / reply / repost only change the local list (no club-post write yet): sample clubs only.
+                        if live == nil {
                         postAction(
                             symbol: post.liked ? "heart.fill" : "heart",
                             count: post.likes,
@@ -1197,6 +1204,7 @@ struct ClubDetailPage: View {
                                 reposted.insert(post.id)
                                 sheet = .repost(post.id)
                             }
+                        }
                         }
                         postAction(
                             symbol: "paperplane",
@@ -1882,7 +1890,9 @@ struct ClubDetailPage: View {
     }
 
     private func reportMember(_ person: L08Person, reason: String) {
-        guard let liveData, let live else { return session.say(L08Strings.reported) }
+        guard let liveData, let live else {
+            return session.say(CheinData.samplesAllowed ? L08Strings.reported : CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
+        }
         Task { @MainActor in
             let result: L08WriteResult = await liveData.reportMember(clubID: live.clubID, memberID: person.id, reason: reason)
             if result == .done { session.say(L08Strings.reported) } else { sayWrite(result) }
@@ -2676,6 +2686,8 @@ struct ClubDetailPage: View {
                 }
             }
             if role.owner {
+                // These toggles and the welcome note only change local state (no club-settings write yet): sample clubs only.
+                if live == nil {
                 L08SectionTitle(copy: CheinCopy(zh: "开放设置", en: "Open settings"))
                 L08Group {
                     Toggle(isOn: $publicClub) { L08Text(copy: CheinCopy(zh: "俱乐部公开可见", en: "Club is publicly visible")) }
@@ -2694,6 +2706,7 @@ struct ClubDetailPage: View {
                         welcomeDraft = welcomeText
                         sheet = .welcomeNote
                     }
+                }
                 }
                 L08SectionTitle(copy: CheinCopy(zh: "经营", en: "Business"))
                 L08Group {
@@ -2941,13 +2954,14 @@ struct ClubDetailPage: View {
     private func postModerationItems(_ id: String) -> [L08DtMenuItem] {
         guard let post = posts.first(where: { $0.id == id }) else { return [] }
         var items: [L08DtMenuItem] = []
-        if post.mine || (role.manage && post.notice) {
+        // Edit / pin / delete only change the local list (no club-post write yet): sample clubs only.
+        if live == nil, post.mine || (role.manage && post.notice) {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "编辑", en: "Edit"), closes: false) {
                 editBuffer = post.body(lang)
                 sheet = .editPost(id)
             })
         }
-        if role.manage && post.notice {
+        if live == nil, role.manage && post.notice {
             let unpin = post.pinned && !noticeHidden
             items.append(L08DtMenuItem(title: unpin ? CheinCopy(zh: "取消置顶", en: "Unpin") : CheinCopy(zh: "置顶", en: "Pin")) {
                 withAnimation(CheinMotion.push) { noticeHidden = unpin }
@@ -2959,7 +2973,7 @@ struct ClubDetailPage: View {
         if post.edited {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "历史", en: "History"), closes: false) { sheet = .history })
         }
-        if role.manage || post.mine {
+        if live == nil, role.manage || post.mine {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "删除", en: "Delete"), destructive: true) { confirmDeletePost(post) })
         }
         if !post.mine {
@@ -2991,7 +3005,10 @@ struct ClubDetailPage: View {
 
     /// Sample clubs keep the prototype toast; a live club reports through the server or says why it can't.
     private func liveReport(_ target: CheinReportTarget?, note: String) {
-        guard live != nil, let safety = CheinSafety.data else { return session.say(L08Strings.reported) }
+        guard live != nil, let safety = CheinSafety.data else {
+            // Only sample clubs (previews / CheinHost) keep the prototype receipt.
+            return session.say(live == nil && CheinData.samplesAllowed ? L08Strings.reported : CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
+        }
         guard let target else {
             return session.say(CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
         }
@@ -3269,8 +3286,8 @@ struct ClubDetailPage: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
             }
-            // Live has no club code, QR or invite offer: name the club to search instead.
-            if live == nil {
+            // Live has no club code, QR or invite offer: name the club to search instead (Release never shows the sample code).
+            if live == nil && CheinData.samplesAllowed {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Image(systemName: "qrcode")
                         .font(.chein(.largeTitle))
@@ -3376,7 +3393,9 @@ struct ClubDetailPage: View {
     /// Previews keep the prototype toast; a live (remote) photo is downloaded and written to Photos.
     private func saveViewerPhoto() {
         guard live != nil, let url = URL(string: viewerPath), url.scheme == "https" || url.scheme == "http" else {
-            return session.say(L08Strings.savedPhotos)
+            // Only sample clubs keep the prototype toast; a live photo without a remote URL was never saved.
+            return session.say(live == nil && CheinData.samplesAllowed ? L08Strings.savedPhotos
+                               : CheinCopy(zh: "暂时不能保存这张图片", en: "This photo can't be saved right now"))
         }
         Task { @MainActor in
             let data = try? await URLSession.shared.data(from: url).0
@@ -3714,7 +3733,7 @@ struct ClubDetailPage: View {
 
     /// Double-tap on a post photo only ever likes (never unlikes) and shows a heart burst, as P.thread does.
     private func burstLike(_ post: L08Post) {
-        guard !holdLock else { return }
+        guard !holdLock, live == nil else { return }
         if let index = posts.firstIndex(where: { $0.id == post.id }), !posts[index].liked {
             withAnimation(CheinMotion.pop) {
                 posts[index].liked = true

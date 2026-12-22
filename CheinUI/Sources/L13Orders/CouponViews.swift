@@ -737,6 +737,11 @@ struct L13CouponDetailView: View {
             liveRetry()
             return
         }
+        // Live without a code session: read the coupon again instead of the sample retry.
+        if session.data != nil {
+            Task { @MainActor in await reloadLive() }
+            return
+        }
         guard !retrying else { return }
         retrying = true
         session.pulse(.light)

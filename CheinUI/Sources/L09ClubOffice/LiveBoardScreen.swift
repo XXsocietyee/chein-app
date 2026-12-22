@@ -80,7 +80,7 @@ struct LiveBoardScreen: View {
         .cheinHaptic(.light, trigger: refreshTick)
         .cheinHaptic(.selection, trigger: openTeam?.id)
         .l09TeamCover(item: $openTeam) { team in
-            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false, sample: live == nil)
+            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false, sample: live == nil && CheinData.samplesAllowed)
         }
         .task {
             guard live != nil else { return }

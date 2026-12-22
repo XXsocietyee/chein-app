@@ -236,7 +236,8 @@ struct L13OrderDetailView: View {
                 }
                 refundBlock
                 teamBlock
-                if paid && order.qty > 1 && (status == .notStarted || status == .inProgress) {
+                // Live: the order read has no seat holders and no seat-send write, so the sample seat sheet stays out.
+                if session.data == nil && paid && order.qty > 1 && (status == .notStarted || status == .inProgress) {
                     section(L13Copy.seats) {
                         kv(L13Copy.manageSeats, L13Copy.peopleTicket(order.qty).text(lang), first: true) {
                             session.sheet = .seats
@@ -462,7 +463,9 @@ struct L13OrderDetailView: View {
     /// `consent-failed`'s red 没有保存成功 with 重试. Paid orders that still run (not refunding, refunded or closed).
     @ViewBuilder
     private var consentBlock: some View {
-        if paid && status != .refunding && status != .refunded && status != .cancelled {
+        // #607: live has no merchant-message consent read or write in the contract (the default
+        // `setEventMessages` returns nil, which `saveConsent` shows as saved), so the opt-in stays out live.
+        if session.data == nil && paid && status != .refunding && status != .refunded && status != .cancelled {
             VStack(alignment: .leading, spacing: 0) {
                 L13ODSectionTitle(copy: L13Copy.messagesSection)
                 L13ODCard {
@@ -530,6 +533,11 @@ struct L13OrderDetailView: View {
     /// The invoice status (`inv`): the seeded state, then the server's own status, then the order status.
     private var invoiceMode: L13InvoiceStatus? {
         if status == .refunded || status == .cancelled || status == .pendingPayment || order.free { return nil }
+        if session.data != nil {
+            // #607: live shows only the server's own status, else the real apply flow; hidden while refunding.
+            if status == .refunding { return nil }
+            return order.invoice ?? .can
+        }
         if live == "invoice-ing" { return .issuing }
         if live == "invoice-blocked" { return .blocked }
         if let server = order.invoice { return server }
@@ -564,11 +572,14 @@ struct L13OrderDetailView: View {
                     kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
                     switch mode {
                     case .issued:
-                        kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
-                            session.copyOutcome(L13Copy.invoiceSample.zh, L13Copy.invoiceCopied)
-                        }
-                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                            session.go("invoice-detail", params: ["id": "i2"])
+                        // #607: the sample invoice number and demo request ids are preview-only.
+                        if session.data == nil {
+                            kv(L13Copy.invoiceNo, L13Copy.invoiceSample.text(lang)) {
+                                session.copyOutcome(L13Copy.invoiceSample.zh, L13Copy.invoiceCopied)
+                            }
+                            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                                session.go("invoice-detail", params: ["id": "i2"])
+                            }
                         }
                     case .can:
                         kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
@@ -576,12 +587,16 @@ struct L13OrderDetailView: View {
                             session.go("invoice-apply", params: ["order": order.id])
                         }
                     case .issuing:
-                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                            session.go("invoice-detail", params: ["id": "i1"])
+                        if session.data == nil {
+                            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                                session.go("invoice-detail", params: ["id": "i1"])
+                            }
                         }
                     case .paused:
-                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                            session.go("invoice-detail", params: ["id": "i5"])
+                        if session.data == nil {
+                            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                                session.go("invoice-detail", params: ["id": "i5"])
+                            }
                         }
                     case .blocked:
                         EmptyView()
@@ -698,10 +713,13 @@ struct L13OrderDetailView: View {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        CheinButton(
-                            (session.following ? L13Copy.following : L13Copy.follow).text(lang),
-                            kind: session.following ? .secondary : .primary
-                        ) { session.toggleFollow() }
+                        // Live: no follow write here; the local toggle would claim 已关注 without the server.
+                        if session.data == nil {
+                            CheinButton(
+                                (session.following ? L13Copy.following : L13Copy.follow).text(lang),
+                                kind: session.following ? .secondary : .primary
+                            ) { session.toggleFollow() }
+                        }
                         CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
                     }
                 }

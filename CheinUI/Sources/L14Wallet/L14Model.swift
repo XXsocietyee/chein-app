@@ -251,7 +251,11 @@ final class L14Session: ObservableObject {
     @Published var loadingOlderWithdrawals = false
     @Published var pickedPointID: String?
     @Published var pickedWithdrawID = "x1"
+    #if DEBUG
     @Published var email = "tanxz@example.com"
+    #else
+    @Published var email = ""
+    #endif
     @Published var showContact = false
     /// The organiser / merchant who settles this player's earnings offline (OD #41). Samples carry one;
     /// live has no counterpart read yet, so the page shows no withdrawal entry.
@@ -864,6 +868,7 @@ final class L14Session: ObservableObject {
         // QA-150: live rows are filtered first and then windowed, so 获得 / 使用 show their first 20 matches and
         // 加载更多 reveals more of them; windowing first could leave a filtered window empty while matches remain.
         if let livePoints { return livePointWindow(filteredPoints(livePoints)) }
+        if live != nil { return [] }
         var groups = L14Fixture.recentPoints
         if showOlderPoints { groups.append(L14Fixture.olderPoints) }
         return filteredPoints(groups)
@@ -887,7 +892,7 @@ final class L14Session: ObservableObject {
     }
 
     func pickedPoint() -> L14Point? {
-        let all = (livePoints ?? (L14Fixture.recentPoints + [L14Fixture.olderPoints])).flatMap(\.rows)
+        let all = (livePoints ?? (live != nil ? [] : L14Fixture.recentPoints + [L14Fixture.olderPoints])).flatMap(\.rows)
         return all.first { $0.id == pickedPointID }
     }
 
@@ -905,6 +910,7 @@ final class L14Session: ObservableObject {
 
     func withdrawals() -> [L14Withdrawal] {
         if let liveWithdrawals { return liveWithdrawals }
+        if live != nil { return [] }
         return showOlderWithdrawals ? L14Fixture.withdrawals + L14Fixture.olderWithdrawals : L14Fixture.withdrawals
     }
 
