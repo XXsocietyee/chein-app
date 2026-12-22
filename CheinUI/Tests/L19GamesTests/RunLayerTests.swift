@@ -10,15 +10,21 @@ import Testing
 @Suite struct L19HeadsUpTests {
     @Test func walkingReminderShowsOncePerPhoneAndOnlyWhileWalking() {
         var layer = L19HeadsUp(reminderShown: false)
-        #expect(!layer.tap())
+        // tap() is mutating, which #expect cannot call: take each result first, in the same order.
+        let still = layer.tap()
+        #expect(!still)
         layer.observe(0.5)
-        #expect(!layer.tap())
+        let slow = layer.tap()
+        #expect(!slow)
         layer.observe(0.8)
-        #expect(layer.tap())
-        #expect(!layer.tap())
+        let walking = layer.tap()
+        #expect(walking)
+        let again = layer.tap()
+        #expect(!again)
         var remembered = L19HeadsUp(reminderShown: true)
         remembered.observe(1.4)
-        #expect(!remembered.tap())
+        let shownBefore = remembered.tap()
+        #expect(!shownBefore)
     }
 
     @Test func twoFastSamplesInARowPauseAndAsk() {
