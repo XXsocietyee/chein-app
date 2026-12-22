@@ -67,8 +67,16 @@ extension PlayKitScreen {
     }
     @ViewBuilder var wrongReply: some View {
         if let reply = PlayKitWrongReply.text(segment: raw) {
-            Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("playkit.qa.wrongReply")
+            if PlayKitWrongReply.isKeepGoing(segment: raw) {
+                // r17-L18: an intermediate answer, neutral half-circle instead of a miss
+                Label { Text(verbatim: reply) } icon: { Image(systemName: "circle.lefthalf.filled") }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("playkit.qa.keepGoing") + Text(verbatim: " \(reply)"))
+                    .accessibilityIdentifier("playkit.qa.keepGoing")
+            } else {
+                Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playkit.qa.wrongReply")
+            }
         }
     }
     @ViewBuilder var estimateForm: some View {

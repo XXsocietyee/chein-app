@@ -206,6 +206,7 @@ import SwiftUI
         NavigationStack {
             List {
                 if !flow.freeText.isEmpty { Text(verbatim: flow.freeText).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
+                if !flow.cooldownText.isEmpty { Text(verbatim: flow.cooldownText).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("coopHelp.cooldown") }
                 ForEach(flow.rows) { row in
                     HStack {
                         Text(verbatim: row.title)

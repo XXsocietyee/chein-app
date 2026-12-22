@@ -1230,7 +1230,7 @@ enum PlayerJourneyProjection {
                                   },
                                   finished: fact.finished, inProgress: fact.inProgress,
                                   assistedCount: fact.assistedCount, startModeText: fact.startModeText,
-                                  finishLoop: fact.finishLoop)
+                                  finishLoop: fact.finishLoop, flawless: fact.flawless)
         return .ready(value)
     }
 

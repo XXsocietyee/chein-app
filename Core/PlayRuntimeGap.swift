@@ -385,6 +385,13 @@ public enum PlayCoopHelp {
         remaining.integer.map { W8Text.t("本局剩余免费 \($0) 次", "\($0) free left this run") } ?? ""
     }
 
+    /// r17-L18 (cloud-2 IMPROVE-4), `coop-help.js cooldownText`: the team-shared hint cooldown the server
+    /// reports in `cooperation.helpCooldownLeftSec`. Zero or absent shows nothing.
+    public static func cooldownText(_ cooperation: PlayWireValue) -> String {
+        guard let left = cooperation["helpCooldownLeftSec"].integer, left > 0 else { return "" }
+        return W8Text.t("全队冷却 \(left) 秒", "Team cooldown \(left)s")
+    }
+
     public static func newRequestID() -> String { "coop-" + UUID().uuidString.lowercased() }
 
     /// `POST api/play/help/shared`. A lost response is unknown; retry with the same request id only.

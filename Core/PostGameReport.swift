@@ -60,6 +60,14 @@ public struct PostGameRunReport: Equatable, Sendable {
     public var showsAssistedCount: Bool { assistedCount > 0 }
     public var showsStartMode: Bool { startModeText != nil }
 
+    /// r17-L18 (cloud-2 IMPROVE-6), mini-program `reportView.flawless`: a legitimate clear with no
+    /// skipped/revealed stop and at least three scored stops, every one at 100. The score cap only drops
+    /// with hints (100 → 70 → 40), so this means no hint was used. Display only: nothing is granted.
+    public var flawless: Bool {
+        let scored = nodes.compactMap(\.score)
+        return win && assistedCount == 0 && scored.count >= 3 && scored.allSatisfy { $0 >= 100 }
+    }
+
     /// `runState == COMPLETED` with a legitimate completion.
     public var win: Bool { runState == "COMPLETED" && completion == .legitimate }
     public var finished: Bool { runState == "COMPLETED" || runState == "ENDED" }

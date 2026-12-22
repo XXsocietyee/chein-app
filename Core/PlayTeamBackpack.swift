@@ -106,6 +106,8 @@ public enum PlayTeamBackpackRead: Equatable {
     public private(set) var rows: [PlayCoopHelp.Row] = []
     public private(set) var skip: PlayCoopHelp.Skip?
     public private(set) var freeText = ""
+    /// r17-L18: team-shared hint cooldown (`PlayCoopHelp.cooldownText`).
+    public private(set) var cooldownText = ""
     public private(set) var content = ""
     public private(set) var contentLevel: Int?
     public private(set) var chargedPoints: Int?
@@ -174,7 +176,7 @@ public enum PlayTeamBackpackRead: Equatable {
                 chargedPoints = (data["chargedPoints"].integer ?? 0) > 0 ? data["chargedPoints"].integer : nil
             }
             if operation == .skip { skipConfirm = false; finished = true; return }
-            if data["cooperation"].object != nil { cooperation = data["cooperation"] }
+            if data["cooperation"].object != nil { cooperation = data["cooperation"]; cooldownText = PlayCoopHelp.cooldownText(data["cooperation"]) }
         }
     }
 }
