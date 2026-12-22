@@ -5,7 +5,7 @@
    2 the stubs: newest first, tap one to pull it out, tap again to push it back. 给人看 opens 3. The bin asks once, then deletes.
      Pages of 20, 看更早的 loads the page before the last id (no doubles).
    3 show it: a link that expires after 24 hours. Others see the three numbers and nothing else: no name, title, date or place.
-     收回链接 kills it at once; opening a new one also kills the old one. The token lives only in this visit (shown once):
+     收回链接 kills it at once; opening a new one also kills the old one. 发给别人 opens the share sheet (Copy is in it). The token lives only in this visit (shown once):
      a link opened in an earlier visit can be revoked or replaced, not copied again.
    Never write that somebody was at a place: the certificate does not prove that.
    Covers: proto/games/world/assets/xmas/img/sh-*.jpg (read by path only); the spec's rockbund cover is not on this branch. */
@@ -16,10 +16,10 @@
   const PATHS = {
     back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18',
     bin: 'M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.500 10.500v5.500M13.500 10.500v5.500',
-    copy: 'M15.500 8.500V7a2.500 2.500 0 00-2.500-2.500H7A2.500 2.500 0 004.500 7v6A2.500 2.500 0 007 15.500h1.500',
+    share: 'M12 15V4M8 7.5L12 3.5l4 4M6.5 11H6a1.5 1.5 0 00-1.5 1.5V18A1.5 1.5 0 006 19.5h12a1.5 1.5 0 001.5-1.5v-5.5A1.5 1.5 0 0018 11h-.5',
     link: 'M10 14a4 4 0 005.700 0l3-3A4 4 0 0013 5.300l-1 1M14 10a4 4 0 00-5.700 0l-3 3A4 4 0 0011 18.700l1-1',
   };
-  const ic = (n) => `<svg class="qc-i" viewBox="0 0 24 24" aria-hidden="true">${n === 'copy' ? '<rect x="8.500" y="8.500" width="11" height="11" rx="3"/>' : ''}<path d="${PATHS[n]}"/></svg>`;
+  const ic = (n) => `<svg class="qc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
   const RM = () => !!document.querySelector('#phone.reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const DAY = 864e5, HOUR = 36e5, PAGE = 20, LIFE = 24 * HOUR;
 
@@ -52,7 +52,7 @@
     if (['stubs', 'pulled', 'delete', 'link-open', 'link-new', 'link-revoked', 'link-expired', 'no-link', 'already-kept'].includes(state)) all.unshift(kept);
     if (state === 'empty') all = [];
     all.sort(newestFirst);
-    const s = { view: 'finish', now, fin: FIN, keep: 'can', all, shown: Math.min(PAGE, all.length), cur: -1, ask: null, links: {}, showId: null, copied: false };
+    const s = { view: 'finish', now, fin: FIN, keep: 'can', all, shown: Math.min(PAGE, all.length), cur: -1, ask: null, links: {}, showId: null };
     if (['stubs', 'pulled', 'delete', 'empty', 'many'].includes(state)) s.view = 'stubs';
     if (state === 'pulled' || state === 'delete') s.cur = 0;
     if (state === 'delete') s.ask = all[0].id;
@@ -109,7 +109,8 @@
     const h5 = st === 'open' ? '走完了一个故事' : st === 'revoked' ? '这条链接收回了' : st === 'expired' ? '这条链接过期了' : '还没有链接';
     const lk = st === 'open' ? `${hoursLeft(l, s.now)} 小时后自动失效` : st === 'revoked' ? '以前发出去的也打不开了' : st === 'expired' ? '已经打不开了' : '';
     const open = st === 'open';
-    const btns = open ? (l.token ? `<button type="button" class="qc-wb" data-qc="copy">${ic('copy')}<span>${s.copied ? '拷贝好了' : '拷贝链接'}</span></button>`
+    // 12-22 review: the button opens the system share sheet (Copy is in it), so it says 发给别人, not 拷贝链接
+    const btns = open ? (l.token ? `<button type="button" class="qc-wb" data-sheet="share" data-qc-send>${ic('share')}<span>发给别人</span></button>`
       : `<button type="button" class="qc-wb" data-qc="new">${ic('link')}<span>开一条新的</span></button>`) + `<button type="button" class="qc-wb qc-g" data-qc="revoke">收回链接</button>`
       : `<button type="button" class="qc-wb" data-qc="new">${ic('link')}<span>${st === 'none' ? '开一条链接' : '开一条新的'}</span></button>`;
     const v = shared(c);
@@ -160,7 +161,7 @@
         const t = e.target;
         const hh = t.closest('.qc-hh'); if (hh) { setCur(+hh.dataset.i); return; }
         const del = t.closest('[data-del]'); if (del) { s.ask = del.dataset.del; draw('.qc-shx .qc-rb'); return; }
-        const sh = t.closest('[data-show]'); if (sh) { s.showId = sh.dataset.show; s.view = 'show'; s.copied = false; draw('.qc-tl'); return; }
+        const sh = t.closest('[data-show]'); if (sh) { s.showId = sh.dataset.show; s.view = 'show'; draw('.qc-tl'); return; }
         const a = t.closest('[data-qc]'); if (!a) return;
         const act = a.dataset.qc;
         if (act === 'close') { P.nav.pop(); return; }
@@ -171,9 +172,8 @@
         if (act === 'shut') { const id = s.ask; s.ask = null; draw(id === 'keep' ? '.qc-hld' : `[data-del="${id}"]`); return; }
         if (act === 'remove') { const i = s.all.findIndex((c) => c.id === s.ask); if (i >= 0) { delete s.links[s.ask]; s.all.splice(i, 1); if (i < s.shown) s.shown--; } s.ask = null; s.cur = s.all.length ? 0 : -1; draw('.qc-tl'); P.toast && P.toast('删掉了'); return; }
         if (act === 'older') { const last = s.all[s.shown - 1]; const rest = s.all.slice(s.shown).filter((c) => newestFirst(c, last) > 0); s.shown += Math.min(PAGE, rest.length); draw(); const cs = root.querySelectorAll('.qc-hh'); const f = cs[s.shown - Math.min(PAGE, rest.length)]; if (f) f.focus({ preventScroll: false }); return; }
-        if (act === 'revoke') { const l = s.links[s.showId]; if (l) { l.revoked = true; l.token = null; } s.copied = false; draw('[data-qc="new"]'); return; }
-        if (act === 'new') { const old = s.links[s.showId]; s.now = Date.now(); s.links[s.showId] = { version: (old ? old.version : 0) + 1, expiresAt: s.now + LIFE, revoked: false, token: token() }; s.copied = false; draw('[data-qc="copy"]'); return; }
-        if (act === 'copy') { const l = s.links[s.showId]; if (!l || !l.token) return; const url = `https://chein.app/c#${l.token}`; try { if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {}); } catch (_) { /* no clipboard */ } s.copied = true; draw('[data-qc="copy"]'); setTimeout(() => { if (!root.isConnected || !s.copied) return; s.copied = false; const sp = $('[data-qc="copy"] span'); if (sp) sp.textContent = '拷贝链接'; }, 1300); }
+        if (act === 'revoke') { const l = s.links[s.showId]; if (l) { l.revoked = true; l.token = null; } draw('[data-qc="new"]'); return; }
+        if (act === 'new') { const old = s.links[s.showId]; s.now = Date.now(); s.links[s.showId] = { version: (old ? old.version : 0) + 1, expiresAt: s.now + LIFE, revoked: false, token: token() }; draw('[data-qc-send]'); return; }
       });
       root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s.ask) { const id = s.ask; s.ask = null; draw(id === 'keep' ? '.qc-hld' : `[data-del="${id}"]`); } });
       draw();
