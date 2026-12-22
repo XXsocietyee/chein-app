@@ -318,8 +318,7 @@ private struct PlayGapTransport: HTTPTransport {
 
 private struct PlayGapURLSessionTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, Int) {
-        // PERF-1224: a write here retires shared GETs (HTTPWriteFence) before and after it runs.
-        let (data, response) = try await HTTPWriteFence.around(request) { try await URLSession.shared.data(for: request) }
+        let (data, response) = try await HTTPGetCoalescer.aroundWrite(request) { try await URLSession.shared.data(for: request) }
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }
