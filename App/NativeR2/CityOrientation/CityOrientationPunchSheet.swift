@@ -150,7 +150,7 @@ import SwiftUI
                 LabeledContent("nativeR2.city.punch.distance") {
                     Text(verbatim: CityOrientationFormat.distance(distance)).monospacedDigit()
                 }
-                if let accuracy = location.fix?.accuracyMeters {
+                if let accuracy = location.freshFix?.accuracyMeters {
                     LabeledContent("nativeR2.city.punch.accuracy") {
                         Text(verbatim: "±\(Int(accuracy.rounded())) m").monospacedDigit()
                     }
@@ -178,7 +178,7 @@ import SwiftUI
     private func lockKey(offer: PlayArrivalService.Kind?) -> String {
         switch offer {
         case .start?:
-            guard let fix = location.fix, let distance else {
+            guard let fix = location.freshFix, let distance else {
                 return location.access == .denied ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.noFix"
             }
             switch PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters) {

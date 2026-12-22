@@ -23,6 +23,11 @@ public enum ChallengePOIWriteOutcome: Equatable {
     case rejected(message: String)
     /// Network error or ambiguous server answer.
     case unconfirmed(message: String)
+
+    /// r17 L23 / c7-P2-1: same wording as the mini program's play-unknown-copy (结果确认中，先别重复提交).
+    public static var transportUnknownMessage: String {
+        W8Text.t("网络不稳，提交结果确认中，先别重复提交", "Connection is unstable. Confirming the result; do not submit again yet.")
+    }
     /// No write route or grant in this build.
     case unavailable
 }
@@ -106,7 +111,8 @@ public struct ChallengePOIHTTPWriter: ChallengePOIWriting {
             let (data, httpStatus) = try await transport.send(urlRequest)
             return Self.classifyHTTPResult(statusCode: httpStatus, data: data)
         } catch {
-            return .unconfirmed(message: W8Text.t("网络异常，请重试", "Network error. Please retry."))
+            // r17 L23 / c7-P2-1: the request may have reached the server. Do not say "retry" next to "do not resubmit".
+            return .unconfirmed(message: ChallengePOIWriteOutcome.transportUnknownMessage)
         }
     }
 

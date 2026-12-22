@@ -1753,7 +1753,10 @@ struct PlayExperienceIssueView: View {
         VStack(alignment: .leading) {
             if case .rejected(let code, let message) = issue {
                 Label("playx.rejected", systemImage: "exclamationmark.circle").cyText(.cardTitle)
-                Text(verbatim: message ?? String(code)).fixedSize(horizontal: false, vertical: true)
+                // r17 L23 / c7-P2-2: raw server text only when it is a player-facing sentence.
+                if let safe = PlayerSafeMessage.display(message) {
+                    Text(verbatim: safe).fixedSize(horizontal: false, vertical: true)
+                } else { Text("playx.error").fixedSize(horizontal: false, vertical: true) }
             } else { Text(LocalizedStringKey(issue == .disabled ? "playx.disabled" : issue == .staleSession ? "playx.session.changed" : issue == .unsupported ? "playx.unsupported" : "playx.error")) }
             // OWN-OPT-072: unknown result or server error carries the server request reference for support.
             if Self.showsReference(issue), let row = RequestReferenceRow(pathFragment: "/api/play/") { row }

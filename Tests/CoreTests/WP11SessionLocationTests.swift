@@ -187,4 +187,15 @@ import XCTest
         XCTAssertNotNil(state.deadlineAt)
         XCTAssertNil(state.remainingSeconds(nowMilliseconds: 1_790_935_200_000))
     }
+
+    /// r17 L23 / c7-P2-12: with `serverNow` the countdown runs on the server clock, whatever the phone clock says.
+    func testR17L23AdvancedCountdownUsesServerNowOffset() throws {
+        let raw = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"sessionId":601,"activityId":41,"topicId":71,"nodeId":701,"version":2,"status":"RUNNING","deadlineAt":1790938800000,"serverNow":1790938780000}"#.utf8))
+        // Phone clock is 30 s slow: decoded at local 1790938750000.
+        let state = try PlayAdvancedState(raw, receivedAtMilliseconds: 1_790_938_750_000)
+        XCTAssertEqual(state.remainingSeconds(nowMilliseconds: 1_790_938_750_000), 20)
+        XCTAssertEqual(state.remainingSeconds(nowMilliseconds: 1_790_938_755_000), 15)
+        XCTAssertEqual(state.remainingSeconds(nowMilliseconds: 1_790_938_790_000), 0)
+        XCTAssertEqual(try PlayAdvancedState(raw, receivedAtMilliseconds: 1), state, "decode time is not part of equality")
+    }
 }

@@ -167878,13 +167878,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is not accurate enough. Try again in an open spot."
+            "value": "Location is not accurate enough. Try again in an open spot, and turn on Precise Location for this app in Settings › Privacy & Security › Location Services."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不准，到空旷处再试一次。"
+            "value": "定位不准，到空旷处再试一次；并在「设置 › 隐私与安全性 › 定位服务」里为本 App 打开「精确位置」。"
           }
         }
       }
