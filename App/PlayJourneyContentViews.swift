@@ -285,9 +285,10 @@ struct JourneyCheckDCTrack: View {
         }.cySheet(detents: [.large]) }
     }
 }
+/// The egg bubble row. Its tracking and once-a-second tick run on the host List (`PlayAmbientTasks`): this Group is
+/// empty until the bubble exists, an empty view never appears, and those tasks are what produce the bubble.
 @MainActor struct PlayAmbientView: View {
     @Bindable var model: JourneyAmbientCoordinator
-    var locationSource: (any JourneyAmbientLocationSource)? = nil
     var body: some View {
         Group {
             // The companion line is the MP floating bubble (`PlayNavBubbleOverlay`), not a list row.
@@ -299,14 +300,24 @@ struct JourneyCheckDCTrack: View {
                 }.accessibilityIdentifier("journey.egg.bubble")
             }
         }
-        .task {
-            if let locationSource { await model.track(source: locationSource) }
-        }
-        .task {
-            while !Task.isCancelled {
-                model.tick(now: Date())
-                try? await Task.sleep(for: .seconds(1))
+    }
+}
+
+/// Runs the ambient coordinator's tracking and tick for as long as the host (always on screen) is.
+@MainActor struct PlayAmbientTasks: ViewModifier {
+    let model: JourneyAmbientCoordinator?
+    var locationSource: (any JourneyAmbientLocationSource)? = nil
+    func body(content: Content) -> some View {
+        content
+            .task(id: model.map(ObjectIdentifier.init)) {
+                if let model, let locationSource { await model.track(source: locationSource) }
             }
-        }
+            .task(id: model.map(ObjectIdentifier.init)) {
+                guard let model else { return }
+                while !Task.isCancelled {
+                    model.tick(now: Date())
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
     }
 }
