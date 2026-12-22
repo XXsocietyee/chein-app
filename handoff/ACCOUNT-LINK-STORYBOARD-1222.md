@@ -1,10 +1,10 @@
 # Link your phone, keep one account: storyboard (12-22)
 
-**For the owner to approve before anyone draws HTML.** Words only; nothing here is built.
+**Approved by the owner on 12-22.** Words only; the HTML follows on `proto/account-link-1222`, and the owner sees it before anything is built natively.
 
 - **Frames:** 11, on screens that already exist.
 - **New full pages:** 0. **New sheets or alert styles:** 0.
-- **Owner decisions:** 4, all answered on 12-22 (section 6). The storyboard as a whole still needs the owner's approval.
+- **Owner decisions:** 4, all answered on 12-22 (section 6).
 
 Path prefixes: `MP:` = `chengyinhub-xcx/` in the `chengyin` repo (master). `APP:` = this repo (`ui/preview-1220`).
 "Server" = `chengyin` pull request #455 (branch `feature/account-link-1222`, off by default, not merged). The owner chose it on 12-22 over the version in `fix/sales-batch-1222`, which has since been removed there. Its rules are in `docs/api/account-link.md` on that branch.
