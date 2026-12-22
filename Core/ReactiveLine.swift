@@ -47,20 +47,3 @@ public struct ReactiveLine: Equatable, Sendable {
     /// One-line bubble, same text as the mini program: "说话人：台词".
     public var bubbleText: String { speaker.map { "\($0)：\(text)" } ?? text }
 }
-
-extension PlayExperienceService {
-    /// `GET /api/play/companionLine`: the walking companion's line for the current run.
-    func companionLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
-        guard scope.isValid else { throw APIError.invalidRequest }
-        return ReactiveLine.companion(try await request("api/play/companionLine", query: scope.fields, capability: .reads, token: token))
-    }
-    /// `POST /api/play/reactive/line`: the server picks the line from its own facts; it judges and rewards nothing.
-    func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil, token: String) async throws -> ReactiveLine? {
-        guard scope.isValid, ReactiveVocabulary.clientConcepts.contains(concept),
-              ReactiveVocabulary.channels.contains(channel), nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
-        var form = scope.fields
-        form["concept"] = concept; form["channel"] = channel
-        if let nodeID { form["nodeId"] = String(nodeID) }
-        return ReactiveLine(wire: try await request("api/play/reactive/line", form: form, capability: .reads, token: token)["reactiveLine"])
-    }
-}
