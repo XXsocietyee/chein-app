@@ -1726,7 +1726,8 @@ struct L13TicketDetailView: View {
                 } else if live == "error" {
                     Text(L13Copy.codeMissing.text(lang))
                 } else {
-                    Text(CheinCopy(zh: "\(left) 秒后自动刷新", en: "Refreshes in \(left) s").text(lang))
+                    let seconds = Self.paddedSeconds(left, total: total)
+                    Text(CheinCopy(zh: "\(seconds) 秒后自动刷新", en: "Refreshes in \(seconds) s").text(lang))
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                 }
@@ -1748,6 +1749,14 @@ struct L13TicketDetailView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The countdown's seconds padded with figure spaces to the width of `total`, so 10 → 9 does not move the line
+    /// (with monospaced digits a figure space is one digit wide).
+    static func paddedSeconds(_ left: Int, total: Int) -> String {
+        let value = String(max(0, left))
+        let width = String(max(total, left, 0)).count
+        return String(repeating: "\u{2007}", count: max(0, width - value.count)) + value
     }
 
     /// `R.list([{ icon: 'doc', title: 订单, sub: order no }])` — long-press copies the number.
