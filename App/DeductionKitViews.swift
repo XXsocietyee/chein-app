@@ -137,6 +137,9 @@ struct DeductionCasebookView: View {
         }
         .sensoryFeedback(.selection, trigger: placed)
         .sensoryFeedback(trigger: book.verdict.attempts) { _, _ in book.verdict.lastCorrect ? .success : .error }
+        // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal
+        // the Questo kits read, PlayKitQuestoViews `ctaTitle`), so `busy` only covers the tap until the host takes it.
+        .onChange(of: enabled) { _, _ in busy = false }
         .onChange(of: book) { old, new in
             busy = false
             if new.verdict.attempts != old.verdict.attempts, !new.verdict.lastCorrect, !new.verdict.finished { cooldown.start(new.verdict.cooldownSeconds) }
@@ -292,6 +295,9 @@ struct DeductionTestimonyView: View {
             }
         }
         .sensoryFeedback(trigger: testimony.verdict.attempts) { _, _ in testimony.verdict.passed ? .success : .error }
+        // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal
+        // the Questo kits read, PlayKitQuestoViews `ctaTitle`), so `busy` only covers the tap until the host takes it.
+        .onChange(of: enabled) { _, _ in busy = false }
         .onChange(of: testimony) { old, new in
             busy = false
             if new.verdict.attempts != old.verdict.attempts {
@@ -395,6 +401,9 @@ struct DeductionStreetView: View {
         .sensoryFeedback(trigger: street.verdict.attempts) { _, _ in street.verdict.passed ? .success : .error }
         .onAppear { if sensor && !street.verdict.finished { heading.start() } }
         .onDisappear { heading.stop() }
+        // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal
+        // the Questo kits read, PlayKitQuestoViews `ctaTitle`), so `busy` only covers the tap until the host takes it.
+        .onChange(of: enabled) { _, _ in busy = false }
         .onChange(of: street) { old, new in
             busy = false
             if new.verdict.attempts != old.verdict.attempts {
