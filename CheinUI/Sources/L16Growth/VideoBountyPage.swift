@@ -107,6 +107,7 @@ struct VideoBountyPage: View {
     @State private var liveAccruals: [L16LiveAccrual]?
     @State private var live = false
     @State private var liveTick = 0
+    @State private var signInResume: String?
     /// Ops-link campaign (page param). Nil on the live page → list only (`missing-param`), as the app page.
     private let link: L16BountyCampaignLink?
     /// The server's entry for the linked campaign, when it lists one.
@@ -260,6 +261,7 @@ struct VideoBountyPage: View {
         .l16Sheet(isPresented: Binding<Bool>(get: { appealTarget != nil }, set: { if !$0 { appealTarget = nil } })) {
             appealSheet
         }
+        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
         .task(id: liveTick) { await loadLive() }
         .onAppear {
             if phase == "appeal" { appealTarget = "v2" }
@@ -376,6 +378,7 @@ struct VideoBountyPage: View {
                 bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
                 liveTick += 1
             case .signedOut:
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 phase = "normal"
@@ -623,6 +626,7 @@ struct VideoBountyPage: View {
                 liveTick += 1
             case .signedOut:
                 appealTarget = nil
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 bus.say(CheinCopy(zh: "暂时无法申诉", en: "Appeals aren't available right now"), lang: lang)

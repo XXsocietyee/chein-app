@@ -34,10 +34,13 @@ public struct L01SignInForm: View {
 
     private let state: String
     private let channel: Channel?
+    /// nil: no phone sign-in here, so Sign in with Apple is the way in.
+    private let region: L01PhoneRegion?
 
     init(previewState: String) {
         state = previewState
         channel = nil
+        region = .mainlandChina
         // Prototype fixtures for the state path (CheinHost `--state`, #Preview); see L01LoginFixture.
         _previewPhone = State(initialValue: L01LoginFixture.phone(for: previewState))
         _previewCode = State(initialValue: L01LoginFixture.code(for: previewState))
@@ -49,10 +52,12 @@ public struct L01SignInForm: View {
     public init(
         phone: Binding<String>, code: Binding<String>, sending: Bool, signingIn: Bool,
         sent: Bool, authenticated: Bool, error: String?, cooldown: Int, phoneEnabled: Bool = true,
+        region: L01PhoneRegion? = .mainlandChina,
         send: @escaping () -> Void, submit: @escaping () -> Void,
         apple: AnyView?, legal: @escaping (_ privacy: Bool) -> Void
     ) {
         state = "normal"
+        self.region = region
         channel = Channel(
             phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent,
             authenticated: authenticated, error: error, cooldown: cooldown, phoneEnabled: phoneEnabled,
@@ -155,7 +160,7 @@ public struct L01SignInForm: View {
     private var sending: Bool { channel?.sending ?? codeBusy }
     private var signingIn: Bool { channel?.signingIn ?? (codeLoading || loginBusy) }
     private var cooldown: Int { channel?.cooldown ?? 0 }
-    private var phoneValid: Bool { CheinFieldRule.mobile.isValid(phone.wrappedValue) }
+    private var phoneValid: Bool { region?.rule.isValid(phone.wrappedValue) == true }
 
     /// Prototype `f-error`: the message under the active field.
     private var errorLine: String? {
@@ -164,7 +169,7 @@ public struct L01SignInForm: View {
         if failed && channel == nil {
             let codeError = state == "code-error"
             if codeStep && codeError { return CheinCopy(zh: "验证码不对，请重新输入", en: "That code isn't right. Try again.").text(lang) }
-            if !codeStep && !codeError { return CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number").text(lang) }
+            if !codeStep && !codeError { return region?.invalid.text(lang) }
         }
         return nil
     }
@@ -178,11 +183,11 @@ public struct L01SignInForm: View {
                 CheinFormHeader(
                     codeStep ? CheinCopy(zh: "输入验证码", en: "Enter the code").text(lang)
                              : CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang),
-                    subtitle: codeStep ? CheinCopy(zh: "已发送到 +86 ", en: "Sent to +86 ").text(lang) + Self.grouped(phone.wrappedValue)
+                    subtitle: codeStep ? CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + (region?.full(phone.wrappedValue) ?? "")
                                        : CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps").text(lang)
                 )
                 VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
-                    if codeStep { codeFields } else { phoneFields }
+                    if codeStep { codeFields } else if let region { phoneFields(region) } else { CheinFieldFooter(error: errorLine) }
                 }
                 .padding(.top, CheinFormMetrics.titleToFirstField)
             }
@@ -201,9 +206,9 @@ public struct L01SignInForm: View {
         .cheinHaptic(.success, trigger: successes)
         .cheinConfirmCard(isPresented: $confirmSend, spec: CheinConfirmSpec(
             title: CheinCopy(zh: "把验证码发到这个号码？", en: "Send the code to this number?").text(lang),
-            value: "+86 " + Self.grouped(phone.wrappedValue),
-            badge: "CN",
-            legal: CheinCopy(zh: "我们会发送一条短信验证码，可能产生运营商短信费用。", en: "We'll send a text with a code; carrier fees may apply.").text(lang),
+            value: region?.full(phone.wrappedValue) ?? "",
+            badge: region?.id,
+            legal: region?.smsNote.text(lang) ?? "",
             confirm: CheinCopy(zh: "确认", en: "Confirm").text(lang),
             back: CheinCopy(zh: "返回", en: "Go back").text(lang),
             confirmID: "auth.confirmSend"
@@ -217,11 +222,11 @@ public struct L01SignInForm: View {
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
         .sheet(isPresented: $countrySheet) {
-            // v1 sign-in is mainland mobile numbers only (the international form lives in the host).
+            // One country per market: the host offers the one its server accepts.
             CheinSearchSheet(
                 title: CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
-                options: [CheinPickerOption(id: "CN", title: CheinCopy(zh: "中国大陆", en: "Mainland China").text(lang), code: "+86")],
-                selectedID: "CN",
+                options: [region].compactMap { $0 }.map { CheinPickerOption(id: $0.id, title: $0.name.text(lang), code: $0.dialCode) },
+                selectedID: region?.id,
                 searchable: false
             ) { _ in countrySheet = false }
         }
@@ -233,6 +238,9 @@ public struct L01SignInForm: View {
         }
         .onChange(of: previewPhone) { _, _ in errorCleared = true }
         .onChange(of: previewCode) { _, _ in errorCleared = true }
+        .onChange(of: phone.wrappedValue) { _, value in
+            if let text = region?.typing(value), text != value { phone.wrappedValue = text }
+        }
         .onChange(of: channel?.authenticated, initial: true) { _, verified in
             if verified == true { session.finishLogin(authenticated: true) }
         }
@@ -255,26 +263,26 @@ public struct L01SignInForm: View {
                 if codeStep { codeStep = false } else { session.back() }
             }
             Spacer()
-            CheinHelpButton { helpSheet = true }
+            if region != nil { CheinHelpButton { helpSheet = true } }
         }
         .padding(.horizontal, CheinRadius.xs)
     }
 
-    /// `P.fk.pick` 国家或地区 + `P.fk.field` 手机号 (prefix +86, helper 仅用于登录和活动通知).
-    @ViewBuilder private var phoneFields: some View {
+    /// `P.fk.pick` 国家或地区 + `P.fk.field` 手机号 (prefix +86 / +1, helper 仅用于登录和活动通知).
+    @ViewBuilder private func phoneFields(_ region: L01PhoneRegion) -> some View {
         CheinPickerField(
             CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
-            value: CheinCopy(zh: "中国大陆", en: "Mainland China").text(lang),
-            code: "+86"
+            value: region.name.text(lang),
+            code: region.dialCode
         ) { countrySheet = true }
         .disabled(locked)
         CheinTextField(
             CheinCopy(zh: "手机号", en: "Phone number").text(lang),
             text: phone,
             helper: CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices").text(lang),
-            rule: .mobile,
+            rule: region.rule,
             error: codeStep ? nil : errorLine,
-            prefix: "+86",
+            prefix: region.dialCode,
             keyboard: .phone,
             submitLabel: .send,
             focus: $phoneFocus,
@@ -311,9 +319,11 @@ public struct L01SignInForm: View {
             .disabled(signingIn)
             .accessibilityIdentifier("auth.changePhone")
         } else {
-            CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
-                .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
-                .accessibilityIdentifier("auth.sendCode")
+            if region != nil {
+                CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
+                    .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
+                    .accessibilityIdentifier("auth.sendCode")
+            }
             appleButton
             CheinLegalLine(CheinCopy(
                 zh: "继续即表示你同意 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
@@ -356,7 +366,7 @@ public struct L01SignInForm: View {
     }
 
     /// 138 0000 0000
-    static func grouped(_ raw: String) -> String {
+    nonisolated static func grouped(_ raw: String) -> String {
         let digits = raw.filter(\.isNumber)
         guard digits.count > 3 else { return digits }
         var out = ""

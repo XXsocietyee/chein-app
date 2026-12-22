@@ -404,7 +404,9 @@ public enum StripePayService {
         } catch {
             return .failure(.unknown)
         }
-        if status == 401 || status == 403 { return .failure(.unauthorized) }
+        if status == 401 { return .failure(.unauthorized) }
+        // 403 refuses this action; the session is still valid, so it must not sign the person out.
+        if status == 403 { return .failure(.rejected(nil)) }
         guard (200..<300).contains(status),
               let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return .failure(.unknown) }
         let code = StripePayDecoding.int(object["code"])

@@ -39,6 +39,19 @@ public enum UserMarketResolver {
     }
 }
 
+/// The phone country a sign-in page offers. The US offers +1 only once the deployment has verified
+/// `.internationalPhone`; until then it offers no phone sign-in, never a +86-only form. China keeps +86.
+public enum PhoneSignInOffer {
+    public static func country(storefront: RegionalMarket?, deployment: RegionalMarket?,
+                               internationalPhone: Bool) -> PhoneCountryCode? {
+        switch USLaunchPresentation.market(storefront: storefront, deployment: deployment) {
+        case .unitedStates: return internationalPhone ? .unitedStates : nil
+        case .china: return deployment == .china ? .china : nil
+        case nil: return nil
+        }
+    }
+}
+
 /// US launch presentation. The shipped app runs both storefronts on the China deployment, so
 /// `operationalMarket` is China for a US player. These helpers read the storefront first.
 public enum USLaunchPresentation {

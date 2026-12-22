@@ -29,6 +29,7 @@ struct PostComposeView: View {
     @State private var visibility = 0
     @State private var editing = false
     @State private var phase = "normal"
+    @State private var signInResume: String?
     @State private var status: String?
     @State private var confirmDiscard = false
     @State private var guideline: L06PostComposeGuideline?
@@ -129,6 +130,7 @@ struct PostComposeView: View {
             matching: .images
         )
         .onAppear(perform: seed)
+        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
         .onDisappear {
             submission?.cancel()
             liveData?.cancelPost()
@@ -558,6 +560,7 @@ struct PostComposeView: View {
                     liveConfirm(accept: true)
                 }
             case .signedOut:
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 phase = "normal"
@@ -591,6 +594,7 @@ struct PostComposeView: View {
                 }
                 if case .underReview = result { phase = "review" } else { phase = "success" }
             case .signedOut:
+                signInResume = "normal"
                 phase = "signed-out"
             case .unavailable:
                 phase = "normal"

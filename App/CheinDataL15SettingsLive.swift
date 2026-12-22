@@ -49,20 +49,25 @@ import UIKit
     /// album total, else the device count) and the growth-center level (AccountView hero), else the account level.
     func settingsPassport() async -> L15SettingsPassport? {
         guard let account = session.account, account.id > 0 else { return nil }
-        var level: Int? = account.level > 0 ? account.level : nil
-        let growth = session.growthCenterReader
-        if growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() {
-            level = overview.center.value?.level ?? overview.progress.value?.level ?? level
-        }
-        var stamps: Int?
-        let album = session.roamAlbumMetadataReader
-        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) {
-            stamps = page.total
-        } else if let records = try? session.roamExperienceReader.history() {
-            stamps = try? RoamPassportHome(records: records).stamps
-        }
+        async let growthLevel = passportLevel()
+        async let stampCount = passportStamps()
+        let level: Int? = await growthLevel ?? (account.level > 0 ? account.level : nil)
+        let stamps: Int? = await stampCount
         let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
         return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+    }
+
+    private func passportLevel() async -> Int? {
+        let growth = session.growthCenterReader
+        guard growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() else { return nil }
+        return overview.center.value?.level ?? overview.progress.value?.level
+    }
+
+    private func passportStamps() async -> Int? {
+        let album = session.roamAlbumMetadataReader
+        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) { return page.total }
+        guard let records = try? session.roamExperienceReader.history() else { return nil }
+        return try? RoamPassportHome(records: records).stamps
     }
 
     private func text(_ key: String) -> String {

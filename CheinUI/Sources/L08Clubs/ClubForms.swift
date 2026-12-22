@@ -1129,6 +1129,7 @@ struct ClubApplyPage: View {
     @State private var failTicks = 0
     /// Live mode only: the page state the host status decided (overrides the prototype `state`).
     @State private var live: String?
+    @State private var signInResume: String?
     @State private var liveStarted = false
     @State private var allowance: Int?
     /// Live: the last submit's result is unconfirmed (`.unknown`), so the inline error offers 重新检查, never a resend.
@@ -1263,6 +1264,7 @@ struct ClubApplyPage: View {
             liveStarted = true
             await loadStatus(first: true)
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .l08FmLeave {
             token = UUID()
             submitting = false
@@ -1777,6 +1779,7 @@ struct ClubApplyPage: View {
             say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
         case .signedOut:
             failTicks += 1
+            signInResume = "normal"
             live = "signed-out"
         case .rejected(let message), .notSent(let message):
             failTicks += 1
@@ -1880,6 +1883,7 @@ struct ClubCreatePage: View {
     @FocusState private var nameFocused: Bool
     /// Live mode only: the page state the create eligibility decided (overrides the prototype `state`).
     @State private var live: String?
+    @State private var signInResume: String?
     @State private var liveStarted = false
     @State private var createdClubID: String?
     /// Live: the last create is unconfirmed (`.unknown`); the inline error opens 我的俱乐部 instead of 重试.
@@ -2042,6 +2046,7 @@ struct ClubCreatePage: View {
             liveStarted = true
             await loadEligibility(first: true)
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .l08FmLeave {
             token = UUID()
             submitting = false
@@ -2609,6 +2614,7 @@ struct ClubCreatePage: View {
             }
         case .signedOut:
             failTicks += 1
+            signInResume = "normal"
             live = "signed-out"
         case .rejected(let message), .notSent(let message):
             failTicks += 1

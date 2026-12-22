@@ -6712,6 +6712,8 @@ final class AppSession: ObservableObject {
     @Published var merchantClubAccessRevision: UInt64 = 0
     var isSignedIn: Bool { account != nil && token != nil }
     var sessionRevision: UInt64 { gate.currentStamp }
+    /// An expired session keeps the open page; see `ExpiredPageHold`.
+    private(set) var expiredPages = ExpiredPageHold()
     var contentDetailRevision: UInt64 { compositionViewerRevision }
     // Fresh owned-order detail supplies only registration identity. The bundle service resolves topic.
     var freeExploreBundleReadProvider: FreeExploreBundleReadProvider? {
@@ -7444,6 +7446,8 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        expiredPages.signedIn(accountID: account.id)
+        if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
         _ = runtimeDependencies
     }
@@ -7493,7 +7497,7 @@ final class AppSession: ObservableObject {
                 try? vault.clear()
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
-            if error is URLError, let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
+            if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
         }
     }
 
@@ -7637,6 +7641,7 @@ final class AppSession: ObservableObject {
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
+        expiredPages.release()
         invalidateInvoiceLaunch()
         invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
@@ -7702,6 +7707,7 @@ final class AppSession: ObservableObject {
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
               gate.isCurrent(stamp), credential == token else { return }
+        expiredPages.sessionExpired(accountID: account?.id, current: stamp)
         sessionRestorationRetry.discard(); retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending(); weChatAuth.cancel(); authChannels.cancel()
         invalidateInvoiceLaunch()
