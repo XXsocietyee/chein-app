@@ -86,3 +86,36 @@ Choice: **launch** = keep b18 as is; **ours** = take ours instead; **both** = ke
 
 Next, after OK: branch `ui/batch-r17-launch-1222` from the newest b18 (or the batch the lead names), port the **ours** / **both** rows
 as a delta, check every changed module with tc17, run the ContractChecks, push with `[skip ci]`. Never push to `ui/batch-1222-*`.
+
+## Where the player sees each row (checked at 08c7b414b)
+
+P1 = `L19LivePlay` (开始游戏), P2 = station page, P3 = finish record / old play page, P4 = other CheinUI pages.
+"Release: hidden" = behind `CheinUnservedFeature.playExtras` (and the China route list), so only a Debug build with
+`--show-unserved-features` draws it.
+
+| # | Where | Line |
+|---|---|---|
+| 1 | P1 队伍 chip on the progress line; P3 team host | `CheinUI/Sources/L19Games/L19LivePlay.swift:28`, `App/PlayExperienceView.swift:288` |
+| 3 | P4 topic-detail team card → team page | `CheinUI/Sources/L17Topics/Topics.swift:624` |
+| 4 | P1 distance line in the open stop; maps chooser at the start | `L19LivePlay.swift:203`, `:328` |
+| 5 | P1 hint page and answer-cost line in the open stop | `L19LivePlay.swift:251`, `:364` |
+| 6 | P1 walking lines over the page | `L19LivePlay.swift:83` |
+| 8 | P1 countdown under the progress line; P3 rating and grid | `L19LivePlay.swift:34`; `L19FinishRecord.swift:213`, `:221` |
+| 9 | P1 arrival / wrong-answer line in the open stop; P3 closing line; P2 wrong-answer bubble | `L19LivePlay.swift:269`; `L19FinishRecord.swift:246`; `App/PlayExperienceView.swift:2372` |
+| 11 | P1 run layer under the progress line (heads-up, speed pause: always; clocks and festival line: Release hidden) | `L19LivePlay.swift:41` → `L19RunLayer.swift:214` |
+| 12 | P4 护照 → 探索目标, a section (Release hidden) | `CheinUI/Sources/L04Passport/ToolsPages.swift:601` |
+| 13 | P4 my-projects card menu row 节点漏斗 (Release hidden) | `CheinUI/Sources/L17Topics/Projects.swift:504` |
+| 14 | P1 no code entry on a route without codes; distance left in the run layer | `L19LivePlay.swift:329`; `L19RunLayer.swift:204` |
+| 15 | P3 零提示 · 全站满分; P2 team hint rows | `L19FinishRecord.swift:227`; `App/PlayExperienceView.swift:2422` |
+| 16 | P2 hangman header | `App/PlayKitQuestoViews.swift:60` |
+| 17 | P4 project edit look preview kicker | `App/MPGap/AccountPublish/ProjectEditLookPreview.swift:40` |
+| 19 | P1 遇到问题 row at the end of the stop list (the only one on the page) | `L19LivePlay.swift:66` |
+| 21 | P4 topic-detail score with review count (none below 3 reviews) | `Topics.swift:902`; rule `App/CheinDataL17TopicsLive.swift:407` |
+| 21b | P4 topic-detail 难度 cell | `Topics.swift:983` |
+| 26 | P4 topic-detail 全程 and ticket page km | `Topics.swift:980`, `:3439` |
+| 28 | P1 offline banner with 重试; offline note in the open stop | `L19LivePlay.swift:51`, `:294` |
+| 29 | P2 mixer clip before answering | `App/NativeR2/Games/NativeGameBarterMixerKits.swift:244` |
+| 30 | P2 binding only; it draws the D20 card when the server returns an encounter (`api/play/encounter` is live) | `App/PlayExperienceView.swift:3549` |
+| 33 | egg bubble and 圣诞寻树 entry hosts | `App/PlayJourneyContentViews.swift:295`, `App/MPGap/XmasHunt/XmasHuntEntry.swift` |
+| 23, 25 | tests / launch doc only | — |
+| 34 | removal (no page) | — |
