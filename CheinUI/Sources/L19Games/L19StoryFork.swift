@@ -28,18 +28,23 @@ public struct L19StoryForkRead: Sendable, Equatable {
     public let title: String
     public let body: String
     public let options: [L19StoryForkOption]
-    /// The branch has ended (terminal step); the card closes and the station shows as the server says.
+    /// The branch has ended (terminal step); the station page (base task, other kits) takes over in the same sheet.
     public let ended: Bool
     /// A command from earlier is still unsettled: the card offers only the exact retry.
     public let unsettled: Bool
+    /// The station has other playkit parts besides the branch: the card links to the full station page so they stay
+    /// reachable while the branch is open.
+    public let otherKits: Bool
 
-    public init(stationID: Int, title: String, body: String, options: [L19StoryForkOption], ended: Bool = false, unsettled: Bool = false) {
+    public init(stationID: Int, title: String, body: String, options: [L19StoryForkOption], ended: Bool = false, unsettled: Bool = false,
+                otherKits: Bool = false) {
         self.stationID = stationID
         self.title = title
         self.body = body
         self.options = options
         self.ended = ended
         self.unsettled = unsettled
+        self.otherKits = otherKits
     }
 }
 
@@ -204,7 +209,20 @@ struct L19StoryForkSheet: View {
             } else {
                 CheinButton(L19StoryForkCopy.go.text(lang), enabled: pick != nil, haptic: .light, identifier: "play.story.fork.go") { choose() }
             }
+            if !busy, case .loaded(let read) = load, read.otherKits {
+                // The station's other playkit parts stay reachable while the branch is open.
+                Button(L19StoryForkCopy.stationPage.text(lang)) { openStationPage() }
+                    .buttonStyle(.plain)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityIdentifier("play.story.fork.station")
+            }
         }
+    }
+
+    private func openStationPage() {
+        if let page = model.liveStationPage(stationID) { stationPage = page }
     }
 
     /// A full-width text row: the label on as many lines as it needs, at least 52 pt, white ring when selected.
@@ -286,8 +304,11 @@ struct L19StoryForkSheet: View {
         busy = false
         switch outcome {
         case .moved:
+            // Read again: a choice that ended the branch opens the station page (base task) in this sheet; a branch
+            // that goes on shows its next step. Never a closed sheet with nothing to do.
             moved += 1
-            dismiss()
+            pick = nil
+            Task { await reload() }
         case .unknown:
             note = .unknown
         case .conflict:
@@ -365,4 +386,5 @@ enum L19StoryForkCopy {
     static let loadFailed = CheinCopy(zh: "岔路没有读到", en: "Couldn’t load the fork")
     static let retryLoad = CheinCopy(zh: "重试", en: "Retry")
     static let entryHint = CheinCopy(zh: "还没选，点开继续", en: "Not chosen yet. Tap to continue.")
+    static let stationPage = CheinCopy(zh: "这一站的其他内容", en: "More at this stop")
 }

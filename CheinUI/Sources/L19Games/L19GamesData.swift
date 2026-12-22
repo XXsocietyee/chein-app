@@ -102,10 +102,13 @@ public struct L19PlayStation: Sendable, Equatable {
     public let fork: Bool
     /// The chapter the station belongs to (`chapterId`), for the chapter narration; nil when the server sends none.
     public let chapterID: Int?
+    /// ui-1 play-story: the branch was read this launch, still open and not chosen (the player closed the card). Only
+    /// then the story shows the entry card; a branch not read yet or already ended draws none.
+    public let forkOpen: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
-                fork: Bool = false, chapterID: Int? = nil) {
+                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -122,14 +125,26 @@ public struct L19PlayStation: Sendable, Equatable {
         self.kit = kit
         self.fork = fork
         self.chapterID = chapterID
+        self.forkOpen = forkOpen
     }
 
-    /// The same station once its branch kit has ended (no fork card, no entry card).
+    /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base
+    /// task follow).
     public func withoutFork() -> L19PlayStation {
         L19PlayStation(id: id, name: name, address: address, story: story, passed: passed, done: done, locked: locked, lockReason: lockReason,
                        task: task, question: question, options: options, needsArrival: needsArrival, arrived: arrived, kit: kit,
-                       fork: false, chapterID: chapterID)
+                       fork: false, chapterID: chapterID, forkOpen: false)
     }
+
+    /// The same station with its branch read as open and not chosen yet (the entry card shows).
+    public func withOpenFork() -> L19PlayStation {
+        L19PlayStation(id: id, name: name, address: address, story: story, passed: passed, done: done, locked: locked, lockReason: lockReason,
+                       task: task, question: question, options: options, needsArrival: needsArrival, arrived: arrived, kit: kit,
+                       fork: fork, chapterID: chapterID, forkOpen: fork)
+    }
+
+    /// The story's entry card (先不选 · 还没选) is drawn for this station.
+    public var showsForkEntry: Bool { fork && forkOpen && !done && !locked }
 }
 
 /// The last command of this run that the server has not settled for the page yet (journal + original receipt).
@@ -225,6 +240,17 @@ public struct L19PlayRead: Sendable, Equatable {
         L19PlayRead(scope: scope, title: title, summary: summary, mode: mode, availability: availability, stations: stations,
                     doneCount: doneCount, activityID: activityID, canSubmit: canSubmit, submission: submission,
                     narrations: narrations, decisions: decisions)
+    }
+
+    /// The same read with what this launch learned about the branch kits: an `ended` station is no longer a fork (its
+    /// station page opens), an `open` one shows the entry card. Stations in neither set stay as the server read them.
+    public func markingForks(ended: Set<Int>, open: Set<Int>) -> L19PlayRead {
+        guard stations.contains(where: { $0.fork && (ended.contains($0.id) || open.contains($0.id)) }) else { return self }
+        return replacingStations(stations.map { station in
+            guard station.fork else { return station }
+            if ended.contains(station.id) { return station.withoutFork() }
+            return open.contains(station.id) ? station.withOpenFork() : station
+        })
     }
 
     /// The narration of a station's chapter, when that chapter has one.

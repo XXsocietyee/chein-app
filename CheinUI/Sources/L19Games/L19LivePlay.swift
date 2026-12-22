@@ -31,7 +31,7 @@ struct L19LivePlay: View {
                         L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
                             .padding(.horizontal, CheinSpace.side)
                     }
-                    ForEach(read.stations.filter { $0.fork && !$0.done && !$0.locked }, id: \.id) { station in
+                    ForEach(read.stations.filter(\.showsForkEntry), id: \.id) { station in
                         L19StoryForkEntry(station: station) { model.openLiveStop(station.id) }
                     }
                     .padding(.horizontal, CheinSpace.side)

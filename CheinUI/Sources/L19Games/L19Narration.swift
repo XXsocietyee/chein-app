@@ -60,10 +60,12 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     func play() {
         if Self.current !== self { Self.current?.stop() }
         Self.current = self
+        // A failed item never plays again: start over with a new one. `failed` also covers an item that failed while
+        // playing (FailedToPlayToEndTime), whose status can still read .readyToPlay.
+        let wasFailed = failed
         failed = false
         activateSession()
-        // A failed item never plays again: start over with a new one.
-        if player?.currentItem?.status == .failed { discardPlayer() }
+        if wasFailed || player?.currentItem?.status == .failed { discardPlayer() }
         installSessionObservers()
         let player = self.player ?? makePlayer()
         player.playImmediately(atRate: rate)
@@ -124,7 +126,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
             Task { @MainActor in self?.fail() }
         })
         // An item that never loads (404, unreadable file) only reports through its status.
-        statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+        statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
             Task { @MainActor in self?.fail() }
         }
@@ -149,6 +151,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         itemObservers.removeAll()
         player = nil
         duration = nil
+        position = 0
     }
 
     private func installSessionObservers() {

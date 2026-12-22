@@ -14,8 +14,11 @@ import QuestifyCore
 @MainActor final class L19GamesLive: L19GamesData {
     private weak var session: AppSession?
     private var arrivals: [ObjectIdentifier: PlayArrivalService] = [:]
-    /// ui-1 play-story: branch kits read as ended (per scope and station). Memory only.
-    private var endedForks: Set<String> = []
+    /// ui-1 play-story: branch kits read this launch (per scope, station ids). `ended`: the station page and its base
+    /// task follow; `open`: read, not ended, so the story shows the entry card. Memory only; a branch not read yet shows
+    /// no entry card (reading it would start the playkit session, a write), its station card still opens the fork.
+    private var endedForks: [L19PlayScope: Set<Int>] = [:]
+    private var openForks: [L19PlayScope: Set<Int>] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -29,7 +32,8 @@ import QuestifyCore
         if let runtime = session.playExperience(for: core) {
             await runtime.load()
             if let snapshot = runtime.snapshot {
-                return .loaded(withoutEndedForks(Self.read(snapshot, scope: scope, runtime: runtime)))
+                return .loaded(Self.read(snapshot, scope: scope, runtime: runtime)
+                    .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? []))
             }
         }
         let reader: PlaySessionReader = session.playReader(for: core)
@@ -125,7 +129,10 @@ import QuestifyCore
             if let runtime = session?.playExperience(for: Self.core(scope)) {
                 try? runtime.acceptAdvanced(state, context: runtime.interactionContext)
             }
-            endedForks.insert(Self.forkKey(scope, stationID))
+            endedForks[scope, default: []].insert(stationID)
+            openForks[scope]?.remove(stationID)
+        } else {
+            openForks[scope, default: []].insert(stationID)
         }
         let step = segment["currentStep"]
         let options = projection.options.map { option in
@@ -137,7 +144,8 @@ import QuestifyCore
             body: Self.trimmed(step["body"].text) ?? "",
             options: options,
             ended: projection.complete,
-            unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase)
+            unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase),
+            otherKits: Self.hasOtherKits(state)
         ))
     }
 
@@ -187,12 +195,11 @@ import QuestifyCore
         return outcome
     }
 
-    private static func forkKey(_ scope: L19PlayScope, _ stationID: Int) -> String { "\(scope):\(stationID)" }
-
-    /// Stations whose branch ended this launch are no longer open forks (the station page and base task follow).
-    private func withoutEndedForks(_ read: L19PlayRead) -> L19PlayRead {
-        guard read.stations.contains(where: { $0.fork && endedForks.contains(Self.forkKey(read.scope, $0.id)) }) else { return read }
-        return read.replacingStations(read.stations.map { endedForks.contains(Self.forkKey(read.scope, $0.id)) ? $0.withoutFork() : $0 })
+    /// The kit state has parts besides the branch (another playkit segment, or another enabled config section such as
+    /// a dice or a timer): the card links to the station page, where `PlayAdvancedView` carries them.
+    private static func hasOtherKits(_ state: PlayAdvancedState) -> Bool {
+        if state.playKit.object?.contains(where: { $0.key != "branch" && $0.value.object != nil }) == true { return true }
+        return state.config.object?.contains(where: { $0.key != "branch" && $0.value["enabled"].bool == true }) == true
     }
 
     /// Same segment choice as `PlayAdvancedCoordinator.review`: the playkit copy first, else the mechanical branch.

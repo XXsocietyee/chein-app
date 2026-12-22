@@ -63,4 +63,37 @@ import Testing
         #expect(L19StoryForkSheet.preselected(one) == "a")
         #expect(L19StoryForkSheet.preselected(two) == nil)
     }
+
+    // Review 1222, point 1: an ended branch is no longer a fork (station page, base task open, no entry card); a branch
+    // read open and not chosen shows the entry card; a branch not read yet shows none.
+    @Test func forkMemoryDrivesEntryCardAndStationPage() {
+        func station(_ id: Int, fork: Bool = true, done: Bool = false, locked: Bool = false) -> L19PlayStation {
+            L19PlayStation(id: id, name: "", address: "", story: "", passed: "", done: done, locked: locked, lockReason: nil, kit: true, fork: fork)
+        }
+        let read = L19PlayRead(scope: .topic(1), title: "", summary: "", mode: .story, availability: .active,
+                               stations: [station(1), station(2), station(3), station(4, fork: false), station(5, done: true)],
+                               doneCount: 1, activityID: nil)
+        #expect(read.stations.allSatisfy { !$0.showsForkEntry })
+        let marked = read.markingForks(ended: [1], open: [2, 4, 5])
+        let byID = Dictionary(uniqueKeysWithValues: marked.stations.map { ($0.id, $0) })
+        #expect(byID[1]?.fork == false && byID[1]?.kit == true && byID[1]?.showsForkEntry == false)
+        #expect(byID[2]?.fork == true && byID[2]?.showsForkEntry == true)
+        #expect(byID[3]?.showsForkEntry == false)
+        #expect(byID[4]?.showsForkEntry == false)
+        #expect(byID[5]?.showsForkEntry == false)
+        #expect(read.markingForks(ended: [], open: []) == read)
+    }
+
+    // Point 1: an ended read wins over a locked one, and the card keeps a way to the other kits of the station.
+    @Test func endedWinsAndOtherKitsStayReachable() {
+        let ended = L19StoryForkRead(stationID: 1, title: "", body: "", options: [], ended: true, unsettled: true)
+        #expect(L19StoryForkPresentation.of(ended) == .stationPage)
+        let open = L19StoryForkRead(stationID: 1, title: "", body: "", options: [L19StoryForkOption(id: "a", text: "A")], otherKits: true)
+        #expect(open.otherKits && L19StoryForkPresentation.of(open) == .card(locked: false))
+    }
+
+    // Point 3: an empty refusal still is a refusal (the card shows its own words), never "unknown".
+    @Test func emptyRefusalIsStillRefused() {
+        #expect(L19StoryForkOutcome.settle(sent: false, refusal: "", stale: false, unavailable: false, unsettled: true) == .refused(""))
+    }
 }
