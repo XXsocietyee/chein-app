@@ -203,3 +203,110 @@ import XCTest
         XCTAssertEqual(recorder.updates.last, .end(.roam, key: QuestLiveActivityMapping.roamKey, last: nil))
     }
 }
+
+/// ui-1 live-activity: one Live Activity per run, the team line, 20 minutes after the end, the stale time, and
+/// content stored by an older build. Pure policy and Codable only; no ActivityKit request is made here.
+@MainActor final class QuestLiveActivityRunPolicyTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private typealias Policy = QuestLiveActivityPolicy
+
+    private func member(_ id: Int, _ status: PlayPlayerTeamMember.Status) -> PlayPlayerTeamMember {
+        PlayPlayerTeamMember(id: id, displayName: nil, roleCode: nil, status: status)
+    }
+
+    // MARK: Team
+
+    func testTeamLineNeedsBothValues() {
+        XCTAssertNil(QuestLiveActivityContent(status: .active).team)
+        XCTAssertNil(QuestLiveActivityContent(status: .active, teamArrived: 2).team)
+        XCTAssertNil(QuestLiveActivityContent(status: .active, teamSize: 4).team)
+        XCTAssertNil(QuestLiveActivityContent(status: .active, teamArrived: 1, teamSize: 0).team)
+        let known = QuestLiveActivityContent(status: .active, teamArrived: 2, teamSize: 4)
+        XCTAssertEqual(known.team?.arrived, 2); XCTAssertEqual(known.team?.size, 4)
+        XCTAssertEqual(QuestLiveActivityText.team(known), "2/4")
+        XCTAssertEqual(QuestLiveActivityText.team(QuestLiveActivityContent(status: .active, teamArrived: 9, teamSize: 4)), "4/4")
+        XCTAssertNil(QuestLiveActivityText.team(QuestLiveActivityContent(status: .active)))
+    }
+
+    func testTeamMappingWithAndWithoutATeam() {
+        XCTAssertNil(Policy.team(nil))
+        XCTAssertNil(Policy.team([]))
+        XCTAssertNil(Policy.team([member(1, .completed)]), "a solo player shows no team line")
+        let team = Policy.team([member(1, .completed), member(2, .inProgress), member(3, .submitted), member(4, .fallbackCompleted)])
+        XCTAssertEqual(team?.arrived, 3); XCTAssertEqual(team?.size, 4)
+        let none = Policy.team([member(1, .joined), member(2, .assigned)])
+        XCTAssertEqual(none?.arrived, 0); XCTAssertEqual(none?.size, 2)
+    }
+
+    func testCompactLeadingStopNeedsIndexAndCount() {
+        XCTAssertEqual(QuestLiveActivityText.stop(QuestLiveActivityContent(status: .active, stopIndex: 3, stopCount: 8)), "3/8")
+        XCTAssertNil(QuestLiveActivityText.stop(QuestLiveActivityContent(status: .active, stopIndex: 3)))
+        XCTAssertNil(QuestLiveActivityText.stop(QuestLiveActivityContent(status: .active, stopCount: 8)))
+    }
+
+    // MARK: One activity at a time
+
+    /// Replays what `QuestLiveActivityCenter.show` does with the policy and checks that a run never shares the screen.
+    func testOneActivityAtATimeDuringARun() {
+        var running: Set<QuestLiveActivityKind> = []
+        func show(_ kind: QuestLiveActivityKind) {
+            guard Policy.mayShow(kind, running: running) else { return }
+            running.subtract(Policy.displaced(by: kind, running: running))
+            running.insert(kind)
+        }
+        show(.event); show(.story)
+        XCTAssertEqual(running, [.event, .story], "outside a run nothing changes")
+        XCTAssertTrue(Policy.allowsOtherCards(running: running))
+        show(.play)
+        XCTAssertEqual(running, [.play], "a starting run ends the countdown and the story card")
+        XCTAssertFalse(Policy.allowsOtherCards(running: running), "no team, plan or Monopoly card during a run")
+        show(.event); show(.story); show(.roam)
+        XCTAssertEqual(running, [.play], "nothing else starts while the run is up")
+        running.remove(.play)
+        show(.roam)
+        XCTAssertEqual(running, [.roam])
+        show(.story); show(.event)
+        XCTAssertEqual(running, [.roam])
+        show(.play)
+        XCTAssertEqual(running, [.play], "a play run takes the card from a roam walk")
+    }
+
+    func testOnlyARunDisplacesOthers() {
+        XCTAssertEqual(Policy.displaced(by: .story, running: [.event]), [])
+        XCTAssertEqual(Policy.displaced(by: .event, running: [.story]), [])
+        XCTAssertEqual(Policy.displaced(by: .roam, running: [.play]), [], "a refused roam walk ends nothing")
+        XCTAssertEqual(Policy.displaced(by: .play, running: [.play, .event]), [.event])
+        XCTAssertEqual(Policy.run(among: [.roam, .play]), .play)
+        XCTAssertNil(Policy.run(among: [.story, .event]))
+    }
+
+    // MARK: Times
+
+    func testFinalCardStaysTwentyMinutes() {
+        XCTAssertEqual(Policy.finalCardLifetime, 20 * 60)
+        XCTAssertEqual(Policy.dismissal(endedAt: now), now.addingTimeInterval(1200))
+    }
+
+    func testRunningCardGoesStaleAfterSevenAndAHalfHours() {
+        let started = now.addingTimeInterval(-60)
+        let running = QuestLiveActivityContent(status: .active, elapsedSeconds: 60, runningSince: started)
+        XCTAssertEqual(Policy.staleDate(kind: .play, startedAt: started, content: running), started.addingTimeInterval(27_000))
+        XCTAssertEqual(Policy.staleDate(kind: .roam, startedAt: started, content: running), started.addingTimeInterval(27_000))
+        XCTAssertLessThan(Policy.runStaleAfter, 8 * 60 * 60, "before the system's eight-hour limit")
+        XCTAssertNil(Policy.staleDate(kind: .play, startedAt: started, content: QuestLiveActivityContent(status: .finished)))
+        XCTAssertNil(Policy.staleDate(kind: .story, startedAt: started, content: running))
+        let event = QuestLiveActivityContent(status: .active, startsAt: now.addingTimeInterval(600))
+        XCTAssertEqual(Policy.staleDate(kind: .event, startedAt: started, content: event), now.addingTimeInterval(600))
+    }
+
+    // MARK: Decoding
+
+    func testContentStoredWithoutTeamFieldsStillDecodes() throws {
+        let old = Data(#"{"status":"active","elapsedSeconds":30,"stopIndex":2,"stopCount":5,"arrived":true}"#.utf8)
+        let state = try JSONDecoder().decode(QuestLiveActivityContent.self, from: old)
+        XCTAssertNil(state.teamArrived); XCTAssertNil(state.teamSize); XCTAssertNil(state.team)
+        XCTAssertEqual(state.stopIndex, 2); XCTAssertEqual(state.arrived, true)
+        let current = QuestLiveActivityContent(status: .paused, elapsedSeconds: 5, teamArrived: 1, teamSize: 3)
+        XCTAssertEqual(try JSONDecoder().decode(QuestLiveActivityContent.self, from: JSONEncoder().encode(current)), current)
+    }
+}

@@ -42,18 +42,29 @@ public struct QuestLiveActivityContent: Codable, Hashable, Sendable {
     public var score: Int?
     public var rank: Int?
     public var startsAt: Date?
+    /// ui-1 live-activity (optional, so content stored by an older build still decodes): teammates who finished the
+    /// current stop and the team's size, from the run's own team readback. Shown as 队伍 n/m only when both are known.
+    public var teamArrived: Int?
+    public var teamSize: Int?
     public init(status: QuestLiveActivityStatus, elapsedSeconds: Int? = nil, runningSince: Date? = nil,
                 distanceMeters: Int? = nil, placesRevealed: Int? = nil, stopName: String? = nil, stopIndex: Int? = nil,
                 stopCount: Int? = nil, cluesSolved: Int? = nil, cluesTotal: Int? = nil,
                 mode: QuestLiveActivityMode? = nil, nextDistanceMeters: Int? = nil,
                 mediaTitle: String? = nil, mediaPlaying: Bool? = nil,
-                deadline: Date? = nil, arrived: Bool? = nil, score: Int? = nil, rank: Int? = nil, startsAt: Date? = nil) {
+                deadline: Date? = nil, arrived: Bool? = nil, score: Int? = nil, rank: Int? = nil, startsAt: Date? = nil,
+                teamArrived: Int? = nil, teamSize: Int? = nil) {
         self.status = status; self.elapsedSeconds = elapsedSeconds; self.runningSince = runningSince
         self.distanceMeters = distanceMeters; self.placesRevealed = placesRevealed; self.stopName = stopName
         self.stopIndex = stopIndex; self.stopCount = stopCount; self.cluesSolved = cluesSolved; self.cluesTotal = cluesTotal
         self.mode = mode; self.nextDistanceMeters = nextDistanceMeters
         self.mediaTitle = mediaTitle; self.mediaPlaying = mediaPlaying
         self.deadline = deadline; self.arrived = arrived; self.score = score; self.rank = rank; self.startsAt = startsAt
+        self.teamArrived = teamArrived; self.teamSize = teamSize
+    }
+    /// ui-1 live-activity: `(arrived, size)` only when both are known and the team has a size; nil hides 队伍 n/m.
+    public var team: (arrived: Int, size: Int)? {
+        guard let teamArrived, let teamSize, teamSize > 0, teamArrived >= 0 else { return nil }
+        return (min(teamArrived, teamSize), teamSize)
     }
     /// Range for `Text(timerInterval:)` while the timer runs; nil when paused, finished or untimed.
     public var timerInterval: ClosedRange<Date>? {
@@ -109,6 +120,15 @@ public enum QuestLiveActivityText {
     public static func fraction(_ done: Int?, _ total: Int?) -> String {
         guard let done, let total, total > 0 else { return "—" }
         return "\(min(done, total))/\(total)"
+    }
+    /// ui-1 live-activity: `2/4` for the team line, nil unless both values are known.
+    public static func team(_ content: QuestLiveActivityContent) -> String? {
+        content.team.map { "\($0.arrived)/\($0.size)" }
+    }
+    /// ui-1 live-activity: compact leading `3/8` (current stop of all stops), nil unless both are known.
+    public static func stop(_ content: QuestLiveActivityContent) -> String? {
+        guard let index = content.stopIndex, let count = content.stopCount, count > 0, index > 0 else { return nil }
+        return "\(min(index, count))/\(count)"
     }
     /// `#3` for a ranked player, an em dash otherwise.
     public static func rank(_ rank: Int?) -> String {

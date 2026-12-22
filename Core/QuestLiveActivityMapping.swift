@@ -156,3 +156,69 @@ public enum QuestLiveActivityMapping {
         return (seconds, status == .active ? now.addingTimeInterval(-Double(seconds)) : nil)
     }
 }
+
+// MARK: ui-1 live-activity — one Live Activity per run
+
+/// Which system Live Activity may exist next to which (pure; `QuestLiveActivityCenter` applies it, tests read it).
+///
+/// A run is a play session (`.play`) or a roam walk (`.roam`). While a run has its card there is exactly one activity:
+/// - a play run ends a roam walk's card and every other card when it starts; a roam walk never starts during a play run;
+/// - story audio and the ticket countdown never start during a run, and one that is up ends when the run starts;
+/// - the shared team / plan cards (`QuestPlanActivityAttributes`) and City Monopoly's island
+///   (`CityIslandActivityAttributes`) never show during a run (`allowsOtherCards`).
+/// When ActivityKit refuses a request (Live Activities off, system limit) nothing changes in the app: play goes on.
+public enum QuestLiveActivityPolicy {
+    /// The final card of an ended run stays this long on the Lock Screen (`.after(endedAt + 20 min)`).
+    public static let finalCardLifetime: TimeInterval = 20 * 60
+    /// A running card goes stale this long after it started and then asks to open the app (the system limit is 8 h).
+    public static let runStaleAfter: TimeInterval = 7.5 * 60 * 60
+
+    public static func isRun(_ kind: QuestLiveActivityKind) -> Bool { kind == .play || kind == .roam }
+
+    /// The run that holds the one card among the kinds that have a system activity now (play before roam).
+    public static func run(among running: Set<QuestLiveActivityKind>) -> QuestLiveActivityKind? {
+        if running.contains(.play) { return .play }
+        if running.contains(.roam) { return .roam }
+        return nil
+    }
+
+    /// Whether `kind` may start (or keep) its own system activity while `running` kinds have one.
+    public static func mayShow(_ kind: QuestLiveActivityKind, running: Set<QuestLiveActivityKind>) -> Bool {
+        switch kind {
+        case .play: return true
+        case .roam: return !running.contains(.play)
+        case .story, .event: return run(among: running) == nil
+        }
+    }
+
+    /// The kinds whose activities end when `kind` starts its own: every other kind when a run starts, none otherwise.
+    public static func displaced(by kind: QuestLiveActivityKind, running: Set<QuestLiveActivityKind>) -> Set<QuestLiveActivityKind> {
+        guard isRun(kind), mayShow(kind, running: running) else { return [] }
+        return running.subtracting([kind])
+    }
+
+    /// Team / plan cards and City Monopoly's island may show only while no run has a card.
+    public static func allowsOtherCards(running: Set<QuestLiveActivityKind>) -> Bool { run(among: running) == nil }
+
+    /// When the ended run's final card leaves the Lock Screen.
+    public static func dismissal(endedAt: Date) -> Date { endedAt.addingTimeInterval(finalCardLifetime) }
+
+    /// Stale date for an update: a run's card at `startedAt + 7.5 h`, the ticket countdown at the session start,
+    /// story audio never. A finished run's final card is not stale.
+    public static func staleDate(kind: QuestLiveActivityKind, startedAt: Date, content: QuestLiveActivityContent) -> Date? {
+        switch kind {
+        case .play, .roam: return content.status == .finished ? nil : startedAt.addingTimeInterval(runStaleAfter)
+        case .event: return content.startsAt
+        case .story: return nil
+        }
+    }
+
+    /// Teammates who finished the current stop and the team size, from the run's own same-team PLAYER readback
+    /// (`PlayPlayerTeamState.members`, the values the team-status card counted). Nil for a solo player or no readback,
+    /// so the card shows no team line. Never a position, a name or another team.
+    public static func team(_ members: [PlayPlayerTeamMember]?) -> (arrived: Int, size: Int)? {
+        guard let members, members.count >= 2 else { return nil }
+        let finished: Set<PlayPlayerTeamMember.Status> = [.submitted, .completed, .fallbackCompleted]
+        return (members.filter { finished.contains($0.status) }.count, members.count)
+    }
+}
