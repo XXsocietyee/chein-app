@@ -87,6 +87,9 @@ import SwiftUI
                             switch DeepLinkSceneExitPolicy.evaluate(isDirty: dirtyTracker.isDirty) {
                             case .closeImmediately:
                                 session.dismissNativeEntry()
+                                // r17-L05 ④: a shared route / QR link has no page behind it; closing lands on the home tab
+                                // (MP topic `goBack` → `switchTab` home), not on whichever tab happened to be underneath.
+                                if Self.closesToHome(entry.intent) { goHome() }
                             case .confirmDiscard:
                                 showsDiscardModal = true
                             }
@@ -123,6 +126,14 @@ import SwiftUI
             session.doorEntryCoordinator?.cancel()
         }
     }
+    static func closesToHome(_ intent: NativeEntryIntent) -> Bool {
+        if case .miniProgramPage(let link) = intent {
+            return link.page == "pages/topic/index/index" || link.page == "pages/activity/detail/index"
+                || (link.page == "subpackageJourney/pages/settle/index" && link.query["pub"] == "1")
+        }
+        return false
+    }
+
     @ViewBuilder private var doorDestination: some View {
         switch destination {
         case .activityPlay(let activityID, _):

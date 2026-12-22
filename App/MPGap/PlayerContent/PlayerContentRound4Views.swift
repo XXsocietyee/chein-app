@@ -330,15 +330,19 @@ public struct TopicPostPurchaseRevealView: View {
     @Binding public var marketingOptIn: Bool
     public var onWallet: () -> Void
     public var onPlay: () -> Void
+    /// r17-L05 ③: 开始游戏 is the primary action after paying; a carol ticket (band picked in the wallet) shows 查看票夹 only.
+    public var canPlay: Bool
 
     public init(
         model: TopicPurchaseRevealCardModel,
         marketingOptIn: Binding<Bool> = .constant(false),
+        canPlay: Bool = true,
         onWallet: @escaping () -> Void,
         onPlay: @escaping () -> Void
     ) {
         self.model = model
         self._marketingOptIn = marketingOptIn
+        self.canPlay = canPlay
         self.onWallet = onWallet
         self.onPlay = onPlay
     }
@@ -375,12 +379,18 @@ public struct TopicPostPurchaseRevealView: View {
             }
 
             HStack(spacing: CYSpacing.sm) {
-                Button("topicReveal.addToWallet", action: onWallet)
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
-                Button("topicReveal.startGame", action: onPlay)
-                    .buttonStyle(.borderedProminent)
-                    .frame(maxWidth: .infinity)
+                if canPlay {
+                    Button("topicReveal.addToWallet", action: onWallet)
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity)
+                    Button("topicReveal.startGame", action: onPlay)
+                        .buttonStyle(.borderedProminent)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Button("topicReveal.viewWallet", action: onWallet)
+                        .buttonStyle(.borderedProminent)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .padding(CYSpacing.lg)

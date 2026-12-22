@@ -24,6 +24,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                     // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds.
                     Section {
                         TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
+                            canPlay: play != nil && CarolTopicIDs.revealCanPlay(topicID: model.flow.topic.id, hasRegistration: true),
                             onWallet: { if tickets != nil { revealDestination = .wallet } },
                             onPlay: { if play != nil { revealDestination = .play } else if tickets != nil { revealDestination = .wallet } })
                             .listRowInsets(EdgeInsets())
