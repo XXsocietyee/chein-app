@@ -29,8 +29,8 @@ enum L03FogText {
     static let layers = CheinCopy(zh: "图层", en: "Layers")
     static let title = CheinCopy(zh: "地图显示", en: "Map display")
     static let fog = CheinCopy(zh: "迷雾", en: "Fog")
-    static let fogSub = CheinCopy(zh: "关掉也照样记录", en: "Still recording when off")
-    static let earlier = CheinCopy(zh: "以前走亮的地方", en: "Places you lit before")
+    static let fogSub = CheinCopy(zh: "关闭后仍会记录", en: "Still recording when off")
+    static let earlier = CheinCopy(zh: "已点亮的区域", en: "Places you've lit")
     static let earlierSub = CheinCopy(zh: "来自你的全部漫游", en: "From all your walks")
     static let close = CheinCopy(zh: "关闭", en: "Close")
 }
