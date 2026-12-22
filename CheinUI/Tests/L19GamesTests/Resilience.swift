@@ -78,10 +78,13 @@ struct L19ResilienceTests {
 
     @Test func ledgerReportsAStationOnce() {
         var ledger = L19RewardLedger()
-        #expect(ledger.first(1))
-        #expect(!ledger.first(1))
+        let firstTime = ledger.first(1)
+        let secondTime = ledger.first(1)
         ledger.adopt(read([station(2, done: true)]))
-        #expect(!ledger.first(2))
+        let adopted = ledger.first(2)
+        #expect(firstTime)
+        #expect(!secondTime)
+        #expect(!adopted)
     }
 
     // MARK: (1) offline / killed / background / account switch
