@@ -11,13 +11,12 @@ import UIKit
 // u3 · 12-22 chat-photos viewer — phone 2 of handoff/u3b/chat-photos.html. A full-screen cover (kit E, system-style ✕
 // leading from `cheinCover`) that grows out of the tapped tile and shrinks back into the current picture's tile
 // (`.navigationTransition(.zoom)`, iOS 18; a plain cover under Reduce Motion). Header: ✕ · name and time · ⋯
-// (举报, and 撤回 for my own while the recall switch is on). Swipe sideways, pinch, double tap, pull down to close.
+// (撤回 on my own pictures while the recall switch is on; 举报 stays in the chat for now). Swipe sideways, pinch, double tap, pull down to close.
 // Strip of small pictures; three actions: 存到相册 · 发给朋友 · 在聊天里看.
 
 struct U3ChatPhotosViewerActions {
     let send: (U3ChatPhotosItem) -> Void
     let showInChat: (U3ChatPhotosItem) -> Void
-    let report: (U3ChatPhotosItem) -> Void
     let recall: (U3ChatPhotosItem) -> Void
 }
 
@@ -96,7 +95,7 @@ struct U3ChatPhotosViewer: View {
             Button(CheinCopy(zh: "去设置打开", en: "Open Settings").text(lang)) { openSettings() }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: {
-            Text(CheinCopy(zh: "请在设置里允许城印添加照片。", en: "Allow Chein to add photos in Settings.").text(lang))
+            Text(CheinCopy(zh: "请在设置里允许城瘾添加照片。", en: "Allow Chein to add photos in Settings.").text(lang))
         }
         .confirmationDialog(Text(CheinCopy(zh: "撤回这张照片？", en: "Unsend this photo?").text(lang)), isPresented: $recallAsk, titleVisibility: .visible) {
             Button(CheinCopy(zh: "撤回", en: "Unsend").text(lang), role: .destructive) { recallCurrent() }
@@ -142,22 +141,28 @@ struct U3ChatPhotosViewer: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
-            more
+            if showsMore {
+                more
+            } else {
+                Color.clear
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// ⋯ holds 撤回 only. 举报 stays in the chat until a report can name the message (no `CheinReportTarget` for
+    /// a chat message yet), so ⋯ shows only on my own pictures while the recall switch is on.
+    private var showsMore: Bool {
+        guard let item else { return false }
+        return item.isMine && U3ChatPhotosCapability.recall
+    }
+
     private var more: some View {
         Menu {
-            if let item, item.isMine, U3ChatPhotosCapability.recall {
-                Button(role: .destructive) { recallAsk = true } label: {
-                    Label(CheinCopy(zh: "撤回", en: "Unsend").text(lang), systemImage: "arrow.uturn.backward")
-                }
-            }
-            Button(role: .destructive) {
-                if let item { actions.report(item) }
-            } label: {
-                Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble")
+            Button(role: .destructive) { recallAsk = true } label: {
+                Label(CheinCopy(zh: "撤回", en: "Unsend").text(lang), systemImage: "arrow.uturn.backward")
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -201,7 +206,8 @@ struct U3ChatPhotosViewer: View {
 
     private func page(_ item: U3ChatPhotosItem) -> some View {
         let on = item.id == current
-        return U3ChatPhotosThumb(picture: item.picture, full: true)
+        // The whole picture, fitted (owner 12-22); pinch or double tap to fill.
+        return U3ChatPhotosThumb(picture: item.picture, full: true, mode: .fit)
             .scaleEffect(on ? scale : 1)
             .offset(on ? pan : .zero)
             .clipped()
@@ -454,7 +460,11 @@ enum U3ChatPhotosSaver {
             return nil
             #endif
         case .remote(let url, _):
-            return try? await URLSession.shared.data(from: url).0
+            guard let result = try? await URLSession.shared.data(from: url) else { return nil }
+            let (data, response) = result
+            // Never write an error page to Photos.
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
+            return data
         }
     }
 }
