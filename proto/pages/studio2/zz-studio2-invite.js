@@ -6,7 +6,7 @@
                           friends pop into the avatar row as they arrive; 开始试玩 turns black once one friend is there.
      studio2-invite-join  the friend: full-screen cover, who invites, who is already in (three faces and +N), 加入.
    Server contract draft (12-22): a code lasts one day (expiresInDays: 1, the page shows expiresAt); up to 36 testers per
-   version; renewing a live code keeps it and extends it, after 收回 it makes a new one; a wrong, expired or withdrawn
+   version; renewing a live code keeps it and extends it, after 收回 or once it has run out it makes a new one; a wrong, expired or withdrawn
    code gets one answer (这个码不能用了); 5 wrong tries block for 15 minutes. The start signal is not in the contract yet.
    The code never contains 0, O, 1, I or L. The QR here is a placeholder pattern drawn from the code; the native page uses Core Image.
    The server cannot create, expire or withdraw such a code yet: the native page shows the not-open state in a real build. */
@@ -17,7 +17,7 @@
   const PJ = 'studio2-invite-join';
 
   Object.assign(P.stateNames, {
-    'iv-wait': '等朋友', 'iv-one': '1 人到了', 'iv-two': '2 人到了', 'iv-qr': '二维码面', 'iv-withdrawn': '码已收回', 'iv-withdrawn-empty': '码已收回 · 没人', 'iv-new': '换了新码', 'iv-not-open': '还没开放',
+    'iv-wait': '等朋友', 'iv-one': '1 人到了', 'iv-two': '2 人到了', 'iv-qr': '二维码面', 'iv-withdrawn': '码已收回', 'iv-withdrawn-empty': '码已收回 · 没人', 'iv-expired': '码过期了', 'iv-new': '换了新码', 'iv-not-open': '还没开放',
     'iv-many': '12 人到了', 'iv-full': '人满了', 'iv-soon': '今天到期',
     'iv-open': '收到邀请', 'iv-joined': '已加入', 'iv-unusable': '码不能用', 'iv-blocked': '试得太多',
   });
@@ -50,12 +50,15 @@
     return `${when} ${hm} 前有效`;
   };
   IV.withdraw = (m) => { m.withdrawn = true; m.flipped = false; };
-  /* after withdrawing: a new code; while the code is live: the same code, extended */
+  /* the code has run out: it looks and acts like a withdrawn one (the friend's page treats both the same) */
+  IV.isExpired = (m, now) => !m.withdrawn && m.expiresAt.getTime() <= now.getTime();
+  IV.isDead = (m, now) => m.withdrawn || IV.isExpired(m, now);
+  /* withdrawn or run out: a new code (contract to confirm for run out); live: the same code, extended */
   IV.renew = (m, now, rnd) => {
-    if (m.withdrawn) { let c; do { c = IV.make(rnd); } while (c === m.code); m.code = c; m.withdrawn = false; }
+    if (IV.isDead(m, now)) { let c; do { c = IV.make(rnd); } while (c === m.code); m.code = c; m.withdrawn = false; }
     m.expiresAt = IV.expiry(now);
   };
-  IV.join = (m, f) => { if (m.withdrawn || IV.isFull(m) || m.friends.some((x) => x[1] === f[1])) return false; m.friends.push(f); return true; };
+  IV.join = (m, f) => { if (IV.isDead(m, new Date()) || IV.isFull(m) || m.friends.some((x) => x[1] === f[1])) return false; m.friends.push(f); return true; };
 
   /* sample (prototype only; the native sample lives inside #if DEBUG) */
   const COVER = 'assets/fe-night.jpg';
@@ -207,6 +210,7 @@
     if (state === 'iv-qr') { m.flipped = true; m.friends = [POOL[0]]; }
     if (state === 'iv-withdrawn') { m.friends = [POOL[0]]; IV.withdraw(m); }
     if (state === 'iv-withdrawn-empty') IV.withdraw(m); // nobody joined: 开始试玩 stays grey
+    if (state === 'iv-expired') { m.friends = [POOL[0]]; m.expiresAt = new Date(now.getTime() - 36e5); }
     if (state === 'iv-new') { m.friends = [POOL[0]]; m.code = '4XT8PN'; }
     if (state === 'loading') m.phase = 'loading';
     if (state === 'error') m.phase = 'error';
@@ -223,12 +227,14 @@
     const fc = IV.faces(people);
     const avs = fc.shown.map((x) => `<i class="${x[2]}" aria-hidden="true">${esc(x[0])}</i>`).join('') + (fc.more ? `<i class="mo${m.justJoined >= IV.FACES - 1 ? ' in1' : ''}" aria-hidden="true">+${fc.more}</i>` : full ? '' : '<i class="e" aria-hidden="true">+</i>');
     const avLabel = `${people.length} 人：${people.slice(0, 4).map((x) => x[1]).join('，')}${people.length > 4 ? ' 等' : ''}`;
-    const dis = m.withdrawn ? ' aria-disabled="true"' : '';
+    const now = new Date(), dead = IV.isDead(m, now), expired = IV.isExpired(m, now);
+    if (dead) m.flipped = false;
+    const dis = dead ? ' aria-disabled="true"' : '';
     return `<div class="sc">${close}
       <div class="stage"><div class="fl${m.flipped ? ' f' : ''}${reduce() ? ' rm' : ''}">
         <div class="sd fr" ${m.flipped ? 'aria-hidden="true"' : ''}><div class="ph"><div><b>${esc(STORY.name)}</b><small>第 ${STORY.version} 版 · 没上线</small></div></div>
-          <button class="cod" data-t="copy"${dis} aria-label="${m.withdrawn ? '邀请码已收回' : '邀请码 ' + IV.spoken(m.code) + '，拷贝'}"><span>${esc(m.code)}</span><i>${ic(m.copied ? 'check' : 'copy')}</i></button>
-          <div class="exp"><span>${m.withdrawn ? '这个码不能用了' : IV.expiryText(m.expiresAt, new Date())}</span><span class="ac">${m.withdrawn ? '' : '<button data-t="extend">延长</button>'}<button data-t="${m.withdrawn ? 'renew' : 'withdraw'}">${m.withdrawn ? '换一个新码' : '收回'}</button></span></div></div>
+          <button class="cod" data-t="copy"${dis} aria-label="${m.withdrawn ? '邀请码已收回' : expired ? '邀请码已过期' : '邀请码 ' + IV.spoken(m.code) + '，拷贝'}"><span>${esc(m.code)}</span><i>${ic(m.copied ? 'check' : 'copy')}</i></button>
+          <div class="exp"><span>${m.withdrawn ? '这个码不能用了' : expired ? '已过期' : IV.expiryText(m.expiresAt, now)}</span><span class="ac">${dead ? '' : '<button data-t="extend">延长</button>'}<button data-t="${dead ? 'renew' : 'withdraw'}">${dead ? '换一个新码' : '收回'}</button></span></div></div>
         <div class="sd bk" ${m.flipped ? '' : 'aria-hidden="true"'}>${qrSvg(m.code)}<b>用微信或相机扫一扫</b></div>
       </div></div>
       <div class="shr" role="group" aria-label="分享">
@@ -246,9 +252,9 @@
 
   P.page({
     id: PG, title: '请人试玩', area: '主题工作室', route: null,
-    states: ['iv-wait', 'iv-one', 'iv-two', 'iv-many', 'iv-full', 'iv-qr', 'iv-soon', 'iv-withdrawn', 'iv-withdrawn-empty', 'iv-new', 'loading', 'error', 'iv-not-open'],
+    states: ['iv-wait', 'iv-one', 'iv-two', 'iv-many', 'iv-full', 'iv-qr', 'iv-soon', 'iv-expired', 'iv-withdrawn', 'iv-withdrawn-empty', 'iv-new', 'loading', 'error', 'iv-not-open'],
     nav: false, tabbar: false, large: false,
-    render: ({ state }) => `<div class="${PG}${state.indexOf('iv-withdrawn') === 0 ? ' rv' : ''}">${authorView(authorFor(state))}</div>`,
+    render: ({ state }) => `<div class="${PG}${state.indexOf('iv-withdrawn') === 0 || state === 'iv-expired' ? ' rv' : ''}">${authorView(authorFor(state))}</div>`,
     bind: (root, { state }) => {
       const host = root.querySelector('.' + PG); if (!host) return;
       root.classList.add(PG + '-scr');
@@ -257,11 +263,19 @@
       const live = (t) => { const l = host.querySelector('[data-live]'); if (l) { l.textContent = ''; setTimeout(() => { l.textContent = t; }, 30); } };
       const paint = (focus) => {
         const sc = host.querySelector('.sc'), y = sc ? sc.scrollTop : 0;
-        host.classList.toggle('rv', m.withdrawn); host.innerHTML = authorView(m); m.justJoined = -1;
+        host.classList.toggle('rv', IV.isDead(m, new Date())); host.innerHTML = authorView(m); m.justJoined = -1;
         const sc2 = host.querySelector('.sc'); if (sc2) sc2.scrollTop = y;
         if (focus) { const el = host.querySelector(focus); if (el) el.focus({ preventScroll: true }); }
       };
-      const arrive = (f) => { if (!host.isConnected || m.withdrawn) return; if (IV.join(m, f)) { m.justJoined = m.friends.length - 1; paint(); live(`${f[1]} 加入了`); if (P.haptic && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) P.haptic('light'); } };
+      const arrive = (f) => { if (!host.isConnected || IV.isDead(m, new Date())) return; if (IV.join(m, f)) { m.justJoined = m.friends.length - 1; paint(); live(`${f[1]} 加入了`); if (P.haptic && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) P.haptic('light'); } };
+      /* the card switches to 已过期 by itself when the code runs out */
+      const face = () => (IV.isDead(m, new Date()) ? 'dead' : IV.expiryText(m.expiresAt, new Date()));
+      let shown = face();
+      const tick = setInterval(() => {
+        if (!host.isConnected) { clearInterval(tick); return; }
+        const now = face(); if (now === shown || m.phase !== 'ready') return;
+        shown = now; paint(); if (now === 'dead' && !m.withdrawn) live('邀请码已过期');
+      }, 30000);
       if (m.arrive) timers = [setTimeout(() => arrive(POOL[0]), 1600), setTimeout(() => arrive(POOL[1]), 3600)];
       host.addEventListener('click', (e) => {
         const b = e.target.closest('[data-t]'); if (!b) return;
