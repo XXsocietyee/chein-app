@@ -685,9 +685,16 @@ struct L14InvoiceTitleEdit: View {
     private var locked: Bool { session.invoiceWriteLocked }
 
     private func form(_ state: String) -> some View {
-        // proto forms-1219g: 发票抬头 → 单位 / 个人 → 名称 (2–50) → 税号 (单位) → 接收邮箱（选填）
+        // proto forms-1219g: 发票抬头 + 开票时选用，可设一个默认 → 单位 / 个人 → 名称 (2–50) → 税号 (单位) → 接收邮箱（选填）
         // → 设为默认 → 删除 (edit).
         VStack(alignment: .leading, spacing: 0) {
+            Text(session.t(L14Copy.titleEditSubtitle))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinFormMetrics.titleToFirstField)
             L14Choice(
                 titles: [session.t(L14Copy.company), session.t(L14Copy.personal)],
                 selected: company ? 0 : 1,
