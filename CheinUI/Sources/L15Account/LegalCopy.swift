@@ -16,10 +16,7 @@ struct LegalDocument: Sendable {
 
     var meta: CheinCopy {
         if let liveMeta { return liveMeta }
-        if version == "v2.2" {
-            return CheinCopy(zh: "版本 v2.2 · 生效日期：2026-08-12", en: "Version v2.2 · Effective date: 2026-08-12")
-        }
-        return CheinCopy(zh: "版本 v2.1 · 生效日期：2026-08-12", en: "Version v2.1 · Effective date: 2026-08-12")
+        return CheinCopy(zh: "版本 \(version) · 生效日期：\(updated)", en: "Version \(version) · Effective date: \(updated)")
     }
 }
 
@@ -28,9 +25,9 @@ enum LegalLibrary {
         title: CheinCopy(zh: "用户服务协议", en: "Terms of Service"),
         intro: CheinCopy(zh: "欢迎使用城瘾。本协议由上海城瘾科技有限公司（以下简称“我们”）与城瘾用户共同订立。请在注册、登录或使用服务前仔细阅读并充分理解本协议。", en: "Welcome to Chein. This agreement is entered into between Shanghai Chengyin Technology Co., Ltd. (\"we\") and Chein users. Please read and fully understand it before registering, logging in, or using the service."),
         version: "v2.2",
-        updated: "2026-08-12",
+        updated: "2026-12-22",
         sections: [
-            LegalSection(heading: CheinCopy(zh: "一、协议主体与生效", en: "1. Parties and effective date"), body: CheinCopy(zh: "城瘾由上海城瘾科技有限公司运营，注册地址为上海市浦东新区龙东大道6111号1幢C303室。本协议自2026年8月12日起生效。本协议在你明确选择同意后对你生效。", en: "Chein is operated by Shanghai Chengyin Technology Co., Ltd., registered at Room C303, Building 1, 6111 Longdong Avenue, Pudong New Area, Shanghai, China. This agreement takes effect on August 12, 2026, and applies to you once you explicitly agree.")),
+            LegalSection(heading: CheinCopy(zh: "一、协议主体与生效", en: "1. Parties and effective date"), body: CheinCopy(zh: "城瘾由上海城瘾科技有限公司运营，注册地址为上海市浦东新区龙东大道6111号1幢C303室。本协议自2026年12月22日起生效。本协议在你明确选择同意后对你生效。", en: "Chein is operated by Shanghai Chengyin Technology Co., Ltd., registered at Room C303, Building 1, 6111 Longdong Avenue, Pudong New Area, Shanghai, China. This agreement takes effect on December 22, 2026, and applies to you once you explicitly agree.")),
             LegalSection(heading: CheinCopy(zh: "二、账号注册与安全", en: "2. Account registration and security"), body: CheinCopy(zh: "你应使用真实、合法、有效的信息注册账号，并妥善保管登录凭证。不得出借、转让账号，不得利用账号实施违法、侵权、欺诈或扰乱平台秩序的行为。因你未妥善保管账号造成的损失，由你依法承担相应责任；因平台原因造成的损失，平台依法承担责任。", en: "You should register with real, lawful and valid information and keep your login credentials safe. You may not lend or transfer your account, or use it for illegal, infringing or fraudulent acts or to disrupt the platform. Losses caused by your failure to safeguard your account are borne by you as required by law; losses caused by the platform are borne by the platform as required by law.")),
             LegalSection(heading: CheinCopy(zh: "三、服务内容", en: "3. Service content"), body: CheinCopy(zh: "城瘾提供城市探索、城市定向、主题与活动、地点打卡、俱乐部、商家合作、社区内容、订单及页面实际展示的其他功能。具体服务内容、开放范围、费用和规则以相应页面为准。我们可以因业务调整、维护或安全需要依法变更服务，并通过合理方式通知。", en: "Chein offers city exploration, City Orienteering, themes and events, place check-ins, clubs, merchant partnerships, community content, orders, and other features shown on its pages. Service content, availability, fees, and rules follow the relevant pages. We may change the service as the law permits for business adjustments, maintenance, or security, and will notify you by reasonable means.")),
             LegalSection(heading: CheinCopy(zh: "四、用户行为与内容管理", en: "4. User conduct and content management"), body: CheinCopy(zh: "你对上传、发布和使用的文字、图片等内容负责，并应确保拥有相应权利。不得发布违法违规、侵权、虚假、欺诈、危害人身安全或扰乱平台秩序的内容。我们可以依法对违规内容采取限制展示、删除、限制账号功能或终止服务等措施；你可以通过平台投诉渠道提出申诉。", en: "You are responsible for the text, images, and other content you upload, publish, and use, and you must hold the rights to it. Do not publish anything illegal, infringing, false, fraudulent, unsafe, or disruptive. We may limit visibility, remove content, restrict the account, or end service as the law allows. You can appeal through the complaint channel.")),
@@ -48,7 +45,7 @@ enum LegalLibrary {
         title: CheinCopy(zh: "账号注销须知", en: "Account deletion notice"),
         intro: CheinCopy(zh: "账号注销属于不可逆操作。请在申请前确认已理解注销条件、七日冷静期和注销后果。", en: "Account deletion is irreversible. Before you apply, make sure you understand the conditions, the 7-day cooling-off period, and the consequences."),
         version: "v2.1",
-        updated: "2026-08-12",
+        updated: "2026-12-22",
         sections: [
             LegalSection(heading: CheinCopy(zh: "一、注销条件", en: "1. Conditions for deletion"), body: CheinCopy(zh: "出现以下任一情形时暂不能注销，请先处理后再申请：\n1. 账户存在未处理余额；\n2. 存在处理中的微信零钱提现或待审核的银行卡提现；\n3. 存在进行中的订单、退款或未核销的有效报名；\n4. 持有商家或俱乐部身份，需先解除身份并处理相关业务；\n5. 法律法规规定的其他暂不能注销情形。", en: "You can't delete the account yet if any of these apply. Resolve them, then apply:\n1. The account still has an unsettled balance.\n2. A WeChat balance withdrawal is in progress, or a bank-card withdrawal is waiting for review.\n3. An order, a refund, or an unredeemed sign-up is still open.\n4. You still hold a merchant or club role. Release it and finish the related business first.\n5. Any other case where the law says deletion has to wait.")),
             LegalSection(heading: CheinCopy(zh: "二、申请与七日冷静期", en: "2. Request and 7-day cooling-off period"), body: CheinCopy(zh: "你可以在「设置 - 账号注销」完成前置校验、阅读确认和短信验证后提交申请。申请提交后进入七日冷静期，冷静期内账号功能受限，你可以撤销注销申请。冷静期届满时系统会再次校验资金、订单、报名和身份状态；如出现新的阻断事项，将停止注销并恢复账号，避免未处理权益或资金损失。冷静期届满且校验通过后，我们将在 15 个工作日内完成注销，并删除或匿名化你的个人信息。", en: "In Settings, under Delete account, finish the checks, read the notice, and confirm with an SMS code, then submit. A 7-day cooling-off period starts. Account features are limited, and you can withdraw the request. When the period ends, we check funds, orders, sign-ups, and roles again. If something new blocks deletion, we stop and restore the account so unsettled rights or funds are not lost. Once the period ends and the checks pass, we complete the deletion within 15 working days and delete or anonymize your personal information.")),
