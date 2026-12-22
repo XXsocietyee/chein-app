@@ -75,6 +75,8 @@ struct JourneyReport: Equatable {
     var endingQuote: String? = nil
     /// r17 L12 finish loop from the same report (completed runs only).
     var finishLoop: PostGameFinishLoop? = nil
+    /// r17-L18: `PostGameRunReport.flawless` (零提示 · 全站满分).
+    var flawless: Bool = false
     var showsAssistedCount: Bool { assistedCount > 0 }
     var showsStartMode: Bool { startModeText != nil }
 }
@@ -1343,6 +1345,15 @@ struct JourneySettleView: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("journeySettle.assisted")
+                }
+                // r17-L18: 零提示 cell, only for a flawless legitimate clear (MP settle wxml, same condition).
+                if report.flawless {
+                    VStack(spacing: CYDS.Space.x1) {
+                        Text("mp.settle.flawless").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).multilineTextAlignment(.center)
+                        Text("mp.settle.flawlessSub").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("journeySettle.flawless")
                 }
                 // JSETTLE-4 (MP settle wxml:29): 开局 cell, catalog words for the two known labels.
                 if report.showsStartMode, let start = report.startModeText {

@@ -196243,6 +196243,40 @@
         }
       }
     },
+    "mp.settle.flawless": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hints"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "零提示"
+          }
+        }
+      }
+    },
+    "mp.settle.flawlessSub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full marks at every stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全站满分"
+          }
+        }
+      }
+    },
     "mp.settle.nodes": {
       "extractionState": "manual",
       "localizations": {
@@ -268618,6 +268652,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的答案"
+          }
+        }
+      }
+    },
+    "playkit.qa.keepGoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the right track"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方向对了"
           }
         }
       }
