@@ -1,4 +1,4 @@
-/* studio2-place · 选地点 (ui2-1222 spec, section #plc, phones 1 + 2). Replaces the earlier studio2-place in screens.js.
+/* studio2-place · 选地点 (ui2-1222 spec, section #plc, phones 1 + 2). (The old screens.js version is gone.)
    The map is the page: the pin stays in the centre and the author drags the map under it. The circle is the area the
    player must walk into; the slider in the card sets it (20–200 米). Search flies the map to a result.
    States: normal · moving · searching · empty (no results) · offline · loading · error. */
@@ -464,9 +464,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
           const name = (nm && nm.value.trim()) || '未命名地点';
           const saved = { x: Math.round(S.x), y: Math.round(S.y), r: S.r, name, addr: state === 'offline' ? '' : S.addr };
           S.saved[ch.no] = saved;
-          /* hand the place to the shared studio2 work, so the editor's place chip and 发布主题 show it */
-          const w = P.s2 && P.s2.work; const wc = w && w.chapters && w.chapters[ch.no - 1];
-          if (wc) wc.place = Object.assign({}, wc.place || {}, { name, addr: saved.addr, r: saved.r });
+          /* hand the place to the editor: its place chip for this chapter takes the new name */
           try { document.dispatchEvent(new CustomEvent('studio2-place:saved', { detail: { chapter: ch.no, place: saved } })); } catch (_) {}
           P.toast(`已放进第 ${ch.no} 章`);
           S.ch = 0; // reload from the saved place next time

@@ -3,7 +3,7 @@
    The author sees what a player sees (the mini-program play page on black, white 提交, 线索册, hints, 解谜分).
    Only two things are added: the slim test bar under the status bar and 回到编辑 at the bottom.
    A test run stays on this page: no progress, points, check-ins or location leave it.
-   Replaces the earlier studio2-test in screens.js (same page id, registered later). */
+   Walking distance comes from zz-studio2-shared.js, the same function as the editor's story flow. */
 (function (P) {
   'use strict';
   const esc = P.esc;
@@ -15,7 +15,7 @@
   /* ---------------- the draft (same shape as Studio2Draft; original fiction) ---------------- */
   const T = (x, s) => ({ text: { style: s || 'body', runs: [{ text: x }] } });
   const draft = (clean) => ({
-    id: 'd1', title: '外滩的信',
+    id: 'd1', title: '雨夜的来信',
     chapters: [
       { id: 'c1', title: '外滩源', place: { name: '外滩源 33 号', address: '中山东一路 33 号', latitude: 31.2428, longitude: 121.4893, radius: 50, x: 448, y: 300 },
         blocks: [{ placeGate: {} }, T('雨停的时候，你在外滩源 33 号门口捡到一封没有署名的信。'), { image: { file: 'rain.jpg', caption: '' } },
@@ -23,7 +23,7 @@
       { id: 'c2', title: '钟楼下', place: { name: '海关大楼', address: '中山东一路 13 号', latitude: 31.2377, longitude: 121.4906, radius: 50, x: 462, y: 650 },
         blocks: [{ placeGate: {} }, T('信封里只有一张旧船票，背面用铅笔写着：中山东一路 13 号。'), { clue: { title: '旧船票', body: '背面：中山东一路 13 号' } },
           { puzzle: { kind: 'text', question: '楼顶的大钟有几面？', answers: ['4', '四', '四面'], options: [], hints: ['绕着楼走半圈，数一数钟面。', '东南西北各一面。'] } }] },
-      { id: 'c3', title: '靠窗的位子', place: { name: '和平饭店', address: '南京东路 20 号', latitude: 31.2406, longitude: 121.4904, radius: 50, x: 462, y: 492 },
+      { id: 'c3', title: '靠窗的位子', place: { name: '圆明园路', address: '近北京东路', latitude: 31.2425, longitude: 121.4878, radius: 30, x: 408, y: 352 },
         blocks: [{ placeGate: {} }, T('二楼靠窗的位子上，有人留了一杯还温着的茶。'), { dialogue: { speaker: '服务生', line: '他说你会来的。' } }] },
       clean
         ? { id: 'c4', title: '外白渡桥', place: { name: '外白渡桥', address: '中山东一路、北苏州路口', latitude: 31.2449, longitude: 121.4904, radius: 50, x: 492, y: 206 },
@@ -42,7 +42,7 @@
   E.norm = (s) => FW(String(s || '')).trim().replace(/\s+/g, ' ').toLowerCase();
   E.check = (pz, v) => { const n = E.norm(v); return !!n && pz.answers.some((a) => E.norm(a) === n); };
   E.maxPoints = (hints) => Math.max(0, E.POINTS - E.HINT_COST * hints);
-  E.metres = (a, b) => { const R = 6371000, r = Math.PI / 180, dl = (b.latitude - a.latitude) * r, dn = (b.longitude - a.longitude) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(dn / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); };
+  E.metres = (a, b) => P.s2walk.metres(a, b); // walking metres, shared with the editor's story flow (zz-studio2-shared.js)
   const kind = (b) => Object.keys(b)[0];
   const textOf = (b) => { const k = kind(b); if (k === 'text') return b.text.runs.map((r) => r.text).join(''); if (k === 'dialogue') return b.dialogue.line; if (k === 'clue') return b.clue.body; return ''; };
   E.puzzle = (c) => { const b = c.blocks.find((x) => kind(x) === 'puzzle'); return b ? b.puzzle : null; };
@@ -89,8 +89,8 @@
   E.jump = (r, i) => { const prev = i > 0 ? r.d.chapters.slice(0, i).reverse().find((c) => c.place) : null; E.enter(r, i, prev ? prev.place : null); };
   E.minutes = (c, leg) => Math.max(1, Math.ceil(leg / E.WALK + c.blocks.reduce((n, b) => n + textOf(b).length, 0) / 300 + (E.puzzle(c) ? 3 : 0)));
   E.report = (r) => {
-    const route = r.done.reduce((n, x) => n + (x.index === r.done[0].index ? 0 : x.leg), 0);
-    return { passed: r.done.length, total: r.d.chapters.length, km: (route / 1000).toFixed(1), minutes: r.done.reduce((n, x) => n + x.minutes, 0), problems: E.problems(r.d), done: r.done };
+    // the story's walk from its chapters' places: the same number the editor's story flow shows
+    return { passed: r.done.length, total: r.d.chapters.length, km: P.s2walk.km(r.d.chapters.map((c) => c.place)), minutes: r.done.reduce((n, x) => n + x.minutes, 0), problems: E.problems(r.d), done: r.done };
   };
   E.howText = (x) => x.unchecked ? '标记通过 · 未核对' : !x.puzzle ? '没有谜题' : x.hints ? `看了 ${x.hints} 条提示` : x.wrong ? `答错 ${x.wrong} 次` : '一次答对';
   P.s2test = E;
@@ -315,7 +315,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
     return `<div class="${PG}-rep"><h3>${head}</h3>
       <div class="trio"><div><b>${R.passed} / ${R.total}</b><small>章节走通</small></div><div><b>${R.km}</b><small>公里路线</small></div><div><b>${R.minutes}</b><small>分钟</small></div></div>
       ${fix ? `<h5>要补的</h5><div class="cc">${fix}</div>` : ''}${ok ? `<h5>走通的</h5><div class="cc">${ok}</div>` : ''}</div>
-      <div class="${PG}-dk blk"><button data-t="re">再玩一遍</button><button class="w" data-t="edit">回到编辑</button></div>`;
+      <div class="${PG}-dk blk"><button data-t="re">再玩一遍</button>${k ? '<button class="w" data-t="edit">回到编辑</button>' : '<button class="w" data-t="publish">去发布</button>'}</div>`;
   }
   function view(r) {
     let body;
@@ -381,6 +381,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
         const k = b.dataset.t, inp = host.querySelector(`.${PG}-shp input`);
         if (inp) r.input = inp.value;
         if (k === 'edit') { P.nav.pop(); return; }
+        if (k === 'publish') { P.nav.push('publish-topic'); return; } // every chapter walks through: on to 发布主题
         if (k === 'go') { walk(); return; }
         if (k === 'tip') { E.hint(r); paint(`.${PG}-shp input`); return; }
         if (k === 'show') { r.shown = !r.shown; paint(`[data-t="show"]`); return; }

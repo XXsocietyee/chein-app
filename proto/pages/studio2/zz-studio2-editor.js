@@ -1,4 +1,4 @@
-/* studio2-editor · 故事编辑器 (ui2-1222). Replaces the earlier studio2-editor in screens.js.
+/* studio2-editor · 故事编辑器 (ui2-1222). (The old screens.js version is gone.)
    Spec: handoff/ui2-1222/studio2-phones.html section #ed, phones 1 write · 2 slash menu · 3 format panel · 4 story flow.
    The author writes a chapter like a note. Place chips, puzzle, choice, dialogue, clue card and image are lines or
    blocks inside the text and are edited in place. Ground and buttons follow 发布主题: white paper, round white buttons,
@@ -205,7 +205,6 @@
   ];
 
   /* ---------------- the draft (in memory, autosaved to this browser tab) ---------------- */
-  const PLACES = { '外滩源 33 号': [0, 0], '海关大楼': [60, 800], '圆明园路': [-60, 100], '外白渡桥': [60, -350] };
   function sample() {
     return { story: '雨夜的来信', cur: 0, chapters: [
       { id: 'c1', title: '外滩源', html: `<p>雨停的时候，你在 ${chip('外滩源 33 号')} 门口捡到一封没有署名的信。</p><p class="let">钟声响过几下，门就开几扇。</p>${B.quiz({ q: '海关大楼的钟，三点会敲几下？', a: '三下、3', h: '站到马路对面，再数一次。' })}<p>你抬头看向江边。</p>` },
@@ -221,6 +220,17 @@
   if (!M || !M.chapters || !M.chapters.length) M = sample();
   let A = M; // the draft on screen: the sample, or a new story in the empty state
   const persist = () => { if (A !== M) return; try { sessionStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { /* private window: memory only */ } };
+
+  /* 选地点 · 放在这里: the chapter's place chip (the unset one first) takes the saved name, in the draft and on screen */
+  document.addEventListener('studio2-place:saved', (e) => {
+    const d = e.detail || {}; const c = A.chapters[(d.chapter || 0) - 1];
+    if (!c || !d.place || !d.place.name) return;
+    const swap = (root) => { const o = root.querySelector('.pl.unset') || root.querySelector('.pl'); if (o) o.replaceWith(parse(chip(d.place.name)).firstChild); return !!o; };
+    const box = parse(c.html); if (!swap(box)) return;
+    c.html = box.innerHTML; persist();
+    const live = document.querySelector('.studio2-editor .doc');
+    if (live && A.chapters[A.cur] === c) swap(live);
+  });
 
   /* word count: everything the author typed (title, text, chips, block fields), no spaces */
   const countIn = (root) => {
@@ -263,9 +273,9 @@
     const ch = A.chapters;
     const st = ch.map(chapterStats);
     const placed = st.map((s) => s.place).filter(Boolean);
-    let m = 0;
-    for (let i = 1; i < placed.length; i++) { const a = PLACES[placed[i - 1]]; const b = PLACES[placed[i]]; if (a && b) m += Math.hypot(a[0] - b[0], a[1] - b[1]); }
-    const sum = `${ch.length} 章 · ${new Set(placed).size} 个地点${m ? ` · 步行约 ${(m / 1000).toFixed(1)} 公里` : ''}`;
+    const W = P.s2walk; // shared with the test report: one walking distance per story
+    const m = W ? W.storyMetres(placed) : 0;
+    const sum = `${ch.length} 章 · ${new Set(placed).size} 个地点${m ? ` · 步行约 ${W.km(placed)} 公里` : ''}`;
     const rows = ch.map((c, i) => {
       const s = st[i];
       const sub = s.place ? `${ic('pin')}${esc(s.place)} · ${s.words} 字` : '还没选地点 · 未写完';
@@ -362,7 +372,7 @@
     const kbBtn = R.querySelector('[data-se=kb]');
     const c = A.chapters[A.cur];
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* older engines */ }
-    let menu = null; let sel = 0; let range = null; let kmode = 'abc'; let shift = false;
+    let menu = null; let byPlus = false; let sel = 0; let range = null; let kmode = 'abc'; let shift = false;
     const history = []; let pending = false; let idle = 0;
 
     /* fork targets and labels */
@@ -445,11 +455,11 @@
       let tp = y - h - 8;
       if (tp < 100) tp = Math.min((rect.bottom - b.top) / k + 8, gb.offsetTop - h - 8);
       menu.style.top = tp + 'px'; menu.style.transformOrigin = tp < y ? '12% 100%' : '12% 0';
-      plusBtn.setAttribute('aria-expanded', 'true');
+      plusBtn.classList.add('on'); plusBtn.setAttribute('aria-expanded', 'true'); // + is black while the menu is open, however it opened
     };
     function closeMenu(keepPlus) {
       if (menu) { menu.remove(); menu = null; }
-      if (!keepPlus) { plusBtn.classList.remove('on'); plusBtn.setAttribute('aria-expanded', 'false'); }
+      if (!keepPlus) { byPlus = false; plusBtn.classList.remove('on'); plusBtn.setAttribute('aria-expanded', 'false'); }
     }
     const caretRect = () => {
       const r = range; let rc = r && r.getClientRects()[0];
@@ -536,7 +546,7 @@
       if (e.isComposing || e.inputType === 'insertCompositionText') return; // never filter while marked text is open
       const s = slash();
       if (s) { const r = document.createRange(); r.setStart(s.n, s.i); r.setEnd(s.n, s.i + 1); if (menu) draw(s.q); else openMenu(s.q, r.getBoundingClientRect()); }
-      else if (menu && !plusBtn.classList.contains('on')) closeMenu();
+      else if (menu && !byPlus) closeMenu();
     });
     doc.addEventListener('compositionend', () => { const s = slash(); if (s && menu) draw(s.q); });
     const onSel = () => { if (!R.isConnected) { document.removeEventListener('selectionchange', onSel); return; } keep(); if (R.classList.contains('se-fmt')) syncFmt(); };
@@ -603,7 +613,7 @@
         else if (k === 'kb') { closeMenu(); if (mode() === 'down') { doc.focus(); if (range) place(range); else caretEnd(doc.lastElementChild); setMode('kb'); } else { setMode('down'); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); } }
         else if (k === 'aa') { closeMenu(); if (mode() === 'fmt') setMode('kb'); else { if (!doc.contains(getSelection().anchorNode)) { doc.focus(); if (range) place(range); else caretEnd(doc.lastElementChild); } setMode('fmt'); } }
         else if (k === 'fsx') setMode('kb');
-        else if (k === 'plus') { if (menu) { closeMenu(); return; } if (!range) { doc.focus(); caretEnd(doc.querySelector('p:last-of-type') || doc.lastElementChild); } if (mode() !== 'kb') setMode('kb'); openMenu('', caretRect()); plusBtn.classList.add('on'); }
+        else if (k === 'plus') { if (menu) { closeMenu(); return; } if (!range) { doc.focus(); caretEnd(doc.querySelector('p:last-of-type') || doc.lastElementChild); } if (mode() !== 'kb') setMode('kb'); openMenu('', caretRect()); byPlus = true; }
         else if (k === 'kind') { const i = (KINDS.indexOf(a.textContent) + 1) % KINDS.length; snap(); a.textContent = KINDS[i]; a.setAttribute('aria-label', '作答方式：' + KINDS[i]); save(); }
         else if (k === 'who') { const i = (CAST.indexOf(a.textContent) + 1) % CAST.length; snap(); a.textContent = CAST[i]; a.setAttribute('aria-label', `说话人：${CAST[i]}，点按切换`); save(); }
         else if (k === 'to') { const ids = A.chapters.map((x) => x.id).filter((x) => x !== c.id).concat(['']); const i = (ids.indexOf(a.dataset.to) + 1) % ids.length; snap(); a.dataset.to = ids[i]; refreshForks(); save(); }
