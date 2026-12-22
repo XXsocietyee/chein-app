@@ -1,4 +1,4 @@
-STATUS: blocked - code for every item is pushed, but nothing has been compiled: the macOS gate refused the run (lane branch without a `ci-mac` PR)
+STATUS: ready to compile f675663f8
 
 # r17 port, lane A (L02 L06 L08 L04 L05 L01 L03 L07)
 
@@ -6,11 +6,11 @@ Branch `ui/r17-port-A`, cut from `ef699b748` (`ui/batch-team-1222`). Reference: 
 
 ## CI
 
+Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **Nothing of this lane has been compiled yet, and none of its Swift tests has run.** New tests are in shards 01, 02 and 03, plus core and cheinui.
+
 | Run | Result |
 |---|---|
-| [51105997212](https://github.com/XXsocietyee/chein-app/actions/runs/51105997212) `suites=core,appunit,cheinui shards=01,02,03` at `4be043f48` | `gate / gate` failed: "lane branch without the ci-mac label". `plan`, `core`, `appunit`, `cheinui` skipped. **No Swift was compiled and no Swift test ran.** |
-
-What unblocks it, either one: the integrator merges this branch into `ui/batch-*` and compiles there (what the gate asks for), or the owner allows a PR with the label `ci-mac`. This lane did not open a PR (not asked for) and did not rename the branch to pass the gate. New tests are in shards 01, 02 and 03.
+| [51105997212](https://github.com/XXsocietyee/chein-app/actions/runs/51105997212) on this branch, before the note | refused by `gate / gate`; every other job skipped, nothing built |
 
 ## How a player reaches each screen
 
@@ -59,7 +59,7 @@ What unblocks it, either one: the integrator merges this branch into `ui/batch-*
 ## Local checks
 
 - `check_test_shards.py`: 0 errors. `check_scaffold.py`: only the known `team.network` and `team.stale`.
-- RATCHET_LINE
+- Contract checks, base against branch: running, result to follow.
 - `check_missing_string_keys.py` and `check_catalog_coverage.py` did not finish in 45 s, on the base either: no result.
 
 ## Known gaps
