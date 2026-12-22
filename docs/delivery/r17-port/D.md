@@ -1,4 +1,4 @@
-STATUS: ready to compile 2be3d3ee9
+STATUS: ready to compile e4c36d20c
 
 代码全部完成；按 NOTE.md 等 `ui/batch-r17-1222` 编译。App 与 CheinUI 还没有经过 macOS 编译。
 
@@ -72,3 +72,19 @@ L33 的一处接线差异：读回失败时保留的是提交**之前**的读数
   - `L19PlayRead.offline` 只留一个字段。
   - `L19LivePlay.swift`：离线横幅只留一条，**要带「重试」**（`checkAgain`，只读不重发）；C 的 `L19RunCopy.offline` 与本车道的 `L19LiveCopy.offline` 任选其一。
 
+## 6. 合并后与 C 的 `offlineCached` 的配合（已改，待编译）
+
+本分支已并入 `ui/batch-r17-1222` @ `e0ebfb312`，在此之上改了 `App/CheinDataL19GamesLive.swift`：
+
+1. 重发后读回断网：旧副本不再当成「已确认」，算「等服务器确认」。
+2. 到站已送达、读回断网：算「等服务器确认」，不再说「现在提交不了」。
+3. 发送前就断网（`ready()` 只拿到离线副本）：不放行，什么都不发。
+4. 两条离线横幅：C 已在 `f9b441594` 删掉一条。
+
+## 7. 编译轮次
+
+| 轮 | run | 结果 |
+|---|---|---|
+| 1 | `51107733509` | 外部取消，无结果 |
+| 2 | `51120119491` | 外部取消，无结果 |
+| 3 | `51122713090`（`bca6bcfa4`） | appunit 01、04 失败：唯一错误是 `ProjectsFidSheets.swift:226` 找不到 `CheinLoad`，不是 D 的，集成分支 `ed06557a7` 已修；core、cheinui、appunit 02、03 被取消。编译停在这个错误上，**D 的代码仍没有编译结论** |
