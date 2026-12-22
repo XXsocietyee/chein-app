@@ -257,16 +257,18 @@ final class L21ShopFlow: ObservableObject {
             openCode(.noLocation)
             return
         }
+        let held = generation
         busy = true
-        defer { busy = false }
+        defer { if held == generation { busy = false } }
         await collect(proof)
     }
 
     /// 收下 on the code page.
     func takeWithCode() async {
         guard codeReady else { return }
+        let held = generation
         busy = true
-        defer { busy = false }
+        defer { if held == generation { busy = false } }
         await collect(.code(code))
     }
 
@@ -275,21 +277,25 @@ final class L21ShopFlow: ObservableObject {
         guard !busy else { return }
         switch retry {
         case .load:
+            let held = generation
             busy = true
-            defer { busy = false }
+            defer { if held == generation { busy = false } }
             await load(arSupported: arSupported)
         case let .resend(proof):
+            let held = generation
             busy = true
-            defer { busy = false }
+            defer { if held == generation { busy = false } }
             await collect(proof)
         case let .again(code?):
+            let held = generation
             busy = true
-            defer { busy = false }
+            defer { if held == generation { busy = false } }
             await collect(.code(code))
         case .again(code: nil):
             // An old position is never sent again: read a new one.
+            let held = generation
             busy = true
-            defer { busy = false }
+            defer { if held == generation { busy = false } }
             guard let proof = await position().proof else {
                 openCode(.noLocation)
                 return
@@ -366,9 +372,10 @@ final class L21ShopFlow: ObservableObject {
     func deleteNow() async {
         confirmingDelete = false
         guard case let .found(found) = phase, !busy else { return }
-        busy = true
-        defer { busy = false }
         let run = generation
+        busy = true
+        // A request of an old account never unlocks the new one.
+        defer { if run == generation { busy = false } }
         do {
             try await source.deleteFind(findID: found.findID)
             guard run == generation else { return }

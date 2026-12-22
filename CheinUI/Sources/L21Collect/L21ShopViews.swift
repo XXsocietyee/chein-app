@@ -298,7 +298,8 @@ private struct L21ShopPage: View {
     private var menuItems: [MenuItem] {
         switch flow.phase {
         case let .found(found):
-            return (found.locationRecorded ? [.wherePlace] : []) + [.directions, .delete, .report]
+            let go = flow.item?.canGo == true
+            return (found.locationRecorded && go ? [.wherePlace] : []) + (go ? [.directions] : []) + [.delete, .report]
         case .seeking, .placed, .stand, .tooDark:
             return [.code, .report]
         default:
@@ -346,13 +347,13 @@ private struct L21ShopPage: View {
                 textButton(t("去设置", "Settings")) { openSettings() }
             }
         case .notHere:
-            outline(flow.item, title: flow.item?.shopName ?? "", line: flow.item?.address) {
-                primary(t("去这家店", "Go to this shop")) { maps = true }
+            outline(flow.item, title: flow.item?.shopName ?? hiddenTitle, line: flow.item?.address) {
+                if flow.item?.canGo == true { primary(t("去这家店", "Go to this shop")) { maps = true } }
             }
         case .notNow:
-            outline(flow.item, title: flow.item?.hint ?? flow.item?.shopName ?? "", line: nil) { EmptyView() }
+            outline(flow.item, title: hiddenTitle, line: nil) { EmptyView() }
         case .ended:
-            outline(flow.item, title: flow.item?.name ?? flow.item?.shopName ?? "", line: endedLine) { EmptyView() }
+            outline(flow.item, title: flow.item?.name ?? flow.item?.shopName ?? hiddenTitle, line: endedLine) { EmptyView() }
         case .seeking, .placed, .tooDark:
             shop
         case .stand:
@@ -362,6 +363,11 @@ private struct L21ShopPage: View {
         case let .found(found):
             second(found)
         }
+    }
+
+    /// Never an empty title: the hint, 藏在<district> or 还藏着.
+    private var hiddenTitle: String {
+        flow.item?.hiddenTitle(english: lang == .en) ?? t("还藏着", "Still hidden")
     }
 
     private var endedLine: String? {
@@ -548,7 +554,7 @@ private struct L21ShopPage: View {
             if let item = flow.item {
                 onStand(item).padding(.top, 60)
                 heading(item.name ?? "").padding(.top, 24)
-                line(item.shopName).padding(.top, 6)
+                if let shop = item.shopName, !shop.isEmpty { line(shop).padding(.top, 6) }
             }
         } bottom: {
             tick
@@ -711,7 +717,7 @@ private struct L21ShopWhereSheet: View {
                 .accessibilityAddTraits(.isHeader)
             if let item {
                 L21Group {
-                    L21Row(title: item.shopName, subtitle: item.address) { L21RowIcon(symbol: "mappin") }
+                    L21Row(title: item.shopName ?? "", subtitle: item.address) { L21RowIcon(symbol: "mappin") }
                 }
             }
             Button(lang == .en ? "OK" : "好") { dismiss() }
