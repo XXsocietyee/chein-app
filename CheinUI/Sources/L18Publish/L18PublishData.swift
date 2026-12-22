@@ -46,6 +46,10 @@ public protocol L18PublishData: AnyObject {
     /// `chooseImage` path), centre-cropped to `use`'s ratio. Topic covers / gallery and merchant on-site photos.
     func l18UploadImage(_ image: Data, use: L18ImageUse) async -> L18CoverUploadResult
 
+    /// 故事流 audio: one picked MP3 / M4A / AAC file (≤ 10 MB, `L18TopicAudio`) through the mini-program's plain
+    /// upload (`api/common/uploadOSS`, `fileType` + `fileName` + file). `fileName` keeps the picked file's name.
+    func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult
+
     /// 主题 (merchant side, `pages/merchant/merchantinfo?topicId`): `MerchantContentService.load(.project(topicID:))`
     /// (`api/project/home`, scope MERCHANT), the old `MerchantContentDocumentView(.project)` join facts.
     func l18MerchantTopic(topicID: Int) async -> CheinLoad<L18MerchantTopicInfo>
@@ -269,6 +273,7 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 }
 
 extension L18PublishData {
+    public func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult { .unavailable }
     /// 创建玩法 save (`template-editor`). Conformers without a template write keep the form and send nothing.
     public func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
         .notSent

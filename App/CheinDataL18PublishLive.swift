@@ -462,6 +462,26 @@ extension L18PublishLive {
         }
     }
 
+    /// 故事流 audio (MP `chooseDocument` → `api/common/uploadOSS`). An upload without an answer leaves at most an
+    /// unused file; the author picks again.
+    func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard L18TopicAudio.refusal(fileName: fileName, byteCount: audio.count) == nil,
+              let fileType = L18TopicAudio.fileType(fileName) else { return .failed(message: nil) }
+        guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
+        do {
+            let url: String = try await uploader.upload(audio: audio, fileType: fileType, fileName: fileName,
+                                                        mime: L18TopicAudio.mime(fileType))
+            return .uploaded(url: url)
+        } catch PlayerContentImageUploader.Failure.notSignedIn {
+            return .signedOut
+        } catch PlayerContentImageUploader.Failure.rejected(let message) {
+            return .failed(message: message)
+        } catch {
+            return .failed(message: nil)
+        }
+    }
+
     /// 竖版 / 横版封面 through the project editor's own topic image source (the old `ProjectTopicMediaPresentation`
     /// upload: its approval, origins, policy and one-attempt fence apply; nothing uploads when it is not configured).
     private func l18UploadTopicImage(_ image: Data, field: ProjectTopicImageField, session: AppSession) async -> L18CoverUploadResult {

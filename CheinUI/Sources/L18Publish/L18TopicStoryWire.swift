@@ -283,3 +283,32 @@ enum L18TopicWire {
         return gaps
     }
 }
+
+/// 故事流 audio as the mini-program uploads it (`chooseDocument` → `api/common/uploadOSS` with `fileType`, `fileName`
+/// and the file): MP3, M4A or AAC, at most 10 MB (`TemplateAudioDocumentInspection`).
+public enum L18TopicAudio {
+    public static let maximumBytes = 10 * 1024 * 1024
+
+    /// `mp3` / `m4a` / `aac` from the file name, nil for any other kind.
+    public static func fileType(_ fileName: String) -> String? {
+        let ext = (fileName as NSString).pathExtension.lowercased()
+        return ["mp3", "m4a", "aac"].contains(ext) ? ext : nil
+    }
+
+    public static func mime(_ fileType: String) -> String {
+        switch fileType {
+        case "mp3": return "audio/mpeg"
+        case "m4a": return "audio/mp4"
+        default: return "audio/aac"
+        }
+    }
+
+    public enum Refusal: Equatable, Sendable { case kind, size }
+
+    /// Why a picked file can not be uploaded, nil when it can.
+    public static func refusal(fileName: String, byteCount: Int) -> Refusal? {
+        guard fileType(fileName) != nil else { return .kind }
+        guard byteCount > 0, byteCount <= maximumBytes else { return .size }
+        return nil
+    }
+}

@@ -282,6 +282,17 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(sent.blocks.isEmpty)
 }
 
+@Test func topicStoryAudioIsMP3M4AOrAACUpTo10MB() {
+    #expect(L18TopicAudio.fileType("bell.M4A") == "m4a")
+    #expect(L18TopicAudio.fileType("bell.mp3") == "mp3")
+    #expect(L18TopicAudio.fileType("bell.wav") == nil)
+    #expect(L18TopicAudio.mime("m4a") == "audio/mp4")
+    #expect(L18TopicAudio.refusal(fileName: "bell.aac", byteCount: 1_024) == nil)
+    #expect(L18TopicAudio.refusal(fileName: "bell.aac", byteCount: L18TopicAudio.maximumBytes + 1) == .size)
+    #expect(L18TopicAudio.refusal(fileName: "bell.ogg", byteCount: 1_024) == .kind)
+    #expect(L18TopicAudio.refusal(fileName: "bell.mp3", byteCount: 0) == .size)
+}
+
 // MARK: meeting point
 
 @Test func topicMeetingPointGoesOnCityTickets() {

@@ -4,6 +4,7 @@ import CheinDesign
 import CheinAssets
 import CheinRoute
 import PhotosUI
+import UniformTypeIdentifiers
 
 enum TopicEditorMode { case publish, edit }
 
@@ -86,6 +87,9 @@ struct TopicEditorScreen: View {
     @State private var storyFiles: [String: Data] = [:]
     /// 分支任务 sheet: the block being edited, its chapter, and whether it opened over the story sheet.
     @State private var forkEdit: Block?
+    /// Live 故事流 audio: the system file importer (MP3 / M4A / AAC, ≤ 10 MB).
+    @State private var audioPicking = false
+    @State private var audioPickChapter = 0
     @State private var forkChapter = 0
     @State private var forkFromStory = false
     @State private var dateEdit = DateEdit()
@@ -339,6 +343,10 @@ struct TopicEditorScreen: View {
             guard let item else { return }
             storyPickItem = nil
             Task { @MainActor in await addStoryPicture(item) }
+        }
+        .fileImporter(isPresented: $audioPicking, allowedContentTypes: Self.audioTypes) { result in
+            guard case .success(let url) = result else { return }
+            Task { @MainActor in await addStoryAudio(url) }
         }
         .task(id: live) {
             guard live == "submitting" else { return }
@@ -1421,7 +1429,15 @@ struct TopicEditorScreen: View {
                     pickSrc = 0
                     openSheet(.image)
                 }
-                storyAdd(c("音频", "Audio"), "music.note") { addBlock(index, "audio") }
+                storyAdd(c("音频", "Audio"), "music.note") {
+                    if livePublish {
+                        // Live: a real file (MP3 / M4A / AAC); no sample clip.
+                        audioPickChapter = index
+                        audioPicking = true
+                        return
+                    }
+                    addBlock(index, "audio")
+                }
                 storyAdd(c("玩法", "Games"), "sparkles") { addBlock(index, "game") }
                 storyAdd(c("分支", "Branch"), "arrow.triangle.branch") { addBlock(index, "branch") }
                 storyAdd(c("分割线", "Divider"), "minus") { addBlock(index, "divider") }
@@ -1602,6 +1618,24 @@ struct TopicEditorScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
                 .accessibilityLabel(c("图片说明", "Image caption").text(lang))
+            }
+        case "audio" where livePublish:
+            // Live: the picked file, its upload state; no sample playback.
+            HStack(spacing: CheinRadius.xs + 2) {
+                L18TopicEdWave(playing: false)
+                if block.upload == "uploading" { ProgressView() }
+            }
+            L18Label(copy: c(block.text, block.text), style: .caption, color: CheinColor.textTertiary)
+            if block.upload == "failed" {
+                Button {
+                    guard !holdAte else { return }
+                    Task { @MainActor in await uploadStoryAudio(block.id) }
+                } label: {
+                    L18Label(copy: c("音频上传失败，请重试", "Audio upload failed. Try again."), style: .footnote, weight: .medium, color: CheinColor.destructive)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L18TopicEdPress())
             }
         case "audio":
             HStack(spacing: CheinRadius.xs + 2) {
@@ -3062,6 +3096,60 @@ struct TopicEditorScreen: View {
         guard let data = CheinData.resolve(L18PublishData.self), let raw = storyFiles[id] else { return }
         setStoryBlock(id) { $0.upload = "uploading" }
         let result: L18CoverUploadResult = await data.l18UploadImage(raw, use: .storyPicture)
+        switch result {
+        case .uploaded(let url):
+            setStoryBlock(id) { $0.url = url; $0.upload = "" }
+            storyFiles[id] = nil
+            markDirty()
+        case .signedOut:
+            setStoryBlock(id) { $0.upload = "failed" }
+            signInResume = live
+            live = "signed-out"
+        case .unavailable, .locked, .failed:
+            setStoryBlock(id) { $0.upload = "failed" }
+            buzz.play(.warning)
+        }
+    }
+
+    static let audioTypes: [UTType] = [UTType.mp3, UTType.mpeg4Audio, UTType("public.aac-audio")].compactMap { $0 }
+
+    /// The picked audio file goes into the flow at once, then uploads (`l18UploadAudio`).
+    private func addStoryAudio(_ url: URL) async {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let name = url.lastPathComponent
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        switch L18TopicAudio.refusal(fileName: name, byteCount: size) {
+        case .kind?:
+            buzz.play(.warning)
+            report(c("仅支持 MP3、M4A、AAC", "MP3, M4A or AAC only"))
+            return
+        case .size?:
+            buzz.play(.warning)
+            report(c("音频须小于 10 MB", "Audio must be under 10 MB"))
+            return
+        case nil:
+            break
+        }
+        guard let raw = try? Data(contentsOf: url), L18TopicAudio.refusal(fileName: name, byteCount: raw.count) == nil,
+              form.chapters.indices.contains(audioPickChapter) else {
+            buzz.play(.warning)
+            report(c("文件读取失败，请重试", "Couldn't read the file. Try again."))
+            return
+        }
+        let block = Block(id: nid("b"), type: "audio", text: name, node: "", playing: false, img: 0, upload: "uploading")
+        storyFiles[block.id] = raw
+        withAnimation(CheinMotion.pop) { form.chapters[audioPickChapter].blocks.append(block) }
+        markDirty()
+        storyEndTick += 1
+        await uploadStoryAudio(block.id)
+    }
+
+    private func uploadStoryAudio(_ id: String) async {
+        guard let data = CheinData.resolve(L18PublishData.self), let raw = storyFiles[id],
+              let name = form.chapters.lazy.flatMap({ $0.blocks }).first(where: { $0.id == id })?.text else { return }
+        setStoryBlock(id) { $0.upload = "uploading" }
+        let result: L18CoverUploadResult = await data.l18UploadAudio(raw, fileName: name)
         switch result {
         case .uploaded(let url):
             setStoryBlock(id) { $0.url = url; $0.upload = "" }
