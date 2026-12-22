@@ -39,7 +39,7 @@ struct TeamCreateLiveView: View {
                     L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinSpace.side + CheinRadius.xs)
-                } else if !showsForm, !isCreated {
+                } else if !showsForm {
                     CheinFormHeader(
                         CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
                         subtitle: CheinCopy(zh: "和队友一起出发 · 不影响订单与退款", en: "Set out together · orders and refunds unchanged").text(lang)
@@ -158,15 +158,37 @@ struct TeamCreateLiveView: View {
     }
 
     private func created(teamID: Int, code: String?) -> some View {
-        // Same view as the preview's success state: inviting first, then 查看队伍.
-        L10TeamCreated(code: code, detail: L10TeamCreated.detail(size: size, inviteOnly: inviteOnly)) {
-            router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)])
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L10Status(
+                title: CheinCopy(zh: "队伍已创建", en: "Team created"),
+                detail: code == nil
+                    ? CheinCopy(zh: "邀请码稍后可在队伍详情里查看", en: "The invite code will show in the team details")
+                    : CheinCopy(zh: "把邀请码发给队友，就能一起出发", en: "Send the invite code to your teammates"),
+                systemImage: "checkmark.circle.fill",
+                primary: CheinCopy(zh: "查看队伍", en: "View team"),
+                secondary: L10Word.back,
+                onPrimary: { router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)]) },
+                onSecondary: { router.back() }
+            )
+            if let code {
+                L10Card {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinPaper.ink2)
+                            L10Text(copy: CheinCopy(zh: code, en: code), style: .title2, weight: .bold)
+                                .textSelection(.enabled)
+                        }
+                        Spacer(minLength: 0)
+                        L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
+                            L10Pasteboard.copy(code)
+                            session.say(L10Word.codeCopied, lang)
+                        }
+                    }
+                    .padding(CheinSpace.side)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
         }
-    }
-
-    private var isCreated: Bool {
-        if case .created = phase { return true }
-        return false
     }
 
     private var isSubmitting: Bool {
