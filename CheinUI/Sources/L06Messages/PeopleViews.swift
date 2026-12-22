@@ -735,6 +735,8 @@ struct FriendProfileView: View {
 
         var items: [L06PeopleAction] = [
             L06PeopleAction(title: CheinCopy(zh: "发私信", en: "Send direct message")) {
+                // AgePolicy: DMs to non-connections are gated per band (no-op for adults).
+                guard CheinAgeGate.featureAllowed(.directMessagesWithNonConnections) else { return }
                 session.go(CheinLink.to("im-chat"), state: isBlocked ? "blocked" : "normal", context: ["peer": peer])
             },
             L06PeopleAction(title: CheinCopy(zh: "分享主页", en: "Share profile")) {
