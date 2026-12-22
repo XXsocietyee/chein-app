@@ -292,13 +292,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Create a persistent Apple App Attest key for this account and app, then obtain a challenge from the activity service and prepare an Apple attestation. You will review before sending the attestation to the service."
+          "value": "Create a lasting Apple App Attest key for this account and app, then get a challenge from the event service and prepare an Apple attestation. You'll review it again before it's sent."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "为此账户与应用创建持久的 Apple App Attest 密钥，然后从活动服务获取挑战并准备 Apple 证明。向活动服务发送证明前会再次供你审核。"
+          "value": "为此账户和应用创建长期有效的 Apple App Attest 密钥，然后向活动服务获取验证请求并准备 Apple 证明。发送证明前会再请你确认。"
         }
       }
     }
