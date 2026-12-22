@@ -725,7 +725,8 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     data.latestPages = [page([text(1, "a")]), page([text(1, "a"), text(2, "b")])]
     let (store, box) = await openStore(data)
     let opened = Date()
-    store.now = { opened.addingTimeInterval(30) }
+    // Older than one interval.
+    store.now = { opened.addingTimeInterval(7200) }
     let loop = Task { @MainActor in await store.pollWhileVisible(interval: .seconds(3600)) }
     for _ in 0..<50 where data.latestCalls.count < 2 { await Task.yield() }
     #expect(data.latestCalls == [true, false])
@@ -792,8 +793,11 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     let (store, _) = await openStore(data)
     _ = await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 3, title: "x")))
     let refused = store.pending[0].localID
-    #expect(store.canDiscard(refused) == false)
-    store.discard(refused)
+    // Failed, so it may go, but only once the engine lets go of it.
+    #expect(store.canDiscard(refused))
+    data.letGoAnswer = false
+    #expect(store.discard(refused) == false)
+    #expect(data.letGoIDs == ["r1"])
     #expect(store.pending.count == 1)
     #expect(await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 4, title: "y"))) == .busy)
     #expect(store.pending.map(\.localID) == [refused])
