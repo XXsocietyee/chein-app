@@ -129,6 +129,12 @@ enum L10TablesWords {
     static let joined = CheinCopy(zh: "你在这一队了", en: "You're on this team")
     static let refused = CheinCopy(zh: "这一队没有同意", en: "This team said no")
     static let full = CheinCopy(zh: "满了", en: "Full")
+    /// A request that did not reach the server (or came back refused for a reason other than the seat).
+    static let failed = CheinCopy(zh: "没成，再试一次", en: "Didn't go through. Try again.")
+    /// Someone took the last seat while my request travelled.
+    static let justFull = CheinCopy(zh: "刚刚满了", en: "Just filled up")
+    static let elsewhere = CheinCopy(zh: "看看别的桌子", en: "Try another table")
+    static let myTeam = CheinCopy(zh: "我的这一队", en: "My team")
 
     /// What VoiceOver reads for a table (the picture itself is hidden).
     static func sentence(_ team: L10TablesTeam, mine: L10TablesMine) -> CheinCopy {
@@ -193,6 +199,13 @@ enum L10TablesAnswer: Equatable {
         }
     }
 
+    /// After a refused apply: the nearby list now shows the table full (someone took the last seat).
+    /// A team missing from the list is not known to be full.
+    static func nowFull(teamID: Int, rows: [L10NearbyTeamData]) -> Bool {
+        guard let row = rows.first(where: { $0.id == teamID }), let joined = row.joinedCount else { return false }
+        return joined >= (row.maxMembers ?? L10TeamLimits.maxMembers)
+    }
+
     /// The one team I lead, if the server says so.
     static func leading(_ rows: [L10TeamRowData]) -> L10TeamRowData? {
         rows.first { $0.group == .lead }
@@ -219,6 +232,21 @@ struct L10TablesGate: Equatable {
     }
 
     mutating func end() { sending = nil }
+}
+
+/// The team name typed on the table: counted in characters (an emoji is one), never cut while it is typed.
+enum L10TablesName {
+    static let limit = 12
+
+    /// The name as it is sent: line breaks dropped, spaces trimmed.
+    static func clean(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "\n", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func count(_ raw: String) -> Int { clean(raw).count }
+
+    /// 发起 is on only for 1…12 characters.
+    static func fits(_ raw: String) -> Bool { (1...limit).contains(count(raw)) }
 }
 
 enum L10TablesCode {

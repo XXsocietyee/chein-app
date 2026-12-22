@@ -39,11 +39,32 @@ struct L10TablesFloor: View {
     @State private var members: [Int: [L10TablesMember]] = [:]
     @State private var codes: [Int: String] = [:]
     @State private var gate = L10TablesGate()
+    /// The last request to this table did not go through: 没成，再试一次 above the button, nothing else changes.
+    @State private var failed: Set<Int> = []
+    /// Someone took the last seat while my request travelled: 刚刚满了, the table is dim on the floor.
+    @State private var filled: Set<Int> = []
+    /// The team /api/team/my says I am in (it may not be in the nearby list).
+    @State private var mineTeam: L10TablesTeam?
+    @State private var openedMine = false
     @State private var focus: L10TablesTeam?
     @State private var seededState: String?
     @Namespace private var zoom
 
-    private var allFull: Bool { !teams.isEmpty && teams.allSatisfy(\.full) }
+    /// The nearby tables, with the ones that just filled up drawn full.
+    private var floor: [L10TablesTeam] {
+        teams.map { team in
+            guard filled.contains(team.id) else { return team }
+            var full = team
+            full.taken = full.size
+            return full
+        }
+    }
+    private var allFull: Bool { !floor.isEmpty && floor.allSatisfy(\.full) }
+    /// The table I sit at (server yes), if any: the floor button opens it.
+    private var myTable: L10TablesTeam? {
+        if let id = mine.first(where: { $0.value == .joined })?.key { return floor.first { $0.id == id } ?? mineTeam }
+        return mineTeam
+    }
     private var twoColumns: Bool { !typeSize.isAccessibilitySize }
     /// Changes while a request is with a leader: the live page asks the server again now and then.
     private var waitingKey: String {
@@ -69,7 +90,7 @@ struct L10TablesFloor: View {
                 }
                 if loading {
                     placeholders
-                } else if teams.isEmpty {
+                } else if floor.isEmpty {
                     empty
                 } else {
                     grid
@@ -91,7 +112,7 @@ struct L10TablesFloor: View {
             ? [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)]
             : [GridItem(.flexible(), spacing: 0)]
         return LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
+            ForEach(Array(floor.enumerated()), id: \.element.id) { index, team in
                 tableButton(team)
                     .offset(y: twoColumns && index % 2 == 1 ? 44 : 0)
             }
@@ -164,12 +185,21 @@ struct L10TablesFloor: View {
         .accessibilityLabel(Text(L10TablesWords.sentence(team, mine: state).text(lang)))
     }
 
-    private var startButton: some View {
-        Button(action: onStart) {
-            Label(CheinCopy(zh: "发起一队", en: "Start a team").text(lang), systemImage: "plus")
+    @ViewBuilder private var startButton: some View {
+        Group {
+            if let table = myTable {
+                Button { focus = table } label: {
+                    Label(L10TablesWords.myTeam.text(lang), systemImage: "person")
+                }
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            } else {
+                Button(action: onStart) {
+                    Label(CheinCopy(zh: "发起一队", en: "Start a team").text(lang), systemImage: "plus")
+                }
+                .buttonStyle(CheinButtonStyle(allFull || (floor.isEmpty && !loading) ? .primary : .secondary, fullWidth: true))
+                .disabled(loading)
+            }
         }
-        .buttonStyle(CheinButtonStyle(allFull || (teams.isEmpty && !loading) ? .primary : .secondary, fullWidth: true))
-        .disabled(loading)
         .padding(.horizontal, 18)
         .padding(.top, 8)
         .padding(.bottom, 8)
@@ -191,8 +221,9 @@ struct L10TablesFloor: View {
 
     private func cover(_ team: L10TablesTeam) -> some View {
         NavigationStack {
-            L10TablesFocus(team: team, mine: mine[team.id] ?? .none, members: members[team.id] ?? [],
-                           code: codes[team.id], busy: gate.sending == team.id, sample: sample, verified: verified) { action in
+            L10TablesFocus(team: floor.first { $0.id == team.id } ?? team, mine: mine[team.id] ?? .none, members: members[team.id] ?? [],
+                           code: codes[team.id], busy: gate.sending == team.id, failed: failed.contains(team.id),
+                           justFull: filled.contains(team.id), sample: sample, verified: verified) { action in
                 act(action, team)
             }
         }
@@ -206,7 +237,9 @@ struct L10TablesFloor: View {
 
     private func act(_ action: L10TablesAction, _ team: L10TablesTeam) {
         switch action {
-        case .close: focus = nil
+        case .close:
+            if filled.contains(team.id) || mine[team.id] == .refused { failed.remove(team.id) }
+            focus = nil
         case .join: join(team)
         case .withdraw: withdraw(team)
         case .leave: leave(team)
@@ -225,15 +258,24 @@ struct L10TablesFloor: View {
     // MARK: requests (one at a time, never to a full table)
 
     private func join(_ team: L10TablesTeam) {
-        guard gate.begin(team, mine: mine) else { return }
+        guard !filled.contains(team.id), gate.begin(team, mine: mine) else { return }
         guard !sample, let live else {
             sampleJoin(team)
             return
         }
         Task { @MainActor in
-            let answer = L10TablesAnswer.afterApply(await live.applyToNearbyTeam(id: team.id))
+            let result = await live.applyToNearbyTeam(id: team.id)
+            // Refused: if the nearby list now shows the table full, someone took the last seat meanwhile.
+            if case .rejected = result, case .loaded(let rows) = await live.nearbyTeams(),
+               L10TablesAnswer.nowFull(teamID: team.id, rows: rows) {
+                gate.end()
+                failed.remove(team.id)
+                filled.insert(team.id)
+                session.feel(.warning)
+                return
+            }
             gate.end()
-            take(answer, for: team)
+            take(L10TablesAnswer.afterApply(result), for: team)
         }
     }
 
@@ -248,22 +290,32 @@ struct L10TablesFloor: View {
             return
         }
         Task { @MainActor in
-            let answer = L10TablesAnswer.afterWithdraw(await live.withdrawApplication(teamID: team.id))
+            let result = await live.withdrawApplication(teamID: team.id)
             gate.end()
-            take(answer, for: team)
+            // The leader may have said yes while the withdrawal travelled: /api/team/my decides.
+            await readMine()
+            if mine[team.id] == .joined {
+                failed.remove(team.id)
+                session.say(CheinCopy(zh: "\(team.leader)已经同意了", en: "\(team.leader) already said yes"), lang)
+                return
+            }
+            take(L10TablesAnswer.afterWithdraw(result), for: team)
         }
     }
 
     private func take(_ answer: L10TablesAnswer, for team: L10TablesTeam) {
         switch answer {
         case .asking:
+            failed.remove(team.id)
             withAnimation(seatMotion) { mine[team.id] = .asking }
             session.feel(.light)
         case .cleared:
+            failed.remove(team.id)
             withAnimation(seatMotion) { mine[team.id] = nil }
-        case .failed(let copy):
+        case .failed:
+            // Nothing changes before an answer: the line says it did not go through.
+            failed.insert(team.id)
             session.feel(.error)
-            session.say(copy, lang)
         case .signedOut:
             session.say(CheinCopy(zh: "登录后再操作", en: "Sign in to continue"), lang)
         }
@@ -303,6 +355,14 @@ struct L10TablesFloor: View {
                 case "refused":
                     mine[first.id] = .refused
                     focus = first
+                case "failed":
+                    failed.insert(first.id)
+                    focus = first
+                case "just-full":
+                    if let second = teams.dropFirst().first {
+                        filled.insert(second.id)
+                        focus = second
+                    }
                 case "joined":
                     mine[first.id] = .joined
                     members[first.id] = L10TablesSample.members(for: first)
@@ -334,6 +394,20 @@ struct L10TablesFloor: View {
             let state = L10TablesAnswer.mine(teamID: team.id, rows: rows, applied: team.applied)
             if state != .none { next[team.id] = state }
         }
+        // The team I am in may not be nearby any more: build its table from /my and /info.
+        if let row = rows.first(where: { $0.group == .ok }) {
+            next[row.id] = .joined
+            if !teams.contains(where: { $0.id == row.id }) {
+                var leader = mineTeam?.leader ?? ""
+                if leader.isEmpty, case .loaded(let detail) = await live.team(id: row.id) {
+                    leader = detail.members.first(where: \.captain)?.name ?? ""
+                }
+                mineTeam = L10TablesTeam(id: row.id, title: row.title, leader: leader, taken: max(0, (row.joinedCount ?? 1) - 1),
+                                         size: row.maxMembers ?? L10TeamLimits.maxMembers)
+            }
+        } else {
+            mineTeam = nil
+        }
         for id in next.keys where next[id] == .joined && members[id] == nil {
             if case .loaded(let detail) = await live.team(id: id) {
                 members[id] = detail.members.sorted { $0.captain && !$1.captain }.map { L10TablesMember(name: $0.name) }
@@ -345,6 +419,11 @@ struct L10TablesFloor: View {
         withAnimation(seatMotion) { mine = next }
         if yes { session.feel(.success) }
         if no { session.feel(.warning) }
+        // Opening the page again: when the server says I am in a team, the page opens on it.
+        if !openedMine, focus == nil, let table = myTable {
+            openedMine = true
+            focus = table
+        }
     }
 
     /// While a request is with a leader, ask the server again every 15 seconds (live only).
@@ -362,6 +441,11 @@ struct L10TablesFloor: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
             gate.end()
+            if L10TablesSample.takenMeanwhile(team.id) {
+                filled.insert(team.id)
+                session.feel(.warning)
+                return
+            }
             take(.asking, for: team)
             try? await Task.sleep(nanoseconds: 2_600_000_000)
             guard mine[team.id] == .asking else { return }
@@ -391,6 +475,10 @@ private struct L10TablesFocus: View {
     let members: [L10TablesMember]
     let code: String?
     let busy: Bool
+    /// The last request did not go through.
+    let failed: Bool
+    /// Someone took the last seat meanwhile.
+    let justFull: Bool
     let sample: Bool
     let verified: Bool
     let act: (L10TablesAction) -> Void
@@ -456,13 +544,20 @@ private struct L10TablesFocus: View {
         .onChange(of: mine) { _, now in
             AccessibilityNotification.Announcement(headline(now).text(lang)).post()
         }
+        .onChange(of: justFull) { _, now in
+            if now { AccessibilityNotification.Announcement(L10TablesWords.justFull.text(lang)).post() }
+        }
+        .onChange(of: failed) { _, now in
+            if now { AccessibilityNotification.Announcement(L10TablesWords.failed.text(lang)).post() }
+        }
     }
 
     private func column(fill: Bool) -> some View {
         VStack(spacing: 0) {
             if fill { Spacer(minLength: 12) }
-            L10TablesTableView(size: team.size, seats: team.seats(mine: mine, members: members), center: .title(team.title),
-                               big: true, lit: mine == .joined, myPicture: sample ? L10Faces.me : nil)
+            L10TablesTableView(size: team.size, seats: team.seats(mine: justFull ? .none : mine, members: members), center: .title(team.title),
+                               big: true, lit: mine == .joined && !justFull, myPicture: sample ? L10Faces.me : nil)
+                .opacity(justFull ? 0.42 : 1)
             if fill { Spacer(minLength: 24) } else { Color.clear.frame(height: 24) }
             VStack(spacing: 4) {
                 Text(headline(mine).text(lang))
@@ -478,6 +573,13 @@ private struct L10TablesFocus: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
+            if failed && !justFull && (mine == .none || mine == .asking) {
+                Text(L10TablesWords.failed.text(lang))
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, 10)
+            }
             actions
         }
         .padding(.horizontal, 18)
@@ -485,6 +587,7 @@ private struct L10TablesFocus: View {
     }
 
     private func headline(_ state: L10TablesMine) -> CheinCopy {
+        if justFull { return L10TablesWords.justFull }
         switch state {
         case .joined: return L10TablesWords.joined
         case .asking: return L10TablesWords.waiting(team.leader)
@@ -500,14 +603,24 @@ private struct L10TablesFocus: View {
             let rest = L10TablesWords.missing(team.missing - 1)
             return CheinCopy(zh: "\(leads.zh) · \(rest.zh)", en: "\(leads.en) · \(rest.en)")
         case .refused:
-            return CheinCopy(zh: "看看别的桌子", en: "Try another table")
+            return L10TablesWords.elsewhere
         case .asking, .none:
+            if justFull { return L10TablesWords.elsewhere }
             guard let distance = team.distance else { return leads }
             return CheinCopy(zh: "\(leads.zh) · \(distance)", en: "\(leads.en) · \(distance)")
         }
     }
 
     @ViewBuilder private var actions: some View {
+        if justFull {
+            Button { act(.close) } label: { Text(CheinCopy(zh: "回到桌子", en: "Back to the tables").text(lang)) }
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+        } else {
+            mineActions
+        }
+    }
+
+    @ViewBuilder private var mineActions: some View {
         switch mine {
         case .joined:
             ViewThatFits(in: .horizontal) {
@@ -619,6 +732,8 @@ enum L10TablesSample {
     }
 
     static func refuses(_ teamID: Int) -> Bool { teamID == 4 }
+    /// 冲榜小分队: someone else takes the last seat while my request travels.
+    static func takenMeanwhile(_ teamID: Int) -> Bool { teamID == 2 }
 
     static func members(for team: L10TablesTeam) -> [L10TablesMember] {
         #if DEBUG
@@ -640,3 +755,5 @@ enum L10TablesSample {
 #Preview("pickup-teams wrong-code") { L10TeamsRoot(pageID: "pickup-teams", state: "wrong-code") }
 #Preview("pickup-teams empty") { L10TeamsRoot(pageID: "pickup-teams", state: "empty") }
 #Preview("pickup-teams loading") { L10TeamsRoot(pageID: "pickup-teams", state: "loading") }
+#Preview("pickup-teams failed") { L10TeamsRoot(pageID: "pickup-teams", state: "failed") }
+#Preview("pickup-teams just-full") { L10TeamsRoot(pageID: "pickup-teams", state: "just-full") }

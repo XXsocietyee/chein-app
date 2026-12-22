@@ -479,6 +479,20 @@ struct L10PickupShareSheet: View {
                         .background(CheinPaper.raised, in: Capsule())
                 }
                 .buttonStyle(CheinPressStyle(.pill))
+                #if canImport(UIKit) && canImport(CoreImage)
+                // The QR picture goes through the system share sheet (it has Save Image): no photo permission here.
+                if let qr = L10PickupQR.image(code) {
+                    let picture = Image(uiImage: qr)
+                    ShareLink(item: picture, preview: SharePreview(CheinCopy(zh: "加入二维码", en: "Join QR code").text(lang), image: picture)) {
+                        Text(CheinCopy(zh: "分享二维码", en: "Share QR code").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinPaper.raised, in: Capsule())
+                    }
+                    .buttonStyle(CheinPressStyle(.pill))
+                }
+                #endif
             }
             .frame(maxWidth: .infinity)
         }
@@ -507,7 +521,7 @@ private struct L10PickupQR: View {
     }
 
     #if canImport(UIKit) && canImport(CoreImage)
-    private static func image(_ text: String) -> UIImage? {
+    fileprivate static func image(_ text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),

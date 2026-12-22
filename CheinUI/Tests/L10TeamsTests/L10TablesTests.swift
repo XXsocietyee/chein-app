@@ -164,3 +164,28 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
     #expect(L10TablesCode.clean("ab cd ef gh") == "ABCDEF")
     #expect(L10TablesCode.clean("城瘾12") == "12")
 }
+
+// MARK: review #793: just full, the name limit
+
+private func nearby(_ id: Int, joined: Int?, max: Int?) -> L10NearbyTeamData {
+    L10NearbyTeamData(id: id, title: "t", leaderName: "l", joinedCount: joined, maxMembers: max, distanceMeters: nil,
+                      applied: false, canApply: false)
+}
+
+@Test func aRefusedApplyIsJustFullOnlyWhenTheListSaysSo() {
+    #expect(L10TablesAnswer.nowFull(teamID: 1, rows: [nearby(1, joined: 4, max: 4)]))
+    #expect(L10TablesAnswer.nowFull(teamID: 1, rows: [nearby(1, joined: 4, max: nil)]))
+    #expect(!L10TablesAnswer.nowFull(teamID: 1, rows: [nearby(1, joined: 3, max: 4)]))
+    #expect(!L10TablesAnswer.nowFull(teamID: 1, rows: [nearby(1, joined: nil, max: 4)]))
+    #expect(!L10TablesAnswer.nowFull(teamID: 1, rows: [nearby(2, joined: 4, max: 4)]))
+}
+
+@Test func theNameCountsCharactersAndIsNeverCut() {
+    #expect(L10TablesName.count("慢慢走拍照队") == 6)
+    #expect(L10TablesName.count("😀😀") == 2)
+    #expect(L10TablesName.fits("慢慢走拍照队慢慢走拍照队"))
+    #expect(!L10TablesName.fits("慢慢走拍照队慢慢走拍照队又"))
+    #expect(!L10TablesName.fits("  \n "))
+    #expect(L10TablesName.clean(" 夜跑\n队 ") == "夜跑队")
+    #expect(L10TablesWords.failed.zh == "没成，再试一次")
+}

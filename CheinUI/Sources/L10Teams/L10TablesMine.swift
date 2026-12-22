@@ -31,6 +31,8 @@ struct L10TablesLeader: View {
     @State private var code: String?
     @State private var asking: [L10TablesApplicant] = []
     @State private var deciding: Int?
+    /// ✓ or ✕ did not go through: 没成，再试一次 above the row, nothing changes.
+    @State private var failedRow = false
     @State private var sheet: L10TablesMineSheet?
     @State private var disbandAsked = false
 
@@ -122,6 +124,12 @@ struct L10TablesLeader: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
             if canDecide {
+                if failedRow, !asking.isEmpty {
+                    Text(L10TablesWords.failed.text(lang))
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(Color.white)
+                        .padding(.bottom, 8)
+                }
                 ForEach(asking.prefix(1)) { person in request(person) }
             }
             ViewThatFits(in: .horizontal) {
@@ -251,9 +259,12 @@ struct L10TablesLeader: View {
             }
             deciding = nil
             guard result == .done else {
-                session.say(L10LiveCopy.writeFailure(result), lang)
+                failedRow = true
+                session.feel(.error)
+                AccessibilityNotification.Announcement(L10TablesWords.failed.text(lang)).post()
                 return
             }
+            failedRow = false
             withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.8)) {
                 asking.removeAll { $0.id == person.id }
                 if accept { people.append(L10TablesMember(name: person.name, picture: sample ? L10Faces.all[2] : nil)) }
@@ -397,7 +408,9 @@ struct L10TablesStartSheet: View {
 
     /// The create call has no name and no 实名 switch yet (see the PR's Needs from the server).
     private var namesTeams: Bool { sample }
-    private var canStart: Bool { !namesTeams || !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Never cut the name while it is typed (pinyin is composed in the field): show the limit and switch 发起 off.
+    private var canStart: Bool { !namesTeams || L10TablesName.fits(draft.name) }
+    private var nameCount: Int { L10TablesName.count(draft.name) }
 
     var body: some View {
         NavigationStack {
@@ -416,11 +429,17 @@ struct L10TablesStartSheet: View {
                                 .submitLabel(.done)
                                 .focused($naming)
                                 .frame(width: 170)
-                                .onChange(of: draft.name) { _, value in
-                                    if value.count > 12 { draft.name = String(value.prefix(12)) }
-                                    if value.contains("\n") { draft.name = value.replacingOccurrences(of: "\n", with: ""); naming = false }
-                                }
                         }
+                    }
+                    if namesTeams {
+                        Text(nameCount > L10TablesName.limit
+                             ? CheinCopy(zh: "最多 \(L10TablesName.limit) 个字", en: "\(L10TablesName.limit) characters at most").text(lang)
+                             : "\(nameCount)/\(L10TablesName.limit)")
+                            .font(.chein(.footnote))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.white.opacity(nameCount > L10TablesName.limit ? 1 : 0.64))
+                            .accessibilityLabel(Text(CheinCopy(zh: "名字 \(nameCount) 个字，最多 \(L10TablesName.limit) 个",
+                                                               en: "Name \(nameCount) of \(L10TablesName.limit) characters").text(lang)))
                     }
                     CheinSegmentedChoice(CheinCopy(zh: "几个人", en: "Team size").text(lang), selection: $draft.size,
                                          options: L10TablesLayout.sizes.map { ($0, CheinCopy(zh: "\($0) 人", en: "\($0)").text(lang)) })
@@ -436,7 +455,11 @@ struct L10TablesStartSheet: View {
                     }
                     .font(.chein(.body))
                     .foregroundStyle(Color.white)
-                    Button { onStart(draft) } label: { Text(CheinCopy(zh: "发起", en: "Start").text(lang)) }
+                    Button {
+                        var sent = draft
+                        sent.name = L10TablesName.clean(draft.name)
+                        onStart(sent)
+                    } label: { Text(CheinCopy(zh: "发起", en: "Start").text(lang)) }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                         .disabled(!canStart)
                 }
