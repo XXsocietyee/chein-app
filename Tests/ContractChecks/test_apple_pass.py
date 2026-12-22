@@ -21,6 +21,14 @@ class ApplePass(unittest.TestCase):
         self.assertIn('static let purchasesEnabled = false', read('App/MPParityKit.swift'))
         self.assertIn('static let passesSoldOnIOS = false', read('CheinUI/Sources/L12Passes/L12PassesData.swift'))
 
+    def test_no_pass_text_promises_a_companion(self):
+        """The server's terms: 仅本人可用，不含同行人."""
+        for path in sorted((ROOT / 'CheinUI/Sources/L12Passes').glob('*.swift')):
+            for zh, en in re.findall(r'zh: "([^"]*)", en: "([^"]*)"', path.read_text()):
+                self.assertNotIn('同行', zh, path.name)
+                self.assertNotRegex(en.lower(), r'companion|\bguests?\b|teammate', path.name)
+        self.assertIn('memberOnly = CheinCopy(zh: "仅本人", en: "You only")', read('CheinUI/Sources/L12Passes/Copy.swift'))
+
     def test_a_transaction_is_finished_only_after_the_answer(self):
         desk = read('Core/ApplePassDesk.swift')
         self.assertEqual(desk.count('store.finish('), 1)

@@ -366,7 +366,8 @@ struct QuizKit: View {
             if verdict?.0 != true, !hints.isEmpty {
                 FidAHintRow(level: hintLevel, count: hints.count, action: revealHint)
             }
-            if verdict?.0 != true {
+            // QA-327: once a result is up, only its own button (重新作答 or 继续) is the main action.
+            if verdict == nil {
                 PButton("确认", haptic: .medium) { confirm() }
             }
             if let verdict {
@@ -590,6 +591,7 @@ struct SortKit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "排序", title: "按年代从早到晚排好", system: "line.3.horizontal.decrease")
+                .cheinHaptic(.selection, trigger: moves)
             ForEach(Array(order.enumerated()), id: \.element) { index, item in
                 let row = items[item]
                 HStack(spacing: CheinSpace.cardGap / 2) {
@@ -621,18 +623,20 @@ struct SortKit: View {
                     dropTarget = on ? item : (dropTarget == item ? nil : dropTarget)
                 }
             }
-            PButton("确认顺序") { grade() }
-                .padding(.top, CheinSpace.cardGap / 4)
-                .cheinHaptic(.selection, trigger: moves)
+            // QA-327: 确认顺序 only while no result is up; a move after a miss clears the result and brings it back.
+            if verdict == nil {
+                PButton("确认顺序") { grade() }
+                    .padding(.top, CheinSpace.cardGap / 4)
+            }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: verdict.0 ? nil : "\(inverted) still out of order", retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: verdict.0 ? nil : KitSort.left(inverted).en, retry: { self.verdict = nil }, onContinue: onContinue)
             }
         }
     }
 
+    /// QA-325: every pair of rows in the wrong order, not only neighbours (1994, 1843, 1917, 1934 gives 3).
     private var inverted: Int {
-        let years = order.map { Int(items[$0].1) ?? 0 }
-        return zip(years, years.dropFirst()).filter { $0 > $1 }.count
+        KitSort.outOfOrder(order.map { Int(items[$0].1) ?? 0 })
     }
 
     private func arrow(_ system: String, label: String, action: @escaping () -> Void) -> some View {
@@ -670,7 +674,7 @@ struct SortKit: View {
 
     private func grade() {
         let ok = inverted == 0
-        verdict = (ok, ok ? "顺序对了" : "顺序不对", ok ? "1843 → 1917 → 1934 → 1994" : "还有 \(inverted) 处颠倒")
+        verdict = (ok, ok ? "顺序对了" : "顺序不对", ok ? "1843 → 1917 → 1934 → 1994" : KitSort.left(inverted).zh)
     }
 }
 
@@ -854,7 +858,8 @@ struct AccusationKit: View {
                 }
             }
             .animation(CheinMotion.glass, value: picked)
-            Txt("已获证词 3 条 · 指认后不能更改", style: .footnote, role: .secondary)
+            // QA-326: this kit only runs in the 玩法 gallery (KitHost), where a wrong accusation offers 重新作答.
+            Txt("已获证词 3 条 · 指错了可以重新指认", style: .footnote, role: .secondary)
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: {
                     picked = nil
@@ -2266,7 +2271,8 @@ private struct FidADie: View {
         .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent - CheinRadius.xs / 4, height: CheinSpace.rowHeight + CheinSpace.titleToContent - CheinRadius.xs / 4)
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.cardGap, y: CheinSpace.cardGap * 0.9)
-        .accessibilityLabel(Text("\(value)"))
+        // QA-339: the dice button reads the two faces in one label; a lone face would only say "4".
+        .accessibilityHidden(true)
     }
 }
 
@@ -2280,6 +2286,7 @@ struct DiceKit: View {
     @State private var rolling = false
     @State private var throwID = 0
     @State private var landed = 0
+    /// Same order as `KitDice.rows`.
     private let table = ["2–3 买一杯咖啡", "4–5 拍一扇窗", "6–7 问路一次", "8–9 找一只猫", "10–11 唱一句", "12 请同行吃糖"]
 
     @ViewBuilder var body: some View {
@@ -2297,24 +2304,44 @@ struct DiceKit: View {
             .buttonStyle(PlayPressStyle())
             .cheinHaptic(.rigid, trigger: throwID)
             .cheinHaptic(.heavy, trigger: landed)
-            .accessibilityLabel(Text(L20Copy.both("掷骰子", "Roll the dice").text(lang)))
-            .accessibilityValue(Text(rolled ? (lang == .en ? "\(faces.0) and \(faces.1)" : "\(faces.0) 和 \(faces.1)") : ""))
+            .accessibilityLabel(Text(diceLabel.text(lang)))
+            .accessibilityHint(Text(L20Copy.both("轻点两下掷骰子", "Double-tap to roll the dice").text(lang)))
             // AX sizes: the table reads as one column instead of three cramped ones.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap / 2), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinSpace.cardGap / 2) {
-                ForEach(table, id: \.self) { item in
-                    Txt(item, style: .caption)
+                ForEach(Array(table.enumerated()), id: \.offset) { index, item in
+                    // QA-339: the row the sum lands on gets the selected look of FidAOption (primary-ink border) and .isSelected.
+                    let on = hit == index
+                    Txt(item, style: .caption, weight: on ? .bold : nil)
                         .padding(CheinSpace.cardGap / 2)
                         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                        .overlay {
+                            CheinRadius.continuous(CheinRadius.card)
+                                .stroke(on ? CheinColor.textPrimary : Color.clear, lineWidth: CheinRadius.xs * 0.1875)
+                        }
+                        .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            .animation(CheinMotion.glass, value: hit)
             PButton("掷骰子", enabled: !rolling, haptic: .rigid) { throwDice() }
                 .padding(.top, CheinSpace.cardGap / 4)
             if rolled {
-                KitVerdict(ok: true, title: "点数和 \(faces.0 + faces.1)", titleEn: "Total \(faces.0 + faces.1)", bodyText: "照着格子做吧", reward: false, onContinue: onContinue)
+                let task = hit.map { table[$0] } ?? ""
+                KitVerdict(ok: true, title: "点数和 \(faces.0 + faces.1)", titleEn: "Total \(faces.0 + faces.1)", bodyText: "这一格：\(task)", bodyEn: "Your square: \(L20Copy.s(task).en)", reward: false, onContinue: onContinue)
                     .id(throwID)
             }
         }
+    }
+
+    /// The table row of the shown sum, nil before the first throw and while the dice are in the air.
+    private var hit: Int? {
+        rolled ? KitDice.row(sum: faces.0 + faces.1) : nil
+    }
+
+    private var diceLabel: CheinCopy {
+        if rolling { return L20Copy.both("骰子，正在掷", "Dice, rolling") }
+        guard rolled else { return L20Copy.both("骰子，还没掷", "Dice, not rolled yet") }
+        return L20Copy.both("骰子，\(faces.0) 和 \(faces.1)", "Dice, \(faces.0) and \(faces.1)")
     }
 
     private func throwDice() {
@@ -2350,6 +2377,8 @@ struct CoinKit: View {
             KitHead(kicker: "抛硬币", title: "正面左转，反面右转", system: "sparkles")
             Button(action: toss) {
                 Txt(face ?? "?", en: face == nil ? "?" : (face == "正" ? "H" : "T"), style: .title2, weight: .heavy, role: .inverse, align: .center)
+                    // QA-339: the button reads 硬币，… instead of a lone "?".
+                    .accessibilityHidden(true)
                     .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
                     .background(
                         RadialGradient(colors: [CheinColor.primaryFill.opacity(0.6), CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight * 2),
@@ -2365,16 +2394,17 @@ struct CoinKit: View {
             .buttonStyle(PlayPressStyle())
             .cheinHaptic(.rigid, trigger: tosses)
             .cheinHaptic(.medium, trigger: landed)
-            .accessibilityLabel(Text(L20Copy.both("抛硬币", "Toss the coin").text(lang)))
-            .accessibilityValue(Text(face.map { $0 == "正" ? L20Copy.both("正面", "Heads").text(lang) : L20Copy.both("反面", "Tails").text(lang) } ?? ""))
+            .accessibilityLabel(Text(coinLabel.text(lang)))
+            .accessibilityHint(Text(L20Copy.both("轻点两下抛硬币", "Double-tap to toss the coin").text(lang)))
             let sides = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: CheinSpace.cardGap / 2))
                 : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap / 2))
             sides {
-                side("正面 · 左转去慎成里")
-                side("反面 · 右转去嘉澜庭")
+                side("正面 · 左转去慎成里", on: hit == 0)
+                side("反面 · 右转去嘉澜庭", on: hit == 1)
             }
             .padding(.top, CheinSpace.cardGap / 2)
+            .animation(CheinMotion.glass, value: hit)
             PButton("抛", enabled: !flipping, haptic: .rigid) { toss() }
                 .padding(.top, CheinSpace.cardGap / 4)
             if let face, !flipping {
@@ -2384,11 +2414,32 @@ struct CoinKit: View {
         }
     }
 
-    private func side(_ text: String) -> some View {
-        Txt(text, style: .subhead, align: .center)
+    /// The card of the landed face, nil before the first toss and while the coin is in the air.
+    private var hit: Int? {
+        guard let face, !flipping else { return nil }
+        return KitCoin.card(face: face)
+    }
+
+    private var coinLabel: CheinCopy {
+        if flipping { return L20Copy.both("硬币，正在抛", "Coin, in the air") }
+        switch face {
+        case "正": return L20Copy.both("硬币，正面", "Coin, heads")
+        case "反": return L20Copy.both("硬币，反面", "Coin, tails")
+        default: return L20Copy.both("硬币，还没抛", "Coin, not tossed yet")
+        }
+    }
+
+    /// QA-339: the card of the landed face gets the selected look of FidAOption (primary-ink border) and .isSelected.
+    private func side(_ text: String, on: Bool) -> some View {
+        Txt(text, style: .subhead, weight: on ? .bold : nil, align: .center)
             .padding(CheinSpace.cardGap)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.m)
+                    .stroke(on ? CheinColor.textPrimary : Color.clear, lineWidth: CheinRadius.xs * 0.1875)
+            }
+            .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     /// `coin-go`: four full turns in 0.9 s, then the face lands.
@@ -2469,6 +2520,45 @@ enum KitClassify {
         let zh = rows.map { "「\($0.zh)」" }.joined(separator: "和")
         let en = rows.map { "“\($0.en)”" }.joined(separator: " and ")
         return (title, L20Copy.both("再看看\(zh)该归谁。", "Look again at who \(en) \(rows.count == 1 ? "belongs" : "belong") to."))
+    }
+}
+
+/// 排序 (QA-325): pairs of rows in the wrong order. Four rows give 0 to 6; a one-step move in the right
+/// direction lowers it by exactly one, and 0 means solved.
+enum KitSort {
+    static func outOfOrder(_ years: [Int]) -> Int {
+        var count = 0
+        for first in years.indices {
+            for second in years.indices where second > first && years[first] > years[second] {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// 还有 n 处颠倒, with the English singular for one.
+    static func left(_ count: Int) -> CheinCopy {
+        L20Copy.both("还有 \(count) 处颠倒", count == 1 ? "1 pair is out of order" : "\(count) pairs are out of order")
+    }
+}
+
+/// 掷骰子 (QA-339): the table row for a sum of two dice. Every sum from 2 to 12 is in exactly one row.
+enum KitDice {
+    static let rows: [ClosedRange<Int>] = [2...3, 4...5, 6...7, 8...9, 10...11, 12...12]
+
+    static func row(sum: Int) -> Int? {
+        rows.firstIndex { $0.contains(sum) }
+    }
+}
+
+/// 抛硬币 (QA-339): 正 is the left card (左转去慎成里), 反 the right one (右转去嘉澜庭).
+enum KitCoin {
+    static func card(face: String) -> Int? {
+        switch face {
+        case "正": return 0
+        case "反": return 1
+        default: return nil
+        }
     }
 }
 

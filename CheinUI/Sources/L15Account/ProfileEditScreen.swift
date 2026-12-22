@@ -11,11 +11,14 @@ struct ProfileEditScreen: View {
     /// Live provider failure text for the 资料没有保存 banner (nil = prototype copy).
     @State private var liveFailure: CheinCopy?
     @State private var reloadTick = 0
+    /// The server offers phone linking; previews always do.
+    @State private var linkOffered = false
+    @State private var linking = false
     private let avatarSize: CGFloat = 111 // .member-ava and its loading placeholder
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        _phase = State(initialValue: ProfilePhoneLink.sampleStates.contains(state) ? "normal" : state)
     }
 
     var body: some View {
@@ -103,6 +106,13 @@ struct ProfileEditScreen: View {
             }
         }
         .task(id: reloadTick) { await liveLoad() }
+        .task(id: phase == "normal") {
+            guard phase == "normal", let data = L15ALive.data else { return }
+            linkOffered = await data.phoneLinkOffered()
+        }
+        .cheinSheet(isPresented: $linking, kind: .tall) {
+            ProfilePhoneLink.form(state: state, finish: linkFinished)
+        }
         .task(id: phase) {
             if phase == "refreshing" {
                 try? await Task.sleep(for: .seconds(1.4))
@@ -132,6 +142,9 @@ struct ProfileEditScreen: View {
         .onAppear {
             guard !prepared else { return }
             prepared = true
+            #if DEBUG
+            if ProfilePhoneLink.sampleStates.contains(state) { ProfilePhoneLink.seed(state, hub) { linking = true } }
+            #endif
             if state == "editing" {
                 // proto bind: the 个人介绍 sheet rises 480 ms after the page lands.
                 Task { @MainActor in
@@ -246,7 +259,11 @@ struct ProfileEditScreen: View {
                 )
             }
             profileGroup(1) {
-                ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
+                if hub.profile.phoneJoining, shown.phone.isEmpty {
+                    AccountPhoneJoiningRow()
+                } else {
+                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneSheet)
+                }
             }
             profileGroup(2) {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
@@ -439,6 +456,12 @@ struct ProfileEditScreen: View {
         shown.phone.isEmpty ? C("未绑定", "Not linked") : C(shown.maskedPhone, shown.maskedPhone)
     }
 
+    /// Only with phone linking on: without it the row stays exactly as it was.
+    private var spokenPhone: String? {
+        guard !shown.phone.isEmpty, linkOffered || L15ALive.data == nil else { return nil }
+        return CheinPhoneLinkText.spoken(shown.maskedPhone)
+    }
+
     private var prefChips: [CheinCopy] {
         shown.prefs.map { C($0, ProfilePrefs.english[$0] ?? $0) }
     }
@@ -498,20 +521,20 @@ struct ProfileEditScreen: View {
 
     private func phoneSheet() {
         if L15ALive.data != nil {
-            hub.say(L15AProfileCache.notHere, haptic: .warning)
+            guard linkOffered else {
+                hub.say(L15AProfileCache.notHere, haptic: .warning)
+                return
+            }
+            // 解除绑定 stays with support: the app has no call for it.
+            if shown.phone.isEmpty { linking = true }
+            else { hub.choose(C("手机号", "Phone number"), [AccountAction(title: C("更换手机号", "Change phone number")) { linking = true }]) }
             return
         }
         if shown.phone.isEmpty {
-            hub.choose(C("手机号", "Phone number"), [
-                AccountAction(title: C("使用微信绑定的手机号", "Use the phone number linked to WeChat")) {
-                    hub.profile.phone = AccountSample.devicePhone
-                    hub.say(C("已绑定手机号", "Phone number linked"))
-                },
-                AccountAction(title: C("输入其他手机号", "Enter another phone number")) { hub.go("login") }
-            ])
+            linking = true
         } else {
             hub.choose(C("手机号", "Phone number"), [
-                AccountAction(title: C("更换手机号", "Change phone number")) { hub.go("login") },
+                AccountAction(title: C("更换手机号", "Change phone number")) { linking = true },
                 AccountAction(title: C("解除绑定", "Unlink"), destructive: true) {
                     hub.ask(
                         C("解除绑定手机号？", "Unlink phone number?"),
@@ -524,6 +547,33 @@ struct ProfileEditScreen: View {
                     }
                 }
             ])
+        }
+    }
+
+    private func linkFinished(_ result: CheinPhoneLinkResult) {
+        linking = false
+        switch result {
+        case .linked(let masked, let memberChanged):
+            hub.profile.phone = masked
+            hub.profile.phoneJoining = false
+            hub.say(CheinPhoneLinkText.linked)
+            // The other account was kept: its own profile is read again. Otherwise unsaved edits stay on the page.
+            if memberChanged, let data = L15ALive.data {
+                data.discardStagedPhotos()
+                reloadTick += 1
+            }
+        case .contactSupport(let reviewOpen):
+            if reviewOpen { hub.profile.phoneJoining = true }
+            ProfilePhoneLink.contact(hub)
+        case .expired:
+            hub.say(CheinPhoneLinkText.expired, haptic: .warning)
+        case .signInAgain(let masked):
+            ProfilePhoneLink.askSignInAgain(hub, masked)
+        case .unavailable:
+            linkOffered = false
+            hub.say(CheinPhoneLinkText.unavailable, haptic: .warning)
+        case .payWith, .closed:
+            break
         }
     }
 
@@ -1114,6 +1164,8 @@ private struct ProfileLine: View {
     var pictures: [String] = []
     var trailing: CheinCopy?
     var trailingEmpty: Bool = false
+    /// VoiceOver's version of `trailing` when the text is not speakable (a masked number).
+    var spokenTrailing: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -1151,6 +1203,7 @@ private struct ProfileLine: View {
                         .foregroundStyle(trailingEmpty ? CheinColor.textTertiary : CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.trailing)
+                        .accessibilityLabel(Text(spokenTrailing ?? hub.text(trailing)))
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))

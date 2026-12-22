@@ -198,14 +198,9 @@ struct L05ExternalPage: View {
         L05Screen(title: L05Outside.title(pageID)) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L05Text(
-                    copy: CheinCopy(zh: "已打开这一页", en: "This page is open"),
+                    copy: CheinCopy(zh: "此页面暂不可用", en: "This page isn't available"),
                     style: .title3,
                     weight: .semibold
-                )
-                L05Text(
-                    copy: CheinCopy(zh: "它属于别的分区，从这里返回。", en: "It lives in another section. Go back from here."),
-                    style: .body,
-                    color: CheinColor.textSecondary
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)

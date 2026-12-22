@@ -91,16 +91,16 @@ struct U3ChatPhotosViewer: View {
         }
         .presentationBackground(.clear)
         .modifier(U3ChatPhotosZoomDestination(id: current ?? open.id, namespace: zoom))
-        .alert(Text(CheinCopy(zh: "不能存到相册", en: "Can't save to Photos").text(lang)), isPresented: $deniedAlert) {
-            Button(CheinCopy(zh: "去设置打开", en: "Open Settings").text(lang)) { openSettings() }
+        .alert(Text(CheinCopy(zh: "无法保存到相册", en: "Can't save to Photos").text(lang)), isPresented: $deniedAlert) {
+            Button(CheinCopy(zh: "打开设置", en: "Open Settings").text(lang)) { openSettings() }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: {
-            Text(CheinCopy(zh: "请在设置里允许城瘾添加照片。", en: "Allow Chein to add photos in Settings.").text(lang))
+            Text(CheinCopy(zh: "请在“设置”中允许添加照片。", en: "Allow adding photos in Settings.").text(lang))
         }
         .confirmationDialog(Text(CheinCopy(zh: "撤回这张照片？", en: "Unsend this photo?").text(lang)), isPresented: $recallAsk, titleVisibility: .visible) {
             Button(CheinCopy(zh: "撤回", en: "Unsend").text(lang), role: .destructive) { recallCurrent() }
         } message: {
-            Text(CheinCopy(zh: "群里的人都看不到它了。", en: "No one in the chat will see it.").text(lang))
+            Text(CheinCopy(zh: "所有成员将无法查看。", en: "No one in the chat will see it.").text(lang))
         }
         .cheinHaptic(.light, trigger: current)
         .cheinHaptic(.success, trigger: saved.count)
@@ -316,7 +316,7 @@ struct U3ChatPhotosViewer: View {
 
     private var actionRow: some View {
         HStack(spacing: 0) {
-            actionButton(CheinCopy(zh: "存到相册", en: "Save to Photos"), spoken: saveSpoken) {
+            actionButton(CheinCopy(zh: "保存到相册", en: "Save to Photos"), spoken: saveSpoken) {
                 saveIcon
             } action: {
                 if let item { save(item) }
@@ -328,7 +328,7 @@ struct U3ChatPhotosViewer: View {
                     if let item { actions.send(item) }
                 }
             }
-            actionButton(CheinCopy(zh: "在聊天里看", en: "Show in chat"), spoken: nil) {
+            actionButton(CheinCopy(zh: "查看原消息", en: "Show in chat"), spoken: nil) {
                 Image(systemName: "bubble.left")
             } action: {
                 if let item { actions.showInChat(item) }
@@ -371,9 +371,9 @@ struct U3ChatPhotosViewer: View {
     }
 
     private var saveSpoken: String {
-        if isSaving { return CheinCopy(zh: "正在存到相册", en: "Saving to Photos").text(lang) }
-        if isSaved { return CheinCopy(zh: "已存到相册", en: "Saved to Photos").text(lang) }
-        return CheinCopy(zh: "存到相册", en: "Save to Photos").text(lang)
+        if isSaving { return CheinCopy(zh: "正在保存", en: "Saving").text(lang) }
+        if isSaved { return CheinCopy(zh: "已保存", en: "Saved").text(lang) }
+        return CheinCopy(zh: "保存到相册", en: "Save to Photos").text(lang)
     }
 
     /// Add-only Photos access, asked by the system on the first tap (R13); denied → 去设置打开.

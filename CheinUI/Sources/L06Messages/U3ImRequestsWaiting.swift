@@ -43,8 +43,6 @@ struct U3ImRequestsWaiting: View {
                         .padding(.top, CheinSpace.sectionTop * 2)
                         .padding(.bottom, CheinRadius.xs)
                     bubble
-                    L06Label(CheinCopy(zh: "对方接受后可以继续聊", en: "You can keep chatting once they accept"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
-                        .padding(.top, CheinSpace.side + 2)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinRadius.s)
@@ -122,6 +120,5 @@ struct U3ImRequestsWaiting: View {
             .padding(.horizontal, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs)
             .accessibilityAddTraits(.isStaticText)
-            .accessibilityHint(Text(CheinCopy(zh: "对方接受前不能再发消息", en: "You can't send more until they accept").text(lang)))
     }
 }

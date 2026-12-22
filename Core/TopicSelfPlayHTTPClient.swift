@@ -63,9 +63,15 @@ import FoundationNetworking
         let credential = try capture()
         let request = try OperationAdapterHTTP.json(configuration: configuration, path: "api/registration/create", body: JSONEncoder().encode(intent), token: credential.token)
         let (data, status) = try await transport.send(request); try check(credential)
+        if Self.needsReviewPhone(data) { throw TopicSelfPlayFailure.reviewPhoneRequired }
         if let refusal = Self.refusal(data) { throw TopicSelfPlayFailure.refused(refusal) }
         guard (200..<300).contains(status) else { throw TopicSelfPlayFailure.unknown }
         return try JSONDecoder().decode(RegistrationCreateResponse.self, from: data).data
+    }
+    /// chengyin `docs/api/account-link.md` section 5: decided by `errorCode`, never by the message.
+    static func needsReviewPhone(_ data: Data) -> Bool {
+        struct Refusal: Decodable { let errorCode: String? }
+        return (try? JSONDecoder().decode(Refusal.self, from: data))?.errorCode == "ACCOUNT_LINK_REVIEW_PHONE_REQUIRED"
     }
     /// A `{code, msg}` envelope whose code is not 200 (e.g. 403 商家不能报名俱乐部活动): the server's words, else nil.
     static func refusal(_ data: Data) -> String? {

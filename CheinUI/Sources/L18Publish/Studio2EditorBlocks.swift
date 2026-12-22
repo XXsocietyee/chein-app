@@ -108,8 +108,11 @@ struct Studio2EditorBlockView: View {
 
     @ViewBuilder private var content: some View {
         switch block {
-        case .puzzle(let puzzle):
-            Studio2EditorPuzzleBlock(index: index, puzzle: puzzle, focus: focus) { store.updateBlock(index, .puzzle($0)) }
+        case .game(let game):
+            Studio2EditorGameCard(game: game) { store.editGame(at: index) }
+        case .puzzle:
+            // Older drafts: opened as a paragraph with the question (`Studio2EditorDocument.upgraded`).
+            EmptyView()
         case .fork(let choices):
             Studio2EditorForkBlock(index: index, choices: choices, focus: focus) { store.updateBlock(index, .fork($0)) }
         case .dialogue(let speaker, let line):
@@ -145,130 +148,6 @@ struct Studio2EditorBlockView: View {
     }
 }
 
-// MARK: puzzle
-
-private struct Studio2EditorPuzzleBlock: View {
-    var index: Int
-    var puzzle: Studio2Puzzle
-    var focus: FocusState<Studio2EditorFocus?>.Binding
-    var update: (Studio2Puzzle) -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var revealed = false
-    /// What the author is typing in the answer / options field. The model always holds the split entries, so
-    /// leaving the page mid-word never saves "A、B、C" as one answer or one option button.
-    @State private var answerTyping: String?
-    @State private var optionTyping: String?
-
-    private func field(_ n: Int) -> Studio2EditorFocus { .field(block: index, field: n) }
-
-    private func listField(_ typing: Binding<String?>, _ stored: [String], _ save: @escaping ([String]) -> Void,
-                           onReturn: @escaping () -> Void) -> Binding<String> {
-        studio2Line({ typing.wrappedValue ?? stored.joined(separator: "、") }, { value in
-            typing.wrappedValue = value
-            save(Studio2EditorDocument.splitList([value]))
-        }, onReturn: onReturn)
-    }
-
-    private func kindName(_ kind: Studio2Puzzle.Kind) -> String {
-        switch kind {
-        case .text: return s2c("文字作答", "Text answer").text(lang)
-        case .choice: return s2c("选项", "Choice").text(lang)
-        case .photo: return s2c("拍照", "Photo").text(lang)
-        case .scan: return s2c("扫码", "Scan").text(lang)
-        }
-    }
-
-    var body: some View {
-        Studio2EditorBlockCard(icon: "questionmark.circle", title: s2c("谜题", "Puzzle")) {
-            TextField(s2c("写下问题", "Write the question").text(lang),
-                      text: studio2Line({ puzzle.question }, { var p = puzzle; p.question = $0; update(p) }, onReturn: { focus.wrappedValue = field(1) }),
-                      axis: .vertical)
-                .font(.chein(.body, weight: .semibold))
-                .focused(focus, equals: field(0))
-            line(s2c("答案", "Answer")) { answer }
-            if puzzle.kind == .choice {
-                line(s2c("选项", "Options")) {
-                    TextField(s2c("用顿号隔开", "Separate with commas").text(lang),
-                              text: listField($optionTyping, puzzle.options, { var p = puzzle; p.options = $0; update(p) },
-                                              onReturn: { focus.wrappedValue = field(3) }),
-                              axis: .vertical)
-                        .focused(focus, equals: field(2))
-                }
-            }
-            line(s2c("提示", "Hint")) {
-                TextField(s2c("写一条提示", "Write a hint").text(lang),
-                          text: studio2Line({ puzzle.hints.first ?? "" }, { var p = puzzle; p.hints = $0.isEmpty ? [] : [$0] + p.hints.dropFirst(); update(p) },
-                                            onReturn: { focus.wrappedValue = nil }),
-                          axis: .vertical)
-                    .focused(focus, equals: field(3))
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            Menu {
-                Picker(s2c("作答方式", "Answer type").text(lang), selection: Binding(get: { puzzle.kind }, set: { var p = puzzle; p.kind = $0; update(p) })) {
-                    ForEach(Studio2Puzzle.Kind.allCases, id: \.self) { Text(kindName($0)).tag($0) }
-                }
-            } label: {
-                Text(kindName(puzzle.kind))
-                    .font(.chein(.caption))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-            }
-            .accessibilityLabel(s2c("作答方式", "Answer type").text(lang) + "，" + kindName(puzzle.kind))
-        }
-        .onChange(of: focus.wrappedValue) { old, new in
-            // Leaving the answer covers it again; the fields show the split entries from then on.
-            if old == field(1), new != field(1) {
-                revealed = false
-                answerTyping = nil
-            }
-            if old == field(2), new != field(2) { optionTyping = nil }
-        }
-    }
-
-    private func line<Content: View>(_ label: CheinCopy, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 38, alignment: .leading)
-                .accessibilityHidden(true)
-            content()
-                .font(.chein(.subhead))
-        }
-    }
-
-    /// The answer stays covered until tapped.
-    @ViewBuilder private var answer: some View {
-        let text = puzzle.answers.joined(separator: "、")
-        if revealed || answerTyping != nil || text.isEmpty {
-            TextField(s2c("可以写几种说法", "Several ways to say it").text(lang),
-                      text: listField($answerTyping, puzzle.answers, { var p = puzzle; p.answers = $0; update(p) },
-                                      onReturn: { focus.wrappedValue = puzzle.kind == .choice ? field(2) : field(3) }),
-                      axis: .vertical)
-                .focused(focus, equals: field(1))
-                .accessibilityLabel(s2c("答案", "Answer").text(lang))
-        } else {
-            Button {
-                revealed = true
-                focus.wrappedValue = field(1)
-            } label: {
-                Text(text)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(.clear)
-                    .padding(.horizontal, 8)
-                    .background(Capsule().fill(.primary))
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(s2c("答案，已遮住", "Answer, hidden").text(lang))
-            .accessibilityHint(s2c("轻点显示", "Tap to show").text(lang))
-        }
-    }
-}
-
 // MARK: choice
 
 private struct Studio2EditorForkBlock: View {
@@ -281,8 +160,7 @@ private struct Studio2EditorForkBlock: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Studio2EditorBlockCard(icon: "arrow.triangle.branch", title: s2c("选择分支", "Choice"),
-                               detail: lang == .en ? "\(choices.count) paths" : "\(choices.count) 条路") {
+        Studio2EditorBlockCard(icon: "arrow.triangle.branch", title: s2c("选择分支", "Choice")) {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
             layout {
                 ForEach(choices.indices, id: \.self) { n in
@@ -367,7 +245,7 @@ private struct Studio2EditorDialogueBlock: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(s2c("说话人", "Speaker").text(lang) + "，" + (speaker.isEmpty ? s2c("未设置", "not set").text(lang) : speaker))
-            TextField(s2c("说点什么", "Say something").text(lang),
+            TextField(s2c("对白", "Line").text(lang),
                       text: studio2Line({ line }, { update(speaker, $0) }, onReturn: { focus.wrappedValue = nil }),
                       axis: .vertical)
                 .font(.chein(.body))
@@ -380,7 +258,7 @@ private struct Studio2EditorDialogueBlock: View {
         .padding(.bottom, 14)
         .alert(s2c("说话人", "Speaker").text(lang), isPresented: $naming) {
             TextField(s2c("名字", "Name").text(lang), text: $name)
-            Button(s2c("好", "OK").text(lang)) { update(name.trimmingCharacters(in: .whitespaces), line) }
+            Button(s2c("确定", "OK").text(lang)) { update(name.trimmingCharacters(in: .whitespaces), line) }
             Button(s2c("取消", "Cancel").text(lang), role: .cancel) {}
         }
     }
@@ -397,13 +275,13 @@ private struct Studio2EditorClueBlock: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        Studio2EditorBlockCard(icon: "doc.text", title: s2c("线索卡", "Clue card"), detail: s2c("放进线索册", "Goes in the clue book").text(lang)) {
-            TextField(s2c("线索写什么", "What the clue says").text(lang),
+        Studio2EditorBlockCard(icon: "doc.text", title: s2c("线索卡", "Clue card")) {
+            TextField(s2c("线索标题", "Clue title").text(lang),
                       text: studio2Line({ title }, { update($0, text) }, onReturn: { focus.wrappedValue = .field(block: index, field: 1) }),
                       axis: .vertical)
                 .font(.chein(.body, weight: .semibold))
                 .focused(focus, equals: .field(block: index, field: 0))
-            TextField(s2c("写下线索内容", "Write the clue").text(lang), text: Binding(get: { text }, set: { update(title, $0) }), axis: .vertical)
+            TextField(s2c("线索内容", "Clue text").text(lang), text: Binding(get: { text }, set: { update(title, $0) }), axis: .vertical)
                 .font(.chein(.subhead))
                 .foregroundStyle(.secondary)
                 .focused(focus, equals: .field(block: index, field: 1))
@@ -453,7 +331,7 @@ private struct Studio2EditorImageBlock: View {
                 .multilineTextAlignment(.center)
                 .focused(focus, equals: .field(block: index, field: 0))
             if failed {
-                Label(s2c("这张图没存上", "Couldn’t save this picture").text(lang), systemImage: "exclamationmark.triangle")
+                Label(s2c("图片保存失败", "Couldn’t save the picture").text(lang), systemImage: "exclamationmark.triangle")
                     .font(.chein(.footnote))
                     .foregroundStyle(.secondary)
             }

@@ -210,6 +210,8 @@ struct AccountProfile {
     var stagedAvatar: Data? = nil
     var stagedWorkCount: Int = 0
     var stagedQR: Bool = false
+    /// A support case for joining two accounts is open (this session only; the server has no field for it yet).
+    var phoneJoining: Bool = false
     /// 常驻城市 (proto forms-1219g profile-edit picker). The live provider has no field for it yet, so it stays on
     /// this device for the session.
     var city: String = ""
@@ -1377,6 +1379,8 @@ struct AccountToggleRow: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
     var subtitle: CheinCopy?
+    /// VoiceOver only: what a removed visible caption used to say.
+    var hint: CheinCopy?
     var systemImage: String?
     @Binding var isOn: Bool
     let onText: CheinCopy
@@ -1438,7 +1442,7 @@ struct AccountToggleRow: View {
             .accessibilityRepresentation {
                 Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
                     .toggleStyle(.chein)
-                    .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+                    .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
             }
         }
         // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.

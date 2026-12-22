@@ -976,12 +976,10 @@ struct U3ChannelChatView: View {
     // MARK: - One-person chat: name line, 更多, pictures, places, polls
 
     var nameLine: some View {
-        U3ChannelChatNameLine(
-            name: session.text(titleText),
-            official: model.official,
-            subtitle: subtitle.map { session.text($0) },
-            onOpen: model.peer == "sys" ? nil : openInfo
-        )
+        let name: String = session.text(titleText)
+        let line: String? = subtitle?.text(session.lang)
+        let open: (() -> Void)? = model.peer == "sys" ? nil : { openInfo() }
+        return U3ChannelChatNameLine(name: name, official: model.official, subtitle: line, onOpen: open)
     }
 
     /// 更多: 免打扰, 查找聊天记录 (switch), 举报, 拉黑 — a system menu.
@@ -1185,12 +1183,12 @@ struct U3ChannelChatView: View {
 
     /// What ＋ offers, for VoiceOver.
     var livePlusLabel: String {
-        var zh: [String] = [], en: [String] = []
         let offers = liveOffers
-        if offers.contains(.photos) { zh.append("图片"); en.append("a photo") }
-        if offers.contains(.routes) { zh.append("路线"); en.append("a route") }
-        if offers.contains(.poll) { zh.append("投票"); en.append("a poll") }
-        return session.text(CheinCopy(zh: "发送" + zh.joined(separator: "、"), en: "Send " + en.joined(separator: ", ")))
+        var names: [CheinCopy] = []
+        if offers.contains(.photos) { names.append(CheinCopy(zh: "图片", en: "a photo")) }
+        if offers.contains(.routes) { names.append(CheinCopy(zh: "路线", en: "a route")) }
+        if offers.contains(.poll) { names.append(CheinCopy(zh: "投票", en: "a poll")) }
+        return session.text(CheinCopy(zh: "发送" + names.map(\.zh).joined(separator: "、"), en: "Send " + names.map(\.en).joined(separator: ", ")))
     }
 
     /// Appears at once as sending; sent only with the server's answer.

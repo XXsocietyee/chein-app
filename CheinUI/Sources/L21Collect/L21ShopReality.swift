@@ -147,6 +147,12 @@ enum L21ShopModelLoader {
 
 // MARK: - the stand (RealityKit without the camera)
 
+/// One drag on the stand: whether it turns the object, and the yaw it started from.
+struct L21ShopStandDrag: Equatable {
+    let turns: Bool
+    let start: Double
+}
+
 /// The object alone on the stand: one light, drag to turn, a clear end of loading. `light` 0 … 1 lights it up
 /// (the code page); `outline` draws only its dark shape. Without a model file the flat picture stands in.
 struct L21ShopStand: View {
@@ -155,9 +161,9 @@ struct L21ShopStand: View {
     let outline: Bool
     let turnable: Bool
     @State private var yaw: Double = -0.45
-    @State private var dragStart: Double?
-    /// Decided once per drag: true turns the object, false leaves the drag to the scroll view around the stand.
-    @State private var dragTurns: Bool?
+    /// Decided once per drag (whether it turns, and the yaw it started from). A `@GestureState`, so a drag the system
+    /// cancels (the scroll view takes it, a sheet comes up) resets it as well as one that ends.
+    @GestureState private var drag: L21ShopStandDrag?
     @State private var loaded = false
     @State private var failed = false
     @Environment(\.cheinLang) private var lang
@@ -235,19 +241,18 @@ struct L21ShopStand: View {
 
     private var turn: some Gesture {
         DragGesture(minimumDistance: 8)
+            .updating($drag) { value, state, _ in
+                guard state == nil else { return }
+                state = L21ShopStandDrag(turns: L21ShopStand.turns(width: value.translation.width, height: value.translation.height),
+                                         start: yaw)
+            }
             .onChanged { value in
-                if dragTurns == nil {
-                    dragTurns = L21ShopStand.turns(width: value.translation.width, height: value.translation.height)
-                }
-                guard dragTurns == true else { return }
-                if dragStart == nil { dragStart = yaw }
-                yaw = (dragStart ?? yaw) + value.translation.width * 0.011
+                guard let drag, drag.turns else { return }
+                yaw = drag.start + value.translation.width * 0.011
             }
             .onEnded { value in
-                let turned = dragTurns == true
-                dragStart = nil
-                dragTurns = nil
-                guard turned, !reduceMotion else { return }
+                // The gesture state is already reset here; the whole drag decides whether it ran out.
+                guard L21ShopStand.turns(width: value.translation.width, height: value.translation.height), !reduceMotion else { return }
                 // let go and it runs out a little
                 withAnimation(.easeOut(duration: 0.6)) { yaw += (value.predictedEndTranslation.width - value.translation.width) * 0.004 }
             }

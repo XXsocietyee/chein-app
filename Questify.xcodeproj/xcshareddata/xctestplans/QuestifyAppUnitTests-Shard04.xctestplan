@@ -43,6 +43,7 @@
         "Adapt6PublisherCancelTests",
         "AppCompositionRootTests",
         "AppSecKeychainClearTests",
+        "AppSessionPhoneLinkTests",
         "ApplePassAppTests",
         "ApprovedReleaseCompositionTests",
         "ApprovedReleaseOriginalRecoveryTests",

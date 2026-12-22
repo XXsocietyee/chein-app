@@ -20,11 +20,14 @@ private func para(_ text: String, _ style: Studio2Paragraph.Style = .body) -> St
     para(text.isEmpty ? [] : [run(text)], style)
 }
 
+private let card = Studio2Block.game(Studio2GameRef(templateID: 7, title: "钟声几下", players: "2–4", minutes: 20))
+
 private func texts(_ blocks: [Studio2Block]) -> [String] {
     blocks.map { block in
         switch block {
         case .text(let paragraph): return "t:" + paragraph.runs.map { $0.isPlace ? "[\($0.text)]" : $0.text }.joined()
         case .puzzle: return "puzzle"
+        case .game: return "game"
         case .fork: return "fork"
         case .dialogue: return "dialogue"
         case .clue: return "clue"
@@ -52,12 +55,13 @@ private func texts(_ blocks: [Studio2Block]) -> [String] {
 
 @Test func studio2EditorSlashFiltersByNameAndPinyin() {
     #expect(Studio2EditorSlash.matches("") == Studio2EditorInsert.allCases)
-    #expect(Studio2EditorSlash.matches("谜") == [.puzzle])
-    #expect(Studio2EditorSlash.matches("mi") == [.puzzle])
+    #expect(Studio2EditorSlash.matches("玩") == [.game])
+    #expect(Studio2EditorSlash.matches("wf") == [.game])
+    #expect(Studio2EditorSlash.matches("game") == [.game])
     #expect(Studio2EditorSlash.matches("x") == [.fork, .clue])
     #expect(Studio2EditorSlash.matches("对话") == [.dialogue])
     #expect(Studio2EditorSlash.matches("zzz").isEmpty)
-    #expect(Studio2EditorInsert.allCases.map(\.name.zh) == ["地点", "谜题", "选择分支", "对话", "线索卡"])
+    #expect(Studio2EditorInsert.allCases.map { $0.name.zh } == ["地点", "玩法", "选择分支", "对话", "线索卡"])
 }
 
 // MARK: word count
@@ -67,11 +71,11 @@ private func texts(_ blocks: [Studio2Block]) -> [String] {
     #expect(Studio2EditorCount.count("• 一\u{3000}二") == 2)
     let chapter = Studio2Chapter(title: "外滩源", blocks: [
         para([run("你在 "), run("外滩源", place: true), run(" 门口")]),
-        .puzzle(Studio2Puzzle(question: "几下？", answers: ["三下"], hints: ["数"])),
+        card,
         .dialogue(speaker: "周", line: "你好"),
     ])
-    // 外滩源 3 + 你在 2 + 外滩源 3 + 门口 2 + 几下？ 3 + 三下 2 + 数 1 + 你好 2
-    #expect(Studio2EditorCount.count(chapter) == 18)
+    // 外滩源 3 + 你在 2 + 外滩源 3 + 门口 2 + 你好 2; a template's name is not the author's writing.
+    #expect(Studio2EditorCount.count(chapter) == 12)
 }
 
 // MARK: runs
@@ -102,8 +106,8 @@ private func texts(_ blocks: [Studio2Block]) -> [String] {
 
 @Test func studio2EditorInsertSplitsTheParagraphAtTheCaret() {
     let blocks = [para("hello world")]
-    let (middle, index) = Studio2EditorDocument.insert(.puzzle(Studio2Puzzle()), in: blocks, at: Studio2EditorCaret(block: 0, offset: 5))
-    #expect(texts(middle) == ["t:hello", "puzzle", "t: world"])
+    let (middle, index) = Studio2EditorDocument.insert(card, in: blocks, at: Studio2EditorCaret(block: 0, offset: 5))
+    #expect(texts(middle) == ["t:hello", "game", "t: world"])
     #expect(index == 1)
 
     let (start, at) = Studio2EditorDocument.insert(.clue(title: "", body: ""), in: blocks, at: Studio2EditorCaret(block: 0, offset: 0))
@@ -124,11 +128,11 @@ private func texts(_ blocks: [Studio2Block]) -> [String] {
 
 @Test func studio2EditorNormalizesAndSegments() {
     #expect(texts(Studio2EditorDocument.normalized([])) == ["t:"])
-    #expect(texts(Studio2EditorDocument.normalized([.puzzle(Studio2Puzzle())])) == ["puzzle", "t:"])
-    let blocks = [para("a"), para("b"), .puzzle(Studio2Puzzle()), para("c")]
+    #expect(texts(Studio2EditorDocument.normalized([card])) == ["game", "t:"])
+    let blocks = [para("a"), para("b"), card, para("c")]
     let segments = Studio2EditorDocument.segments(blocks)
-    #expect(segments.map(\.kind) == [.text, .block, .text])
-    #expect(segments.map(\.range) == [0..<2, 2..<3, 3..<4])
+    #expect(segments.map { $0.kind } == [.text, .block, .text])
+    #expect(segments.map { $0.range } == [0..<2, 2..<3, 3..<4])
 }
 
 @Test func studio2EditorMapsTextViewLocations() {
@@ -152,22 +156,22 @@ private func texts(_ blocks: [Studio2Block]) -> [String] {
 }
 
 @Test func studio2EditorRemovesAndMerges() {
-    let blocks = [para("a"), .puzzle(Studio2Puzzle()), para("")]
+    let blocks = [para("a"), card, para("")]
     let (removed, caret) = Studio2EditorDocument.remove(blocks, at: 1)
     #expect(texts(removed) == ["t:a"])
     #expect(caret == Studio2EditorCaret(block: 0, offset: 1))
 
-    let kept = Studio2EditorDocument.remove([para("a"), .puzzle(Studio2Puzzle()), para("b")], at: 1)
+    let kept = Studio2EditorDocument.remove([para("a"), card, para("b")], at: 1)
     #expect(texts(kept.0) == ["t:a", "t:b"])
 
     let merged = Studio2EditorDocument.merge([para("前"), para("后", .letter)], at: 1)
     #expect(merged.map { texts($0.0) } == ["t:前后"])
     #expect(merged?.1 == Studio2EditorCaret(block: 0, offset: 1))
-    #expect(Studio2EditorDocument.merge([.puzzle(Studio2Puzzle()), para("x")], at: 1) == nil)
+    #expect(Studio2EditorDocument.merge([card, para("x")], at: 1) == nil)
 }
 
 @Test func studio2EditorStylesAndLineMarks() {
-    let blocks = [para("一"), para("二"), .puzzle(Studio2Puzzle())]
+    let blocks = [para("一"), para("二"), card]
     let styled = Studio2EditorDocument.setStyle(.letter, in: blocks, at: [1, 2])
     #expect(Studio2EditorDocument.paragraph(styled[1])?.style == .letter)
     #expect(Studio2EditorDocument.paragraph(styled[0])?.style == .body)
@@ -210,8 +214,8 @@ private func flowDraft() -> Studio2Draft {
 
 @Test func studio2EditorFlowRows() {
     let rows = Studio2EditorFlow.rows(flowDraft())
-    #expect(rows.map(\.number) == [1, 2, 3])
-    #expect(rows.map(\.unfinished) == [false, false, true])
+    #expect(rows.map { $0.number } == [1, 2, 3])
+    #expect(rows.map { $0.unfinished } == [false, false, true])
     #expect(rows[0].words == 5)
     #expect(rows[1].forks == [[.init(label: "走进咖啡馆", target: 3), .init(label: "沿江继续走", target: nil)]])
     #expect(Studio2EditorFlow.targetLabel(3, en: false) == "去第 3 章")
@@ -221,10 +225,10 @@ private func flowDraft() -> Studio2Draft {
 @Test func studio2EditorFlowMovesAndRenumbersForks() {
     var draft = flowDraft()
     draft.chapters = Studio2EditorFlow.move(draft.chapters, from: IndexSet(integer: 2), to: 0)
-    #expect(draft.chapters.map(\.id) == ["c3", "c1", "c2"])
+    #expect(draft.chapters.map { $0.id } == ["c3", "c1", "c2"])
     #expect(Studio2EditorFlow.rows(draft)[2].forks.first?.first?.target == 1)
     let back = Studio2EditorFlow.move(draft.chapters, from: IndexSet(integer: 0), to: 3)
-    #expect(back.map(\.id) == ["c1", "c2", "c3"])
+    #expect(back.map { $0.id } == ["c1", "c2", "c3"])
 }
 
 @Test func studio2EditorFlowSummaryWalksBetweenPlaces() {
@@ -233,7 +237,7 @@ private func flowDraft() -> Studio2Draft {
     let places = flowDraft().chapters.compactMap(\.place)
     #expect(metres > places[0].metres(to: places[1]))
     #expect(metres > 600 && metres < 660)
-    #expect(metres == Studio2Place.routeMetres(flowDraft().chapters.compactMap(\.place)))
+    #expect(metres == Studio2Place.routeMetres(flowDraft().chapters.compactMap { $0.place }))
     #expect(Studio2EditorFlow.summary(flowDraft(), en: false) == "3 章 · 2 个地点 · 步行约 0.6 公里")
 }
 
@@ -318,8 +322,8 @@ private func tempRoot() -> URL {
     let store = Studio2EditorStore(draftID: "s")
     store.loadSample(Studio2Draft(id: "s", title: "故事", chapters: [Studio2Chapter(id: "c1", blocks: [para("hello world")])]))
     store.selection = .init(start: Studio2EditorCaret(block: 0, offset: 5), end: Studio2EditorCaret(block: 0, offset: 5))
-    store.insert(.puzzle)
-    #expect(texts(store.chapter.blocks) == ["t:hello", "puzzle", "t: world"])
+    store.insert(.dialogue)
+    #expect(texts(store.chapter.blocks) == ["t:hello", "dialogue", "t: world"])
     #expect(store.fieldFocus == .field(block: 1, field: 0))
     #expect(store.canUndo)
     store.undo()
@@ -350,10 +354,10 @@ private func tempRoot() -> URL {
     #expect(store.slash == nil)
 
     store.moveChapters(from: IndexSet(integer: 2), to: 0)
-    #expect(store.draft.chapters.map(\.id) == ["c3", "c1", "c2"])
+    #expect(store.draft.chapters.map { $0.id } == ["c3", "c1", "c2"])
     #expect(store.canUndo)
     store.undo()
-    #expect(store.draft.chapters.map(\.id) == ["c1", "c2", "c3"])
+    #expect(store.draft.chapters.map { $0.id } == ["c1", "c2", "c3"])
     #expect(store.chapter.id == "c1")
 }
 
@@ -364,8 +368,8 @@ private func tempRoot() -> URL {
     #expect(store.slash?.items.count == 5)
     store.moveSlashSelection(-1)
     #expect(store.slashChoice == .clue)
-    store.updateSlash(segment: 0, query: "谜")
-    #expect(store.slashChoice == .puzzle)
+    store.updateSlash(segment: 0, query: "wf")
+    #expect(store.slashChoice == .game)
     store.updateSlash(segment: 0, query: nil)
     #expect(store.slash == nil)
 
@@ -385,7 +389,7 @@ private func tempRoot() -> URL {
 @Test func studio2EditorArrivalFindsTheQuote() {
     let blocks: [Studio2Block] = [
         para([run("你在 "), run("外滩源", place: true), run(" 门口捡到信。")]),
-        .puzzle(Studio2Puzzle(question: "几下？")),
+        card,
         para("门口没有人。"),
     ]
     // Found once: the offset is a display offset (the chip before it counts as one character).
@@ -403,10 +407,129 @@ private func tempRoot() -> URL {
 }
 
 @Test func studio2EditorArrivalFocusTargets() {
-    let blocks: [Studio2Block] = [para("开头"), para([run("在 "), run("桥", place: true)]), .puzzle(Studio2Puzzle()), para("")]
-    #expect(Studio2EditorArrival.target(.question, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, 0])
-    #expect(Studio2EditorArrival.target(.hint, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, 3])
+    let blocks: [Studio2Block] = [para("开头"), para([run("在 "), run("桥", place: true)]), card, para("")]
+    // Questions and hints are in the template, which is not edited here: scroll to the gameplay card only.
+    #expect(Studio2EditorArrival.target(.question, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, -1])
+    #expect(Studio2EditorArrival.target(.hint, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, -1])
     #expect(Studio2EditorArrival.target(.game, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, -1])
     #expect(Studio2EditorArrival.target(.place, in: blocks).map { [$0.block, $0.field ?? -1] } == [1, -1])
-    #expect(Studio2EditorArrival.target(.question, in: [para("没有谜题")]) == nil)
+    #expect(Studio2EditorArrival.target(.question, in: [para("没有玩法")]) == nil)
+    // studio2-results 改这一章: story = the first paragraph with text (cursor), game = the first gameplay card (scroll).
+    #expect(Studio2EditorArrival.target(.story, in: blocks).map { [$0.block, $0.field ?? -1] } == [0, -1])
+    #expect(Studio2EditorArrival.target(.story, in: [card, para(""), para("正文")]).map { [$0.block, $0.field ?? -1] } == [2, -1])
+    #expect(Studio2EditorArrival.target(.story, in: [card, para("")]).map { [$0.block, $0.field ?? -1] } == [1, -1])
+    #expect(Studio2EditorArrival.Focus(rawValue: "story") == .story)
+    #expect(Studio2EditorArrival.Focus(rawValue: "game") == .game)
+}
+
+// MARK: gameplay block (owner, 22 Dec: a story picks a template and never edits one)
+
+@Test func studio2EditorOldPuzzleOpensAsAParagraph() {
+    let old: [Studio2Block] = [para("前"), .puzzle(Studio2Puzzle(question: " 钟敲几下？ ", answers: ["3"], hints: ["数"])), .puzzle(Studio2Puzzle())]
+    let opened = Studio2EditorDocument.normalized(old)
+    #expect(texts(opened) == ["t:前", "t:钟敲几下？"])
+    // Nothing writes a puzzle any more.
+    #expect(Studio2EditorDocument.block(for: .game, speaker: "") == nil)
+}
+
+@MainActor @Test func studio2EditorPicksChangesRemovesAndUndoesAGame() {
+    let store = Studio2EditorStore(draftID: "s")
+    store.loadSample(Studio2Draft(id: "s", title: "故事", chapters: [Studio2Chapter(id: "c1", blocks: [para("hello world")])]))
+    store.selection = .init(start: Studio2EditorCaret(block: 0, offset: 5), end: Studio2EditorCaret(block: 0, offset: 5))
+
+    // Pick: the sheet opens first, the block goes in where the caret was.
+    store.insert(.game)
+    let pick = store.gamePick
+    #expect(pick?.replacing == nil)
+    #expect(pick?.caret == Studio2EditorCaret(block: 0, offset: 5))
+    #expect(texts(store.chapter.blocks) == ["t:hello world"])
+    let first = Studio2GameRef(templateID: 1, title: "钟声几下", status: .review)
+    if let pick { store.pickGame(first, for: pick) }
+    #expect(store.gamePick == nil)
+    #expect(texts(store.chapter.blocks) == ["t:hello", "game", "t: world"])
+
+    // Change: tapping the card opens the sheet with it checked; 确定 only for another template.
+    store.editGame(at: 1)
+    #expect(store.gamePick?.current == first)
+    #expect(!Studio2EditorGames.canConfirm(chosen: first, current: store.gamePick?.current))
+    let second = Studio2GameRef(templateID: 2, title: "数桥灯")
+    #expect(Studio2EditorGames.canConfirm(chosen: second, current: store.gamePick?.current))
+    if let pick = store.gamePick { store.pickGame(second, for: pick) }
+    #expect(store.chapter.blocks[1] == .game(second))
+
+    // Undo goes back one step at a time; remove works as for every block.
+    store.undo()
+    #expect(store.chapter.blocks[1] == .game(first))
+    store.removeBlock(1)
+    #expect(texts(store.chapter.blocks) == ["t:hello", "t: world"])
+    store.undo()
+    #expect(store.chapter.blocks[1] == .game(first))
+}
+
+@Test func studio2EditorGameCardText() {
+    let full = Studio2GameRef(templateID: 1, title: "钟声几下", players: "2–4", minutes: 20, status: .draft)
+    #expect(Studio2EditorGames.detail(full, en: false) == "2–4 人 · 20 分钟")
+    #expect(Studio2EditorGames.detail(Studio2GameRef(templateID: 2, title: "x", minutes: 15), en: false) == "15 分钟")
+    #expect(Studio2EditorGames.detail(Studio2GameRef(templateID: 3, title: "x"), en: false).isEmpty)
+    #expect(Studio2EditorGames.statusWord(.draft, en: false) == "草稿")
+    #expect(Studio2EditorGames.statusWord(.review, en: false) == "审核中")
+    #expect(Studio2EditorGames.statusWord(.ready, en: false) == nil)
+    let rows = [full, Studio2GameRef(templateID: 4, title: "数桥灯")]
+    #expect(Studio2EditorGames.filter(rows, query: "桥").map { $0.templateID } == [4])
+}
+
+@MainActor @Test func studio2EditorCreatedTemplateNeedsAServerID() {
+    #expect(Studio2EditorGames.reference(L18CreatedTemplate(id: 0, title: "新玩法")) == nil)
+    #expect(Studio2EditorGames.reference(L18CreatedTemplate(id: -1, title: "新玩法")) == nil)
+    let mapped = Studio2EditorGames.reference(L18CreatedTemplate(id: 88, title: "新玩法", cover: "https://example.com/c.jpg"))
+    #expect(mapped == Studio2GameRef(templateID: 88, title: "新玩法", cover: "https://example.com/c.jpg", players: nil, minutes: nil, status: .draft))
+
+    // A template the editor saved goes into the chapter as a draft, where the sheet was opened.
+    let store = Studio2EditorStore(draftID: "s")
+    store.loadSample(Studio2Draft(id: "s", title: "故事", chapters: [Studio2Chapter(id: "c1", blocks: [para("前后")])]))
+    store.selection = .init(start: Studio2EditorCaret(block: 0, offset: 1), end: Studio2EditorCaret(block: 0, offset: 1))
+    store.insert(.game)
+    let created = Studio2GameRef(templateID: 88, title: "新玩法", status: .draft)
+    if let pick = store.gamePick, let game = Studio2EditorGames.reference(L18CreatedTemplate(id: 88, title: "新玩法")) {
+        store.pickGame(game, for: pick)
+    }
+    #expect(texts(store.chapter.blocks) == ["t:前", "game", "t:后"])
+    #expect(Studio2EditorGames.statusWord(created.status, en: false) == "草稿")
+}
+
+@Test func studio2EditorDraftWithAGameIsSavedAndReadAgain() throws {
+    let root = tempRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let files = try Studio2DraftStore(accountID: "42", root: root)
+    let game = Studio2GameRef(templateID: 9, title: "钟声几下", cover: "https://example.com/a.jpg", players: "2–4", minutes: 20, status: .review)
+    let draft = Studio2Draft(id: "with-game", title: "故事", chapters: [Studio2Chapter(id: "c1", blocks: [para("前"), .game(game), para("")])])
+    try files.save(draft)
+    let read = try files.load("with-game")
+    #expect(read?.chapters.first?.blocks == draft.chapters.first?.blocks)
+}
+
+private final class Studio2EditorFakeTemplates: Studio2TemplatesData {
+    var calls = 0
+    func studio2Templates() async -> CheinLoad<[Studio2GameRef]> {
+        calls += 1
+        return .loaded([Studio2GameRef(templateID: 1, title: "我的")])
+    }
+}
+
+@MainActor @Test func studio2EditorTemplateListsPerAccount() async {
+    let list = Studio2EditorGameList()
+    // No source: the failed state, never sample rows.
+    list.load(account: "42", source: nil)
+    #expect(list.failed)
+
+    let source = Studio2EditorFakeTemplates()
+    list.load(account: "42", source: source)
+    for _ in 0..<50 where list.loading { await Task.yield() }
+    #expect(Studio2EditorGameList.rows(list.mine).map { $0.templateID } == [1])
+
+    // Another account: both lists are dropped before anything new arrives.
+    list.load(account: "43", source: nil)
+    #expect(Studio2EditorGameList.rows(list.mine).isEmpty)
+    list.load(account: nil, source: source)
+    #expect(list.signedOut)
 }

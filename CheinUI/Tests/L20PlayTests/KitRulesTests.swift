@@ -100,3 +100,58 @@ private let kitAnswers = [0, 1, 0]
     #expect(session.outcome == nil)
     #expect(L20Session.outcomeSeconds >= 2 && L20Session.outcomeSeconds <= 3)
 }
+
+// QA-325: 排序 counts every pair in the wrong order, not only neighbours.
+@Test func sortStartOrderHasThreePairsOutOfOrder() {
+    #expect(KitSort.outOfOrder([1994, 1843, 1917, 1934]) == 3)
+}
+
+@Test func sortCountsZeroToSixForFourRows() {
+    #expect(KitSort.outOfOrder([1843, 1917, 1934, 1994]) == 0)
+    #expect(KitSort.outOfOrder([1917, 1843, 1934, 1994]) == 1)
+    #expect(KitSort.outOfOrder([1917, 1843, 1994, 1934]) == 2)
+    #expect(KitSort.outOfOrder([1934, 1917, 1843, 1994]) == 3)
+    #expect(KitSort.outOfOrder([1934, 1917, 1994, 1843]) == 4)
+    #expect(KitSort.outOfOrder([1994, 1934, 1843, 1917]) == 5)
+    #expect(KitSort.outOfOrder([1994, 1934, 1917, 1843]) == 6)
+}
+
+@Test func sortOneStepTheRightWayLowersTheCountByOne() {
+    var years = [1994, 1843, 1917, 1934]
+    var count = KitSort.outOfOrder(years)
+    // Move 1994 down one row at a time: 3, 2, 1, 0.
+    for index in 0..<3 {
+        years.swapAt(index, index + 1)
+        let next = KitSort.outOfOrder(years)
+        #expect(next == count - 1)
+        count = next
+    }
+    #expect(count == 0)
+}
+
+@Test func sortTextHasSingularAndPlural() {
+    #expect(KitSort.left(1).zh == "还有 1 处颠倒")
+    #expect(KitSort.left(1).en == "1 pair is out of order")
+    for count in 2...6 {
+        #expect(KitSort.left(count).zh == "还有 \(count) 处颠倒")
+        #expect(KitSort.left(count).en == "\(count) pairs are out of order")
+    }
+}
+
+// QA-339: every dice sum lands on exactly one row; the coin face picks its card.
+@Test func diceEverySumMatchesExactlyOneRow() {
+    let expected = [2: 0, 3: 0, 4: 1, 5: 1, 6: 2, 7: 2, 8: 3, 9: 3, 10: 4, 11: 4, 12: 5]
+    for sum in 2...12 {
+        let rows = KitDice.rows.indices.filter { KitDice.rows[$0].contains(sum) }
+        #expect(rows.count == 1)
+        #expect(KitDice.row(sum: sum) == expected[sum])
+    }
+    #expect(KitDice.row(sum: 1) == nil)
+    #expect(KitDice.row(sum: 13) == nil)
+}
+
+@Test func coinFacePicksItsCard() {
+    #expect(KitCoin.card(face: "正") == 0)
+    #expect(KitCoin.card(face: "反") == 1)
+    #expect(KitCoin.card(face: "?") == nil)
+}

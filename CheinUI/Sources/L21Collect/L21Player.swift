@@ -53,7 +53,6 @@ private struct L21ToastModifier: ViewModifier {
 struct L21CollectionPage: View {
     @State var state: String
     @State var district: Int
-    @State var about = false
     @State var toast: String?
     @EnvironmentObject private var nav: L21Nav
     @Environment(\.cheinLang) private var lang
@@ -78,14 +77,7 @@ struct L21CollectionPage: View {
         .l21LargeTitle()
         .toolbar {
             ToolbarItem(placement: .navigation) { L21RootBackButton() }
-            ToolbarItem(placement: .primaryAction) {
-                Button { about = true } label: {
-                    Image(systemName: "info.circle").foregroundStyle(palette.textPrimary)
-                }
-                .accessibilityLabel(Text(t("收藏品是什么", "What collectibles are")))
-            }
         }
-        .cheinSheet(isPresented: $about) { L21AboutSheet() }
         .l21Toast($toast)
     }
 
@@ -97,11 +89,9 @@ struct L21CollectionPage: View {
             case "loading": skeleton
             case "error":
                 L21StateBox(symbol: "exclamationmark.triangle.fill", title: t("加载失败", "Couldn't load"),
-                            detail: t("收藏没有加载出来，检查网络后重试", "Your collection didn't load. Check the network and try again."),
                             actionTitle: t("重试", "Try again")) { state = "normal" }
             case "signed-out":
-                L21StateBox(symbol: "person.fill", title: t("登录后查看", "Sign in to view"),
-                            detail: t("登录后查看你在城市里找到的收藏品", "Sign in to see the collectibles you found in the city"),
+                L21StateBox(symbol: "person.fill", title: t("未登录", "Not signed in"),
                             actionTitle: t("登录", "Sign in")) { nav.open("login") }
             default: collection
             }
@@ -135,7 +125,7 @@ struct L21CollectionPage: View {
             header
             chips.padding(.top, 10)
             if empty {
-                Text(t("还没有收藏。去附近的店里找找看，到店就能收下", "Nothing yet. Look in shops nearby — you collect them on site."))
+                Text(t("暂无收藏", "No collectibles yet"))
                     .font(.chein(.footnote))
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
@@ -154,8 +144,6 @@ struct L21CollectionPage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 18)
             .padding(.bottom, 30)
-            L21Foot(text: t("收藏品不能买卖或转让，只能到店收下", "Collectibles can't be bought, sold or traded — only collected on site."), centered: true)
-                .padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -283,22 +271,6 @@ struct L21CollectionCell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(got ? item.name.text(lang) + "，" + item.shop.text(lang) : t("还没找到，", "Not found yet, ") + item.shop.text(lang)))
-    }
-}
-
-/// `scp-about`: what collectibles are.
-struct L21AboutSheet: View {
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
-
-    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
-
-    var body: some View {
-        L21RowsSheet(title: t("收藏品是什么", "What collectibles are"), rows: [
-            ("mappin.and.ellipse", t("店家扫的真东西", "Real things, scanned by the shop"), t("每一件都是店里真实存在的招牌，到店才能在 AR 里找到", "Each one is a real signature object; you find it in AR in the shop")),
-            ("lock", t("不能买卖，不能转让", "Can't be bought, sold or traded"), t("不是数字藏品，没有区块链，也不能花钱得到", "Not an NFT, no blockchain, and money can't get one")),
-            ("sparkles", t("限时和隐藏款", "Limited and hidden"), t("限时的只在某些日子出现；隐藏款满足条件才出现，不靠抽奖", "Limited ones appear on some days; hidden ones appear when a condition is met — never by lottery"))
-        ], button: t("知道了", "Got it")) { dismiss() }
     }
 }
 
