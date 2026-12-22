@@ -363,17 +363,7 @@ struct L05JourneyPicture: View {
 
     var body: some View {
         if path.hasPrefix("https://"), let url = URL(string: path) {
-            Color.clear.overlay {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: mode)
-                    } else {
-                        CheinColor.surface
-                    }
-                }
-            }
-            .clipped()
-            .accessibilityHidden(true)
+            CheinRemotePicture(url: url, mode: mode, fill: CheinColor.surface, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(path, mode: mode)
         }

@@ -64,7 +64,7 @@ public enum L02Discover {
         CheinPageSpec(
             id: "square",
             title: "帖文",
-            states: ["normal", "no-media", "long-value", "owner", "loading", "comments-empty", "comments-error", "submitting", "error", "gone", "missing-param", "closed", "unavailable"]
+            states: ["normal", "no-media", "long-value", "owner", "loading", "comments-empty", "comments-error", "submitting", "error", "gone", "missing-param", "closed", "unavailable", "report"]
         ),
         CheinPageSpec(
             id: "my-likes",

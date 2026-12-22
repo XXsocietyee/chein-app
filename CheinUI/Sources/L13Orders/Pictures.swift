@@ -51,17 +51,8 @@ struct L13CoverPicture: View {
     }
 
     var body: some View {
-        if let remote {
-            AsyncImage(url: remote) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }.clipped()
-                } else {
-                    CheinColor.surface
-                }
-            }
-            .accessibilityHidden(true)
-        } else if url != nil {
-            CheinColor.surface
+        if url != nil {
+            CheinRemotePicture(url: remote, symbol: "ticket", fill: CheinColor.raised, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(path)
         }

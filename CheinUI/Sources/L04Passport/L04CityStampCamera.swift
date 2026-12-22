@@ -82,16 +82,12 @@ struct L04CameraPicker: UIViewControllerRepresentable {
 struct L04RemotePicture: View {
     let url: String
     let placeholder: String
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         if let link = URL(string: url), url.isEmpty == false {
-            AsyncImage(url: link) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else {
-                    CheinColor.surface
-                }
-            }
+            CheinRemotePicture(url: link, label: CheinCopy(zh: "换到的照片", en: "The photo you received").text(lang),
+                               fill: CheinColor.surface, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(placeholder)
         }

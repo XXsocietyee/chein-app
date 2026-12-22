@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 
 private struct UGCSafetyContextEnvironmentKey: EnvironmentKey {
@@ -293,6 +294,19 @@ struct UGCBlockedNoticeBanner: View {
     }
 }
 
+/// The report form's top edge: a hard scroll edge under 关闭 on iOS 26, the page colour behind the bar before it.
+private struct UGCReportTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            content
+                .toolbarBackground(CheinPaper.ground, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        }
+    }
+}
+
 /// CY-compliant reporting modal using mini-program taxonomy (`/api/v1/community/capabilities`),
 /// optional user blocking (`/api/im/block`), and published support/safety contact navigation.
 @MainActor
@@ -366,7 +380,7 @@ struct UGCReportSheet: View {
                                 .accessibilityHidden(true)
                         }
                         .padding(CYSpacing.md)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("ugc.safety.action.contactSupport", tableName: "UGCSafety"))
@@ -377,9 +391,17 @@ struct UGCReportSheet: View {
             }
             // QA-256: dragging the form puts the keyboard away; the one primary is docked above the keyboard.
             .scrollDismissesKeyboard(.interactively)
-            .cyBottomCTA { dockedPrimary }
-            // Liquid Dark: the report form floats on the black canvas with its warm glow.
-            .cyLiquidCanvas()
+            // The bars are solid: reasons scroll clear of 关闭 and 提交举报 instead of showing through them.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: CYSpacing.sm) { dockedPrimary }
+                    .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .padding(.vertical, CYSpacing.md)
+                    .frame(maxWidth: .infinity)
+                    .background(CheinPaper.ground.ignoresSafeArea(edges: .bottom))
+            }
+            .modifier(UGCReportTopEdge())
+            .background(CheinPaper.ground.ignoresSafeArea())
+            .preferredColorScheme(.dark)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -500,10 +522,10 @@ struct UGCReportSheet: View {
                 // a11y-dt r3: the field had an empty label, so VoiceOver read only the placeholder.
                 .accessibilityLabel(Text("ugc.safety.detailsHeader", tableName: "UGCSafety"))
                 .padding(CYSpacing.md)
-                .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
-                        .stroke(CYColor.borderSubtle, lineWidth: 1)
+                        .stroke(CheinPaper.line, lineWidth: 1)
                 )
             }
 
@@ -559,7 +581,7 @@ struct UGCReportSheet: View {
             .padding(CYSpacing.md)
             // native-r3-b: system secondary background; selection is the checkmark + a tint wash, no custom stroke.
             .background(
-                isSelected ? AnyShapeStyle(CYColor.brand.opacity(0.12)) : AnyShapeStyle(.background.secondary),
+                isSelected ? CheinPaper.raised : CheinPaper.card,
                 in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
             )
             .contentShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))

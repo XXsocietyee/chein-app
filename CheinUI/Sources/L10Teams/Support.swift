@@ -1581,7 +1581,7 @@ struct L10PosterSheet: View {
                         guard !saving else { return }
                         saving = true
                         Task { @MainActor in
-                            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).frame(width: L10Layout.hero + CheinSpace.cta))
+                            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).environment(\.cheinPicturesImmediate, true).frame(width: L10Layout.hero + CheinSpace.cta))
                             saving = false
                             if saved { session.feel(.success) }
                             session.say(saved ? CheinPhotoSave.saved : CheinPhotoSave.denied, lang)

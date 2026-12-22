@@ -99,11 +99,12 @@ struct L17TdArt: View {
         ZStack {
             CheinColor.secondaryFill
             if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else if case .failure = phase, showsSymbol {
+                CheinRemotePicture(url: url) { state in
+                    if state == .failed, showsSymbol {
                         L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        Color.clear
                     }
                 }
             } else if let path = L17Pic.usable(picture) {
@@ -939,7 +940,7 @@ struct L17TdPoster: View {
     private func save() {
         saving = true
         Task { @MainActor in
-            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).frame(width: L17Metric.hero + CheinSpace.cta))
+            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).environment(\.cheinPicturesImmediate, true).frame(width: L17Metric.hero + CheinSpace.cta))
             saving = false
             onSaved(saved)
         }

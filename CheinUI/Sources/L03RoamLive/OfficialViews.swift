@@ -162,7 +162,7 @@ struct OfficialRoutesPage: View {
     private func stamp(picture: String, title: String, line: String, tilt: Double) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             CheinStamp(width: 150, height: 188) {
-                L03Picture(picture)
+                L03Picture(picture, title: title)
             }
             .rotationEffect(.degrees(tilt))
             Text(title)

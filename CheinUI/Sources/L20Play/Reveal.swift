@@ -862,6 +862,7 @@ struct RevealPicture: View {
     let data: Data?
     let ratio: CGFloat
     let chip: String
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         Color.clear
@@ -894,7 +895,7 @@ struct RevealPicture: View {
 
     @ViewBuilder private var remote: some View {
         if let url {
-            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CheinColor.raised }
+            CheinRemotePicture(url: url, title: L20Copy.both("图片没有加载出来", "Couldn't load the picture").text(lang), fill: CheinColor.raised, ink: CheinColor.textSecondary)
         } else if let sample {
             CheinPicture(sample)
         } else {

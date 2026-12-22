@@ -1524,6 +1524,8 @@ private struct MPUserInfoMissingView: View {
                 .accessibilityIdentifier("userinfo.missing.back")
         } }
         .accessibilityIdentifier("userinfo.missing")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .playerPaperCanvas()
         .cyPageTitle("userinfo.title")
     }
 }

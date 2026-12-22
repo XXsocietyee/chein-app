@@ -481,20 +481,11 @@ enum L02Live {
 struct L02LivePicture: View {
     let url: String?
     let fallback: String
+    var title = ""
 
     var body: some View {
         if let url, let link = URL(string: url), link.scheme == "https" || link.scheme == "http" {
-            Color.clear.overlay {
-                AsyncImage(url: link) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        CheinColor.secondaryFill
-                    }
-                }
-            }
-            .clipped()
-            .accessibilityHidden(true)
+            CheinRemotePicture(url: link, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
         } else {
             CheinPicture(fallback)
         }

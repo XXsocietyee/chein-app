@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 
 @MainActor struct SocialPublicProfileView: View {
@@ -132,7 +133,8 @@ import SwiftUI
             }
         }
         }
-            .socialLiquidCanvas()
+            .contentMargins(.top, 0, for: .scrollContent)
+            .playerPaperCanvas()
             .cyPageTitle(showsOtherMemberTitle
                 ? String.LocalizationValue(stringLiteral: "social.publicProfile.navTitle")
                 : String.LocalizationValue(stringLiteral: "social.profile"))
@@ -234,7 +236,7 @@ import SwiftUI
             .padding(.top, ProfileSettingsMP.rpx(20))
             .padding(.bottom, ProfileSettingsMP.rpx(28))
             .padding(.horizontal, ProfileSettingsMP.space1 + ProfileSettingsMP.pageX)
-            .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(440), alignment: .bottomLeading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 MPAsset.BannerCover.subpackageMemberImagesMer1
                     .resizable()
@@ -244,7 +246,9 @@ import SwiftUI
                     .scaleEffect(1.02)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
-                    .overlay { ProfileSettingsMP.profileHeroFade }
+                    .overlay {
+                        LinearGradient(colors: [CheinPaper.ground.opacity(0.3), CheinPaper.ground], startPoint: .top, endPoint: .bottom)
+                    }
                     .accessibilityHidden(true)
             }
             .clipped()
@@ -342,6 +346,7 @@ import SwiftUI
                 .accessibilityLabel(Text("social.profileSection"))
                 .accessibilityIdentifier("social.profile.tabs")
                 .sensoryFeedback(.selection, trigger: tab)
+                .listRowBackground(PlayerPaperRow())
         }
         switch tab {
         case .mine:
@@ -402,6 +407,7 @@ import SwiftUI
                         profileCounter(profile.followers, id: "achievementFans") { Text("social.followers") }
                     }
                 }
+                .listRowBackground(PlayerPaperRow())
             } else {
             Section("social.achievements") {
                 SocialOptionalCount(title: "social.published", count: profile.published)
@@ -415,6 +421,7 @@ import SwiftUI
                 SocialOptionalCount(title: "social.followers", count: profile.followers)
                 SocialOptionalCount(title: "social.followingCount", count: profile.following)
             }
+            .listRowBackground(PlayerPaperRow())
             }
         case .about:
             if let personalToolsAccess {
@@ -433,12 +440,14 @@ import SwiftUI
                         .accessibilityIdentifier("profile.selfEdit.open")
                 }
             }
+            .listRowBackground(PlayerPaperRow())
             // Someone else's empty 兴趣标签 block is omitted. 还没有兴趣标签 is only the own-page add-interest empty line's stand-in.
             if !isOtherProfile(profile) || !profile.interests.isEmpty {
             Section("social.interests") {
                 if profile.interests.isEmpty { Text("social.noInterests").foregroundStyle(.secondary) }
                 ForEach(profile.interests) { item in Label { Text(verbatim: item.name) } icon: { Image(systemName: "tag") } }
             }
+            .listRowBackground(PlayerPaperRow())
             }
             // joinDate is computed in cy-profile js and is not painted in the wxml. Own page keeps the row.
             if !isOtherProfile(profile), let joinDate = profile.joinDate {
@@ -446,6 +455,7 @@ import SwiftUI
                     LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
                         .accessibilityIdentifier("profile.about.joinDate")
                 }
+                .listRowBackground(PlayerPaperRow())
             }
             portfolioSection(profile)
             if localCoverOwner?.accountID == memberID {

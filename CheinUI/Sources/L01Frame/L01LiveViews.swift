@@ -3,16 +3,21 @@ import CheinDesign
 import SwiftUI
 
 /// A bundled prototype picture with the live cover on top once it loads. With no URL (sample data) it is
-/// exactly `CheinPicture(local)`; a failed or slow remote image keeps the local picture underneath.
+/// exactly `CheinPicture(local)`; a slow or failed remote image keeps the local picture, and without one it shows the
+/// titled stand-in.
 struct L01LivePicture: View {
     let local: String
     let url: String?
     var mode: ContentMode = .fill
+    var title = ""
+    var symbol = "photo"
 
-    init(local: String, url: String?, mode: ContentMode = .fill) {
+    init(local: String, url: String?, mode: ContentMode = .fill, title: String = "", symbol: String = "photo") {
         self.local = local
         self.url = url
         self.mode = mode
+        self.title = title
+        self.symbol = symbol
     }
 
     /// A path that is either a bundled picture or a live https URL (live 帖文 photos).
@@ -25,20 +30,11 @@ struct L01LivePicture: View {
     }
 
     var body: some View {
-        ZStack {
-            CheinPicture(local, mode: mode)
-            if let remote = L01LivePicture.remoteURL(url) {
-                AsyncImage(url: remote) { phase in
-                    if let image = phase.image {
-                        Color.clear.overlay {
-                            image.resizable().aspectRatio(contentMode: mode)
-                        }
-                        .clipped()
-                    } else {
-                        Color.clear
-                    }
-                }
-                .accessibilityHidden(true)
+        CheinRemotePicture(url: L01LivePicture.remoteURL(url), mode: mode) { state in
+            if CheinAssets.isBundled(local) {
+                CheinPicture(local, mode: mode)
+            } else {
+                CheinPicturePlaceholder(state, title: title, symbol: symbol, fill: CheinPaper.well, ink: CheinPaper.ink2)
             }
         }
     }
@@ -49,27 +45,5 @@ struct L01LivePicture: View {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.lowercased().hasPrefix("https://"), let url = URL(string: text) else { return nil }
         return url
-    }
-}
-
-/// Only the live cover, for laying over an existing prototype photo view; draws nothing until it loads.
-struct L01LiveCoverOverlay: View {
-    let url: String?
-
-    var body: some View {
-        if let remote = L01LivePicture.remoteURL(url) {
-            AsyncImage(url: remote) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    }
-                    .clipped()
-                } else {
-                    Color.clear
-                }
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
     }
 }

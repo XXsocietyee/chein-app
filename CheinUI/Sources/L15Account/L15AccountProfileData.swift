@@ -261,16 +261,13 @@ enum L15ALive {
 /// A profile picture that may be a bundled prototype asset or a remote URL from the live service.
 struct L15ARemotePicture: View {
     let path: String
+    var symbol = "photo"
 
     var body: some View {
         if path.hasPrefix("http://") || path.hasPrefix("https://"), let url = URL(string: path) {
-            AsyncImage(url: url) { image in
-                image.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                Color.gray.opacity(0.2)
-            }
-            .clipped()
-            .accessibilityHidden(true)
+            CheinRemotePicture(url: url, symbol: symbol, fill: CheinColor.raised, ink: CheinColor.textSecondary)
+        } else if path.isEmpty {
+            CheinPicturePlaceholder(.noAddress, symbol: symbol, fill: CheinColor.raised, ink: CheinColor.textSecondary)
         } else {
             CheinPicture(path)
         }

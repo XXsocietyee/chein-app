@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import CheinAssets
 import CheinDesign
 import CheinRoute
 #if canImport(UIKit)
@@ -145,6 +146,7 @@ struct L08GroupCodeLive {
 /// The issued code's picture: the issuer's inline PNG, its https image, or the prototype pattern while loading.
 struct L08GroupCodeImage: View {
     let ticket: L08GroupCodeTicket
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         #if canImport(UIKit)
@@ -163,11 +165,14 @@ struct L08GroupCodeImage: View {
 
     @ViewBuilder private var remote: some View {
         if let url = URL(string: ticket.imageURL), ticket.imageURL.hasPrefix("https://") {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().interpolation(.none).aspectRatio(contentMode: .fit)
-                } else {
+            CheinRemotePicture(url: url, mode: .fit, label: CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang),
+                               interpolation: .none) { state in
+                if state == .loading {
                     ProgressView()
+                } else {
+                    // Dark on the code's white card.
+                    CheinPicturePlaceholder(state, title: CheinCopy(zh: "二维码没有加载出来", en: "Couldn't load the QR code").text(lang),
+                                            symbol: "qrcode", fill: Color.clear, ink: CheinPaper.onPrimary)
                 }
             }
         } else {

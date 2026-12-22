@@ -3289,7 +3289,7 @@ struct ClubDetailPage: View {
 
     #if canImport(UIKit)
     private func renderPoster() -> UIImage? {
-        let renderer = ImageRenderer(content: posterCard.frame(width: 360).environment(\.cheinLang, lang))
+        let renderer = ImageRenderer(content: posterCard.frame(width: 360).environment(\.cheinLang, lang).environment(\.cheinPicturesImmediate, true))
         renderer.scale = 3
         return renderer.uiImage
     }

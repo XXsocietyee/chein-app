@@ -120,6 +120,12 @@ struct L17TemplateDetail: View {
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .task { await loadLive() }
+        .onAppear {
+            // Review state: the page with its report sheet up.
+            guard session.pageState == "report" else { return }
+            session.pageState = "normal"
+            session.present(.report)
+        }
         .cheinHaptic(.light, trigger: heartTick)
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, effectiveSize)
@@ -680,38 +686,55 @@ struct L17ReportSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: L17Metric.stack) {
+                ForEach(reasons, id: \.zh) { item in
+                    row(item)
+                }
+            }
+            .padding(L17Metric.inset)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // Both bars take their own space, so the reasons scroll clear of 关闭 and 提交举报 at every text size.
+        .l17TopBar {
             L17SheetHeader(title: L17Copy("选择举报原因", "Choose a report reason"), isComplete: reason != nil, missing: L17Copy("请选择举报原因", "Choose a report reason"), onConfirm: submit) {
                 session.dismissSheet()
             }
-            ForEach(reasons, id: \.zh) { item in
-                let on = reason == item.zh
-                Button(action: {
-                    pickTick += 1
-                    reason = item.zh
-                }) {
-                    L17Text(item, style: .body, weight: .medium)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(minHeight: CheinSpace.rowHeight - 10)
-                        .padding(.horizontal, L17Metric.inset)
-                        .background(on ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                        .overlay(CheinRadius.continuous(CheinRadius.s).stroke(on ? CheinColor.primaryFill : CheinColor.secondaryFill, lineWidth: 1))
-                }
-                .buttonStyle(L17PressStyle())
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-            if busy {
-                ProgressView()
-                    .tint(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-            } else {
-                L17Commit(title: L17Copy("提交举报", "Submit report"), isComplete: reason != nil, missing: L17Copy("请选择举报原因", "Choose a report reason"), action: submit)
-            }
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.inset)
         }
-        .padding(L17Metric.inset)
+        .l17BottomBar {
+            Group {
+                if busy {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                } else {
+                    L17Commit(title: L17Copy("提交举报", "Submit report"), isComplete: reason != nil, missing: L17Copy("请选择举报原因", "Choose a report reason"), action: submit)
+                }
+            }
+            .padding(L17Metric.inset)
+        }
         .cheinHaptic(.selection, trigger: pickTick)
         .cheinHaptic(.success, trigger: sentTick)
+    }
+
+    private func row(_ item: CheinCopy) -> some View {
+        let on = reason == item.zh
+        return Button(action: {
+            pickTick += 1
+            reason = item.zh
+        }) {
+            L17Text(item, style: .body, weight: .medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minHeight: CheinSpace.rowHeight - 10)
+                .padding(.horizontal, L17Metric.inset)
+                .background(on ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                .overlay(CheinRadius.continuous(CheinRadius.s).stroke(on ? CheinColor.primaryFill : CheinColor.secondaryFill, lineWidth: 1))
+        }
+        .buttonStyle(L17PressStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func submit() {

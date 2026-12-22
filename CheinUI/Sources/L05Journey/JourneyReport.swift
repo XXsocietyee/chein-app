@@ -525,8 +525,8 @@ struct JourneyReportPage: View {
 enum L05RptPhotoRatio {
     static func value(_ path: String) -> CGFloat {
         #if canImport(UIKit)
-        if let image = CheinAssets.uiImage(path), image.size.height > 0 {
-            return image.size.width / image.size.height
+        if let size = CheinAssets.pixelSize(path) {
+            return size.width / size.height
         }
         #endif
         return 4.0 / 3.0
