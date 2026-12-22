@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 private struct ComplaintItem: Identifiable {
     let id: String
@@ -47,6 +48,7 @@ struct ComplaintPage: View {
     /// Live complaint topics (L16GrowthData); nil keeps the prototype sample.
     @State private var liveTopics: [L16LiveComplaintTopic]?
     @State private var liveTick = 0
+    @State private var signInResume: String?
     /// Refusal or pending text from a live submit, shown in the failed banner.
     @State private var liveFailure: CheinCopy?
     private var topics: [CheinCopy] {
@@ -111,6 +113,7 @@ struct ComplaintPage: View {
         case .pending(let message):
             liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "提交结果待确认，请稍后在进展里查看", en: "Result pending; check progress below later"))
         case .signedOut:
+            signInResume = "normal"
             phase = "signed-out"
             return false
         case .unavailable:
@@ -189,7 +192,7 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
-        .padding(.top, -CheinSpace.side)
+        // No negative top inset: it pulled the first card up into the large title (parity 1224).
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
         .l16SwipeBack(enabled: sheet == nil && historyItem == nil)
@@ -208,6 +211,7 @@ struct ComplaintPage: View {
                 picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
             }
         }
+        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
         .task(id: liveTick) { await loadLive() }
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }

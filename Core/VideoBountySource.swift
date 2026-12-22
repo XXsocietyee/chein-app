@@ -492,7 +492,7 @@ public struct VideoBountySource {
 
     private static func whole(_ number: NSNumber) -> Int? {
         let value = number.doubleValue
-        guard value.isFinite, value.rounded() == value, value <= Double(Int.max), value >= Double(Int.min) else { return nil }
+        guard value.isFinite, value.rounded() == value, value < Double(Int.max), value >= Double(Int.min) else { return nil }
         return Int(value)
     }
 
@@ -559,7 +559,7 @@ public struct VideoBountySource {
         if let text = value as? String { return text }
         guard let number = jsonNumber(value) else { return nil }
         let double = number.doubleValue
-        guard double.rounded() == double, abs(double) <= Double(Int.max) else { return nil }
+        guard double.rounded() == double, abs(double) < Double(Int.max) else { return nil }
         return String(Int(double))
     }
 

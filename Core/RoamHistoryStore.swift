@@ -56,6 +56,10 @@ public struct RoamHistoryRecord: Codable, Equatable, Identifiable {
     public let track: [RoamHistoryPoint]
     public let medal: String?
     public let shopMedalName: String?
+    /// QA-260: the settlement's own `result.newTiles` / `result.newPois`, archived with the walk so the record reads
+    /// the same counts the finish recap showed. Nil for records written before this field (or by the mini-program).
+    public let newTiles: Int?
+    public let newPois: Int?
     public var durationText: String? {
         if let time, !time.isEmpty { return time }
         guard let durSec else { return nil }
@@ -80,6 +84,7 @@ public struct RoamHistoryRecord: Codable, Equatable, Identifiable {
     }
     enum CodingKeys: String, CodingKey {
         case ts, serverSessionID, zone, date, dateLine, distance, explorePct, shops, time, durSec, photos, pois, track, medal, shopMedalName
+        case newTiles, newPois
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -98,6 +103,9 @@ public struct RoamHistoryRecord: Codable, Equatable, Identifiable {
         track = try c.decodeIfPresent([RoamHistoryPoint].self, forKey: .track) ?? []
         photos = try c.decodeIfPresent([RoamLegacyPhoto].self, forKey: .photos)?.map(\.value).filter { !$0.isEmpty } ?? []
         medal = try c.roamText(.medal); shopMedalName = try c.roamText(.shopMedalName)
+        // Optional extras: an unreadable or negative count is unknown, never a reason to drop the whole record.
+        newTiles = (try? c.decodeIfPresent(Int.self, forKey: .newTiles)).flatMap { $0 >= 0 ? $0 : nil }
+        newPois = (try? c.decodeIfPresent(Int.self, forKey: .newPois)).flatMap { $0 >= 0 ? $0 : nil }
         guard (distance ?? 0) >= 0, (durSec ?? 0) >= 0, (shops ?? 0) >= 0,
               (serverSessionID ?? 1) > 0 else { throw RoamExperienceFailure.historyUnreadable }
     }
@@ -109,6 +117,33 @@ public struct RoamHistoryRecord: Codable, Equatable, Identifiable {
         try c.encodeIfPresent(shops, forKey: .shops); try c.encodeIfPresent(time, forKey: .time); try c.encodeIfPresent(durSec, forKey: .durSec)
         try c.encode(photos, forKey: .photos); try c.encode(pois, forKey: .pois); try c.encode(track, forKey: .track)
         try c.encodeIfPresent(medal, forKey: .medal); try c.encodeIfPresent(shopMedalName, forKey: .shopMedalName)
+        try c.encodeIfPresent(newTiles, forKey: .newTiles); try c.encodeIfPresent(newPois, forKey: .newPois)
+    }
+}
+
+/// QA-260: what a record's 点亮地点 section says. The archived place list wins; with none, the settlement counts the
+/// finish recap showed (`newPois` 新地点 / `newTiles` 新地块), so the record never says 没有点亮新地点 beside a recap
+/// that lit something. Only a record with no list and no lit count is `.nothing`.
+public enum RoamRecordLitSummary: Equatable {
+    case places
+    case counts(places: Int, tiles: Int)
+    case nothing
+
+    public init(_ record: RoamHistoryRecord?) {
+        if let record, !record.pois.isEmpty { self = .places; return }
+        let places = max(0, record?.newPois ?? 0), tiles = max(0, record?.newTiles ?? 0)
+        self = places > 0 || tiles > 0 ? .counts(places: places, tiles: tiles) : .nothing
+    }
+
+    /// The row shown in place of the list for `.counts`; nil for `.places` (the list itself) and `.nothing` (the
+    /// existing 这次没有点亮新地点 copy).
+    public func countsLine(_ locale: Locale) -> String? {
+        guard case .counts(let places, let tiles) = self else { return nil }
+        let chinese = LocaleDisplay.isChinese(locale)
+        var parts: [String] = []
+        if places > 0 { parts.append(chinese ? "\(places) 个新地点" : (places == 1 ? "1 new place" : "\(places) new places")) }
+        if tiles > 0 { parts.append(chinese ? "\(tiles) 个新地块" : (tiles == 1 ? "1 new tile" : "\(tiles) new tiles")) }
+        return chinese ? "这次点亮了 " + parts.joined(separator: "、") : "Lit " + parts.joined(separator: " and ") + " this time"
     }
 }
 private struct RoamLegacyPhoto: Decodable {

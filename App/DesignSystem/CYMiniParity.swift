@@ -51,21 +51,6 @@ public struct CYMiniBadge: View {
     }
 }
 
-/// Red-on-soft-red strip for money still owed (mini `.deposit-due`).
-public struct CYMiniDueStrip<Content: View>: View {
-    private let content: Content
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
-    public var body: some View {
-        content
-            .cyText(.label, weight: .semibold)
-            .foregroundStyle(CYColor.dangerText)
-            .padding(.horizontal, CYSpacing.md)
-            .padding(.vertical, CYSpacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(CYColor.dangerSoft))
-    }
-}
-
 public extension View {
     /// Player-dark list screen in the mini-program rhythm: page background, elevated grouped cards,
     /// 12pt between cards. Uses only system List behaviour (no custom chrome).

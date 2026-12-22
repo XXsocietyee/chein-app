@@ -267,7 +267,7 @@ struct L19TurnSheet: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { follow.toggle() }
-        .accessibilityLabel(Text(CheinCopy(zh: follow ? "跟随" : "回到当前位置", en: follow ? "跟随" : "Recenter").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: follow ? "跟随" : "回到当前位置", en: follow ? "Following" : "Recenter").text(lang)))
     }
 
     @ViewBuilder private var banner: some View {
@@ -368,7 +368,7 @@ struct L19TurnSheet: View {
 
     private var arrived: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(CheinCopy(zh: "到达", en: "到达").text(lang))
+            Text(CheinCopy(zh: "到达", en: "Arrived").text(lang))
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(CheinColor.success)
                 .tracking(0.8)

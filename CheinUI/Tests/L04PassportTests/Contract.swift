@@ -57,3 +57,61 @@ enum L04PassportContract {
         #expect(L04Entry.resolve(id, hosted: false) == .local)
     }
 }
+
+// MARK: O3 · my runs after playing — dedupe and month boundaries (漫游记录, 月度回顾)
+
+private func o3Run(_ id: String, _ ms: Int64, km: Double? = 1, syncing: Bool = false) -> L04LiveRun {
+    L04LiveRun(id: id, zone: nil, recordedAtMs: ms, kilometers: syncing ? nil : km, shops: nil,
+               duration: nil, seconds: syncing ? nil : 600, medals: [], stamps: 0, syncing: syncing)
+}
+
+@Test func historyListsEachWalkOnceNewestFirst() {
+    let input = [o3Run("server:1", 1_000), o3Run("server:2", 3_000), o3Run("server:1", 1_000, km: 9), o3Run("syncing", 2_000, syncing: true)]
+    let unique = L04HistoryLive.unique(input)
+    #expect(unique.map(\.id) == ["server:2", "syncing", "server:1"])
+    // The first record of a walk wins, so the duplicate's distance is not added to the totals.
+    #expect(unique.last?.kilometers == 1)
+    #expect(L04HistoryLive.totalKilometers(unique) == "2.0")
+    #expect(L04HistoryLive.runs(input).count == 3)
+}
+
+@Test func historyKeepsReadOrderForEqualTimes() {
+    let unique = L04HistoryLive.unique([o3Run("a", 5_000), o3Run("b", 5_000), o3Run("c", 5_000)])
+    #expect(unique.map(\.id) == ["a", "b", "c"])
+}
+
+@Test func historyMonthBoundaryIsShanghaiWallClock() {
+    // 2026-11-30 15:59 UTC = 23:59 on Nov 30 in Shanghai; 2026-11-30 16:10 UTC = 00:10 on Dec 1 in Shanghai.
+    let lastMinuteOfNovember: Int64 = 1_796_054_340_000
+    let firstMinutesOfDecember: Int64 = 1_796_055_000_000
+    #expect(L04HistoryLive.monthKey(atMilliseconds: lastMinuteOfNovember) == "2026-11")
+    #expect(L04HistoryLive.monthKey(atMilliseconds: firstMinutesOfDecember) == "2026-12")
+    // Two walks either side of midnight get two month headers, and an out-of-order read does not split a month.
+    let runs = L04HistoryLive.runs([o3Run("nov", lastMinuteOfNovember), o3Run("dec", firstMinutesOfDecember),
+                                    o3Run("dec2", firstMinutesOfDecember + 60_000)])
+    #expect(runs.map(\.id) == ["dec2", "dec", "nov"])
+    #expect(runs.map { $0.month != nil } == [true, false, true])
+}
+
+@Test func historyOfNoWalksIsEmpty() {
+    #expect(L04HistoryLive.unique([]).isEmpty)
+    #expect(L04HistoryLive.runs([]).isEmpty)
+    #expect(L04HistoryLive.totalKilometers([]) == nil)
+}
+
+@Test func monthlyRecapReadMoreNeverRepeatsARecord() {
+    let first = L04LiveRecap(month: "2026-12", counts: [3, 0, 0],
+                             rows: [L04LiveRecapRow(id: "9", title: "外滩", day: "2026-12-18"),
+                                    L04LiveRecapRow(id: "8", title: "豫园", day: "2026-12-12")],
+                             weeks: [], nextBeforeID: "8")
+    let next = L04LiveRecap(month: "2026-12", counts: [3, 0, 0],
+                            rows: [L04LiveRecapRow(id: "8", title: "豫园", day: "2026-12-12"),
+                                   L04LiveRecapRow(id: "5", title: "武康路", day: "2026-12-01"),
+                                   L04LiveRecapRow(id: "5", title: "武康路", day: "2026-12-01")],
+                            weeks: [], nextBeforeID: nil)
+    let merged = first.appending(next)
+    #expect(merged.rows.map(\.id) == ["9", "8", "5"])
+    #expect(merged.nextBeforeID == nil)
+    #expect(merged.counts == [3, 0, 0])
+    #expect(merged.month == "2026-12")
+}

@@ -91,6 +91,8 @@ struct L03Team: Identifiable {
     let blurb: CheinCopy
     /// Prototype list thumbnail (`RJ.covers[tm1 ? 0 : 1]`).
     var cover: String = ""
+    /// Seats in the team (`.xcxn-card b` 3/4); nil when the source does not say.
+    var capacity: Int? = nil
 }
 
 struct L03Past: Identifiable {
@@ -218,8 +220,8 @@ enum L03Data {
     ]
 
     static let teams: [L03Team] = [
-        .init(id: "tm1", name: CheinCopy(zh: "外滩夜行 · 三缺一", en: "Bund Night Walk · One more needed"), sub: CheinCopy(zh: "今晚 19:30 · 外滩源出发 · 3/4 人", en: "Tonight 19:30 · Departs from Rockbund · 3/4 people"), faces: 3, x: 0.7725, y: 0.6663, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "fe-night.jpg"),
-        .init(id: "tm2", name: CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad"), sub: CheinCopy(zh: "周六 14:00 · 四行仓库 · 2/5 人", en: "Sat 14:00 · Four Banks Warehouse · 2/5 players"), faces: 2, x: 0.455, y: 0.3425, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "shanghai-slice.jpg")
+        .init(id: "tm1", name: CheinCopy(zh: "外滩夜行 · 三缺一", en: "Bund Night Walk · One more needed"), sub: CheinCopy(zh: "今晚 19:30 · 外滩源出发 · 3/4 人", en: "Tonight 19:30 · Departs from Rockbund · 3/4 people"), faces: 3, x: 0.7725, y: 0.6663, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "fe-night.jpg", capacity: 4),
+        .init(id: "tm2", name: CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad"), sub: CheinCopy(zh: "周六 14:00 · 四行仓库 · 2/5 人", en: "Sat 14:00 · Four Banks Warehouse · 2/5 players"), faces: 2, x: 0.455, y: 0.3425, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "shanghai-slice.jpg", capacity: 5)
     ]
 
     static let recent: [L03Past] = [

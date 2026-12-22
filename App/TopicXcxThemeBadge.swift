@@ -93,34 +93,6 @@ struct TopicXcxThemeBadgeDetail: View {
     }
 }
 
-/// MP `statbar` row (topic/index.wxml:152-170): the theme badge first, a separator, then the fact cells.
-/// At accessibility sizes the badge sits above the facts.
-struct TopicXcxStatRow: View {
-    let topic: TopicDetail
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let cells = TopicXcxFacts.statBar(topic)
-        let validDays = topic.productType == 2 ? TopicXcxStatRules.freeExploreValidDays(endDate: topic.endDate) : 0
-        // MP wraps the badge and the cells in one `wx:if="{{statBar.length}}"`: no facts, no row.
-        if !TopicXcxStatBar.hasCells(cells, productType: topic.productType) {
-            EmptyView()
-        } else if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: CYSpacing.md) {
-                TopicXcxThemeBadgeCell(topic: topic)
-                TopicXcxStatBar(cells: cells, productType: topic.productType, validDays: validDays)
-            }
-        } else {
-            HStack(alignment: .top, spacing: CYSpacing.md) {
-                TopicXcxThemeBadgeCell(topic: topic)
-                Divider()
-                TopicXcxStatBar(cells: cells, productType: topic.productType, validDays: validDays)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 /// G8-journey T: MP stat-bar rules that need the clock.
 enum TopicXcxStatRules {
     /// MP `topic-detail-facts.js validDays` → `topic-motion.js passWindow` with no pass yet: the natural days (China

@@ -34,7 +34,14 @@ env:
   MIN_XCODE_MAJOR: '26'
 
 jobs:
+  gate:
+    uses: ./.github/workflows/mac-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
   plan:
+    needs: gate
+    if: needs.gate.outputs.mac == 'true'
     # Linux minutes are cheap: refuse to spend macOS minutes on plans that drop a class.
     runs-on: ubuntu-latest
     timeout-minutes: 5

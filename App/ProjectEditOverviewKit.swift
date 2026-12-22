@@ -21,33 +21,6 @@ enum ProjectEditCanvas: String, CaseIterable, Identifiable {
     var key: String { "editor.canvas." + rawValue }
 }
 
-/// The row under the topic title: compact save chip leading + optional summary metadata trailing.
-struct ProjectEditOverviewBar: View {
-    let saveState: EditorSaveState
-    var saveDetail: Text? = nil
-    @Binding var canvas: ProjectEditCanvas
-    var summaryText: String? = nil
-    var tint: Color = CYDS.Tone.card
-
-    var body: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            EditorSaveChip(state: saveState, detail: saveDetail)
-            if let summaryText, !summaryText.isEmpty {
-                Text(verbatim: summaryText)
-                    .cyText(.caption, weight: .medium)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(1)
-                    .padding(.horizontal, CYDS.Space.x3)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .background(tint, in: Capsule())
-                    .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
-            }
-            Spacer(minLength: 0)
-        }
-        .sensoryFeedback(.selection, trigger: canvas)
-    }
-}
-
 /// `主题详情` entry (MP fabu wxml:101-109): clean white row card with title, missing count summary, and trailing chevron.
 struct ProjectEditTopicCard: View {
     let name: String

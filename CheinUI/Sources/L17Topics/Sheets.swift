@@ -60,6 +60,8 @@ struct L17SheetRouter: View {
             L17PhotoSheet(session: $session)
         case .loginHint:
             L17LoginHintSheet(session: $session)
+        case .guests:
+            L17GuestsSheet(session: $session)
         }
     }
 }
@@ -68,7 +70,7 @@ extension L17Presented {
     /// Sheets with no live read or write behind them (sample clubs, merchants, customers, payee, QR, reviews, fake appeal).
     var sampleOnly: Bool {
         switch self {
-        case .appeal, .clubs, .merchants, .customers, .broadcast, .qr, .receiver, .reviews: return true
+        case .appeal, .clubs, .merchants, .customers, .broadcast, .qr, .receiver, .reviews, .guests: return true
         default: return false
         }
     }
