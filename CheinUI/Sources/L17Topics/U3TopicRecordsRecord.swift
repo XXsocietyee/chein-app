@@ -138,9 +138,9 @@ struct U3TopicRecordsRecordView: View {
         case .loading:
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 if titleHint == nil {
-                    Text(verbatim: "末班车没有停").font(.chein(.largeTitle, weight: .heavy))
+                    Text(verbatim: U3TopicRecordsCopy.filler(6)).font(.chein(.largeTitle, weight: .heavy))
                 }
-                Text(verbatim: "你把车票留给了她，自己走回了家。").font(.chein(.body))
+                Text(verbatim: U3TopicRecordsCopy.filler(16)).font(.chein(.body))
                 Text(verbatim: "7 3 2").font(.chein(.title1, weight: .bold)).padding(.top, CheinSpace.side)
             }
             .redacted(reason: .placeholder)

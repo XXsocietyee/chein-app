@@ -375,6 +375,9 @@ enum U3TopicRecordsCopy {
     static func title(_ ending: String?, lang: CheinLang) -> String {
         ending ?? L17Copy("走完了", "Finished").text(lang)
     }
+
+    /// Neutral text that only gives the grey loading bars their length.
+    static func filler(_ count: Int) -> String { String(repeating: "口", count: count) }
 }
 
 /// Grey cards in the run cards' shape while the first page loads (static: no looping shimmer).
@@ -384,8 +387,8 @@ struct U3TopicRecordsSkeleton: View {
     var body: some View {
         VStack(spacing: U3TopicRecordsMetrics.cardGap) {
             ForEach(0..<3, id: \.self) { _ in
-                U3TopicRecordsRunCard(run: U3TopicRecordsRun(sessionID: 1, scene: "第三幕 · 终点站", outcome: .titled("末班车没有停"),
-                                                             summary: "你把车票留给了她，自己走回了家。", endedOn: nil))
+                U3TopicRecordsRunCard(run: U3TopicRecordsRun(sessionID: 1, scene: U3TopicRecordsCopy.filler(8), outcome: .titled(U3TopicRecordsCopy.filler(6)),
+                                                             summary: U3TopicRecordsCopy.filler(16), endedOn: nil))
                     .redacted(reason: .placeholder)
             }
         }
@@ -459,7 +462,8 @@ struct U3TopicRecordsEntryRow: View {
     @State private var count: String?
 
     var body: some View {
-        Group {
+        // A stack, not a Group: a Group without children never starts its task, so the row would never load.
+        VStack(spacing: 0) {
             if let count {
                 CheinPaperRow(count, separator: 70, action: {
                     session.go(CheinLink.to("topic-records"), params: ["id": topicLaneID])
