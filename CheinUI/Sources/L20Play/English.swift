@@ -64,6 +64,7 @@ enum L20EN {
         "一个人走": "Go alone",
         "带上一位朋友": "Bring a friend",
         "到时再说": "Decide later",
+        "翻过院墙看一眼": "Climb over the wall for a look",
         "先点开始": "Tap Start first",
         "同步 iPhone 步数": "Sync iPhone steps",
         // play-proof pass seal title (`P.sealHold` title; not in proto/i18n.js).

@@ -2134,7 +2134,8 @@ struct D20Kit: View {
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "D20 检定", title: "翻过院墙看一眼（难度 12）", system: "dice")
+            // The difficulty is the chip below, so the title carries no number of its own.
+            KitHead(kicker: "D20 检定", title: "翻过院墙看一眼", system: "dice")
             Flow(spacing: CheinRadius.xs) {
                 ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
                     CheinChip(L20Copy.s(level.0).text(lang), isOn: picked == index) {

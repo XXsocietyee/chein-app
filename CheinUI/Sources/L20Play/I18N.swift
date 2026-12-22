@@ -692,7 +692,6 @@ enum L20I18N {
         "翻开一张，照着做": "Reveal one and do what it says",
         "翻转卡片": "Flip card",
         "翻转手机（模拟）": "Flip phone (simulated)",
-        "翻过院墙看一眼（难度 12）": "Climb over the wall for a look (difficulty 12)",
         "老周": "Lao Zhou",
         "老周 · 2 分钟前": "Lao Zhou · 2 min ago",
         "老建筑年份线索": "Old Building Date Hunt",
