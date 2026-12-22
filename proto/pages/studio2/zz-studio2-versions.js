@@ -10,7 +10,8 @@
 
   Object.assign(P.stateNames, {
     older: '选中旧版', confirm: '换回确认', restored: '换回之后', returned: '被退回（审核意见）', 'note-plain': '意见没有位置',
-    appeal: '申诉', 'appeal-sent': '申诉已提交', 'appeal-accepted': '申诉通过', 'appeal-refused': '申诉没通过',
+    'note-moved': '原文已变（只引用）', appeal: '申诉', 'appeal-sent': '申诉已提交', 'appeal-withdrawn': '申诉已撤回',
+    'appeal-accepted': '申诉已接受（重新审核）', 'appeal-refused': '申诉没通过',
     'in-review': '审核中', single: '只有一版', loading: '加载中', error: '读取失败', closed: '还没开放',
   });
   P.parents[PG] = 'studio2-publish';
@@ -29,17 +30,37 @@
     if (v.status === 'review') return { k: 'waiting', t: '审核中' };
     return { k: 'restore', t: `换回第 ${v.no} 版` };
   };
-  E.trail = (m, v) => (E.isLive(m, v) ? '' : v.status === 'returned' ? (v.review && v.review.notes.length ? `要改 ${v.review.notes.length} 处` : '被退回') : v.status === 'review' ? '审核中' : v.date);
+  E.cp = (t) => Array.from(String(t || '')); // Unicode code points, like Swift's unicodeScalars
+  E.notes = (v) => (v.review ? v.review.notes : []);
+  E.trail = (m, v) => (E.isLive(m, v) ? '' : v.status === 'returned' ? (E.notes(v).length ? `要改 ${E.notes(v).length} 处` : '被退回') : v.status === 'review' ? '审核中' : v.date);
   E.canRestore = (m, no, reason) => { const v = m.versions.find((x) => x.no === no); return !!(v && v.status === 'approved' && !E.isLive(m, v) && reason != null && reason !== ''); };
   E.restore = (m, no, reason) => { if (!E.canRestore(m, no, reason)) return false; m.prev = m.live; m.live = no; m.lastReason = reason; return true; };
-  E.appealOK = (t) => !!String(t || '').trim();
-  /* a note with a sentence is placed under it; a note without one (server today: one text per version) goes above the chapter row */
-  E.placed = (rv) => rv.notes.filter((n) => n.chapter != null && n.sentence);
-  E.loose = (rv) => rv.notes.filter((n) => !(n.chapter != null && n.sentence));
-  /* chapters without a note, in one short row; unknown when a note has no chapter */
-  E.quiet = (rv, chapters) => (E.loose(rv).length ? [] : chapters.map((c, i) => i).filter((i) => !rv.notes.some((n) => n.chapter === i)));
-  /* chapters whose text is shown: the marked ones, or all of them (lighter, unmarked) when no note has a position */
-  E.shown = (rv, chapters) => (E.placed(rv).length ? [...new Set(E.placed(rv).map((n) => n.chapter))].sort((a, b) => a - b) : chapters.map((c, i) => i));
+  /* an appeal is 1 to 1000 code points */
+  E.APPEAL_MAX = 1000;
+  E.appealLen = (t) => E.cp(String(t || '').trim()).length;
+  E.appealOK = (t) => { const n = E.appealLen(t); return n >= 1 && n <= E.APPEAL_MAX; };
+  /* one appeal per returned version; withdrawing it uses up that chance */
+  E.canAppeal = (v) => !!(v && v.status === 'returned' && v.review && v.review.appeal.state === 'none');
+  /* a note is {chapter, start, length, quote, text}, one per chapter; start and length count code points.
+     'marked': the text there still equals quote · 'moved': it does not (quote shown above, nothing marked) ·
+     'loose': no position (the server's one feedback text), shown above the chapters */
+  E.place = (n, chapters) => {
+    if (n.chapter == null || n.start == null || n.length == null || !chapters[n.chapter]) return 'loose';
+    const at = E.cp(chapters[n.chapter].text).slice(n.start, n.start + n.length).join('');
+    return n.length > 0 && at === n.quote ? 'marked' : 'moved';
+  };
+  E.layout = (rv, chapters) => {
+    const loose = rv.notes.filter((n) => E.place(n, chapters) === 'loose');
+    const per = rv.notes.filter((n) => E.place(n, chapters) !== 'loose');
+    const all = chapters.map((c, i) => i);
+    return {
+      loose,
+      shown: per.length ? [...new Set(per.map((n) => n.chapter))].sort((x, y) => x - y) : all,
+      quiet: loose.length || !per.length ? [] : all.filter((i) => !per.some((n) => n.chapter === i)),
+      at: (i) => per.find((n) => n.chapter === i) || null,
+    };
+  };
+  E.split = (text, n) => { const c = E.cp(text); return [c.slice(0, n.start).join(''), c.slice(n.start, n.start + n.length).join(''), c.slice(n.start + n.length).join('')]; };
 
   /* ---------------- sample model (original fiction) ---------------- */
   const CH = [
@@ -49,7 +70,9 @@
     { title: '外白渡桥', text: '桥上的风很大。信的最后一行，终于看清了。' },
   ];
   const COVER = { a: 'assets/fe-night.jpg', b: 'assets/gameplay/xm-sh-rockbund.jpg' };
-  const NOTE = { chapter: 2, sentence: '周德明，四楼 402 室。', text: '这里像真人的姓名和门牌。换成虚构的，或者删掉。' };
+  const Q = '周德明，四楼 402 室。';
+  const NOTE = { chapter: 2, start: E.cp(CH[2].text.slice(0, CH[2].text.indexOf(Q))).length, length: E.cp(Q).length, quote: Q, text: '这里像真人的姓名和门牌。换成虚构的，或者删掉。' };
+  const AP = '周德明是我编的人物，这栋楼也没有四楼。';
   const build = (state) => {
     const v4 = { no: 4, note: '第 4 章加了桥上的结局', cover: 'a', status: 'returned', date: '12月21日', review: { date: '12月21日', notes: [NOTE], appeal: { state: 'none', text: '' } } };
     const m = {
@@ -64,16 +87,18 @@
     if (state === 'older' || state === 'confirm') m.sel = 2;
     if (state === 'confirm') m.sheet = 'restore';
     if (state === 'restored') { m.prev = 3; m.live = 2; m.sel = 2; }
-    if (state === 'note-plain') v4.review.notes = [{ chapter: null, sentence: null, text: NOTE.text }];
+    if (state === 'note-plain') v4.review.notes = [{ text: NOTE.text }];
+    if (state === 'note-moved') m.chapters = CH.map((c, i) => (i === 2 ? { title: c.title, text: '老板说，那封信是楼上的住客留下的。你翻开登记簿，上面只写着：四楼。' } : c));
     if (state === 'appeal') m.sheet = 'appeal';
-    if (state === 'appeal-sent') { ap.state = 'sent'; ap.text = '周德明是我编的人物，这栋楼也没有四楼。'; m.sheet = 'sent'; }
-    if (state === 'appeal-accepted') { ap.state = 'accepted'; ap.text = '周德明是我编的人物，这栋楼也没有四楼。'; }
-    if (state === 'appeal-refused') { ap.state = 'refused'; ap.text = '周德明是我编的人物，这栋楼也没有四楼。'; ap.reply = '门牌和真实的楼一样。换一个门牌号就可以。'; }
+    if (state === 'appeal-sent') { ap.state = 'sent'; ap.text = AP; m.sheet = 'sent'; }
+    if (state === 'appeal-withdrawn') { ap.state = 'withdrawn'; ap.text = AP; }
+    if (state === 'appeal-accepted') { ap.state = 'accepted'; ap.text = AP; v4.status = 'review'; }
+    if (state === 'appeal-refused') { ap.state = 'refused'; ap.text = AP; ap.reply = '门牌和真实的楼一样。换一个门牌号就可以。'; }
     if (state === 'in-review') { v4.status = 'review'; delete v4.review; m.sel = 4; }
     if (state === 'single') { m.versions = [{ no: 1, note: '第一次上线', cover: 'b', status: 'approved', date: '12月6日' }]; m.live = 1; m.sel = 1; }
     return m;
   };
-  const NOTE_STATES = ['returned', 'note-plain', 'appeal', 'appeal-sent', 'appeal-accepted', 'appeal-refused'];
+  const NOTE_STATES = ['returned', 'note-plain', 'note-moved', 'appeal', 'appeal-sent', 'appeal-withdrawn', 'appeal-accepted', 'appeal-refused'];
   let M = null;
   const modelFor = (state, params) => {
     if (params && params.view === 'note' && M && !NOTE_STATES.includes(state)) return M;
@@ -161,6 +186,14 @@
   ${S} .apt{width:100%;min-height:112px;border:0;border-radius:18px;background:#f3f4f4;font:16px/1.55 -apple-system,"PingFang SC",sans-serif;color:#111;padding:12px 14px;margin:14px 0;resize:none;outline:none;display:block;box-sizing:border-box}
   ${S} .apt:focus{box-shadow:0 0 0 2px #111}
   ${S} .done{text-align:center;padding:18px 0 6px}
+  ${S} .cnt{display:block;text-align:right;color:#6b6b6b;font-size:12.5px;margin:-8px 4px 10px;min-height:0}
+  ${S} .cnt:empty{display:none}
+  ${S} .pp .apq{margin:2px 0 10px;font-size:16px}
+  ${S}-al{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.28);padding:0 40px}
+  ${S}-al.on{display:flex}
+  ${S}-al .card{width:100%;max-width:290px;background:#fff;color:#111;border-radius:24px;padding:20px 16px 8px;text-align:center}
+  ${S}-al b{display:block;font-size:17px;font-weight:700}
+  ${S}-al p{font-size:14px;color:#6b6b6b;margin:4px 0 16px;line-height:1.5}
   ${S} .done svg{width:66px;height:66px;fill:none;stroke:#111;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
   ${S} .done svg path{stroke-dasharray:40;stroke-dashoffset:40;animation:${PG}-ck .5s .12s cubic-bezier(.2,.8,.2,1) forwards}
   ${S} .done b{display:block;font-size:20px;font-weight:700;margin-top:10px}
@@ -205,10 +238,17 @@
       <button class="kb ok" data-t="ok"${E.canRestore(m, n, m.reason) ? '' : ' disabled'}>${E.canRestore(m, n, m.reason) ? `换回第 ${n} 版` : '选一个原因'}</button>`;
   }
   function appealSheet(m) {
-    const rv = note(m), ap = rv.appeal, q = (rv.notes[0] && rv.notes[0].sentence) || '';
+    const v = returned(m), rv = v.review, ap = rv.appeal, L = E.layout(rv, m.chapters), first = L.shown.map(L.at).find(Boolean), q = first ? first.quote : '';
     if (m.sheet === 'sent') return `<div class="hx"><span></span><button class="rb cl" data-t="close" aria-label="关闭">${svg('x')}</button></div><div class="done" role="status"><svg viewBox="0 0 66 66" aria-hidden="true"><circle cx="33" cy="33" r="29"/><path d="M21 34l9 9 16-18"/></svg><b id="${PG}-sht">已提交</b><p>结果会发到你的消息里。</p></div><button class="tb un" data-t="withdraw">撤回申诉</button>`;
-    return `<div class="hx"><b id="${PG}-sht">请另一位审核员看</b><button class="rb cl" data-t="close" aria-label="关闭">${svg('x')}</button></div>${q ? `<div class="apq">${esc(q)}</div>` : ''}<textarea class="apt" aria-label="为什么不用改" placeholder="为什么不用改">${esc(ap.text)}</textarea><button class="kb sd1" data-t="send"${E.appealOK(ap.text) ? '' : ' disabled'}>提交</button>`;
+    return `<div class="hx"><b id="${PG}-sht">请另一位审核员看</b><button class="rb cl" data-t="close" aria-label="关闭">${svg('x')}</button></div>${q ? `<div class="apq">${esc(q)}</div>` : ''}<textarea class="apt" aria-label="为什么不用改" aria-describedby="${PG}-cnt" placeholder="为什么不用改">${esc(ap.text)}</textarea>${counter(ap.text)}<button class="kb sd1" data-t="send"${E.appealOK(ap.text) ? '' : ' disabled'}>提交</button>`;
   }
+  /* shown from 900 code points on; red is not allowed, so over the limit it reads 太长了 */
+  function counter(t) {
+    const n = E.appealLen(t);
+    return `<small class="cnt" id="${PG}-cnt" aria-live="polite">${n >= 900 ? (n > E.APPEAL_MAX ? `太长了 · ${n}/${E.APPEAL_MAX}` : `${n}/${E.APPEAL_MAX}`) : ''}</small>`;
+  }
+  /* 撤回申诉？ — withdrawing uses up the one appeal */
+  const alertHTML = `<div class="${PG}-al" role="alertdialog" aria-modal="true" aria-labelledby="${PG}-alt" aria-describedby="${PG}-alp"><div class="card"><b id="${PG}-alt">撤回申诉？</b><p id="${PG}-alp">撤回后，这一版不能再申诉。</p><button class="kb" data-t="wd-ok">撤回</button><button class="tb" data-t="wd-cancel">取消</button></div></div>`;
   function sheetFrame(m) {
     const body = m.sheet === 'restore' ? restoreSheet(m) : m.sheet ? appealSheet(m) : '';
     return `<button class="${PG}-dim" data-t="close" aria-label="关闭" tabindex="-1"></button><div class="${PG}-shx" role="dialog" aria-modal="true" aria-labelledby="${PG}-sht"${m.sheet ? '' : ' aria-hidden="true"'}>${body}</div>`;
@@ -218,30 +258,31 @@
   function noteView(m) {
     const v = returned(m);
     if (!v) return midView('没有审核意见', '这一版没有被退回。');
-    const rv = v.review, ap = rv.appeal, placed = E.placed(rv), loose = E.loose(rv), quiet = E.quiet(rv, m.chapters);
-    const ok = ap.state === 'accepted';
-    const H = ok ? '这一处不用改了' : ap.state === 'refused' ? `还是要改 ${rv.notes.length} 处` : `有 ${rv.notes.length} 处要改`;
-    const reply = ap.state === 'refused' ? `<div class="bub"><b>${esc(ap.reply || '')}</b><small>另一位审核员</small></div>` : ok ? '<div class="bub"><b>另一位审核员看过了，这一句可以留着。</b><small>另一位审核员</small></div>' : '';
-    const bubble = (n) => `<div class="bub${n.chapter == null || !n.sentence ? ' top' : ''}"><b>${esc(n.text)}</b><small>审核员</small></div>${reply}`;
+    const rv = v.review, ap = rv.appeal, L = E.layout(rv, m.chapters), count = rv.notes.length;
+    const back = ap.state === 'accepted'; // accepted: the version goes back to review, it is not approved
+    const H = back ? '已接受，重新审核中' : ap.state === 'refused' ? `还是要改 ${count} 处` : `有 ${count} 处要改`;
+    const reply = ap.state === 'refused' && ap.reply ? `<div class="bub"><b>${esc(ap.reply)}</b><small>另一位审核员</small></div>` : '';
+    const bubble = (n, top) => `<div class="bub${top ? ' top' : ''}"><b>${esc(n.text)}</b><small>审核员</small></div>${reply}`;
     const chap = (i) => {
-      const c = m.chapters[i], ns = placed.filter((n) => n.chapter === i);
-      let html = esc(c.text);
-      ns.forEach((n) => { html = html.replace(esc(n.sentence), `<mark${ok ? ' class="ok"' : ''}>${esc(n.sentence)}</mark>`); });
-      return `<div class="pp"><h3>${esc(c.title)}</h3>${html}${ns.map(bubble).join('')}</div>`;
+      const c = m.chapters[i], n = L.at(i);
+      if (!n) return `<div class="pp"><h3>${esc(c.title)}</h3>${esc(c.text)}</div>`;
+      if (E.place(n, m.chapters) === 'moved') return `<div class="pp"><h3>${esc(c.title)}</h3><div class="apq" aria-label="审核时的原文：${esc(n.quote)}">${esc(n.quote)}</div><div class="nw">${esc(c.text)}</div>${bubble(n)}</div>`;
+      const [x, y, z] = E.split(c.text, n);
+      return `<div class="pp"><h3>${esc(c.title)}</h3>${esc(x)}<mark>${esc(y)}</mark>${esc(z)}${bubble(n)}</div>`;
     };
-    const marked = E.shown(rv, m.chapters);
-    const sub = `第 ${v.no} 版 · ${rv.date}审核${ap.state === 'sent' ? ' · 申诉中' : ''}`;
-    let btns;
-    if (ok) btns = `<button class="kb" data-t="back">回到版本</button>`;
-    else if (ap.state === 'refused') btns = `<button class="kb" data-t="edit">去改这一句</button>`;
-    else if (ap.state === 'sent') btns = `<button class="kb" data-t="edit">去改这一句</button><button class="tb" data-t="sent">申诉已提交</button>`;
-    else btns = `<button class="kb" data-t="edit">${placed.length ? '去改这一句' : '去改'}</button><button class="tb no" data-t="disagree">我不同意</button>`;
+    const tag = { sent: ' · 申诉中', withdrawn: ' · 申诉已撤回', accepted: ' · 重新审核中' }[ap.state] || '';
+    const sub = `第 ${v.no} 版 · ${rv.date}审核${tag}`;
+    const edit = `<button class="kb" data-t="edit">${L.shown.some(L.at) ? '去改这一句' : '去改'}</button>`;
+    let btns = '';
+    if (ap.state === 'none') btns = edit + `<button class="tb no" data-t="disagree">我不同意</button>`;
+    else if (ap.state === 'sent') btns = edit + `<button class="tb" data-t="sent">申诉已提交</button>`;
+    else if (!back) btns = edit; // refused, withdrawn
     return `<div class="${PG}-sc"><div class="hd1">${backBtn}</div>
       <div class="H">${H}</div><div class="S">${sub}</div>
-      ${loose.map((n) => `<div class="bub top"><b>${esc(n.text)}</b><small>审核员</small></div>${reply}`).join('')}
-      ${marked.map(chap).join('')}
-      ${quiet.length ? `<div class="oth" aria-label="第 ${quiet.map((i) => i + 1).join('、')} 章没有意见">${quiet.map((i) => `<i aria-hidden="true">${i + 1}</i>`).join('')}<span aria-hidden="true">没有意见</span></div>` : ''}
-      </div><div class="${PG}-btm">${btns}</div>${sheetFrame(m)}`;
+      ${L.loose.map((n) => bubble(n, true)).join('')}
+      ${L.shown.map(chap).join('')}
+      ${L.quiet.length ? `<div class="oth" aria-label="第 ${L.quiet.map((i) => i + 1).join('、')} 章没有意见">${L.quiet.map((i) => `<i aria-hidden="true">${i + 1}</i>`).join('')}<span aria-hidden="true">没有意见</span></div>` : ''}
+      </div>${btns ? `<div class="${PG}-btm">${btns}</div>` : ''}${sheetFrame(m)}${alertHTML}`;
   }
   function midView(t, p, k) {
     return `<div class="${PG}-sc"><div class="hd1">${backBtn}</div><div class="mid"><b>${t}</b><p>${p}</p>${k === 'retry' ? '<button class="kb" data-t="retry">重试</button>' : '<button class="kb" data-t="back">返回</button>'}</div></div>`;
@@ -258,7 +299,7 @@
 
   P.page({
     id: PG, title: '版本', area: '主题工作室', route: null,
-    states: ['normal', 'older', 'confirm', 'restored', 'returned', 'note-plain', 'appeal', 'appeal-sent', 'appeal-accepted', 'appeal-refused', 'in-review', 'single', 'loading', 'error', 'closed'],
+    states: ['normal', 'older', 'confirm', 'restored', 'returned', 'note-plain', 'note-moved', 'appeal', 'appeal-sent', 'appeal-withdrawn', 'appeal-accepted', 'appeal-refused', 'in-review', 'single', 'loading', 'error', 'closed'],
     nav: false, tabbar: false, large: false,
     render: ({ state, params }) => {
       const m = modelFor(state, params), nt = viewOf(state, params) === 'note' && !['loading', 'error', 'closed'].includes(state);
@@ -286,6 +327,10 @@
         requestAnimationFrame(() => { host.classList.add('op'); const f = sh.querySelector('textarea,[data-t="reason"],[data-t="close"]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), reduce() ? 0 : 200); });
       };
       const repaintSheet = (focus) => { const sh = host.querySelector(`.${PG}-shx`); sh.innerHTML = m.sheet === 'restore' ? restoreSheet(m) : appealSheet(m); if (focus) { const el = sh.querySelector(focus); if (el) el.focus({ preventScroll: true }); } };
+      let alertFrom = null;
+      const alertIsOpen = () => { const a = host.querySelector(`.${PG}-al`); return !!(a && a.classList.contains('on')); };
+      const alertOpen = (from) => { alertFrom = from; const a = host.querySelector(`.${PG}-al`); a.classList.add('on'); a.querySelector('[data-t="wd-cancel"]').focus({ preventScroll: true }); };
+      const alertClose = (done) => { const a = host.querySelector(`.${PG}-al`); if (a) a.classList.remove('on'); if (!done && alertFrom && alertFrom.isConnected) alertFrom.focus({ preventScroll: true }); };
       const closeSheet = () => { m.sheet = null; host.classList.remove('op'); const sh = host.querySelector(`.${PG}-shx`); sh.setAttribute('aria-hidden', 'true'); if (opener && opener.isConnected) opener.focus({ preventScroll: true }); };
       host.addEventListener('click', (e) => {
         const b = e.target.closest('[data-t]'); if (!b || b.disabled) return;
@@ -306,11 +351,11 @@
           return;
         }
         if (k === 'edit') {
-          const v = returned(m), n = v && v.review.notes[0];
-          P.nav.push('studio2-editor', n && n.sentence ? { chapterID: 'c' + (n.chapter + 1), sentence: n.sentence } : {});
+          const v = returned(m), L = v && E.layout(v.review, m.chapters), n = L && L.shown.map(L.at).find(Boolean);
+          P.nav.push('studio2-editor', n ? { chapterID: 'c' + (n.chapter + 1), start: String(n.start), length: String(n.length), quote: n.quote } : {});
           return;
         }
-        if (k === 'disagree') { m.sheet = 'appeal'; openSheet('appeal', b); return; }
+        if (k === 'disagree') { if (!E.canAppeal(returned(m))) return; m.sheet = 'appeal'; openSheet('appeal', b); return; }
         if (k === 'sent') { m.sheet = 'sent'; openSheet('sent', b); return; }
         if (k === 'send') {
           const rv = note(m), t = host.querySelector(`.${PG}-shx .apt`).value;
@@ -325,11 +370,11 @@
           host.querySelector(`.${PG}-sc`).scrollTop = keep;
           return;
         }
-        if (k === 'withdraw') {
-          const rv = note(m); rv.appeal.state = 'none'; m.sheet = 'appeal';
-          repaintSheet('textarea');
-          const fr = document.createElement('div'); fr.innerHTML = noteView(m);
-          host.querySelector(`.${PG}-sc`).replaceWith(fr.querySelector(`.${PG}-sc`)); host.querySelector(`.${PG}-btm`).replaceWith(fr.querySelector(`.${PG}-btm`));
+        if (k === 'withdraw') { alertOpen(b); return; }
+        if (k === 'wd-cancel') { alertClose(); return; }
+        if (k === 'wd-ok') {
+          const rv = note(m); rv.appeal.state = 'withdrawn'; rv.appeal.text = '';
+          alertClose(true); closeSheet(); paint('[data-t="edit"]');
           P.toast('申诉已撤回');
           return;
         }
@@ -339,11 +384,13 @@
         if (!e.target.matches('.apt')) return;
         const rv = note(m); rv.appeal.text = e.target.value;
         const s = host.querySelector('.sd1'); s.disabled = !E.appealOK(e.target.value);
+        const c = host.querySelector('.cnt'); if (c) c.outerHTML = counter(e.target.value);
       });
       host.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && alertIsOpen()) { e.preventDefault(); alertClose(); return; }
         if (e.key === 'Escape' && m.sheet) { e.preventDefault(); closeSheet(); }
-        if (e.key === 'Tab' && m.sheet) { // keep focus inside the open sheet
-          const f = [...host.querySelectorAll(`.${PG}-shx button:not([disabled]),.${PG}-shx textarea`)]; if (!f.length) return;
+        if (e.key === 'Tab' && (m.sheet || alertIsOpen())) { // keep focus inside the open sheet or alert
+          const f = [...host.querySelectorAll(alertIsOpen() ? `.${PG}-al button` : `.${PG}-shx button:not([disabled]),.${PG}-shx textarea`)]; if (!f.length) return;
           const i = f.indexOf(document.activeElement);
           if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
         }
