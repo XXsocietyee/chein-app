@@ -17,6 +17,9 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     /// The server's refusal of the last create, shown as an alert; nil once dismissed.
     public private(set) var serverMessage: String?
     public func dismissServerMessage() { serverMessage = nil; onChange?() }
+    /// The order needs the number support is looking at; the checkout drops the one it sent and asks for it again.
+    public private(set) var reviewPhoneRefused = false
+    public func acknowledgeReviewPhoneRefusal() { reviewPhoneRefused = false; onChange?() }
     public private(set) var paymentExplanation: String?
     /// CLB-detail-11: the topic share card that opened this page. Used only when it names this topic.
     public var ticketAttribution: TopicClubShareLink?
@@ -130,6 +133,11 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
             guard stamp == generation, current else { return }; showReadback()
         } catch {
             guard stamp == generation, current else { return }
+            if error as? TopicSelfPlayFailure == .reviewPhoneRequired, let refused = pending, (try? journal.discardRefused(refused)) != nil {
+                // Refused before an order existed, so the lock goes and the person can link the number again.
+                pending = nil; phone = ""; phase = .editing; messageKey = nil; reviewPhoneRefused = true
+                onChange?(); return
+            }
             if case .refused(let message)? = error as? TopicSelfPlayFailure { serverMessage = message }
             phase = pending == nil ? .editing : .unknown
             messageKey = pending == nil ? "contextSelfPlay.notCreated" : "contextSelfPlay.unknown"

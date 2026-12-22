@@ -240,6 +240,16 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     /// `id == nil` adds a participant.
     func saveParticipant(id: String?, name: String, phone: String) async -> L15AWriteResult
     func deleteParticipant(id: String) async -> L15AWriteResult
+
+    /// Whether this server lets the signed-in member link or change a phone. False keeps the row as it was.
+    func phoneLinkOffered() async -> Bool
+    /// The link form for a sheet; nil when it cannot be offered.
+    func phoneLinkForm(finish: @escaping (CheinPhoneLinkResult) -> Void) -> AnyView?
+}
+
+public extension L15AccountProfileData {
+    func phoneLinkOffered() async -> Bool { false }
+    func phoneLinkForm(finish: @escaping (CheinPhoneLinkResult) -> Void) -> AnyView? { nil }
 }
 
 enum L15ALive {

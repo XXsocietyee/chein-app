@@ -297,11 +297,11 @@ import SwiftUI
 
 /// The outbox survives the app being closed: ids and counts only, never a name. It is kept per account and event,
 /// so the next person signed in on this phone never sends someone else's changes, and nothing is stored without an
-/// account. The app removes every entry at sign-out only (`clearAll`, or the same prefix). An expired session keeps
+/// account. The app removes every entry at sign-out or when the member changes (`clearAll`). An expired session keeps
 /// them: the key carries the account, so nobody else can read or send them, and when the same person signs in again
 /// they are read and sent as after a restart. A sign-in that runs out mid-evening must not lose the leader's counts.
 public enum LeadGroupOutboxStore {
-    /// Every key starts with this. `App/AppSession.swift` clears by it at sign-out; a test pins it.
+    /// Every key starts with this; a test pins it.
     public static let prefix = "lead-group.outbox."
 
     static func key(account: String, eventID: Int) -> String { "\(prefix)\(account).\(eventID)" }

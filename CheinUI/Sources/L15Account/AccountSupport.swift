@@ -210,6 +210,8 @@ struct AccountProfile {
     var stagedAvatar: Data? = nil
     var stagedWorkCount: Int = 0
     var stagedQR: Bool = false
+    /// A support case for joining two accounts is open (this session only; the server has no field for it yet).
+    var phoneJoining: Bool = false
     /// 常驻城市 (proto forms-1219g profile-edit picker). The live provider has no field for it yet, so it stays on
     /// this device for the session.
     var city: String = ""

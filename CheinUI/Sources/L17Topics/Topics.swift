@@ -313,6 +313,9 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
+        #if DEBUG
+        .task { if session.pageState.hasPrefix("link-"), !L17Live.isLive { session.present(.checkout) } }
+        #endif
         .onChange(of: state) { _, next in prep.seed(for: next, mode: prepMode) }
         .sheet(item: $selfPlay, onDismiss: { Task { await loadLive() } }) { $0.page }
         .alert(selfPlayRefusal?.text(lang) ?? "", isPresented: Binding(get: { selfPlayRefusal != nil }, set: { if !$0 { selfPlayRefusal = nil } })) {
@@ -2334,6 +2337,12 @@ struct L17CheckoutSheet: View {
     @State private var consentError = false
     @State private var paying = false
     @State private var consentTaps = 0
+    /// The link form pushed inside this sheet. This whole sheet is a prototype sample, so a simulated server answers it.
+    @State private var linking = false
+    @State private var linkState = "link-phone"
+    @State private var owned = false
+    @State private var linkSeeded = false
+    @State private var asksSupport = false
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -2351,10 +2360,6 @@ struct L17CheckoutSheet: View {
         let topic = cart.topic
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L17SheetHeader(title: L17Copy("确认订单", "Confirm order"), isComplete: missing == nil, missing: missing ?? L17Copy("请补全订单", "Finish the order"), onConfirm: pay) {
-                    session.dismissSheet()
-                }
-                .padding(.bottom, CheinRadius.s)
                 ZStack(alignment: .bottomLeading) {
                     L17TdArt(symbol: topic.symbol, picture: topic.cover)
                     LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
@@ -2377,7 +2382,7 @@ struct L17CheckoutSheet: View {
                 Button(action: { session.present(.buy) }) {
                     HStack(spacing: CheinRadius.s - 2) {
                         Circle().fill(CheinColor.success).frame(width: 10, height: 10)
-                        L17Text(L17Copy("\(cart.name.zh) × \(cart.qty)", "\(cart.name.en) × \(cart.qty)"), style: .subhead, weight: .semibold)
+                        L17Text(owned ? CheinPhoneLinkText.alreadyPurchased : L17Copy("\(cart.name.zh) × \(cart.qty)", "\(cart.name.en) × \(cart.qty)"), style: .subhead, weight: .semibold)
                         Spacer()
                         L17Text(L17Copy("¥\(unit)", "¥\(unit)"), style: .subhead)
                         L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
@@ -2410,6 +2415,7 @@ struct L17CheckoutSheet: View {
                             L17Text(L17Copy("手机号", "Phone"), style: .footnote, color: CheinColor.textSecondary)
                                 .frame(minWidth: CheinSpace.rowHeight + 2, alignment: .leading)
                             L17Text(phone.isEmpty ? L17Copy("绑定手机号", "Link a phone number") : L17Copy(phone, phone), style: .body, color: phone.isEmpty ? CheinColor.textSecondary : CheinColor.textPrimary)
+                                .accessibilityLabel(Text(phone.isEmpty ? CheinPhoneLinkText.linkRow.text(lang) : CheinPhoneLinkText.spoken(phone)))
                             Spacer()
                             L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
                         }
@@ -2546,7 +2552,7 @@ struct L17CheckoutSheet: View {
                         L17Text(L17Copy("\(cart.headcount) 人", cart.headcount == 1 ? "1 person" : "\(cart.headcount) people"), style: .caption, color: CheinColor.textTertiary)
                     }
                     if !L17Live.isLive {
-                        L17TdBusyPill(title: L17Copy("去支付", "Pay"), isComplete: missing == nil, busy: paying, action: pay)
+                        L17TdBusyPill(title: owned ? CheinPhoneLinkText.keepPlaying : L17Copy("去支付", "Pay"), isComplete: owned || missing == nil, busy: paying, action: owned ? keepPlaying : pay)
                     }
                 }
                 .padding(.top, CheinRadius.s)
@@ -2564,7 +2570,77 @@ struct L17CheckoutSheet: View {
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "rules-read" { session.report(L17Copy("已阅读", "Read")) }
         }
+        .navigationTitle(L17Copy("确认订单", "Confirm order").text(lang))
+        .l17InlineTitle()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(L17Copy("关闭", "Close").text(lang), systemImage: "xmark") { session.dismissSheet() }
+            }
+        }
+        .navigationDestination(isPresented: $linking) { linkForm }
+        .confirmationDialog(CheinPhoneLinkText.supportHours.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
+            Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
+        }
+        #if DEBUG
+        .onAppear(perform: seedLink)
+        #endif
     }
+
+    @ViewBuilder private var linkForm: some View {
+        #if DEBUG
+        CheinPhoneLinkSample.form?(linkState, true, linkFinished)
+        #endif
+    }
+
+    private func linkFinished(_ result: CheinPhoneLinkResult) {
+        linking = false
+        linkState = "link-phone"
+        switch result {
+        case .linked(let masked, let memberChanged):
+            phone = masked
+            // Consent belongs to an account.
+            if memberChanged { consent = false }
+            session.report(CheinPhoneLinkText.linked)
+        case .payWith(let masked): phone = masked
+        case .contactSupport:
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                asksSupport = true
+            }
+        case .expired: session.report(CheinPhoneLinkText.expired)
+        case .unavailable: session.report(CheinPhoneLinkText.unavailable)
+        case .signInAgain, .closed: break
+        }
+    }
+
+    private func keepPlaying() {
+        session.dismissSheets()
+        session.go(CheinLink.to("play-session"))
+    }
+
+    #if DEBUG
+    /// Review host: a `link-*` state of #667 on topic-detail, once per opened sheet.
+    private func seedLink() {
+        let state = session.pageState
+        guard state.hasPrefix("link-"), !linkSeeded else { return }
+        linkSeeded = true
+        if ["link-done", "link-done-empty", "link-done-switched", "link-owned"].contains(state) {
+            phone = CheinPhoneLinkSample.maskedPhone
+            owned = state == "link-owned"
+            promo = "CHENGYIN10"
+            promoOK = true
+            consent = state == "link-done" || state == "link-done-empty"
+            session.report(CheinPhoneLinkText.linked)
+        }
+        if state == "link-expired" { session.report(CheinPhoneLinkText.expired) }
+        guard CheinPhoneLinkSample.formStates.contains(state) else { return }
+        linkState = state
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            linking = true
+        }
+    }
+    #endif
 
     private var divider: some View {
         Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
@@ -2604,7 +2680,10 @@ struct L17CheckoutSheet: View {
 
     private func bindPhone() {
         if phone.isEmpty {
-            // QA-139: binding happens on the account's own profile page; never show an invented number as bound.
+            // QA-139: never show an invented number as bound. The sample form is for the review host only.
+            #if DEBUG
+            if !L17Live.isLive { linking = true; return }
+            #endif
             session.go("profile-edit")
         } else {
             session.report(L17Copy("手机号已绑定", "Phone number already linked"))

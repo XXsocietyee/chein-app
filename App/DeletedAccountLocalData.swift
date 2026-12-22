@@ -10,14 +10,21 @@ enum DeletedAccountLocalData {
     /// plans (`Studio2ResultsPlanStore`), place checks with their photos (`Studio2SiteStore`).
     static let studioFolders = ["Studio2Drafts", "Studio2Results", "Studio2Site"]
 
-    @MainActor static func remove(_ accountID: Int, root: URL? = nil, defaults: UserDefaults = .standard) {
+    /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
+    @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
         MyDataCopyCleanup.purge()
+        PlayNodesFileCache.shared.removeAll()
         QuestCertLabels.clearAll(defaults: defaults)
         LeadGroupOutboxStore.clearAll(defaults: defaults)
+    }
+
+    @MainActor static func remove(_ accountID: Int, root: URL? = nil, defaults: UserDefaults = .standard) {
+        clearCaches(defaults: defaults)
         guard let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
-        for name in studioFolders {
-            try? FileManager.default.removeItem(at: base.appendingPathComponent(name, isDirectory: true)
-                .appendingPathComponent(String(accountID), isDirectory: true))
-        }
+        for name in studioFolders { try? FileManager.default.removeItem(at: folder(name, accountID, in: base)) }
+    }
+
+    private static func folder(_ name: String, _ accountID: Int, in base: URL) -> URL {
+        base.appendingPathComponent(name, isDirectory: true).appendingPathComponent(String(accountID), isDirectory: true)
     }
 }
