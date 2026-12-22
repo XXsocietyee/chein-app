@@ -828,7 +828,7 @@ struct L01ThreadCard: View {
             symbol: liked ? "heart.fill" : "heart",
             count: likeCount,
             label: CheinCopy(zh: "赞", en: "Like"),
-            tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
+            tint: liked ? CheinColor.textPrimary : CheinColor.textSecondary,
             pop: likeTicks,
             spin: false
         ) {

@@ -371,7 +371,7 @@ struct L01HomeFeed: View {
         screenPage(Self.order[5]) { size in
             ZStack(alignment: .topLeading) {
                 RadialGradient(
-                    colors: [CheinColor.sealInk.opacity(0.42), CheinColor.sealInk.opacity(0.12), CheinColor.settingsGround],
+                    colors: [CheinColor.textPrimary.opacity(0.14), CheinColor.textPrimary.opacity(0.04), CheinColor.settingsGround],
                     center: .top,
                     startRadius: 0,
                     endRadius: size.height * 0.9
@@ -468,7 +468,7 @@ struct L01HomeFeed: View {
                 Button { go("xmas-hunt", params: ["city": city.id]) } label: {
                     Text(CheinCopy(zh: "进入", en: "Enter").text(lang))
                         .font(.chein(.subhead, weight: .heavy))
-                        .foregroundStyle(CheinColor.sealInk)
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, CheinSpace.titleToContent + 1)
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
@@ -766,7 +766,7 @@ private struct L01HomeConfetti: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let tones = [CheinColor.sealInk, CheinColor.warning, CheinColor.success, CheinColor.accent, CheinColor.destructive]
+        let tones = [CheinColor.textSecondary, CheinColor.warning, CheinColor.success, CheinColor.accent, CheinColor.textTertiary]
         return TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, size in

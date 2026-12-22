@@ -49,20 +49,20 @@ private extension CheinColor {
               blue: Double(rgb & 255) / 255, opacity: alpha)
     }
 
-    static let widgetTint = widget(0xF2C46D)
+    static let widgetTint = widget(0xD1D1D6)
     /// `.wg-ico.chein / .maps / .cam / .wx` home-screen icon art (gradient stops, glyph ink).
-    static let wgCheinTop = widget(0x2A3B66)
+    static let wgCheinTop = widget(0x3A3A3E)
     static let wgCheinBase = widget(0x0B0D14)
-    static let wgMapsTop = widget(0x3A4A3E)
-    static let wgMapsBase = widget(0x1B2420)
-    static let wgMapsInk = widget(0x7EE08A)
+    static let wgMapsTop = widget(0x3A3A3E)
+    static let wgMapsBase = widget(0x161618)
+    static let wgMapsInk = widget(0xD8D8DC)
     static let wgCamTop = widget(0x3A3A3E)
     static let wgCamBase = widget(0x161618)
     static let wgCamInk = widget(0xD8D8DC)
-    static let wgWxTop = widget(0x2C6FD6)
-    static let wgWxBase = widget(0x0E2A5C)
-    static let widgetNoteInk = widget(0xFFF3B0)
-    static let widgetNoteBorder = widget(0xFFD60A)
+    static let wgWxTop = widget(0x3A3A3E)
+    static let wgWxBase = widget(0x161618)
+    static let widgetNoteInk = widget(0xF2F2F7)
+    static let widgetNoteBorder = widget(0xD1D1D6)
 }
 
 /// Sky × appearance palette (`.wg-root[data-sky][data-ap]` CSS variables), built from CheinColor tokens.
@@ -156,7 +156,7 @@ struct L01WidgetLook: Equatable {
         switch look {
         case "clear": CheinColor.textPrimary.opacity(0.94)
         case "tinted": CheinColor.widgetTint
-        case "dark": CheinColor.widget(0xD4233B)
+        case "dark": CheinColor.widget(0x3A3A3C)
         default: CheinColor.collectionInk
         }
     }
@@ -410,7 +410,7 @@ private struct L01WidgetNote: View {
         .padding(.horizontal, CheinRadius.xs)
         .padding(.vertical, CheinRadius.xs - 2)
         .padding(1) // Reserve the CSS border inside the available annotation width.
-        .background(CheinColor.widget(0x141208, 0.86), in: CheinRadius.continuous(CheinRadius.xs))
+        .background(CheinColor.widget(0x141416, 0.86), in: CheinRadius.continuous(CheinRadius.xs))
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.xs))
         .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.widgetNoteBorder, lineWidth: 1))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -1280,7 +1280,7 @@ struct WidgetsGalleryPage: View {
             }
             if weather && !look.glassy {
                 Image(systemName: symbol)
-                    .symbolRenderingMode(.multicolor)
+                    .symbolRenderingMode(.monochrome)
                     .font(.chein(.title1))
             } else if symbol == "hexagon.fill" {
                 // `logo(34)`: the 城瘾 app icon carries the real mark
@@ -1330,7 +1330,7 @@ struct WidgetsGalleryPage: View {
 
     private var dock: some View {
         HStack(spacing: 0) {
-            ForEach(Array([("phone.fill", CheinColor.success), ("safari.fill", CheinColor.accent), ("message.fill", CheinColor.success), ("music.note", CheinColor.sealInk)].enumerated()), id: \.offset) { index, item in
+            ForEach(Array([("phone.fill", CheinColor.success), ("safari.fill", CheinColor.accent), ("message.fill", CheinColor.success), ("music.note", CheinColor.textPrimary)].enumerated()), id: \.offset) { index, item in
                 appIcon(item.0, tint: item.1)
                     .modifier(L01WidgetJiggle(on: session.jiggling, late: index % 2 == 0))
                     .frame(maxWidth: .infinity)
@@ -1790,6 +1790,7 @@ struct WidgetsGalleryPage: View {
             ForEach(items.indices, id: \.self) { i in
                 Image(systemName: items[i].0)
                     .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(items[i].1 ? CheinColor.primaryText : CheinColor.textPrimary)
                     .frame(width: well, height: well)
                     .background(items[i].1 ? items[i].2 : CheinColor.textPrimary.opacity(0.16), in: Circle())
             }
@@ -2311,7 +2312,7 @@ struct L01StandbyPair: View {
     }
 
     private var sealInk: Color { mono ? CheinColor.textPrimary.opacity(0.9) : (look.tinted ? CheinColor.widgetTint : CheinColor.primaryFill) }
-    private var sealGlyph: Color { mono ? CheinColor.surface : (look.tinted ? CheinColor.ground : CheinColor.accent) }
+    private var sealGlyph: Color { mono ? CheinColor.surface : (look.tinted ? CheinColor.ground : CheinColor.primaryText) }
 
     private var passport: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -2385,6 +2386,9 @@ struct L01StandbyPair: View {
     }
 }
 
+/// iOS's own StandBy night red (system rendering being imitated, not an app colour).
+private let l01StandbyNightRed = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+
 /// StandBy night mode: monochrome, then multiplied red (`.sb-in.night` + `.sb-red`).
 private struct L01WidgetNightRed: ViewModifier {
     let on: Bool
@@ -2394,7 +2398,7 @@ private struct L01WidgetNightRed: ViewModifier {
             content
                 .grayscale(1)
                 .contrast(1.2)
-                .colorMultiply(CheinColor.sealInk)
+                .colorMultiply(l01StandbyNightRed)
         } else {
             content
         }

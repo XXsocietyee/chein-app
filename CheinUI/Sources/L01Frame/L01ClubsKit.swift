@@ -127,11 +127,11 @@ struct L01ClubsSeal: View {
                     .stroke(CheinColor.secondaryFill, lineWidth: CheinRadius.xs * 0.3)
                 Circle()
                     .trim(from: 0, to: spinning ? 0.72 : progress)
-                    .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: CheinRadius.xs * 0.3, lineCap: .round))
+                    .stroke(CheinColor.textPrimary, style: StrokeStyle(lineWidth: CheinRadius.xs * 0.3, lineCap: .round))
                     .rotationEffect(.degrees(-90 + angle))
                 Text("印")
                     .font(.chein(.footnote, weight: .heavy))
-                    .foregroundStyle(CheinColor.sealInk)
+                    .foregroundStyle(CheinColor.textPrimary)
                     .opacity(Double(progress))
             }
             .frame(width: ring, height: ring)

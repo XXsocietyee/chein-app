@@ -191,7 +191,7 @@ fileprivate enum L01OnbFog {
             guard k >= 0, k < 1 else { continue }
             let c = CGPoint(x: r.fx * size.width + r.dx, y: r.fy * size.height + r.dy)
             // rgba(255,214,150,a): a pale warm light, not the system orange.
-            let warm = Color(red: 1, green: 214 / 255, blue: 150 / 255)
+            let warm = Color(red: 1, green: 1, blue: 1)
             let g = Gradient(colors: [warm.opacity(0.32 * (1 - k)), warm.opacity(0)])
             ctx.fill(
                 Path(ellipseIn: CGRect(x: c.x - 30, y: c.y - 30, width: 60, height: 60)),
@@ -474,7 +474,7 @@ fileprivate struct L01OnbInk: View {
     var body: some View {
         let shape = l01OnbInkShape(size * 0.21)
         return ZStack {
-            shape.fill(CheinColor.sealInk)
+            shape.fill(CheinPaper.seal)
                 .overlay(shape.stroke(CheinColor.primaryText.opacity(0.28), lineWidth: 4).blur(radius: 4).clipShape(shape))
                 .padding(paperEdge ? 3 : 0)
             Text(glyph)
@@ -1511,7 +1511,7 @@ struct OnbStampPage: View {
         VStack {
             HStack(spacing: 6) {
                 CheinRadius.continuous(4)
-                    .fill(CheinColor.sealInk)
+                    .fill(CheinColor.textPrimary)
                     .frame(width: CheinSpace.side, height: CheinSpace.side)
                 L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam Passport · 1 stamp"))
                     .font(.chein(.footnote, weight: .semibold))
@@ -2023,7 +2023,7 @@ fileprivate struct L01OnbPassport: View {
                 .aspectRatio(contentMode: .fill)
                 .frame(width: L01OnbM.passInk - 6, height: L01OnbM.passInk - 6)
                 .clipShape(shape)
-                .overlay(shape.strokeBorder(CheinColor.sealInk, lineWidth: 3))
+                .overlay(shape.strokeBorder(CheinPaper.seal, lineWidth: 3))
                 .frame(width: L01OnbM.passInk, height: L01OnbM.passInk)
                 .accessibilityHidden(true)
         } else {
@@ -2093,7 +2093,7 @@ fileprivate struct L01OnbHoldSeal: View {
                 .padding(5)
             Circle()
                 .trim(from: 0, to: p)
-                .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(CheinColor.textPrimary, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(5)
             Circle()
@@ -2102,8 +2102,8 @@ fileprivate struct L01OnbHoldSeal: View {
                 .overlay(Circle().strokeBorder(CheinColor.primaryFill.opacity(0.35), lineWidth: 1.5))
                 .padding(L01OnbM.holdFace)
             ZStack {
-                ghost.fill(CheinColor.sealInk.opacity(0.85 * Double(p)))
-                ghost.stroke(CheinColor.sealInk.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
+                ghost.fill(CheinPaper.seal.opacity(0.85 * Double(p)))
+                ghost.stroke(CheinColor.textPrimary.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
                     .padding(1.25)
                 Text(glyph)
                     .font(.chein(.largeTitle, weight: .black))
@@ -2185,7 +2185,7 @@ fileprivate struct L01OnbSealFace: View {
     var body: some View {
         let ink = l01OnbInkShape(22)
         return ZStack {
-            ink.fill(CheinColor.sealInk)
+            ink.fill(CheinPaper.seal)
                 .overlay(ink.stroke(CheinColor.primaryText.opacity(0.3), lineWidth: 8).blur(radius: 8).clipShape(ink))
                 .padding(5)
             Text(glyph)
@@ -2220,7 +2220,7 @@ fileprivate struct L01OnbSealBleed: View {
     var body: some View {
         Circle()
             .fill(RadialGradient(
-                colors: [CheinColor.sealInk.opacity(0.38), CheinColor.sealInk.opacity(0)],
+                colors: [CheinPaper.seal.opacity(0.13), CheinPaper.seal.opacity(0)],
                 center: .center,
                 startRadius: 0,
                 endRadius: L01OnbM.seal * 0.6

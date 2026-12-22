@@ -1150,7 +1150,7 @@ struct L01RowSwipe<Content: View>: View {
                 ForEach(actions.indices, id: \.self) { index in
                     let title = actions[index]
                     let destructive = title.zh == "删除" || title.zh == "拒绝" || title.zh == "撤回"
-                    swipeButton(title, fill: destructive ? CheinColor.destructive : CheinColor.accent) {
+                    swipeButton(title, fill: destructive ? CheinColor.destructive : CheinColor.swipeMute) {
                         if title.zh == "删除" {
                             onDelete()
                         } else {

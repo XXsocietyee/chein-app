@@ -235,7 +235,7 @@ struct L01ShellBody: View {
         let tint: Color
         switch session.widgetSky {
         case "dawn": tint = CheinColor.warning
-        case "dusk": tint = CheinColor.sealInk
+        case "dusk": tint = CheinColor.swipePin
         case "night": tint = CheinColor.accent
         default: tint = CheinColor.accent
         }
@@ -454,7 +454,7 @@ struct L01ShellBody: View {
         switch session.presence {
         case .online: CheinColor.success
         case .idle: CheinColor.warning
-        case .dnd: CheinColor.destructive
+        case .dnd: CheinColor.textSecondary
         case .invisible: CheinColor.textTertiary
         }
     }
@@ -505,7 +505,7 @@ struct L01ShellBody: View {
         switch item {
         case .online: CheinColor.success
         case .idle: CheinColor.warning
-        case .dnd: CheinColor.destructive
+        case .dnd: CheinColor.textSecondary
         case .invisible: CheinColor.textTertiary
         }
     }

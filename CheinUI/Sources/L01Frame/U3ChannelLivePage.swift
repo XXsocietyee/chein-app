@@ -445,10 +445,10 @@ struct U3ChannelLivePage: View {
     }
 
     private func swipeActs(_ chat: U3ChannelLiveChat) -> [L01ChanAct] {
-        var acts = [L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.accent) { read(chat) }]
+        var acts = [L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.swipeMute) { read(chat) }]
         if chat.canMute {
             acts.append(L01ChanAct(title: muteTitle(chat), symbol: chat.muted ? "bell.fill" : "bell.slash.fill",
-                                   fill: CheinColor.accent.opacity(0.55)) { mute(chat, !chat.muted) })
+                                   fill: CheinColor.swipePin) { mute(chat, !chat.muted) })
         }
         if chat.canRemove {
             acts.append(L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { askRemove(chat) })
