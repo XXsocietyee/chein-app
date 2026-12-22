@@ -1157,7 +1157,11 @@ struct U3ChannelChatView: View {
 
     /// Asks first; the report goes out only after 举报 is tapped.
     func reportLive(messageID: Int?) {
-        session.ask(CheinCopy(zh: "举报这条消息？", en: "Report this message?"),
+        // From 更多 no message was chosen: the engine reports the latest one the other person sent, and says so.
+        let title = messageID == nil
+            ? CheinCopy(zh: "举报对方最近发来的一条消息？", en: "Report the latest message they sent?")
+            : CheinCopy(zh: "举报这条消息？", en: "Report this message?")
+        session.ask(title,
                     message: CheinCopy(zh: "平台会查看这条消息。对方不会知道是谁举报的。", en: "We'll review the message. They won't know who reported it."),
                     confirm: CheinCopy(zh: "举报", en: "Report")) {
             Task { @MainActor in
