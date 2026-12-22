@@ -179714,6 +179714,23 @@
         }
       }
     },
+    "playkit.qa.keepGoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the right track"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方向对了"
+          }
+        }
+      }
+    },
     "playkit.qa.multiHint": {
       "extractionState": "manual",
       "localizations": {
