@@ -485,9 +485,6 @@ enum L19CityPetCopy {
     static let keep = CheinCopy(zh: "收进柜子", en: "Keep in the cabinet")
     static let done = CheinCopy(zh: "完成", en: "Done")
     static let letter = CheinCopy(zh: "收工信", en: "Day's letter")
-    static let stopsOf = { (done: Int, total: Int, lang: CheinLang) -> String in
-        lang == .en ? "\(done) of \(total) stops" : "\(total) 站去了 \(done) 站"
-    }
 }
 
 /// `.pet`: a soft grey glow behind the figure, black at the top under the bar.
