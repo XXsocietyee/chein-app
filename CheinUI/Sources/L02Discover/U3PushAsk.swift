@@ -51,11 +51,10 @@ struct U3PushFixedAuthorizer: U3PushAuthorizing {
 // MARK: - Copy
 
 enum U3PushCopy {
-    static let askTitle = CheinCopy(zh: "开始前叫你一声", en: "We’ll ping you before it starts")
-    static let askDetail = CheinCopy(zh: "还有退款、报名和新消息。", en: "Plus refunds, sign-ups and new messages.")
-    static let allow = CheinCopy(zh: "打开通知", en: "Turn on notifications")
+    static let askTitle = CheinCopy(zh: "活动开始提醒", en: "Event reminders")
+    static let allow = CheinCopy(zh: "开启通知", en: "Turn on notifications")
     static let later = CheinCopy(zh: "以后再说", en: "Not now")
-    static let sampleLabel = CheinCopy(zh: "通知示例", en: "Sample notification")
+    static let sampleLabel = CheinCopy(zh: "预览", en: "Preview")
     static let now = CheinCopy(zh: "现在", en: "now")
 }
 
@@ -77,12 +76,6 @@ struct U3PushAskSheet: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(U3PushCopy.askDetail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
                 Button(action: allow) {
                     Text(U3PushCopy.allow.text(lang))
                 }

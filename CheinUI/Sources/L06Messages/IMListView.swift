@@ -49,7 +49,7 @@ struct IMListView: View {
         L06Page(title: requestsOnly ? L06IMRequests.title : CheinCopy(zh: "消息", en: "Messages"), settings: false, root: !requestsOnly, trailing: {
             if !requestsOnly {
             HStack(spacing: CheinRadius.xs) {
-                L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), glass: true) {
+                L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New message"), glass: true) {
                     session.go(CheinLink.to("im-new"))
                 }
                 // QA-167: a system pull-down menu in the bar. The state-driven action sheet never presented from here.
@@ -233,7 +233,6 @@ struct IMListView: View {
                     if requestsOnly {
                         merchantStrip
                         banners
-                        L06IMRequests.Caption()
                     } else {
                         // The banners (`ui.offline()`) first, then the merchant strip.
                         banners
@@ -361,7 +360,7 @@ struct IMListView: View {
     private var empty: some View {
         Group {
             if requestsOnly {
-                L06StateBox(icon: "tray", title: CheinCopy(zh: "没有消息请求", en: "No message requests"))
+                L06StateBox(icon: "tray", title: CheinCopy(zh: "暂无请求", en: "No requests"))
             } else {
                 // im-list.js empty: `ui.empty({ icon: 'bubble', title: '还没有消息', action: 去发现找人 → clubs tab })`.
                 L06StateBox(icon: "bubble.left", title: CheinCopy(zh: "还没有消息", en: "No messages yet"), actionTitle: CheinCopy(zh: "去发现找人", en: "Find people")) {

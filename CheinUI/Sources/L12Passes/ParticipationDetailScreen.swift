@@ -517,6 +517,11 @@ struct ParticipationDetailScreen: View {
                     session.open(CheinLink.to("im-chat"), params: ["id": "sys"])
                 }
                 .padding(.vertical, L12Metric.tight)
+                Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
+                L12Cell(title: L12Copy.supportPhone.text(lang), subtitle: L12Copy.supportNumber.text(lang), symbol: "phone", chevron: true) {
+                    CheinSupportLine.call { session.supportCallFailed(lang: lang) }
+                }
+                .padding(.vertical, L12Metric.tight)
             }
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }

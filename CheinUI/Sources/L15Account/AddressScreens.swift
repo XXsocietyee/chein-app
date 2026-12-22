@@ -488,7 +488,7 @@ struct AddressEditScreen: View {
                     relationSheet = false
                 }
             }
-            CheinToggleField(hub.text(C("设为默认参与人", "Default participant")), isOn: $isDefault)
+            CheinToggleField(hub.text(C("设为默认参与人", "Default participant")), subtitle: hub.text(C("报名时自动选中", "Picked automatically at sign-up")), isOn: $isDefault)
         }
         Group {
             if phase == "submitting" {

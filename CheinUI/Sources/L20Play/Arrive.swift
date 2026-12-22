@@ -390,7 +390,7 @@ struct PlayScanPage: View {
             camera
         } else {
             VStack(spacing: CheinSpace.side) {
-                Txt("相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can enter the on-site number", align: .center)
+                Txt("相机不可用，请输入现场编号", en: "Camera unavailable. Enter the on-site number", align: .center)
                 PButton("手动输入", en: "Enter manually", kind: .secondary) {
                     scanning = false
                     session.setState("manual")
@@ -423,7 +423,7 @@ struct PlayScanPage: View {
                 refusal = message.isEmpty ? nil : message
                 session.setState("invalid")
             case .pending:
-                session.report(L20Copy.both("已提交，等服务器确认。不会算失败，也不会重复提交", "Sent. Waiting for the server. It isn't a failure and won't be sent twice"), haptic: .warning)
+                session.report(L20Copy.both("已提交，等待确认", "Sent. Awaiting confirmation"), haptic: .warning)
             case .unavailable:
                 session.report(L20Copy.both("这一站现在不能扫码到达", "This stop can't take a code right now"), haptic: .warning)
             }
@@ -509,7 +509,7 @@ struct PlayScanPage: View {
                 .transition(.opacity)
             Group {
                 if data != nil, ok {
-                    Txt(session.params["name"] ?? "服务器已确认这一站", en: session.params["name"] ?? "The server confirmed this stop", style: .footnote, role: .secondary, align: .center)
+                    Txt(session.params["name"] ?? "已确认这一站", en: session.params["name"] ?? "Stop confirmed", style: .footnote, role: .secondary, align: .center)
                 } else if data != nil, bad {
                     Txt(refusal ?? "这个码不属于这一站。走到站点再扫一次。", en: refusal ?? "This code isn't for this stop. Scan again at the stop.", style: .footnote, role: .secondary, align: .center)
                 } else {

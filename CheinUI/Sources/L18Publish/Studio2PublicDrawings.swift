@@ -113,7 +113,7 @@ struct Studio2PublicWhoDisc: View {
     }
 
     private var number: some View {
-        Text(verbatim: "\(share)")
+        Text(verbatim: "\(share)%")
             .font(.largeTitle.weight(.heavy))
             .monospacedDigit()
             .contentTransition(reduceMotion ? .identity : .numericText(value: Double(share)))
@@ -121,7 +121,7 @@ struct Studio2PublicWhoDisc: View {
     }
 
     private var unit: some View {
-        Text(english ? "/ 100 team leaders see it" : "/ 100 个队长看得到")
+        Text(english ? "Reach" : "公开范围")
             .font(.subheadline)
             .foregroundStyle(.secondary)
     }

@@ -205,6 +205,9 @@ enum L14Copy {
     static let stageDoneBody = CheinCopy(zh: "失败时金额全部退回可提现余额。", en: "On failure, the full amount returns to your withdrawable balance.")
     static let liveSupport = CheinCopy(zh: "在线客服", en: "Live support")
     static let liveSupportDetail = CheinCopy(zh: "在消息里联系城瘾客服", en: "Message Chein support")
+    static let phoneSupport = CheinCopy(zh: "电话客服", en: "Phone support")
+    static let phoneNumber = CheinCopy(zh: CheinSupportLine.display, en: CheinSupportLine.display)
+    static let callUnavailable = CheinCopy(zh: "这台设备无法拨号，号码已复制", en: "This device can’t place calls. Number copied")
     static let feedback = CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")
     static let feedbackDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in \"My complaints\" after submitting")
 
@@ -244,6 +247,7 @@ enum L14Copy {
     static let personName = CheinCopy(zh: "姓名", en: "Name")
 
     // r2 page-parity pass (12-20): invoice-title-edit reference.
+    static let titleEditSubtitle = CheinCopy(zh: "开票时选用，可设一个默认", en: "Pick one when you request an invoice; set one as default")
     static let companyHintShort = CheinCopy(zh: "与营业执照一致", en: "Matches the business license")
     static let taxHintShort = CheinCopy(zh: "统一社会信用代码", en: "Unified social credit code")
     // proto zzzzz-forms-1219g/10-forms.js W('invoice-title-edit').

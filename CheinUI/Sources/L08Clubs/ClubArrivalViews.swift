@@ -31,6 +31,8 @@ struct ClubArrivalInvite: Equatable {
     var signedIn: Bool = true
     /// 看相册 under an ended event (batch 10, meetup-album): only when there is an album source.
     var album: Bool = false
+    /// A guest list this page can open (谁会去). Without one the row is plain text, not a button.
+    var guestList: Bool = false
     /// Where 我去 is answered; the terms line shows only when it is this page.
     var replyPlace: ClubArrivalReplyPlace = .here
     /// The text the system share sheet sends (title and the existing share link).
@@ -133,7 +135,7 @@ struct ClubArrivalInvitationView: View {
     // MARK: who is going (count, free places and faces as the server gave them)
 
     @ViewBuilder private var who: some View {
-        if invite.signedIn {
+        if invite.signedIn && invite.guestList {
             Button { act(.guests) } label: {
                 HStack(spacing: 11) {
                     faces
@@ -159,9 +161,11 @@ struct ClubArrivalInvitationView: View {
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
             }
-            Text(subLine.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(Color.white.opacity(0.78))
+            if !subLine.text(lang).isEmpty {
+                Text(subLine.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(Color.white.opacity(0.78))
+            }
         }
     }
 
@@ -208,17 +212,17 @@ struct ClubArrivalInvitationView: View {
 
     private var subLine: CheinCopy {
         switch invite.over {
-        case .ended: return CheinCopy(zh: "照片只给去过的人看", en: "Photos are for people who went")
-        case .cancelled: return CheinCopy(zh: "这场不办了", en: "This event is off")
+        case .ended: return CheinCopy(zh: "", en: "")
+        case .cancelled: return CheinCopy(zh: "", en: "")
         case nil: break
         }
         if rsvp.mine { return CheinCopy(zh: "有你", en: "Including you") }
         if invite.full || rsvp.free(cap: invite.cap) == 0 {
-            if rsvp.queued { return CheinCopy(zh: "满了 · 你排第 \(rsvp.queue + 1)", en: "Full · you're #\(rsvp.queue + 1) on the waitlist") }
-            if rsvp.queue > 0 { return CheinCopy(zh: "满了 · \(rsvp.queue) 人在排队", en: "Full · \(rsvp.queue) waiting") }
-            return CheinCopy(zh: "满了", en: "Full")
+            if rsvp.queued { return CheinCopy(zh: "已满 · 候补第 \(rsvp.queue + 1) 位", en: "Full · #\(rsvp.queue + 1) on waitlist") }
+            if rsvp.queue > 0 { return CheinCopy(zh: "已满 · 候补 \(rsvp.queue) 人", en: "Full · \(rsvp.queue) on waitlist") }
+            return CheinCopy(zh: "已满", en: "Full")
         }
-        if let free = rsvp.free(cap: invite.cap) { return CheinCopy(zh: "还有 \(free) 个位子", en: "\(free) places left") }
+        if let free = rsvp.free(cap: invite.cap) { return CheinCopy(zh: "剩余 \(free) 位", en: "\(free) spots left") }
         return CheinCopy(zh: "", en: "")
     }
 
@@ -227,7 +231,7 @@ struct ClubArrivalInvitationView: View {
     @ViewBuilder private var actions: some View {
         VStack(spacing: 0) {
             if rsvp.refused {
-                Text(CheinCopy(zh: "没成，再试一次", en: "That didn't work. Try again.").text(lang))
+                Text(CheinCopy(zh: "未成功，请重试", en: "Failed. Try again").text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity)
@@ -240,7 +244,10 @@ struct ClubArrivalInvitationView: View {
                         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                         .padding(.top, 9)
                 }
-                foot(invite.over == .ended ? CheinCopy(zh: "这场已经结束", en: "This event has ended") : CheinCopy(zh: "已付的钱原路退回", en: "Payments go back the way they came"))
+                if invite.over == .cancelled, invite.price != nil {
+                    // Only an event that had a price has money to give back.
+                    foot(CheinCopy(zh: "已付的钱原路退回", en: "Payments go back the way they came"))
+                }
             } else if rsvp.mine {
                 HStack(spacing: 9) {
                     Button { act(.calendar) } label: {
@@ -248,19 +255,18 @@ struct ClubArrivalInvitationView: View {
                     }
                     .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                     ShareLink(item: invite.share) {
-                        Label(CheinCopy(zh: "叫朋友", en: "Invite friends").text(lang), systemImage: "square.and.arrow.up")
+                        Label(CheinCopy(zh: "邀请好友", en: "Invite").text(lang), systemImage: "square.and.arrow.up")
                     }
                     .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                 }
                 textButton(CheinCopy(zh: "不去了", en: "Not going"), .undo)
             } else if rsvp.queued {
-                Button {} label: { Text(CheinCopy(zh: "在排队", en: "On the waitlist").text(lang)) }
+                Button {} label: { Text(CheinCopy(zh: "候补中", en: "On waitlist").text(lang)) }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(true)
-                textButton(CheinCopy(zh: "不排了", en: "Leave the waitlist"), .unqueue)
+                textButton(CheinCopy(zh: "退出候补", en: "Leave waitlist"), .unqueue)
             } else if invite.full || rsvp.free(cap: invite.cap) == 0 {
-                primary(CheinCopy(zh: "排队候补", en: "Join the waitlist"), .queue)
-                foot(CheinCopy(zh: "有人不去了，按顺序补上", en: "If someone drops out, the next in line gets the place"))
+                primary(CheinCopy(zh: "加入候补", en: "Join waitlist"), .queue)
             } else if let price = invite.price {
                 primary(CheinCopy(zh: "我去 · \(price)", en: "I'm going · \(price)"), invite.signedIn ? .pay : .login)
                 if let refund = invite.refundLine { foot(refund) }
@@ -465,20 +471,16 @@ struct ClubArrivalStampView: View {
             if stamp != nil {
                 Button { onAfterYes() } label: { Text(CheinCopy(zh: "看安排", en: "See the plan").text(lang)) }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                Text(CheinCopy(zh: "放进护照了", en: "Added to your passport").text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(Color.white.opacity(0.64))
-                    .frame(minHeight: CheinHit.minimum)
             } else if !waiting {
                 if let action = words.action {
                     Button { onAction(action) } label: { Text(label(action).text(lang)) }
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 }
                 if answer == .noPermission {
-                    link(CheinCopy(zh: "去设置里打开定位", en: "Turn on location in Settings")) { onAction(.settings) }
+                    link(CheinCopy(zh: "定位设置", en: "Location Settings")) { onAction(.settings) }
                 }
                 if codeOffered && words.action != .code {
-                    link(CheinCopy(zh: "没信号？输入领队的码", en: "No signal? Enter the leader's code")) { onAction(.code) }
+                    link(CheinCopy(zh: "输入签到码", en: "Enter code")) { onAction(.code) }
                 }
             }
         }
@@ -499,12 +501,12 @@ struct ClubArrivalStampView: View {
     private func label(_ action: ClubArrivalWords.Action) -> CheinCopy {
         switch action {
         case .meetingPoint: CheinCopy(zh: "去集合点", en: "Go to the meeting point")
-        case .code: CheinCopy(zh: "输入领队的码", en: "Enter the leader's code")
+        case .code: CheinCopy(zh: "输入签到码", en: "Enter code")
         case .nextEvent: CheinCopy(zh: "看下一场", en: "See the next one")
         case .invitation: CheinCopy(zh: "看邀请", en: "See the invitation")
-        case .retry: CheinCopy(zh: "再试一次", en: "Try again")
+        case .retry: CheinCopy(zh: "重试", en: "Try again")
         case .login: CheinCopy(zh: "登录", en: "Log in")
-        case .settings: CheinCopy(zh: "去设置里打开定位", en: "Turn on location in Settings")
+        case .settings: CheinCopy(zh: "定位设置", en: "Location Settings")
         }
     }
 }
@@ -581,9 +583,9 @@ struct ClubArrivalCodeView: View {
             VStack(spacing: 0) {
                 ring
                     .padding(.top, 24)
-                // A refusal or no answer names itself (码不对, 没收到回答…); the six characters stay in the field.
+                // A refusal or no answer names itself (签到码错误, 未确认…); the six characters stay in the field.
                 Text(answer.flatMap { $0.isYes ? nil : ClubArrivalWords.of($0, place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""), zone: zone).title.text(lang) }
-                     ?? CheinCopy(zh: "领队手机上的码", en: "The code on the leader's phone").text(lang))
+                     ?? CheinCopy(zh: "签到码", en: "Check-in code").text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)

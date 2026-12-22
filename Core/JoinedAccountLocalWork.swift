@@ -7,9 +7,11 @@ import Foundation
 /// - `Studio2Drafts/<account>/<draft>.json` and `<draft>-media/`
 /// - `Studio2Results/<account>/<draft>.json`
 /// - `Studio2Site/<account>/<draft>/`
+/// - `PostComposeDrafts/<account>/draft.json`: one post draft per account
 public enum JoinedAccountLocalWork {
     public static let folders = ["Studio2Drafts", "Studio2Results", "Studio2Site"]
     private static let suffixes = [".json", "-media"]
+    private static let postFolder = "PostComposeDrafts", postDraft = "draft.json"
 
     /// Nothing is ever overwritten or deleted. A file that cannot be moved stays where it was; false when that happened.
     @discardableResult
@@ -44,6 +46,15 @@ public enum JoinedAccountLocalWork {
                     try files.moveItem(at: source, to: destination)
                 } catch { moved = false }
             }
+        }
+        // An account has room for one post draft, so the kept account's own one wins and the other stays where it was.
+        let post = url(base, postFolder, old).appendingPathComponent(postDraft)
+        if files.fileExists(atPath: post.path) {
+            let folder = url(base, postFolder, kept)
+            do {
+                try files.createDirectory(at: folder, withIntermediateDirectories: true)
+                try files.moveItem(at: post, to: folder.appendingPathComponent(postDraft))
+            } catch { moved = false }
         }
         return moved
     }
