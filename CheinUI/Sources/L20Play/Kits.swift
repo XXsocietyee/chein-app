@@ -510,6 +510,7 @@ private struct FidALetter: View {
 }
 
 struct HangmanKit: View {
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var letter = ""
     @State private var verdict: (Bool, String, String)?
@@ -525,6 +526,10 @@ struct HangmanKit: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, CheinSpace.cardGap / 2)
+            // VoiceOver reads the sign as one word with the gap: 步、空、里.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(lang == .en ? "Sign: Bu, blank, Li" : "牌子：步，空格，里"))
+            .accessibilityValue(Text(letter.isEmpty ? "" : (lang == .en ? "Filled with \(letter)" : "填了 \(letter)")))
             Flow {
                 ForEach(letters, id: \.self) { item in
                     FidALetter(text: item) {
