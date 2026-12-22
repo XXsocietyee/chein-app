@@ -104,9 +104,9 @@ public enum PlayClientCapabilities {
     static let base = ["chapter.blocks", "station.list", "media.image", "media.audio", "media.photo",
                        "location.gps", "route.branch", "theme.runtime"]
     /// Advanced sections rendered by `PlayKitScreenKind` plus the own-sheet kits in `PlayAdvancedView`
-    /// (Questo hangman, r17 mixer and barter). Those are not second screen kinds.
+    /// (Questo hangman, r17 mixer and barter, r17 deduction kits). Those are not second screen kinds.
     static var gameSections: [String] {
-        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman", "mixer", "barter"]).map { "game." + $0.lowercased() }
+        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman", "mixer", "barter"] + DeductionKitKind.allCases.map(\.rawValue)).map { "game." + $0.lowercased() }
     }
     public static var keys: [String] {
         Array(Set(base + storyBlocks.map { "chapter.blocks." + $0 } + answers + kitAnswers + sensors + features + gameSections)).sorted()
