@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 import SwiftUI
 
@@ -60,6 +61,8 @@ struct L19LanguageNoticeGate<Game: View>: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.l19LanguageNoticeStore) private var store
+    /// nil in previews and the review host: their screenshots show the game, not the notice.
+    @Environment(\.cheinSessionPage) private var sessionPage
     /// Play was chosen, or the game was already showing, on this visit (the store answers for later visits).
     @State private var cleared = false
     @State private var asking = true
@@ -70,7 +73,7 @@ struct L19LanguageNoticeGate<Game: View>: View {
     }
 
     private var due: Bool {
-        !cleared && L19LanguageNotice.asks(pageID: model.pageID, state: model.state, lang: lang, seen: store.seen)
+        sessionPage != nil && !cleared && L19LanguageNotice.asks(pageID: model.pageID, state: model.state, lang: lang, seen: store.seen)
     }
 
     var body: some View {

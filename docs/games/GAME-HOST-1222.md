@@ -98,4 +98,4 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 
 - App language English: the first time each game is opened, a system alert: `This game is in Chinese` /
   `The game itself has no English version yet.` with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
-- The rows in 关于 say `In Chinese` in English.
+- The rows in 关于 say `Local game · In Chinese` in English (the owner wants the games labelled 本地试玩 / Local game).

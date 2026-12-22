@@ -53,6 +53,8 @@ class LanguageNotice(unittest.TestCase):
     def test_only_the_city_games_arm_has_the_notice(self):
         root = code('CheinUI/Sources/L19Games/L19Root.swift')
         self.assertEqual(root.count('L19LanguageNoticeGate'), 1)
+        # one gate per page: an answer for one game never counts for the next one
+        self.assertRegex(root, r'L19LanguageNoticeGate \{ L19GameShell\(\) \}\s+\.id\(model\.pageID\)')
         play = case_body(root, 'case "play-session":')
         self.assertNotIn('L19LanguageNoticeGate', play)
 
@@ -82,7 +84,7 @@ class LanguageNotice(unittest.TestCase):
 
     def test_about_rows_say_in_chinese(self):
         about = code('CheinUI/Sources/L15Account/AboutScreen.swift')
-        self.assertIn('value: C("本地试玩", "In Chinese")', about)
+        self.assertIn('value: C("本地试玩", "Local game · In Chinese")', about)
         self.assertNotIn('"Local game"', about)
 
 
