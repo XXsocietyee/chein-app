@@ -16,6 +16,8 @@ struct L01MeLive: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var live: CheinLoad<L01LiveProfile> = .loading
+    /// Set only while the pass is for sale to this member (US App Store).
+    @State private var pass: CheinPassEntry?
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -65,6 +67,11 @@ struct L01MeLive: View {
             } else {
                 await load()
             }
+        }
+        .task(id: account.id) {
+            pass = nil
+            guard previewProfile == nil, let entry = await CheinPassSale.data?.passEntry(), !Task.isCancelled else { return }
+            pass = entry
         }
     }
 
@@ -142,8 +149,19 @@ struct L01MeLive: View {
                               sub: t("主题、模板与草稿", "Themes, templates and drafts"),
                               action: { session.open("my-projects") })
             }
+            if let pass { passRow(pass) }
         }
         .padding(.top, 24)
+    }
+
+    private func passRow(_ pass: CheinPassEntry) -> some View {
+        CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+            CheinPaperA1Row(lead: .icon("ticket.fill", tint: CheinPaper.tintGold), title: t("城瘾通行证", "Chein Pass"),
+                            sub: pass.validTo.map { t("有效期至 \($0)", "Valid until \($0)") },
+                            action: { session.open("market-membership") })
+        }
+        .accessibilityIdentifier("me.pass")
+        .padding(.top, 16)
     }
 
     @ViewBuilder

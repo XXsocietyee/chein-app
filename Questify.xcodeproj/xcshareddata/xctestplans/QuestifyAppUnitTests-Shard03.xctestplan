@@ -43,6 +43,7 @@
         "Adapt6PublisherCancelTests",
         "AppSessionPhoneLinkTests",
         "AppStoreSubmissionReadinessSectionViewTests",
+        "ApplePassAppTests",
         "ApprovedReleaseAuthorPresentationTests",
         "ApprovedReleaseCompositionTests",
         "ApprovedReleaseOriginalRecoveryTests",

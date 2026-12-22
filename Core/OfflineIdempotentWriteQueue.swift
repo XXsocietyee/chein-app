@@ -46,7 +46,7 @@ public enum BackendIdempotentWriteRouteCatalog {
         "/api/marketing/product/activate", "/api/club/settlement/", "/api/club/personal-receiver/",
         "/api/merchant/payout-account/", "/api/cart/", "/api/mod-commerce/", "/api/fund/preflight",
         "/api/coupon/publish", "/api/coupon/stop", "/api/coop/deposit/", "/api/invoice/",
-        "/api/platform-pass/orders", "/api/rewards/noncash/claims/recover",
+        "/api/platform-pass/orders", "/api/platform-pass/apple/", "/api/rewards/noncash/claims/recover",
         "/api/ai/npc/voice-chat", "/api/video-bounty/accrual"
     ]
 

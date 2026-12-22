@@ -118,10 +118,12 @@ final class ExternalGameReviewClientTests: XCTestCase {
         XCTAssertEqual(
             ChinaReviewedRouteCapability.externalGameGrantKey("/api/external-game/catalog/rpg.one/package"),
             "/api/external-game/catalog/{}/package")
-        // G7-routes (82eda3a66, docs/parity-g7/backend-absent-grant-paths.txt): no /api/external-game controller on
-        // chengyin master or wave2-1130, so the owner grant stays recorded but production refuses the call.
+        // Release route review 12-22: chengyin master (ebff74be) serves ApiExternalGameController (`@PostMapping("/reports")`
+        // under `/api/external-game`), so the G7 family row was wrong and the owner grant admits the report. The children
+        // master does not serve (sessions, orders, monetization, bindings, summaries) stay refused.
         XCTAssertTrue(ChinaReviewedRouteCapability.externalGameOwnerGrant.contains("/api/external-game/reports"))
-        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/external-game/reports"))
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/external-game/reports"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/external-game/sessions/start"))
         XCTAssertTrue(ChinaReviewedRouteCapability.externalGameOwnerGrant.contains("/api/external-game/signing-key"))
         XCTAssertEqual(
             ChinaReviewedRouteCapability.externalGameGrantKey("/api/external-game/sessions/EGS_abc/result"),

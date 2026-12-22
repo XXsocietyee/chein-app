@@ -4,7 +4,15 @@
 /api/channels/
 /api/city-game/
 /api/city-value/
-/api/external-game/
+/api/external-game/catalog/{}/monetization
+/api/external-game/creator/summary
+/api/external-game/entitlements/mine
+/api/external-game/nodes/{}/binding
+/api/external-game/orders
+/api/external-game/orders/{}
+/api/external-game/orders/{}/confirm-test
+/api/external-game/sessions/start
+/api/external-game/sessions/{}/result
 /api/friend/
 /api/guilds/
 /api/invite/

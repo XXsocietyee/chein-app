@@ -1,18 +1,23 @@
 import Foundation
 
 /// Acceptance R2 F-14. Routes the China production backend does not serve yet (true gaps in `RePoint10Routes`) but the
-/// TEST backend does: the topic edit-request (publish / cloud-draft) receipts and publish-status. A DEBUG
-/// `--e2e-test-host` run names the production base URL and only rewrites it to the TEST host after every route guard has
-/// run, so the production route table refused them and the topic review sheet fell back to "发布暂不可用".
+/// TEST backend does: the topic edit-request (publish / cloud-draft) receipts. A DEBUG `--e2e-test-host` run names the
+/// production base URL and only rewrites it to the TEST host after every route guard has run, so the production route
+/// table refused them and the topic review sheet fell back to "发布暂不可用".
 ///
 /// Only the DEBUG E2E composition turns this on (`RegionalLaunchConfiguration.composition`). Release compiles a constant
 /// false, so production never admits these paths. No path here moves money.
+///
+/// Release route review 12-22: every route here that chengyin `origin/master` serves moved to
+/// `ReleaseReviewedRouteAdmission`, which Release admits (publish-status, the QA round 13 signed-in routes, the
+/// signed-in community reads). What stays is what master does not serve, plus the guest community read (owner decision
+/// #15 names the TEST host). `Tests/ContractChecks/check_release_routes.py` fails when master starts serving an entry here.
 public enum TestHostOnlyRouteAdmission {
+    /// Not on chengyin master (no `edit-requests` mapping in any controller; `.missing` in the route table).
     public static let rawPaths: [String] = [
         "/api/topic/edit-requests/read",
         "/api/topic/edit-requests/submit",
-        "/api/topic/edit-requests/resume-post-processing",
-        "/api/topic/publish-status"
+        "/api/topic/edit-requests/resume-post-processing"
     ]
     public static let paths: Set<String> = Set(rawPaths.map(ChinaReviewedRouteCapability.normalized))
 
@@ -48,90 +53,11 @@ public enum TestHostOnlyRouteAdmission {
         return admitsCommunityRead(relative: relative, method: request.httpMethod, body: request.httpBody)
     }
 
-    /// QA round 13 (12-20): signed-in player routes the mini-program calls and the TEST backend serves (controller checked
-    /// in XXsocietyee/chengyin), which the production lease table refused on the TEST host with `notConfigured`. Each entry
-    /// is `METHOD /normalized/path` (numeric segments are `{}`). Admitted only on the TEST host, only with the signed-in
-    /// viewer's own token; Release compiles `testHostActive` to false, so production never admits these. No path moves money.
-    public static let signedInRawRoutes: [String] = [
-        // QA-166 post / comment report (ApiCommunityPostController @PostMapping("/reports"); MP square report sheet).
-        "POST /api/v1/community/reports",
-        // QA-170 帖文处置与申诉 appeal (ApiCommunityPostController @PostMapping("/appeals"); MP post-governance submit).
-        // The list read GET /api/v1/community/me/enforcements is already admitted as a TEST-host community read (OD #15).
-        "POST /api/v1/community/appeals",
-        // QA-171 profile save: nickname / bio / preferences (ApiUmsMemberController @RequestMapping("/api/user") @PostMapping("/update");
-        // MP gerenziliao save). Avatar / picture uploads (api/common/uploadOSS) stay on the player write grant's avatar approval.
-        "POST /api/user/update",
-        // QA-161 merchant workbench reads (切换到商家端 → MerchantHomeView): access, overview cards, upcoming runs, orders
-        // (ApiMerchantOperatorController @PostMapping("/access/me"); ApiMerchantController @RequestMapping("/api/merchant")
-        // /dashboard /todo-summary /events /upcoming-runs /orders /coupon-summary /marketing-home).
-        "POST /api/merchant/access/me",
-        "POST /api/merchant/dashboard",
-        "POST /api/merchant/todo-summary",
-        "POST /api/merchant/events",
-        "POST /api/merchant/upcoming-runs",
-        "POST /api/merchant/orders",
-        "POST /api/merchant/coupon-summary",
-        "POST /api/merchant/marketing-home",
-        // QA-161 merchant ledger / settlement / verify records, display only (ApiMerchantController /finance/overview
-        // /finance/redemptions /finance/redemption-detail /finance/settlement-entries /finance/public-transfer-batches
-        // /finance/public-transfer-batch-detail; ApiMerchantDeskController /arrivals/today). No path moves money.
-        "POST /api/merchant/finance/overview",
-        "POST /api/merchant/finance/redemptions",
-        "POST /api/merchant/finance/redemption-detail",
-        "POST /api/merchant/finance/settlement-entries",
-        "POST /api/merchant/finance/public-transfer-batches",
-        "POST /api/merchant/finance/public-transfer-batch-detail",
-        "POST /api/merchant/desk/arrivals/today",
-        // QA-161 merchant aftercare / customers / reviews / team reads (ApiMerchantAftercareController /list /detail
-        // /manual-case-detail; ApiMerchantCrmController /customers/list /customers/{customerMemberId}/detail;
-        // ApiMerchantReviewController /manage; ApiMerchantOperatorController /operators/list /operators/roles).
-        "POST /api/merchant/aftercare/list",
-        "POST /api/merchant/aftercare/detail",
-        "POST /api/merchant/aftercare/manual-case-detail",
-        "POST /api/merchant/crm/customers/list",
-        "POST /api/merchant/crm/customers/{}/detail",
-        "POST /api/merchant/reviews/manage",
-        "POST /api/merchant/operators/list",
-        "POST /api/merchant/operators/roles",
-        // QA-161 merchant brand-center reads (ApiMerchantController /info /business-status /coop-profile /npc/profile
-        // /npc/voice/status; ApiMerchantNodeController @RequestMapping("/api/merchant/city-node") /list;
-        // ApiPredictSettleController @RequestMapping("/api/merchant/predict") /inbox).
-        "POST /api/merchant/info",
-        "POST /api/merchant/business-status",
-        "POST /api/merchant/coop-profile",
-        "POST /api/merchant/npc/profile",
-        "POST /api/merchant/npc/voice/status",
-        "POST /api/merchant/city-node/list",
-        "POST /api/merchant/predict/inbox",
-        // QA-175 game import: 导入游戏 → 提交审核 / 我的提交 / 已发布目录 (ApiExternalGameController @RequestMapping("/api/external-game"):
-        // @PostMapping("/submissions"), @GetMapping("/submissions/mine"), @GetMapping("/submissions/{id}"),
-        // @PostMapping("/submissions/{id}/cancel"), @PostMapping("/submissions/{id}/resubmit"), @GetMapping("/catalog"),
-        // @GetMapping("/signing-key")). Catalog game ids are not numeric, so catalog/{gameId} detail + package stay refused.
-        "POST /api/external-game/submissions",
-        "GET /api/external-game/submissions/mine",
-        "GET /api/external-game/submissions/{}",
-        "POST /api/external-game/submissions/{}/cancel",
-        "POST /api/external-game/submissions/{}/resubmit",
-        "GET /api/external-game/catalog",
-        "GET /api/external-game/signing-key",
-        // QA-190 DM send (ApiImController @RequestMapping("/api/im") @PostMapping("/send") and @PostMapping("/send-receipt");
-        // MP pages/im/chat sendText → im/send, then send-receipt for the same client_message_id).
-        "POST /api/im/send",
-        "POST /api/im/send-receipt",
-        // QA-191 club 进入频道 (ApiClubController @RequestMapping("/api/club") @PostMapping("/chat"), JSON {"id"}; MP club detail
-        // enterChat). Members only; the server creates the group on first entry.
-        "POST /api/club/chat",
-        // QA-260 finished-walk tile archive (ApiRoamController @RequestMapping("/api/roam") @PostMapping("/session/records"),
-        // form sessionId / clientSessionKey / records; MP pages/roam/index _archiveFinishedRecords). Refused before with notConfigured.
-        "POST /api/roam/session/records",
-        // QA-165 member / activity report (ApiCommunityTrustController @RequestMapping("/api/community-trust")
-        // @PostMapping("/reports/submit"); MP report sheet). The taxonomy read stays where it is.
-        "POST /api/community-trust/reports/submit",
-        // QA-192 设置 › 投诉建议 reads (ApiCoopController @RequestMapping("/api/coop") @PostMapping("/complaint/topics") and
-        // @PostMapping("/complaint/mine"); MP subpackageMember/complaint). The report write keeps its WP-06 approval.
-        "POST /api/coop/complaint/topics",
-        "POST /api/coop/complaint/mine",
-    ]
+    /// QA round 13 (12-20) listed signed-in player routes here that the TEST backend serves. Each entry is
+    /// `METHOD /normalized/path` (numeric segments are `{}`), admitted only on the TEST host with the signed-in viewer's
+    /// own token. All of them are served by chengyin master, so they moved to `ReleaseReviewedRouteAdmission`; a new
+    /// entry belongs here only while master does not serve it. No path here may move money.
+    public static let signedInRawRoutes: [String] = []
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }

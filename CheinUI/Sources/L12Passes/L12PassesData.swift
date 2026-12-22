@@ -196,9 +196,11 @@ public struct L12LiveMembership: Sendable {
     public let libraryCount: Int?
     public let plans: [L12LivePlan]
     public let purchasesEnabled: Bool
+    /// US App Store: the page shows the Apple part (`L12PassShop`).
+    public let soldThroughApple: Bool
 
     public init(pageState: String, active: Bool, validTo: String?, daysTotal: Int?, daysRemaining: Int?,
-                libraryCount: Int?, plans: [L12LivePlan], purchasesEnabled: Bool) {
+                libraryCount: Int?, plans: [L12LivePlan], purchasesEnabled: Bool, soldThroughApple: Bool = false) {
         self.pageState = pageState
         self.active = active
         self.validTo = validTo
@@ -207,6 +209,7 @@ public struct L12LiveMembership: Sendable {
         self.libraryCount = libraryCount
         self.plans = plans
         self.purchasesEnabled = purchasesEnabled
+        self.soldThroughApple = soldThroughApple
     }
 }
 
@@ -322,6 +325,13 @@ public protocol L12PassesData: AnyObject {
     /// Signed out reads `.failed` after asking for sign-in; pages show their signed-out state from `isSignedIn`.
     func participations() async -> CheinLoad<[L12LiveRecord]>
     func participation(id: String) async -> CheinLoad<L12LiveRecord>
+
+    /// The pass sold through Apple; nil where the app has none (fixtures).
+    var passShop: L12PassShop? { get }
+}
+
+public extension L12PassesData {
+    var passShop: L12PassShop? { nil }
 }
 
 // MARK: - Mapping into the lane's display types

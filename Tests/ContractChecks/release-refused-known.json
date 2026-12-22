@@ -1,0 +1,1527 @@
+{
+ "/api/activity/create-requests/read": [
+  "Core/ActivityCreateRequestContract.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/PublishingTabRoutes.swift"
+ ],
+ "/api/activity/create-requests/resume-post-processing": [
+  "Core/ActivityCreateRequestContract.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/PublishingTabRoutes.swift"
+ ],
+ "/api/activity/create-requests/submit": [
+  "Core/ActivityCreateRequestContract.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/OfflineIdempotentWriteQueue.swift",
+  "Core/PublishingTabRoutes.swift"
+ ],
+ "/api/approved-topic-release/v1/prepare": [
+  "Core/ApprovedTopicReleaseDomain.swift"
+ ],
+ "/api/approved-topic-release/v1/publish": [
+  "Core/ApprovedTopicReleasePublicationClient.swift"
+ ],
+ "/api/approved-topic-release/v1/review/current": [
+  "Core/ApprovedTopicReviewRequest.swift"
+ ],
+ "/api/approved-topic-release/v1/review/prepare": [
+  "Core/ApprovedTopicReviewRequest.swift"
+ ],
+ "/api/approved-topic-release/v1/review/sources": [
+  "Core/ApprovedTopicReviewRequest.swift"
+ ],
+ "/api/approved-topic-release/v1/review/status": [
+  "Core/ApprovedTopicReviewRequest.swift"
+ ],
+ "/api/approved-topic-release/v1/review/submit": [
+  "Core/ApprovedTopicReviewRequest.swift"
+ ],
+ "/api/approved-topic-release/v1/status": [
+  "Core/ApprovedTopicReleasePublicationClient.swift"
+ ],
+ "/api/asset/withdraw": [
+  "App/RegionalEndpointAllowlistSectionView.swift",
+  "Core/OfflineIdempotentWriteQueue.swift",
+  "Core/RegionalEndpointAllowlistAudit.swift"
+ ],
+ "/api/channel-platform/admission/requests/{}": [
+  "App/BeGapImDesk.swift",
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/channel-platform/governance/moderation/requests/{}": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/channel-platform/governance/reports/requests/{}": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/channel-platform/governance/requests/{}": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/channel-platform/requests/{}": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/channel/{}/board": [
+  "App/BeGapImDesk.swift",
+  "Core/NativeChannelProgressFinalForward.swift",
+  "Core/NativeChannelProgressService.swift"
+ ],
+ "/api/channel/{}/board/{}": [
+  "Core/NativeChannelProgressService.swift"
+ ],
+ "/api/channel/{}/board/{}/version": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/channel/{}/progress/overview": [
+  "Core/NativeChannelProgressFinalForward.swift",
+  "Core/NativeChannelProgressService.swift"
+ ],
+ "/api/channel/{}/progress/privacy": [
+  "Core/NativeProgressPrivacyContracts.swift"
+ ],
+ "/api/channels": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/channels/member-state-requests/{}": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelPersonalStateFlow.swift"
+ ],
+ "/api/channels/{}": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDirectoryCatalogProducer.swift",
+  "Core/NativeChannelManagementFinalForward.swift",
+  "Core/NativeChannelManagementIntent.swift",
+  "Core/NativeChannelManagementService.swift"
+ ],
+ "/api/channels/{}/archive": [
+  "Core/NativeChannelManagementFinalForward.swift"
+ ],
+ "/api/channels/{}/effective/{}": [
+  "Core/NativeChannelManagementFinalForward.swift",
+  "Core/NativeChannelManagementService.swift"
+ ],
+ "/api/channels/{}/members": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/NativeFriendChannelSourceFlow.swift"
+ ],
+ "/api/channels/{}/op-log": [
+  "App/AppSession.swift",
+  "Core/NativeChannelAuditFlow.swift"
+ ],
+ "/api/channels/{}/permissions": [
+  "Core/NativeChannelManagementFinalForward.swift",
+  "Core/NativeChannelManagementService.swift"
+ ],
+ "/api/channels/{}/permissions/{}/{}": [
+  "Core/NativeChannelManagementFinalForward.swift"
+ ],
+ "/api/channels/{}/restore": [
+  "Core/NativeChannelManagementFinalForward.swift"
+ ],
+ "/api/city-game/acquisition": [
+  "Core/CityAcquisitionService.swift"
+ ],
+ "/api/city-game/acquisition/command": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/acquisition/quote/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/acquisition/request/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/acquisition/state": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/acquisition/titles": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/action-budget": [
+  "Core/CityActionBudgetScopedTransport.swift"
+ ],
+ "/api/city-game/action-budget/command": [
+  "Core/CityActionBudgetRecovery.swift",
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/action-budget/request/{}": [
+  "Core/CityActionBudgetReader.swift",
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/action-budget/state": [
+  "Core/CityActionBudgetReader.swift",
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/arrival-evidence": [
+  "Core/CityArrivalEvidenceService.swift"
+ ],
+ "/api/city-game/arrival-evidence/command": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/arrival-evidence/evidence/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/arrival-evidence/merchant": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/arrival-evidence/request/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/arrival-evidence/state": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/current": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/dice/audit": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/dice/roll": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/fairness/outing": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/fairness/report": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/game/action": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/game/action/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/game/deltas": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/game/quote": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/game/snapshot": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/merchant/operations": [
+  "Core/CityMerchantOperationsService.swift"
+ ],
+ "/api/city-game/merchant/operations/availability": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMerchantOperationsService.swift"
+ ],
+ "/api/city-game/merchant/operations/intent": [
+  "Core/CityMerchantOperationsService.swift"
+ ],
+ "/api/city-game/merchant/operations/request/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/neutral-tasks": [
+  "Core/CityNeutralTaskService.swift"
+ ],
+ "/api/city-game/neutral-tasks/command": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/neutral-tasks/request/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/neutral-tasks/state": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/onsite-tasks": [
+  "Core/CityOnsiteTaskService.swift"
+ ],
+ "/api/city-game/onsite-tasks/command": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/onsite-tasks/request/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/onsite-tasks/result/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/onsite-tasks/state": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/participation": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/player-rules": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityPlayerRulesClient.swift"
+ ],
+ "/api/city-game/points": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/season/current": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/season/leaderboard": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/state/deltas": [
+  "Core/CityOrderedMapScopedTransport.swift"
+ ],
+ "/api/city-game/state/snapshot": [
+  "Core/CityCurrentSnapshotReading.swift",
+  "Core/CityCurrentSnapshotScopedTransport.swift",
+  "Core/CityOrderedMapScopedTransport.swift"
+ ],
+ "/api/city-game/task-history": [
+  "Core/CityTaskHistoryService.swift"
+ ],
+ "/api/city-game/team-participation": [
+  "Core/CityParticipationScopedTransport.swift"
+ ],
+ "/api/city-game/team-participation/command": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityParticipationCommandRecovery.swift"
+ ],
+ "/api/city-game/team-participation/invite": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityParticipationInvitationReading.swift"
+ ],
+ "/api/city-game/team-participation/request/{}": [
+  "Core/CityGameHTTPService.swift"
+ ],
+ "/api/city-game/team-participation/state": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityParticipationStateReading.swift"
+ ],
+ "/api/city-game/territory/challenge/command": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/challenge/quote": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/claim/command": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/claim/quote": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/map": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/points": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/property/{}": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/revenue": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/scout": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/shield": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/upgrade/command": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/territory/upgrade/quote": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/city-game/{}/request/{}": [
+  "Core/CityOriginalReceiptReading.swift"
+ ],
+ "/api/city-value/visits": [
+  "Core/CityPlayerValueService.swift"
+ ],
+ "/api/city-value/visits/feedback": [
+  "Core/CityPlayerValueService.swift"
+ ],
+ "/api/city-value/visits/services": [
+  "Core/CityPlayerValueService.swift"
+ ],
+ "/api/city/walking/target": [
+  "Core/CityWalkingAuthorityReader.swift"
+ ],
+ "/api/club-compensation/quality/evidence": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ClubGapClient.swift",
+  "Core/ClubGovernanceCommands.swift"
+ ],
+ "/api/club/activity/cancel": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/activity/detail": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/activity/join": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/badge/original-receipt": [
+  "Core/ClubBadgeManagementModels.swift"
+ ],
+ "/api/club/channels": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubDetailTabs.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/event-ops/series/original-result": [
+  "Core/ClubSeriesOriginalResult.swift"
+ ],
+ "/api/club/events": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/club/events/Checkin": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/events/proxy-enroll": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/events/save": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/group-code": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/group-code/save": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/join-requests/apply": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift",
+  "Core/ClubOpsJoinRequestPresentation.swift"
+ ],
+ "/api/club/notices": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/notices/send": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/open-settings/welcome-note-receipt": [
+  "Core/ClubWelcomeNoteFlow.swift"
+ ],
+ "/api/club/post/operation": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/post/operation/comment": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/post/operation/receipt": [
+  "Core/ClubCommunityPendingJournal.swift"
+ ],
+ "/api/club/roles": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/settings/notify-level": [
+  "Core/NativeChannelNotificationFinalForward.swift",
+  "Core/NativeChannelNotificationService.swift"
+ ],
+ "/api/club/settlements": [
+  "Core/ChannelDiscordMessaging.swift"
+ ],
+ "/api/club/settlements/export": [
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/club/workbench": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelDiscordMessaging.swift",
+  "Core/ClubGapClient.swift"
+ ],
+ "/api/common/uploadOSS/receipt": [
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/compliance/usage-records": [
+  "Core/UsageConsentRead.swift"
+ ],
+ "/api/coupon/command-receipt": [
+  "App/AppCompositionRoot.swift",
+  "Core/CouponCommandReceipts.swift",
+  "Core/CouponManagementRuntime.swift"
+ ],
+ "/api/creator/analytics/post-game-outcome": [
+  "App/AppCompositionRoot.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/CreatorStudioContracts.swift"
+ ],
+ "/api/creator/feedback": [
+  "App/AppCompositionRoot.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/CreatorStudioContracts.swift"
+ ],
+ "/api/creator/maintenance/requests/{}": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/creator/maintenance/tickets": [
+  "App/AppCompositionRoot.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/CreatorStudioContracts.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/creator/maintenance/tickets/{}": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/creator/maintenance/tickets/{}/close": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/external-game/catalog/{}/monetization": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/creator/summary": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/entitlements/mine": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/nodes/{}/binding": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/orders": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/orders/{}": [
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/orders/{}/confirm-test": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/sessions/start": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/external-game/sessions/{}/result": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ExternalGameReviewClient.swift"
+ ],
+ "/api/free-explore/bundle/shelf": [
+  "App/BundleCommerceMount.swift"
+ ],
+ "/api/free-explore/bundle/transfer": [
+  "App/BundleCommerceMount.swift",
+  "App/BundleTransferTransport.swift"
+ ],
+ "/api/free-explore/bundle/voucher/appeal": [
+  "App/BundleAppealTransport.swift",
+  "App/BundleCommerceMount.swift"
+ ],
+ "/api/friend/accept": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/cancel": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/channel-invite": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/friend/channel-invite/batch": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/channel-invite/command": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/channel-invite/landing": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/channel-invite/mine": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/channel-invite/notice": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/channel-invite/picker": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/channel-invite/receipt": [
+  "Core/NativeFriendChannelInviteService.swift"
+ ],
+ "/api/friend/directory": [
+  "Core/NativeFriendDirectoryService.swift"
+ ],
+ "/api/friend/directory/detail": [
+  "Core/NativeFriendDirectoryService.swift"
+ ],
+ "/api/friend/group/delete": [
+  "Core/NativeFriendMetadataContracts.swift"
+ ],
+ "/api/friend/group/list": [
+  "Core/NativeFriendMetadataService.swift"
+ ],
+ "/api/friend/group/save": [
+  "Core/NativeFriendMetadataContracts.swift"
+ ],
+ "/api/friend/list": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/metadata": [
+  "Core/NativeFriendMetadataService.swift"
+ ],
+ "/api/friend/metadata/receipt": [
+  "Core/NativeFriendMetadataService.swift"
+ ],
+ "/api/friend/metadata/settle": [
+  "Core/NativeFriendMetadataService.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/friend/progress": [
+  "Core/NativeFriendProgressService.swift"
+ ],
+ "/api/friend/receipt": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/reject": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/relationship": [
+  "Core/NativeFriendRemovalService.swift",
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/remark": [
+  "Core/NativeFriendMetadataContracts.swift"
+ ],
+ "/api/friend/removal/receipt": [
+  "Core/NativeFriendRemovalService.swift"
+ ],
+ "/api/friend/removal/settle": [
+  "Core/NativeFriendRemovalService.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/friend/remove": [
+  "Core/NativeFriendRemovalService.swift"
+ ],
+ "/api/friend/request": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/requests": [
+  "Core/NativeFriendService.swift"
+ ],
+ "/api/friend/team-invite": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/friend/team-invite/landing": [
+  "Core/NativeFriendTeamInviteService.swift"
+ ],
+ "/api/friend/team-invite/mine": [
+  "Core/NativeFriendTeamInviteService.swift"
+ ],
+ "/api/friend/team-invite/picker": [
+  "Core/NativeFriendTeamInviteService.swift"
+ ],
+ "/api/growth/leaderboard/anonymous": [
+  "Core/GrowthCenterService.swift",
+  "Core/RePoint04GrowthLeaderboard.swift"
+ ],
+ "/api/guilds/{}/{}/channels": [
+  "Core/NativeChannelManagementFinalForward.swift",
+  "Core/NativeChannelManagementIntent.swift",
+  "Core/NativeChannelManagementService.swift"
+ ],
+ "/api/guilds/{}/{}/channels/manage": [
+  "Core/NativeChannelManagementService.swift"
+ ],
+ "/api/im/appeals": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelAppealFlow.swift",
+  "Core/NativeChannelAppealRuntime.swift"
+ ],
+ "/api/im/appeals/{}/evidence": [
+  "App/BeGapImDesk.swift",
+  "Core/NativeChannelAppealFlow.swift"
+ ],
+ "/api/im/appeals/{}/withdraw": [
+  "App/BeGapImDesk.swift",
+  "Core/NativeChannelAppealFlow.swift"
+ ],
+ "/api/im/audit-log": [
+  "App/AppSession.swift",
+  "App/BeGapImDesk.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelAuditFlow.swift"
+ ],
+ "/api/im/chain/close": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/chain/create": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/chain/info": [
+  "App/BeGapImDesk.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelChain.swift"
+ ],
+ "/api/im/chain/join": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/chain/withdraw": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/channel/checkin": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/channel/checkin-rank": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/channel/checkin-request": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/channel/checkin-status": [
+  "App/BeGapImDesk.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/device/attempts": [
+  "Core/NativePushAttemptRead.swift"
+ ],
+ "/api/im/file/message/{}/authorization": [
+  "App/BeGapImDesk.swift",
+  "Core/BusinessRuntimeRouteTemplate.swift",
+  "Core/IMFileService.swift"
+ ],
+ "/api/im/file/message/{}/preview": [
+  "App/BeGapImDesk.swift",
+  "Core/BusinessRuntimeRouteTemplate.swift",
+  "Core/IMFileService.swift"
+ ],
+ "/api/im/file/receipt": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMFileService.swift"
+ ],
+ "/api/im/file/scan": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMFileService.swift"
+ ],
+ "/api/im/file/upload": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMFileService.swift"
+ ],
+ "/api/im/ingame/resolve": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/InGameChannels.swift"
+ ],
+ "/api/im/ingame/summary": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/InGameChannels.swift"
+ ],
+ "/api/im/interaction/request": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelChain.swift"
+ ],
+ "/api/im/members/{}/roles": [
+  "Core/NativeChannelRoleFlow.swift"
+ ],
+ "/api/im/message": [
+  "Core/NativeChannelMessageFinalForward.swift"
+ ],
+ "/api/im/message/context": [
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/message/edit": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/message/mutations": [
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/message/recall": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/message/request": [
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/message/{}/attachment": [
+  "App/BeGapImDesk.swift",
+  "App/NativeChannelAttachmentPreviewAssembly.swift",
+  "Core/NativeChannelAttachmentDescriptorTransport.swift",
+  "Core/NativeChannelAttachmentPreviewFlow.swift"
+ ],
+ "/api/im/message/{}/revisions": [
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/moderation/actions": [
+  "App/BeGapImDesk.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelModerationFlow.swift"
+ ],
+ "/api/im/moderation/ban": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/moderation/kick": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/moderation/me": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelAppealFlow.swift",
+  "Core/NativeChannelAppealRuntime.swift"
+ ],
+ "/api/im/moderation/timeout": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift"
+ ],
+ "/api/im/moderation/{}/revoke": [
+  "Core/NativeChannelModerationFlow.swift"
+ ],
+ "/api/im/mute-receipt": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMExpandedService.swift"
+ ],
+ "/api/im/mute-state": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMExpandedService.swift"
+ ],
+ "/api/im/notification-requests/{}": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/im/notify-log": [
+  "Core/NativeChannelNotificationFinalForward.swift",
+  "Core/NativeChannelNotificationService.swift"
+ ],
+ "/api/im/notify-pref": [
+  "App/NativeChannelNotificationEntry.swift",
+  "Core/NativeChannelNotificationFinalForward.swift",
+  "Core/NativeChannelNotificationService.swift"
+ ],
+ "/api/im/pin": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/pins": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/pins/sort": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/poll/create-receipt": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/GroupPollCoordinator.swift",
+  "Core/GroupPollService.swift"
+ ],
+ "/api/im/read-receipt": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMExpandedService.swift"
+ ],
+ "/api/im/read-state": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMExpandedService.swift"
+ ],
+ "/api/im/roles": [
+  "App/BeGapImDesk.swift",
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/NativeChannelManagementFinalForward.swift",
+  "Core/NativeChannelManagementService.swift",
+  "Core/NativeChannelMentionTargets.swift",
+  "Core/NativeChannelRoleFlow.swift"
+ ],
+ "/api/im/roles/{}/members": [
+  "Core/NativeChannelRoleFlow.swift"
+ ],
+ "/api/im/route-share-source": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMExpandedService.swift"
+ ],
+ "/api/im/search": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/unpin": [
+  "App/NativeChannelMessageEntry.swift",
+  "Core/NativeChannelMessageFinalForward.swift",
+  "Core/NativeChannelMessageService.swift"
+ ],
+ "/api/im/unread-summary": [
+  "Core/NativeChannelNotificationFinalForward.swift",
+  "Core/NativeChannelNotificationService.swift"
+ ],
+ "/api/im/video/message/{}/authorization": [
+  "App/BeGapImDesk.swift",
+  "Core/BusinessRuntimeRouteTemplate.swift",
+  "Core/IMVideoService.swift"
+ ],
+ "/api/im/video/message/{}/preview": [
+  "App/BeGapImDesk.swift",
+  "Core/BusinessRuntimeRouteTemplate.swift",
+  "Core/IMVideoService.swift"
+ ],
+ "/api/im/video/policy": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMVideoService.swift"
+ ],
+ "/api/im/video/receipt": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMVideoService.swift"
+ ],
+ "/api/im/video/upload": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMVideoService.swift"
+ ],
+ "/api/im/voice/message/{}": [
+  "App/BeGapImDesk.swift",
+  "Core/BusinessRuntimeRouteTemplate.swift",
+  "Core/IMVoiceService.swift"
+ ],
+ "/api/im/voice/message/{}/authorization": [
+  "App/BeGapImDesk.swift",
+  "Core/BusinessRuntimeRouteTemplate.swift",
+  "Core/IMVoiceService.swift"
+ ],
+ "/api/im/voice/receipt": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMVoiceService.swift"
+ ],
+ "/api/im/voice/upload": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/IMVoiceService.swift"
+ ],
+ "/api/im/webhook": [
+  "Core/NativeWebhookRuntimeRoute.swift"
+ ],
+ "/api/im/webhook/context": [
+  "App/BeGapImDesk.swift",
+  "App/NativeWebhookRuntimeConfiguration.swift",
+  "Core/NativeWebhookFinalForwardTransport.swift",
+  "Core/NativeWebhookScopeProvider.swift"
+ ],
+ "/api/im/webhook/subscriptions": [
+  "App/BeGapImDesk.swift"
+ ],
+ "/api/invite/revoke": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/join-request/approve": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/join-request/cancel": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/join-request/reject": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/join-request/submit": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/location-share/personal": [
+  "Core/PersonalLocationShareHTTPService.swift"
+ ],
+ "/api/map/public-layers": [
+  "App/AppCompositionRoot.swift",
+  "App/AppSession.swift",
+  "Core/MapPublicLayerAdapter.swift",
+  "Core/MapPublicLayerService.swift",
+  "Core/SearchMapService.swift"
+ ],
+ "/api/marketing/product": [
+  "Core/PWaveReader.swift"
+ ],
+ "/api/member/attributes": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/member/attributes/ledger": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/member/titles/equip": [
+  "Core/CityGameHTTPService.swift",
+  "Core/CityMonopolyService.swift"
+ ],
+ "/api/merchant/authoring/draft-selection/list": [
+  "Core/ProjectMerchantDraftSelection.swift"
+ ],
+ "/api/merchant/authoring/draft-selection/resolve": [
+  "Core/ProjectMerchantDraftSelection.swift"
+ ],
+ "/api/merchant/authoring/drafts": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/authoring/drafts/{}": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/authoring/environment": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/authoring/jobs": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/authoring/jobs/cancel": [
+  "Core/MerchantAuthoringService.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/merchant/authoring/main-line": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/authoring/player": [
+  "Core/MerchantGamePlayerReadGrant.swift"
+ ],
+ "/api/merchant/authoring/player/{}/game": [
+  "Core/MerchantGamePlayer.swift",
+  "Core/MerchantGamePlayerReadGrant.swift"
+ ],
+ "/api/merchant/authoring/player/{}/requests/{}": [
+  "Core/MerchantGamePlayer.swift",
+  "Core/MerchantGamePlayerReadGrant.swift"
+ ],
+ "/api/merchant/authoring/public": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/authoring/releases": [
+  "Core/MerchantAuthoringService.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/merchant/authoring/releases/{}/withdraw": [
+  "Core/MerchantAuthoringService.swift"
+ ],
+ "/api/merchant/city-value/event/{}/benefit": [
+  "Core/CityMerchantValueService.swift"
+ ],
+ "/api/merchant/city-value/events": [
+  "Core/CityMerchantValueService.swift"
+ ],
+ "/api/merchant/city-value/report": [
+  "Core/CityMerchantValueService.swift"
+ ],
+ "/api/merchant/city-value/result/{}": [
+  "Core/CityMerchantValueService.swift"
+ ],
+ "/api/merchant/crm/marketing-consents/result": [
+  "Core/MerchantMarketingConsentOriginal.swift"
+ ],
+ "/api/merchant/insight": [
+  "App/MerchantDecorAndShopApplyWizardSectionView.swift",
+  "Core/Adapt2MerchantTopicRoutes.swift",
+  "Core/MerchantAndPublishAuthoringAudit.swift"
+ ],
+ "/api/merchant/npc/avatar/generate": [
+  "Core/MerchantBusinessMutation.swift",
+  "Core/MerchantNPCAuthenticatedTransport.swift",
+  "Core/MerchantNPCHTTP.swift"
+ ],
+ "/api/merchant/npc/avatar/status": [
+  "Core/MerchantOperationsService.swift"
+ ],
+ "/api/merchant/npc/knowledge-review": [
+  "Core/MerchantNPCKnowledgeReviewWriter.swift"
+ ],
+ "/api/merchant/npc/knowledge-review/request": [
+  "Core/MerchantNPCKnowledgeReviewWriter.swift"
+ ],
+ "/api/merchant/npc/voice/revoke": [
+  "Core/Adapt2MerchantTopicRoutes.swift",
+  "Core/MerchantBusinessMutation.swift",
+  "Core/MerchantNPCAuthenticatedTransport.swift",
+  "Core/MerchantNPCHTTP.swift"
+ ],
+ "/api/merchant/npc/voice/script": [
+  "Core/MerchantNPCAuthenticatedTransport.swift",
+  "Core/MerchantNPCHTTP.swift"
+ ],
+ "/api/merchant/poi/detail": [
+  "App/MerchantDecorAndShopApplyWizardSectionView.swift",
+  "Core/Adapt2MerchantTopicRoutes.swift",
+  "Core/MerchantAndPublishAuthoringAudit.swift"
+ ],
+ "/api/merchant/shop/apply": [
+  "App/MerchantDecorAndShopApplyWizardSectionView.swift",
+  "Core/Adapt2MerchantTopicRoutes.swift",
+  "Core/MerchantAndPublishAuthoringAudit.swift"
+ ],
+ "/api/mod-installation": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/mod-owned-report": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/UGCContentSafetyService.swift"
+ ],
+ "/api/mod-settlement/mine": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ModSettlementService.swift"
+ ],
+ "/api/mod-settlement/mine/income": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ModSettlementService.swift"
+ ],
+ "/api/mod-upgrade": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/native/blacklist/current": [
+  "Core/NativeBlacklistService.swift"
+ ],
+ "/api/native/blacklist/list": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/NativeBlacklistService.swift"
+ ],
+ "/api/native/blacklist/receipt": [
+  "Core/NativeBlacklistService.swift"
+ ],
+ "/api/native/blacklist/settle": [
+  "Core/NativeBlacklistService.swift"
+ ],
+ "/api/native/blacklist/unblock": [
+  "Core/NativeBlacklistService.swift"
+ ],
+ "/api/native/channels/read-through": [
+  "Core/NativeChannelService.swift"
+ ],
+ "/api/native/device/enroll": [
+  "Core/NativeEnrollmentService.swift"
+ ],
+ "/api/native/device/enrollment-challenge": [
+  "Core/NativeEnrollmentService.swift"
+ ],
+ "/api/native/device/revoke": [
+  "Core/NativeEnrollmentService.swift"
+ ],
+ "/api/native/device/status": [
+  "Core/NativeEnrollmentService.swift"
+ ],
+ "/api/native/home": [
+  "Core/PrivateHomeService.swift"
+ ],
+ "/api/native/home/return": [
+  "Core/NativeHomeReturnService.swift"
+ ],
+ "/api/npc/chat/delete": [
+  "App/RegionalEndpointAllowlistSectionView.swift",
+  "Core/NPCChatAndSceneAISafetyAudit.swift",
+  "Core/RegionalEndpointAllowlistAudit.swift"
+ ],
+ "/api/official/v2/events": [
+  "App/AppCompositionRoot+ReviewedRoutes.swift"
+ ],
+ "/api/onboarding/get": [
+  "Core/NativeChannelOnboarding.swift"
+ ],
+ "/api/onboarding/submit": [
+  "Core/NativeChannelOnboarding.swift"
+ ],
+ "/api/pay/alipay/order": [
+  "Core/AlipayAppPay.swift"
+ ],
+ "/api/pay/alipay/query": [
+  "Core/AlipayAppPay.swift"
+ ],
+ "/api/pay/create": [
+  "App/RegionalEndpointAllowlistSectionView.swift",
+  "Core/RegionalEndpointAllowlistAudit.swift"
+ ],
+ "/api/pay/stripe/applepay": [
+  "Core/StripePayContracts.swift"
+ ],
+ "/api/pay/stripe/checkout": [
+  "Core/StripePayContracts.swift"
+ ],
+ "/api/pay/stripe/intent": [
+  "Core/StripePayContracts.swift"
+ ],
+ "/api/play/advanced/time-window": [
+  "Core/NativePlatformService.swift"
+ ],
+ "/api/play/city-orientation/answer": [
+  "Core/CityOrientationTaskOriginalTransport.swift"
+ ],
+ "/api/play/city-orientation/receipt": [
+  "Core/CityOrientationTaskOriginalTransport.swift"
+ ],
+ "/api/play/egg/collect": [
+  "Core/JourneyContentService.swift"
+ ],
+ "/api/play/environment": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/PlayEnvironmentService.swift"
+ ],
+ "/api/play/route-action": [
+  "App/PlayRouteMapView.swift"
+ ],
+ "/api/privacy/analytics/set": [
+  "Core/PrivacyAnalyticsPreference.swift"
+ ],
+ "/api/privacy/analytics/state": [
+  "Core/PrivacyAnalyticsPreference.swift"
+ ],
+ "/api/privacy/data-copy/download": [
+  "CheinUI/Sources/L15Account/MyDataCopyModel.swift"
+ ],
+ "/api/privacy/data-copy/request": [
+  "CheinUI/Sources/L15Account/MyDataCopyModel.swift"
+ ],
+ "/api/privacy/data-copy/status": [
+  "CheinUI/Sources/L15Account/MyDataCopyModel.swift"
+ ],
+ "/api/privacy/progress": [
+  "Core/NativeChannelProgressFinalForward.swift",
+  "Core/NativeChannelProgressService.swift",
+  "Core/NativeProgressPrivacyContracts.swift"
+ ],
+ "/api/progress/meter": [
+  "Core/NativeChannelProgressFinalForward.swift",
+  "Core/NativeChannelProgressService.swift"
+ ],
+ "/api/progress/requests": [
+  "Core/NativeChannelProgressFinalForward.swift",
+  "Core/NativeProgressPrivacyContracts.swift"
+ ],
+ "/api/progress/requests/{}": [
+  "Core/NativeChannelProgressService.swift"
+ ],
+ "/api/project/state-requests/context": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/ProjectStateRequestContract.swift",
+  "Core/PublishingTabRoutes.swift"
+ ],
+ "/api/project/state-requests/read": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/ProjectStateRequestContract.swift",
+  "Core/PublishingTabRoutes.swift"
+ ],
+ "/api/project/state-requests/submit": [
+  "Core/BusinessRuntimeConfiguration.swift",
+  "Core/ProjectStateRequestContract.swift",
+  "Core/PublishingTabRoutes.swift"
+ ],
+ "/api/registration/original-event": [
+  "Core/OwnedOrderRead.swift",
+  "Core/ProfileOrderEventHost.swift",
+  "Core/ProfileService.swift"
+ ],
+ "/api/reward-pledge": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/awards": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/drafts": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/fulfilment/awards": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/fulfilment/expire": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/fulfilment/preview": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/fulfilment/redeem": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/fulfilment/resolve": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/ops": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/pledges": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/review": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/versions": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/reward-pledge/versions/{}/hold": [
+  "Core/RewardPledge.swift"
+ ],
+ "/api/reward-pledge/versions/{}/withdraw": [
+  "Core/RewardPledge.swift"
+ ],
+ "/api/rewards/noncash": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/NonCashRewardService.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/rewards/noncash/cases": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/rewards/noncash/claims": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/rewards/noncash/claims/recover": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/OfflineIdempotentWriteQueue.swift",
+  "Core/RewardPledge.swift"
+ ],
+ "/api/rewards/noncash/subjects": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/rewards/noncash/subjects/{}": [
+  "Core/RewardPledge.swift"
+ ],
+ "/api/rewards/noncash/versions": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/rewards/noncash/versions/{}": [
+  "Core/RewardPledge.swift"
+ ],
+ "/api/roam/territory/checkin": [
+  "Core/CityGameHTTPService.swift",
+  "Core/RoamTerritoryService.swift"
+ ],
+ "/api/roam/territory/claim": [
+  "Core/CityGameHTTPService.swift",
+  "Core/RoamTerritoryService.swift"
+ ],
+ "/api/roam/territory/leaderboard": [
+  "Core/CityGameHTTPService.swift",
+  "Core/RoamTerritoryService.swift"
+ ],
+ "/api/roam/territory/my": [
+  "Core/CityGameHTTPService.swift",
+  "Core/RoamTerritoryService.swift"
+ ],
+ "/api/roam/territory/nearby": [
+  "Core/CityGameHTTPService.swift",
+  "Core/RoamTerritoryService.swift"
+ ],
+ "/api/space/join-pause": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/space/leave": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/ChannelAdmissionGovernanceClient.swift"
+ ],
+ "/api/support/tickets": [
+  "Core/SupportTicketReadContracts.swift"
+ ],
+ "/api/team/original-request": [
+  "Core/NativeFriendTeamInviteService.swift"
+ ],
+ "/api/team/pool": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "App/TeamPoolHintSection.swift",
+  "Core/TeamPool.swift"
+ ],
+ "/api/team/pool/hint": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/TeamPool.swift"
+ ],
+ "/api/team/pool/requests/{}": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/TeamPool.swift"
+ ],
+ "/api/team/pool/skip": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/TeamPool.swift"
+ ],
+ "/api/team/pool/timer/start": [
+  "App/ReviewedPlayerWriteLeases.swift",
+  "Core/TeamPool.swift"
+ ],
+ "/api/template/author-requests/read": [
+  "Core/TemplateAuthoringRequestReceipt.swift"
+ ],
+ "/api/template/author-requests/submit": [
+  "Core/OfflineIdempotentWriteQueue.swift",
+  "Core/TemplateAuthoringRequestReceipt.swift"
+ ],
+ "/api/topic/attribute-author": [
+  "Core/NativeAttributeAuthorExtendedContract.swift",
+  "Core/NativeAttributeAuthorHostTransport.swift",
+  "Core/NativeAttributeAuthorRuntimeConfiguration.swift",
+  "Core/NativeAttributeAuthorService.swift",
+  "Core/OfflineIdempotentWriteQueue.swift"
+ ],
+ "/api/topic/attribute-author/references": [
+  "Core/NativeAttributeAuthorExtendedContract.swift",
+  "Core/NativeAttributeAuthorHostTransport.swift",
+  "Core/NativeAttributeAuthorRuntimeConfiguration.swift",
+  "Core/NativeAttributeAuthorService.swift"
+ ],
+ "/api/topic/attribute-author/request": [
+  "Core/NativeAttributeAuthorExtendedContract.swift",
+  "Core/NativeAttributeAuthorHostTransport.swift",
+  "Core/NativeAttributeAuthorRuntimeConfiguration.swift"
+ ],
+ "/api/topic/attribute-author/validate": [
+  "Core/NativeAttributeAuthorExtendedContract.swift",
+  "Core/NativeAttributeAuthorHostTransport.swift",
+  "Core/NativeAttributeAuthorRuntimeConfiguration.swift",
+  "Core/NativeAttributeAuthorService.swift"
+ ],
+ "/api/topic/cover": [
+  "App/OwnedTopicCoverCompositionRoute.swift"
+ ],
+ "/api/topic/cover/selection": [
+  "Core/OwnedTopicCoverClient.swift"
+ ],
+ "/api/topic/cover/selection/current": [
+  "Core/OwnedTopicCoverClient.swift"
+ ],
+ "/api/topic/cover/selection/status": [
+  "Core/OwnedTopicCoverClient.swift"
+ ],
+ "/api/topic/cover/upload": [
+  "Core/OwnedTopicCoverClient.swift"
+ ],
+ "/api/topic/cover/{}/content": [
+  "Core/ApprovedTopicSelectedCover.swift",
+  "Core/OwnedTopicCoverContracts.swift"
+ ],
+ "/api/topic/module-preflight": [
+  "Core/NativeAttributeAuthorHostTransport.swift",
+  "Core/NativeAttributeAuthorRuntimeConfiguration.swift",
+  "Core/NativeAttributeAuthorService.swift"
+ ],
+ "/api/ugc/block": [
+  "App/PublishTopicAndCommentModerationSectionView.swift"
+ ],
+ "/api/us/auth/apple/challenges": [
+  "Core/USAppleService.swift"
+ ],
+ "/api/us/auth/apple/exchange": [
+  "Core/USAppleService.swift"
+ ],
+ "/api/us/auth/session": [
+  "Core/USAppleService.swift"
+ ],
+ "/api/user/deregister/result": [
+  "Core/DeregistrationStatusRules.swift"
+ ],
+ "/api/user/follow-list": [
+  "Core/ProfileFollowListService.swift"
+ ],
+ "/api/user/sms/send": [
+  "App/RegionalEndpointAllowlistSectionView.swift",
+  "Core/RegionalEndpointAllowlistAudit.swift"
+ ],
+ "/api/welcome-screen/get": [
+  "Core/NativeChannelWelcome.swift"
+ ],
+ "/api/workshop/creator/pending-packages": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/workshop/creator/public-theme-use": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/workshop/owned": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/workshop/owned/detail": [
+  "App/WorkshopOwnedReadRoute.swift"
+ ],
+ "/api/workshop/owned/list": [
+  "App/WorkshopOwnedReadRoute.swift"
+ ],
+ "/api/workshop/owned/package": [
+  "Core/WorkshopOwnedPackageService.swift"
+ ],
+ "/api/workshop/purchased/install": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/workshop/purchased/professional-operations": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/workshop/purchased/professional-operations/cancel": [
+  "Core/WorkshopPaidProfessionalService.swift"
+ ],
+ "/api/workshop/purchased/professional-operations/history": [
+  "Core/WorkshopPaidProfessionalService.swift"
+ ],
+ "/api/workshop/purchased/professional-operations/status": [
+  "Core/WorkshopPaidProfessionalService.swift"
+ ],
+ "/api/workshop/purchased/professional-operations/submit": [
+  "Core/WorkshopPaidProfessionalService.swift"
+ ],
+ "/api/workshop/purchased/professional-targets": [
+  "App/ReviewedPlayerWriteLeases.swift"
+ ],
+ "/api/workshop/purchased/professional-targets/detail": [
+  "Core/WorkshopPaidProfessionalService.swift"
+ ],
+ "/api/workshop/purchased/professional-targets/list": [
+  "Core/WorkshopPaidProfessionalService.swift"
+ ]
+}

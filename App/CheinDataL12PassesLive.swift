@@ -12,6 +12,7 @@ import L12Passes
 enum L12PassesLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L12PassesData.self, L12PassesLive(session: session))
+        CheinData.register((any CheinPassEntryData).self, ApplePassEntryLive(session: session))
     }
 }
 
@@ -149,6 +150,9 @@ final class L12PassesLive: L12PassesData {
     func membership() async -> CheinLoad<L12LiveMembership> {
         guard let session else { return .failed(message: "") }
         if session.mpViewerIsMerchant { return .loaded(Self.blocked("merchant")) }
+        // Owner 2026-12-22: sold through Apple in the US only. Everywhere else, and while the server says no, this is
+        // nil and the read below stays exactly as it was.
+        if let apple = await ApplePassRuntime.shared(for: session).membership() { return .loaded(apple) }
         // MP market/membership loads the plans for a guest as well; 购买 asks to sign in.
         guard let reader = session.makePlatformPassReader() else { return .failed(message: "") }
         do {
@@ -176,6 +180,8 @@ final class L12PassesLive: L12PassesData {
             return .failed(message: "")
         }
     }
+
+    var passShop: L12PassShop? { session.map { ApplePassRuntime.shared(for: $0).shop } }
 
     // MARK: Library
 

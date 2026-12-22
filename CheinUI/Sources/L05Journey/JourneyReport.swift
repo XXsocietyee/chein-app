@@ -289,6 +289,8 @@ struct JourneyReportPage: View {
                 }
                 .padding(.bottom, CheinSpace.side)
             }
+            // `play-modules` (CheinHost): the sample report scrolled to its end, C1 你走过的路 and C2 附近还有一条.
+            .defaultScrollAnchor(state == "play-modules" ? .bottom : .top)
             .ignoresSafeArea(.container, edges: hero != nil ? .top : [])
             .background {
                 if !blocked { JourneyReportPalette.ground.ignoresSafeArea() }
