@@ -29,6 +29,8 @@ struct ClubArrivalInvite: Equatable {
     var went: Int?
     /// Signed out (the link can be forwarded): only the number, no faces, and the row does not open the names.
     var signedIn: Bool = true
+    /// Where 我去 is answered; the terms line shows only when it is this page.
+    var replyPlace: ClubArrivalReplyPlace = .here
     /// The text the system share sheet sends (title and the existing share link).
     var share: String
 }
@@ -250,7 +252,9 @@ struct ClubArrivalInvitationView: View {
                 if let refund = invite.refundLine { foot(refund) }
             } else {
                 primary(CheinCopy(zh: "我去", en: "I'm going"), invite.signedIn ? .going : .login)
-                foot(CheinCopy(zh: "回复即同意《用户协议》《隐私政策》", en: "By replying you agree to the Terms and Privacy Policy"))
+                if invite.replyPlace.showsTerms {
+                    foot(CheinCopy(zh: "回复即同意《用户协议》《隐私政策》", en: "By replying you agree to the Terms and Privacy Policy"))
+                }
             }
         }
     }

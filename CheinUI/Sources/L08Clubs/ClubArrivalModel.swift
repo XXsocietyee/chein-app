@@ -230,6 +230,22 @@ enum ClubArrivalCode {
     }
 }
 
+// MARK: where a reply is given
+
+/// The data layer has no RSVP write yet: with live data 我去, 不去了 and the waitlist all go to the session's topic page
+/// (the app's existing registration flow), and this page never pretends it sent anything.
+enum ClubArrivalReplyPlace: Equatable {
+    case here
+    case topicPage
+
+    static func of(live: Bool, rsvpWrite: Bool = false) -> ClubArrivalReplyPlace {
+        live && !rsvpWrite ? .topicPage : .here
+    }
+
+    /// 回复即同意《用户协议》《隐私政策》 is true only when the reply is sent from this page.
+    var showsTerms: Bool { self == .here }
+}
+
 // MARK: 我去: the count never moves before the answer
 
 struct ClubArrivalRSVP: Equatable {

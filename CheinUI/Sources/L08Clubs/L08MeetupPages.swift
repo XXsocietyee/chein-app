@@ -231,6 +231,7 @@ struct ClubEventPage: View {
             // 去过 needs the server's stamped count; only the sample has one.
             went: isSample ? 11 : nil,
             signedIn: state != "signed-out",
+            replyPlace: replyPlace,
             share: shareText(event)
         )
         return ClubArrivalInvitationView(invite: invite, rsvp: rsvp ?? baseRSVP(event, state: state)) { action in
@@ -238,15 +239,22 @@ struct ClubEventPage: View {
         }
     }
 
+    private var replyPlace: ClubArrivalReplyPlace {
+        if case .live = source { return ClubArrivalReplyPlace.of(live: true) }
+        return ClubArrivalReplyPlace.of(live: false)
+    }
+
+    private static let replies: [ClubArrivalInviteAction] = [.going, .queue, .pay, .undo, .unqueue]
+
     private func act(_ action: ClubArrivalInviteAction, event: L08MeetEvent, state: String) {
+        if replyPlace == .topicPage, Self.replies.contains(action) {
+            // No RSVP write yet: the reply is given on the session's topic page (the existing registration flow);
+            // the count reloads from the server when the card opens again.
+            navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
+            return
+        }
         switch action {
-        case .going, .queue:
-            if case .live = source {
-                // Sign-up runs on the session's topic page (the app's existing registration flow); the count reloads from the server.
-                navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
-            } else {
-                reply(action)
-            }
+        case .going, .queue: reply(action)
         case .pay: payAsked = true
         case .undo:
             let now = rsvp ?? baseRSVP(event, state: state)

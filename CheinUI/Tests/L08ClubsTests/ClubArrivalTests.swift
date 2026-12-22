@@ -209,3 +209,14 @@ private func sh(_ text: String) -> Date {
     #expect(free == .accepted(going: 12, mine: false, queued: false, waiting: 0))
 }
 #endif
+
+// MARK: review on #777
+
+@Test func liveRepliesGoToTheTopicPage() {
+    #expect(ClubArrivalReplyPlace.of(live: true) == .topicPage)
+    #expect(ClubArrivalReplyPlace.of(live: false) == .here)
+    #expect(ClubArrivalReplyPlace.of(live: true, rsvpWrite: true) == .here)
+    // The terms line only where the reply is really sent.
+    #expect(ClubArrivalReplyPlace.topicPage.showsTerms == false)
+    #expect(ClubArrivalReplyPlace.here.showsTerms)
+}
