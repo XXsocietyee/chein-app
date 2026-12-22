@@ -426,7 +426,7 @@ struct TeamTrailSection: View {
                         Button("playerGap.trail.stop") { Task { await model.consent(false) } }
                             .buttonStyle(CYPillButtonStyle(style: .tertiary))
                     } else {
-                        Button("playerGap.trail.start") { Task { await model.consent(true) } }
+                        Button("playerGap.trail.start") { Task { if await UsageConsentLocationGate.ensure() { await model.consent(true) } } }
                             .buttonStyle(CYPillButtonStyle(style: .secondary))
                     }
                 }
@@ -502,7 +502,10 @@ struct TeamTrailSection: View {
                 Button {
                     consentDecided = true
                     consentShown = false
-                    Task { await model.consent(share) }
+                    Task {
+                        if share, await !UsageConsentLocationGate.ensure() { return }
+                        await model.consent(share)
+                    }
                 } label: {
                     Text("playerGap.trail.confirm")
                 }

@@ -257,8 +257,10 @@ import UIKit
     }
 
     /// MP disagreePrivacy: clears the stored choice; browsing stays available.
+    /// Withdrawing also ends the location sessions that are running.
     func privacyDecline() {
         UsageConsentEnvironment.policy.decline()
+        UsageConsentLocationGate.stopSessions()
     }
 
     func privacySettings() async -> L15SettingsPrivacy {
