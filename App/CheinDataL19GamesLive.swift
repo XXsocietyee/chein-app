@@ -170,6 +170,8 @@ import QuestifyCore
         if case .rejected(_, let message)? = runtime.issue {
             return .rejected(.server(PlayerSafeMessage.display(message) ?? ""), read: Self.read(runtime, scope: scope))
         }
+        // r17-L16: the readback is the kept offline copy from before this command, so it proves nothing.
+        if runtime.offlineCached { return .pending(Self.read(runtime, scope: scope)) }
         guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
         let landed = node.map { snapshot.isDone($0) || $0.arrived == true } ?? false
@@ -179,7 +181,7 @@ import QuestifyCore
     /// The scope's coordinator with a current read; nil without a reviewed write path.
     private func ready(_ scope: L19PlayScope) async -> PlayExperienceCoordinator? {
         guard let session, scope.id > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
-        if runtime.snapshot == nil || runtime.phase != .ready { await runtime.load() }
+        if runtime.snapshot == nil || runtime.phase != .ready || runtime.offlineCached { await runtime.load() }
         guard runtime.snapshot != nil, Self.writesGranted(runtime) else { return nil }
         return runtime
     }
