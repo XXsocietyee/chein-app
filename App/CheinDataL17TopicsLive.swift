@@ -255,6 +255,31 @@ extension L17TopicsLive {
         })
     }
 
+    // MARK: author funnel (r17-L16, `GET api/author/topic/{id}/funnel`)
+
+    func l17OffersFunnel(topicID: Int) -> Bool {
+        // 1.0: the r17-L16 retention routes follow the launch switch (CheinUnservedFeature.playExtras), then the China list.
+        guard CheinUnservedFeature.playExtras.isShown, let session, topicID > 0 else { return false }
+        let client = CityRetentionBridge.client(for: session)
+        return client.isSignedIn && client.opens(CityRetentionRoute.funnel(topicID: topicID))
+    }
+
+    func l17Funnel(topicID: Int) async -> CheinLoad<L17LiveFunnel> {
+        guard let session else { return .failed(message: "") }
+        do {
+            let funnel = try await CityRetentionBridge.client(for: session).funnel(topicID: topicID)
+            let drop = AuthorFunnelFormatter.largestDrop(funnel)
+            return .loaded(L17LiveFunnel(
+                runs: funnel.runs, finished: funnel.finished, finishedRate: AuthorFunnelFormatter.percent(funnel.finished, of: funnel.runs),
+                stops: funnel.nodes.map {
+                    L17LiveFunnelStop(id: $0.nodeID, title: $0.title, order: $0.order, reached: $0.reached, passed: $0.passed, hints: $0.hintUsed,
+                                      left: $0.dropAfter, passRate: AuthorFunnelFormatter.percent($0.passed, of: $0.reached), mostLeft: drop == $0.nodeID)
+                }))
+        } catch {
+            return .failed(message: PlayerSafeMessage.display((error as? CityRetentionFailure)?.serverMessage) ?? "")
+        }
+    }
+
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
         let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()
@@ -623,7 +648,9 @@ enum L17TopicsLiveFormat {
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
                             },
-                            km: detail.totalMileage ?? 0)
+                            km: detail.totalMileage ?? 0,
+                            difficulty: detail.difficulty ?? "",
+                            reviews: detail.commentCount ?? 0)
     }
 
     /// `contentPublisherName`, else the club; a platform topic with none is 城瘾官方.

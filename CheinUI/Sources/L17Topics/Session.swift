@@ -64,6 +64,7 @@ enum L17Presented: Identifiable, Equatable {
     /// `friend`: the live theme 发给朋友 sends; nil for every other share (a poster line, a template, a project).
     case share(String, friend: CheinSendToChatRequest? = nil)
     case audit(String)
+    case funnel(String)
     case appeal(String)
     case clubs
     case merchants
@@ -90,6 +91,7 @@ enum L17Presented: Identifiable, Equatable {
         case .menu(let menu): return "menu-\(menu.id)"
         case .share: return "share"
         case .audit(let id): return "audit-\(id)"
+        case .funnel(let id): return "funnel-\(id)"
         case .appeal(let id): return "appeal-\(id)"
         case .clubs: return "clubs"
         case .merchants: return "merchants"

@@ -967,6 +967,7 @@ struct L17TopicDetail: View {
             items.append((routeKm.formatted(.number.precision(.fractionLength(0...1))), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
         }
         if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
+        if let level = topic.difficulty { items.append((level.text(lang), L17Copy("", ""), L17Copy("难度", "Difficulty"))) }
         let columns = max(items.count, 3)
         return Group {
             if !items.isEmpty {

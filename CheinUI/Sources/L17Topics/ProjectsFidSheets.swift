@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // Sheets owned by my-projects / project-detail (prototype projects.js `sheets`). Routed from L17Host via L17OwnedSheets.
 
@@ -20,6 +21,8 @@ struct L17OwnedSheets: View {
         switch item {
         case .audit(let id):
             L17AuditBody(projectID: id, session: $session)
+        case .funnel(let id):
+            L17FunnelBody(projectID: id, session: $session)
         case .appeal(let id):
             L17AppealBody(projectID: id, session: $session)
         case .clubs:
@@ -215,6 +218,85 @@ struct L17AuditBody: View {
 }
 
 // MARK: - appeal
+
+/// r17-L16 节点漏斗: per stop reached, passed, hints used and runs that ended after it. The server answers the author only.
+struct L17FunnelBody: View {
+    let projectID: String
+    @Binding var session: L17Session
+    @Environment(\.cheinLang) private var lang
+    @State private var phase: CheinLoad<L17LiveFunnel> = .loading
+    @State private var tick = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: L17Metric.inset) {
+                L17SheetHeader(title: L17Copy("节点漏斗", "Stop funnel")) { session.presented = nil }
+                switch phase {
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, L17Metric.stack)
+                case .loaded(let funnel):
+                    content(funnel)
+                case .empty:
+                    note(L17Copy("还没有人玩过", "No runs yet"))
+                case .failed(let message):
+                    note(message.isEmpty ? L17Copy("漏斗没有加载出来", "The funnel didn't load") : L17Copy(message, message))
+                    CheinButton(L17Copy("重试", "Try again").text(lang), kind: .secondary, haptic: .light) { tick += 1 }
+                }
+            }
+            .padding(L17Metric.inset)
+        }
+        .task(id: tick) { await load() }
+    }
+
+    private func load() async {
+        guard let provider = L17Live.provider, let ref = L17LiveCache.projectRefs[projectID], ref.kind == "topic" else {
+            phase = .failed(message: "")
+            return
+        }
+        phase = .loading
+        phase = await provider.l17Funnel(topicID: ref.id)
+    }
+
+    private func note(_ copy: CheinCopy) -> some View {
+        L17Text(copy, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, L17Metric.stack)
+    }
+
+    @ViewBuilder
+    private func content(_ funnel: L17LiveFunnel) -> some View {
+        L17ProjSheetStats(items: [
+            ("\(funnel.runs)", L17Copy("开局", "Runs")),
+            ("\(funnel.finished)", L17Copy("通关", "Finished")),
+            (funnel.finishedRate ?? "—", L17Copy("通关率", "Finish rate"))
+        ])
+        if funnel.stops.isEmpty {
+            note(L17Copy("还没有人玩过", "No runs yet"))
+        }
+        ForEach(funnel.stops) { stop in
+            VStack(alignment: .leading, spacing: L17Metric.tight) {
+                HStack {
+                    L17Text(stop.title.isEmpty ? L17Copy("第 \(stop.order) 站", "Stop \(stop.order)") : L17Copy(stop.title, stop.title), style: .body, weight: .semibold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if stop.mostLeft {
+                        L17Text(L17Copy("流失最多", "Most left here"), style: .caption, weight: .semibold, color: CheinColor.warning)
+                    }
+                    if let rate = stop.passRate {
+                        L17Text(L17Copy(rate, rate), style: .footnote, color: CheinColor.textSecondary)
+                    }
+                }
+                L17ProjSheetStats(items: [
+                    ("\(stop.reached)", L17Copy("到达", "Reached")),
+                    ("\(stop.passed)", L17Copy("通过", "Passed")),
+                    ("\(stop.hints)", L17Copy("用提示", "Hints")),
+                    ("\(stop.left)", L17Copy("之后流失", "Left after"))
+                ])
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("project.funnel.stop")
+        }
+    }
+}
 
 struct L17AppealBody: View {
     let projectID: String
