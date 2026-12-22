@@ -126,8 +126,12 @@ public struct Studio2InviteLobby: Equatable, Sendable {
     /// 人满了: the version has all its testers.
     public var isFull: Bool { friends.count >= Studio2InviteRules.maxTesters }
     public var openPlaces: Int { max(0, Studio2InviteRules.maxTesters - friends.count) }
-    /// Copy, QR and share stop working while the code is withdrawn.
-    public var canShare: Bool { !withdrawn }
+    /// The code has run out (`expiresAt` passed) without being withdrawn.
+    public func isExpired(now: Date) -> Bool { !withdrawn && expiresAt <= now }
+    /// Withdrawn or run out: the friend's page cannot tell the two apart, so the author's card treats them alike.
+    public func isDead(now: Date) -> Bool { withdrawn || isExpired(now: now) }
+    /// Copy, QR and share stop working once the code is withdrawn or has run out.
+    public func canShare(now: Date) -> Bool { !isDead(now: now) }
     /// Everyone in the group, the author first (for the faces and `+N`).
     public var people: [Studio2InviteFriend] { [author] + friends }
 
@@ -136,26 +140,27 @@ public struct Studio2InviteLobby: Equatable, Sendable {
         withdrawn = true
     }
 
-    /// The server's answer to 延长 (live code: the same code, a later end) or 换一个新码 (withdrawn: a new code).
-    /// False, and nothing changes, when the answer does not fit the rule.
+    /// The server's answer to 延长 (live code: the same code, a later end), 换一个新码 after 收回 (a new code), or
+    /// 换一个新码 on a code that has run out (the contract does not say yet: a new code, or the same one extended).
+    /// The new end must be after `now`. False, and nothing changes, when the answer does not fit.
     @discardableResult
-    public mutating func apply(_ renewal: Studio2InviteRenewal) -> Bool {
-        guard Studio2InviteCode.isValid(renewal.code) else { return false }
+    public mutating func apply(_ renewal: Studio2InviteRenewal, now: Date) -> Bool {
+        guard Studio2InviteCode.isValid(renewal.code), renewal.expiresAt > now else { return false }
         if withdrawn {
             guard renewal.code != code else { return false }
-            code = renewal.code
-            withdrawn = false
-        } else {
+        } else if !isExpired(now: now) {
             guard renewal.code == code else { return false }
         }
+        code = renewal.code
+        withdrawn = false
         expiresAt = renewal.expiresAt
         return true
     }
 
-    /// A friend arrives. Refused when the version is full, the code is withdrawn, or they are already in.
+    /// A friend arrives. Refused when the version is full, the code is withdrawn or has run out, or they are already in.
     @discardableResult
-    public mutating func arrive(_ friend: Studio2InviteFriend) -> Bool {
-        guard !isFull, !withdrawn, friend.id != author.id, !friends.contains(where: { $0.id == friend.id }) else { return false }
+    public mutating func arrive(_ friend: Studio2InviteFriend, now: Date = Date()) -> Bool {
+        guard !isFull, !isDead(now: now), friend.id != author.id, !friends.contains(where: { $0.id == friend.id }) else { return false }
         friends.append(friend)
         return true
     }
@@ -289,7 +294,7 @@ enum Studio2InviteSources {
 
 #if DEBUG
 /// Debug and previews only, for the prototype's states. Author: iv-wait (friends arrive), iv-one, iv-two, iv-many,
-/// iv-full, iv-qr, iv-soon, iv-withdrawn, iv-withdrawn-empty, iv-new, loading, error, iv-not-open. Friend: iv-open,
+/// iv-full, iv-qr, iv-soon, iv-expired, iv-withdrawn, iv-withdrawn-empty, iv-new, loading, error, iv-not-open. Friend: iv-open,
 /// iv-joined, iv-many, iv-full, iv-unusable, iv-blocked, signed-out, loading, error, iv-not-open.
 @MainActor
 final class Studio2InviteSample: Studio2InviteSource {
@@ -297,11 +302,13 @@ final class Studio2InviteSample: Studio2InviteSource {
     private var generator = SystemRandomNumberGenerator()
     private var code: String
     private var withdrawn = false
+    private var runOut = false
 
     init(state: String) {
         self.state = state
         code = state == "iv-new" ? "4XT8PN" : "7K2M9Q"
         withdrawn = state.hasPrefix("iv-withdrawn")
+        runOut = state == "iv-expired"
     }
 
     static let author = Studio2InviteFriend(id: "a", name: "林然")
@@ -323,10 +330,10 @@ final class Studio2InviteSample: Studio2InviteSource {
         default: break
         }
         let now = Date()
-        let ends = state == "iv-soon" ? now.addingTimeInterval(3600) : Calendar.current.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: now) ?? now
+        let ends = state == "iv-soon" ? now.addingTimeInterval(3600) : state == "iv-expired" ? now.addingTimeInterval(-3600) : Calendar.current.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: now) ?? now
         var lobby = Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: Self.author, code: code, expiresAt: ends)
         switch state {
-        case "iv-one", "iv-qr", "iv-new", "iv-soon", "iv-withdrawn": lobby.friends = crowd(1)
+        case "iv-one", "iv-qr", "iv-new", "iv-soon", "iv-expired", "iv-withdrawn": lobby.friends = crowd(1)
         case "iv-two": lobby.friends = crowd(2)
         case "iv-many": lobby.friends = crowd(12)
         case "iv-full": lobby.friends = crowd(Studio2InviteRules.maxTesters)
@@ -357,11 +364,13 @@ final class Studio2InviteSample: Studio2InviteSource {
     }
 
     func renew(draftID: String) async -> Studio2InviteRenewal? {
-        if withdrawn {
+        // Withdrawn, or run out (iv-expired): a new code.
+        if withdrawn || runOut {
             var next: String
             repeat { next = Studio2InviteCode.make(using: &generator) } while next == code
             code = next
             withdrawn = false
+            runOut = false
         }
         let ends = Calendar.current.date(byAdding: .day, value: Studio2InviteRules.expiresInDays, to: Date()) ?? Date()
         return Studio2InviteRenewal(code: code, expiresAt: ends)
@@ -426,11 +435,18 @@ final class Studio2InviteModel: ObservableObject {
     @Published var notice: CheinCopy?
     /// Bumped when a friend arrives (haptic and announcement).
     @Published private(set) var arrivedTick = 0
+    /// The page's clock: ticks each minute, and exactly when the code runs out, so the card switches to 已过期 by itself.
+    @Published private(set) var now = Date()
 
     let draftID: String
     private let state: String
     private let source: any Studio2InviteSource
     private var listening: Task<Void, Never>?
+    private var clock: Task<Void, Never>?
+
+    /// Withdrawn or run out: copy, QR and share are off, and the one action is 换一个新码.
+    var isDead: Bool { lobby?.isDead(now: now) ?? false }
+    var isExpired: Bool { lobby?.isExpired(now: now) ?? false }
 
     init(draftID: String, state: String, source: (any Studio2InviteSource)? = nil) {
         self.draftID = draftID
@@ -443,18 +459,50 @@ final class Studio2InviteModel: ObservableObject {
         switch await source.lobby(draftID: draftID) {
         case .loaded(let value):
             lobby = value
-            flipped = state == "iv-qr"
+            now = Date()
+            flipped = state == "iv-qr" && !isDead
             phase = .ready
             listen()
+            tick()
         case .notOpen: phase = .notOpen
         case .signedOut: phase = .signedOut
         case .failed, .unusable, .blocked: phase = .failed
         }
     }
 
+    /// Back in the front: friends only arrive through the stream, which may have ended while the app was away, so
+    /// the group is read again (quietly: the card stays on screen; a failed read keeps what is shown).
+    func refresh() async {
+        guard phase == .ready, !working, !starting else { return }
+        if case .loaded(let value) = await source.lobby(draftID: draftID) {
+            lobby = value
+            now = Date()
+            if isDead { flipped = false }
+            listen()
+            tick()
+        }
+    }
+
     func stop() {
         listening?.cancel()
         listening = nil
+        clock?.cancel()
+        clock = nil
+    }
+
+    private func tick() {
+        clock?.cancel()
+        clock = Task { [weak self] in
+            while !Task.isCancelled {
+                // The next minute, or the moment the code runs out if that comes first.
+                let untilEnd = (self?.lobby?.expiresAt.timeIntervalSinceNow ?? 60) + 0.5
+                let wait = untilEnd > 0 ? min(60, untilEnd) : 60
+                try? await Task.sleep(for: .seconds(wait))
+                guard let self, !Task.isCancelled else { return }
+                self.now = Date()
+                if self.isDead { self.flipped = false }
+            }
+        }
     }
 
     private func listen() {
@@ -472,7 +520,7 @@ final class Studio2InviteModel: ObservableObject {
     }
 
     func copyCode() {
-        guard let lobby, lobby.canShare else { return }
+        guard let lobby, lobby.canShare(now: Date()) else { return }
         CheinShareTargets.copy(lobby.code)
         copied = true
         copyTick += 1
@@ -495,15 +543,18 @@ final class Studio2InviteModel: ObservableObject {
         }
     }
 
-    /// 延长 while the code is live (same code, later end); 换一个新码 after 收回 (a new code).
+    /// 延长 while the code is live (same code, later end); 换一个新码 after 收回 or once it has run out.
     func renew() async {
         guard let before = lobby, !working else { return }
         working = true
         defer { working = false }
-        if let renewal = await source.renew(draftID: draftID), lobby?.apply(renewal) == true {
-            if before.withdrawn { listen() }
+        let dead = before.isDead(now: Date())
+        if let renewal = await source.renew(draftID: draftID), lobby?.apply(renewal, now: Date()) == true {
+            now = Date()
+            if lobby?.code != before.code || dead { listen() }
+            tick()
         } else {
-            notice = before.withdrawn
+            notice = dead
                 ? CheinCopy(zh: "没有换成，请重试", en: "No new code. Try again")
                 : CheinCopy(zh: "没有延长，请重试", en: "Not extended. Try again")
         }
@@ -551,10 +602,22 @@ final class Studio2InviteJoinModel: ObservableObject {
         self.source = source ?? Studio2InviteSources.current(state: state)
     }
 
+    /// The Debug sample shows its states without a link; every other source needs a valid code.
+    private var sampleCode: String? {
+        #if DEBUG
+        if source is Studio2InviteSample { return "" }
+        #endif
+        return nil
+    }
+
     func load() async {
         phase = .loading
-        // Debug samples ignore the code; a live source gets only a valid one.
-        let asked = code ?? ""
+        // A link without a valid code never reaches the server: it would be a wasted request and could count towards
+        // the five wrong tries. Debug samples ignore the code.
+        guard let asked = code ?? sampleCode else {
+            phase = .unusable
+            return
+        }
         switch await source.invitation(code: asked) {
         case .loaded(let value):
             invitation = value

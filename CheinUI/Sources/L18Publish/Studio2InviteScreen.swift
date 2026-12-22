@@ -16,6 +16,7 @@ struct Studio2InviteScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.l18HasSystemBack) private var hasSystemBack
+    @Environment(\.scenePhase) private var scenePhase
     @State private var pushed: L18Route?
 
     init(state: String, params: [String: String]) {
@@ -46,6 +47,10 @@ struct Studio2InviteScreen: View {
             .preferredColorScheme(.light)
             .l18Push($pushed)
             .task { await model.load() }
+            .onChange(of: scenePhase) { _, phase in
+                // Friends who joined while the app was away (the arrival stream may have ended).
+                if phase == .active { Task { await model.refresh() } }
+            }
             .onDisappear { model.stop() }
             .accessibilityIdentifier("studio2-invite")
     }
@@ -103,6 +108,8 @@ private struct Studio2InviteAuthorPage: View {
     /// The link the QR and the share carry; nil while the app has no share base (then the QR carries the code alone).
     private var link: String? { CheinShareLink.link("t/\(lobby.code)") }
     private var qrText: String { link ?? lobby.code }
+    /// The QR side only exists while there is a link to put in it: a bare code would lead nowhere when scanned.
+    private var showsQR: Bool { model.flipped && link != nil && !model.isDead }
     private var shareText: String {
         t("\(lobby.author.name)请你试玩《\(lobby.storyTitle)》，邀请码 \(lobby.code)",
           "\(lobby.author.name) invites you to try “\(lobby.storyTitle)”. Code \(lobby.code)")
@@ -145,12 +152,12 @@ private struct Studio2InviteAuthorPage: View {
     // MARK: card
 
     private var card: some View {
-        Studio2InviteFlip(angle: reduceMotion ? 0 : (model.flipped ? 180 : 0), fade: reduceMotion, showBack: model.flipped) {
+        Studio2InviteFlip(angle: reduceMotion ? 0 : (showsQR ? 180 : 0), fade: reduceMotion, showBack: showsQR) {
             front
         } back: {
             back
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.3) : .spring(response: 0.7, dampingFraction: 0.86), value: model.flipped)
+        .animation(reduceMotion ? .easeInOut(duration: 0.3) : .spring(response: 0.7, dampingFraction: 0.86), value: showsQR)
         .shadow(color: .black.opacity(0.2), radius: 25, y: 22)
     }
 
@@ -162,8 +169,8 @@ private struct Studio2InviteAuthorPage: View {
                     Text(verbatim: lobby.code)
                         .font(.chein(.title1, weight: .bold))
                         .fontDesign(.monospaced)
-                        .strikethrough(lobby.withdrawn)
-                        .opacity(lobby.withdrawn ? 0.32 : 1)
+                        .strikethrough(model.isDead)
+                        .opacity(model.isDead ? 0.32 : 1)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinRadius.s)
                     Image(systemName: model.copied ? "checkmark" : "doc.on.doc")
@@ -179,29 +186,25 @@ private struct Studio2InviteAuthorPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!lobby.canShare)
+            .disabled(model.isDead)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side + 4)
-            .accessibilityLabel(Text(lobby.withdrawn ? t("邀请码已收回", "Code withdrawn") : t("邀请码", "Invite code")))
+            .accessibilityLabel(Text(lobby.withdrawn ? t("邀请码已收回", "Code withdrawn") : model.isExpired ? t("邀请码已过期", "Code expired") : t("邀请码", "Invite code")))
             .accessibilityValue(Text(verbatim: Studio2InviteCode.spelled(lobby.code)).speechSpellsOutCharacters())
-            .accessibilityHint(lobby.withdrawn ? Text("") : Text(t("轻点拷贝", "Tap to copy")))
+            .accessibilityHint(model.isDead ? Text("") : Text(t("轻点拷贝", "Tap to copy")))
 
             HStack {
-                Group {
-                    if lobby.withdrawn {
-                        Text(t("这个码不能用了", "This code no longer works"))
-                    } else {
-                        // From expiresAt (one day by default); re-read each minute so 今天 / 明天 stays right.
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            Text(Studio2InviteRules.expiryText(lobby.expiresAt, now: context.date, english: lang == .en))
-                        }
-                    }
-                }
+                // From expiresAt (one day by default). The model's clock ticks each minute and when the code runs out,
+                // so 今天 / 明天 stays right and the card turns to 已过期 by itself.
+                Text(lobby.withdrawn ? t("这个码不能用了", "This code no longer works")
+                     : model.isExpired ? t("已过期", "Expired")
+                     : Studio2InviteRules.expiryText(lobby.expiresAt, now: model.now, english: lang == .en))
                 .font(.chein(.footnote))
                 .foregroundStyle(Color.white.opacity(0.62))
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinRadius.s)
-                if lobby.withdrawn {
+                if model.isDead {
+                    // Withdrawn or run out: one action, a new code.
                     codeAction(t("换一个新码", "New code")) { await model.renew() }
                 } else {
                     // A live code keeps its letters; 延长 only moves its end.
@@ -278,42 +281,49 @@ private struct Studio2InviteAuthorPage: View {
     // MARK: share row
 
     private var shareRow: some View {
+        // 二维码 and 拷贝链接 only exist while the app has a share base: a bare code in a QR leads nowhere.
         let items = HStack(alignment: .top) {
-            wechat
-            Spacer(minLength: 0)
-            qrButton
-            Spacer(minLength: 0)
-            copyLink
+            send
+            if link != nil {
+                Spacer(minLength: 0)
+                qrButton
+                Spacer(minLength: 0)
+                copyLink
+            }
             Spacer(minLength: 0)
             more
         }
         return Group {
             if typeSize.isAccessibilitySize {
                 Grid(horizontalSpacing: CheinSpace.cardGap, verticalSpacing: CheinSpace.cardGap) {
-                    GridRow { wechat; qrButton }
-                    GridRow { copyLink; more }
+                    if link != nil {
+                        GridRow { send; qrButton }
+                        GridRow { copyLink; more }
+                    } else {
+                        GridRow { send; more }
+                    }
                 }
                 .frame(maxWidth: .infinity)
             } else {
                 items.padding(.horizontal, CheinRadius.s)
             }
         }
-        .opacity(lobby.canShare ? 1 : 0.3)
-        .disabled(!lobby.canShare)
+        .opacity(model.isDead ? 0.3 : 1)
+        .disabled(model.isDead)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(t("分享", "Share")))
     }
 
-    /// The system share sheet; WeChat is offered there. The repo has no WeChat SDK share entry (see the PR).
-    private var wechat: some View {
+    /// The system share sheet (WeChat is offered there). Labelled 发送, not 微信: the repo has no WeChat share entry yet.
+    private var send: some View {
         Group {
             if let link, let url = URL(string: link) {
                 ShareLink(item: url, subject: Text(verbatim: lobby.storyTitle), message: Text(verbatim: shareText)) {
-                    target("message", t("微信", "WeChat"))
+                    target("paperplane", t("发送", "Send"))
                 }
             } else {
                 ShareLink(item: shareText, subject: Text(verbatim: lobby.storyTitle)) {
-                    target("message", t("微信", "WeChat"))
+                    target("paperplane", t("发送", "Send"))
                 }
             }
         }
@@ -325,10 +335,10 @@ private struct Studio2InviteAuthorPage: View {
             model.flipped.toggle()
             announce(model.flipped ? t("二维码", "QR code") : t("邀请码", "Invite code"))
         } label: {
-            target("qrcode", t("二维码", "QR code"), selected: model.flipped)
+            target("qrcode", t("二维码", "QR code"), selected: showsQR)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(model.flipped ? .isSelected : [])
+        .accessibilityAddTraits(showsQR ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -341,12 +351,11 @@ private struct Studio2InviteAuthorPage: View {
             target("link", t("拷贝链接", "Copy link"))
         }
         .buttonStyle(.plain)
-        .disabled(link == nil)
     }
 
     @ViewBuilder
     private var more: some View {
-        if let image = Studio2InviteQR.image(for: qrText) {
+        if link != nil, let image = Studio2InviteQR.image(for: qrText) {
             let qr = Image(decorative: image, scale: 1)
             ShareLink(item: qr, message: Text(verbatim: shareText), preview: SharePreview(lobby.storyTitle, image: qr)) {
                 target("square.and.arrow.up", t("更多", "More"))

@@ -8,8 +8,11 @@ private let zhou = Studio2InviteFriend(id: "f2", name: "周也")
 private let xiao = Studio2InviteFriend(id: "f3", name: "小满")
 private let late = Studio2InviteFriend(id: "f4", name: "阿北")
 
-private func lobby(_ friends: [Studio2InviteFriend] = []) -> Studio2InviteLobby {
-    Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: author, code: "7K2M9Q", expiresAt: Date(), friends: friends)
+/// A fixed "now"; the sample lobby's code ends one day later.
+private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+private func lobby(_ friends: [Studio2InviteFriend] = [], expiresAt: Date = t0.addingTimeInterval(86_400)) -> Studio2InviteLobby {
+    Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: author, code: "7K2M9Q", expiresAt: expiresAt, friends: friends)
 }
 
 /// A fixed sequence, so codes made in tests are repeatable.
@@ -67,10 +70,10 @@ private let later = Date(timeIntervalSince1970: 1_900_000_000)
 
 @Test func studio2InviteWithdrawKeepsWhoJoined() {
     var l = lobby([qiao])
-    #expect(l.canShare)
+    #expect(l.canShare(now: t0))
     l.withdraw()
     #expect(l.withdrawn)
-    #expect(!l.canShare)
+    #expect(!l.canShare(now: t0))
     #expect(l.friends == [qiao])
     #expect(l.canStart)
     #expect(l.code == "7K2M9Q")
@@ -86,12 +89,12 @@ private let later = Date(timeIntervalSince1970: 1_900_000_000)
 @Test func studio2InviteRenewAfterWithdrawNeedsANewCode() {
     var l = lobby([qiao])
     l.withdraw()
-    #expect(!l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: later)))
-    #expect(!l.apply(Studio2InviteRenewal(code: "0OOOOO", expiresAt: later)))
+    #expect(!l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: later), now: t0))
+    #expect(!l.apply(Studio2InviteRenewal(code: "0OOOOO", expiresAt: later), now: t0))
     #expect(l.withdrawn)
-    #expect(l.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: later)))
+    #expect(l.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: later), now: t0))
     #expect(!l.withdrawn)
-    #expect(l.canShare)
+    #expect(l.canShare(now: t0))
     #expect(l.code == "4XT8PN")
     #expect(l.expiresAt == later)
     #expect(l.friends == [qiao])
@@ -100,9 +103,9 @@ private let later = Date(timeIntervalSince1970: 1_900_000_000)
 
 @Test func studio2InviteExtendKeepsTheLiveCode() {
     var l = lobby([qiao])
-    #expect(!l.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: later))) // a live code never changes
+    #expect(!l.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: later), now: t0)) // a live code never changes
     #expect(l.code == "7K2M9Q")
-    #expect(l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: later)))
+    #expect(l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: later), now: t0))
     #expect(l.code == "7K2M9Q")
     #expect(l.expiresAt == later)
     #expect(!l.withdrawn)
@@ -120,6 +123,48 @@ private let later = Date(timeIntervalSince1970: 1_900_000_000)
     #expect(Studio2InviteRules.expiryText(later, now: now, english: false, calendar: cal) == "12月25日 09:00 前有效")
     #expect(Studio2InviteRules.expiryText(tonight, now: now, english: true, calendar: cal) == "Valid until 21:05 today")
     #expect(!Studio2InviteRules.expiryText(tomorrow, now: now, english: false, calendar: cal).contains("24:00"))
+}
+
+@Test func studio2InviteRenewalMustEndInTheFuture() {
+    var l = lobby([qiao])
+    #expect(!l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: t0), now: t0))
+    #expect(!l.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: t0.addingTimeInterval(-60)), now: t0))
+}
+
+@Test func studio2InviteACodeThatRanOutLooksDead() {
+    let ends = t0.addingTimeInterval(3_600)
+    var l = lobby([qiao], expiresAt: ends)
+    let after = ends.addingTimeInterval(60)
+    #expect(!l.isExpired(now: t0))
+    #expect(l.canShare(now: t0))
+    #expect(l.isExpired(now: ends)) // runs out at expiresAt itself
+    #expect(l.isExpired(now: after))
+    #expect(l.isDead(now: after))
+    #expect(!l.canShare(now: after)) // copy, QR and share off
+    #expect(!l.withdrawn)
+    #expect(l.canStart) // people already in can still play
+    #expect(!l.arrive(zhou, now: after)) // nobody joins on a dead code
+    #expect(l.friends == [qiao])
+    l.withdraw()
+    #expect(!l.isExpired(now: after)) // withdrawn wins: one state, not two
+    #expect(l.isDead(now: after))
+}
+
+@Test func studio2InviteRenewARunOutCode() {
+    let ends = t0.addingTimeInterval(3_600), after = ends.addingTimeInterval(60)
+    let tomorrow = after.addingTimeInterval(86_400)
+    // The contract does not say yet whether the server answers with a new code or the same one extended: take both.
+    var a = lobby([qiao], expiresAt: ends)
+    #expect(a.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: tomorrow), now: after))
+    #expect(a.code == "4XT8PN")
+    #expect(a.canShare(now: after))
+    var b = lobby([qiao], expiresAt: ends)
+    #expect(b.apply(Studio2InviteRenewal(code: "7K2M9Q", expiresAt: tomorrow), now: after))
+    #expect(b.code == "7K2M9Q")
+    #expect(b.canShare(now: after))
+    #expect(b.friends == [qiao])
+    // Once live again, a different code is refused (延长 keeps the letters).
+    #expect(!b.apply(Studio2InviteRenewal(code: "4XT8PN", expiresAt: tomorrow.addingTimeInterval(60)), now: after))
 }
 
 // MARK: testers and faces
@@ -192,6 +237,39 @@ private let later = Date(timeIntervalSince1970: 1_900_000_000)
     #expect(l.canStart) // people already in can still play
 }
 
+// MARK: an invalid link never reaches the server
+
+@MainActor
+private final class Studio2InviteCountingSource: Studio2InviteSource {
+    var invitationCalls = 0
+    func lobby(draftID: String) async -> Studio2InviteLoad<Studio2InviteLobby> { .notOpen }
+    func arrivals(code: String) -> AsyncStream<Studio2InviteFriend> { AsyncStream { $0.finish() } }
+    func withdraw(code: String) async -> Bool { false }
+    func renew(draftID: String) async -> Studio2InviteRenewal? { nil }
+    func start(draftID: String) async -> Bool { false }
+    func invitation(code: String) async -> Studio2InviteLoad<Studio2InviteInvitation> {
+        invitationCalls += 1
+        return .unusable
+    }
+    func join(code: String) async -> Studio2InviteJoinResult { .unusable }
+    func leave(code: String) async -> Bool { false }
+}
+
+@MainActor
+@Test func studio2InviteInvalidLinkDoesNotCountAsATry() async {
+    let source = Studio2InviteCountingSource()
+    for bad in ["", "7K2M0Q", "TEAM-7K3Q-9M", "7K2M9"] {
+        let model = Studio2InviteJoinModel(code: bad, state: "iv-open", source: source)
+        await model.load()
+        #expect(model.phase == .unusable)
+    }
+    #expect(source.invitationCalls == 0)
+    let valid = Studio2InviteJoinModel(code: "7k2-m9q", state: "iv-open", source: source)
+    await valid.load()
+    #expect(source.invitationCalls == 1)
+    #expect(valid.phase == .unusable) // the server's one answer for wrong, expired or withdrawn
+}
+
 // MARK: the real build shows nothing made up
 
 @MainActor
@@ -234,6 +312,24 @@ private let later = Date(timeIntervalSince1970: 1_900_000_000)
     await model.renew() // withdrawn: 换一个新码
     #expect(model.lobby?.withdrawn == false)
     #expect(model.lobby.map { Studio2InviteCode.isValid($0.code) && $0.code != "7K2M9Q" } == true)
+    model.stop()
+}
+
+@MainActor
+@Test func studio2InviteSampleRunOutCodeGetsANewOne() async {
+    let model = Studio2InviteModel(draftID: "d1", state: "iv-expired", source: Studio2InviteSample(state: "iv-expired"))
+    await model.load()
+    #expect(model.phase == .ready)
+    #expect(model.isExpired)
+    #expect(model.isDead)
+    #expect(model.flipped == false)
+    #expect(model.lobby?.canStart == true)
+    await model.renew() // 换一个新码
+    #expect(!model.isDead)
+    #expect(model.lobby.map { Studio2InviteCode.isValid($0.code) && $0.code != "7K2M9Q" } == true)
+    let code = model.lobby?.code
+    await model.renew() // now live again: 延长 keeps the code
+    #expect(model.lobby?.code == code)
     model.stop()
 }
 
