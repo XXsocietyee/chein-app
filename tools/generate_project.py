@@ -30,6 +30,12 @@ if design_fixture_names:
 debug_fixture_resources = sorted([*ROOT.glob('Resources/DebugFixtures/*.json'), *ROOT.glob('handoff/fixtures/fixture-*.json')])
 if debug_fixture_resources:
     release_excluded_names += ' '+' '.join(path.name for path in debug_fixture_resources)
+# City play sample stories (Resources/StudioStories: platform.json, zz-*.json, README.txt) feed only the local story
+# studio, which CityPlaySwitch compiles off in Release (owner 12-22: no sample stories in Release). The folder
+# reference is bundled in Debug and excluded by name from Release.
+debug_only_resource_folders = [path for path in [ROOT/'Resources/StudioStories'] if path.is_dir()]
+if debug_only_resource_folders:
+    release_excluded_names += ' '+' '.join(path.name for path in debug_only_resource_folders)
 unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *release_test_fixture_sources])
 # Live Activity widget extension (roam walk / play session). It compiles its own folder plus the one shared,
 # Foundation/ActivityKit-only Core file that declares the ActivityAttributes; that file stays in the app too.
