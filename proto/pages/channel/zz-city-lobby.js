@@ -145,8 +145,17 @@
     if (first) first.insertAdjacentHTML('beforebegin', html); else pn.insertAdjacentHTML('beforeend', html);
   }
   const root = P.pages.channel;
+  /* the city server is in the rail only on game-channel; the approved channel page keeps its own servers */
+  Object.defineProperty(city, 'left', { get: () => !LB.inGame, set() {}, enumerable: true, configurable: true });
+  const render0 = root.render;
+  root.render = (ctx) => { LB.inGame = false; if (DC.sel === 'city') DC.sel = LB.prevSel || 'c1'; return render0(ctx); };
   const redraw0 = DC.redraw;
-  DC.redraw = (r, anim) => { redraw0(r, anim); decorate(r); };
+  DC.redraw = (r, anim) => {
+    const g = !!(r && r.dataset && r.dataset.page === 'game-channel');
+    const swap = !g && DC.sel === 'city'; if (swap) DC.sel = LB.prevSel || 'c1';
+    LB.inGame = g;
+    try { redraw0(r, anim); decorate(r); } finally { LB.inGame = false; if (swap && DC.sel === (LB.prevSel || 'c1')) DC.sel = 'city'; }
+  };
   const refresh0 = DC.refreshRoot;
   DC.refreshRoot = () => { refresh0(); const r = document.querySelector('#stack > .screen[data-page="game-channel"]'); if (r) DC.redraw(r, false); };
   const bind0 = root.bind;
@@ -158,17 +167,18 @@
     id: 'game-channel', title: '频道', area: AREA, route: null, large: false, nav: false,
     states: ['normal', 'invited', 'team', 'quiet', 'ask'],
     render: ({ state }) => {
-      DC.sel = 'city'; LB.quiet = state === 'quiet'; LB.invite = state === 'invited' ? 'shu' : null; LB.open = state === 'invited';
+      if (DC.sel !== 'city') LB.prevSel = DC.sel; DC.sel = 'city'; LB.hidden = state === 'ask'; LB.quiet = state === 'quiet'; LB.invite = state === 'invited' ? 'shu' : null; LB.open = state === 'invited';
       LB.mine = state === 'team' ? [ME, 'shu', 'nan'] : null; LB.lead = state === 'team';
       LB.teams = state === 'team' ? LB.teams.filter((t) => t.id !== 'shu') : LB.teams;
-      return root.render({ state: 'normal', params: { sel: 'city', from: 'club' } }).replace('返回俱乐部', '返回游戏').replace('<span>俱乐部</span></button></div>', '<span>游戏</span></button></div>');
+      LB.inGame = true; let html; try { html = render0({ state: 'normal', params: { sel: 'city', from: 'club' } }); } finally { LB.inGame = false; }
+      return html.replace('返回俱乐部', '返回游戏').replace('<span>俱乐部</span></button></div>', '<span>游戏</span></button></div>');
     },
     bind: (r, ctx) => { root.bind(r, Object.assign({}, ctx, { state: 'normal' })); if (ctx.state === 'ask') setTimeout(() => CH.acts.lbAskVisible(), 350); },
   });
   P.parents['game-channel'] = 'roam';
 
   /* ---------------- actions ---------------- */
-  CH.acts.lbAskVisible = () => P.openDialog({ title: '允许其他玩家看到你？', msg: '仅显示头像和昵称', ok: '允许', then: { chanact: 'lbVisible', chanarg: 'on' }, cancel: '不允许' });
+  CH.acts.lbAskVisible = () => P.openDialog({ title: '允许其他玩家看到你？', msg: '仅显示头像和昵称', ok: '允许', then: { chanact: 'lbVisible', chanarg: 'on' }, cancel: '不允许' }); // 不允许 keeps LB.hidden (set for state ask)
   CH.acts.lbVisible = (a) => { LB.hidden = a === 'on' ? false : !LB.hidden; P.toast(LB.hidden ? '已隐身' : '已公开显示'); refresh(); };
   CH.acts.lbAsk = (id) => { const t = LB.teams.find((x) => x.id === id); if (!t) return; P.openDialog({ title: P.lang() === 'en' ? `Join ${teamName(t.by)}?` : `加入${teamName(t.by)}？`, msg: t.in.map(nm).join(P.lang() === 'en' ? ', ' : '、'), ok: '加入', then: { chanact: 'lbJoin', chanarg: id } }); };
   CH.acts.lbJoin = (id) => { const t = LB.teams.find((x) => x.id === id); if (!t) return; LB.mine = [ME].concat(t.in); LB.lead = false; LB.teams = LB.teams.filter((x) => x !== t); P.closeOverlays(); refresh(); setTimeout(() => P.openSheet('lb-team'), 380); };
