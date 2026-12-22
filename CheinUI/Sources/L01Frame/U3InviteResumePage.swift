@@ -137,7 +137,7 @@ struct U3InviteResumePage: View {
                 }
                 .buttonBorderShape(.capsule)
                 .labelStyle(.titleAndIcon)
-                .tint(CheinColor.primaryFill)
+                .tint(CheinColor.strong)
                 .accessibilityHint(L01Text.string(CheinCopy(zh: "粘贴收到的邀请链接", en: "Pastes the invitation link you got"), lang))
             }
         }
@@ -249,9 +249,15 @@ struct U3InviteResumePage: View {
     private func later() {
         settled = true
         if let invite = model.phase.invite, let service {
-            Task { await service.keep(invite) }
             session.open(CheinLink.to("home"))
-            session.toast(CheinCopy(zh: "邀请在 消息 › 通知 里", en: "Saved in Messages › Notifications"))
+            Task { @MainActor in
+                // Say where it is only once the server has it.
+                if await service.keep(invite) {
+                    session.toast(CheinCopy(zh: "邀请在 消息 › 通知 里", en: "Saved in Messages › Notifications"))
+                } else {
+                    session.toast(CheinCopy(zh: "没能保存这个邀请", en: "Couldn’t save this invitation"))
+                }
+            }
         } else {
             session.open(CheinLink.to("home"))
         }
@@ -265,7 +271,7 @@ struct U3InviteResumePage: View {
     /// Leaving with a found invitation (swipe back, another tab) keeps it in 消息 › 通知, like 以后再说.
     private func keepIfLeaving() {
         guard !settled, let invite = model.phase.invite, let service else { return }
-        Task { await service.keep(invite) }
+        Task { _ = await service.keep(invite) }
     }
 }
 
@@ -463,7 +469,7 @@ enum U3InviteResumeFixtures {
                 case .theme: return .open(page: "topic-detail", params: ["id": "t1"])
                 }
             },
-            keep: { _ in }
+            keep: { _ in true }
         )
         #else
         return nil

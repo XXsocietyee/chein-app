@@ -70,14 +70,14 @@ public struct U3InviteResumeService: Sendable {
     public var hosts: Set<String>
     public var lookUp: @Sendable (U3InviteResumeLink) async -> U3InviteResumeAnswer
     public var accept: @Sendable (U3InviteResumeInvite) async -> U3InviteResumeAcceptResult
-    /// 以后再说 / leaving: keep the found invitation in 消息 › 通知.
-    public var keep: @Sendable (U3InviteResumeInvite) async -> Void
+    /// 以后再说 / leaving: keep the found invitation in 消息 › 通知. True once the server has it.
+    public var keep: @Sendable (U3InviteResumeInvite) async -> Bool
 
     public init(
         hosts: Set<String>,
         lookUp: @escaping @Sendable (U3InviteResumeLink) async -> U3InviteResumeAnswer,
         accept: @escaping @Sendable (U3InviteResumeInvite) async -> U3InviteResumeAcceptResult,
-        keep: @escaping @Sendable (U3InviteResumeInvite) async -> Void
+        keep: @escaping @Sendable (U3InviteResumeInvite) async -> Bool
     ) {
         self.hosts = hosts
         self.lookUp = lookUp

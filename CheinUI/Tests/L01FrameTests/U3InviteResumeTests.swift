@@ -80,7 +80,7 @@ private func service(_ answer: U3InviteResumeAnswer, calls: Calls = Calls(),
         hosts: hosts,
         lookUp: { _ in calls.lookUps += 1; return answer },
         accept: { _ in accept },
-        keep: { _ in }
+        keep: { _ in true }
     )
 }
 
