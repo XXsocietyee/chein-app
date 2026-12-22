@@ -991,7 +991,7 @@ struct TopicXcxRouteSection: View {
         let stops = topic.chapters.reduce(0) { $0 + $1.nodes.count }
         if stops > 0 { parts.append(appLocalized("topicXcx.routeNote.stops \(stops)", locale: locale)) }
         if let km = topic.totalMileage, km > 0 {
-            let value = km.formatted(.number.precision(.fractionLength(0...1)))
+            let value = TopicXcxFacts.mileageText(km)   // r17-L31: same digits as the mini program's「步行约 0.85 公里」
             let walk = LocaleDisplay.distanceArgument(meters: km * 1000, zhText: appLocalized("playx.finishRoute.km \(value)", locale: locale), locale: locale)
             parts.append(appLocalized("topicXcx.routeNote.walkDistance \(walk)", locale: locale))
         }
