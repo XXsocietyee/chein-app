@@ -457,7 +457,9 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: chapters(snapshot)
+            chapters: chapters(snapshot),
+            playUntil: PlayEndCountdown.date(result.playUntil),
+            inGrace: result.playUntilInGrace == true
         )
     }
 

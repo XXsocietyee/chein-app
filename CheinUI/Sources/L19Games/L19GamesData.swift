@@ -270,6 +270,10 @@ public struct L19PlayRead: Sendable, Equatable {
     /// ui-1 play-chapter: the run's chapters in server order (open ones with their text, picture and recording; locked
     /// ones with their number and the title only when the server sends it). Empty draws no 章节 and no chapter page.
     public let chapters: [L19PlayChapter]
+    /// r17 D8: when the server stops taking this activity run; nil for self-play and older servers.
+    public let playUntil: Date?
+    /// The activity has ended and this run, begun before that, is inside its grace period.
+    public let inGrace: Bool
 
     public init(
         scope: L19PlayScope,
@@ -287,7 +291,9 @@ public struct L19PlayRead: Sendable, Equatable {
         contentVersion: String? = nil,
         narrations: [L19ChapterNarration] = [],
         decisions: [L19StoryDecision] = [],
-        chapters: [L19PlayChapter] = []
+        chapters: [L19PlayChapter] = [],
+        playUntil: Date? = nil,
+        inGrace: Bool = false
     ) {
         self.scope = scope
         self.title = title
@@ -302,6 +308,8 @@ public struct L19PlayRead: Sendable, Equatable {
         self.rollSeed = rollSeed
         self.retryAllowed = retryAllowed
         self.contentVersion = contentVersion
+        self.playUntil = playUntil
+        self.inGrace = inGrace
         self.narrations = narrations
         self.decisions = decisions
         self.chapters = chapters

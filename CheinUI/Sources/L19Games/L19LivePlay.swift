@@ -23,6 +23,14 @@ struct L19LivePlay: View {
                             Spacer(minLength: 0)
                             if let team = model.liveTeamEntry() { team }
                         }
+                        if read.playUntil != nil {
+                            TimelineView(.periodic(from: .now, by: 30)) { timeline in
+                                if let minutes = L19EndCountdown.minutesLeft(until: read.playUntil, now: timeline.date) {
+                                    L19Text(text: L19LiveCopy.endsIn(minutes, inGrace: read.inGrace).text(lang), style: .footnote, weight: .semibold, color: CheinColor.warning)
+                                        .accessibilityIdentifier("play.live.endsIn")
+                                }
+                            }
+                        }
                         if !read.summary.isEmpty {
                             L19Text(text: read.summary, style: .footnote, color: CheinColor.textSecondary, lines: 3)
                         }
@@ -438,5 +446,15 @@ struct L19SpokenLineCard: View {
             L19Text(text: line.text)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// r17 D8: shown only in the last two hours; when the time is up the server decides, not this page.
+enum L19EndCountdown {
+    static let shownWithin: TimeInterval = 2 * 3600
+
+    static func minutesLeft(until: Date?, now: Date) -> Int? {
+        guard let left = until?.timeIntervalSince(now), left > 0, left <= shownWithin else { return nil }
+        return max(1, Int((left / 60).rounded(.up)))
     }
 }
