@@ -37,6 +37,9 @@ import UIKit
     @State private var castCard: ChapterStoryCastCard?
     /// Reading rhythm (mini-program reading-motion.js): fade, then settle. Tap shows the rest at once.
     @State private var revealSettled = false
+    /// r17-L04: chapter_enter / chapter_end_shown / chapter_continue_tap / tap_dead (same as the mini program).
+    @State private var chapterAnalytics: PlayChapterAnalyticsTracker?
+    @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let readingStore = ChapterReadingPositionStore()
     private var readingKey: String? {
@@ -181,7 +184,8 @@ import UIKit
                     if NativeR2Flags.storyFlow, let progress = chapterProgress, progress.done == progress.total {
                         let position = chapterPosition
                         NR2ChapterFooter(closing: chapter.closingLine, done: progress.done, total: progress.total,
-                                         nextTitle: position?.next, onContinue: { leave() })
+                                         nextTitle: position?.next, onContinue: { chapterTap(endScreen: true); leave() })
+                            .onAppear { chapterEndShown(isFinal: position?.next == nil) }
                     } else if NativeR2Flags.storyFlow {
                         Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
                         Button { leave() } label: { Text("chapterStory.return").frame(maxWidth: .infinity) }
@@ -200,7 +204,8 @@ import UIKit
                                 CYStoryStat(key: "chapterFlip.stat.stops", value: "\(progress.done)/\(progress.total)"),
                                 CYStoryStat(key: "chapterFlip.stat.chapter", value: position.map { "\($0.number)/\($0.total)" }),
                             ],
-                            nextTitle: position?.next, onContinue: { leave() })
+                            nextTitle: position?.next, onContinue: { chapterTap(endScreen: true); leave() })
+                        .onAppear { chapterEndShown(isFinal: position?.next == nil) }
                     } else {
                         Text("chapterStory.end").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                         CYPillButton("chapterStory.return") { leave() }
@@ -298,13 +303,16 @@ import UIKit
                 let position = chapterPosition
                 CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
                               title: chapter?.title ?? position?.name, subtitle: chapter?.openingLine ?? chapter?.description) {
+                    chapterTap(endScreen: false)
                     withAnimation(CYMotion.reduced) { showGate = false }
+                    chapterEnter()
                 }
                 .transition(.opacity)
+                .onAppear { chapterEmit { tracker in tracker.shown(end: false).map { [$0] } ?? [] } }
             }
         }
         .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
-        .onAppear { audioMounted = true; if !gateSeen && visible && chapter != nil { gateSeen = true; showGate = !NativeR2Flags.storyFlow } }
+        .onAppear { audioMounted = true; if !gateSeen && visible && chapter != nil { openGate() } }
         .task(id: segments.map(\.id).joined(separator: "\u{1e}")) {
             guard !reduceMotion, !segments.isEmpty else { revealSettled = true; return }
             revealSettled = false
@@ -315,7 +323,7 @@ import UIKit
         }
         .onChange(of: visible) { _, now in
             if !now { zoomedImage = nil }
-            if now && !gateSeen && chapter != nil { gateSeen = true; showGate = !NativeR2Flags.storyFlow }
+            if now && !gateSeen && chapter != nil { openGate() }
         }
         .privacySensitive().accessibilityIdentifier("chapterStory.body")
         .interactiveDismissDisabled(!dirtyNodes.isEmpty)
@@ -507,6 +515,28 @@ import UIKit
         audioURL = url
     }
     private func leave() { if dirtyNodes.isEmpty { dismiss() } else { confirmLeave = true } }
+
+    /// Opening gate once per visit; the story-flow reader has no gate, so the chapter is entered at once.
+    private func openGate() {
+        gateSeen = true; showGate = !NativeR2Flags.storyFlow
+        if !showGate { chapterEnter() }
+    }
+
+    // MARK: r17-L04 chapter analytics (records only; never changes navigation)
+
+    private func chapterEmit(_ body: (inout PlayChapterAnalyticsTracker) -> [PlayChapterAnalyticsTracker.Emission]) {
+        guard PlayStageAnalyticsGate.enabled, let analytics else { return }
+        let scopeTopic: Int? = { if case .topic(let id) = model.scope { return id }; return nil }()
+        var tracker = chapterAnalytics ?? PlayChapterAnalyticsTracker(topicID: model.snapshot?.result.topicID ?? scopeTopic,
+            runID: model.snapshot?.route?.sessionID, chapterID: chapterID, chapterIndex: chapterPosition?.number ?? 0)
+        let emissions = body(&tracker)
+        chapterAnalytics = tracker
+        for emission in emissions { PlayChapterAnalyticsTracker.send(emission, via: analytics, chapterID: chapterID) }
+    }
+
+    private func chapterEnter() { chapterEmit { tracker in tracker.enter(look: nil).map { [$0] } ?? [] } }
+    private func chapterTap(endScreen: Bool) { chapterEmit { tracker in tracker.tap(blocked: .none, endScreen: endScreen) } }
+    private func chapterEndShown(isFinal: Bool) { chapterEmit { tracker in tracker.shown(end: true, isFinal: isFinal).map { [$0] } ?? [] } }
     private var reachedChapters: Set<Int> {
         guard let snapshot = model.snapshot else { return [] }
         return Set(snapshot.visibleNodes.compactMap { snapshot.isDone($0) ? $0.chapterID : nil })

@@ -218,6 +218,11 @@ import XCTest
         XCTAssertTrue(client.track("roam_start", pagePath: "/pages/roam/index"))
         await client.flush()
         XCTAssertEqual(memory.queue.count, 1)
+        XCTAssertNotNil(stub.lastJSON["clientNowAtSend"] as? Int, "r17-L04: the server corrects clock skew with the send time")
+        // r17-L04: per-event rejection settles the batch; a rejected event leaves the queue and is not retried.
+        stub.replies["api/analytics/events/batch"] = ok(#"{"accepted":0,"rejected":[{"index":0,"code":"UNKNOWN_EVENT"}]}"#)
+        await client.flush()
+        XCTAssertTrue(memory.queue.isEmpty)
 
         // Secrets/tokens are stripped from queued properties and generated idempotencyKeys use random UUIDs.
         XCTAssertTrue(client.track("content_view", pagePath: "/pages/topic/index", properties: [

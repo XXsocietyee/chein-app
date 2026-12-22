@@ -46,7 +46,8 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
 }
 
 /// Port of `utils/analytics.js`: allow-listed events, a persisted queue of at most 100, batches of at most 50,
-/// one batch in flight, and per-batch acknowledgement by exact `accepted` count. Built only when the player
+/// one batch in flight, and per-batch acknowledgement: `accepted` plus per-event `rejected[]` must cover the batch
+/// (r17-L04; rejected events leave the queue and are not retried). Built only when the player
 /// grant admits `api/analytics/events/batch`; otherwise the app has no client and tracks nothing.
 @MainActor public final class AnalyticsEventClient {
     public static let maxQueue = 100
@@ -64,7 +65,9 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         "roam_exploreday_reco_shown", "roam_exploreday_reco_click", "roam_share_channel", "roam_share_complete",
         "roam_share_fail", "square_share_complete", "square_share_fail", "chapter_blocks_parse_failed",
         "npc_profile_loaded", "npc_bubble_impression", "npc_chat_open", "npc_chat_submit", "npc_chat_complete", "npc_chat_cancel",
-        "finish_offer_shown", "finish_offer_click"
+        "finish_offer_shown", "finish_offer_click",
+        // r17-L04 make stuck visible (`PlayChapterAnalytics`), same names and fields as the mini program.
+        "chapter_enter", "chapter_end_shown", "chapter_continue_tap", "tap_dead", "kit_fail"
     ]
 
     private let accountID: Int
