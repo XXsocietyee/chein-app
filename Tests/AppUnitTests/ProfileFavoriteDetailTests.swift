@@ -10,7 +10,7 @@ import SwiftUI
         XCTAssertFalse(reader.isConfigured)
         do { _ = try await reader.squareDetail(id:101);XCTFail() } catch { XCTAssertEqual(error as? APIError,.notConfigured) }
         XCTAssertTrue(h.wire.requests.isEmpty)
-        let detailOnly = try ProfileFavoritesHarness(lists:false);await detailOnly.login()
+        let detailOnly = try ProfileFavoritesHarness(lists:false, playerWrites:false);await detailOnly.login()
         do { _ = try await detailOnly.session.profileFavoritesReader.favoritePosts(pageNumber:1,pageSize:10);XCTFail() } catch {}
         XCTAssertFalse(detailOnly.session.profileFavoritesReader.isConfigured)
     }

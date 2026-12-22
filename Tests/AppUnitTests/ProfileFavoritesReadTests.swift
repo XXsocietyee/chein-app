@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor final class ProfileFavoritesReadTests: XCTestCase {
     func testDefaultNilNormalEntryHasNoDispatchAndNoFakeEmpty() async throws {
-        let h = try ProfileFavoritesHarness(lists:false, details:false); await h.login(); h.wire.requests = []
+        let h = try ProfileFavoritesHarness(lists:false, details:false, playerWrites:false); await h.login(); h.wire.requests = []
         let reader = h.session.profileFavoritesReader, model = AccountCollectionPostsScreenModel()
         XCTAssertTrue(reader.isAuthenticated);XCTAssertFalse(reader.isConfigured)
         await model.refresh(reader:reader,pageSize:10)
@@ -12,7 +12,7 @@ import SwiftUI
         XCTAssertNotNil(model.state.issue);XCTAssertTrue(model.state.pagination.rows.isEmpty)
     }
     func testExistingLinksOnlyReplaceFavoritesReader() async throws {
-        let h = try ProfileFavoritesHarness(); await h.login()
+        let h = try ProfileFavoritesHarness(playerWrites:false); await h.login()
         let original = AccountCollectionAccountLinks(reader:h.session.accountCollectionReader,onOpenTopic:{ _ in })
         XCTAssertNil(original.favoritesReader)
         let linked = AccountCollectionAccountLinks(reader:h.session.accountCollectionReader,onOpenTopic:{ _ in },favoritesReader:h.session.profileFavoritesReader)
@@ -72,7 +72,7 @@ import SwiftUI
         h.grants.list = nil;XCTAssertTrue(reader.isConfigured);XCTAssertNotEqual(reader.scope,active)
     }
     func testTransportDefaultNilAndWrongRequestsDispatchNothing() async throws {
-        let h = try ProfileFavoritesHarness(lists:false);let transport = h.root.transport()
+        let h = try ProfileFavoritesHarness(lists:false, playerWrites:false);let transport = h.root.transport()
         transport.current = { .init(epoch:1,accountID:81,role:"player",token:"synthetic-favorites",viewerRevision:1) }
         do { _ = try await transport.send(h.request());XCTFail() } catch {}
         XCTAssertTrue(h.wire.requests.isEmpty);h.grants.lists = true
@@ -88,7 +88,7 @@ import SwiftUI
     func testTransportRejectsAllLateIdentityOrApprovalChangesIncluding401() async throws {
         for change in ["account","epoch","token","role","viewer","revoke","replace","remove"] {
             for status in [200,401] {
-                let h = try ProfileFavoritesHarness(), transport = h.root.transport()
+                let h = try ProfileFavoritesHarness(playerWrites:false), transport = h.root.transport()
                 var identity = CompositionHTTPTransport.SessionIdentity(epoch:1,accountID:81,role:"player",token:"synthetic-favorites",viewerRevision:1)
                 transport.current = { identity };h.wire.holdPath = "list"
                 let held = expectation(description:change);h.wire.onHeld = { held.fulfill() }
@@ -126,7 +126,7 @@ import SwiftUI
         }
     }
     func testNormalFavoritesHostStartsItsApprovedListRead() async throws {
-        let h = try ProfileFavoritesHarness();await h.login();h.wire.requests = []
+        let h = try ProfileFavoritesHarness(playerWrites:false);await h.login();h.wire.requests = []
         let host = UIHostingController(rootView:NavigationStack {
             AccountCollectionFavoritesView(reader:h.session.profileFavoritesReader,onOpenTopic:{ _ in },onOpenPost:{ _ in })
         }.environment(\.scenePhase,.active))
@@ -146,13 +146,16 @@ import SwiftUI
     let root: AppCompositionRoot
     let session: AppSession
     let base = URL(string:"https://favorites.example/native")!
-    init(lists:Bool = true, details:Bool = true) throws {
+    /// `playerWrites`: production builds the deployment with player writes on, and since QA-119 the saved-post list
+    /// (`api/v1/community/me/bookmarks`) passes the composition root's query gate only then. Tests that assert a refused
+    /// or unsent request and need no loaded bookmark pass false, so the wider production admission cannot hide a refusal.
+    init(lists:Bool = true, details:Bool = true, playerWrites:Bool = true) throws {
         let wire = ProfileFavoritesWire(), grants = ProfileFavoritesGrants(), vault = ProfileFavoritesVault()
         grants.lists = lists;grants.details = details
         self.wire = wire;self.grants = grants;self.vault = vault
         let defaults = UserDefaults(suiteName:"favorites-" + UUID().uuidString)!
         let deployment = try ReviewedAppDeployment(market:.china,baseURL:base.absoluteString,
-            approvedBaseURLs:[.china:[base.absoluteString]],verifiedCapabilities:[.domesticChinaPhone],bundleIdentifier:"test.favorites",realm:"synthetic")
+            approvedBaseURLs:[.china:[base.absoluteString]],verifiedCapabilities:[.domesticChinaPhone],bundleIdentifier:"test.favorites",realm:"synthetic",playerWritesEnabled:playerWrites)
         root = .init(deployment:.reviewed(deployment),storage:.init(defaults:defaults,tokenStore:{ _ in vault }),makeTransport:{ wire },
                      profileFavoritesReadAccess:{ grants.selectList($0) },profileFavoriteDetailAccess:{ grants.selectDetail($0) })
         session = root.makeSession()

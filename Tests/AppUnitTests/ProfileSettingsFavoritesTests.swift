@@ -27,7 +27,7 @@ import UIKit
             viewerRevision: h.session.contentDetailRevision, reader: access.reader))
     }
     func testDefaultNilApprovalOpensHonestUnavailableCollectionWithoutDispatch() async throws {
-        let h = try ProfileFavoritesHarness(lists: false, details: false); await h.login()
+        let h = try ProfileFavoritesHarness(lists: false, details: false, playerWrites: false); await h.login()
         h.wire.requests = []
         let (owner, route) = try opened(h)
         XCTAssertFalse(route.access.key.configured)
