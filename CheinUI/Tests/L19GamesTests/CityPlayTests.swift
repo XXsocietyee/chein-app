@@ -473,6 +473,36 @@ final class CityPlayTests: XCTestCase {
         XCTAssertFalse(play.visible)
     }
 
+    func testAnOldAnswerAfterAResetLeavesTheNewCallAlone() async {
+        let old = L19CityFakeData()
+        let play = L19CityPlay()
+        play.connect(old)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        old.gated = true
+        play.setVisible(false)
+        await settle()
+        XCTAssertEqual(old.inFlight, 1, "a call of the first account is out")
+        let fresh = L19CityFakeData()
+        fresh.gated = true
+        play.connect(fresh)
+        await settle()
+        XCTAssertEqual(fresh.inFlight, 1, "the new account's first call is out")
+        old.gated = false
+        old.release()
+        await settle()
+        Task { await play.read() }
+        await settle()
+        XCTAssertEqual(fresh.inFlight, 1, "the old answer did not clear the new call's flag: no second call overlaps")
+        XCTAssertEqual(fresh.maxInFlight, 1)
+        fresh.gated = false
+        fresh.release()
+        await settle()
+        XCTAssertEqual(fresh.inFlight, 0)
+        XCTAssertEqual(fresh.visibleSent.count, 2, "the read asked for meanwhile goes out after, not beside, the first")
+        XCTAssertEqual(old.visibleSent.count, 2, "nothing more goes to the old account")
+    }
+
     func testAcceptWhileInATeamChecksTheInviteBeforeLeaving() async {
         let data = L19CityFakeData()
         let invite = L19CityInvite(inviteID: "41", fromNickname: "木木", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))

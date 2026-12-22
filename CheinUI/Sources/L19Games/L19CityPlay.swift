@@ -371,8 +371,9 @@ public final class L19CityPlay: ObservableObject {
         let sending = visibleToSend
         let epoch = visibleEpoch
         let answer = await data.l19Presence(scope: scope, visible: sending)
-        presenceInFlight = false
+        // An answer from before a reset (sign-out, another account) must not clear the flag of a call made since.
         guard generation == stamp else { return }
+        presenceInFlight = false
         // The player moved the switch again while this call was out: its answer is older than the choice on screen.
         let superseded = epoch != visibleEpoch
         if presenceAgain || (superseded && visibleToSend != nil) {
