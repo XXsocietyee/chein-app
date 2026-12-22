@@ -6,9 +6,9 @@ import FoundationNetworking
 
 /// Starting a self-play route without name and phone (US).
 @MainActor final class TopicSelfPlayStartTests: XCTestCase {
-    static func topic(_ extra: String = "", price: Int = 9, signedUp: Bool = false) throws -> TopicDetail {
+    static func topic(_ extra: String = "", price: Int = 9, signedUp: Bool = false, selfPlay: Int = 1) throws -> TopicDetail {
         try JSONDecoder().decode(TopicDetail.self, from: Data("""
-        {"id":77,"name":"Synthetic trail","selfPlay":1,"selfPlayPrice":\(price),"isSignUp":\(signedUp)\(extra.isEmpty ? "" : "," + extra)}
+        {"id":77,"name":"Synthetic trail","selfPlay":\(selfPlay),"selfPlayPrice":\(price),"isSignUp":\(signedUp)\(extra.isEmpty ? "" : "," + extra)}
         """.utf8))
     }
     static func order(registration: Int, payment: Int = 1, owner: Int = 77, id: Int = 701) throws -> OrderLifecycleDetail {
@@ -67,7 +67,7 @@ import FoundationNetworking
         XCTAssertEqual(offer(everything, closed: true), .unchanged)
         XCTAssertEqual(offer(try Self.topic(#""contactlessStart":true"#, signedUp: true)), .unchanged)
         XCTAssertEqual(offer(try Self.topic(#""contactlessStart":true,"merchantClosed":true"#)), .unchanged)
-        XCTAssertEqual(offer(try Self.topic(#""contactlessStart":true,"selfPlay":0"#)), .unchanged)
+        XCTAssertEqual(offer(try Self.topic(#""contactlessStart":true"#, selfPlay: 0)), .unchanged)
         // An older server sends none of the fields.
         XCTAssertEqual(offer(try Self.topic()), .unchanged)
         XCTAssertFalse(TopicSelfPlayStartRule.showsPassIncluded(topic: try Self.topic(), market: .unitedStates, merchant: false))
