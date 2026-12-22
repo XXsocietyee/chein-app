@@ -491,6 +491,7 @@
         "PublishingAIDraftInitialIdeaTests",
         "PublishingAIPromptControlsTests",
         "PublishingAIQuotaSectionTests",
+        "QA201LiveEventDetailTests",
         "QuestLiveActivityComponentsTests",
         "QuestPlanActivityAndChecklistTests",
         "QuestifyProgressiveBlurArtworkTests",

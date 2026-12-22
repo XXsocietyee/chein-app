@@ -503,6 +503,7 @@
         "PublishingAIDraftCandidateRetentionAppTests",
         "PublishingAIDraftInitialIdeaTests",
         "PublishingAIQuotaSectionTests",
+        "QA201LiveEventDetailTests",
         "QuestLiveActivityMappingTests",
         "QuestLiveActivityUpdateBudgetTests",
         "QuestifyProgressiveBlurArtworkTests",

@@ -21,6 +21,7 @@ import CheinRoute
         L08ClubsLiveRegistration.register(session)
         L09ClubOfficeLiveRegistration.register(session)
         L10TeamsLiveRegistration.register(session)
+        L11CheckoutLiveRegistration.register(session)
         L12PassesLiveRegistration.register(session)
         L13OrdersLiveRegistration.register(session)
         L14WalletLiveRegistration.register(session)

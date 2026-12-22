@@ -918,6 +918,8 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
     let seal: String
     let title: String
     var sub: String?
+    /// QA-201: the live event's https cover over the stamp (the plain stamp fill until it loads, none when absent).
+    var coverURL: String? = nil
     @ViewBuilder var kicker: () -> Kicker
     @ViewBuilder var meta: () -> Meta
 
@@ -927,6 +929,7 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
                 Color.clear
                     .aspectRatio(3 / 2, contentMode: .fit)
                     .overlay { CheinPicture(picture) }
+                    .overlay { L11LiveCover(url: coverURL) }
             }
             .overlay(alignment: .bottomTrailing) {
                 CheinPaperSeal(seal, size: 54, angle: -7)
