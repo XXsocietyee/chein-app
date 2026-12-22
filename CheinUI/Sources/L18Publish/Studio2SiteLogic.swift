@@ -42,10 +42,10 @@ enum Studio2SiteWheelchair: String, Codable, CaseIterable, Sendable {
 
     func label(english: Bool) -> String {
         switch self {
-        case .level: english ? "Step-free" : "能进"
-        case .oneStep: english ? "One step" : "有一级台阶"
-        case .steps: english ? "Steps, no way in" : "台阶多，进不去"
-        case .unknown: english ? "Not sure" : "不知道"
+        case .level: english ? "Accessible" : "可通行"
+        case .oneStep: english ? "One step" : "一级台阶"
+        case .steps: english ? "Not accessible" : "无法通行"
+        case .unknown: english ? "Unknown" : "未知"
         }
     }
 }
@@ -58,7 +58,7 @@ struct Studio2SiteHours: Codable, Equatable, Sendable {
     var filled: Set<Int> = []
     /// When the player arrives, in minutes after midnight (may pass 1440 = after midnight of that night).
     var arrive: Int
-    /// 没开门时去: optional.
+    /// 非营业时间到访 (where to go when it is closed): optional.
     var rainPlace: String
     var standAt: String
     var wheelchair: Studio2SiteWheelchair?
@@ -82,31 +82,28 @@ struct Studio2SiteHours: Codable, Equatable, Sendable {
 
 /// The questions at the door, in the order they are asked.
 enum Studio2SiteQuestion: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
-    /// Only for a chapter with a 现场问题: is what the question asks about still there?
-    case answerVisible
     case crowd
     case sign
     case wheelchair
 
     func text(english: Bool) -> (ask: String, yes: String, no: String, short: String) {
         switch self {
-        case .answerVisible:
-            english ? ("Can you still see the answer?", "Yes", "No longer", "On-site question")
-                : ("答案还看得到吗？", "看得到", "看不到了", "现场问题")
         case .crowd:
-            english ? ("Is there room for four at the door?", "Yes", "No", "Room to stand")
-                : ("门口站得下四个人吗？", "站得下", "站不下", "站人")
+            english ? ("Room for four?", "Fits", "Doesn't fit", "Room for four")
+                : ("可容纳四人？", "可容纳", "不可容纳", "容纳四人")
         case .sign:
-            english ? ("Are opening hours on the door?", "Yes", "No", "Hours on the door")
-                : ("门上写了开门时间吗？", "写了", "没写", "开门时间")
+            english ? ("Opening hours posted?", "Posted", "Not marked", "Hours posted")
+                : ("有营业时间标识？", "有标识", "未标注", "营业时间标识")
         case .wheelchair:
-            english ? ("Can a wheelchair get in?", "Yes", "No", "Wheelchair")
-                : ("轮椅进得去吗？", "进得去", "进不去", "轮椅")
+            english ? ("Wheelchair accessible?", "Accessible", "Not accessible", "Wheelchair access")
+                : ("轮椅可通行？", "可通行", "不可通行", "轮椅通行")
         }
     }
 }
 
 /// One visit to one place of one chapter, kept on this phone only.
+/// Older files may hold answers this page no longer asks (an on-site question's visibility) and an `answerGone`
+/// flag: both still read, and both are ignored.
 struct Studio2SiteCheck: Codable, Equatable, Sendable {
     var chapterID: String
     /// The place as it was when checked (`Studio2SiteLogic.placeKey`). A different place voids the check.
@@ -115,16 +112,39 @@ struct Studio2SiteCheck: Codable, Equatable, Sendable {
     /// File name of the cleaned photo inside the draft's own folder.
     var photoFile: String?
     var answers: [Studio2SiteQuestion: Bool]
-    /// 答案看不到了: the place does not count as checked until the chapter gets another question.
-    var answerGone: Bool
 
-    init(chapterID: String, placeKey: String, checkedAt: Date, photoFile: String?, answers: [Studio2SiteQuestion: Bool], answerGone: Bool = false) {
+    init(chapterID: String, placeKey: String, checkedAt: Date, photoFile: String?, answers: [Studio2SiteQuestion: Bool]) {
         self.chapterID = chapterID
         self.placeKey = placeKey
         self.checkedAt = checkedAt
         self.photoFile = photoFile
         self.answers = answers
-        self.answerGone = answerGone
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case chapterID, placeKey, checkedAt, photoFile, answers
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        chapterID = try container.decode(String.self, forKey: .chapterID)
+        placeKey = try container.decode(String.self, forKey: .placeKey)
+        checkedAt = try container.decode(Date.self, forKey: .checkedAt)
+        photoFile = try container.decodeIfPresent(String.self, forKey: .photoFile)
+        // Unknown answer keys (an older question) are skipped instead of failing the whole file.
+        let raw = try container.decodeIfPresent([String: Bool].self, forKey: .answers) ?? [:]
+        answers = Dictionary(uniqueKeysWithValues: raw.compactMap { key, value in
+            Studio2SiteQuestion(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(chapterID, forKey: .chapterID)
+        try container.encode(placeKey, forKey: .placeKey)
+        try container.encode(checkedAt, forKey: .checkedAt)
+        try container.encodeIfPresent(photoFile, forKey: .photoFile)
+        try container.encode(Dictionary(uniqueKeysWithValues: answers.map { ($0.key.rawValue, $0.value) }), forKey: .answers)
     }
 }
 
@@ -141,8 +161,6 @@ enum Studio2SiteStatus: Equatable, Sendable {
     case checked(until: Date)
     /// Black and white: the photo is older than 30 days.
     case expired
-    /// Grey: the 现场问题's answer can no longer be seen.
-    case answerGone
     /// Empty frame: never visited, or the place changed since.
     case never
 
@@ -169,24 +187,13 @@ enum Studio2SiteLogic {
         guard let place = chapter.place, let check, check.chapterID == chapter.id, check.placeKey == placeKey(place) else {
             return .never
         }
-        if check.answerGone { return .answerGone }
         let until = expiry(of: check.checkedAt, calendar: calendar)
         return now < until ? .checked(until: until) : .expired
     }
 
-    /// A chapter with a place and a question the player answers there.
-    static func hasSiteQuestion(_ chapter: Studio2Chapter) -> Bool {
-        guard chapter.place != nil else { return false }
-        return chapter.blocks.contains { block in
-            if case .puzzle(let puzzle) = block {
-                return !puzzle.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-            return false
-        }
-    }
-
+    /// The same three questions at every door.
     static func questions(for chapter: Studio2Chapter) -> [Studio2SiteQuestion] {
-        (hasSiteQuestion(chapter) ? [.answerVisible] : []) + [.crowd, .sign, .wheelchair]
+        Studio2SiteQuestion.allCases
     }
 
     /// The chapters that have a place, with their 1-based numbers in the story.
@@ -194,6 +201,15 @@ enum Studio2SiteLogic {
         draft.chapters.enumerated().compactMap { index, chapter in
             chapter.place == nil ? nil : Studio2SiteDoor(number: index + 1, chapter: chapter)
         }
+    }
+
+    /// 1月21日 / Jan 21.
+    static func dateText(_ date: Date, english: Bool, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        let month = parts.month ?? 1, day = parts.day ?? 1
+        guard english else { return "\(month)月\(day)日" }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(names[max(0, min(11, month - 1))]) \(day)"
     }
 
     /// 1月21日前 / Jan 21.
@@ -234,24 +250,24 @@ enum Studio2SiteLogic {
     static let weekdayZH = ["一", "二", "三", "四", "五", "六", "日"]
     static let weekdayEN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
-    /// 周一没开门 / 只有周六开门 / 哪天都没开门 / 每天都开门 / 还没填几点开门.
+    /// 周一未营业 / 仅周六营业 / 全周未营业 / 每天营业 / 未填写营业时间.
     /// Unknown weekdays are never called open or closed: "every day" and "only" need all seven entered.
     static func hoursTitle(_ days: [Studio2SiteDay?], at minute: Int, filled: Set<Int> = everyDay, english: Bool = false) -> String {
         let known = filled.intersection(everyDay)
-        if known.isEmpty { return english ? "Hours not filled in" : "还没填几点开门" }
+        if known.isEmpty { return english ? "Hours not set" : "未填写营业时间" }
         let closed = closedDays(days, at: minute, filled: known)
         let open = openDays(days, at: minute, filled: known)
         let complete = known.count == 7
         func list(_ days: [Int]) -> String {
             english ? days.map { weekdayEN[$0] }.joined(separator: ", ") : days.map { weekdayZH[$0] }.joined(separator: "、")
         }
-        if open.isEmpty && complete { return english ? "Closed every day" : "哪天都没开门" }
-        if closed.isEmpty && complete { return english ? "Open every day" : "每天都开门" }
-        if closed.isEmpty { return english ? "Open " + list(open) : "周" + list(open) + "开门" }
+        if open.isEmpty && complete { return english ? "Closed all week" : "全周未营业" }
+        if closed.isEmpty && complete { return english ? "Open daily" : "每天营业" }
+        if closed.isEmpty { return english ? "Open " + list(open) : "周" + list(open) + "营业" }
         if closed.count > 3 && complete && !open.isEmpty {
-            return english ? "Only open " + list(open) : "只有周" + list(open) + "开门"
+            return english ? "Open " + list(open) + " only" : "仅周" + list(open) + "营业"
         }
-        return english ? "Closed " + list(closed) : "周" + list(closed) + "没开门"
+        return english ? "Closed " + list(closed) : "周" + list(closed) + "未营业"
     }
 
     /// 15:20, or 次日 1:00 past midnight.
@@ -276,12 +292,12 @@ enum Studio2SiteLogic {
 
     /// Short and plain for VoiceOver and the weekday buttons: 10:00 到 22:00，14:00 到 17:00 休息 / 不开门.
     static func dayText(_ day: Studio2SiteDay?, english: Bool = false) -> String {
-        guard let day else { return english ? "Closed" : "不开门" }
+        guard let day else { return english ? "Closed" : "不营业" }
         var text = english ? "\(clock(day.open, english: true)) to \(clock(day.close, english: true))"
-            : "\(clock(day.open)) 到 \(clock(day.close))"
+            : "\(clock(day.open)) 至 \(clock(day.close))"
         if day.hasBreak, let start = day.breakStart, let end = day.breakEnd {
             text += english ? ", break \(clock(start, english: true)) to \(clock(end, english: true))"
-                : "，\(clock(start)) 到 \(clock(end)) 休息"
+                : "，\(clock(start)) 至 \(clock(end)) 休息"
         }
         return text
     }

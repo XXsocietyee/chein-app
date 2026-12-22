@@ -26,7 +26,7 @@ struct Studio2SiteScreen: View {
     @State private var visit: Studio2SiteVisit?
     @State private var hoursRoute: Studio2SiteHoursRoute?
     @State private var route: L18Route?
-    /// What happens once the visit cover is gone: its hours page, or the editor at that chapter.
+    /// What happens once the visit cover is gone: that place's hours page.
     @State private var afterVisit: AfterVisit?
     /// The list is on screen (not under the hours page, the editor or the visit): the turn to colour waits for it.
     @State private var listVisible = false
@@ -34,7 +34,6 @@ struct Studio2SiteScreen: View {
 
     private enum AfterVisit: Equatable {
         case hours(String)
-        case editor(String)
     }
 
     init(state: String, params: [String: String]) {
@@ -48,7 +47,7 @@ struct Studio2SiteScreen: View {
     private var title: String {
         guard model.phase == .ready, !model.doors.isEmpty else { return t("去现场看过", "Site check") }
         let n = model.missing
-        return n == 0 ? t("都看过了", "All checked") : t("还差 \(n) 处", "\(n) to check")
+        return n == 0 ? t("全部已到访", "All visited") : t("剩余 \(n) 处", "\(n) remaining")
     }
 
     var body: some View {
@@ -92,7 +91,6 @@ struct Studio2SiteScreen: View {
         Studio2SiteVisitCover(model: model, visit: current) { end in
             switch end {
             case .kept: afterVisit = .hours(current.chapterID)
-            case .editChapter: afterVisit = .editor(current.chapterID)
             case .closed: afterVisit = nil
             }
             visit = nil
@@ -105,8 +103,8 @@ struct Studio2SiteScreen: View {
         case .loading:
             Studio2SiteLoading()
         case .ready where model.doors.isEmpty:
-            unavailable(title: t("没有要去的地方", "No places yet"), symbol: "mappin.slash",
-                        detail: t("还没有一章选了地点", "No chapter has a place"), action: t("去选地点", "Choose a place")) {
+            unavailable(title: t("暂无地点", "No places"), symbol: "mappin.slash",
+                        detail: nil, action: t("选择地点", "Choose place")) {
                 if let first = model.draft.chapters.first {
                     route = L18Route("studio2-place", params: ["draftID": model.draftID, "chapterID": first.id])
                 }
@@ -114,12 +112,12 @@ struct Studio2SiteScreen: View {
         case .ready:
             doors
         case .signedOut:
-            unavailable(title: t("请先登录", "Sign in first"), symbol: "person.crop.circle", detail: nil, action: t("返回", "Back")) { leave() }
+            unavailable(title: t("未登录", "Not signed in"), symbol: "person.crop.circle", detail: nil, action: t("返回", "Back")) { leave() }
         case .missing:
-            unavailable(title: t("找不到这份草稿", "Draft not found"), symbol: "doc.questionmark", detail: nil, action: t("返回", "Back")) { leave() }
+            unavailable(title: t("草稿不存在", "Draft not found"), symbol: "doc.questionmark", detail: nil, action: t("返回", "Back")) { leave() }
         case .unreadable:
-            unavailable(title: t("读不出这份草稿", "Unable to load draft"), symbol: "exclamationmark.triangle",
-                        detail: t("草稿还在本机", "The draft is still on this device"), action: t("重试", "Try again")) {
+            unavailable(title: t("读取失败", "Couldn't load"), symbol: "exclamationmark.triangle",
+                        detail: nil, action: t("重试", "Try again")) {
                 Task { await model.load() }
             }
         }
@@ -149,7 +147,7 @@ struct Studio2SiteScreen: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(t("去拍", "Check at the door"), systemImage: "camera") { startVisit(door.chapter.id) }
+                        Button(status == .expired ? t("重新拍摄", "Retake") : t("拍摄", "Take photo"), systemImage: "camera") { startVisit(door.chapter.id) }
                         Button(t("营业时间", "Opening hours"), systemImage: "clock") {
                             hoursRoute = Studio2SiteHoursRoute(chapterID: door.chapter.id)
                         }
@@ -186,8 +184,6 @@ struct Studio2SiteScreen: View {
         switch after {
         case .hours(let id):
             hoursRoute = Studio2SiteHoursRoute(chapterID: id)
-        case .editor(let id):
-            route = L18Route("studio2-editor", params: ["draftID": model.draftID, "chapterID": id])
         }
     }
 
@@ -198,7 +194,7 @@ struct Studio2SiteScreen: View {
         switch state {
         case "hours", "closed":
             hoursRoute = Studio2SiteHoursRoute(chapterID: "c3")
-        case "door", "camera-denied", "ask", "question", "answer-gone", "done":
+        case "door", "camera-denied", "ask", "question", "done":
             guard var next = model.visit(for: "c3") else { return }
             next.cameraRefused = state == "camera-denied"
             if state != "door" && state != "camera-denied" {
@@ -206,7 +202,6 @@ struct Studio2SiteScreen: View {
                 next.step = 1
             }
             if state == "question" { next.answer(true) }
-            if state == "answer-gone" { next.answer(false) }
             if state == "done" { (0..<next.questions.count).forEach { _ in next.answer(true) } }
             visit = next
         default:
@@ -258,14 +253,13 @@ struct Studio2SiteDoorCard: View {
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
 
     private var hasPicture: Bool { status != .never && (photo != nil || sample != nil) }
-    private var grey: Bool { status == .expired || status == .answerGone || (pending && !ran) }
+    private var grey: Bool { status == .expired || (pending && !ran) }
 
     private var line: String {
         switch status {
-        case .checked(let until): t("看过 · \(Studio2SiteLogic.untilText(until, english: false))有效", "Checked · valid until \(Studio2SiteLogic.untilText(until, english: true))")
-        case .expired: t("照片过期了，再去一次", "Photo expired, go again")
-        case .answerGone: t("答案看不到了，换一个现场问题", "Answer gone, change the on-site question")
-        case .never: t("还没去过", "Not visited yet")
+        case .checked(let until): t("已到访 · \(Studio2SiteLogic.untilText(until, english: false))有效", "Visited · valid until \(Studio2SiteLogic.untilText(until, english: true))")
+        case .expired: t("照片已过期", "Photo expired")
+        case .never: t("未到访", "Not visited")
         }
     }
 
@@ -316,7 +310,7 @@ struct Studio2SiteDoorCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(t("第 \(number) 章 \(chapter.title)，\(chapter.place?.name ?? "")，\(line)", "Chapter \(number) \(chapter.title), \(chapter.place?.name ?? ""), \(line)"))
-        .accessibilityHint(status.counts ? t("打开营业时间", "Opens the opening hours") : t("去门口拍一张", "Starts the check at the door"))
+        .accessibilityHint(status.counts ? t("打开营业时间", "Opens the opening hours") : status == .expired ? t("重新拍摄门口照片", "Retakes the door photo") : t("拍摄门口照片", "Takes the door photo"))
         .accessibilityAddTraits(.isButton)
         .task(id: pending && listVisible) {
             guard pending, listVisible else {
