@@ -43,6 +43,18 @@ public struct JourneyContentService {
         let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return line.isEmpty ? nil : line
     }
+    /// r17-L10 #15: cast reaction via L13 `POST /api/play/reactive/line` (channel `npc`, facts read server-side).
+    /// `nil` = no rule matched or the endpoint is absent (older server): stay silent. Collapses into L13's
+    /// `reactiveLine(scope:concept:channel:nodeID:token:)` when both lanes are integrated.
+    public func castMomentLine(scope: PlaySessionScope, event: CastMomentEvent, nodeID: Int? = nil, token: String) async throws -> CastMomentLine? {
+        guard readsEnabled else { throw PlayExperienceError.disabled }
+        guard scope.isValid, nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
+        var form = scope.fields
+        form["concept"] = event.concept; form["channel"] = "npc"
+        if let nodeID { form["nodeId"] = String(nodeID) }
+        let raw = try await api.request("api/play/reactive/line", form: form, capability: .reads, token: token)
+        return CastMomentLine(raw["reactiveLine"])
+    }
     public func collect(topicID: Int?, egg: JourneyEgg, token: String) async throws {
         guard collectEnabled else { throw PlayExperienceError.disabled }
         var fields = ["eggId": String(egg.id), "content": egg.text]
