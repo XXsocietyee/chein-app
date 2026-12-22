@@ -43,6 +43,7 @@
   let keep = false;
   const seed = (state) => ({
     view: ({ ask: 'people', alone: 'alone', team: 'team', list: 'list', invite: 'game' })[state] || 'people',
+    offline: state === 'offline-kept',
     asked: state !== 'ask', visible: true, sel: 's', sent: {}, gone: {},
     team: state === 'team' ? { leader: true, count: 3, code: '7K2M9QX4HB', mins: 102 } : null,
     invites: state === 'invite' ? [{ id: 41, n: '木木', c: 'b', mins: 10 }] : [],
@@ -53,6 +54,9 @@
   const av = (name, c, cls) => `<span class="cc-av ${c || ''} ${cls || ''}" aria-hidden="true">${esc(String(name).slice(0, 1))}</span>`;
   const bar = (right) => `<div class="cc-tb"><button class="cc-x" data-cc="close" aria-label="关闭">${ic('x', 16)}</button><b class="cc-tt">这局的频道</b>${right || '<span class="cc-sp"></span>'}</div>`;
   const moreBtn = '<button class="cc-x" data-cc="more" aria-label="更多">' + ic('more', 18) + '</button>';
+
+  /* the connection dropped after the list was on screen: the list stays, one line says so (cleared by the next good read) */
+  const offLine = () => M.offline ? '<p class="cc-off" role="status">网络未连接，这是断网前看到的 <button class="cc-u sm" data-cc="reread">重试</button></p>' : '';
 
   function inviteRows() {
     if (!M.invites.length) return '';
@@ -97,7 +101,9 @@
       const [x, y] = SEATS[i];
       const pos = `left:calc(50% + ${x}px);top:${145 + y}px`;
       if (i === 0) out.push(`<div class="cc-fc still" style="${pos}">${av('我', '', 'me')}</div>`);
-      else if (i < count) { const m = mates[i - 1]; out.push(`<div class="cc-fc" style="${pos};animation-delay:${-1.7 * i}s" aria-label="${m ? esc(m.n) : '队友'}">${m ? av(m.n, m.c) + `<small>${esc(m.n)}</small>` : av('', 'c')}</div>`); }
+      else if (i < count) { const m = mates[i - 1]; out.push(m
+        ? `<button class="cc-fc" style="${pos};animation-delay:${-1.7 * i}s" data-cc="person" data-ref="${m.ref}" aria-label="${esc(m.n)}，队友">${av(m.n, m.c)}<small>${esc(m.n)}</small></button>`
+        : `<div class="cc-fc" style="${pos};animation-delay:${-1.7 * i}s" aria-label="队友">${av('', 'c')}</div>`); }
       else out.push(`<div class="cc-fc still e" style="${pos}" aria-label="空位"><span class="cc-av">${ic('plus', 22)}</span></div>`);
     }
     return `<div class="cc-orb seats"><div class="cc-cc" style="background-image:url(${A}cat${pose}.png)"></div>${out.join('')}</div>`;
@@ -151,7 +157,7 @@
       return bar(moreBtn) + `<div class="cc-scroll"><div class="cc-big"><h4>我们队</h4><p>${t.count} / 4 · 还剩 ${h ? `${h} 小时 ${mm} 分` : `${mm} 分钟`}</p></div>${inviteRows()}
         ${seatsOrbit(t, 1, mates)}
         ${t.leader && t.count < 4 && t.count === 1 ? codeCard(t.code) : ''}
-        ${also.length ? `<div class="cc-also"><h6>也在这局</h6><div class="l">${also.map((p) => `<div class="cc-af">${av(p.n, p.c)}${p.inv === 'CAN_INVITE' && t.count < 4 && !M.sent[p.ref] ? `<button class="cc-plus" data-cc="invite" data-ref="${p.ref}" aria-label="邀请${esc(p.n)}">${ic('plus', 14)}</button>` : ''}<span>${esc(p.n)}</span>${M.sent[p.ref] === 'sent' ? '<em>已邀请</em>' : ''}</div>`).join('')}</div></div>` : ''}
+        ${also.length ? `<div class="cc-also"><h6>也在这局</h6><div class="l">${also.map((p) => `<div class="cc-af"><button class="cc-afb" data-cc="person" data-ref="${p.ref}" aria-label="${esc(p.n)}">${av(p.n, p.c)}</button>${p.inv === 'CAN_INVITE' && t.count < 4 && !M.sent[p.ref] ? `<button class="cc-plus" data-cc="invite" data-ref="${p.ref}" aria-label="邀请${esc(p.n)}">${ic('plus', 14)}</button>` : ''}<span>${esc(p.n)}</span>${M.sent[p.ref] === 'sent' ? '<em>已邀请</em>' : ''}</div>`).join('')}</div></div>` : ''}
         </div><div class="cc-btm">${t.leader && t.count === 1 ? '<button class="cc-btn" data-cc="share">发给朋友</button>' : ''}${t.count > 1 || !t.leader ? '<button class="cc-btn" data-cc="chat">去聊天</button>' : ''}</div>`;
     }
     if (M.view === 'alone' || !list.length) {
@@ -162,7 +168,7 @@
       return bar(moreBtn) + `<div class="cc-scroll"><div class="cc-big"><h4>也在这局</h4><p>${list.length} 人</p></div>${inviteRows()}<ul class="cc-list">${list.map((p) => `<li>${av(p.n, p.c)}<div><b>${esc(p.n)}</b><small>${REL[p.r]}</small></div>${M.sent[p.ref] === 'sent' ? '<span class="cc-sm">已邀请</span><button class="cc-u" data-cc="withdraw" data-ref="' + p.ref + '">撤回</button>' : (p.inv === 'CAN_INVITE' ? `<button class="cc-btn sm" data-cc="invite" data-ref="${p.ref}" aria-label="邀请${esc(p.n)}一起玩">邀请</button>` : '')}<button class="cc-x sm" data-cc="person" data-ref="${p.ref}" aria-label="更多">${ic('more', 16)}</button></li>`).join('')}</ul></div>
         <div class="cc-btm">${visSwitch()}</div>`;
     }
-    return bar(moreBtn) + `<div class="cc-scroll"><div class="cc-big"><h4>也在这局</h4><p>${list.length} 人</p></div>${inviteRows()}${orbit(list)}</div>
+    return bar(moreBtn) + `<div class="cc-scroll"><div class="cc-big"><h4>也在这局</h4><p>${list.length} 人</p></div>${offLine()}${inviteRows()}${orbit(list)}</div>
       <div class="cc-btm">${selCard(list)}${visSwitch()}</div>${!M.asked ? ask() : ''}`;
   }
 
@@ -216,6 +222,7 @@
       if (!b) return;
       const k = b.dataset.cc, ref = b.dataset.ref;
       if (k === 'close') { P.nav.pop(); return; }
+      if (k === 'reread') { b.classList.add('busy'); setTimeout(() => { M.offline = false; draw(root); }, 600); return; }
       if (k === 'pick') { M.sel = ref; draw(root); return; }
       if (k === 'invite') { M.sent[ref] = 'sent'; haptic(); draw(root); P.toast('已邀请，10 分钟内有效'); return; }
       if (k === 'withdraw') { delete M.sent[ref]; draw(root); return; }
@@ -268,7 +275,7 @@
 
   P.page({
     id: ID, title: '这局的频道', area: (P.pages && P.pages.orienteering && P.pages.orienteering.area) || '玩法', route: null,
-    states: ['normal', 'ask', 'alone', 'invite', 'team', 'list', 'loading', 'error', 'offline', 'signed-out'],
+    states: ['normal', 'ask', 'alone', 'invite', 'team', 'list', 'loading', 'error', 'offline', 'offline-kept', 'signed-out'],
     nav: false, large: false,
     render: ({ state }) => {
       const s = states(state);
@@ -282,7 +289,7 @@
   P.parents = P.parents || {};
   if (!Object.prototype.hasOwnProperty.call(P.parents, ID)) P.parents[ID] = 'orienteering';
   P.stateNames = P.stateNames || {};
-  Object.entries({ ask: '第一次问（C1）', alone: '只有你（C3）', invite: '有人邀请你（C4）', team: '有队了（C5）', list: '旁白 / 大字号列表' })
+  Object.entries({ ask: '第一次问（C1）', alone: '只有你（C3）', invite: '有人邀请你（C4）', team: '有队了（C5）', list: '旁白 / 大字号列表', 'offline-kept': '断网，列表保留' })
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
 
   const EN = window.__EN = window.__EN || {};
@@ -304,7 +311,7 @@
     '看谁也在这局、组队和邀请，都要先登录。登录后回到这里。': 'Sign in to see who is here, team up and invite. You come back here after.', 登录: 'Sign in',
     '已邀请，10 分钟内有效': 'Invited, valid for 10 min', 别人看得到你了: 'Others can see you now', 别人看不到你了: "Others can't see you now", 你在队里了: "You're in the team",
     已打开系统分享: 'Opened the share sheet', 已拷贝: 'Copied', '去「消息」屏的队伍聊天': 'Opens the team chat on the Messages screen', 消息: 'Messages', 故事: 'Story', 宠物: 'Pet', 关闭: 'Close', 更多: 'More', 空位: 'Open seat', 已邀请: 'Invited', 邀请: 'Invite',
-    '第一次问（C1）': 'Asked once (C1)', '只有你（C3）': 'Only you (C3)', '有人邀请你（C4）': 'An invite (C4)', '有队了（C5）': 'In a team (C5)', '旁白 / 大字号列表': 'VoiceOver / large text list',
+    '第一次问（C1）': 'Asked once (C1)', '只有你（C3）': 'Only you (C3)', '有人邀请你（C4）': 'An invite (C4)', '有队了（C5）': 'In a team (C5)', '旁白 / 大字号列表': 'VoiceOver / large text list', '断网，列表保留': 'Offline, list kept', '网络未连接，这是断网前看到的': 'No connection. This is what you saw before it dropped',
   }).forEach(([k, v]) => { if (!EN[k]) EN[k] = v; });
 
   const css = `
@@ -360,11 +367,11 @@ ${S} .cc-cod small{font-size:13.5px;color:#98989d}
 ${S} .cc-cod b{display:block;font-size:31px;font-weight:700;letter-spacing:.05em;font-variant-numeric:tabular-nums;margin:6px 0 2px;font-family:"SF Mono",ui-monospace,Menlo,monospace;user-select:all;word-break:break-all}
 ${S} .cc-also{padding:16px 20px 0}
 ${S} .cc-also h6{font-size:17px;font-weight:700;margin:0 0 10px}
-${S} .cc-also .l{display:flex;flex-wrap:wrap;gap:14px}
+${S} .cc-also .l{display:flex;flex-wrap:wrap;gap:22px}
 ${S} .cc-af{position:relative;display:flex;flex-direction:column;align-items:center;font-size:12.5px;color:#d1d1d6;width:56px}
 ${S} .cc-af .cc-av{width:50px;height:50px;font-size:19px;margin-bottom:5px}
 ${S} .cc-af em{font-style:normal;font-size:11px;color:#98989d}
-${S} .cc-plus{all:unset;cursor:pointer;position:absolute;right:-12px;top:20px;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+${S} .cc-plus{all:unset;cursor:pointer;position:absolute;right:-24px;top:24px;z-index:2;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
 ${S} .cc-plus:before{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff}
 ${S} .cc-plus .cc-i{position:relative;color:#000;stroke-width:3}
 ${S} .cc-list{list-style:none;margin:14px 0 0;padding:0 20px}
@@ -414,6 +421,10 @@ ${S} .cc-mi{all:unset;cursor:pointer;min-height:56px;background:#2c2c2e;display:
 ${S} .cc-mi.danger{color:#ff453a}${S} .cc-mi:nth-of-type(2),${S} .cc-mi.last{border-radius:4px 4px 18px 18px}${S} .cc-mi.top{border-radius:18px 18px 4px 4px}${S} .cc-mi.top+.cc-mi.last{border-radius:4px 4px 18px 18px}${S} .cc-mi.last:first-child{border-radius:18px}
 ${S} .cc-mi.strong{margin-top:8px;border-radius:18px;font-weight:600}
 @keyframes ccup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+${S} .cc-off{margin:8px 20px 0;color:#d1d1d6;font-size:13px;display:flex;align-items:center;gap:6px}
+${S} .cc-u.sm{font-size:13px;min-height:44px;min-width:44px}
+${S} .cc-afb{all:unset;cursor:pointer;display:flex;min-width:50px;min-height:50px;border-radius:50%}
+${S} .cc-afb:focus-visible{box-shadow:0 0 0 3px #0a84ff}
 /* C4: over the game */
 ${S} .cc-game{position:relative;flex:1;min-height:760px;background:#0b0b0e;overflow:hidden}
 ${S} .cc-gtb{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:54px 10px 6px;background:#161618}
