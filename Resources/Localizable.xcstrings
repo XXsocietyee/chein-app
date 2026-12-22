@@ -422438,13 +422438,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follows the original project's save / same-request recovery / publish and real new-game initialization. Old games get no extra resources and no balance migration; original spending, skill points, specialties and TEAM writers are all unchanged; the stage morale floor is used only by the original STAGE_REST writer with an explicitly frozen value. The character page separately reads your own original game's current resources, and check results show the balance saved with that original request."
+            "value": "Saving, submitting again, publishing and starting a new game all follow this project’s settings. Games already started get no extra resources and no balance transfer; spent resources, skill points, specialties and team data stay unchanged; the stage morale floor uses a fixed value only during a stage rest. The character page shows your current game’s resources, and check results show the balance saved when you submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "沿原项目保存／同请求恢复／发布及真实新局初始化。旧局不补资源、不迁移余额；原消费、技能点、专长及TEAM写端均不改；阶段士气保底只由原STAGE_REST写端使用明确冻结值。角色页另读本人原局当前资源，检定结果展示该原请求已保存余额。"
+            "value": "保存、重新提交、发布和新开一局都沿用此项目的设置。已开始的局不会补发资源，也不会迁移余额；已消耗的资源、技能点、专长和队伍数据不变；阶段士气保底只在阶段休整时使用固定值。角色页显示本人当前局的资源，检定结果显示提交时保存的余额。"
           }
         }
       }
