@@ -203,6 +203,15 @@ struct ClubDetailPage: View {
         pushed = L08DtPush(page: "member-profile", state: "normal", params: ["id": person.id], token: pushToken)
     }
 
+    /// QA-257: the post avatar and the author name open the same profile.
+    private func profile(ofAuthor post: L08Post) {
+        if let id = L08PostAuthor.memberID(of: post, live: live != nil) {
+            profile(of: L08Person(id: id, name: post.author, role: "member", level: 0, joined: CheinCopy(zh: "", en: "")))
+        } else {
+            profile(post.author)
+        }
+    }
+
     private func holdingPost(_ id: String) -> Bool {
         sheetPile.contains { item in
             if case .holdPost(let held) = item { return held == id }
@@ -1048,7 +1057,7 @@ struct ClubDetailPage: View {
             HStack(alignment: .top, spacing: 4) {
                 Button {
                     guard !holdLock else { return }
-                    profile(post.author)
+                    profile(ofAuthor: post)
                 } label: {
                     L08Face(path: post.avatar, side: 40)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1056,7 +1065,7 @@ struct ClubDetailPage: View {
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(post.author.text(lang)))
                 .overlay(alignment: .bottomTrailing) {
-                    if !post.mine {
+                    if L08PostAuthor.showsFollowBadge(post, live: live != nil) {
                         Button {
                             guard !holdLock else { return }
                             withAnimation(CheinMotion.pop) {
@@ -1089,7 +1098,7 @@ struct ClubDetailPage: View {
                     HStack(alignment: .center, spacing: CheinRadius.s) {
                         Button {
                             guard !holdLock else { return }
-                            profile(post.author)
+                            profile(ofAuthor: post)
                         } label: {
                             L08Text(copy: post.author, style: .subhead, weight: .semibold)
                         }

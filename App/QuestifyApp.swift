@@ -452,8 +452,9 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
+            // QA-273: an expired or ended session also drops the account's blocked-member list, so no page keeps it.
             .onChange(of: session.account == nil) { _, signedOut in
-                if signedOut { open = nil }
+                if signedOut { open = nil; CheinBlocked.shared.replace([]) }
             }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }

@@ -149,7 +149,7 @@ import UIKit
             kind: .walk,
             eyebrow: appLocalized("roam.share.card.eyebrow", locale: locale),
             title: appLocalized("roam.experience.cityWalk", locale: locale),
-            subtitle: record.recordedAt.map { $0.formatted(.dateTime.year().month().day().locale(locale)) },
+            subtitle: record.recordedAt.map { RoamShanghaiCalendar.formatted($0, .dateTime.year().month().day().locale(locale)) },
             place: includePlace ? record.meaningfulZone : nil,
             stats: stats,
             silhouette: includeRoute ? sketch.track.map { CGPoint(x: $0.x, y: $0.y) } : [],
@@ -375,7 +375,7 @@ import UIKit
     }
     /// MP `_shareCopy()` (index.js): date, shops, km, explore % and the #城瘾CityFog tag; a missing value reads 0.
     private var squareCopy: String {
-        let date = record.recordedAt.map { $0.formatted(.dateTime.month().day().locale(locale)) } ?? ""
+        let date = record.recordedAt.map { RoamShanghaiCalendar.formatted($0, .dateTime.month().day().locale(locale)) } ?? ""
         let km = record.distance ?? 0
         let distance = LocaleDisplay.distanceArgument(meters: km * 1000, zhText: String(format: "%.1fkm", km), locale: locale)
         return String(format: appLocalized("roam.share.square.copyDistance", locale: locale), date,

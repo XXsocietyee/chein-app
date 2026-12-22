@@ -81,3 +81,25 @@ public struct SessionExpiryPresentationState {
         signIn = nil
     }
 }
+
+/// QA-273: a response that says the credential it carried is no longer valid. HTTP 401, or the backend's
+/// authentication entry point (body `code` 401 / legacy 2 with its 认证失败 / 请先登录 / 登录状态已失效 text).
+/// A bare body code 401 is not enough: some gates (merchant / club `access/me`) answer 401 for "not a member".
+public enum SessionExpirySignal {
+    public static func indicatesExpiredCredential(status: Int, data: Data) -> Bool {
+        if status == 401 { return true }
+        guard (200..<300).contains(status), !data.isEmpty, data.count <= 64 * 1024,
+              let object = try? JSONSerialization.jsonObject(with: data, options: []),
+              let root = object as? [String: Any] else { return false }
+        let code = bodyCode(root["code"])
+        guard code == 401 || code == 2 else { return false }
+        let message = (root["msg"] as? String) ?? (root["message"] as? String)
+        return SessionExpiryNotice.isExpiryMessage(message)
+    }
+
+    static func bodyCode(_ value: Any?) -> Int? {
+        if let number = value as? NSNumber { return number.intValue }
+        if let text = value as? String { return Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return nil
+    }
+}

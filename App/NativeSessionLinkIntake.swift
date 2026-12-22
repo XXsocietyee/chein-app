@@ -14,6 +14,10 @@ import SwiftUI
             .onOpenURL { url in
                 // "Open in 城瘾" for a .usdz / .glb / .reality: held for the 显形 station's 3D model row.
                 if TemplateScanIncomingModel.shared.receive(url) { return }
+                #if DEBUG
+                // QA-290: DEBUG `chein://page/<pageId>` (and fixture `chein://ticket/k1`) open a native page directly.
+                if let request = DebugPageEntry.request(url) { open = request; return }
+                #endif
                 session.receiveNativeURL(url)
                 takeEntry()
             }
@@ -24,7 +28,8 @@ import SwiftUI
             .onChange(of: session.pendingDeepLink, initial: true) { _, link in
                 if link != nil { takeDeepLink() }
             }
-            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry))
+            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
+            .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
                 get: { landing },
                 set: { next in
