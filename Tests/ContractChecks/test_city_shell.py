@@ -122,6 +122,9 @@ class CityShell(unittest.TestCase):
         self.assertEqual(len(arrows), len(rows), 'a back arrow of the game outside its first row')
         self.assertIn("getElementById('side')", helper)
         self.assertIn("side.classList.toggle('open')", game)
+        # the game hides its panel inside the app, so 'open' alone would hide the channel button for nothing
+        self.assertIn('html.embedded .side,', game)
+        self.assertIn('s.offsetHeight>0', helper)
         self.assertRegex(game, r'\.sidebtn\{display:none;position:fixed;right:12px;bottom:calc\(96px \+ env\(safe-area-inset-bottom,0px\)\);width:46px;height:46px')
         for word in ['.click(', 'innerHTML', 'style.', '.remove(', 'classList.add', 'classList.toggle', 'appendChild']:
             self.assertNotIn(word, helper)

@@ -7,7 +7,8 @@ import WebKit
 // City Orienteering draws its own back arrow in a chapter, on its maps and in the component gallery, in the same place as
 // the app's back button (approved page: proto/pages/core/zz-games.js, `.gm-back`). One arrow at a time: the page says when
 // its own is there, and the app's button goes until it is gone. A tap on the game's arrow leads to the theme list, a tap on
-// the app's leaves the game. The page also says when its 外观与章节 panel is open, which covers the channel button's place.
+// the app's leaves the game. The page also says when its 外观与章节 panel can be seen, which covers the channel button's place.
+// Inside the app the game keeps that panel hidden (`html.embedded .side`), also after a tap on its ◐ button.
 // The owner's file is read, never changed: Tests/ContractChecks/test_city_shell.py checks that the names used here exist in it.
 
 /// What the game shows where the app's buttons are.
@@ -47,7 +48,7 @@ enum L19GameBack {
     var last='',timer=0,until=0;\
     var back=function(){var all=document.querySelectorAll('.tophd>.cb');\
     for(var i=0;i<all.length;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.left<70&&r.bottom>40&&r.top<110)return true;}return false;};\
-    var panel=function(){var s=document.getElementById('side');return !!s&&s.classList.contains('open');};\
+    var panel=function(){var s=document.getElementById('side');return !!s&&s.classList.contains('open')&&s.offsetHeight>0;};\
     var tell=function(){timer=0;try{var b=back(),p=panel(),key=b+':'+p;if(key!==last){last=key;h.postMessage({back:b,panel:p});}\
     if(Date.now()<until)timer=setTimeout(tell,200);}catch(e){}};\
     var soon=function(){until=Date.now()+1200;if(!timer)timer=setTimeout(tell,60);};\
