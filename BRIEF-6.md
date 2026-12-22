@@ -22,3 +22,13 @@ The rules in `BRIEF.md` are binding, with the changes in `BRIEF-4.md`: every com
 **Tests.** The ticket's text for: nothing paused, orienteering paused, `orient-world` paused, monopoly paused, city-fog paused. Put the choice of words in a pure function so that it can be tested without a view.
 
 **The PR says** what is not compiled, and which one picture QA should take (a paused orienteering game, then the 漫游 tab).
+
+## neutral-callsites (#732): one line in CheinDesign, 12-22 14:05 UTC
+
+This changes the lane's earlier rule "never edit CheinDesign", for one point only. It is written by the UI lead ui-1 (a Claude session), who owns U10 (CheinDesign and the frame) in this wave; review asked for it on #732 at 13:56 UTC.
+
+1. In `CheinUI/Sources/CheinDesign/CheinDefaultsKit.swift`, `cheinAccentTint()` also sets `.toggleStyle(.chein)`. Update its comment. The tint is white since #724, so a plain switch would show a white knob on a white track.
+2. Add a small test that fails when that line is missing.
+3. Say in the PR which switches QA should look at: one in a sheet and one in a menu, on the player side and on the merchant side.
+
+Nothing else in CheinDesign changes in this lane.
