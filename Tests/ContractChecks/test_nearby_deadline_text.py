@@ -25,8 +25,8 @@ class NearbyDeadlineTextTests(unittest.TestCase):
         ]
         key = "nearby.expiry.deadline"
         self.assertEqual(catalogs[0][key], catalogs[1][key])
-        self.assertEqual(catalogs[0][key]["localizations"]["en"]["stringUnit"]["value"], "Application deadline (server value)")
-        self.assertEqual(catalogs[0][key]["localizations"]["zh-Hans"]["stringUnit"]["value"], "申请截止时间（服务端原文）")
+        self.assertEqual(catalogs[0][key]["localizations"]["en"]["stringUnit"]["value"], "Application deadline")
+        self.assertEqual(catalogs[0][key]["localizations"]["zh-Hans"]["stringUnit"]["value"], "申请截止时间")
 
 
 if __name__ == "__main__":

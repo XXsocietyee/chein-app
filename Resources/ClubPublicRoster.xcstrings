@@ -55,13 +55,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone can see this list. Viewing it doesn't make you a club member."
+            "value": "Anyone can see this list. Viewing it doesn’t make you a club member, and member actions aren’t available here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公开只读查看，不代表入团，也不开放成员操作。"
+            "value": "公开名单，仅供查看。查看不代表入团，也不能进行成员操作。"
           }
         }
       }

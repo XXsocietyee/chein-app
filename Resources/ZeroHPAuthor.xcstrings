@@ -102,13 +102,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支持矩阵或已绑定玩法详情未读取。只读适配未配置、权限变化或网络失败时不能假定支持；可重试，副本尚未写回。"
+            "value": "无法加载支持信息或已绑定的玩法。未配置、权限变化或网络错误时不能视为支持；可重试，副本尚未写回。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load support information or the linked gameplay. Missing read access, changed permissions, or a network error cannot be treated as support. Retry; your working copy has not been written back."
+            "value": "Couldn’t load support information or the linked gameplay. Missing access, changed permissions or a network error can’t count as support. Try again; your working copy hasn’t been saved back."
           }
         }
       }
@@ -134,13 +134,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先保存本主题服务器草稿并回读，再选择真实挑战节点"
+            "value": "请先保存本主题草稿并刷新，再选择已保存的挑战节点"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save and reload this topic's server draft before selecting a saved challenge node."
+            "value": "Save and refresh this topic’s draft before selecting a saved challenge node."
           }
         }
       }
@@ -310,13 +310,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "兼容配置 · 只读"
+            "value": "兼容配置 · 仅供查看"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compatibility · Read only"
+            "value": "Compatibility · View only"
           }
         }
       }
@@ -582,13 +582,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先保存主题和挑战节点，并回读服务器草稿，再返回选择。"
+            "value": "请先保存主题和挑战节点，并刷新草稿，再返回选择。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the topic and challenge nodes, reload the server draft, then return to choose."
+            "value": "Save the topic and challenge nodes, refresh the draft, then come back to choose."
           }
         }
       }
@@ -2182,13 +2182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Close the read-only configuration. No draft is saved or changed."
+            "value": "Close this configuration. No draft is saved or changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭只读配置，不保存或修改草稿。"
+            "value": "关闭此配置，不会保存或修改草稿。"
           }
         }
       }
@@ -2406,13 +2406,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只读，保存时原样保留"
+            "value": "仅供查看，保存时原样保留"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read-only. Kept as is when you save."
+            "value": "View only. Kept as is when you save."
           }
         }
       }

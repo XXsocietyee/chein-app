@@ -11,13 +11,15 @@ public enum L15Account {
         CheinPageSpec(id: "follow-list", title: "关注与粉丝", states: ["normal", "loading", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed"]),
         CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
-        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "widget-howto", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out"]),
+        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "widget-howto", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out"] + LoginPasswordSample.settingsStates),
+        CheinPageSpec(id: "login-password", title: "登录密码", states: ["normal"] + LoginPasswordSample.pageStates),
         CheinPageSpec(id: "about", title: "关于", states: ["normal", "update"]),
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
         CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied"]),
         CheinPageSpec(id: "consent-record", title: "我同意过的", states: ["normal", "loading", "loading-more", "end", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
+        CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "unavailable"]),
         CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "request-limit", "wechat", "unavailable", "confirm"]),
         // ui-1 st-update D1 (proto member/st-update.js): the 需要更新 cover as a host page. The app shows it from
         // `L15AppUpdateGate`; as a page id it renders only where samples are allowed (CheinHost, previews).
@@ -155,6 +157,8 @@ struct AccountPageBody: View {
             AddressEditScreen(state: route.state, params: route.params)
         case "settings":
             SettingsScreen(state: route.state)
+        case "login-password":
+            LoginPasswordScreen(state: route.state)
         case "about":
             AboutScreen(state: route.state)
         case "marketing":
@@ -167,6 +171,8 @@ struct AccountPageBody: View {
             LegalScreen(state: route.state, params: route.params)
         case "deregister":
             DeregisterScreen(state: route.state)
+        case "signed-in-devices":
+            SignedInDevicesScreen(state: route.state)
         case "my-data-copy":
             MyDataCopyScreen(state: route.state)
         case "support-requests":
@@ -205,6 +211,8 @@ struct AccountPageBody: View {
 #Preview("address-list") { L15AccountScreen(pageID: "address-list") }
 #Preview("address-edit") { L15AccountScreen(pageID: "address-edit") }
 #Preview("settings") { L15AccountScreen(pageID: "settings") }
+#Preview("login-password") { L15AccountScreen(pageID: "login-password") }
+#Preview("login-password · code-error") { L15AccountScreen(pageID: "login-password", state: "code-error") }
 #Preview("about") { L15AccountScreen(pageID: "about") }
 #Preview("marketing") { L15AccountScreen(pageID: "marketing") }
 #Preview("privacy") { L15AccountScreen(pageID: "privacy") }

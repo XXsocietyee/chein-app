@@ -981,13 +981,15 @@ struct L02HomeFeed: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(CheinSealPressStyle())
-            .accessibilityLabel(Text("\(card.eyebrow.text(lang))，\(card.name.text(lang))，\(card.priceText(lang))，\(card.time.text(lang))"))
+            .accessibilityLabel(Text(card.spokenText(lang)))
             HStack(spacing: 6) {
-                Text(card.priceText(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinSealTone.ink)
-                    .accessibilityHidden(true)
-                Text(verbatim: "·").accessibilityHidden(true)
+                if let price = card.priceText(lang) {
+                    Text(price)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinSealTone.ink)
+                        .accessibilityHidden(true)
+                    Text(verbatim: "·").accessibilityHidden(true)
+                }
                 Text(card.time.text(lang)).lineLimit(1).accessibilityHidden(true)
                 Text(verbatim: "·").accessibilityHidden(true)
                 // The place opens the address panel (map / copy), as the old 地点 row did.

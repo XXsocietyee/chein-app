@@ -33,7 +33,7 @@ enum L03POICopy {
 }
 
 enum POISheet: Identifiable, Equatable {
-    case photo, featured, challenge, review, share
+    case featured, challenge, review, share
     var id: String { String(describing: self) }
     var tall: Bool { self == .challenge || self == .review }
 }
@@ -48,6 +48,7 @@ struct POIDetailPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String?
     @State private var photo = 0
+    @State private var photoShown = false
     @State private var saved = false
     @State private var saving = false
     @State private var credit = false
@@ -144,6 +145,7 @@ struct POIDetailPage: View {
             }
         }
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
+        .cheinCover(isPresented: $photoShown) { photoViewer }
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: photoTaps)
         .cheinHaptic(.medium, trigger: camTaps)
@@ -221,7 +223,7 @@ struct POIDetailPage: View {
     private var hero: some View {
         Button {
             photo = 0
-            sheet = .photo
+            photoShown = true
         } label: {
             CheinPicture(L03Data.covers[0])
                 .frame(maxWidth: .infinity)
@@ -358,7 +360,7 @@ struct POIDetailPage: View {
         Button {
             photo = index
             photoTaps += 1
-            sheet = .photo
+            photoShown = true
         } label: {
             CheinPicture(plates[index])
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -516,22 +518,22 @@ struct POIDetailPage: View {
         return L03Text.startChallenge.text(lang)
     }
 
+    /// `photo` (`cover: true`): the photo on a full screen, under the kit's round ✕.
+    private var photoViewer: some View {
+        L03Photo(path: plates[min(photo, plates.count - 1)], radius: CheinRadius.m)
+            .accessibilityLabel(L03Text.fullPhoto.text(lang))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinHit.minimum + CheinRadius.s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(CheinColor.ground.ignoresSafeArea())
+    }
+
     @ViewBuilder private func sheetBody(_ item: POISheet) -> some View {
         switch item {
         case .share:
             L03ShareSheet { sheet = nil }
-        case .photo:
-            VStack(spacing: CheinSpace.cardGap) {
-                L03Photo(path: plates[min(photo, plates.count - 1)], radius: CheinRadius.m)
-                    .l03Settle()
-                    .accessibilityLabel(L03Text.fullPhoto.text(lang))
-                CheinButton(L03Text.close.text(lang), kind: .secondary) { sheet = nil }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.ground.ignoresSafeArea())
         case .featured:
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.blend.text(lang)) { sheet = nil }
                 L03Photo(path: L03Data.covers[2])
                 Text(L03Text.limited.text(lang))
                     .font(.chein(.body))
@@ -540,7 +542,7 @@ struct POIDetailPage: View {
                 CheinButton(L03Text.ok.text(lang)) { sheet = nil }
             }
             .padding(CheinSpace.side)
-            .background(CheinColor.ground.ignoresSafeArea())
+            .l03SheetBody(L03Text.blend.text(lang)) { sheet = nil }
         case .challenge:
             challengeSheet
         case .review:
@@ -549,79 +551,75 @@ struct POIDetailPage: View {
     }
 
     private var challengeSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.coffeeTitle.text(lang)) { sheet = nil }
-                VStack(alignment: .leading, spacing: L03Measure.tight) {
-                    Text(CheinCopy(zh: "① 拍一张窗边那盆龟背竹", en: "① Photograph the monstera by the window").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l03Fit()
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            VStack(alignment: .leading, spacing: L03Measure.tight) {
+                Text(CheinCopy(zh: "① 拍一张窗边那盆龟背竹", en: "① Photograph the monstera by the window").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                Button {
+                    camTaps += 1
+                    sheet = nil
+                    chrome.go(CheinLink.to("p3-stamp-camera"))
+                } label: {
+                    HStack(spacing: L03Measure.tight) {
+                        Image(systemName: "camera")
+                        Text(L03Text.takePhoto.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .l03Fit()
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(L03L03MapPressStyle())
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+            VStack(alignment: .leading, spacing: L03Measure.tight) {
+                Text(CheinCopy(zh: "② 观察题：吧台上方挂着几盏灯？", en: "② Observation question: how many lamps hang above the bar?").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                ForEach(Array(L03Data.answers.enumerated()), id: \.offset) { index, choice in
                     Button {
-                        camTaps += 1
-                        sheet = nil
-                        chrome.go(CheinLink.to("p3-stamp-camera"))
+                        answer = index
+                        photoTaps += 1
                     } label: {
-                        HStack(spacing: L03Measure.tight) {
-                            Image(systemName: "camera")
-                            Text(L03Text.takePhoto.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .l03Fit()
-                        }
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        // Prototype data-pickgroup: the picked answer turns into the white pill.
+                        Text(choice.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(answer == index ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .l03Fit()
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .padding(.horizontal, CheinSpace.side)
+                            .background(answer == index ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                            .animation(CheinMotion.glass, value: answer)
                     }
+                    .accessibilityAddTraits(answer == index ? .isSelected : [])
                     .buttonStyle(L03L03MapPressStyle())
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                VStack(alignment: .leading, spacing: L03Measure.tight) {
-                    Text(CheinCopy(zh: "② 观察题：吧台上方挂着几盏灯？", en: "② Observation question: how many lamps hang above the bar?").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l03Fit()
-                    ForEach(Array(L03Data.answers.enumerated()), id: \.offset) { index, choice in
-                        Button {
-                            answer = index
-                            photoTaps += 1
-                        } label: {
-                            // Prototype data-pickgroup: the picked answer turns into the white pill.
-                            Text(choice.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(answer == index ? CheinColor.primaryText : CheinColor.textPrimary)
-                                .l03Fit()
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                                .padding(.horizontal, CheinSpace.side)
-                                .background(answer == index ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-                                .animation(CheinMotion.glass, value: answer)
-                        }
-                        .accessibilityAddTraits(answer == index ? .isSelected : [])
-                        .buttonStyle(L03L03MapPressStyle())
-                    }
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                CheinButton(L03Text.submit.text(lang), enabled: !sending) {
-                    sending = true
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(900))
-                        sending = false
-                        sheet = nil
-                        mode = "completed"
-                    }
                 }
             }
             .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+            CheinButton(L03Text.submit.text(lang), enabled: !sending) {
+                sending = true
+                Task {
+                    try? await Task.sleep(for: .milliseconds(900))
+                    sending = false
+                    sheet = nil
+                    mode = "completed"
+                }
+            }
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .padding(CheinSpace.side)
+        .l03SheetBody(L03Text.coffeeTitle.text(lang)) { sheet = nil }
     }
 
     private var reviewSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.rate.text(lang)) { sheet = nil }
             HStack {
                 ForEach(1...5, id: \.self) { index in
                     Button {
@@ -643,7 +641,7 @@ struct POIDetailPage: View {
                 .lineLimit(3...8)
                 .padding(CheinSpace.side)
                 .frame(minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
                 .onChange(of: reviewText) { _, next in
                     if next.count > 500 { reviewText = String(next.prefix(500)) }
                 }
@@ -657,7 +655,7 @@ struct POIDetailPage: View {
             .opacity(reviewReady ? 1 : 0.35)
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .l03SheetBody(L03Text.rate.text(lang)) { sheet = nil }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

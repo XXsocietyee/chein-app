@@ -140,7 +140,7 @@ struct MerchantGamePlayerView: View {
     private func status(_ result: MerchantGamePlayerOriginal) -> Text {
         if result.retryable { return copy("This request can still be submitted again. Keep its pending record; checking doesn't resubmit it or send a new one.", "此请求仍可重新提交，请保留待确认记录。查询不会重新提交，也不会发送新请求。") }
         if result.outcome == "PROCESSING" { return copy("Not confirmed yet. Keep its reference number; don't send a new request.", "结果待确认，请保留编号，不要发送新请求。") }
-        if result.errorCode == "MERCHANT_ENVIRONMENT_EXIT" { return copy("Original fixed safety exit", "原请求的固定安全退出") }
+        if result.errorCode == "MERCHANT_ENVIRONMENT_EXIT" { return copy("Fixed safety exit", "固定安全退出") }
         if result.succeeded { return copy("NPC reply available", "NPC 回复已收到") }
         return copy("The request ended without success.", "请求已结束，但未成功。")
     }
@@ -149,7 +149,7 @@ struct MerchantGamePlayerView: View {
         case .configuration: return copy("This read endpoint has not been independently enabled. Chat or authoring approval does not enable it.", "该只读接口尚未独立启用，对话或编辑权限不会自动启用它。")
         case .unauthorized, .stale: return copy("Your account or permission changed. Private content was cleared; reopen this page.", "身份或权限已变化，私有内容已清除，请重新进入。")
         case .unknown, .malformed:
-            if coordinator.pending != nil { return copy("The content or original result could not be verified. Its pending marker has been retained.", "无法核实内容或原结果，已保留待确认记录。") }
+            if coordinator.pending != nil { return copy("The content or result couldn’t be confirmed. It’s kept as pending.", "无法确认内容或结果，已保留待确认记录。") }
             return copy("The published content could not be verified. No new request was sent.", "暂时无法核实发布内容，没有发送新请求。")
         }
     }
@@ -164,7 +164,7 @@ struct MerchantGamePlayerView: View {
         case "canonical_plot": return copy("Plot", "剧情")
         case "allowed_variables": return copy("Allowed variables", "允许变量")
         case "approved_branches": return copy("Approved branches", "已批准分支")
-        case "server_action_rules": return copy("Server action rules", "服务端动作规则")
+        case "server_action_rules": return copy("Action rules", "动作规则")
         case "duration_minutes": return copy("Duration in minutes", "时长分钟")
         case "headcount": return copy("Maximum participants", "人数上限")
         case "business_segment": return copy("Business hours segment", "营业时段")

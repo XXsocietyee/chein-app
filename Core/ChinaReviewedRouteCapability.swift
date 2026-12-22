@@ -116,6 +116,7 @@ public enum ChinaReviewedRouteCapability {
         if popupCloseOwnerGrant.contains(key) { return true }
         if appleLoginNonceGrant.contains(key) { return true }
         if accountPhoneLinkGrant.contains(key) { return true }
+        if passwordSignInGrant.contains(key) { return true }
         if applePassDeliveryGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
@@ -173,7 +174,7 @@ public enum ChinaReviewedRouteCapability {
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
             PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant, accountPhoneLinkGrant,
-            applePassDeliveryGrant
+            applePassDeliveryGrant, passwordSignInGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -261,6 +262,14 @@ public enum ChinaReviewedRouteCapability {
     /// money route. Until the server has it, the `accountLink` flag is off and the app never calls these.
     /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
     public static let accountPhoneLinkGrant: Set<String> = ["/api/account/phone/link", "/api/account/phone/link/confirm"]
+
+    /// Owner 2026-12-22 (chengyin `docs/api/password-sign-in.md`): sign in with a phone number and a password, and set that
+    /// password. Not a money route, and not the closed `/api/login`. Until the server has it, the `passwordSignIn` flag is
+    /// off and the app never calls these. The composition transport admits only their exact bodies (`PasswordSignInContract`).
+    /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    public static let passwordSignInGrant: Set<String> = [
+        "/api/login/password", "/api/user/login-password/status", "/api/user/login-password/send-code", "/api/user/login-password/set"
+    ]
 
     /// Owner 2026-12-22 (chengyin docs/api/apple-pass.md): sends Apple's signed transaction to the server. It starts no
     /// payment, so it is not a money kind and `ReleaseCommerce.v1NoPurchase` stays as it is.

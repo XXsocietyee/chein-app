@@ -360,6 +360,8 @@ public struct L17LiveThemeDetail: Sendable {
     func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam?
     /// Team page phase 1: the expanded card's member rows (/api/team/info).
     func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]>
+    /// The account's own ended runs of a topic, newest first; `before` continues from `L17LiveRunPage.next`.
+    func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage>
     /// Play template detail (`api/template/info`).
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
     /// Public topic template detail.
@@ -424,6 +426,7 @@ public extension L17TopicsData {
     /// Nil when signed out, the read failed, or the viewer has no recruiting / full / running team on this route.
     func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam? { nil }
     func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]> { .failed(message: "") }
+    func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
 }

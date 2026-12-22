@@ -87,7 +87,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚无可核实的原创建回执，结果仍未知。"
+            "value": "暂无创建记录，结果待确认。"
           }
         },
         "en": {
@@ -135,7 +135,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看完整原始回执"
+            "value": "查看完整创建记录"
           }
         },
         "en": {

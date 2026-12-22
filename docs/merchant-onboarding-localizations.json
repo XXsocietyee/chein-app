@@ -156,8 +156,8 @@
   },
   {
     "key": "merchant.onboarding.uploadFailed",
-    "en": "The upload could not be confirmed. It may have reached the service, but no usable receipt was received. Your previous license, if any, is unchanged. Choose and confirm a new upload only if needed.",
-    "zh-Hans": "无法确认上传结果。图片可能已到达服务，但未收到有效回执；如有原执照，原执照保持不变。如确有需要，请重新选择并确认上传。"
+    "en": "We couldn’t confirm the upload. The image may have arrived, but no valid result came back. Your previous license, if any, is unchanged. Choose and confirm a new upload only if needed.",
+    "zh-Hans": "无法确认上传结果。图片可能已上传，但没有收到有效结果；如有原执照，原执照保持不变。如确有需要，请重新选择并确认上传。"
   },
   {
     "key": "merchant.onboarding.uploadConfirm.title",

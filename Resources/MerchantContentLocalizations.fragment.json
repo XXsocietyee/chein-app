@@ -3364,13 +3364,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The station receipt confirms action failed"
+          "value": "This station confirmed the action failed"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "本站回执确认操作失败"
+          "value": "本站已确认操作失败"
         }
       }
     }
@@ -3556,13 +3556,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The result is unknown. Do not repeat this action. Only an exact terminal station receipt can release a station lock."
+          "value": "The result isn’t confirmed yet. Don’t repeat this action. The station lock is released only when the station’s final result arrives."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "结果未知，请勿重复操作。本站锁仅可由完全匹配的终态回执解除。"
+          "value": "结果待确认，请不要重复操作。收到本站的最终结果后才会解除锁定。"
         }
       }
     }

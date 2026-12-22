@@ -190,7 +190,7 @@ import XCTest
         ("recovery.title", "查询请求", "Check your request"),
         ("review.confirm", "确认提交", "Confirm submission"),
         ("action.cancel", "取消", "Cancel"),
-        ("review.title", "确认原操作", "Review before sending"),
+        ("review.title", "发送前确认", "Review before sending"),
         ("input.placeholder", "误判原因、补充说明或撤回原因", "Reason for appeal, additional statement, or reason for withdrawal"),
         ("input.explanation", "最多 500 个字符；补充说明不会另行上传媒体。", "Maximum 500 characters. Additional statements do not upload media."),
         ("action.submit", "我认为这是误判，申诉", "Appeal this moderation decision"),
@@ -202,17 +202,17 @@ import XCTest
         ("entry.title", "频道处置申诉", "Channel moderation appeal"),
         ("retry.confirmation", "请先查询结果；仅在请求未被收到时，才以相同内容重新提交。", "Check the status first. Only try again, with the same content, if your request wasn't received."),
         ("retry.confirm", "查询并重新提交", "Check and try again"),
-        ("progress.serverStatus", "服务端原状态", "Status"),
+        ("progress.serverStatus", "状态", "Status"),
         ("progress.actionID", "处置编号", "Action ID"),
         ("progress.deadline", "原申诉截止", "Appeal deadline"),
         ("result.currentSeparate", "请求已完成；申诉当前状态另行加载，不会因此重新开放补充或撤回。", "Your request went through. The appeal's current status is loaded separately and doesn't reopen adding a statement or withdrawing."),
         ("progress.currentReadFailed", "暂未获取当前申诉进度，请刷新重试；不会重复提交申诉。", "We couldn't load your current appeal progress. Refresh to try again; your appeal won't be submitted twice."),
-        ("result.acceptedNotReversed", "提交回执只表示申诉已受理，不代表撤销原处置。", "Your appeal was received and is being reviewed. This doesn't mean the decision has been reversed."),
+        ("result.acceptedNotReversed", "申诉已受理，正在审核，不代表已撤销原处置。", "Your appeal was received and is being reviewed. This doesn't mean the decision has been reversed."),
         ("progress.title", "原处置与申诉进度", "Decision and appeal progress"),
         ("operation.submit", "提交误判申诉", "Submit an appeal"),
         ("operation.evidence", "追加说明", "Add a statement"),
         ("operation.withdraw", "撤回原申诉", "Withdraw appeal"),
-        ("operation.original", "原操作", "Your request"),
+        ("operation.original", "你的申请", "Your request"),
         ("status.unknown", "申诉状态暂不可确认", "Appeal status cannot currently be confirmed"),
     ]
     func testEveryAppealKeyIsPackagedForChineseAndEnglish() throws {
@@ -236,7 +236,7 @@ import XCTest
             (.submit, "operation.submit", "提交误判申诉", "Submit an appeal"),
             (.evidence, "operation.evidence", "追加说明", "Add a statement"),
             (.withdraw, "operation.withdraw", "撤回原申诉", "Withdraw appeal"),
-            (nil, "operation.original", "原操作", "Your request")
+            (nil, "operation.original", "你的申请", "Your request")
         ]
         for (operation, key, chinese, english) in rows {
             XCTAssertEqual(NativeChannelAppealPresentation.operationTitleKey(operation), key)

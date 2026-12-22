@@ -52,53 +52,50 @@ struct L03NearbyTeamSheet: View {
     private var join: L03NearbyJoin { L03NearbyJoin.mode(mode) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                L03SheetHeader(title: title, close: onClose)
-                HStack(spacing: L03Measure.tight) {
-                    HStack(spacing: -L03Measure.tight) {
-                        ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
-                            L03Face(path: face, size: 28, ring: CheinColor.surface, ringWidth: 2, fill: CheinColor.primaryFill)
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: L03Measure.tight) {
+                HStack(spacing: -L03Measure.tight) {
+                    ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
+                        L03Face(path: face, size: 28, ring: CheinColor.sheet, ringWidth: 2, fill: CheinColor.primaryFill)
                     }
-                    Text(members)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l03Fit()
                 }
-                .padding(.top, CheinRadius.s)
-                note
-                    .padding(.top, CheinSpace.side)
-                if let primary = join.primary {
-                    CheinButton(primary.text(lang), enabled: !busy, action: onPrimary)
-                        .padding(.top, 18)
-                }
-                if let secondary = join.secondary, canWithdraw {
-                    CheinButton(busy ? L03Text.processing.text(lang) : secondary.text(lang), kind: .secondary, enabled: !busy, action: onWithdraw)
-                        .padding(.top, 18)
-                }
-                if let foot = join.foot {
-                    Text(foot.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 10)
-                }
-                Button(action: onReport) {
-                    Text(L03Text.reportTeam.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L03L03MapPressStyle())
-                .padding(.top, L03Measure.tight)
+                Text(members)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            note
+                .padding(.top, CheinSpace.side)
+            if let primary = join.primary {
+                CheinButton(primary.text(lang), enabled: !busy, action: onPrimary)
+                    .padding(.top, 18)
+            }
+            if let secondary = join.secondary, canWithdraw {
+                CheinButton(busy ? L03Text.processing.text(lang) : secondary.text(lang), kind: .secondary, enabled: !busy, action: onWithdraw)
+                    .padding(.top, 18)
+            }
+            if let foot = join.foot {
+                Text(foot.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+            }
+            Button(action: onReport) {
+                Text(L03Text.reportTeam.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L03L03MapPressStyle())
+            .padding(.top, L03Measure.tight)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .l03SheetBody(title, close: onClose)
     }
 
     private var note: some View {
@@ -140,7 +137,6 @@ struct L03NearbyFailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03NearbyStateCopy.failTitle.text(lang), close: onClose)
             Text(L03NearbyStateCopy.failSub.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -152,9 +148,9 @@ struct L03NearbyFailSheet: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
         .padding(.bottom, CheinSpace.side)
-        // Reference roam-nearby@fail: the content starts under the header, not centred in the detent.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .l03SheetBody(L03NearbyStateCopy.failTitle.text(lang), close: onClose)
     }
 }
 
@@ -194,12 +190,6 @@ struct L03NearbyPlaceCard: View {
                         .foregroundStyle(CheinColor.textPrimary)
                 }
             }
-        }
-        .confirmationDialog(navTitle, isPresented: $askNav, titleVisibility: .visible) {
-            Button(L03Text.apple.text(lang)) { onClose(); say(L03Text.openApple) }
-            Button(L03Text.amap.text(lang)) { onClose(); say(L03Text.openAmap) }
-            Button(L03Text.tencent.text(lang)) { onClose(); say(L03Text.openTencent) }
-            Button(L03Text.cancel.text(lang), role: .cancel) {}
         }
     }
 
@@ -340,6 +330,12 @@ struct L03NearbyPlaceCard: View {
             .padding(.top, L03Measure.tight)
             if showsGame {
                 CheinButton(L03Text.navigate.text(lang), kind: .secondary) { askNav = true }
+                    .confirmationDialog(navTitle, isPresented: $askNav, titleVisibility: .visible) {
+                        Button(L03Text.apple.text(lang)) { onClose(); say(L03Text.openApple) }
+                        Button(L03Text.amap.text(lang)) { onClose(); say(L03Text.openAmap) }
+                        Button(L03Text.tencent.text(lang)) { onClose(); say(L03Text.openTencent) }
+                        Button(L03Text.cancel.text(lang), role: .cancel) {}
+                    }
             }
         } else {
             footer
