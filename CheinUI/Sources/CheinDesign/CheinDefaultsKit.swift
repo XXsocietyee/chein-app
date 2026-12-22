@@ -39,9 +39,12 @@ extension CheinPalette {
 
 extension View {
     /// The app-wide tint: our accent token, never system blue. Apply once at each root (WindowGroup content);
-    /// merchant pages get the merchant accent through `.cheinMerchantSide()`.
+    /// merchant pages get the merchant accent through `.cheinMerchantSide()`. It also sets the kit switch: the tint is
+    /// white on the player side since U10, so a plain `Toggle` would draw its white knob on a white track. A switch
+    /// with its own style keeps it; a `Toggle` inside a `Menu` should say `.toggleStyle(.automatic)`.
     public func cheinAccentTint() -> some View {
         tint(CheinPalette.roleAccent)
+            .toggleStyle(.chein)
     }
 }
 
