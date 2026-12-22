@@ -38,6 +38,10 @@ on:
         description: 'zh (default) or en = launch CheinHost with --en (English copy check)'
         required: false
         default: 'zh'
+      refs:
+        description: 'Branches with the HTML halves of pages newer than native/launch-1217 (same folders), space-separated; empty = the lanes'' branches named in the "Compose pairs" step'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -193,7 +197,7 @@ jobs:
       - name: Compose pairs (reference | native)
         if: env.ALL_STATES == ''
         env:
-          REF_BRANCHES: shots/ui1-refs-1222 shots/ui1-channel-lobby-1222
+          REF_BRANCHES: ${{ github.event.inputs.refs || 'shots/ui1-refs-1222 shots/ui1-channel-lobby-1222 parity-ref/ui2-1222' }}
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
           # native/launch-1217 first; pages approved after it have their reference on the branches in REF_BRANCHES (same folders).
