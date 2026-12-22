@@ -517,19 +517,10 @@ public struct L19CityChannel: View {
         if play.phase == .ready {
             VStack(spacing: 4) {
                 if let team = play.team {
-                    // C3 after 创建队伍: the code and 发给朋友. Once others joined (C5) only 去聊天 stays here; 发给朋友 is in ⋯.
+                    // C3 after 创建队伍: the code and 发给朋友. Once others joined (C5) 发给朋友 is in ⋯.
                     if team.isLeader, let code = team.code, team.count == 1 {
                         ShareLink(item: shareText(code)) {
                             Text(L19CityChannelCopy.sendToFriend.text(lang)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
-                        }
-                        .buttonStyle(L19CityPillStyle(kind: .white))
-                    }
-                    if team.count > 1 || !team.isLeader {
-                        Button {
-                            close()
-                            visit.show(.messages)
-                        } label: {
-                            Text(L19CityChannelCopy.toChat.text(lang)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
                         }
                         .buttonStyle(L19CityPillStyle(kind: .white))
                     }

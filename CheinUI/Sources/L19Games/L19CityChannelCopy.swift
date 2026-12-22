@@ -79,7 +79,6 @@ enum L19CityChannelCopy {
         let en = h > 0 ? "\(h) h \(m) min left" : "\(m) min left"
         return CheinCopy(zh: "\(count) / 4 · \(zh)", en: "\(count) / 4 · \(en)")
     }
-    static let toChat = CheinCopy(zh: "去聊天", en: "Go to chat")
     static let leaveTeam = CheinCopy(zh: "离开队伍", en: "Leave team")
     static let leaveTitle = CheinCopy(zh: "离开队伍？", en: "Leave the team?")
     static let leaveLeader = CheinCopy(zh: "你是队长，你离开后队伍就结束了，大家都会离开。", en: "You lead this team. When you leave, the team ends for everyone.")

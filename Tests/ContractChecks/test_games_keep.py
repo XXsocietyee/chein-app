@@ -76,7 +76,7 @@ class GamesKeep(unittest.TestCase):
                      'relay.counter?.paused()']:
             self.assertIn(mute, block)
         self.assertIn('pause(web)', block)
-        # closing and covering (the three-screen shell) stop the page the same way: page first, then WebKit's media
+        # closing and covering (the channel page) stop the page the same way: page first, then WebKit's media
         pause = body(self.keeper, 'private func pause(')
         self.assertLess(pause.index('L19GamePause.pauseCall'), pause.index('setAllMediaPlaybackSuspended(true'))
 

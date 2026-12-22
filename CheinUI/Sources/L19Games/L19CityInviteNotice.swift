@@ -2,10 +2,9 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-/// Phone C4: an invite that just came in, as a pill under the bar over all three city screens, for 8 seconds. Then it
+/// Phone C4: an invite that just came in, as a pill under the bar over the game, for 8 seconds. Then it
 /// lives on as the number on the channel button and as the first row of the channel. ✓ accepts, ✕ declines, both 44 pt
-/// with a haptic. Accepting while in another team asks once whether to leave that one. Supplied as `notice` in
-/// `CheinCityShell.fill`; it takes touches only where it draws.
+/// with a haptic. Accepting while in another team asks once whether to leave that one. It takes touches only where it draws.
 public struct L19CityInviteNotice: View {
     let visit: CheinCityShell.Visit
     @ObservedObject private var play = L19CityPlay.shared

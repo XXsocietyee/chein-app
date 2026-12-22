@@ -1,8 +1,6 @@
-import Foundation
-
-/// Where the player is in City Orienteering, read from the owner's page for the screens beside it (L19CityStoryProbe).
-/// Only what the page itself already shows: no answers, clues or later chapters. Never stored or sent.
-public struct CheinCityStory: Equatable, Sendable, Decodable {
+/// Where the player is in City Orienteering, as `L19CityPetScreen` shows it. Nothing fills it now: the owner took the pet screen
+/// out of the game on 12-22 (the pet has its own button inside the game).
+public struct CheinCityStory: Equatable, Sendable {
     public let themeID: String
     public let themeName: String
     public let chapter: String
@@ -30,15 +28,5 @@ public struct CheinCityStory: Equatable, Sendable, Decodable {
         self.opening = opening
         self.questions = questions
         self.replies = replies
-    }
-
-    /// The probe's answer; nil while no story runs, or when anything in it is not as expected.
-    public static func read(_ answer: Any?) -> CheinCityStory? {
-        guard let text = answer as? String, text.utf8.count <= 8_192,
-              let story = try? JSONDecoder().decode(CheinCityStory.self, from: Data(text.utf8)),
-              !story.themeID.isEmpty, !story.themeName.isEmpty, !story.character.isEmpty,
-              story.stopsTotal > 0, (0...story.stopsTotal).contains(story.stopsDone),
-              story.questions.count <= 6, story.replies.count <= 8 else { return nil }
-        return story
     }
 }

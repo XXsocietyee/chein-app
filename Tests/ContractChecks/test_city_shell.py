@@ -1,12 +1,12 @@
-"""City Orienteering's three screens (docs/games/GAME-HOST-1222.md, "Three screens"): the owner's page stays as it is.
-Source contracts only; they do not compile Swift."""
+"""City Orienteering in the app (docs/games/GAME-HOST-1222.md, "The channel button"): the owner's page fills the screen,
+unchanged, with one button of the app over it. Source contracts only; they do not compile Swift."""
 from pathlib import Path
 import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = 'CheinUI/Sources/L19Games/L19GameShell.swift'
-PAGER = 'CheinUI/Sources/L19Games/L19CityPager.swift'
+BUTTON = 'CheinUI/Sources/L19Games/L19CityChannelButton.swift'
 KEEPER = 'CheinUI/Sources/L19Games/L19GameKeeper.swift'
 ROUTE = 'CheinUI/Sources/CheinRoute/CheinCityShell.swift'
 
@@ -31,47 +31,36 @@ def body(text, start):
 
 
 class CityShell(unittest.TestCase):
-    def test_nothing_changes_until_the_side_screens_are_supplied(self):
-        slots = body(code(SHELL), 'private var slots: CheinCityShell.Slots?')
-        self.assertIn('return city.slots', slots)
-        self.assertIn('@Published public private(set) var slots: Slots?\n', code(ROUTE))
-        # signed-in visits only: previews and the review host keep the single screen
-        self.assertIn('sessionPage != nil', slots)
+    def test_no_switcher_and_no_side_screens(self):
+        # owner, 12-22: no 消息 / 故事 / 宠物 control, no swipe screens, no messages screen in the game
+        self.assertFalse((ROOT / 'CheinUI/Sources/L19Games/L19CityPager.swift').exists())
+        for path in (ROOT / 'CheinUI/Sources/L19Games').glob('L19*.swift'):
+            text = re.sub(r'//[^\n]*', '', path.read_text())
+            for word in ['UIPageViewController', 'L19CityPager', 'L19StoryEdge', 'visit.show(']:
+                self.assertNotIn(word, text, path.name)
+        for word in ['Slots', 'func fill(', 'case messages', 'storyEdgeSwipe']:
+            self.assertNotIn(word, code(ROUTE))
+        # the pet has its own button inside the game: the app shows no second one
+        self.assertNotIn('L19CityPetScreen(', code(SHELL) + code(BUTTON))
 
-    def test_the_page_state_never_moves_the_game_out_of_the_pager(self):
-        slots = body(code(SHELL), 'private var slots: CheinCityShell.Slots?')
-        for word in ['reviewPhase', 'model.state', 'gaveUp']:
-            self.assertNotIn(word, slots)
+    def test_the_button_is_there_only_while_the_channel_is(self):
+        corner = body(code(BUTTON), 'struct L19CityCorner: View')
+        self.assertRegex(corner, r'if play\.available \{[\s\S]*L19CityChannelButton\([\s\S]*\} else \{\s*L19TeamPanelOverlay\(\)')
+        self.assertIn('L19CityPlayRules.badge(', code(BUTTON))
+        # signed-in visits only; a real play keeps its own 队伍 button
+        host = body(code(SHELL), 'private var hostsChannel: Bool')
+        self.assertIn('sessionPage != nil && CheinCityShellRules.hosts(model.pageID)', host)
+        self.assertNotIn('play-session', body(code(ROUTE), 'public static func hosts('))
+        game = body(code(SHELL), 'private var game: some View')
+        self.assertRegex(game, r'if hostsChannel \{\s*L19CityCorner\(pageID: model\.pageID\)\s*\} else \{\s*L19TeamPanelOverlay\(\)')
 
-    def test_no_swipe_over_the_game(self):
-        allow = body(code(PAGER), 'private func allowSwipes(')
-        self.assertIn('pager?.dataSource = swipes ? self : nil', allow)
-        self.assertIn('screen != .story || edgeSwipe', body(code(ROUTE), 'public static func swipes('))
-        self.assertIn('@Published public var storyEdgeSwipe = true', code(ROUTE))
-
-    def test_an_edge_swipe_never_takes_a_touch_away_from_the_game(self):
-        # a web view hears of a touch before a recognizer around it can hold it back, so the strips lie over the game
-        shell = code(SHELL)
-        # over the page, under the app's own controls (the team button is near the left side)
-        game = body(shell, 'private var game: some View')
-        self.assertLess(game.index('L19WebBox('), game.index('storyEdges'))
-        self.assertLess(game.index('storyEdges'), game.index('L19TeamPanelOverlay()'))
-        self.assertIn('if slots != nil, city.storyEdgeSwipe {', body(shell, 'private var storyEdges'))
-        self.assertIn('public static let edge: CGFloat = 16', code(ROUTE))
-        pager = code(PAGER)
-        self.assertIn('scroll.panGestureRecognizer.require(toFail: gate)', pager)
-        gate = body(pager, 'final class L19StoryGate')
-        self.assertIn('let free = !guarding || touches.allSatisfy { $0.view is L19StoryEdgeView }', gate)
-        # decided at finger-down: a gate that fails when the finger lifts hands the pager the whole drag, and the screen jumps
-        self.assertIn('state = free ? .failed : .began', gate)
-        self.assertEqual(gate.count('.failed'), 1)
-        self.assertNotIn('delaysTouchesBegan', pager)
-
-    def test_the_game_pauses_once_another_screen_has_settled(self):
-        self.assertIn('runGame()', body(code(SHELL), 'private func settled('))
+    def test_the_channel_is_a_full_page_that_pauses_the_game(self):
+        button = code(BUTTON)
+        self.assertIn('.fullScreenCover(isPresented: $open, onDismiss: closed, content: page)', button)
+        self.assertIn('.cheinHoldsCityGame(while: true)', body(button, 'private var page: some View'))
+        self.assertIn('.onChange(of: city.held) { runGame() }', code(SHELL))
         run = body(code(SHELL), 'private func runGame()')
-        self.assertIn('gameRuns(settled: resting, held: city.held)', run)
-        self.assertLess(run.index('uncover()'), run.index('.cover()'))
+        self.assertRegex(run, r'if city\.held \{\s*L19GameKeeper\.shared\.cover\(\)\s*\} else \{\s*L19GameKeeper\.shared\.uncover\(\)')
         cover = body(code(KEEPER), 'func cover()')
         self.assertIn('hide(entry.web)', cover)
         self.assertIn('pause(entry.web)', cover)
@@ -79,12 +68,33 @@ class CityShell(unittest.TestCase):
         self.assertIn('L19GamePause.resumeCall', uncover)
         self.assertIn('show(entry.web)', uncover)
 
-    def test_a_sheet_in_front_of_the_game_can_pause_it(self):
-        self.assertIn('.onChange(of: city.held) { runGame() }', code(SHELL))
-        hold = body(code(ROUTE), 'func cheinHoldsCityGame(')
-        self.assertIn('.onDisappear { CheinCityShell.shared.hold(false) }', hold)
+    def test_the_game_is_never_rebuilt_for_the_channel(self):
+        # the web view's identity and its place in the view tree do not depend on the channel
+        game = body(code(SHELL), 'private var game: some View')
+        self.assertIn('.id(model.pageID + ":" + (monopolyNav ?? "") + ":\\(model.webReloadTick)")', game)
+        before = game[:game.index('L19WebBox(')]
+        for word in ['city.', 'held', 'hostsChannel', 'available']:
+            self.assertNotIn(word, before)
 
-    def test_the_team_panel_and_the_close_rules_survive_the_container(self):
+    def test_every_holder_lets_go_for_itself(self):
+        hold = body(code(ROUTE), 'struct CheinCityHold: ViewModifier')
+        self.assertIn('.onDisappear { CheinCityShell.shared.hold(false, by: holder) }', hold)
+        self.assertIn('.onAppear { CheinCityShell.shared.hold(on, by: holder) }', hold)
+
+    def test_the_full_page_does_not_count_as_leaving_the_game(self):
+        # the server ends a player's open invites when they leave, and the page covers the button
+        ios = body(code(BUTTON), 'private struct L19CityVisitMark: UIViewRepresentable')
+        self.assertIn('gameOpened(pageID: pageID)', body(ios, 'func makeUIView('))
+        self.assertIn('gameClosed()', body(ios, 'static func dismantleUIView('))
+        self.assertNotIn('gameClosed', body(code(BUTTON), 'struct L19CityChannelButton: View'))
+
+    def test_the_games_own_first_row_stays_below_the_bar(self):
+        inset = body(code(SHELL), 'private var barInset: CGFloat')
+        self.assertIn('CheinCityShellRules.hosts(model.pageID) ? CheinHit.minimum + CheinRadius.s : 0', inset)
+        self.assertIn('case "city-fog", "monopoly": return CheinHit.minimum + CheinRadius.s', inset)
+        self.assertEqual(code(SHELL).count('.padding(.top, barInset)'), 1)
+
+    def test_the_close_rules_survive(self):
         shell = code(SHELL)
         frame = body(shell, 'private var frame: some View')
         for word in ['.cheinGround(.settings)', '.modifier(L19RunClose(', '.task(id: model.state) { model.openPlayMenuState() }',
@@ -93,33 +103,18 @@ class CityShell(unittest.TestCase):
             self.assertIn(word, frame)
         self.assertNotIn('L19GamePlayHUD', shell)
 
-    def test_a_page_that_loads_behind_another_screen_is_paused(self):
+    def test_a_page_that_loads_behind_the_channel_is_paused(self):
         finish = body(code(SHELL), 'func webView(_ webView: WKWebView, didFinish')
         self.assertIn('L19GameKeeper.shared.loaded(webView)', finish)
         self.assertIn('entry.covered', body(code(KEEPER), 'func loaded('))
 
-    def test_the_keyboard_never_resizes_the_game(self):
-        self.assertIn('if screen == .story { host.safeAreaRegions = .container }', code(PAGER))
-
-    def test_the_shell_puts_nothing_into_the_page(self):
+    def test_the_button_puts_nothing_into_the_page(self):
         for word in ['evaluateJavaScript', 'WKUserScript', 'loadFileURL', 'proto/games']:
-            self.assertNotIn(word, code(PAGER) + code(ROUTE))
-
-    def test_the_story_probe_only_reads(self):
-        probe = code('CheinUI/Sources/L19Games/L19CityStoryProbe.swift')
-        page = re.search(r'static let call = #"""\n([\s\S]*?)\n {4}"""#', probe).group(1)
-        # no assignment to anything of the page, and none of the texts the player has not reached
-        self.assertNotRegex(page, r'\bS(\.\w+|\[[^\]]*\])*\s*(=[^=]|\+\+|--|\+=)')
-        for word in ['answer', 'clue', 'povs', 'right', 'wrong', 'photos', 'notes', 'choices', 'persona', 'localStorage', 'fetch(', 'postMessage']:
-            self.assertNotIn(word, page)
+            self.assertNotIn(word, code(BUTTON) + code(ROUTE))
 
     def test_no_claim_of_presence_without_a_source(self):
         for word in ['在线', '已读', '已定位', 'Online']:
-            self.assertNotIn(word, code(PAGER) + code(ROUTE))
-
-    def test_both_languages(self):
-        for zh, en in [('消息', 'Messages'), ('故事', 'Story'), ('宠物', 'Pet')]:
-            self.assertIn(f'CheinCopy(zh: "{zh}", en: "{en}")', code(ROUTE))
+            self.assertNotIn(word, code(BUTTON) + code(ROUTE))
 
 
 if __name__ == '__main__':
