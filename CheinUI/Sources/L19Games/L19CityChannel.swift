@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The in-game channel of City Orienteering (design/ui1-1222, ui1-citygame C1, C2, C3, C5): who else is in this game now,
 /// invites, and the team of up to four. A full-height system sheet over the game, Close leading. Everything shown comes
-/// from `L19CityPlay`; nobody's place, distance, station or progress is ever shown.
-struct L19CityChannel: View {
+/// from `L19CityPlay`; nobody's place, distance, station or progress is ever shown. Public for lane city-messages, which
+/// opens the same sheet from the team strip and from 找人一起玩.
+public struct L19CityChannel: View {
     let visit: CheinCityShell.Visit
     let close: () -> Void
     let signIn: () -> Void
@@ -29,7 +30,13 @@ struct L19CityChannel: View {
     /// VoiceOver and accessibility text sizes get a plain list instead of the circle.
     private var plain: Bool { voiceOver || typeSize.isAccessibilitySize }
 
-    var body: some View {
+    public init(visit: CheinCityShell.Visit, close: @escaping () -> Void, signIn: @escaping () -> Void) {
+        self.visit = visit
+        self.close = close
+        self.signIn = signIn
+    }
+
+    public var body: some View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
