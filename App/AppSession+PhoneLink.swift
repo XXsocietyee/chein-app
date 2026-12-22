@@ -20,7 +20,8 @@ extension AppSession {
                 // The block list on this device belongs to the member who made it (same rule as signing out).
                 if saved, old != result.account.id {
                     CheinBlocked.shared.replace([])
-                    DeletedAccountLocalData.moveStories(from: old, to: result.account.id)
+                    // Story drafts, re-test plans and place checks that were never sent stay reachable.
+                    JoinedAccountLocalWork.move(from: old, to: result.account.id)
                 }
                 return saved
             },
