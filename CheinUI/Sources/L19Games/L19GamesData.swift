@@ -276,6 +276,8 @@ public protocol L19GamesData: AnyObject {
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
     /// The station's hint levels and 看答案 for a plain question, on the same run; every price is confirmed there first.
     func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// r17 L10: walking lines over the run page while it is in front; nil when this build has none.
+    func l19WalkLines(scope: L19PlayScope) -> AnyView?
     /// r17 L13: a character's line on arriving at a station; nil stays quiet.
     func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine?
     /// r17 L13: the closing line of a finished run; nil stays quiet.
@@ -294,6 +296,7 @@ public protocol L19GamesData: AnyObject {
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
     public func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19WalkLines(scope: L19PlayScope) -> AnyView? { nil }
     public func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? { nil }
     public func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? { nil }
     public var l19AccountKey: String? { nil }

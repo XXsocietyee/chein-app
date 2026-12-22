@@ -93,6 +93,8 @@ extension AppSession {
 
     func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { base.l19HintPage(scope: scope, stationID: stationID) }
 
+    func l19WalkLines(scope: L19PlayScope) -> AnyView? { base.l19WalkLines(scope: scope) }
+
     func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? {
         await base.l19ArrivalLine(scope: scope, stationID: stationID)
     }

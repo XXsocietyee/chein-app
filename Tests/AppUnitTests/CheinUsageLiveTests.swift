@@ -20,6 +20,9 @@ import XCTest
         func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
         func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
         func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19WalkLines(scope: L19PlayScope) -> AnyView? { AnyView(EmptyView()) }
+        func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? { L19SpokenLine(speaker: "", text: "a") }
+        func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? { L19SpokenLine(speaker: "", text: "f") }
     }
 
     private let scope = L19PlayScope.topic(12)
@@ -44,10 +47,13 @@ import XCTest
     }
 
     /// These have protocol defaults: a missing forward compiles and silently hides the live version.
-    func testTheWrapperForwardsPagesThatHaveDefaults() {
+    func testTheWrapperForwardsMembersThatHaveDefaults() async {
         let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
         XCTAssertNotNil(usage.l19StationPage(scope: scope, stationID: 1))
         XCTAssertNotNil(usage.l19HintPage(scope: scope, stationID: 1))
+        XCTAssertNotNil(usage.l19WalkLines(scope: scope))
+        let arrival = await usage.l19ArrivalLine(scope: scope, stationID: 1), finale = await usage.l19FinaleLine(scope: scope)
+        XCTAssertEqual(arrival?.text, "a"); XCTAssertEqual(finale?.text, "f")
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {

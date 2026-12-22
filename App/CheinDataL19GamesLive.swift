@@ -133,6 +133,11 @@ import QuestifyCore
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID, opensHelp: true))
     }
 
+    func l19WalkLines(scope: L19PlayScope) -> AnyView? {
+        guard let session else { return nil }
+        return AnyView(PlayLiveWalkLines(session: session, scope: Self.core(scope)))
+    }
+
     func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? {
         guard stationID > 0, let runtime = session?.playExperience(for: Self.core(scope)) else { return nil }
         return await runtime.characterLine(concept: "ARRIVE", nodeID: stationID).map(Self.spoken)

@@ -1036,6 +1036,11 @@ final class L19Session: ObservableObject {
         return CheinData.resolve(L19GamesData.self)?.l19HintPage(scope: scope, stationID: id)
     }
 
+    func liveWalkLines() -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19WalkLines(scope: scope)
+    }
+
     /// The hint page closed: read the run again under the open station, which closes once the server says it is done.
     func hintPageClosed(_ stationID: Int) async {
         guard liveBusy == nil, let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }

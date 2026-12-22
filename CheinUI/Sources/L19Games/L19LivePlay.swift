@@ -40,6 +40,7 @@ struct L19LivePlay: View {
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
+            .overlay { model.liveWalkLines() }
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
                 if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
                     L19LiveKitSheet(page: page)

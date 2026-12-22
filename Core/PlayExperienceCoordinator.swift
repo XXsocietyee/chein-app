@@ -194,6 +194,11 @@ public struct PlayCompletionReview: Equatable {
             (extra.answerCost?.retryAfterSec).flatMap { $0 > 0 ? now.addingTimeInterval(TimeInterval($0)) : nil }
         }
     }
+    /// r17 L10: finished stops, for the lines a stop says after it is done.
+    public var walkDoneNodeIDs: Set<Int> {
+        guard let snapshot else { return [] }
+        return Set(snapshot.visibleNodes.filter { snapshot.isDone($0) }.map(\.id))
+    }
     /// r17 L13/L10: characters speak at most once a minute on one run, whichever page asks.
     public static let characterLineGap: TimeInterval = 60
     private var lastCharacterLineAt: Date?
