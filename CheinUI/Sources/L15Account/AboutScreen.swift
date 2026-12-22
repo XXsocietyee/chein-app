@@ -185,7 +185,7 @@ struct AboutScreen: View {
         AccountSectionTitle(title: C("城市游戏 · 仅测试版", "City games · TestFlight only"))
         AccountGroup(rise: 2) {
             ForEach(CheinCityGames.pages, id: \.self) { page in
-                AccountRow(title: Self.gameTitle(page), value: C("本地试玩", "Local game"), systemImage: Self.gameSymbol(page), action: {
+                AccountRow(title: Self.gameTitle(page), value: C("本地试玩", "In Chinese"), systemImage: Self.gameSymbol(page), action: {
                     hub.go(CheinLink.to(page))
                 })
             }
