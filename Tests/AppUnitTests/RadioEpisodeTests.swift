@@ -3,6 +3,23 @@ import XCTest
 @testable import Questify
 
 final class RadioEpisodeTests: XCTestCase {
+    /// CityPlaySwitch off: no home radio row (no \.localEpisode) and no 队伍协作 destination, so no route opens the
+    /// radio, its duet, the local studio or the team lobby. The compiled value is on only in Debug.
+    @MainActor func testCityPlaySwitchOffLeavesNoRadioRowAndNoTeamCollaboration() {
+        XCTAssertNil(QuestifyApp.localEpisode(switchOn: false))
+        XCTAssertNotNil(QuestifyApp.localEpisode(switchOn: true))
+        let session = AppSession()
+        XCTAssertNil(session.teamCollaborationDestination(switchOn: false))
+        XCTAssertNotNil(session.teamCollaborationDestination(switchOn: true))
+        #if DEBUG
+        XCTAssertNotNil(QuestifyApp.localEpisode())
+        XCTAssertNotNil(session.imExpandedNavigation.teamChannelDestination)
+        #else
+        XCTAssertNil(QuestifyApp.localEpisode())
+        XCTAssertNil(session.imExpandedNavigation.teamChannelDestination)
+        #endif
+    }
+
     func testShippedPackageHasVideoAudioAndIsolatedDial() async throws {
         let edition = try RadioEdition.load()
         XCTAssertEqual(edition.stations.count, 9)

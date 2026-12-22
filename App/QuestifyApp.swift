@@ -54,8 +54,10 @@ struct QuestifyApp: App {
 
     /// City play: the radio row on home exists only while `CityPlaySwitch` is on (Debug). Release passes nil,
     /// so `L01HomeA1` draws no row and no gap, and nothing else opens the radio, its duet or the local studio.
-    private var localEpisode: (@MainActor () -> AnyView)? {
-        guard CityPlaySwitch.admits(.radioRow) else { return nil }
+    private var localEpisode: (@MainActor () -> AnyView)? { Self.localEpisode() }
+
+    static func localEpisode(switchOn: Bool = CityPlaySwitch.compiledOn) -> (@MainActor () -> AnyView)? {
+        guard CityPlaySwitch.admits(.radioRow, switchOn: switchOn) else { return nil }
         return { AnyView(RadioEpisodeView()) }
     }
 

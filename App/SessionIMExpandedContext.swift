@@ -36,13 +36,14 @@ extension AppSession {
                   guard let self else { return nil }
                   return AnyView(MPReviewedPageScreen(page: page, query: ["id": String(id)]).environmentObject(self))
               },
-              teamChannelDestination: teamCollaborationDestination)
+              teamChannelDestination: teamCollaborationDestination())
     }
 
     /// 队伍协作 (city play): nil while `CityPlaySwitch` is off (Release), so the chat shows no button and no sheet.
     /// Its texts are hard-coded Chinese and stay behind the switch until they are translated.
-    private var teamCollaborationDestination: ((TeamChannelReference, MessagingReadIdentity) -> AnyView?)? {
-        guard CityPlaySwitch.admits(.teamCollaboration) else { return nil }
+    func teamCollaborationDestination(switchOn: Bool = CityPlaySwitch.compiledOn)
+        -> ((TeamChannelReference, MessagingReadIdentity) -> AnyView?)? {
+        guard CityPlaySwitch.admits(.teamCollaboration, switchOn: switchOn) else { return nil }
         return { [weak self] source, identity in
             guard let self, self.messagingReader.identity == identity else { return nil }
             return AnyView(TeamChannelLobby(session: self, source: source, identity: identity,
