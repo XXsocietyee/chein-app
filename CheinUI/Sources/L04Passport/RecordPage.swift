@@ -26,6 +26,8 @@ struct RecordPage: View {
         _mode = State(initialValue: state)
         _showCard = State(initialValue: Self.opensShare(state))
         _askPhotos = State(initialValue: state == "share-denied")
+        // `walk-share` (CheinHost): 分享这次漫游 already up over the record (reference roam-record-share).
+        _showWalkShare = State(initialValue: state == "walk-share")
     }
 
     /// The share-card sheet opens over the record. The open-error replaces the page; the denial is a dialog.
@@ -133,7 +135,7 @@ struct RecordPage: View {
             L04StateBox(symbol: "lock", title: L04Copy.footprintHidden, actionTitle: L04Copy.goRoam) {
                 session.open(CheinLink.to("roam"))
             }
-        case "normal", "no-track", "server-fact", "no-places", "no-rewards", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied":
+        case "normal", "no-track", "server-fact", "no-places", "no-rewards", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied", "walk-share":
             // owner-1219f R4 roam-record: moment title, map card with 回放, 3 × 2 numbers, 点亮的地点, 解锁奖励.
             VStack(alignment: .leading, spacing: 0) {
                 L04Moment(title: run.title.text(lang), kicker: L04Copy.setOut(run.dateFull, run.start).text(lang))
@@ -269,7 +271,7 @@ struct RecordPage: View {
 
     private var showsRecord: Bool {
         switch mode {
-        case "normal", "no-track", "server-fact", "no-places", "no-rewards", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied":
+        case "normal", "no-track", "server-fact", "no-places", "no-rewards", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied", "walk-share":
             return true
         default:
             return false

@@ -40,7 +40,8 @@ enum ClubSafetyComposition {
                 management?.governance?.coordinator
             },
             nativeChannelDirectoryLoader: { [weak session] clubID in
-                guard clubID > 0,
+                // 1.0: api/guilds/* is not served; the club channels page falls back to its messaging projection.
+                guard UnservedMessagesEntryGate.loadsChannelDirectory, clubID > 0,
                       let managementID = try? NativeChannelManagementID(String(clubID)),
                       let scope = try? NativeChannelManagementScope(guildKind: 1, guildID: managementID),
                       let coordinator = session?.makeNativeChannelManagementFlow(scope: scope),

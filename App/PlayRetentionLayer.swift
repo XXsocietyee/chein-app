@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// r17-L16 additions to the play screen, kept out of `PlayExperienceView`'s modifier chain:
@@ -101,7 +102,8 @@ import SwiftUI
 
     private func loadOverlay() async {
         overlay = nil; festivalLine = nil; doneCount = nil; finishShown = false
-        guard let retention, let topicID else { return }
+        // 1.0: the festival overlay is not served (`api/festival/overlay`, CheinUnservedFeature.playExtras); no strip, no read.
+        guard CheinUnservedFeature.playExtras.isShown, let retention, let topicID else { return }
         guard let next = try? await retention.overlay(topicID: topicID) else { return }
         overlay = next
         festivalLine = next.lines(for: .enter).first

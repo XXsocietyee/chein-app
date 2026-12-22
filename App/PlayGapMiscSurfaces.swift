@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -9,7 +10,9 @@ import FoundationNetworking
         List {
             CurA11yLink(title: Text("playGap.device", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.open.hint", tableName: "CurA11y")) { PlayGapDevicePage(session: session) }
             CurA11yLink(title: Text("playGap.home", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.open.hint", tableName: "CurA11y")) { PlayGapHomePage(session: session) }
-            CurA11yLink(title: Text("playGap.return", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.open.hint", tableName: "CurA11y")) { PlayGapReturnPage(session: session) }
+            if CheinUnservedFeature.returningHome.isShown { // 1.0: 回家 is not served
+                CurA11yLink(title: Text("playGap.return", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.open.hint", tableName: "CurA11y")) { PlayGapReturnPage(session: session) }
+            }
             CurA11yLink(title: Text("playGap.product", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.open.hint", tableName: "CurA11y")) { PlayGapProductPage(session: session) }
             CurA11yLink(title: Text("playGap.sms", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.open.hint", tableName: "CurA11y")) { PlayGapSmsPage(session: session) }
         }

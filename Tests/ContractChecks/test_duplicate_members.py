@@ -83,6 +83,33 @@ class Caught(unittest.TestCase):
         src = "enum Outer {\n    enum Inner {\n        static let x = 1\n    }\n}\nextension Outer.Inner {\n    static let x = 2\n}\n"
         self.assertEqual(run({A: src}), [(A, 7)])
 
+    def test_same_function_twice(self):
+        """Two PRs each added this function on 22 December 2026; git merged both without a conflict."""
+        src = """
+        enum LinkPage {
+            static func request(_ link: PageLink) -> OpenRequest? {
+                nil
+            }
+
+            static func request(
+                _ page: PageLink
+            ) -> OpenRequest? {
+                nil
+            }
+        }
+        """
+        self.assertEqual(run({"App/Link.swift": src}), [("App/Link.swift", 7)])
+
+    def test_same_function_or_init_in_an_extension(self):
+        self.assertEqual(run({A: "struct S {\n    func f(_ x: Int = 1) async throws {}\n    init(a: Int) {}\n}\n",
+                              B: "extension S {\n    func f(_ y: Int) async throws {}\n    init(a b: Int) {}\n}\n"}),
+                         [(B, 2), (B, 3)])
+
+    def test_same_function_in_a_test_target(self):
+        path = "Tests/AppUnitTests/LinkTests.swift"
+        self.assertEqual(run({path: "final class LinkTests: XCTestCase {\n    func testA() {}\n    func testA() {}\n}\n"}),
+                         [(path, 3)])
+
 
 class Allowed(unittest.TestCase):
     def assertSilent(self, files):
@@ -170,6 +197,22 @@ class Allowed(unittest.TestCase):
     def test_overloaded_functions_and_inits(self):
         self.assertSilent({A: "struct S {\n    func f(_ x: Int) {}\n    func f(_ x: String) {}\n    init() {}\n"
                               "    init(a: Int) {}\n    subscript(i: Int) -> Int { i }\n    subscript(s: String) -> Int { 0 }\n}\n"})
+
+    def test_functions_that_may_exist_twice(self):
+        self.assertSilent({A: "struct S {\n    func f(_ x: Int) -> Int { 0 }\n    func f(_ x: Int) -> String { \"\" }\n"
+                              "    func f(_ x: Int) async -> Int { 0 }\n    static func f(_ x: Int) -> Int { 0 }\n"
+                              "    func f(x: Int) -> Int { 0 }\n    func g<T: P>(_ x: T) {}\n    func g<T: Q>(_ x: T) {}\n"
+                              "    func h<T>(_ x: T) where T: P {}\n    func h<T>(_ x: T) where T: Q {}\n"
+                              "    @available(iOS 26, *)\n    func k() {}\n    @available(iOS, obsoleted: 26)\n    func k() {}\n}\n"})
+
+    def test_function_requirement_default_and_if_branches(self):
+        self.assertSilent({A: "protocol P {\n    func load() async\n}\nstruct S {\n#if DEBUG\n    func d() {}\n#else\n"
+                              "    func d() {}\n#endif\n}\n",
+                           B: "extension P {\n    func load() async {}\n}\n"})
+
+    def test_private_functions_and_types_in_different_files(self):
+        self.assertSilent({A: "extension String {\n    private func cut() {}\n}\nprivate struct Row {\n    func body() {}\n}\n",
+                           B: "private extension String {\n    func cut() {}\n}\nprivate struct Row {\n    func body() {}\n}\n"})
 
     def test_static_and_instance_with_same_name(self):
         self.assertSilent({A: "struct S {\n    static let shared = S()\n    let shared = 1\n    class var c: Int { 1 }\n}\n"})

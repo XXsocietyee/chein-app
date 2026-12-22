@@ -213,15 +213,25 @@ public struct L01SignInForm: View {
     // MARK: page (prototype zzzzz-forms-1219g `login`: 国家或地区 picker + 手机号 capsule → 获取验证码 confirm card →
     // 6-box code step; 通过 Apple 登录 secondary; warm glow at the bottom; help circle top-right)
 
+    private var headerTitle: String {
+        if codeStep { return CheinCopy(zh: "输入验证码", en: "Enter the code").text(lang) }
+        if link != nil { return L01PhoneLinkCopy.title.text(lang) }
+        return CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang)
+    }
+
+    private var headerSubtitle: String {
+        if codeStep {
+            let number: String = region?.full(phone.wrappedValue) ?? ""
+            return CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + number
+        }
+        if link != nil { return L01PhoneLinkCopy.subtitle.text(lang) }
+        return CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps").text(lang)
+    }
+
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                CheinFormHeader(
-                    codeStep ? CheinCopy(zh: "输入验证码", en: "Enter the code").text(lang)
-                             : (link == nil ? CheinCopy(zh: "登录城瘾", en: "Sign in to Chein") : L01PhoneLinkCopy.title).text(lang),
-                    subtitle: codeStep ? CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + (region?.full(phone.wrappedValue) ?? "")
-                                       : (link == nil ? CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps") : L01PhoneLinkCopy.subtitle).text(lang)
-                )
+                CheinFormHeader(headerTitle, subtitle: headerSubtitle)
                 VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
                     if codeStep { codeFields } else if let region { phoneFields(region) } else { CheinFieldFooter(error: errorLine) }
                 }

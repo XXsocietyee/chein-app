@@ -464,6 +464,11 @@ struct L19RunClose: ViewModifier {
     var message: CheinCopy?
     /// G3: false for a city game that pauses on close (L19GameKeep.asksBeforeClose): nothing is lost, so no question.
     var asks = true
+    /// The city games: a round back button over the game, where the approved page has it (zz-games.js, `.gm-back`), and no
+    /// bar, which would take the taps of the game's own first row. Everywhere else the bar's close button.
+    var floats = false
+    /// The game shows its own back arrow in that place (L19GameBack).
+    var gameHasBack = false
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @State private var asking = false
@@ -472,16 +477,38 @@ struct L19RunClose: ViewModifier {
         content
             .navigationBarBackButtonHidden(running)
             .toolbar {
-                if running {
+                if running, !floats {
                     ToolbarItem(placement: .cancellationAction) { close }
                 }
             }
+            .overlay { floatingBack.animation(.easeOut(duration: 0.15), value: gameHasBack) }
             .alert(L19Copy.leaveRunTitle.text(lang), isPresented: $asking) {
                 Button(L19Copy.leaveRun.text(lang), role: .destructive) { model.leaveGame() }
                 Button(L19Copy.cancel.text(lang), role: .cancel) {}
             } message: {
                 if let message { Text(message.text(lang)) }
             }
+    }
+
+    /// `.gm-back`: 44 pt, 12 from the left, 56 from the top, in the kit's `.glass-btn`. Not the system's back button: its
+    /// swipe would close the game when a map is dragged.
+    @ViewBuilder private var floatingBack: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear.allowsHitTesting(false)
+            if running, floats, !gameHasBack {
+                // native-ok: the approved game frame has no bar; the system back swipe would close the game when a map is dragged
+                Button { ask() } label: { Image(systemName: "chevron.backward") }
+                    .buttonStyle(CheinPaperGlassStyle())
+                    .accessibilityLabel(Text(L19Copy.back.text(lang)))
+                    #if os(iOS)
+                    .accessibilityShowsLargeContentViewer()
+                    #endif
+                    .padding(.leading, 12)
+                    .padding(.top, 56)
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
     }
 
     /// The reference's glass back circle is ink, not the accent: the system Close keeps its glass, tinted ink.

@@ -21,3 +21,17 @@ private final class Visit {}
     #expect(visits.closed(ObjectIdentifier(first)) == false)
     #expect(visits.closed(ObjectIdentifier(second)) == true)
 }
+
+// One back arrow at a time (L19GameBack): what the page says it shows.
+
+@Test func thePageSaysWhatItShows() {
+    #expect(L19GameBack.chrome(from: ["back": true, "panel": false]) == L19GameChrome(ownBack: true, panel: false))
+    #expect(L19GameBack.chrome(from: ["back": false, "panel": true]) == L19GameChrome(ownBack: false, panel: true))
+    #expect(L19GameBack.chrome(from: ["back": true]) == nil)
+    #expect(L19GameBack.chrome(from: "back") == nil)
+}
+
+@Test func onlyTheWorldGameIsAsked() {
+    #expect(["orienteering", "orient-world", "play-session"].allSatisfy { L19GameBack.applies(pageID: $0) })
+    #expect(["monopoly", "city-fog"].allSatisfy { !L19GameBack.applies(pageID: $0) })
+}

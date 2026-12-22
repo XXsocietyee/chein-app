@@ -238,16 +238,8 @@ struct L06NewMessages: View {
                 VStack(alignment: .leading, spacing: 0) {
                     searchField
                         .padding(.bottom, CheinRadius.xs + 2)
-                    L06PeopleGroup {
-                        // Live: new group chats are not issued from here (channel-create has no live page).
-                        if !live {
-                            L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2.fill") {
-                                session.go(CheinLink.to("channel-create"))
-                            }
-                        }
-                        L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: !live) {
-                            session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner"))
-                        }
+                    if L06UnservedGate.showsPeopleTopGroup(live: live) {
+                        peopleTopGroup
                     }
                     L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
                     if live && liveFailed {
@@ -311,6 +303,23 @@ struct L06NewMessages: View {
             liveContacts = []
         case .failed:
             liveFailed = true
+        }
+    }
+
+    /// 新建群聊 (sample only) and 扫码添加好友 (hidden with friends in 1.0, `CheinUnservedFeature.friends`).
+    private var peopleTopGroup: some View {
+        L06PeopleGroup {
+            // Live: new group chats are not issued from here (channel-create has no live page).
+            if !live {
+                L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2.fill") {
+                    session.go(CheinLink.to("channel-create"))
+                }
+            }
+            if L06UnservedGate.showsScanAddFriend() {
+                L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: !live) {
+                    session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner"))
+                }
+            }
         }
     }
 

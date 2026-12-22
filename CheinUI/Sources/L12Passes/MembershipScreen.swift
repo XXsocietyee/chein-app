@@ -14,15 +14,25 @@ struct MarketMembershipScreen: View {
 
     /// Live pass overview; nil keeps the sample pass (previews, CheinHost, tests).
     @State private var feed: L12LiveMembership?
+    /// Made-up plans and prices for the `apple…` page states; never set while live data is registered.
+    @State private var sampleShop: L12PassShop?
 
     init(state: String, showsBack: Bool) {
         self.state = state
         self.showsBack = showsBack
         // Live: loading until the first read lands, so no sample row renders first.
         _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
+        _sampleShop = State(initialValue: L12Live.data == nil ? L12PassShop.sample(state) : nil)
     }
 
-    private var active: Bool { live == "active" }
+    private var active: Bool { live == "active" || live == "apple-owned" }
+
+    /// The pass sold through Apple, US App Store only. Nil everywhere else: the page then has no plans, no price and
+    /// no bottom bar.
+    private var shop: L12PassShop? {
+        guard let feed else { return sampleShop }
+        return feed.soldThroughApple ? L12Live.data?.passShop : nil
+    }
     private var selectedPrice: String {
         if let plan = livePlan(session.plan) { return plan.price }
         return session.plan == "YEAR" ? L12Data.priceYear : L12Data.priceMonth
@@ -107,16 +117,51 @@ struct MarketMembershipScreen: View {
         }
         .animation(CheinMotion.push, value: live)
         .cheinHaptic(.success, trigger: settled)
+        .onChange(of: shop?.phase) { _, phase in shopChanged(phase) }
         .task { await loadLive(quiet: false) }
     }
 
-    /// The pass is shown, never sold: no all-access pass offer in the app (plans and the 开通 dock are gone).
-    private var content: some View {
+    /// Bought, restored, refunded or closed while the page is open: read the pass again.
+    private func shopChanged(_ phase: L12PassShop.Phase?) {
+        guard let feed, feed.soldThroughApple, let phase else { return }
+        switch phase {
+        case .owned:
+            guard !feed.active else { return }
+            settled += 1
+        case .ready, .closed:
+            guard feed.active else { return }
+        default:
+            return
+        }
+        Task { await loadLive(quiet: true) }
+    }
+
+    /// The pass is shown. It is sold only through Apple in the US (`shop`): plans, price and the bottom bar appear there
+    /// and nowhere else.
+    @ViewBuilder private var content: some View {
+        if let shop {
+            page.safeAreaInset(edge: .bottom, spacing: 0) {
+                L12PassShopDock(
+                    shop: shop, planCode: session.plan,
+                    openTerms: { session.open(CheinLink.to("legal"), params: ["type": "service"]) },
+                    openPrivacy: { session.open(CheinLink.to("legal"), params: ["type": "privacy"]) },
+                    openSupport: { session.open(CheinLink.to("complaint")) }
+                )
+            }
+            .onChange(of: shop.plans, initial: true) { _, plans in
+                if !plans.contains(where: { $0.code == session.plan }), let first = plans.first { session.plan = first.code }
+            }
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L12PaperHero(
-                    title: L12Copy.memberName.text(lang),
-                    sub: active ? validLine.text(lang) : L12Copy.holdPassShort.text(lang),
+                    title: (shop == nil ? L12Copy.memberName : L12PassShopCopy.pass).text(lang),
+                    sub: active ? validLine.text(lang) : L12Copy.selectedThemes.text(lang),
                     seal: active ? "证" : nil,
                     aspect: 5 / 4
                 ) {
@@ -137,29 +182,66 @@ struct MarketMembershipScreen: View {
                             .onAppear { withAnimation(CheinMotion.push) { grown = true } }
                     }
                 }
+                if let shop, shop.showsPlans {
+                    L12PaperSection(title: L12PassShopCopy.plans.text(lang))
+                    L12PassPlanPicker(plans: shop.plans, selection: $session.plan, locked: shop.phase == .buying || shop.restoring)
+                }
                 L12PaperSection(title: L12Copy.includes.text(lang))
                 L12PaperList {
-                    L12KVRow(label: L12Copy.validity.text(lang), value: period.text(lang))
-                    L12KVRow(label: L12Copy.playableThemes.text(lang), value: themesLine.text(lang), divider: true) {
-                        session.open(CheinLink.to("market-library"))
+                    if let shop {
+                        appleRows(shop)
+                    } else {
+                        L12KVRow(label: L12Copy.validity.text(lang), value: period.text(lang))
+                        L12KVRow(label: L12Copy.playableThemes.text(lang), value: themesLine.text(lang), divider: true) {
+                            session.open(CheinLink.to("market-library"))
+                        }
+                        L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.memberOnly.text(lang), divider: true)
+                        L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: true)
+                        L12KVRow(label: L12Copy.refundRules.text(lang), value: L12Copy.wholeRefund.text(lang), divider: true)
                     }
-                    L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.youAndOne.text(lang), divider: true)
-                    L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: true)
-                    L12KVRow(label: L12Copy.refundRules.text(lang), value: L12Copy.wholeRefund.text(lang), divider: true)
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
     }
 
-    /// `R.stats` for an active pass: days left, playable themes, guests. Unread numbers are left out.
+    /// The same rows for a pass from Apple: no renewal, refunds through Apple's own sheet. The themes row has
+    /// no number: the server counts the themes of all countries.
+    @ViewBuilder private func appleRows(_ shop: L12PassShop) -> some View {
+        L12KVRow(label: L12Copy.playableThemes.text(lang), value: "") {
+            session.open(CheinLink.to("market-library"))
+        }
+        if let days = appleDays(shop) {
+            L12KVRow(label: L12PassShopCopy.period.text(lang), value: L12PassShopCopy.days(days).text(lang), divider: true)
+        }
+        L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.memberOnly.text(lang), divider: true)
+        L12KVRow(label: L12PassShopCopy.renewal.text(lang), value: L12PassShopCopy.none.text(lang), divider: true)
+        L12KVRow(label: L12PassShopCopy.refunds.text(lang), value: L12PassShopCopy.throughApple.text(lang), divider: true,
+                 action: active && shop.refundable ? { refund(shop) } : nil)
+    }
+
+    /// The held pass's length, else the chosen plan's. Unknown leaves the row out.
+    private func appleDays(_ shop: L12PassShop) -> Int? {
+        if active { return feed == nil ? 30 : feed?.daysTotal }
+        guard shop.showsPlans else { return nil }
+        return shop.plans.first { $0.code == session.plan }?.validDays
+    }
+
+    private func refund(_ shop: L12PassShop) {
+        Task {
+            guard let open = shop.onRefund, await !open() else { return }
+            session.report(L12PassShopCopy.refundFailed, lang: lang, haptic: .warning)
+        }
+    }
+
+    /// `R.stats` for an active pass: days left and playable themes. Unread numbers are left out, and so is
+    /// the theme count of a pass from Apple: it counts the themes of all countries.
     private var activeStats: [CheinPaperStat] {
         var items: [CheinPaperStat] = []
         let left: Int? = feed == nil ? 18 : feed?.daysRemaining
         if let left { items.append(CheinPaperStat(L12Copy.leftLabel.text(lang), value: "\(left)", unit: L12Copy.dayUnit.text(lang))) }
         let count: Int? = feed == nil ? 12 : feed?.libraryCount
-        if let count { items.append(CheinPaperStat(L12Copy.playableThemes.text(lang), value: "\(count)")) }
-        items.append(CheinPaperStat(L12Copy.guestLabel.text(lang), value: "1", unit: L12Copy.personUnit.text(lang)))
+        if shop == nil, let count { items.append(CheinPaperStat(L12Copy.playableThemes.text(lang), value: "\(count)")) }
         return items
     }
 

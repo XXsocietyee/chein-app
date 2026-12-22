@@ -10556,13 +10556,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop the request that has not run"
+            "value": "Cancel request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止尚未执行的请求"
+            "value": "取消请求"
           }
         }
       }
@@ -10573,13 +10573,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping applies only to an original request that has not run. Work already submitted is not undone."
+            "value": "Changes already made are not undone"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+            "value": "已生效的内容不会撤销"
           }
         }
       }
@@ -10590,13 +10590,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy request ID"
+            "value": "Copy reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制请求号"
+            "value": "复制编号"
           }
         }
       }
@@ -10624,13 +10624,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result of your earlier request isn't confirmed. Your input is kept; check the result first instead of submitting again."
+            "value": "Not confirmed yet. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求的结果还没确认。你填写的内容已保留，请先查询结果，不要重复提交。"
+            "value": "结果待确认，填写的内容已保留"
           }
         }
       }
@@ -10641,13 +10641,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Query the original request"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求"
+            "value": "查询结果"
           }
         }
       }
@@ -10658,13 +10658,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry with the original input"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原输入重试"
+            "value": "重新提交"
           }
         }
       }
@@ -10692,13 +10692,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was canceled"
+            "value": "Request canceled"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已取消"
+            "value": "请求已取消"
           }
         }
       }
@@ -216248,13 +216248,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm this action went through. Your input is saved: check the result or try again."
+            "value": "Not confirmed yet. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果待确认；输入已保留，请查询或按原请求重试"
+            "value": "结果待确认，填写的内容已保留"
           }
         }
       }
@@ -254519,13 +254519,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy request ID"
+            "value": "Copy reference number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制请求号"
+            "value": "复制编号"
           }
         }
       }
@@ -254553,13 +254553,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check signup status"
+            "value": "Check sign-up result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求"
+            "value": "查询报名结果"
           }
         }
       }
@@ -254604,13 +254604,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again with the same details"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原输入重试"
+            "value": "重新提交"
           }
         }
       }
@@ -254638,13 +254638,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can only stop a signup that hasn't gone through yet. Anything already submitted stays as it is."
+            "value": "Changes already made are not undone"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+            "value": "已生效的内容不会撤销"
           }
         }
       }
@@ -254655,13 +254655,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this signup"
+            "value": "Cancel request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终止尚未执行的请求"
+            "value": "取消请求"
           }
         }
       }
@@ -254678,7 +254678,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存原请求，尚未发送操作"
+            "value": "保存失败，内容未提交"
           }
         }
       }
@@ -254706,13 +254706,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is not confirmed yet. Your request is kept; check or resend it."
+            "value": "Not confirmed yet. Your input is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果待确认；输入已保留，请查询或按原请求重试"
+            "value": "报名结果待确认，填写的内容已保留"
           }
         }
       }
@@ -336774,7 +336774,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对原请求"
+            "value": "查询结果"
           }
         }
       }

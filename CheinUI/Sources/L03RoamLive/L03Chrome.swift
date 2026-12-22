@@ -543,6 +543,7 @@ struct L03Page: View {
         case "poi-detail": POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
         case "official-routes": OfficialRoutesPage(state: state, isRoot: isRoot)
         case "official-route": OfficialRoutePage(state: state, isRoot: isRoot, routeParam: params["id"])
+        case "place-card": PlaceCardHostPage(state: state, params: params)
         default: L03HandoffPage(pageID: pageID, state: state, params: params, isRoot: isRoot)
         }
     }

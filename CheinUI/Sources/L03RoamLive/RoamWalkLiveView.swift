@@ -471,27 +471,32 @@ struct L03WalkLivePage: View {
 
     // MARK: places sheet
 
+    /// 附近据点: the approved prototype has no sheet of its own for this list, so it takes the walk's card rows
+    /// (`L03CardGroup` / `L03CardRow`, as 地图显示): one card, a hairline between places. Empty and failed are one
+    /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
     private var placesSheet: some View {
-        NavigationStack {
-            List {
-                if snap.places.isEmpty {
-                    Text((snap.placesFailed ? L03WalkText.placesFailed : L03WalkText.noPlaces).text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
+        L03SheetNav {
+            ScrollView {
+                L03CardGroup {
+                    if snap.places.isEmpty {
+                        Text((snap.placesFailed ? L03WalkText.placesFailed : L03WalkText.noPlaces).text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .modifier(L03CardRow())
+                    }
+                    ForEach(Array(snap.places.enumerated()), id: \.element.id) { index, place in
+                        if index > 0 { L03CardDivider() }
+                        placeRow(place)
+                            .modifier(L03CardRow())
+                    }
                 }
-                ForEach(snap.places) { place in
-                    placeRow(place)
-                        .listRowBackground(CheinColor.surface)
-                }
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            // Skinned list (UI-STANDARD §2.1): our ground and card rows, not the default grouped grey.
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(CheinColor.ground.ignoresSafeArea())
+            .scrollBounceBehavior(.basedOnSize)
+            .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(L03WalkText.places.text(lang))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
         }
         .cheinPresentation(.tall)
     }

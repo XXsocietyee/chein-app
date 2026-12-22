@@ -15,7 +15,7 @@ import Testing
 @Test func openStatesHaveWhiteLabelsFinishedOnesGrey() {
     let finished = SupportRequestStatus.allCases.filter(\.isFinished)
     #expect(Set(finished) == [.resolved, .closed])
-    #expect(SupportRequestStatus(rawValue: "PENDING_MEMBER")?.label.zh == "等你补充")
+    #expect(SupportRequestStatus(rawValue: "PENDING_MEMBER")?.label.zh == "待补充")
     #expect(SupportRequestStatus(rawValue: "REOPENED")?.label.zh == "重新打开")
     #expect(SupportRequestStatus(rawValue: "WAITING") == nil)
 }

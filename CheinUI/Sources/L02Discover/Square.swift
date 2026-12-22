@@ -437,7 +437,7 @@ struct L02Square: View {
 
     private func undoLike(_ on: Bool, _ result: L02LiveWrite) {
         if result == .unknown {
-            say(CheinCopy(zh: "点赞结果还不确定，稍后刷新看看", en: "Not sure the like went through. Refresh in a moment."))
+            say(CheinCopy(zh: "点赞待确认，请稍后刷新", en: "Like not confirmed. Refresh later."))
             return
         }
         withAnimation(CheinMotion.pop) {
@@ -452,7 +452,7 @@ struct L02Square: View {
         switch result {
         case .signInRequired: return CheinCopy(zh: "请先登录", en: "Sign in first")
         case .failed(let message) where !message.isEmpty: return CheinCopy(zh: message, en: message)
-        case .unknown: return CheinCopy(zh: "结果还不确定，稍后刷新看看", en: "Not sure it went through. Refresh in a moment.")
+        case .unknown: return CheinCopy(zh: "结果待确认，请稍后刷新", en: "Not confirmed yet. Refresh later.")
         default: return CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't work. Try again later.")
         }
     }
@@ -1465,7 +1465,7 @@ struct L02Square: View {
     private func openMember(_ id: Int?) {
         guard let id else {
             buzz(.warning)
-            say(CheinCopy(zh: "暂时打不开这位玩家的主页", en: "This player's profile can't be opened right now"))
+            say(CheinCopy(zh: "主页暂不可用", en: "Profile unavailable"))
             return
         }
         session.open("member-profile", params: ["id": String(id)])

@@ -431,10 +431,10 @@ struct OfficialOrganizerConsoleView: View {
                 .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityAddTraits(.isHeader)
-            // team-event-command.js default message. The request id is not printed; only 复制请求号.
+            // team-event-command.js default message. The request id is not printed; only 复制编号.
             Text(verbatim: locale.pick(
-                "原请求结果待确认；输入已保留，请查询或按原请求重试",
-                "The original request is still unconfirmed. What you entered is kept. Query it, or retry that same request."))
+                "结果待确认，填写的内容已保留",
+                "Not confirmed yet. Your input is saved."))
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -461,11 +461,11 @@ struct OfficialOrganizerConsoleView: View {
         .accessibilityIdentifier("official.organizer.recovery")
     }
 
-    /// Pending card: copy only (PG-086). Result card: `原请求号：` plus the id.
+    /// Pending card: copy only (PG-086). Result card: `编号：` plus the id.
     @ViewBuilder private func requestIDRow(_ id: String, showsIdentifier: Bool) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             if showsIdentifier {
-                Text(verbatim: locale.pick("原请求号：\(id)", "Original request ID: \(id)"))
+                Text(verbatim: locale.pick("编号：\(id)", "Reference number: \(id)"))
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
                     .textSelection(.enabled)

@@ -17,9 +17,24 @@ struct SupportRequestsScreen: View {
     var body: some View {
         if let number = params["no"], SupportRequestsRules.validNumber(number) {
             SupportRequestDetailScreen(number: number, state: state)
+        } else if let number = Self.sampleOne(state) {
+            SupportRequestDetailScreen(number: number, state: "normal")
         } else {
             SupportRequestListScreen(state: state)
         }
+    }
+}
+
+extension SupportRequestsScreen {
+    /// CheinHost `support-requests@steps` (proto C2, one request with its steps): the first sample request. Debug
+    /// samples only; a Release build has no such state and keeps the list.
+    @MainActor static func sampleOne(_ state: String) -> String? {
+        #if DEBUG
+        guard state == "steps", CheinData.samplesAllowed, SupportRequestsSource.data == nil else { return nil }
+        return SupportRequestsSample.rows().first?.number
+        #else
+        return nil
+        #endif
     }
 }
 
@@ -166,7 +181,7 @@ private struct SupportRequestListScreen: View {
 }
 
 /// `.foot .wbtn`: white 52 pt capsule on a fade to black; opens the existing feedback form (`complaint`).
-/// On C1, and on a 等你补充 request (C2), because the page itself cannot send anything.
+/// On C1, and on a 待补充 request (C2), because the page itself cannot send anything.
 private struct SupportRequestsWriteButton: View {
     @EnvironmentObject private var hub: AccountHub
 
@@ -280,7 +295,7 @@ private struct SupportRequestDetailScreen: View {
             .refreshable { await load() }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Review 12-22: 等你补充 asks for something this page cannot send, so it offers the feedback form.
+                // Review 12-22: 待补充 asks for something this page cannot send, so it offers the feedback form.
                 if phase == .normal, detail?.summary.status == .pendingMember { SupportRequestsWriteButton() }
             }
         }

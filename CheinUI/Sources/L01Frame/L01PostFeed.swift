@@ -484,7 +484,7 @@ struct L01ThreadCard: View {
                 if let author = card.authorID {
                     session.open("member-profile", params: ["id": String(author)])
                 } else {
-                    session.toast(CheinCopy(zh: "暂时打不开这位玩家的主页", en: "This player's profile can't be opened right now"))
+                    session.toast(CheinCopy(zh: "主页暂不可用", en: "Profile unavailable"))
                 }
             } else {
                 session.open("friend-profile", params: ["name": card.name.zh])

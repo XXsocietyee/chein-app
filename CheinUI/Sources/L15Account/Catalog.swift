@@ -18,8 +18,11 @@ public enum L15Account {
         CheinPageSpec(id: "consent-record", title: "我同意过的", states: ["normal", "loading", "loading-more", "end", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
-        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "request-limit", "wechat", "unavailable"]),
-        CheinPageSpec(id: "support-requests", title: "客服记录", states: ["normal", "loading", "empty", "error", "signed-out", "missing"]),
+        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "request-limit", "wechat", "unavailable", "confirm"]),
+        // ui-1 st-update D1 (proto member/st-update.js): the 需要更新 cover as a host page. The app shows it from
+        // `L15AppUpdateGate`; as a page id it renders only where samples are allowed (CheinHost, previews).
+        CheinPageSpec(id: "app-update", title: "需要更新", states: ["normal"]),
+        CheinPageSpec(id: "support-requests", title: "客服记录", states: ["normal", "loading", "empty", "error", "signed-out", "missing", "steps"]),
         // proto member/zz-1219c-minor.js + zzzzz-forms-1219g/10-forms.js (f-* form states).
         CheinPageSpec(id: "age-gate", title: "确认年龄", states: ["normal", "adult", "minor", "unknown", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
         CheinPageSpec(id: "minor-mode", title: "未成年模式", states: ["normal", "minor", "minor-none", "unknown", "loading"]),
@@ -113,6 +116,7 @@ private struct AccountLanePop: ViewModifier {
 
 struct AccountPageBody: View {
     @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLang) private var lang
     let route: L15Route
 
     var body: some View {
@@ -167,6 +171,10 @@ struct AccountPageBody: View {
             MyDataCopyScreen(state: route.state)
         case "support-requests":
             SupportRequestsScreen(state: route.state, params: route.params)
+        case "app-update" where CheinData.samplesAllowed:
+            L15AppUpdateCover(lang: lang) {}
+        case "app-update":
+            ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
         case "age-gate":
             AgeGateScreen(state: route.state, params: route.params)
         case "minor-mode":

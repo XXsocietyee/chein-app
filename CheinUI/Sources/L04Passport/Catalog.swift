@@ -24,7 +24,9 @@ public enum L04Passport {
                 "normal", "loading", "error", "missing-param", "notfound", "shared-loading", "gone",
                 "no-track", "server-fact", "no-places", "no-rewards",
                 "share-open-error", "share-drawing", "share-no-track", "share-private",
-                "share-nolink", "share-fail", "share-unmade", "share-denied"
+                "share-nolink", "share-fail", "share-unmade", "share-denied",
+                // ui-1 walk-share (proto zzzzz-ui1-walk-share.js `roam-record-share`): the 分享这次漫游 sheet over the record.
+                "walk-share"
             ]
         ),
         CheinPageSpec(

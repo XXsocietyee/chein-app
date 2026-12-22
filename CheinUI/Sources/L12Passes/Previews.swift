@@ -125,6 +125,18 @@ import SwiftUI
     L12PassesRoot(pageID: "market-membership", state: "error")
 }
 
+#Preview("market-membership-apple") {
+    L12PassesRoot(pageID: "market-membership", state: "apple", lang: .en)
+}
+
+#Preview("market-membership-apple-undelivered") {
+    L12PassesRoot(pageID: "market-membership", state: "apple-undelivered", lang: .en)
+}
+
+#Preview("market-membership-apple-owned") {
+    L12PassesRoot(pageID: "market-membership", state: "apple-owned", lang: .en)
+}
+
 #Preview("market-library") {
     L12PassesRoot(pageID: "market-library")
 }

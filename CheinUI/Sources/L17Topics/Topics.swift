@@ -219,9 +219,12 @@ struct L17TopicDetail: View {
     @State private var livePhase = "loading"
     @State private var countedOpen = false
 
+    /// The states an opener may ask for on a server topic. QA-371: a club meetup opens the same live topic, so it reads too.
+    private static let liveStates: Set<String> = ["normal", "route", "club-session", "club-ended"]
+
     /// True for a server topic while a provider is registered (prototype preview states keep the samples).
     private var liveMode: Bool {
-        L17Live.isLive && L17Live.serverID(topicID) != nil && ["normal", "route"].contains(session.pageState)
+        L17Live.isLive && L17Live.serverID(topicID) != nil && Self.liveStates.contains(session.pageState)
     }
 
     /// topic.js `topicOf(params)`: the tapped topic, else t1.
@@ -229,10 +232,11 @@ struct L17TopicDetail: View {
     private var state: String {
         if liveMode {
             guard livePhase == "normal" else { return livePhase }
-            return L17LiveCache.topicStates[topicID] ?? session.pageState
+            // Only the read says whether this viewer is signed up. `club-session` alone must not show a bought ticket.
+            return L17LiveCache.topicStates[topicID] ?? (session.pageState == "route" ? "route" : "normal")
         }
         // With a live provider, a sample id (or the t1 fallback) must not render the sample topic as real content.
-        if L17Live.isLive && ["normal", "route"].contains(session.pageState) { return "missing-param" }
+        if L17Live.isLive && Self.liveStates.contains(session.pageState) { return "missing-param" }
         return topic.id == topicID ? session.pageState : "missing-param"
     }
 
@@ -474,7 +478,7 @@ struct L17TopicDetail: View {
     /// A live topic whose route has no chapters yet.
     @ViewBuilder private var noChapters: some View {
         if L17Data.chapters.isEmpty {
-            L17Text(L17Copy("路线还在准备中，开放后会在这里出现", "The route is still being prepared. It will appear here once it opens"), style: .footnote, color: CheinColor.textSecondary)
+            L17Text(L17Copy("路线准备中", "Route coming soon"), style: .footnote, color: CheinColor.textSecondary)
                 .padding(.vertical, CheinRadius.s)
         }
     }
@@ -2177,7 +2181,7 @@ struct L17SessionSheet: View {
                     L17EmptyState(
                         symbol: "calendar",
                         title: L17Copy("场次暂未开放", "Sessions not available yet"),
-                        detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open."),
+                        detail: L17Copy("开放后在这里显示", "Sessions appear here once open"),
                         compact: true
                     )
                     .frame(maxWidth: .infinity)
@@ -3151,13 +3155,13 @@ struct L17TopicTickets: View {
                         guard !reduceMotion else { return }
                         withAnimation(CheinMotion.push.speed(0.4).repeatForever(autoreverses: true)) { pulse = true }
                     }
-                L17Text(L17Copy("正在取票", "Getting tickets"), style: .subhead, color: CheinPaper.ink2)
+                L17Text(L17Copy("正在加载门票", "Loading tickets"), style: .subhead, color: CheinPaper.ink2)
             }
             .padding(.horizontal, CheinPaperMetric.side)
             .accessibilityElement(children: .combine)
         case "error":
             stateBox {
-                L17Text(L17Copy("主题票没取到", "Couldn’t get the topic tickets"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
+                L17Text(L17Copy("门票加载失败", "Couldn’t load tickets"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
                 smallPill(retrying ? nil : L17Copy("重试", "Try again"), busy: retrying) { retry() }
             }
         case "empty":

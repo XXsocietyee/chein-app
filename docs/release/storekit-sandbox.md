@@ -33,3 +33,9 @@ Team id, App Store application internal id, and a live price are —. The config
 | 活动门票与商家 SKU | 不走这条数字商品路径。本文件不为它们增加银行卡扣款。 | — |
 
 Team ID、App Store 应用内部 ID 和真实价格均为 —。配置中的 `_developerTeamID` 与 `_applicationInternalID` 留空。店面 `CHN` 对应 `Config/Base.xcconfig` 的中国市场（`QUESTIFY_MARKET = CN`）以及启动器的中国店面代码。语言为 `zh_Hans`。
+
+## Platform pass through Apple / 通过 Apple 出售的通行证
+
+`Config/ApplePassTest.storekit` holds the two agreed pass products (non-renewing, storefront `USA`). The prices are made up. The file is in no target, no scheme and no build. To use it on a Mac: Edit Scheme › Run › Options › StoreKit Configuration. Do not commit the scheme change.
+
+`Config/ApplePassTest.storekit` 含两个约定的通行证商品（非续期，店面 `USA`），价格为虚构。该文件不属于任何 target、scheme 或构建。在 Mac 上使用：Edit Scheme › Run › Options › StoreKit Configuration。请勿提交 scheme 改动。
