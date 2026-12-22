@@ -85,7 +85,7 @@ enum QuestCertCopy {
     static let brand = CheinCopy(zh: "通关凭证", en: "Certificate")
     static let finished = CheinCopy(zh: "已通关", en: "Completed")
     static let revokedTitle = CheinCopy(zh: "链接已撤回", en: "Link revoked")
-    static let revokedLine = CheinCopy(zh: "已分享的链接将失效", en: "Shared links will stop working")
+    static let revokedLine = CheinCopy(zh: "已分享的链接已失效", en: "Shared links no longer work")
     static let expiredTitle = CheinCopy(zh: "链接已过期", en: "Link expired")
     static let noLink = CheinCopy(zh: "暂无链接", en: "No link")
     /// Opens the system share sheet (which has Copy in it).

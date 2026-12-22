@@ -415,5 +415,5 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(QuestCertCopy.keep.zh == "收藏" && QuestCertCopy.keep.en == "Collect")
     #expect(QuestCertCopy.onlyYou.zh == "仅自己可见")
     #expect(QuestCertCopy.removeDetail.zh == "删除后无法恢复")
-    #expect(QuestCertCopy.revokedLine.zh == "已分享的链接将失效")
+    #expect(QuestCertCopy.revokedLine.zh == "已分享的链接已失效")
 }
