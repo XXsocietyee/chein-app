@@ -1,4 +1,4 @@
-STATUS: ready to compile df2c47eaf (in round 4: core and cheinui show no lane A failure; waiting for appunit)
+STATUS: ready to compile df2c47eaf (round 4: no failure traced to lane A; waiting for appunit 01)
 
 # r17 port, lane A (L02 L06 L08 L04 L05 L01 L03 L07)
 
@@ -14,7 +14,7 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC).  New tes
 | [51107733509](https://github.com/XXsocietyee/chein-app/actions/runs/51107733509) round 1 on `ui/batch-r17-1222` | cancelled from outside, no result |
 | [51120119491](https://github.com/XXsocietyee/chein-app/actions/runs/51120119491) round 2 | cancelled from outside, no result |
 | [51122713090](https://github.com/XXsocietyee/chein-app/actions/runs/51122713090) round 3, contains this lane | failed on one lane C import before Core and App were built; no error for lane A |
-| [51134464431](https://github.com/XXsocietyee/chein-app/actions/runs/51134464431) round 4 at `783728bf5`, contains this lane | core: ran, 2 failures, none in lane A (`WP04OwnerDecisionGuardTests`, `R17L23DeadlineSettleTests`). cheinui: ran, 3 failures, none in lane A: `RoutingTests` (official pages owned twice), `lanesNeverBuildARawNavigationStack`, `pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate`. appunit 01-04: running at 19:22 UTC |
+| [51134464431](https://github.com/XXsocietyee/chein-app/actions/runs/51134464431) round 4 at `783728bf5`, contains this lane | core: ran, 2 failures, none in lane A (`WP04OwnerDecisionGuardTests`, `R17L23DeadlineSettleTests`). cheinui: ran, 3 failures, none in lane A: `RoutingTests` (official pages owned twice), `lanesNeverBuildARawNavigationStack`, `pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate`. appunit 02, 03, 04: ran, 54 tests failed; `R17PortVerdictAndStoryBadgeTests` and `R17L05FunnelTests` passed. The failures are in favourites, roam hosting, friend directory, design tokens, saved avatar, release audit (sign-up notice document) and author save: code this lane did not change. Two `PlayBranchHistoryFixtureHandshakeTests` cases timed out after 2 s waiting for a screen that hosts `PlayExperienceView`; this lane changed two other parts of that file, so probably timing, not proven. No run without the lanes has app unit results to compare with. appunit 01 (`CheinUsageLiveTests`, `PlayerJourneyProductionTests`): running at 21:15 UTC |
 
 ## How a player reaches each screen
 
