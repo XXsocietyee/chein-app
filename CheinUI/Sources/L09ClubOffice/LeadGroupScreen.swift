@@ -80,28 +80,28 @@ struct LeadGroupScreen: View {
             })
         case .failed:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "没加载出来", en: "Unable to load").text(lang), systemImage: "exclamationmark.triangle")
+                Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "exclamationmark.triangle")
             } actions: {
                 Button(CheinCopy(zh: "重试", en: "Try again").text(lang)) { Task { await store.reload() } }
                     .buttonStyle(.cheinPrimary)
             }
         case .noPermission:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "只有带队的人能用", en: "Only the group leader can use this").text(lang), systemImage: "lock")
+                Label(CheinCopy(zh: "仅限领队", en: "Group leaders only").text(lang), systemImage: "lock")
             } actions: {
                 Button(CheinCopy(zh: "返回", en: "Back").text(lang)) { office.back() }
                     .buttonStyle(.cheinPrimary)
             }
         case .signedOut:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "登录后才能带队", en: "Log in to lead the group").text(lang), systemImage: "person.crop.circle")
+                Label(CheinCopy(zh: "请先登录", en: "Log in").text(lang), systemImage: "person.crop.circle")
             } actions: {
                 Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { office.open("login") }
                     .buttonStyle(.cheinPrimary)
             }
         case .missingEvent:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "没找到这场活动", en: "Event not found").text(lang), systemImage: "calendar")
+                Label(CheinCopy(zh: "活动不存在", en: "Event not found").text(lang), systemImage: "calendar")
             } actions: {
                 Button(CheinCopy(zh: "返回", en: "Back").text(lang)) { office.back() }
                     .buttonStyle(.cheinPrimary)
@@ -203,11 +203,8 @@ struct LeadGroupEveningView: View {
         let steps = store.evening?.steps ?? []
         VStack(alignment: .leading, spacing: 4) {
             if store.done >= steps.count {
-                Text(CheinCopy(zh: "结束了", en: "All done").text(lang))
+                Text(CheinCopy(zh: "已结束", en: "Ended").text(lang))
                     .font(.cheinDisplay(62, relativeTo: .largeTitle))
-                Text(CheinCopy(zh: "今晚的安排都走完了", en: "Every step of the evening is done").text(lang))
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textSecondary)
             } else {
                 let left = store.minutesLeft(now: now) ?? 0
                 Group {
@@ -350,8 +347,8 @@ struct LeadGroupOfflineLine: View {
             } label: {
                 Label {
                     Text(store.outbox.isEmpty
-                         ? CheinCopy(zh: "没网", en: "No network").text(lang)
-                         : CheinCopy(zh: "没网 · \(store.outbox.count) 项待发", en: "No network · \(store.outbox.count) waiting").text(lang))
+                         ? CheinCopy(zh: "网络异常", en: "No connection").text(lang)
+                         : CheinCopy(zh: "网络异常 · \(store.outbox.count) 项待发送", en: "No connection · \(store.outbox.count) pending").text(lang))
                 } icon: {
                     Image(systemName: "wifi.slash")
                 }
@@ -412,15 +409,12 @@ struct LeadGroupRollView: View {
                 }
                 // On the grid, not the page: one confirmation dialog per view.
                 .confirmationDialog(
-                    CheinCopy(zh: "重新点这一次？", en: "Count again?").text(lang),
+                    CheinCopy(zh: "清空已签到的 \(store.roll.present(store.count)) 人？", en: "Clear \(store.roll.present(store.count)) checked in?").text(lang),
                     isPresented: $askingReset,
                     titleVisibility: .visible
                 ) {
-                    Button(CheinCopy(zh: "重新点", en: "Count again").text(lang), role: .destructive) { store.reset() }
+                    Button(CheinCopy(zh: "清空", en: "Clear").text(lang), role: .destructive) { store.reset() }
                     Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
-                } message: {
-                    Text(CheinCopy(zh: "已点的 \(store.roll.present(store.count)) 个人会清空",
-                                   en: "The \(store.roll.present(store.count)) people counted will be cleared").text(lang))
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 20)
@@ -437,13 +431,13 @@ struct LeadGroupRollView: View {
                     Button {
                         asking = true
                     } label: {
-                        Label(CheinCopy(zh: "人没齐也出发", en: "Go on without everyone").text(lang), systemImage: "figure.walk")
+                        Label(CheinCopy(zh: "未到齐出发", en: "Leave without everyone").text(lang), systemImage: "figure.walk")
                     }
                     .disabled(missing.isEmpty)
                     Button {
                         if store.roll.resetNeedsConfirm(store.count) { askingReset = true } else { store.reset() }
                     } label: {
-                        Label(CheinCopy(zh: "重新点这一次", en: "Count again").text(lang), systemImage: "arrow.counterclockwise")
+                        Label(CheinCopy(zh: "重新点名", en: "Recount").text(lang), systemImage: "arrow.counterclockwise")
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -452,12 +446,12 @@ struct LeadGroupRollView: View {
             }
         }
         .confirmationDialog(
-            CheinCopy(zh: "还差 \(missing.count) 个人", en: "\(missing.count) missing").text(lang),
+            CheinCopy(zh: "未到 \(missing.count) 人", en: "\(missing.count) not here").text(lang),
             isPresented: $asking,
             titleVisibility: .visible
         ) {
-            Button(CheinCopy(zh: "有人先走了", en: "Someone left early").text(lang)) { finish(.leftEarly) }
-            Button(CheinCopy(zh: "继续等", en: "Keep waiting").text(lang), role: .cancel) {}
+            Button(CheinCopy(zh: "有人提前离开", en: "Someone left early").text(lang)) { finish(.leftEarly) }
+            Button(CheinCopy(zh: "继续等待", en: "Keep waiting").text(lang), role: .cancel) {}
         } message: {
             Text(missing.map(\.name).joined(separator: lang == .en ? ", " : "、"))
         }
@@ -467,7 +461,7 @@ struct LeadGroupRollView: View {
             } label: {
                 Text(missing.isEmpty
                      ? goTitle
-                     : CheinCopy(zh: "还差 \(missing.count) 个人", en: "\(missing.count) still missing").text(lang))
+                     : CheinCopy(zh: "未到 \(missing.count) 人", en: "\(missing.count) not here").text(lang))
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             .disabled(!missing.isEmpty)
@@ -482,9 +476,9 @@ struct LeadGroupRollView: View {
 
     private var goTitle: String {
         switch store.count {
-        case .gather: return CheinCopy(zh: "都到了，出发", en: "All here, let's go").text(lang)
-        case .stop: return CheinCopy(zh: "都在，继续走", en: "All here, walk on").text(lang)
-        case .end: return CheinCopy(zh: "都走了，结束", en: "All gone, finish").text(lang)
+        case .gather: return CheinCopy(zh: "出发", en: "Depart").text(lang)
+        case .stop: return CheinCopy(zh: "继续前进", en: "Walk on").text(lang)
+        case .end: return CheinCopy(zh: "结束", en: "Finish").text(lang)
         }
     }
 
@@ -563,7 +557,7 @@ struct LeadGroupRollView: View {
         store.finish(reason: reason)
         doneTick += 1
         let label = store.label(count, lang: lang)
-        let waiting = store.offline ? CheinCopy(zh: " · 联网后发", en: " · sends when online").text(lang) : ""
+        let waiting = store.offline ? CheinCopy(zh: " · 待发送", en: " · pending").text(lang) : ""
         office.report(CheinCopy(zh: "\(label)：\(present) / \(store.total)\(waiting)", en: "\(label): \(present) / \(store.total)\(waiting)"), .success)
         onDone()
     }
