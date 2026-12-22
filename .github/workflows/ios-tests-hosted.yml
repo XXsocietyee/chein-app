@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-tests-hosted-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 env:
   MIN_XCODE_MAJOR: '26'
