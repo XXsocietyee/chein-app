@@ -559,8 +559,14 @@ extension L18PublishLive {
                     chapter.blocks = blocks
                 }
             }
+            if was == nil || row.opening != was?.opening || row.ending != was?.ending {
+                // 序章 / 结局 as the page now has them (the builder sets them for city routes only).
+                chapter.preserved["opening"] = made?.preserved["opening"]
+                chapter.preserved["ending"] = made?.preserved["ending"]
+            }
             if was == nil || row.reward != was?.reward { ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter) }
             var nodes: [ProjectEditNode] = []
+            var builtToFinal: [String: String] = [:]
             for (stopIndex, stop) in row.stops.enumerated() {
                 let built: ProjectEditNode? = made.flatMap { stopIndex < $0.nodes.count ? $0.nodes[stopIndex] : nil }
                 if !stop.id.isEmpty, var node = storedNodes[stop.id] {
@@ -569,12 +575,31 @@ extension L18PublishLive {
                     if prior == nil || stop.address != prior?.address { node.address = built?.address ?? stop.address }
                     if prior == nil || stop.about != prior?.about { node.description = built?.description ?? stop.about }
                     if prior == nil || stop.minutes != prior?.minutes { node.nodeTime = built?.nodeTime ?? stop.minutes }
+                    let placeChanged: Bool = prior == nil || stop.latitude != prior?.latitude || stop.longitude != prior?.longitude
+                    if placeChanged {
+                        node.latitude = built?.latitude ?? ""
+                        node.longitude = built?.longitude ?? ""
+                    } else if stop.address != prior?.address {
+                        // A new address without a newly picked place: the old position no longer belongs to it.
+                        node.latitude = ""
+                        node.longitude = ""
+                    }
+                    if prior == nil || stop.templateID != prior?.templateID { node.templateID = built?.templateID }
+                    if let built { builtToFinal[built.id] = node.id }
                     nodes.append(node)
                 } else if let built {
+                    builtToFinal[built.id] = built.id
                     nodes.append(built)
                 }
             }
-            if var blocks = chapter.blocks {
+            if was == nil || row.blocks != was?.blocks, let flow = made?.blocks {
+                // The page's story flow, its node blocks pointing at the kept stored nodes.
+                chapter.blocks = flow.map { block in
+                    var copy = block
+                    if copy.kind == .node, let final = builtToFinal[copy.nodeID] { copy.nodeID = final }
+                    return copy
+                }
+            } else if var blocks = chapter.blocks {
                 let kept: Set<String> = Set(nodes.map(\.id))
                 for node in chapter.nodes where !kept.contains(node.id) {
                     blocks.removeAll { ($0.kind == .node || $0.isNarrative) && $0.nodeID == node.id }
@@ -615,6 +640,11 @@ extension L18PublishLive {
             if was == nil || row.saleStart != was?.saleStart { ticket.saleStartTime = made?.saleStartTime ?? row.saleStart }
             if was == nil || row.saleEnd != was?.saleEnd { ticket.saleEndTime = made?.saleEndTime ?? row.saleEnd }
             if was == nil || row.note != was?.note { ticket.description = made?.description ?? row.note }
+            if was == nil || row.meetingPoint != was?.meetingPoint {
+                var point = ProjectTicketMeetingPoint(ticket: ticket)
+                point.name = row.meetingPoint.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let applied = try? point.applying(to: ticket) { ticket = applied } else { ticket.meetingPoint = point.name }
+            }
             out.append(ticket)
         }
         return out
@@ -650,6 +680,9 @@ extension L18PublishLive {
             for stop in out.chapters[index].stops.indices {
                 if let key = map[out.chapters[index].stops[stop].id] { out.chapters[index].stops[stop].id = key }
             }
+            for block in out.chapters[index].blocks.indices where out.chapters[index].blocks[block].kind == .node {
+                if let key = map[out.chapters[index].blocks[block].stopID] { out.chapters[index].blocks[block].stopID = key }
+            }
         }
         for index in out.tickets.indices {
             if let key = map[out.tickets[index].id] { out.tickets[index].id = key }
@@ -657,9 +690,12 @@ extension L18PublishLive {
         return out
     }
 
-    /// The page can show every chapter's story: at most one text block before the first stop, and nothing else there.
+    /// The page can show and send back everything in this stored route. View only when it holds:
+    /// - a story block kind the page has no block for (dream, mood, thought, voice, odd, reveal, gallery), a narrative
+    ///   text tied to a stop, or a block naming a stop the chapter doesn't have;
+    /// - a name over 30, a description over 200, a chapter title over 30 or a story over 500 characters;
+    /// - a price with cents or a stock that isn't a whole number.
     static func l18Representable(_ draft: ProjectEditDraft) -> Bool {
-        // The page's fields hold 30 / 200 characters, chapter titles 30, stories 500, whole-yuan prices and whole stock.
         if draft.name.count > 30 || draft.description.count > 200 { return false }
         for ticket in draft.tickets {
             let price = ticket.price.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -667,38 +703,79 @@ extension L18PublishLive {
             let stock = ticket.totalStock.trimmingCharacters(in: .whitespacesAndNewlines)
             if !stock.isEmpty, Int(stock) == nil { return false }
         }
-        for chapter in draft.chapters where chapter.name.count > 30 || chapter.story.count > 500 { return false }
         for chapter in draft.chapters {
-            guard let blocks = chapter.blocks else { continue }
-            let head = blocks.prefix(while: { $0.kind != .node })
-            if head.contains(where: { $0.kind != .text }) || head.filter({ $0.kind == .text }).count > 1 { return false }
+            if chapter.name.count > 30 || chapter.story.count > 500 { return false }
+            var keys: [String: String] = [:]
+            for node in chapter.nodes { keys[node.id] = l18Key(node) }
+            for block in chapter.blocks ?? [] where l18StoryBlock(block, stopKeys: keys) == nil { return false }
         }
         return true
     }
 
-    /// A stored route in the page's wire shape (the reverse of `l18Wire`).
+    /// A stored route in the page's wire shape (the reverse of `l18Wire` / `L18TopicEditWire`): stops with their
+    /// coordinates and template, the story flow with its forks, 序章 / 结局 and 集合地点. Rows carry their stored keys.
     static func l18Draft(from wire: ProjectEditDraft) -> L18TopicDraft {
         var chapters: [L18TopicChapter] = []
         for chapter in wire.chapters {
             var stops: [L18TopicStop] = []
+            var stopKeys: [String: String] = [:]
             for node in chapter.nodes {
+                let key = l18Key(node)
+                stopKeys[node.id] = key
                 stops.append(L18TopicStop(name: node.name, address: node.address, about: node.description, minutes: node.nodeTime,
-                                          id: l18Key(node)))
+                                          id: key, latitude: Double(node.latitude), longitude: Double(node.longitude),
+                                          countryCode: nil, templateID: node.templateID))
             }
+            let blocks: [L18TopicStoryBlock] = (chapter.blocks ?? []).compactMap { l18StoryBlock($0, stopKeys: stopKeys) }
+            let opening: Bool = chapter.preserved["opening"] == .bool(true)
+            let ending: Bool = chapter.preserved["ending"] != nil && chapter.preserved["ending"] != .null && !opening
             chapters.append(L18TopicChapter(title: chapter.name, story: chapter.story, stops: stops,
-                                            reward: ProjectEditChapterAuthoring.rewardText(in: chapter), id: l18Key(chapter)))
+                                            reward: ProjectEditChapterAuthoring.rewardText(in: chapter), blocks: blocks,
+                                            opening: opening, ending: ending, id: l18Key(chapter)))
         }
         var tickets: [L18TopicTicket] = []
         for ticket in wire.tickets {
             tickets.append(L18TopicTicket(name: ticket.name, price: ticket.price, stock: ticket.totalStock,
                                           saleStart: ticket.saleStartTime, saleEnd: ticket.saleEndTime, note: ticket.description,
-                                          id: l18Key(ticket)))
+                                          meetingPoint: ticket.meetingPoint, id: l18Key(ticket)))
         }
         let gallery: [String] = wire.imgArr.split(separator: ",").map(String.init).filter { !$0.isEmpty }
-        return L18TopicDraft(name: wire.name, about: wire.description, categoryIDs: wire.categoryIDs,
-                             coverURL: wire.imgUrl.isEmpty ? nil : wire.imgUrl, freeExplore: wire.product == .freeExplore,
-                             start: wire.startDate, end: wire.endDate, recruitDeadline: wire.recruitDeadline,
-                             chapters: chapters, tickets: tickets, galleryURLs: gallery)
+        var draft = L18TopicDraft(name: wire.name, about: wire.description, categoryIDs: wire.categoryIDs,
+                                  coverURL: wire.imgUrl.isEmpty ? nil : wire.imgUrl, freeExplore: wire.product == .freeExplore,
+                                  start: wire.startDate, end: wire.endDate, recruitDeadline: wire.recruitDeadline,
+                                  chapters: chapters, tickets: tickets, galleryURLs: gallery)
+        draft.pass = wire.tickets.isEmpty && (wire.preserved["selfPlay"] == .number(1) || wire.preserved["selfPlay"] == .bool(true))
+        return draft
+    }
+
+    /// One stored block in the page's shape; nil for a kind the page has no block for (`l18Representable` opens such a
+    /// route view only).
+    static func l18StoryBlock(_ block: ProjectEditBlock, stopKeys: [String: String]) -> L18TopicStoryBlock? {
+        switch block.kind {
+        case .text:
+            return block.isNarrative ? nil : L18TopicStoryBlock(kind: .text, content: block.content)
+        case .node:
+            guard let key = stopKeys[block.nodeID] else { return nil }
+            let required: Bool? = block.sourceFields?["locationRequired"].flatMap { $0 == .bool(false) ? false : ($0 == .bool(true) ? true : nil) }
+            return L18TopicStoryBlock(kind: .node, stopID: key, locationRequired: required)
+        case .image:
+            return L18TopicStoryBlock(kind: .image, url: block.url)
+        case .audio:
+            return L18TopicStoryBlock(kind: .audio, url: block.url)
+        case .branch:
+            let options: [L18TopicStoryBlock.Option] = (block.sourceFields?["options"]?.array ?? []).compactMap { raw in
+                guard let row = raw.object else { return nil }
+                return L18TopicStoryBlock.Option(text: row["text"]?.text ?? "", to: row["to"]?.text ?? "continue")
+            }
+            return L18TopicStoryBlock(kind: .branch, content: block.content, options: options)
+        case .line:
+            return L18TopicStoryBlock(kind: .line, content: block.content, url: block.sourceFields?["audioUrl"]?.text ?? "",
+                                      speaker: block.sourceFields?["speaker"]?.text ?? "")
+        case .divider:
+            return L18TopicStoryBlock(kind: .divider)
+        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery:
+            return nil
+        }
     }
 
     static func l18Page(_ wire: ProjectEditDraft) -> Data? {

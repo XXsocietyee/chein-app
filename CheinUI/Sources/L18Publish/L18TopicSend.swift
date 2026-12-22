@@ -187,7 +187,8 @@ enum L18TopicSend {
     }
 
     /// The route's one country for `place-country`: the picked places' country, else the account's storefront
-    /// (`L18TopicPass.country`, the same rule that makes a route a pass route). Nil when neither is known.
+    /// (`L18TopicPass.country`, the same rule that makes a route a pass route). Nil when neither is known. An opened
+    /// existing route passes no storefront: its country changes only through a picked place.
     static func countryCode(of draft: L18TopicDraft, storefront: String?) -> String? {
         let codes: [String] = draft.chapters.flatMap { chapter in chapter.stops.compactMap { $0.countryCode } }
         return L18TopicPass.country(placeCodes: codes, storefront: storefront)
@@ -379,7 +380,7 @@ enum L18TopicSend {
 
     func send(_ draft: L18TopicDraft, form: TopicEditorScreen.Draft) async -> L18TopicSendResult {
         guard writable else { return .readOnly }
-        let result = await data.l18SendTopic(draft, page: L18TopicForm.archive(form), countryCode: L18TopicSend.countryCode(of: draft, storefront: data.l18StorefrontCountry),
+        let result = await data.l18SendTopic(draft, page: L18TopicForm.archive(form), countryCode: L18TopicSend.countryCode(of: draft, storefront: loaded == nil ? data.l18StorefrontCountry : nil),
                                              topicID: topicID, loaded: loaded)
         switch result {
         case .sent(let value, let id):

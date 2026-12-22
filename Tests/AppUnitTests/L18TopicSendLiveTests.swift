@@ -277,14 +277,10 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     let loaded = L18PublishLive.l18Draft(from: baseline)
     var page = loaded
     change(&page)
-    // `fresh` stands for the page's draft built from scratch: it never carries stored positions or ids.
+    // `fresh` is the page's draft built from scratch by the real builder: it never carries stored positions or ids.
     var fresh = baseline
-    fresh.chapters = page.chapters.map { row in
-        var chapter = ProjectEditChapter(); chapter.name = row.title
-        chapter.nodes = row.stops.map { stop in var node = ProjectEditNode(); node.name = stop.name; node.address = stop.address; return node }
-        return chapter
-    }
-    fresh.tickets = page.tickets.map { row in var ticket = ProjectEditTicket(); ticket.name = row.name; ticket.price = row.price; return ticket }
+    fresh.chapters = page.chapters.compactMap { L18TopicEditWire.chapter($0, product: .city) }
+    fresh.tickets = page.tickets.map { L18TopicEditWire.ticket($0, product: .city) }
     return L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: baseline, fresh: fresh)
 }
 
@@ -333,6 +329,81 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(nodes.map { $0.name } == ["第二章-站1", "第二章-站2", "新站"])
     #expect(nodes.last?.localMetadata["id"] == nil)
     #expect(nodes.last?.latitude == "")
+}
+
+@MainActor @Test func aMovedPinOnAStoredStopReachesTheDraft() {
+    let merged = topicSendMerged { page in
+        page.chapters[0].stops[1].latitude = 40.7128
+        page.chapters[0].stops[1].longitude = -74.006
+    }
+    let node = merged.chapters[0].nodes[1]
+    #expect(node.latitude.hasPrefix("40.7128"))
+    #expect(node.longitude.hasPrefix("-74.006"))
+    #expect(node.templateID == 11)
+    #expect(node.localMetadata["id"] == .number(1001))
+    // The other stops keep their own positions.
+    #expect(merged.chapters[0].nodes[0].latitude == "31.00")
+}
+
+@MainActor @Test func aNewAddressWithoutANewPlaceDropsTheOldPosition() {
+    let merged = topicSendMerged { $0.chapters[0].stops[2].address = "另一条街 8 号" }
+    let node = merged.chapters[0].nodes[2]
+    #expect(node.address == "另一条街 8 号")
+    #expect(node.latitude.isEmpty)
+    #expect(node.longitude.isEmpty)
+    #expect(node.localMetadata["id"] == .number(1002))
+}
+
+@MainActor @Test func aChangedTemplateReachesTheStoredStop() {
+    let merged = topicSendMerged { $0.chapters[1].stops[0].templateID = 77 }
+    #expect(merged.chapters[1].nodes[0].templateID == 77)
+    #expect(merged.chapters[1].nodes[0].latitude == "31.10")
+}
+
+@MainActor @Test func theStoryFlowRoundTripsAndPointsAtTheKeptStops() throws {
+    var baseline = topicSendStoredRoute()
+    var chapter = baseline.chapters[0]
+    var branch = ProjectEditBlock(kind: .branch, content: "往哪走？")
+    branch.setField("options", .array([.object(["text": .string("左"), "to": .string("chapter:2")]), .object(["text": .string("右"), "to": .string("continue")])]))
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "开场"), ProjectEditBlock(kind: .node, nodeID: chapter.nodes[0].id),
+                      branch, ProjectEditBlock(kind: .node, nodeID: chapter.nodes[1].id), ProjectEditBlock(kind: .node, nodeID: chapter.nodes[2].id)]
+    baseline.chapters[0] = chapter
+    #expect(L18PublishLive.l18Representable(baseline))
+    let loaded = L18PublishLive.l18Draft(from: baseline)
+    let flow = loaded.chapters[0].blocks
+    #expect(flow.map { $0.kind } == [.text, .node, .branch, .node, .node])
+    #expect(flow[1].stopID == "s1000")
+    #expect(flow[2].options.map { $0.to } == ["chapter:2", "continue"])
+    // The page swaps the last two stops and edits the question: the node blocks follow the stored nodes.
+    var page = loaded
+    page.chapters[0].stops.swapAt(1, 2)
+    page.chapters[0].blocks[2].content = "往哪边走？"
+    page.chapters[0].blocks.swapAt(3, 4)
+    var fresh = baseline
+    fresh.chapters = page.chapters.compactMap { L18TopicEditWire.chapter($0, product: .city) }
+    let merged = L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: baseline, fresh: fresh)
+    let nodes = merged.chapters[0].nodes
+    #expect(nodes.map { $0.localMetadata["id"] } == [.number(1000), .number(1002), .number(1001)])
+    let blocks = try #require(merged.chapters[0].blocks)
+    #expect(blocks.filter { $0.kind == .node }.map { $0.nodeID } == [nodes[0].id, nodes[1].id, nodes[2].id])
+    #expect(blocks.first { $0.kind == .branch }?.content == "往哪边走？")
+}
+
+@MainActor @Test func openingAndMeetingPointReachTheStoredRows() {
+    let merged = topicSendMerged { page in
+        page.chapters[0].opening = true
+        page.tickets[0].meetingPoint = "南京西路地铁站 2 号口"
+    }
+    #expect(merged.chapters[0].preserved["opening"] == .bool(true))
+    #expect(merged.chapters[0].preserved["id"] == .number(100))
+    #expect(merged.tickets[0].meetingPoint == "南京西路地铁站 2 号口")
+    #expect(merged.tickets[0].localMetadata["id"] == .number(500))
+}
+
+@MainActor @Test func storyKindsThePageHasNoBlockForOpenViewOnly() {
+    var draft = topicSendStoredRoute()
+    draft.chapters[0].blocks = [ProjectEditBlock(kind: .text, content: "开场"), ProjectEditBlock(kind: .dream, content: "梦")]
+    #expect(L18PublishLive.l18Representable(draft) == false)
 }
 
 @MainActor @Test func learnedRowsRekeyAPageDraftAfterAWrite() {
