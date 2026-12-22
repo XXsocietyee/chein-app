@@ -68,10 +68,17 @@ import FoundationNetworking
         XCTAssertEqual(stub.last.url?.path, "/api/team/trail/sync")
         XCTAssertEqual(stub.last.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(stub.lastJSON["activityId"] as? String, "9")
-        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [[31.2, 121.4], [31.201, 121.4]])
+        // O9: only the newest point's coarse area leaves the phone, and only once per area.
+        let first = CoarseArea(latitude: 31.201, longitude: 121.4)!
+        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [[first.centreLatitude, first.centreLongitude]])
         trail.note(latitude: 31.202, longitude: 121.4, accuracy: 5)
         _ = await model.tick(points: trail.points, done: 1)
-        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [[31.202, 121.4]])
+        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [], "same 500 m cell: nothing new is sent")
+        trail.note(latitude: 31.21, longitude: 121.4, accuracy: 5)
+        _ = await model.tick(points: trail.points, done: 1)
+        let next = CoarseArea(latitude: 31.21, longitude: 121.4)!
+        XCTAssertNotEqual(next, first)
+        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [[next.centreLatitude, next.centreLongitude]])
     }
 
     // MARK: TEAM backpack read
