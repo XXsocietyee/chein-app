@@ -1,7 +1,7 @@
 /* ui-1 · place-card (phone A3 on design/ui1-1222, ui1-roam/index.html) — 地点卡, the sheet that replaces the roam-map page.
    One place in: name, coordinate, address, optional phone, opening text, photo, meeting time. Rows and buttons without a
    value are left out. Layout, sizes, colours and copy are copied from the approved phone:
-   grabber · share left, name + sub in the middle, close right · 路线 (white) / 电话 / 收藏 · 步行 | 距离 | 开放 ·
+   grabber · close left, name + sub in the middle, share right · 路线 (white) / 电话 / 收藏 · 步行 | 距离 | 开放 ·
    flat dark map with the dotted walking line, you and the place pin · 地址 / 集合 rows.
    路线 opens a system menu (Apple 地图, 高德地图 only when installed). No location permission, offline or a failed walking
    route → pin only (no line, no 步行 / 距离), never a permission pop-up.
@@ -130,9 +130,9 @@
     const rows = [['地址', p.addr], ['集合', p.meet]].filter((r) => r[1]);
     return `<div class="plc">
       <div class="plc-h">
-        <button type="button" class="plc-x" data-sheet="share" aria-label="分享"><span>${ic('share', 17)}</span></button>
-        <div class="plc-t"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</div>
         <button type="button" class="plc-x" data-close aria-label="关闭地点卡"><span>${ic('close', 16, 2.2)}</span></button>
+        <div class="plc-t"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</div>
+        <button type="button" class="plc-x" data-sheet="share" aria-label="分享"><span>${ic('share', 17)}</span></button>
       </div>
       <div class="plc-bs">${btns.join('')}</div>
       ${facts.length ? `<div class="plc-fs">${facts.map(([k, v]) => `<div${v ? '' : ' aria-label="' + k + ' 计算中"'}><small>${k}</small>${v ? `<b>${esc(v)}</b>` : '<b class="sk"></b>'}</div>`).join('')}</div>` : ''}
