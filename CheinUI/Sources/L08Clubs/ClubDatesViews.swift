@@ -403,11 +403,14 @@ enum ClubDatesFixture {
         ClubDatesItem(event: event("e1", "外滩夜行", "Bund night walk", cover: "fe-night.jpg", start: "2026-12-25 19:30",
                                    place: "外白渡桥北堍", placeEN: "North end of Garden Bridge", reply: .going)),
         ClubDatesItem(event: event("e2", "苏州河胶片散步", "Suzhou Creek film walk", cover: "city-camera.jpg", start: "2026-12-27 14:00",
-                                   place: "四行仓库", placeEN: "Sihang Warehouse", reply: .interested)),
+                                   place: "四行仓库", placeEN: "Sihang Warehouse", reply: nil)),
+        // Two events on one day: each keeps its own title under its own number.
+        ClubDatesItem(event: event("e6", "河边夜宵", "Late snack by the river", cover: "flavor-tour.jpg", start: "2026-12-27 21:00",
+                                   place: "乍浦路桥", placeEN: "Zhapu Rd Bridge", reply: .going)),
         ClubDatesItem(event: event("e3", "弄堂里吃早饭", "Breakfast in the lanes", cover: "shanghai-slice.jpg", start: "2027-01-09 08:30",
                                    place: "建国西路", placeEN: "West Jianguo Rd", reply: nil)),
         ClubDatesItem(event: event("e5", "北外滩夜跑", "North Bund night run", cover: "treasure-hunter.jpg", start: "2027-01-23 19:00",
-                                   place: "北外滩滨江", placeEN: "North Bund riverside", reply: .interested), cancelled: true),
+                                   place: "北外滩滨江", placeEN: "North Bund riverside", reply: nil), cancelled: true),
         ClubDatesItem(event: event("e4", "老城厢灯会", "Old town lanterns", cover: "", start: nil,
                                    place: "豫园九曲桥", placeEN: "Zigzag Bridge, Yuyuan", reply: nil))
     ]

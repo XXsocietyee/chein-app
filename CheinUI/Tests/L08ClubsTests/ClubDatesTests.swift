@@ -75,7 +75,8 @@ private let now = date("2026-12-22 09:41")
 
 @Test func clubDatesTextForEveryAnswer() {
     #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .going))?.zh == "我去")
-    #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .interested))?.zh == "感兴趣")
+    // club-event knows only 我去: interested says nothing and has no colour.
+    #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .interested)) == nil)
     #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30")) == nil)
     #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .going, cancelled: true))?.zh == "取消了")
     // Only what is certain has colour.
@@ -89,9 +90,28 @@ private let now = date("2026-12-22 09:41")
 
 @Test func clubDatesButtonReadsTheFullSentence() {
     let going = item("a", start: "2026-12-25 19:30", reply: .going)
-    #expect(ClubDatesRules.label(going).zh == "12月25日，外滩夜行，周五 19:30，外白渡桥北堍，我去")
+    #expect(ClubDatesRules.label(going).zh == "外滩夜行，12月25日，周五 19:30，外白渡桥北堍，我去")
     let past = item("p", start: "2026-12-18 19:30", ended: true, attended: true)
-    #expect(ClubDatesRules.pastLabel(past).zh == "12月18日 周五，外滩夜行，去过")
+    #expect(ClubDatesRules.pastLabel(past).zh == "外滩夜行，12月18日 周五，去过")
+}
+
+@Test func clubDatesTwoEventsOnOneDayStaySeparate() {
+    let early = item("a", start: "2026-12-27 14:00")
+    let late = item("b", start: "2026-12-27 21:00", reply: .going)
+    let sections = ClubDatesRules.sections([late, early], now: now)
+    #expect(sections.count == 1)
+    #expect(sections[0].items.map(\.id) == ["a", "b"])
+    #expect(ClubDatesRules.day(early) == ClubDatesRules.day(late))
+    #expect(ClubDatesRules.label(early).zh != ClubDatesRules.label(late).zh)
+    #expect(ClubDatesRules.label(late).zh.hasPrefix("外滩夜行"))
+}
+
+@Test func clubDatesOpenTheOneEventPage() {
+    #expect(ClubDatesRules.eventState(item("a", start: "2026-12-25 19:30", reply: .going)) == "going")
+    #expect(ClubDatesRules.eventState(item("a", start: "2026-12-25 19:30")) == "normal")
+    #expect(ClubDatesRules.eventState(item("a", start: "2026-12-25 19:30", reply: .interested)) == "normal")
+    #expect(ClubDatesRules.eventState(item("a", start: "2026-12-25 19:30", reply: .going, cancelled: true)) == "cancelled")
+    #expect(ClubDatesRules.eventState(item("p", start: "2026-12-18 19:30", ended: true)) == "ended")
 }
 
 @Test func clubDatesNoSubscriptionWordingLeft() throws {

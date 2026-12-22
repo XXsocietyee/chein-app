@@ -10,7 +10,8 @@ import Foundation
 
 /// One event on the club calendar, with what the server says about me.
 struct ClubDatesItem: Identifiable, Equatable {
-    enum Answer: Equatable { case going, interested, none }
+    /// club-event knows only 我去, so that is the only answer the calendar shows (review on #792).
+    enum Answer: Equatable { case going, none }
 
     var event: L08MeetEvent
     /// The server says the event was called off. The current club-events feed has no such field, so it is false there.
@@ -21,11 +22,7 @@ struct ClubDatesItem: Identifiable, Equatable {
     var id: String { event.id }
 
     var answer: Answer {
-        switch event.reply {
-        case .going?: .going
-        case .interested?: .interested
-        case nil: .none
-        }
+        event.reply == .going ? .going : .none
     }
 }
 
@@ -121,11 +118,14 @@ enum ClubDatesRules {
     /// The word beside a coming event. Nil when there is nothing to say.
     static func answerText(_ item: ClubDatesItem) -> CheinCopy? {
         if item.cancelled { return CheinCopy(zh: "取消了", en: "Cancelled") }
-        switch item.answer {
-        case .going: return CheinCopy(zh: "我去", en: "Going")
-        case .interested: return CheinCopy(zh: "感兴趣", en: "Interested")
-        case .none: return nil
-        }
+        return item.answer == .going ? CheinCopy(zh: "我去", en: "Going") : nil
+    }
+
+    /// The state the one event page (`club-event`) opens in.
+    static func eventState(_ item: ClubDatesItem) -> String {
+        if item.event.ended { return "ended" }
+        if item.cancelled { return "cancelled" }
+        return item.answer == .going ? "going" : "normal"
     }
 
     /// The coming event's photo has colour only when I am going and it still takes place.
@@ -158,16 +158,15 @@ enum ClubDatesRules {
         return L08MeetDate.copy(start, zh: "M月d日 EEE", en: "EEE, MMM d")
     }
 
-    /// The full sentence VoiceOver reads for the big number: "12月25日，外滩夜行，周五 19:30，外白渡桥北堍，我去".
+    /// The full sentence VoiceOver reads for the big number: "外滩夜行，12月25日，周五 19:30，外白渡桥北堍，我去".
+    /// It starts with the title, so two events on one day are never heard as the same number twice.
     static func label(_ item: ClubDatesItem) -> CheinCopy {
-        var zh: [String] = []
-        var en: [String] = []
+        var zh: [String] = [item.event.title.zh]
+        var en: [String] = [item.event.title.en.isEmpty ? item.event.title.zh : item.event.title.en]
         if let start = item.event.start {
             zh.append(L08MeetDate.string(start, "M月d日", .zh))
             en.append(L08MeetDate.string(start, "MMMM d", .en))
         }
-        zh.append(item.event.title.zh)
-        en.append(item.event.title.en.isEmpty ? item.event.title.zh : item.event.title.en)
         let time = when(item)
         zh.append(time.zh)
         en.append(time.en)
@@ -180,11 +179,11 @@ enum ClubDatesRules {
         return CheinCopy(zh: zh.joined(separator: "，"), en: en.joined(separator: ", "))
     }
 
-    /// "12月18日 周五，霓虹拾光，去过".
+    /// "霓虹拾光，12月18日 周五，去过".
     static func pastLabel(_ item: ClubDatesItem) -> CheinCopy {
         let date = pastLine(item)
-        var zh = [date.zh, item.event.title.zh]
-        var en = [date.en, item.event.title.en.isEmpty ? item.event.title.zh : item.event.title.en]
+        var zh = [item.event.title.zh, date.zh]
+        var en = [item.event.title.en.isEmpty ? item.event.title.zh : item.event.title.en, date.en]
         if let went = pastText(item) {
             zh.append(went.zh)
             en.append(went.en)

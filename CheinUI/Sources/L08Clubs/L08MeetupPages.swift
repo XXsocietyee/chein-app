@@ -678,7 +678,7 @@ struct ClubCalendarPage: View {
                             if upcoming.isEmpty && past.isEmpty {
                                 ClubDatesEmpty()
                             } else {
-                                ClubDatesBoard(upcoming: upcoming, past: past, now: now) { openEvent($0.event) }
+                                ClubDatesBoard(upcoming: upcoming, past: past, now: now) { openEvent($0) }
                                     .padding(.top, 8)
                             }
                         }
@@ -695,9 +695,10 @@ struct ClubCalendarPage: View {
         session.open("club-detail", state: "normal", clubID: club.id, params: ["id": club.id])
     }
 
-    private func openEvent(_ event: L08MeetEvent) {
-        session.open("topic-detail", state: event.topicState, clubID: club.id,
-                     params: ["id": event.id, "via": "session", "clubId": club.id])
+    /// One event page: the existing route to `club-event` with this event's id (review on #792).
+    private func openEvent(_ item: ClubDatesItem) {
+        session.open("club-event", state: ClubDatesRules.eventState(item), clubID: club.id,
+                     params: ["eventId": item.event.id, "clubId": club.id])
     }
 
     private func openAdd() {
