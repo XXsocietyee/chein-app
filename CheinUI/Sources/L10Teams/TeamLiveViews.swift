@@ -395,7 +395,7 @@ struct TeamDetailLiveView: View {
             stats: [
                 L10TeamStat(id: "joined", value: team.maxMembers == nil ? "\(joined)" : "\(joined)/\(capacity)", label: CheinCopy(zh: "已加入", en: "Joined")),
                 L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
-                            meter: capacity > 0 ? Double(open) / Double(capacity) : nil)
+                            meter: capacity > 0 ? Double(joined) / Double(capacity) : nil)
             ]
         )
         .padding(.top, 20)

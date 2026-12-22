@@ -7,7 +7,7 @@ public enum L06Messages {
     /// im-list is the single consolidated 消息 list (proto/pages/channel/zz-messages.js, owner 12-12).
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox", "merchant", "invite-error", "alert-on", "alert-off", "alert-unsupported"]),
-        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error"]),
+        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error", "invite", "invite-open"]),
         CheinPageSpec(id: "im-new", title: "新消息", states: ["normal", "empty"]),
         CheinPageSpec(id: "friend-profile", title: "主页", states: ["normal", "empty", "loading", "following", "blocked", "missing", "signed-out", "error"]),
         CheinPageSpec(id: "blocked-users", title: "黑名单", states: ["normal", "empty"]),
@@ -16,7 +16,7 @@ public enum L06Messages {
         CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out"]),
         CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "loading", "error", "no-permission", "signed-out"]),
         CheinPageSpec(id: "post-detail", title: "帖文", states: ["normal", "no-media", "long-value", "loading", "error", "gone", "missing", "closed", "empty", "comments-empty", "comments-error", "signed-out"]),
-        CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out"])
+        CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"])
     ]
 }
 
@@ -244,3 +244,10 @@ private struct L06RouteStack: View {
 #Preview("频道") { L06MessagesScreen(pageID: "channel-chat", state: "normal").cheinMessagesPreview(true) }
 #Preview("帖文") { L06MessagesScreen(pageID: "post-detail", state: "normal").cheinMessagesPreview(true) }
 #Preview("新建帖文") { L06MessagesScreen(pageID: "post-compose", state: "normal").cheinMessagesPreview(true) }
+#Preview("聊天 · 组队邀请") { L06MessagesScreen(pageID: "im-chat", state: "invite").cheinMessagesPreview(true) }
+#Preview("聊天 · 组队邀请 · 已打开") { L06MessagesScreen(pageID: "im-chat", state: "invite-open").cheinMessagesPreview(true) }
+#Preview("新建帖文 · f-empty") { L06MessagesScreen(pageID: "post-compose", state: "f-empty").cheinMessagesPreview(true) }
+#Preview("新建帖文 · f-focused") { L06MessagesScreen(pageID: "post-compose", state: "f-focused").cheinMessagesPreview(true) }
+#Preview("新建帖文 · f-filled") { L06MessagesScreen(pageID: "post-compose", state: "f-filled").cheinMessagesPreview(true) }
+#Preview("新建帖文 · f-error") { L06MessagesScreen(pageID: "post-compose", state: "f-error").cheinMessagesPreview(true) }
+#Preview("新建帖文 · f-loading") { L06MessagesScreen(pageID: "post-compose", state: "f-loading").cheinMessagesPreview(true) }

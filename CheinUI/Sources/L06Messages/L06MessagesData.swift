@@ -41,6 +41,67 @@ public enum L06LiveConversationKind: Sendable {
     case other
 }
 
+/// A team invitation carried by a chat message (zz-invite-1219d.js `type: 'invite'`, owner 12-19f: the invitation
+/// is a card in the chat that opens as a sheet, never a page). The live chat maps a message whose payload is a team
+/// invitation onto this and draws `L06TeamInviteMessage`; fields the server did not send stay nil and their lines hide.
+/// Pictures are bundled asset paths (`CheinPicture`); nil draws the initial-letter disc.
+public struct L06TeamInvite: Sendable, Equatable, Identifiable {
+    public enum Status: Sendable, Equatable {
+        case pending, joined, declined, expired, full, ticketRequired
+    }
+
+    public let id: String
+    public let teamID: Int?
+    public let teamName: String
+    public var inviterName: String?
+    public var inviterPicture: String?
+    public var message: String?
+    public var topicName: String?
+    /// 场次, e.g. 12月20日 周六 19:30.
+    public var sessionText: String?
+    /// The stamp's date line, e.g. 12·20 19:30.
+    public var dateBadge: String?
+    public var chapterText: String?
+    public var joined: Int?
+    public var capacity: Int?
+    public var memberPictures: [String]
+    public var clubName: String?
+    public var clubLogo: String?
+    public var cover: String?
+    /// The topic's seal glyph stamped on the cover (夜).
+    public var seal: String?
+    public var expiresText: String?
+    public var sentText: String?
+    public var status: Status
+
+    public init(id: String, teamID: Int?, teamName: String, inviterName: String? = nil, inviterPicture: String? = nil,
+                message: String? = nil, topicName: String? = nil, sessionText: String? = nil, dateBadge: String? = nil,
+                chapterText: String? = nil, joined: Int? = nil, capacity: Int? = nil, memberPictures: [String] = [],
+                clubName: String? = nil, clubLogo: String? = nil, cover: String? = nil, seal: String? = nil,
+                expiresText: String? = nil, sentText: String? = nil, status: Status = .pending) {
+        self.id = id
+        self.teamID = teamID
+        self.teamName = teamName
+        self.inviterName = inviterName
+        self.inviterPicture = inviterPicture
+        self.message = message
+        self.topicName = topicName
+        self.sessionText = sessionText
+        self.dateBadge = dateBadge
+        self.chapterText = chapterText
+        self.joined = joined
+        self.capacity = capacity
+        self.memberPictures = memberPictures
+        self.clubName = clubName
+        self.clubLogo = clubLogo
+        self.cover = cover
+        self.seal = seal
+        self.expiresText = expiresText
+        self.sentText = sentText
+        self.status = status
+    }
+}
+
 /// A Square post read for post-detail. Counts are nil when the server did not send a usable number.
 public struct L06LivePost: Sendable {
     public let id: Int
