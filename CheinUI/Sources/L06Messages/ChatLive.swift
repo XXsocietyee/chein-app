@@ -353,15 +353,12 @@ extension L06ChatView {
         }
     }
 
-    /// `messageID` nil (from 更多): the latest message the other person sent, and the question says so.
+    /// The approved reasons; the chosen one is sent. `messageID` nil (from 更多): the latest message the other person sent.
     func reportLive(messageID: Int?) {
-        let title = messageID == nil
-            ? CheinCopy(zh: "举报对方最近的一条消息？", en: "Report their latest message?")
-            : CheinCopy(zh: "举报这条消息？", en: "Report this message?")
-        session.ask(title, message: CheinCopy(zh: "提交后由平台处理。", en: "We'll review it."), confirm: CheinCopy(zh: "举报", en: "Report")) {
+        reportReasons { reason in
             Task { @MainActor in
-                let outcome = await live.report(messageID: messageID)
-                liveOutcome(outcome, done: CheinCopy(zh: "举报已提交", en: "Report submitted"), failed: CheinCopy(zh: "举报没有提交", en: "The report wasn't submitted"))
+                let outcome = await live.report(messageID: messageID, reason: reason.zh)
+                liveOutcome(outcome, done: Self.reportDone, failed: CheinCopy(zh: "举报没有提交", en: "The report wasn't submitted"))
             }
         }
     }
@@ -394,6 +391,7 @@ struct U3ChatLiveEntry: View {
     let conversationID: Int
     let route: L06Route
     @State private var kind: U3ChatLiveKind?
+    @State private var failed = false
 
     init(conversationID: Int, route: L06Route) {
         self.conversationID = conversationID
@@ -411,13 +409,25 @@ struct U3ChatLiveEntry: View {
                     Spacer()
                 }
                 .frame(minHeight: CheinHit.minimum)
-                L06ChatSkeleton()
-                    .frame(maxHeight: .infinity)
+                if failed {
+                    // Without its kind the chat has no look yet: a group must not open as bubbles.
+                    L06ChatView.loadError { Task { await readKind() } }
+                        .frame(maxHeight: .infinity)
+                } else {
+                    L06ChatSkeleton()
+                        .frame(maxHeight: .infinity)
+                }
             }
             .background(CheinAmbientGround().ignoresSafeArea())
             .cheinHidesDockWhileVisible()
-            .task { kind = await U3ChatLive.data?.conversation(id: conversationID)?.kind ?? .direct }
+            .task { await readKind() }
         }
+    }
+
+    private func readKind() async {
+        failed = false
+        kind = await U3ChatLive.data?.conversation(id: conversationID)?.kind
+        failed = kind == nil
     }
 }
 

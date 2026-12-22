@@ -23,6 +23,16 @@ public enum U3ChatLiveKind: String, Sendable, Equatable {
         guard let param, let kind = U3ChatLiveKind(rawValue: param) else { return nil }
         self = kind
     }
+
+    /// The kind of a row in the message list; nil when the server named one the app does not know.
+    init?(_ row: L06LiveConversationKind) {
+        switch row {
+        case .group: self = .group
+        case .system: self = .system
+        case .direct, .merchant: self = .direct
+        case .other: return nil
+        }
+    }
 }
 
 /// The conversation row the chat opens with. Empty `title` = the server sent no name.
@@ -404,8 +414,8 @@ public protocol U3ChatLiveData: AnyObject {
     /// the list's unread count is out of date and must not stop the mark.
     func markRead(conversationID: Int, afterNewMessages: Bool) async
     func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome
-    /// `messageID` nil: the latest message someone else sent.
-    func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome
+    /// `messageID` nil: the latest message someone else sent. `reason`: the approved reason the person chose.
+    func report(messageID: Int?, reason: String, conversationID: Int) async -> U3ChatLiveOutcome
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome
     /// Hides the chat from this person's list only; the next message brings it back.
     func hide(conversationID: Int) async -> U3ChatLiveOutcome
@@ -1177,10 +1187,10 @@ final class U3ChatLiveStore: ObservableObject {
         return outcome
     }
 
-    func report(messageID: Int?) async -> U3ChatLiveOutcome {
+    func report(messageID: Int?, reason: String) async -> U3ChatLiveOutcome {
         guard let data, allowed.report, !busy, current() else { return .unavailable }
         busy = true
-        let outcome = await data.report(messageID: messageID, conversationID: conversationID)
+        let outcome = await data.report(messageID: messageID, reason: reason, conversationID: conversationID)
         busy = false
         return outcome
     }

@@ -73,7 +73,11 @@ private final class FakeChatData: U3ChatLiveData {
         return muteAnswer
     }
 
-    func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome { .done }
+    private(set) var reports: [String] = []
+    func report(messageID: Int?, reason: String, conversationID: Int) async -> U3ChatLiveOutcome {
+        reports.append("\(messageID.map(String.init) ?? "latest") \(reason)")
+        return .done
+    }
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .done }
     func hide(conversationID: Int) async -> U3ChatLiveOutcome { .done }
     var pollAnswers: [U3ChatLivePoll?] = []
@@ -343,7 +347,7 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     #expect(data.sentTexts.isEmpty)
     #expect(await store.setMuted(true) == .unavailable)
     #expect(data.muteCalls == 0)
-    #expect(await store.report(messageID: 1) == .unavailable)
+    #expect(await store.report(messageID: 1, reason: "其他问题") == .unavailable)
     #expect(await store.setBlocked(true) == .unavailable)
     #expect(await store.hide() == .unavailable)
     #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .unavailable)
@@ -858,9 +862,23 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(U3ChatLiveKind(param: "direct") == .direct)
     #expect(U3ChatLiveKind(param: nil) == nil)
     #expect(U3ChatLiveKind(param: "club") == nil)
+    #expect(U3ChatLiveKind(.group) == .group)
+    #expect(U3ChatLiveKind(.merchant) == .direct)
+    #expect(U3ChatLiveKind(.system) == .system)
+    #expect(U3ChatLiveKind(.other) == nil)
     let route = L06Route(pageID: "im-chat", state: "normal", params: ["conversation": "7"])
     #expect(U3ChatLiveStore(route: route, kind: .group, data: FakeChatData()).kind == .group)
     #expect(U3ChatLiveStore(route: L06Route(pageID: "im-chat", state: "normal", params: [:]), data: FakeChatData()).isOn == false)
+}
+
+@MainActor
+@Test func aReportCarriesTheChosenReason() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "hi")])]
+    let (store, _) = await openStore(data)
+    #expect(await store.report(messageID: 1, reason: "诈骗或虚假信息") == .done)
+    #expect(await store.report(messageID: nil, reason: "其他问题") == .done)
+    #expect(data.reports == ["1 诈骗或虚假信息", "latest 其他问题"])
 }
 
 @MainActor

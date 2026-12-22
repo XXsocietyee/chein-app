@@ -105,7 +105,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
     func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend { U3ChatLiveSend(clientID: nil, result: .failed) }
     func markRead(conversationID: Int, afterNewMessages: Bool) async {}
     func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
-    func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
+    func report(messageID: Int?, reason: String, conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func hide(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }

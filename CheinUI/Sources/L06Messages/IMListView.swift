@@ -159,12 +159,7 @@ struct IMListView: View {
         let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
         var context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
         // The chat opens in its own look at once: rows for a group, bubbles for one person.
-        switch conversation.kind {
-        case .group: context["kind"] = U3ChatLiveKind.group.rawValue
-        case .system: context["kind"] = U3ChatLiveKind.system.rawValue
-        case .direct, .merchant: context["kind"] = U3ChatLiveKind.direct.rawValue
-        case .other: break
-        }
+        if let kind = U3ChatLiveKind(conversation.kind) { context["kind"] = kind.rawValue }
         if conversation.isRequest {
             context["request"] = "1"
             context["name"] = title.zh

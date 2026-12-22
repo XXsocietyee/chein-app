@@ -556,17 +556,13 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
 
     // MARK: Report, block, hide (IMSafetyCoordinator: review, then confirm; an unknown outcome is read back)
 
-    func report(messageID: Int?, conversationID id: Int) async -> U3ChatLiveOutcome {
+    func report(messageID: Int?, reason: String, conversationID id: Int) async -> U3ChatLiveOutcome {
         sync()
         guard let session, let owner = session.imSafetyCoordinator(for: id) else { return .unavailable }
         owner.cancelReview()
-        let reviewed: Bool
-        if let messageID, messageID > 0 {
-            reviewed = owner.review(.report(conversationID: id, messageID: messageID))
-        } else {
-            reviewed = owner.reviewReport(messages: histories[id]?.messages ?? [])
-        }
-        guard reviewed else { return .unavailable }
+        // Without a message: the latest one somebody else sent (the source's `doReport`).
+        let target = messageID ?? IMSafetyAction.reportTarget(in: histories[id]?.messages ?? [], accountID: accountID)?.id
+        guard let target, owner.review(.reportWithReason(conversationID: id, messageID: target, reason: reason)) else { return .unavailable }
         return await run(owner)
     }
 

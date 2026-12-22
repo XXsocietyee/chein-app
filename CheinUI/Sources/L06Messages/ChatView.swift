@@ -281,13 +281,7 @@ struct L06ChatView: View {
                 actionTitle: CheinCopy(zh: "登录", en: "Log in")
             ) { session.go("login") }
         case "error":
-            return L06ChatStateBox(
-                icon: "exclamationmark.triangle",
-                title: kind == .room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-                detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-                busy: retrying
-            ) { retry() }
+            return Self.loadError(room: kind == .room, busy: retrying) { retry() }
         case "missing" where kind == .direct:
             return L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"), detail: CheinCopy(zh: "没有找到要打开的会话", en: "Couldn't find the conversation to open"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
         case "ended" where kind == .direct && (!live.isOn || model.messages.isEmpty):
@@ -1318,10 +1312,24 @@ struct L06ChatView: View {
         ]
     }
 
-    func reportReasons() {
+    static func loadError(room: Bool = false, busy: Bool = false, retry: @escaping () -> Void) -> L06ChatStateBox {
+        L06ChatStateBox(
+            icon: "exclamationmark.triangle",
+            title: room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
+            detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+            busy: busy,
+            action: retry
+        )
+    }
+
+    static let reportDone = CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon")
+
+    /// `send` nil: the sample chat only says that it is done.
+    func reportReasons(send: ((CheinCopy) -> Void)? = nil) {
         session.showMenu(CheinCopy(zh: "选择举报原因", en: "Choose a report reason"), items: reportReasonList.map { reason in
             L06MenuItem(reason.zh, reason.en) {
-                session.toast("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon")
+                if let send { send(reason) } else { session.toast(Self.reportDone) }
             }
         })
     }
