@@ -112,6 +112,7 @@ public enum ChinaReviewedRouteCapability {
         if feReferenceSettlementReadGrant.contains(key) { return true }
         if popupCloseOwnerGrant.contains(key) { return true }
         if appleLoginNonceGrant.contains(key) { return true }
+        if accountPhoneLinkGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
@@ -167,7 +168,7 @@ public enum ChinaReviewedRouteCapability {
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
-            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant
+            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant, accountPhoneLinkGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -245,6 +246,11 @@ public enum ChinaReviewedRouteCapability {
     /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
     /// Sign in with Apple nonce read. Not a money route. Before that backend ships it 404s and sign-in proceeds without a nonce.
     public static let appleLoginNonceGrant: Set<String> = ["/api/login/apple/nonce"]
+
+    /// Owner 2026-12-22 (chengyin `docs/api/account-link.md`): link a phone, and join two accounts after a tap. Not a
+    /// money route. Until the server has it, the `accountLink` flag is off and the app never calls these.
+    /// Kept outside `marks` and `wiredPatterns` so `callSiteCount` and `wiredPatternCount` do not move.
+    public static let accountPhoneLinkGrant: Set<String> = ["/api/account/phone/link", "/api/account/phone/link/confirm"]
 
     /// Popup-closure owner grant: reviewed non-money routes surfaced by the popup parity closure pass
     /// (`beta/graduate`, `transfer-to-club`, owned clubs lookup, and official attendance read/commands).
