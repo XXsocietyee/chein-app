@@ -67,8 +67,8 @@ enum ReviewedSupportTicketRoute {
               let fields = L19GameReport.formFields(text),
               Set(fields.keys) == ["type", "contact", "orderId", "content"],
               fields["type"] == L19GameReport.type, fields["orderId"] == "",
-              let contact = fields["contact"], (1...L19GameReport.contactLimit).contains(contact.count),
-              let content = fields["content"], (1...L19GameReport.contentLimit).contains(content.count) else { return false }
+              let contact = fields["contact"], (1...L19GameReport.contactLimit).contains(contact.utf16.count),
+              let content = fields["content"], (1...L19GameReport.contentLimit).contains(content.utf16.count) else { return false }
         // Canonical: the same fields encode to the same body, so nothing rides along unseen.
         let canonical = L19GameReportTicket(type: L19GameReport.type, contact: contact, orderId: "", content: content)
         return canonical.formBody == text

@@ -50,6 +50,9 @@ private func complete(_ reason: L19ReportReason = .stuck, note: String = "", con
     #expect(L19GameReport.missing(complete(contact: String(repeating: "1", count: 120))) == nil)
     #expect(L19GameReport.missing(complete(contact: String(repeating: "1", count: 121))) == .contactTooLong)
     #expect(L19GameReport.missing(complete(contact: "138\n0000")) == .contactTooLong)
+    // The server counts UTF-16 units: 61 emoji are 122 units.
+    #expect(L19GameReport.missing(complete(contact: String(repeating: "😀", count: 60))) == nil)
+    #expect(L19GameReport.missing(complete(contact: String(repeating: "😀", count: 61))) == .contactTooLong)
 }
 
 @Test func reportSendsOncePerTap() {
@@ -101,10 +104,22 @@ private func complete(_ reason: L19ReportReason = .stuck, note: String = "", con
     let draft = complete(note: String(repeating: "长", count: 5000))
     let content = L19GameReport.content(draft, pageID: String(repeating: "p", count: 500), appVersion: String(repeating: "9", count: 500),
                                         system: String(repeating: "s", count: 500))
-    #expect(content.count <= L19GameReport.contentLimit)
+    #expect(content.utf16.count <= L19GameReport.contentLimit)
     #expect(!content.contains("页面 Page"))
     #expect(content.contains(String(repeating: "长", count: 500)))
     #expect(!content.contains(String(repeating: "长", count: 501)))
+}
+
+@Test func reportContentIsCutByUTF16AtACharacterBoundary() {
+    let family = "👨‍👩‍👧‍👦"  // one character, 11 UTF-16 units
+    #expect(family.count == 1 && family.utf16.count == 11)
+    #expect(L19GameReport.prefix(family + family, utf16: 21) == family)
+    #expect(L19GameReport.prefix(family + family, utf16: 22) == family + family)
+    #expect(L19GameReport.prefix("abc", utf16: 0) == "")
+    let content = L19GameReport.content(complete(note: String(repeating: family, count: 500)), pageID: nil, appVersion: "1", system: "iOS 17.0.0")
+    #expect(content.utf16.count <= L19GameReport.contentLimit)
+    #expect(content.hasPrefix("游戏 Game: 城市迷雾 (mist)"))
+    #expect(content.hasSuffix("App: 1\n系统 OS: iOS 17.0.0"))
 }
 
 @Test func reportVersions() {
