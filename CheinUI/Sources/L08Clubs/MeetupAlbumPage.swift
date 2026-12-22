@@ -2,6 +2,9 @@ import SwiftUI
 import CheinDesign
 import CheinRoute
 import CheinAssets
+#if canImport(PhotosUI)
+import PhotosUI
+#endif
 
 // MARK: - meetup-album (聚会相册) — the shared photo album of a club meetup after it ended
 //
@@ -39,6 +42,12 @@ struct MeetupAlbumPage: View {
     @State private var filter: String?
     @State private var viewing: MeetupAlbumViewerItem?
     @State private var adding: MeetupAlbumAddItem?
+    /// 加照片 opens the system photo picker directly (no photo-library permission).
+    @State private var picking = false
+    @State private var limitShown = false
+    #if canImport(PhotosUI)
+    @State private var pickedItems: [PhotosPickerItem] = []
+    #endif
     @State private var pageSheet: MeetupAlbumPageSheet?
     @State private var loadingMore = false
     /// A photo tapped while its signed link had run out: opened once the reload is done.
@@ -68,6 +77,20 @@ struct MeetupAlbumPage: View {
             .task(id: reloads) { await load() }
             .sensoryFeedback(.success, trigger: successTick)
             .sheet(item: $pageSheet) { sheet in pageSheetView(sheet) }
+            #if canImport(PhotosUI)
+            .photosPicker(isPresented: $picking, selection: $pickedItems, maxSelectionCount: max(1, remaining),
+                          selectionBehavior: .ordered, matching: .images)
+            .onChange(of: pickedItems) { _, items in
+                // Closing the picker without a choice stays on the album.
+                guard !items.isEmpty, let meetup = album?.meetup else { return }
+                adding = MeetupAlbumAddItem(meetup: meetup, chosen: items.map { MeetupAlbumAdd.chosen($0) })
+                pickedItems = []
+            }
+            #endif
+            .alert(CheinCopy(zh: "每人最多 \(MeetupAlbumLimits.perPerson) 张", en: "Up to \(MeetupAlbumLimits.perPerson) photos each").text(lang),
+                   isPresented: $limitShown) {
+                Button(CheinCopy(zh: "好", en: "OK").text(lang), role: .cancel) {}
+            }
             #if os(iOS)
             .fullScreenCover(item: $viewing) { item in viewer(item) }
             .fullScreenCover(item: $adding) { item in addSheet(item) }
@@ -162,7 +185,7 @@ struct MeetupAlbumPage: View {
     private func actions(_ album: MeetupAlbum) -> some View {
         HStack(spacing: CheinRadius.xs) {
             Button {
-                adding = MeetupAlbumAddItem(meetup: album.meetup)
+                if remaining > 0 { picking = true } else { limitShown = true }
             } label: {
                 Label(CheinCopy(zh: "加照片", en: "Add photos").text(lang), systemImage: "plus")
                     .font(.chein(.body, weight: .semibold))
@@ -309,7 +332,7 @@ struct MeetupAlbumPage: View {
     @ViewBuilder private func addSheet(_ item: MeetupAlbumAddItem) -> some View {
         if let source, let album {
             MeetupAlbumAdd(meetup: item.meetup, source: source, remaining: MeetupAlbumLimits.remaining(alreadyAdded: album.mineCount),
-                           preset: MeetupAlbumAdd.Preset(state: state), onAdded: { added in
+                           initial: item.chosen, preset: MeetupAlbumAdd.Preset(state: state), onAdded: { added in
                 guard var next = self.album else { return }
                 next.photos.append(contentsOf: added)
                 self.album = next
@@ -325,6 +348,9 @@ struct MeetupAlbumPage: View {
     }
 
     // MARK: data
+
+    /// Photos this person may still add (100 per person).
+    private var remaining: Int { MeetupAlbumLimits.remaining(alreadyAdded: album?.mineCount ?? 0) }
 
     private func load() async {
         let src = source ?? MeetupAlbumSources.current(state: state)
@@ -392,8 +418,10 @@ struct MeetupAlbumPage: View {
         case "host-share": pageSheet = .share
         case "notice", "appeal", "appeal-pending", "appeal-kept", "appeal-restored":
             if let first = value.hidden.first { pageSheet = .hidden(first.id) }
-        case "add-none", "add-some", "uploading", "upload-failed":
-            adding = MeetupAlbumAddItem(meetup: value.meetup)
+        case "add-none":
+            picking = true
+        case "add-some", "uploading", "upload-failed":
+            adding = MeetupAlbumAddItem(meetup: value.meetup, chosen: MeetupAlbumAdd.sampleChosen)
         case "removed":
             session.say(MeetupAlbumRemoval.takeDown.doneLine)
         default: break
@@ -439,9 +467,11 @@ struct MeetupAlbumViewerItem: Identifiable, Hashable {
     var id: String { start }
 }
 
-struct MeetupAlbumAddItem: Identifiable, Hashable {
+struct MeetupAlbumAddItem: Identifiable {
     let meetup: MeetupAlbumMeetup
-    var id: String { meetup.id }
+    /// The photos picked in the system picker, in the order they were picked.
+    let chosen: [MeetupAlbumAdd.Chosen]
+    let id = UUID()
 }
 
 enum MeetupAlbumMetric {

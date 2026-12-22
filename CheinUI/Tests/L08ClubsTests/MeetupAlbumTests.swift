@@ -5,7 +5,7 @@ import Testing
 import CheinDesign
 @testable import L08Clubs
 
-// meetup-album: the rules behind the page (filter, counts, who may remove what, the meetup window, the upload queue)
+// meetup-album: the rules behind the page (filter, counts, who may remove what, the upload queue)
 // and the privacy promise that a photo leaves the phone without location data.
 
 private enum MeetupAlbumFixture {
@@ -257,32 +257,6 @@ private enum MeetupAlbumFixture {
     #expect(MeetupAlbumWire.Route.shareRevoke.path == "/api/meetup/album/share/revoke")
     #expect(MeetupAlbumWire.review(MeetupAlbumWire.Review(status: "PENDING", reason: nil, decidedAt: nil)) == .pending)
     #expect(MeetupAlbumWire.review(MeetupAlbumWire.Review(status: "RESTORED", reason: nil, decidedAt: nil)) == .restored)
-}
-
-// MARK: time window
-
-@Test func meetupAlbumWindowListsMeetupPhotosFirst() {
-    let window = MeetupAlbumWindow(start: MeetupAlbumFixture.date("2026-12-19 14:00"), end: MeetupAlbumFixture.date("2026-12-19 17:30"))
-    struct Shot { let id: String; let at: Date? }
-    let shots = [
-        Shot(id: "morning", at: MeetupAlbumFixture.date("2026-12-19 09:10")),
-        Shot(id: "late", at: MeetupAlbumFixture.date("2026-12-19 17:14")),
-        Shot(id: "early-arrival", at: MeetupAlbumFixture.date("2026-12-19 13:40")),
-        Shot(id: "night", at: MeetupAlbumFixture.date("2026-12-19 21:00")),
-        Shot(id: "first", at: MeetupAlbumFixture.date("2026-12-19 14:12")),
-        Shot(id: "undated", at: nil)
-    ]
-    let ordered = window.ordered(shots) { $0.at }
-    #expect(ordered.inWindow.map(\.id) == ["early-arrival", "first", "late"])
-    #expect(ordered.other.map(\.id) == ["night", "morning", "undated"])
-}
-
-@Test func meetupAlbumWindowKeepsHalfAnHourEitherSide() {
-    let window = MeetupAlbumWindow(start: MeetupAlbumFixture.date("2026-12-19 14:00"), end: MeetupAlbumFixture.date("2026-12-19 17:30"))
-    #expect(window.contains(MeetupAlbumFixture.date("2026-12-19 13:30")))
-    #expect(window.contains(MeetupAlbumFixture.date("2026-12-19 18:00")))
-    #expect(window.contains(MeetupAlbumFixture.date("2026-12-19 13:29")) == false)
-    #expect(window.contains(MeetupAlbumFixture.date("2026-12-19 18:01")) == false)
 }
 
 // MARK: upload queue

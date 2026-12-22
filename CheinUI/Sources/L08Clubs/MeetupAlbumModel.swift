@@ -312,33 +312,6 @@ enum MeetupAlbumRemoval: Hashable, Sendable {
     }
 }
 
-/// The meetup time window: photos taken in it are listed first when adding photos.
-struct MeetupAlbumWindow: Hashable, Sendable {
-    var start: Date
-    var end: Date
-    /// Photos a little before the start or after the end still count (people arrive early and linger).
-    var slack: TimeInterval = 30 * 60
-
-    func contains(_ date: Date) -> Bool {
-        date >= start.addingTimeInterval(-slack) && date <= end.addingTimeInterval(slack)
-    }
-
-    /// In-window photos first (oldest first, the order they were taken), then the rest (newest first). Photos with no
-    /// date go last.
-    func ordered<T>(_ items: [T], date: (T) -> Date?) -> (inWindow: [T], other: [T]) {
-        var inside: [(T, Date)] = []
-        var outside: [(T, Date)] = []
-        var undated: [T] = []
-        for item in items {
-            guard let d = date(item) else { undated.append(item); continue }
-            if contains(d) { inside.append((item, d)) } else { outside.append((item, d)) }
-        }
-        inside.sort { $0.1 < $1.1 }
-        outside.sort { $0.1 > $1.1 }
-        return (inside.map { $0.0 }, outside.map { $0.0 } + undated)
-    }
-}
-
 /// One photo on its way up. The queue keeps the order the author picked.
 struct MeetupAlbumUpload: Identifiable, Hashable, Sendable {
     enum Phase: Hashable, Sendable {

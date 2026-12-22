@@ -316,12 +316,6 @@ final class MeetupAlbumSample: MeetupAlbumSource {
         return f.date(from: text)
     }
 
-    /// The prototype's "那天你拍了 6 张" list for the add sheet in previews (no photo library in CheinHost).
-    static let day: [(path: String, time: String)] = [
-        ("flavor-tour.jpg", "2026-12-19 14:12"), ("home-bg.jpg", "2026-12-19 14:20"), ("shanghai-slice.jpg", "2026-12-19 15:02"),
-        ("city-camera.jpg", "2026-12-19 16:05"), ("midlife-day.jpg", "2026-12-19 16:31"), ("heat-escape.jpg", "2026-12-19 17:14")
-    ]
-
     func load(activityID: String?) async -> MeetupAlbumLoad {
         switch state {
         case "loading":
