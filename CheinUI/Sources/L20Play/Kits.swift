@@ -1454,7 +1454,7 @@ struct ScanKit: View {
 
     /// No camera to scan with: refused, restricted, or a device without DataScanner (CheinHost `scan-denied`).
     private var cameraOff: Bool { forcedDenied || refused || KitSensors.cameraDenied }
-    private var noScanner: Bool { !KitSensors.scannerAvailable && !KitSensors.fixture }
+    private var noScanner: Bool { !KitSensors.scannerAvailable && !KitSensors.scriptedFallback }
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
