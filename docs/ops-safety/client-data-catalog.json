@@ -897,6 +897,24 @@
       "purpose": "App Group shared defaults: next-stop snapshot (topic, stop name, distance) read by the Live Activity / widget extension",
       "retention": "until QuestNextStopSnapshot.lifetime passes or the play context is cleared",
       "deletion": "cleared on run end / play context clear; removed with the app"
+    },
+    {
+      "file": "Core/HeadsUpSafetyLayer.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "r17-L16 heads-up safety layer: one Bool that the walking tap reminder was already shown on this device",
+      "retention": "until the app is deleted",
+      "deletion": "removed with the app"
+    },
+    {
+      "file": "Core/PlayNodesOfflineCache.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "r17-L16 city orientation offline copy: the last accepted /api/play/nodes payload per account + play session, opened read-only when the nodes read fails offline",
+      "retention": "replaced by the next accepted nodes read of the same session; Caches directory (the system may purge it)",
+      "deletion": "pending (system Caches purge or app deletion)"
     }
   ]
 }
