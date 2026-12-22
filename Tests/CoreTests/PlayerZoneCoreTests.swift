@@ -99,4 +99,38 @@ final class PlayerZoneCoreTests: XCTestCase {
         XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12 08:40:00.123", zone: shanghai), "2026-12-12")
         XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "soon", zone: shanghai), "")
     }
+
+    // MARK: order times (OrderLifecycleTime.display, ProfileOrder.sourceTimeline; the order detail opened from a topic)
+
+    private func order(_ fields: String) throws -> ProfileOrder {
+        try JSONDecoder().decode(ProfileOrder.self, from: Data(("{\"id\":1," + fields + "}").utf8))
+    }
+
+    func testOrderDisplayDefaultStaysBeijingAndTakesThePhoneZone() {
+        XCTAssertEqual(OrderLifecycleTime.display("2026-12-12 08:40:00"), "2026-12-12 08:40")
+        XCTAssertEqual(OrderLifecycleTime.display("2026-12-12 08:40:00", zone: shanghai), "2026-12-12 08:40")
+        XCTAssertEqual(OrderLifecycleTime.display("2026-12-12 08:40:00", zone: newYork), "2026-12-11 19:40")
+        // A day without a time is a server day in every zone (rule 3); 10 digits are epoch seconds, not a day.
+        XCTAssertEqual(OrderLifecycleTime.display("2026-12-12", zone: newYork), "2026-12-12 00:00")
+        XCTAssertEqual(OrderLifecycleTime.display("1797036000", zone: newYork), "2026-12-11 19:40")
+    }
+
+    func testOrderTimelineNewYorkEveningIsOnThePhoneClock() throws {
+        let row = try order(#""registrationStatus":2,"paymentStatus":2,"verificationStatus":1,"payableAmount":20,"createTime":"2026-12-12 08:40:00","paymentTime":"2026-12-12 08:41:00","firstSuccessfulScanAt":"2026-12-12 13:30:00","verificationTime":"2026-12-12 13:31:00","expiresAt":"2026-12-31 23:59:00""#)
+        let now = try XCTUnwrap(OrderLifecycleTime.date("2026-12-20 12:00:00"))
+        XCTAssertEqual(row.sourceTimeline(now: now, zone: newYork).map(\.time),
+                       ["2026-12-11 19:40", "2026-12-11 19:41", "2026-12-12 00:30", "2026-12-12 00:31"])
+        XCTAssertEqual(row.sourcePaymentTimeText(zone: newYork), "2026-12-11 19:41")
+        XCTAssertEqual(row.sourceVerificationTimeText(zone: newYork), "2026-12-12 00:31")
+        // The validity end is a server deadline: Beijing on every phone.
+        XCTAssertEqual(row.sourceExpiresAtText, "2026-12-31 23:59")
+    }
+
+    func testOrderTimelineShanghaiIsUnchanged() throws {
+        let row = try order(#""registrationStatus":2,"paymentStatus":2,"verificationStatus":1,"payableAmount":20,"createTime":"2026-12-12 08:40:00","paymentTime":"2026-12-12 08:41:00","firstSuccessfulScanAt":"2026-12-12 13:30:00","verificationTime":"2026-12-12 13:31:00""#)
+        let now = try XCTUnwrap(OrderLifecycleTime.date("2026-12-20 12:00:00"))
+        XCTAssertEqual(row.sourceTimeline(now: now, zone: shanghai).map(\.time),
+                       ["2026-12-12 08:40", "2026-12-12 08:41", "2026-12-12 13:30", "2026-12-12 13:31"])
+        XCTAssertEqual(row.sourcePaymentTimeText(zone: shanghai), "2026-12-12 08:41")
+    }
 }

@@ -646,15 +646,16 @@ import SwiftUI
         .accessibilityIdentifier("orderLifecycle.amount")
     }
 
-    private func civil(_ raw: String?) -> String? {
-        guard let shown = OrderLifecycleTime.display(raw, locale: locale), !shown.isEmpty else { return nil }
+    /// Beijing by default (event times, refund and pay deadlines); the progress steps pass the phone's zone (rule 1).
+    private func civil(_ raw: String?, zone: TimeZone = OrderLifecycleTime.beijing) -> String? {
+        guard let shown = OrderLifecycleTime.display(raw, locale: locale, zone: zone), !shown.isEmpty else { return nil }
         return shown
     }
 
     private func progressSteps(_ detail: OrderLifecycleDetail) -> [OrderProgressStep] {
         let state = detail.summary().state
         func step(_ id: String, _ title: Text, _ raw: String?, _ done: Bool) -> OrderProgressStep {
-            OrderProgressStep(id: id, title: title, time: civil(raw), done: done)
+            OrderProgressStep(id: id, title: title, time: civil(raw, zone: .autoupdatingCurrent), done: done)
         }
         let created = step("created", Text("orderLifecycle.timeline.created"), detail.createTime, true)
         let paid = detail.paymentStatus == 2 || state == .refunding || state == .refunded

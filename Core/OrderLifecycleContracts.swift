@@ -258,18 +258,27 @@ public enum OrderLifecycleTime {
         }
         return nil
     }
-    public static func display(_ raw: String?) -> String? {
+    /// Beijing time: the default of `display`, for server days and deadlines (validity, refund deadline, pay
+    /// deadline, points and wallet statements).
+    public static let beijing = TimeZone(secondsFromGMT: 8 * 3600)!
+
+    /// `yyyy-MM-dd HH:mm` in `zone`. The default stays Beijing; pass the phone's zone
+    /// (`TimeZone.autoupdatingCurrent`) only for what happened to the player: created, paid, scanned, verified,
+    /// refunded. A day without a time (`yyyy-MM-dd`) is a server day and stays in Beijing in every zone.
+    public static func display(_ raw: String?, zone: TimeZone = beijing) -> String? {
         guard let date = date(raw) else { return nil }
+        let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let dayOnly = text.count == 10 && text.contains("-")  // `yyyy-MM-dd`; 10 digits are epoch seconds
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        formatter.timeZone = dayOnly ? beijing : zone
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         return formatter.string(from: date)
     }
     /// i18n r2: `display` for the reader's locale. Chinese is byte-identical; other languages read
-    /// `Nov 27, 2026, 3:05 PM` on the same China wall clock (no zone shift).
-    public static func display(_ raw: String?, locale: Locale) -> String? {
-        display(raw).map { LocaleDisplay.civil($0, locale: locale) }
+    /// `Nov 27, 2026, 3:05 PM` on the same wall clock as `display(_:zone:)`.
+    public static func display(_ raw: String?, locale: Locale, zone: TimeZone = beijing) -> String? {
+        display(raw, zone: zone).map { LocaleDisplay.civil($0, locale: locale) }
     }
 }
 
