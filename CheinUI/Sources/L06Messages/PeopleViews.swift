@@ -538,16 +538,8 @@ struct FriendProfileView: View {
             } else {
             L06PeopleEmpty(
                 icon: "exclamationmark.triangle",
-                title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"),
-                detail: CheinCopy(zh: "没有找到这位玩家", en: "Couldn't find this player"),
-                actionTitle: CheinCopy(zh: "返回", en: "Back")
-            ) {
-                if session.canGoBack {
-                    session.back()
-                } else {
-                    session.toast("已经是第一页", "You're already on the first page", haptic: .selection)
-                }
-            }
+                title: CheinCopy(zh: "没有找到这位玩家", en: "Can't find this player")
+            )
             }
             Spacer(minLength: 0)
         }
@@ -854,7 +846,7 @@ struct BlockedUsersView: View {
                     if liveFailed == "signed-out" {
                         L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"))
                     } else if liveFailed != nil {
-                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单没能加载", en: "Couldn't load your blocked list"),
+                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单加载失败", en: "Couldn't load blocked list"),
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }

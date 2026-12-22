@@ -67,7 +67,7 @@ struct U3ChannelInfoManageView: View {
                 .allowsHitTesting(false)
         case "error":
             ContentUnavailableView {
-                Label(CheinCopy(zh: "没能打开管理", en: "Couldn't open Manage").text(lang), systemImage: "exclamationmark.triangle")
+                Label(CheinCopy(zh: "群管理加载失败", en: "Couldn't load group settings").text(lang), systemImage: "exclamationmark.triangle")
             } description: {
                 Text(CheinCopy(zh: "网络开小差了，稍后再试", en: "Network hiccup. Try again later.").text(lang))
             } actions: {
