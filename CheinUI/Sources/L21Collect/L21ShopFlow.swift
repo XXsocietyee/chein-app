@@ -183,7 +183,13 @@ final class L21ShopFlow: ObservableObject {
 
     // MARK: camera and AR
 
-    func cameraRefused() { phase = .noCamera }
+    /// A late no to the camera only matters while the camera is in use; it never replaces the code page or an answer.
+    func cameraRefused() {
+        switch phase {
+        case .seeking, .placed, .tooDark: phase = .noCamera
+        default: break
+        }
+    }
     func tracking(lowLight: Bool) {
         if case let .seeking(now) = phase, now != lowLight { phase = .seeking(lowLight: lowLight) }
     }

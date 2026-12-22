@@ -149,6 +149,31 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(flow.phase == .gone)
 }
 
+// A late no to the camera changes only the camera pages (review point 6).
+@MainActor @Test func aLateCameraNoOnlyStopsTheCamera() async {
+    let seeking = L21ShopFlow(itemID: "42", source: L21ShopFake())
+    await seeking.load(arSupported: true)
+    #expect(seeking.phase == .seeking(lowLight: false))
+    seeking.cameraRefused()
+    #expect(seeking.phase == .noCamera)
+
+    let placed = await placedFlow(L21ShopFake())
+    placed.cameraRefused()
+    #expect(placed.phase == .noCamera)
+
+    let coding = await placedFlow(L21ShopFake())
+    coding.openCode()
+    coding.code = "AB3"
+    coding.cameraRefused()
+    #expect(coding.phase == .code(.asked))
+    #expect(coding.code == "AB3")
+
+    let taken = await placedFlow(L21ShopFake())
+    await taken.take(with: goodFix)
+    taken.cameraRefused()
+    #expect(taken.phase == .found(L21ShopFake.found))
+}
+
 // MARK: the tick
 
 @MainActor @Test func theTickIsOffAtEveryStart() async {
