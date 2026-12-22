@@ -37,11 +37,28 @@ public struct JourneyContentService {
             capability: .journeyChecks, token: review.session.token))
     }
     public func companion(scope: PlaySessionScope, token: String) async throws -> String? {
+        try await companionReactiveLine(scope: scope, token: token)?.bubbleText
+    }
+    /// L13: same read as `companion`, keeping the reactive speaker / line identity for the renderer.
+    /// Named apart from r17-L10's `companionLine(scope:event:nodeID:castID:token:)` so the two lanes never
+    /// produce an ambiguous overload; after the L10 merge this becomes a parse of that single fetch (see L13.md).
+    public func companionReactiveLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
         guard readsEnabled else { throw PlayExperienceError.disabled }
         guard scope.isValid else { throw APIError.invalidRequest }
         let raw = try await api.request("api/play/companionLine", query: scope.fields, capability: .reads, token: token)
-        let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return line.isEmpty ? nil : line
+        return ReactiveLine.companion(raw)
+    }
+    /// L13 `POST /api/play/reactive/line`: non-judgement concepts only. `nil` = keep the caller's own copy.
+    public func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil,
+                             token: String) async throws -> ReactiveLine? {
+        guard readsEnabled else { throw PlayExperienceError.disabled }
+        guard scope.isValid, ReactiveVocabulary.clientConcepts.contains(concept),
+              ReactiveVocabulary.channels.contains(channel), nodeID.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
+        var form = scope.fields
+        form["concept"] = concept; form["channel"] = channel
+        if let nodeID { form["nodeId"] = String(nodeID) }
+        let raw = try await api.request("api/play/reactive/line", form: form, capability: .reads, token: token)
+        return ReactiveLine(wire: raw["reactiveLine"])
     }
     /// r17-L10 #15: cast reaction via L13 `POST /api/play/reactive/line` (channel `npc`, facts read server-side).
     /// `nil` = no rule matched or the endpoint is absent (older server): stay silent. Collapses into L13's
