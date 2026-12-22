@@ -99,12 +99,12 @@ public struct L19PlayStation: Sendable, Equatable {
     /// it opens the app's full station page (`L19GamesData.l19StationPage`), as MP pages/play opens advanced-game.
     public let kit: Bool
     /// ui-1 play-story: the station's playkit is a branch (`branch:choose`); it opens the fork card.
-    public let fork: Bool
+    public private(set) var fork: Bool
     /// The chapter the station belongs to (`chapterId`), for the chapter narration; nil when the server sends none.
     public let chapterID: Int?
     /// ui-1 play-story: the branch was read this launch, still open and not chosen (the player closed the card). Only
     /// then the story shows the entry card; a branch not read yet or already ended draws none.
-    public let forkOpen: Bool
+    public private(set) var forkOpen: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
@@ -130,17 +130,19 @@ public struct L19PlayStation: Sendable, Equatable {
 
     /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base
     /// task follow).
+    /// Copies the value and changes only the fork fields, so fields added later are never reset.
     public func withoutFork() -> L19PlayStation {
-        L19PlayStation(id: id, name: name, address: address, story: story, passed: passed, done: done, locked: locked, lockReason: lockReason,
-                       task: task, question: question, options: options, needsArrival: needsArrival, arrived: arrived, kit: kit,
-                       fork: false, chapterID: chapterID, forkOpen: false)
+        var copy = self
+        copy.fork = false
+        copy.forkOpen = false
+        return copy
     }
 
     /// The same station with its branch read as open and not chosen yet (the entry card shows).
     public func withOpenFork() -> L19PlayStation {
-        L19PlayStation(id: id, name: name, address: address, story: story, passed: passed, done: done, locked: locked, lockReason: lockReason,
-                       task: task, question: question, options: options, needsArrival: needsArrival, arrived: arrived, kit: kit,
-                       fork: fork, chapterID: chapterID, forkOpen: fork)
+        var copy = self
+        copy.forkOpen = fork
+        return copy
     }
 
     /// The story's entry card (先不选 · 还没选) is drawn for this station.
@@ -195,7 +197,7 @@ public struct L19PlayRead: Sendable, Equatable {
     public let summary: String
     public let mode: L19PlayMode
     public let availability: L19PlayAvailability
-    public let stations: [L19PlayStation]
+    public private(set) var stations: [L19PlayStation]
     public let doneCount: Int
     /// The activity to sign up for when `availability == .registrationRequired`.
     public let activityID: Int?
@@ -236,10 +238,11 @@ public struct L19PlayRead: Sendable, Equatable {
     }
 
     /// The same read with other stations (used by the live side to close ended forks).
+    /// Copies the value and changes only `stations`, so fields added later are never reset.
     public func replacingStations(_ stations: [L19PlayStation]) -> L19PlayRead {
-        L19PlayRead(scope: scope, title: title, summary: summary, mode: mode, availability: availability, stations: stations,
-                    doneCount: doneCount, activityID: activityID, canSubmit: canSubmit, submission: submission,
-                    narrations: narrations, decisions: decisions)
+        var copy = self
+        copy.stations = stations
+        return copy
     }
 
     /// The same read with what this launch learned about the branch kits: an `ended` station is no longer a fork (its

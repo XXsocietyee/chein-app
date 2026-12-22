@@ -168,6 +168,8 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     }
 
     private func tick(_ time: CMTime, item: AVPlayerItem) {
+        // A tick queued before `stop()` / a new item must not put the chapter back on the lock screen.
+        guard player?.currentItem === item else { return }
         let seconds = time.seconds
         if seconds.isFinite { position = seconds }
         let total = item.duration.seconds
