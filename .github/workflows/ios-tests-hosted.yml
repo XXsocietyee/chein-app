@@ -217,15 +217,16 @@ jobs:
           path: |
             .build
             !.build/**/QuestifyCoreLinuxTestRunner
-          key: core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift') }}
-          restore-keys: |
-            core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-
+        # No broader restore key: swift-crypto has `#if canImport(CryptoKit)`, so it must never be
+        # recompiled next to the CryptoKit shim of an older build. A new manifest or pin starts clean.
+          key: core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift', 'Tests/LinuxShims/fetch_swift_crypto.sh') }}
       - name: swift build (Debug)
         id: build
         run: |
           set +e
           mkdir -p results logs
           start=$(date +%s)
+          bash Tests/LinuxShims/fetch_swift_crypto.sh || exit 1
           # Pass 1: Core and the tests as usual. SwiftPM then writes its XCTest list, which does not
           # compile for @MainActor classes with sync and async tests (Swift 6.3 on Linux), so this
           # pass ends red at that one generated file. Real compile errors show up here.

@@ -12,7 +12,9 @@ var swiftSettings: [SwiftSetting] = []
 #if os(Linux)
 // Linux only (CI early signal, see Tests/LinuxShims/README.md). On macOS and in Xcode none of
 // this exists: the package keeps exactly the two targets below and has no dependency.
-packageDependencies = [.package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0")]
+// apple/swift-crypto 5.4.0, cloned at a fixed commit by Tests/LinuxShims/fetch_swift_crypto.sh
+// (the contract checks allow no remote package in this file).
+packageDependencies = [.package(path: ".build/linux-deps/swift-crypto")]
 extraTargets = [
     .target(name: "CryptoKit", dependencies: [.product(name: "Crypto", package: "swift-crypto")], path: "Tests/LinuxShims/CryptoKit"),
     .target(name: "Combine", path: "Tests/LinuxShims/Combine"),
