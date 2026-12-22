@@ -146,7 +146,7 @@ import XCTest
         let a = Anchors(), b = Blobs(), k = key(try session()), one = try journal(a, b), two = try journal(a, b)
         let initial = try await one.prepare(intent(), key: k)
         await b.pauseRead(); let reading = Task { try await one.read(k) }
-        for _ in 0..<1_000 { if await b.isReadSuspended() { break }; await Task.yield() }
+        await waitUntil("b.isReadSuspended()") { await b.isReadSuspended() }
         let suspended = await b.isReadSuspended(); XCTAssertTrue(suspended)
         _ = try await two.transition(initial, to: .dispatching, key: k)
         await b.resumeRead(); await fails { _ = try await reading.value }

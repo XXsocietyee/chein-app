@@ -139,7 +139,7 @@ import FoundationNetworking
         let h = try harness(); await h.actions.refresh(); try h.actions.begin(.use, contentID: "tea")
         h.http.pauseResponse = true
         let work = Task { await h.actions.confirm() }
-        for _ in 0..<1_000 { if h.http.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("h.http.isAwaitingResponse") { h.http.isAwaitingResponse }
         XCTAssertTrue(h.http.isAwaitingResponse)
         h.identity.value = try session(account: 12)
         h.http.resumeResponse(); await work.value
@@ -151,7 +151,7 @@ import FoundationNetworking
         let h = try harness(); await h.actions.refresh(); try h.actions.begin(.use, contentID: "tea")
         h.http.pauseResponse = true
         let work = Task { await h.actions.confirm() }
-        for _ in 0..<1_000 { if h.http.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("h.http.isAwaitingResponse") { h.http.isAwaitingResponse }
         XCTAssertTrue(h.http.isAwaitingResponse)
         h.actions.suspend(); h.http.resumeResponse(); await work.value
         XCTAssertNil(h.actions.facts); XCTAssertEqual(h.actions.phase, .stale)
@@ -163,7 +163,7 @@ import FoundationNetworking
         let h = try harness(); await h.actions.refresh(); try h.actions.begin(.use, contentID: "tea")
         h.http.pauseResponse = true
         let work = Task { await h.actions.confirm() }
-        for _ in 0..<1_000 { if h.http.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("h.http.isAwaitingResponse") { h.http.isAwaitingResponse }
         XCTAssertTrue(h.http.isAwaitingResponse)
         work.cancel(); h.http.resumeResponse(); await work.value
         XCTAssertEqual(h.actions.phase, .unknown); XCTAssertEqual(posts(h).count, 1)

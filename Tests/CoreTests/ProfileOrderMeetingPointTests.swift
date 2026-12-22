@@ -124,7 +124,7 @@ import XCTest
         let task = Task { await model.confirm(review,current:{c},open:{_ in
             calls += 1; return await withCheckedContinuation { pending = $0 }
         }) }
-        for _ in 0..<100 where pending == nil { await Task.yield() }
+        await waitUntil("pending is set") { pending != nil }
         let continuation = try XCTUnwrap(pending); model.retire()
         continuation.resume(returning:true); await task.value
         XCTAssertEqual(calls,1); XCTAssertNil(model.outcome); XCTAssertNil(model.review)

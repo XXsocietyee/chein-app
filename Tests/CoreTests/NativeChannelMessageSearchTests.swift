@@ -25,9 +25,9 @@ import XCTest
     func testOlderQueryResponseCannotPolluteNewQuery() async throws {
         let client = MessageSearchSuspendedClient(), model = NativeChannelMessageSearch(client: client)
         let old = Task { await model.replace(.init(keyword: "old")) }
-        for _ in 0..<100 where client.pending.count < 1 { await Task.yield() }
+        await waitUntil("client.pending.count reaches 1") { client.pending.count >= 1 }
         let new = Task { await model.replace(.init(keyword: "new")) }
-        for _ in 0..<100 where client.pending.count < 2 { await Task.yield() }
+        await waitUntil("client.pending.count reaches 2") { client.pending.count >= 2 }
         guard client.pending.count == 2 else { XCTFail("Search did not reach the controlled transport"); old.cancel(); new.cancel(); return }
         client.pending[1].1.resume(returning: try page("new result", id: "7")); await new.value
         client.pending[0].1.resume(returning: try page("old result", id: "8")); await old.value
@@ -37,7 +37,7 @@ import XCTest
     func testIdentityChangeDiscardsPendingSearchPayload() async throws {
         let client = MessageSearchSuspendedClient(), model = NativeChannelMessageSearch(client: client)
         let task = Task { await model.replace(.init(keyword: "query")) }
-        for _ in 0..<100 where client.pending.isEmpty { await Task.yield() }
+        await waitUntil("client.pending has an entry") { !client.pending.isEmpty }
         guard let pending = client.pending.first else { XCTFail("Missing controlled request"); task.cancel(); return }
         client.identity = .init(accountID: 4, epoch: 2)
         pending.1.resume(returning: try page("former owner secret", id: "8")); await task.value

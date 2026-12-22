@@ -37,7 +37,7 @@ import XCTest
         try session.replace(path: path, expected: before, replacement: .object(["op": .string("HAS_TAG"), "value": .string("tag.open")]), revision: session.document.revision)
     }
     private func waitForReader(_ reader: Reader) async {
-        for _ in 0..<100 where reader.continuation == nil { await Task.yield() }
+        await waitUntil("reader.continuation is set") { reader.continuation != nil }
         XCTAssertNotNil(reader.continuation)
     }
     func testOriginalLocalSaverReceivesWholeGraphAndLocalSavedIsNotServerSuccess() async throws {

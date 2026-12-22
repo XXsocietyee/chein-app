@@ -54,7 +54,7 @@ import XCTest
         let coordinator = OrderLifecycleCoordinator(reader: reader)
         let current = Task { @MainActor in await coordinator.load(id: 9701) }
         // A bounded cooperative wait prevents a broken test from waiting forever.
-        for _ in 0..<100 where reader.continuation == nil { await Task.yield() }
+        await waitUntil("reader.continuation is set") { reader.continuation != nil }
         guard let pending = reader.continuation else {
             current.cancel()
             XCTFail("Current read did not start")

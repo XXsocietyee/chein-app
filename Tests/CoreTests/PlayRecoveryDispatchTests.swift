@@ -101,7 +101,7 @@ import FoundationNetworking
         let model = try coordinator(transport, recovery: recovery, current: { current })
         await model.load(); let review = try model.review(nodeID: 701, evidence: .answer("synthetic"))
         transport.pauseResponse = true; let submission = Task { await model.submit(review) }
-        for _ in 0..<1_000 { if transport.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("transport.isAwaitingResponse") { transport.isAwaitingResponse }
         XCTAssertTrue(transport.isAwaitingResponse)
         current = try session(epoch: 2); model.invalidate(); transport.resumeResponse(); await submission.value
         XCTAssertTrue(transport.observedCancellation); XCTAssertNil(model.reward)
@@ -114,7 +114,7 @@ import FoundationNetworking
             let model = try coordinator(transport, recovery: storage, current: { current })
             await model.load(); let review = try model.review(nodeID: 701, evidence: .answer("synthetic"))
             storage.pausePrepare = true; let submission = Task { await model.submit(review) }
-            for _ in 0..<1_000 { if storage.waiting != nil { break }; await Task.yield() }
+            await waitUntil("storage.waiting is set") { storage.waiting != nil }
             XCTAssertNotNil(storage.waiting)
             if cancel { submission.cancel() } else { model.invalidate() }
             storage.resume(); await submission.value
@@ -128,7 +128,7 @@ import FoundationNetworking
             let model = try coordinator(transport, recovery: storage, current: { current })
             await model.load(); let review = try model.review(nodeID: 701, evidence: .answer("synthetic"))
             storage.pauseRead = true; let submission = Task { await model.submit(review) }
-            for _ in 0..<1_000 { if storage.waiting != nil { break }; await Task.yield() }
+            await waitUntil("storage.waiting is set") { storage.waiting != nil }
             XCTAssertNotNil(storage.waiting); await model.submit(review)
             if cancel { submission.cancel() } else { model.invalidate() }
             storage.resume(); await submission.value
@@ -152,7 +152,7 @@ import FoundationNetworking
         let model = try coordinator(transport, recovery: storage, current: { current })
         await model.load(); let review = try model.review(nodeID: 701, evidence: .answer("synthetic"))
         storage.pauseRead = true; let submission = Task { await model.submit(review) }
-        for _ in 0..<1_000 { if storage.waiting != nil { break }; await Task.yield() }
+        await waitUntil("storage.waiting is set") { storage.waiting != nil }
         XCTAssertNotNil(storage.waiting); current = try session(epoch: 2, token: "synthetic-new-token")
         storage.resume(); await submission.value
         XCTAssertTrue(transport.requests.allSatisfy { $0.httpMethod == "GET" }); XCTAssertNil(model.snapshot)
@@ -199,7 +199,7 @@ import FoundationNetworking
         let model = try coordinator(transport, recovery: PlayMemoryCompletionRecovery(), paused: paused, current: { current })
         await model.load(); await model.restoreRun(); model.startRun(now: 0); transport.pauseResponse = true
         let save = Task { await model.pauseRun(now: 12, savedAt: 100) }
-        for _ in 0..<1_000 { if transport.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("transport.isAwaitingResponse") { transport.isAwaitingResponse }
         XCTAssertTrue(transport.isAwaitingResponse); model.invalidate(); transport.resumeResponse(); await save.value
         XCTAssertTrue(transport.observedCancellation)
         let pending = try await paused.read(key: PlayRunStorageKey.make(session: current, scope: .activity(41))); XCTAssertEqual(pending.value?.pendingRemote, true)
@@ -214,7 +214,7 @@ import FoundationNetworking
         await second.load(); let review = try second.review(nodeID: 701, evidence: .answer("synthetic"))
         transport.responses["/api/play/answer"] = .reply(Data(#"{"code":401}"#.utf8), 200); transport.pauseResponse = true
         let submission = Task { await second.submit(review) }
-        for _ in 0..<1_000 { if transport.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("transport.isAwaitingResponse") { transport.isAwaitingResponse }
         current = try session(epoch: 2); second.invalidate(); transport.resumeResponse(); await submission.value
         XCTAssertEqual(revoked, 1); XCTAssertNil(second.reward)
         let third = PlayExperienceCoordinator(scope: .activity(41), service: try service(transport), recovery: PlayMemoryCompletionRecovery(), pausedStorage: PlayMemoryPausedStorage(), currentSession: { current }, onUnauthorized: { _ in revoked += 1 })

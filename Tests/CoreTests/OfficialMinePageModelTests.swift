@@ -164,7 +164,7 @@ import XCTest
         reader.result = .success(try published(#"{"events":[],"broadcasts":[]}"#))
         let coordinator = OfficialMinePageCoordinator()
         let first = Task { await coordinator.reload(using: reader) }
-        for _ in 0..<200 where reader.release == nil { await Task.yield() }
+        await waitUntil("reader.release is set") { reader.release != nil }
         let gate = try XCTUnwrap(reader.release)
         reader.result = .success(try published(#"{"events":[{"id":8,"title":"Later","status":1}],"broadcasts":[]}"#))
         reader.publish = false

@@ -103,7 +103,7 @@ import FoundationNetworking
         let r = try PrivateReadDenialRig(); await r.goal.load()
         r.wire.hold = true
         let old = Task { await r.goal.load(more: true) }
-        for _ in 0..<100 { if r.wire.held != nil { break }; await Task.yield() }
+        await waitUntil("r.wire.held is set") { r.wire.held != nil }
         XCTAssertNotNil(r.wire.held)
         r.goal.suspend(); r.goal.resume(); r.wire.hold = false; r.wire.offset = 100; await r.goal.load()
         XCTAssertEqual(r.goal.rows.map(\.id), ["122"])

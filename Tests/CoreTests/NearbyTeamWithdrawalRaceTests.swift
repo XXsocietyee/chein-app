@@ -32,13 +32,8 @@ import XCTest
         {"code":200,"data":[{"teamId":502,"applyStatus":"\(status)","applyExpireTime":"\(expiry)"}]}
         """
     }
-    private func waitUntil(_ predicate: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
-        for _ in 0..<1_000 {
-            if predicate() { return }
-            await Task.yield()
-        }
-        XCTFail("Expected fake transport suspension was not reached", file: file, line: line)
-        throw NearbyWithdrawalTestFailure.timedOut
+    private func waitFor(_ predicate: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        guard await waitUntil("the fake transport to reach the expected state", file: file, line: line) { predicate() } else { throw NearbyWithdrawalTestFailure.timedOut }
     }
 
     func testAcknowledgedWithdrawSuppressesRepeatedPendingReadsAndActiveCount() async throws {
@@ -238,7 +233,7 @@ import XCTest
         model.prepare(.withdraw(teamID)); let review = try XCTUnwrap(model.review)
         write.suspendNext = true
         let first = Task { await model.confirm(review) }
-        try await waitUntil { write.reviews.count == 1 }
+        try await waitFor { write.reviews.count == 1 }
         await model.confirm(review)
         XCTAssertEqual(write.reviews.count, 1)
         write.complete(.acknowledged(expiry: nil)); await first.value
@@ -252,7 +247,7 @@ import XCTest
         await model.loadNearby(context)
         read.suspendNext = true
         let oldRead = Task { await model.loadNearby(context) }
-        try await waitUntil { read.requests.count == 2 }
+        try await waitFor { read.requests.count == 2 }
         model.leave(); model.resume()
         _ = try await withdraw(model)
         read.complete(NearbyTeamSyntheticFixtures.teams); await oldRead.value
@@ -266,11 +261,11 @@ import XCTest
         model.prepare(.withdraw(teamID)); let review = try XCTUnwrap(model.review)
         write.suspendNext = true
         let mutation = Task { await model.confirm(review) }
-        try await waitUntil { write.reviews.count == 1 }
+        try await waitFor { write.reviews.count == 1 }
         model.leave(); model.resume()
         read.suspendNext = true
         let newerRead = Task { await model.loadNearby(context) }
-        try await waitUntil { read.requests.count == 2 }
+        try await waitFor { read.requests.count == 2 }
         write.complete(.acknowledged(expiry: nil)); await mutation.value
         XCTAssertTrue(model.busy)
         XCTAssertFalse(model.uncertain)
@@ -285,7 +280,7 @@ import XCTest
         model.prepare(.withdraw(teamID)); let review = try XCTUnwrap(model.review)
         write.suspendNext = true
         let mutation = Task { await model.confirm(review) }
-        try await waitUntil { write.reviews.count == 1 }
+        try await waitFor { write.reviews.count == 1 }
         model.leave(); model.resume()
         await model.loadMine()
         XCTAssertTrue(model.myApplications.contains { $0.id == teamID })
@@ -301,7 +296,7 @@ import XCTest
         model.prepare(.withdraw(teamID)); let review = try XCTUnwrap(model.review)
         write.suspendNext = true
         let mutation = Task { await model.confirm(review) }
-        try await waitUntil { write.reviews.count == 1 }
+        try await waitFor { write.reviews.count == 1 }
         model.leave(); model.resume()
         read.nextJSON = team("JOINED"); await model.loadNearby(context)
         read.nextJSON = application("REJECTED"); await model.loadMine()
@@ -317,7 +312,7 @@ import XCTest
         model.prepare(.apply(teamID)); let review = try XCTUnwrap(model.review)
         write.suspendNext = true
         let mutation = Task { await model.confirm(review) }
-        try await waitUntil { write.reviews.count == 2 }
+        try await waitFor { write.reviews.count == 2 }
         model.leave(); model.resume()
         write.complete(.acknowledged(expiry: nil)); await mutation.value
         await model.loadNearby(context); await model.loadMine()
@@ -333,7 +328,7 @@ import XCTest
             model.prepare(.apply(teamID)); let review = try XCTUnwrap(model.review)
             write.suspendNext = true
             let mutation = Task { await model.confirm(review) }
-            try await waitUntil { write.reviews.count == 2 }
+            try await waitFor { write.reviews.count == 2 }
             model.leave(); model.resume()
             read.nextJSON = team(value); await model.loadNearby(context)
             write.complete(.acknowledged(expiry: nil)); await mutation.value
@@ -378,7 +373,7 @@ import XCTest
         model.prepare(.withdraw(teamID)); let review = try XCTUnwrap(model.review)
         write.suspendNext = true
         let mutation = Task { await model.confirm(review) }
-        try await waitUntil { write.reviews.count == 1 }
+        try await waitFor { write.reviews.count == 1 }
         model.bind(nil); model.bind(session)
         await model.loadNearby(context); await model.loadMine()
         write.complete(.acknowledged(expiry: nil)); await mutation.value

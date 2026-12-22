@@ -54,7 +54,7 @@ import FoundationNetworking
         let id=try XCTUnwrap(f.controller.begin(post:f.post,collectionScope:f.scope));await f.controller.prepare(id);return id
     }
     private func confirm(_ f:Fixture) async throws { let r=try XCTUnwrap(f.controller.review);await f.controller.confirm(r) }
-    private func wait(_ wire:Wire) async { for _ in 0..<100 where wire.pending == nil { await Task.yield() };XCTAssertNotNil(wire.pending) }
+    private func wait(_ wire:Wire) async { await waitUntil("wire.pending is set") { wire.pending != nil };XCTAssertNotNil(wire.pending) }
     func testNoApprovalMeansNoEntryOrReadOrWrite() throws {
         let f=try fixture(approved:false);XCTAssertFalse(f.controller.isAvailable(post:f.post,collectionScope:f.scope));XCTAssertNil(f.controller.begin(post:f.post,collectionScope:f.scope));XCTAssertTrue(f.wire.requests.isEmpty)
     }

@@ -108,7 +108,7 @@ import FoundationNetworking
         fixture.holdIssue = true
         fixture.receipt = try receipt(expiry: 1_600_000)
         let renewing = Task { await model.tick() }
-        for _ in 0..<40 { if fixture.pending != nil { break }; await Task.yield() }
+        await waitUntil("fixture.pending is set") { fixture.pending != nil }
         let pending = try XCTUnwrap(fixture.pending)
         XCTAssertEqual(model.phase, .ready); XCTAssertEqual(model.displayCode, shown)
         pending.resume(returning: fixture.receipt)
@@ -192,7 +192,7 @@ import FoundationNetworking
         fixture.holdIssue = true
         let model = VerificationCodeCoordinator(target: .init(kind: .cityVoucher, id: 31), service: fixture, current: { context }, now: { Date(timeIntervalSince1970: 1000) })
         let task = Task { await model.present() }
-        for _ in 0..<20 { if fixture.pending != nil { break }; await Task.yield() }
+        await waitUntil("fixture.pending is set") { fixture.pending != nil }
         let pending = try XCTUnwrap(fixture.pending)
         await model.present(); XCTAssertEqual(fixture.issues, 1)
         model.pause(); pending.resume(returning: try receipt(kind: .cityVoucher)); await task.value
