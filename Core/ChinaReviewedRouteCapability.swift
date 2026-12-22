@@ -111,6 +111,7 @@ public enum ChinaReviewedRouteCapability {
         if ownerDecisionGuardGrant.contains(key) { return true }
         if feReferenceSettlementReadGrant.contains(key) { return true }
         if popupCloseOwnerGrant.contains(key) { return true }
+        if appleLoginNonceGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
@@ -166,7 +167,7 @@ public enum ChinaReviewedRouteCapability {
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
-            PublishingTabRoutes.productionOwnerGrant
+            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -240,6 +241,10 @@ public enum ChinaReviewedRouteCapability {
     public static let supportTicketOwnerGrant: Set<String> = [
         "/api/support/ticket"
     ]
+
+    /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
+    /// Sign in with Apple nonce read. Not a money route. Before that backend ships it 404s and sign-in proceeds without a nonce.
+    public static let appleLoginNonceGrant: Set<String> = ["/api/login/apple/nonce"]
 
     /// Popup-closure owner grant: reviewed non-money routes surfaced by the popup parity closure pass
     /// (`beta/graduate`, `transfer-to-club`, owned clubs lookup, and official attendance read/commands).

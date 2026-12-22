@@ -28,9 +28,13 @@ extension AppSession {
         let key = "\(account):\(epoch)"
         if let cached = AnalyticsEventClientCache.client, cached.key == key { return cached.value }
         let client = AnalyticsEventClient(accountID: account, store: AnalyticsDefaultsQueueStore(), isCurrent: { [weak self] in
-            guard let now = self?.currentRuntimeDependencyContext else { return false }
+            // No event is queued or posted before the privacy agreement is accepted, or after it is withdrawn.
+            guard UsageConsentEnvironment.policy.granted, let now = self?.currentRuntimeDependencyContext else { return false }
             return now.session.epoch == epoch && now.session.accountID == account
-        }, post: { await service.postAnalyticsBatch($0) })
+        }, post: { [weak self] events in
+            let attribution = await self?.analyticsBatchAttribution() ?? [:]
+            return await service.postAnalyticsBatch(events, attribution: attribution)
+        })
         AnalyticsEventClientCache.client = (key, client)
         return client
     }

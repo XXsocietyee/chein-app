@@ -15,6 +15,7 @@ struct TopicEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
+    @State private var signInResume: String?
     @State private var form: Draft
     /// The draft as it was opened (or last saved): Cancel asks before dropping anything past it.
     @State private var baseline: Draft
@@ -308,6 +309,7 @@ struct TopicEditorScreen: View {
             undo = nil
             undoFloating = false
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task { await loadLive() }
         .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
         .onChange(of: mediaItem) { _, item in
@@ -2033,6 +2035,7 @@ struct TopicEditorScreen: View {
             markDirty()
             buzz.play(.selection)
         case .signedOut:
+            signInResume = live
             live = "signed-out"
         case .unavailable:
             buzz.play(.warning)
@@ -2099,6 +2102,7 @@ struct TopicEditorScreen: View {
             report(c("已提交审核", "Submitted for review"))
             return
         case .signedOut:
+            signInResume = "step3"
             live = "signed-out"
             return
         case .invalid(let missing):

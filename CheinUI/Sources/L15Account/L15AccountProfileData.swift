@@ -264,7 +264,7 @@ struct L15ARemotePicture: View {
 
     var body: some View {
         if path.hasPrefix("http://") || path.hasPrefix("https://"), let url = URL(string: path) {
-            AsyncImage(url: url) { image in
+            CheinAsyncImage(url: url) { image in
                 image.resizable().aspectRatio(contentMode: .fill)
             } placeholder: {
                 Color.gray.opacity(0.2)

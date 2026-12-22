@@ -167,9 +167,21 @@ public enum CheinApp {
     /// True only under `CheinAppRoot(previewPage:)` (CheinHost and #Preview): no live session, fixture pages.
     static var previewHost = false
 
+    private static var installedLang: CheinLang?
+
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
         CheinPerf.launchBegan()
+        // PERF-1224: CheinAppRoot.init runs on every parent body pass (scene phase, avatar, open request); the routing
+        // closures only depend on `lang`, so re-installing them for the same language is skipped.
+        guard installedLang != lang else { return }
+        let first = installedLang == nil
+        installedLang = lang
+        if first {
+            // PERF-1224: register the 1.4 MB display-serif face off the main thread instead of on the first serif title.
+            // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
+            Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
+        }
         CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) } // G6
         CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
@@ -193,6 +205,7 @@ public enum CheinApp {
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinLoginPhoneRegion = L01PhoneRegion
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {

@@ -533,15 +533,13 @@ struct L13OrderDetailView: View {
     /// The invoice status (`inv`): the seeded state, then the server's own status, then the order status.
     private var invoiceMode: L13InvoiceStatus? {
         if status == .refunded || status == .cancelled || status == .pendingPayment || order.free { return nil }
-        if session.data != nil {
-            // #607: live shows only the server's own status, else the real apply flow (去申请 for this order);
-            // hidden while refunding. The sample fallbacks below are the preview / CheinHost path only (#568).
-            if status == .refunding { return nil }
-            return order.invoice ?? .can
-        }
         if live == "invoice-ing" { return .issuing }
         if live == "invoice-blocked" { return .blocked }
         if let server = order.invoice { return server }
+        // With a live provider and no server status, a paid order keeps its 申请发票 · 去申请 row (applying for an
+        // order works) but claims no status (`statusKnown`). The fallbacks below are the sample path's (previews /
+        // CheinHost), which would otherwise show a sample invoice on a real order.
+        if session.data != nil { return status == .refunding ? nil : .can }
         if status == .refunding { return .paused }
         if status == .completed { return .issued }
         return .can
@@ -570,9 +568,8 @@ struct L13OrderDetailView: View {
                         case .can, .blocked: return CheinColor.textTertiary
                         }
                     }()
-                    // A live order without a server invoice status shows only the apply row, not 未申请 (seeded
-                    // invoice-ing / invoice-blocked are sample-only, see `invoiceMode`).
-                    let statusKnown = session.data == nil || order.invoice != nil
+                    // A live order without a server invoice status shows only the apply row, not 未申请.
+                    let statusKnown = session.data == nil || order.invoice != nil || live == "invoice-ing" || live == "invoice-blocked"
                     if statusKnown {
                         kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
                     }

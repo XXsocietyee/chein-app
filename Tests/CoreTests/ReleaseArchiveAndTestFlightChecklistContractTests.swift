@@ -47,12 +47,15 @@ final class ReleaseArchiveAndTestFlightChecklistContractTests: XCTestCase {
     }
 
     func testForbiddenLegacyHostAndMismatchedSessionRealmAreBlocked() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let legacyHostConfig = ReleaseArchiveAndTestFlightChecklistContract.XCConfigOverrides(
             codeSigningAllowed: "YES",
             developmentTeam: "A1B2C3D4E5",
             productBundleIdentifier: "cn.chengyinhub.questify",
             questifyMarket: "CN",
-            questifyAPIBaseURL: "https://47.103.124.64/prod",
+            questifyAPIBaseURL: "https://203.0.113.77/prod",
             questifySessionRealm: "us-prod"
         )
         let result = ReleaseArchiveAndTestFlightChecklistContract.evaluateChecklist(xcconfig: legacyHostConfig)
