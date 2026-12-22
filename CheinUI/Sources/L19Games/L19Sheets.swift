@@ -508,7 +508,7 @@ struct L19SheetHost: View {
                 model.ask(
                     .dropItem,
                     title: CheinCopy(zh: "丢掉\(model.itemPrompt?.name.zh ?? "")？", en: "Drop \(model.itemPrompt?.name.en ?? "")?"),
-                    message: CheinCopy(zh: "丢掉之后背包里就没有它了。", en: "It leaves the backpack."),
+                    message: CheinCopy(zh: "将从背包移除", en: "It will be removed from your backpack"),
                     confirm: L19Copy.dropItem,
                     cancel: L19Copy.cancel
                 )
