@@ -6,10 +6,11 @@ public struct L19GamesRoot: View {
     @StateObject private var model: L19Session
 
     /// `params`: play-session reads a live play only for an explicit `activityId` / `topicId` (wave 2).
+    /// `id` / `registrationId` name the ticket that opened the run; they never select the play.
     public init(pageID: String, state: String = "normal", cityID: String? = nil, params: [String: String] = [:]) {
         _model = StateObject(wrappedValue: L19Session(
             pageID: pageID, state: state, cityID: cityID,
-            params: params.filter { ["activityId", "topicId", "tn"].contains($0.key) }
+            params: params.filter { ["activityId", "topicId", "tn", "id", "registrationId"].contains($0.key) }
         ))
     }
 
@@ -140,7 +141,11 @@ struct L19Stage: View {
                 if model.livePlayGated {
                     L19LivePlayGate()
                 } else if model.liveRun {
-                    L19LivePlay()
+                    if let page = model.livePlayPage() {
+                        page
+                    } else {
+                        L19LivePlay()
+                    }
                 } else {
                     L19GameShell()
                 }

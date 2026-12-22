@@ -217,8 +217,12 @@ public protocol L19GamesData: AnyObject {
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
     /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// The full live play screen (map, kits, backpack, D20, free explore) for an active run.
+    /// Nil keeps the station list. `registrationID` is the ticket that opened the run, when the wallet passed one.
+    func l19LivePlayPage(scope: L19PlayScope, registrationID: Int?) -> AnyView?
 }
 
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19LivePlayPage(scope: L19PlayScope, registrationID: Int?) -> AnyView? { nil }
 }

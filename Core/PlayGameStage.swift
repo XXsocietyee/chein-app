@@ -34,7 +34,7 @@ public struct PlayGameStage: Equatable {
         let places = ordered.filter(Self.hasPlace)
         let ordinal = Self.hasPlace(node) ? places.firstIndex(where: { $0.id == nodeID }).map { $0 + 1 } : nil
         let chapter = clean(chapterTitle) ?? node.chapterID.flatMap { id in chapters.first { $0.id == id }?.name }
-        return PlayGameStage(ordinal: ordinal, stationName: node.name, chapterTitle: chapter, lead: storyLead(node))
+        return PlayGameStage(ordinal: ordinal, stationName: node.playerName, chapterTitle: chapter, lead: storyLead(node))
     }
 
     static func hasPlace(_ node: PlayNode) -> Bool {
@@ -48,10 +48,11 @@ public struct PlayGameStage: Equatable {
     /// MP `storyLead`: hook → description (not the placeholder) → story, first sentence of the first one that is
     /// not the same as the station's title or question.
     static func storyLead(_ node: PlayNode) -> String? {
-        let same = [node.gameTitle, node.name, node.question].compactMap { oneLine($0) }.filter { !$0.isEmpty }
-        let description = node.description == descriptionFallback ? nil : node.description
+        let same = [node.gameTitle, node.playerName, node.question].compactMap { oneLine($0) }.filter { !$0.isEmpty }
+        let description = node.playerDescription == descriptionFallback ? nil : node.playerDescription
         for candidate in [node.hookText, description, node.storyText] {
-            guard let line = firstSentence(candidate) else { continue }
+            guard let visible = PlayNode.isSeedLabel(candidate) ? nil : candidate,
+                  let line = firstSentence(visible) else { continue }
             let bare = line.replacingOccurrences(of: "[。！？!?]$", with: "", options: .regularExpression)
             if !same.contains(line), !same.contains(bare) { return line }
         }

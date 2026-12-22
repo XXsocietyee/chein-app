@@ -41,7 +41,8 @@ struct L19LivePlay: View {
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
-                if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
+                if let page = model.liveStationPage(ref.id),
+                   model.liveStation(ref.id)?.kit == true || model.liveStation(ref.id)?.task == .other {
                     L19LiveKitSheet(page: page)
                         .environmentObject(model)
                         .presentationDetents([.large])
@@ -181,7 +182,16 @@ struct L19LiveStopSheet: View {
         } else if station.task == .answer {
             answerStep(station)
         } else {
+            // Station page missing: keep arrive / scan / refresh so the player can leave this stop.
             L19Banner(text: L19LiveCopy.other.text(lang), tone: CheinColor.textSecondary, icon: "info.circle")
+            if station.needsArrival && !station.arrived {
+                arrival(station)
+            } else {
+                codeEntry(station)
+            }
+            CheinButton(L19LiveCopy.refresh.text(lang), kind: .secondary, enabled: !busy, identifier: "play.live.otherRefresh") {
+                Task { await model.loadLivePlay() }
+            }
         }
         if busy {
             HStack(spacing: CheinSpace.side) {

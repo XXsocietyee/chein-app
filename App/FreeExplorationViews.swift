@@ -169,7 +169,7 @@ import UIKit
                 }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        FreeExplorationStoreName(name: node.name)
+                        FreeExplorationStoreName(name: node.playerName)
                             .cyText(.cardTitle)
                             .foregroundStyle(isDone ? CYDS.Tone.text2 : CYDS.Tone.onMedia)
                             .lineLimit(1)
@@ -1344,7 +1344,7 @@ struct FreeExplorationStoreName: View {
                     if !perkOnly, FreeExplorationPresentation(snapshot: snapshot)?.isFullyRedeemed == true {
                         CYSectionHeader("playFree.redeemed.title")
                         ForEach(snapshot.visibleNodes.filter(snapshot.isDone)) { node in
-                            Label { FreeExplorationStoreName(name: node.name) } icon: { Image(systemName: "checkmark.seal") }
+                            Label { FreeExplorationStoreName(name: node.playerName) } icon: { Image(systemName: "checkmark.seal") }
                         }
                         // mp-journey-b r3: MP `openFinish` → `loadEnding()` reads the ending by itself once every store
                         // is redeemed; a failed read is one soft line with 重新加载 (`endingError`), never a page error.
@@ -1630,7 +1630,7 @@ struct FreeExplorationStoreName: View {
     }
 
     private func heroFlipCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
-        let introText = node.description ?? node.hookText ?? node.cardHookLong
+        let introText = node.playerDescription ?? node.hookText ?? node.cardHookLong
         return CYFreeExplore3DCardBox(width: 240, height: 310, dimmed: node.done == true) {
             ZStack(alignment: .bottomLeading) {
                 // v3 §8: the store name sits on the photo, so the photo melts into the progressive card blur.
@@ -1648,7 +1648,7 @@ struct FreeExplorationStoreName: View {
                     .frame(width: 240, height: 310)
                 }
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    FreeExplorationStoreName(name: node.name)
+                    FreeExplorationStoreName(name: node.playerName)
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.onMedia)
                         .lineLimit(2)
@@ -1674,7 +1674,7 @@ struct FreeExplorationStoreName: View {
                         .lineLimit(9)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    FreeExplorationStoreName(name: node.name)
+                    FreeExplorationStoreName(name: node.playerName)
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
                 }
@@ -1697,7 +1697,7 @@ struct FreeExplorationStoreName: View {
                         .cyText(.meta, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
-                FreeExplorationStoreName(name: node.name)
+                FreeExplorationStoreName(name: node.playerName)
                     .cyText(.pageTitle)
                     .foregroundStyle(CYDS.Tone.text)
                 Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
@@ -1759,7 +1759,7 @@ struct FreeExplorationStoreName: View {
                     .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        FreeExplorationStoreName(name: node.name)
+                        FreeExplorationStoreName(name: node.playerName)
                             .cyText(.cardTitle)
                             .foregroundStyle(CYDS.Tone.text)
                         if let hours = node.businessTime, !hours.isEmpty {
@@ -1774,7 +1774,7 @@ struct FreeExplorationStoreName: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if let description = node.description, !description.isEmpty {
+                if let description = node.playerDescription, !description.isEmpty {
                     Text(verbatim: description)
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYDS.Tone.text2)
@@ -1797,7 +1797,7 @@ struct FreeExplorationStoreName: View {
                 }
                 Divider()
                 PlatformExternalMapHost(
-                    destination: .init(name: node.name ?? "", address: node.address, latitude: node.latitude, longitude: node.longitude),
+                    destination: .init(name: node.playerName ?? "", address: node.address, latitude: node.latitude, longitude: node.longitude),
                     scope: mediaScope,
                     makeModel: makeExternalMaps
                 )
@@ -2102,7 +2102,7 @@ private struct PlayArrivalPurposeSheet: View {
             }
             ForEach(archive.places) { place in
                 VStack(alignment: .leading, spacing: 8) {
-                    FreeExplorationStoreName(name: place.name).font(.headline)
+                    FreeExplorationStoreName(name: PlayNode.isSeedLabel(place.name) ? nil : place.name).font(.headline)
                     if let time = place.visitTimeText {
                         Text("playFree.story.visitedOn \(FreeExplorationVisitDate.dayText(time, chinese: locale.language.languageCode?.identifier == "zh") ?? LocaleDisplay.civil(time, locale: locale))").font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -2116,7 +2116,7 @@ private struct PlayArrivalPurposeSheet: View {
             }
             ForEach(archive.lockedPlaces) { place in
                 HStack {
-                    FreeExplorationStoreName(name: place.name).font(.headline)
+                    FreeExplorationStoreName(name: PlayNode.isSeedLabel(place.name) ? nil : place.name).font(.headline)
                     Spacer()
                     CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                         .accessibilityLabel(Text("playFree.story.locked.a11y"))
@@ -2249,7 +2249,7 @@ struct FreeExplorationVisitSteps: View {
             if let snapshot = model.visibleSnapshot, snapshot.result.mode == 2, snapshot.availability != .registrationRequired,
                let node = snapshot.visibleNodes.first(where: { $0.id == nodeID }) {
                 Section {
-                    FreeExplorationStoreName(name: node.name).cyText(.sheetTitle)
+                    FreeExplorationStoreName(name: node.playerName).cyText(.sheetTitle)
                     Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
                 }
                 if snapshot.isStoryLocked(node) {
@@ -2363,7 +2363,7 @@ struct FreeExplorationFragment: Identifiable, Equatable {
             let done = max(1, nodes.filter { snapshot.isDone($0) || $0.gameDone == true || $0.id == nodeID }.count)
             lead = W8Text.t("我的第 \(done) 步", "My step \(done)")
         }
-        return FreeExplorationFragment(id: nodeID, step: lead + " · " + (node.name ?? ""), text: text)
+        return FreeExplorationFragment(id: nodeID, step: lead + " · " + (node.playerName ?? ""), text: text)
     }
 }
 

@@ -65,8 +65,6 @@ import UIKit
     @State private var transitionUncovering = false
     /// The play page's own 减少动态效果 switch (MP motion-preference.js).
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
-    /// F06 「到站自动播放」 preference, mounted in the compact toolbar menu instead of the story footer.
-    @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var narrationAutoplay = PlatformNarrationAutoplayPreference.defaultValue
     @State private var viewportHeight: CGFloat = 0
     private var sound: PlaySoundSettings { PlaySoundSettings.shared }
     /// MP story-kit-card.js `storyTasks.show`: the 延伸任务 half sheet.
@@ -231,7 +229,7 @@ import UIKit
             .onChange(of: chapterID) { _, _ in narrator?.stop(); enteredSegments = []; runLookTransition(fromCovered: false) }
             .onAppear { if !playBootOnce() { runLookTransition(fromCovered: true) } }
             .onDisappear { narrator?.dispose(); narrator = nil }
-            .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
+            .onChange(of: sound.voiceOn) { _, _ in narrator?.setOn(false) }
             .onChange(of: scenePhase) { _, phase in
                 // MP wave2 story-narration.js: the background pauses narration and keeps its queue; coming back within
                 // 60 s with the flow uncovered resumes the same line (index.js:889-893).
@@ -247,12 +245,8 @@ import UIKit
     /// MP index.js:1917-1922: a voiced paragraph inside the viewport (below the top band, above the bottom edge) counts as
     /// read and is narrated, unless the chapter gate covers the flow. The cap opening voice goes with the first paragraph.
     private func revealNarration(_ offsets: [String: CGFloat]) {
-        guard let narrator, visible, !showGate, !showStartState, viewportHeight > 0 else { return }
-        let lower = viewportHeight - 40
-        for (index, segment) in segments.enumerated() {
-            guard let top = offsets[segment.id], top < lower, top > -viewportHeight else { continue }
-            if let voice = segment.voice { narrator.reveal(voice, order: index) }
-        }
+        // Decision #57: narration never auto-plays. The player starts a clip from the audio control.
+        _ = offsets
     }
 
     /// cloud-1209: paragraphs whose top has come above the bottom edge start their line entrance (once per chapter).
@@ -333,7 +327,7 @@ import UIKit
     private func mountNarrator() {
         sound.sync(member: model.soundMember)
         guard narrator == nil, let makeAudio else { return }
-        narrator = PlayStoryNarrator(on: sound.voiceOn, scope: mediaScope, makeAudio: makeAudio)
+        narrator = PlayStoryNarrator(on: false, scope: mediaScope, makeAudio: makeAudio)
     }
 
     /// MP story-resume.js `gates`: the opening gate shows once per chapter per run, also across re-entry.
@@ -432,10 +426,6 @@ import UIKit
                 if visible && !showGate {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Toggle(isOn: $narrationAutoplay) {
-                                Label("platform.audio.autoplay", systemImage: narrationAutoplay ? "speaker.wave.2.fill" : "speaker.slash")
-                            }
-                            .accessibilityIdentifier("platform.audio.autoplay")
                             // MP tools-sheet `tsh-row--leave`: 回到主题列表 · 进度会保存在这一站.
                             Button(action: askTopicReturn) {
                                 Label("pqPublish.story.leave.row", systemImage: "rectangle.portrait.and.arrow.right")
@@ -443,7 +433,7 @@ import UIKit
                             .accessibilityIdentifier("chapterStory.leaveToTopic")
                         } label: {
                             Image(systemName: "ellipsis.circle")
-                                .accessibilityLabel(Text("platform.audio.autoplay"))
+                                .accessibilityLabel(Text("pqPublish.story.leave.row"))
                         }
                         .accessibilityIdentifier("chapterStory.moreMenu")
                     }
