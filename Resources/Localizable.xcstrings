@@ -68047,7 +68047,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求暂无法查询，请勿重复发送"
+            "value": "暂时无法查询邀请，请勿重复发送"
           }
         }
       }
@@ -68081,7 +68081,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求"
+            "value": "待确认的邀请"
           }
         }
       }
@@ -93035,13 +93035,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uploading proof (locked against duplicates) · Request %@"
+            "value": "Uploading proof · Reference number %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在上传凭证并防重锁定 · 请求号 %@"
+            "value": "正在上传凭证 · 编号 %@"
           }
         }
       }
@@ -121420,13 +121420,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试原请求"
+            "value": "重新提交"
           }
         }
       }
@@ -121596,7 +121596,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知。请先检查会话，再决定是否重试原请求。"
+            "value": "结果待确认。请先查看会话，再决定是否重新提交。"
           }
         }
       }
@@ -363269,13 +363269,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We haven’t confirmed the result yet. Request %@"
+            "value": "Not confirmed yet · Reference number %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果还没核对。请求号 %@"
+            "value": "结果待确认 · 编号 %@"
           }
         }
       }
@@ -363354,13 +363354,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Still not confirmed. Request %@"
+            "value": "Still not confirmed · Reference number %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对后仍未知。请求号 %@"
+            "value": "仍待确认 · 编号 %@"
           }
         }
       }
