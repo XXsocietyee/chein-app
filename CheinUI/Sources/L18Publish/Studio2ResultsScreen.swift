@@ -33,11 +33,15 @@ final class Studio2ResultsStore: ObservableObject {
     private var source: (any Studio2ResultsSource)?
     private var plansStore: Studio2ResultsPlanStore?
 
-    init(draftID: String?, state: String, planID: String?) {
+    init(draftID: String?, state: String, planID: String?, version: Int? = nil) {
         self.draftID = draftID ?? ""
         self.state = state
         self.planIDParam = planID
+        self.requestedVersion = version
     }
+
+    /// The version another page asked for (`params["version"]`, e.g. 看结果 on an old version in studio2-versions).
+    let requestedVersion: Int?
 
     var chapterIDs: [String] { draft.chapters.map(\.id) }
     var week: Studio2ResultsWeek? { weeks[version] }
@@ -116,6 +120,7 @@ final class Studio2ResultsStore: ObservableObject {
             #endif
         }()
         let wanted: Int? = state == "v1" ? 1 : state == "v3" ? 3 : (isSample ? 2 : nil)
+        if let requestedVersion, versions.contains(requestedVersion) { return requestedVersion }
         if let wanted, versions.contains(wanted) { return wanted }
         return versions.last ?? 0
     }
@@ -211,7 +216,8 @@ struct Studio2ResultsScreen: View {
         self.state = state
         self.params = params
         _store = StateObject(wrappedValue: Studio2ResultsStore(draftID: params["draftID"] ?? Self.defaultDraftID, state: state,
-                                                               planID: params["planID"] ?? Self.defaultPlanID(state)))
+                                                               planID: params["planID"] ?? Self.defaultPlanID(state),
+                                                               version: params["version"].flatMap { Int($0) }))
     }
 
     private static var defaultDraftID: String? {
@@ -258,8 +264,7 @@ struct Studio2ResultsScreen: View {
                 await store.load()
                 if state == "sheet", store.phase == .ready, store.draft.chapters.count > 2 { sheet = Studio2ResultsSheetItem(index: 2) }
             }
-            // Author pages are light, like 发布主题: grouped ground, white cards, black primary.
-            .tint(.primary)
+            // Author pages are light, like 发布主题: grouped ground, white cards, black primary (the kit's button style).
             .environment(\.colorScheme, .light)
             .cheinPageColorScheme(.light)
             .cheinRoleBoundary(fixed: .light)
@@ -278,13 +283,10 @@ struct Studio2ResultsScreen: View {
         }
         if !isCompare, store.phase == .ready, store.versions.count > 1 {
             ToolbarItem(placement: .principal) {
-                Picker(s2r("版本", "Version").text(lang), selection: Binding(get: { store.version }, set: { store.select($0) })) {
-                    ForEach(store.versions, id: \.self) { v in
-                        Text(en ? "v\(v)" : "第 \(v) 版").tag(v)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
+                CheinSegmentedChoice(s2r("版本", "Version").text(lang),
+                                     selection: Binding(get: { store.version }, set: { store.select($0) }),
+                                     options: store.versions.map { ($0, en ? "v\($0)" : "第 \($0) 版") })
+                    .fixedSize()
             }
         }
     }
@@ -310,7 +312,7 @@ struct Studio2ResultsScreen: View {
                 Label(s2r("登录后看结果", "Sign in to see results").text(lang), systemImage: "person.crop.circle")
             } actions: {
                 Button(s2r("登录", "Sign in").text(lang)) { pushed = L18Route("login") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
             }
         case .unpublished:
             ContentUnavailableView {
@@ -325,7 +327,7 @@ struct Studio2ResultsScreen: View {
                 Text(s2r("草稿还在本机", "The draft is still on this device").text(lang))
             } actions: {
                 Button(s2r("重试", "Try again").text(lang)) { Task { await store.load() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
             }
         case .ready:
             if isCompare {
@@ -643,13 +645,9 @@ private struct Studio2ResultsChapterSheet: View {
                         .font(.chein(.subhead, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 20)
-                    Picker(s2r("只改一处", "Change one thing").text(lang), selection: $choice) {
-                        ForEach(Studio2ResultsChange.allCases) { c in
-                            Text(c.word(en: en)).tag(Optional(c))
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.top, 10)
+                    CheinSegmentedChoice(s2r("只改一处", "Change one thing").text(lang), selection: $choice,
+                                         options: Studio2ResultsChange.allCases.map { (Optional($0), $0.word(en: en)) })
+                        .padding(.top, 10)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
@@ -659,11 +657,8 @@ private struct Studio2ResultsChapterSheet: View {
                     if let choice { go(choice) }
                 } label: {
                     Text(choice.map { en ? "Edit the \($0.word(en: true).lowercased())" : "去改\($0.word(en: false))" } ?? s2r("选一处来改", "Pick one to change").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 .disabled(choice == nil)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -679,12 +674,10 @@ private struct Studio2ResultsChapterSheet: View {
                     }
                 }
             }
-            .sensoryFeedback(.selection, trigger: choice)
         }
         .cheinOwnsNavigation()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .tint(.primary)
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.light)
     }
@@ -797,27 +790,24 @@ private struct Studio2ResultsCompareView: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 8) {
                 Button { again() } label: {
-                    Text(s2r("再改一次", "Change again").text(lang)).frame(maxWidth: .infinity)
+                    Text(s2r("再改一次", "Change again").text(lang))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                 if verdict == .pending {
                     Button { l18Leave(popAction, dismiss) } label: {
-                        Text(s2r("先等等", "Wait").text(lang)).frame(maxWidth: .infinity)
+                        Text(s2r("先等等", "Wait").text(lang))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 } else {
                     Button {
                         if store.resolve(plan) { settled = true } else { settleFailed += 1 }
                     } label: {
                         Text(settled || plan.resolved ? s2r("已定下", "Kept").text(lang) : s2r("就用这一版", "Keep this version").text(lang))
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(settled || plan.resolved)
                 }
             }
-            .font(.chein(.body, weight: .semibold))
-            .controlSize(.large)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
