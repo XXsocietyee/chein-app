@@ -165,6 +165,15 @@ struct CityIslandRouteInput: Equatable {
         refresh()
     }
 
+    /// Sign-out or another account: the last person's route, step and alert leave the Lock Screen and the Dynamic Island.
+    func accountChanged() {
+        alertExpiry?.cancel()
+        alert = nil
+        endRoute()
+        endGuide()
+        refresh()
+    }
+
     /// Someone checked in at your shop, an attack, a set completed (prototype `banner`): on top of everything for 3.6 s.
     func showAlert(title: String, subtitle: String?, amount: String?, hex: UInt32?, mark: String? = nil, symbol: String? = nil) {
         alertCount += 1
