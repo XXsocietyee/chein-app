@@ -399,7 +399,7 @@ struct L17TopicDetail: View {
 
     private func handleMenu(_ pick: String?) {
         switch pick {
-        case "tdt-share": session.present(.share(shareText))
+        case "tdt-share": session.present(.share(shareText, friend: friendRequest))
         case "tdt-poster": openPoster()
         case "tdt-history": if !L17Live.isLive { session.presentFace(.history) }
         case "tdt-text": session.presentFace(.textSize)
@@ -457,6 +457,12 @@ struct L17TopicDetail: View {
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(topic.title.text(lang))\n\(posterLine.text(lang))"
+    }
+
+    /// What 发给朋友 sends: the live theme with its server id; nil for a sample theme.
+    private var friendRequest: CheinSendToChatRequest? {
+        guard liveMode, let id = L17Live.serverID(topicID) else { return nil }
+        return L17SendToChat.request(serverID: id, title: topic.title.text(lang), line: topicLine.text(lang), picture: topic.cover)
     }
 
     private var posterLine: CheinCopy {
@@ -596,7 +602,7 @@ struct L17TopicDetail: View {
                     code: posterCode,
                     live: liveMode,
                     onClose: { showsPoster = false },
-                    onShareTo: { session.present(.share(shareText)) },
+                    onShareTo: { session.present(.share(shareText, friend: friendRequest)) },
                     onPost: { session.go(CheinLink.to("post-compose")) },
                     onSaved: { saved in
                         if liveMode, let id = L17Live.serverID(topicID) { CheinUsage.data?.topicPosterSaved(id: id, saved: saved) }

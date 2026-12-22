@@ -98,8 +98,12 @@ final class L08Session: ObservableObject {
     /// Live share text for the system share sheet (links stay hidden while the share base URL is unset).
     @Published var shareLine: CheinCopy?
 
-    func showShare(_ line: CheinCopy? = nil) {
+    /// The live club 发给朋友 sends; set again by every `showShare`, so another page's share never offers it.
+    @Published var shareFriend: CheinSendToChatRequest?
+
+    func showShare(_ line: CheinCopy? = nil, friend: CheinSendToChatRequest? = nil) {
         shareLine = line
+        shareFriend = friend
         sharePresented = true
     }
 
@@ -378,24 +382,28 @@ struct L08ShareSheet: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-            // Release (and any live session) always gets the system share sheet; the toast-only targets stay in previews.
-            if CheinData.resolve(L08ClubsData.self) != nil || !CheinData.samplesAllowed {
-                ShareLink(item: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang)) {
-                    Label(CheinCopy(zh: "分享到…", en: "Share to…").text(lang), systemImage: "square.and.arrow.up")
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(.bordered)
-                .padding(.horizontal, CheinSpace.side)
-            } else {
+        // Release (and any live session) always gets the real share sheet; the toast-only targets stay in previews.
+        if CheinData.resolve(L08ClubsData.self) != nil || !CheinData.samplesAllowed {
+            CheinShareSheet(
+                name: session.shareFriend?.title ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang),
+                text: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang),
+                link: session.shareFriend?.link,
+                friend: session.shareFriend,
+                onCopied: {
+                    session.closeShare()
+                    session.say(CheinShareTargets.copied)
+                },
+                close: { session.closeShare() }
+            )
+        } else {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
                 prototypeTargets
             }
+            .padding(.vertical, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var prototypeTargets: some View {

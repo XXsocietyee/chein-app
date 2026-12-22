@@ -9,8 +9,8 @@ import CheinRoute
 //                                          picture: .asset("midlife-day.jpg"), link: CheinShareLink.link("t/\(topicID)")) } label: { … }
 //     .u3SendToChat(item: $sendItem)
 //
-// Lanes that cannot import L06Messages reach it through the app root (see the PR's Shared entries:
-// `cheinSendToChat` in CheinRoute, installed once in CheinAppRoot).
+// Lanes that cannot import L06Messages put `CheinShareFriendTarget` (CheinRoute) in their share sheet; the app root
+// installs `cheinSendToChat` once (CheinApp/U3SendToChatAppHost.swift).
 // Share buttons inside games and on export pages keep their own sheet: nothing from inside a game leaves the game.
 
 extension View {
@@ -18,6 +18,13 @@ extension View {
     public func u3SendToChat(item: Binding<U3SendToChatItem?>) -> some View {
         modifier(U3SendToChatPresenter(item: item))
     }
+}
+
+/// What the app root asks before a share sheet draws 发给朋友: signed in, with chats to read. Without it the picker
+/// would show no people, so the item is left out.
+@MainActor
+public enum U3SendToChat {
+    public static var isReady: Bool { U3SendToChatSource.resolve()?.isSignedIn == true }
 }
 
 struct U3SendToChatPresenter: ViewModifier {
