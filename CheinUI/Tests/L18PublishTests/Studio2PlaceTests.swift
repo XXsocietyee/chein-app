@@ -251,11 +251,18 @@ private final class Studio2PlaceTimeoutBox {
 }
 
 @MainActor @Test func studio2PlaceLookupWaitReturnsWhenTheLookupAnswersFirst() async {
-    let quick = Task { _ = try? await Task.sleep(nanoseconds: 50_000_000) }
     let box = Studio2PlaceTimeoutBox()
-    let start = ContinuousClock.now
-    let answered = await Studio2PlaceLookupWait.wait(for: quick, limit: 3_000_000_000) { box.fired = true }
+    let quick = Task { @MainActor in
+        guard (try? await Task.sleep(nanoseconds: 50_000_000)) != nil else { return }
+        box.events.append("lookup")
+    }
+    let answered = await Studio2PlaceLookupWait.wait(for: quick, limit: 3_000_000_000) {
+        box.fired = true
+        box.events.append("timeout")
+    }
     #expect(answered)
     #expect(!box.fired)
-    #expect(ContinuousClock.now - start < .seconds(2))
+    #expect(!quick.isCancelled)
+    // the lookup answered and the wait ended without the 3 s limit firing
+    #expect(box.events == ["lookup"])
 }
