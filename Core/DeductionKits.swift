@@ -113,7 +113,7 @@ public struct DeductionTestimony: Equatable, Sendable {
     }
 }
 
-public struct DeductionStreet: Equatable, Sendable {
+public struct DeductionStreet: Equatable {
     public static let headings: [(id: String, degrees: Double)] = [("N", 0), ("NE", 45), ("E", 90), ("SE", 135), ("S", 180), ("SW", 225), ("W", 270), ("NW", 315)]
     public let heading: Bool; public let prompt: String; public let directions: Int; public let icons: [PlayKitOption]
     public let pictogram: String?; public let length: Int; public let holdSeconds: Int; public let tapFallback: Bool; public let verdict: DeductionVerdict

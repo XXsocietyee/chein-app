@@ -62,8 +62,6 @@ S = {
 }
 
 
-KIT = ['playkit.accusation.statementsWrong', 'playkit.accusation.statements', 'playkit.accusation.pickStatement', 'playkit.closeHint %lld']
-
 
 def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
@@ -80,13 +78,6 @@ def main():
         else:
             strings[key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
     path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    # The kit screens' own catalog lists every visible kit literal (Tests/ContractChecks/test_playkit_native_screens.py).
-    kit_path = ROOT / 'Resources/PlayKitScreenLocalizations.fragment.json'
-    kit = json.loads(kit_path.read_text(encoding='utf-8'))
-    for key in KIT:
-        en, zh = S[key]
-        kit['strings'][key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
-    kit_path.write_text(json.dumps(kit, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(S)} r17 port B strings written')
 
 

@@ -52,6 +52,17 @@ private struct DeductionVerdictFooter: View {
     }
 }
 
+/// One haptic per judged submission: success when it was right, error when it was not.
+private struct DeductionVerdictHaptics: ViewModifier {
+    let verdict: DeductionVerdict
+    private var right: Bool { verdict.lastCorrect || verdict.passed }
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: right ? verdict.attempts : 0, where: CYHapticTransition.increased)
+            .cyHaptic(.error, trigger: right ? 0 : verdict.attempts, where: CYHapticTransition.increased)
+    }
+}
+
 /// Server cooldown (0–15 s) shown as a local countdown after a wrong answer. It never decides anything.
 private struct DeductionCooldown {
     var left = 0
@@ -114,7 +125,7 @@ private struct DeductionCardChip: View {
             if book.panels.count > 1 {
                 Picker("playkit.kind.casebook", selection: $tab) {
                     ForEach(book.panels.indices, id: \.self) { i in Text("deduce.casebook.sentence \(i + 1)").tag(i) }
-                }.pickerStyle(.segmented)
+                }.cyAdaptiveSegmented()
             }
             if let panel = current { sentence(panel) }
             DeductionVerdictFooter(verdict: book.verdict, kind: .casebook, okText: book.verdict.passed ? "deduce.casebook.done" : "deduce.casebook.panelDone",
@@ -135,7 +146,7 @@ private struct DeductionCardChip: View {
             }
         }
         .sensoryFeedback(.selection, trigger: placed)
-        .sensoryFeedback(trigger: book.verdict.attempts) { _, _ in book.verdict.lastCorrect ? .success : .error }
+        .modifier(DeductionVerdictHaptics(verdict: book.verdict))
         .onChange(of: book) { old, new in
             if new.verdict.attempts != old.verdict.attempts, !new.verdict.lastCorrect, !new.verdict.finished { cooldown.start(new.verdict.cooldownSeconds) }
             if let p = current, p.locked, let open = new.panels.firstIndex(where: { !$0.locked }) { tab = open }
@@ -157,7 +168,7 @@ private struct DeductionCardChip: View {
         }
         return FlowText(pieces: pieces, locked: panel.locked) { blank in place(blank, panel: panel) }
         .padding(CYSpacing.md)
-        .background(RoundedRectangle(cornerRadius: 16).fill(CYColor.bgSurfaceSubtle))
+        .background(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).fill(CYColor.bgSurfaceSubtle))
         .foregroundStyle(panel.locked ? CYColor.medalGold : CYColor.textPrimary)
     }
 
@@ -265,7 +276,7 @@ private struct WrapLayout: Layout {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(CYSpacing.md)
-                .background(RoundedRectangle(cornerRadius: 16).fill(CYColor.bgSurfaceSubtle))
+                .background(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).fill(CYColor.bgSurfaceSubtle))
                 Text("deduce.street.progress \(index + 1) \(testimony.statements.count)").cyText(.meta)
             }
             DeductionVerdictFooter(verdict: testimony.verdict, kind: .testimony, okText: "deduce.testimony.contradiction",
@@ -276,7 +287,7 @@ private struct WrapLayout: Layout {
                     Spacer()
                     Button("deduce.testimony.press") { press() }.disabled(!ready || current?.pressed == true)
                     Button("deduce.testimony.present") { presenting.toggle(); note = nil; unownedNote = false }.disabled(!ready || cooldown.left > 0)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                     Spacer()
                     Button("deduce.testimony.next") { step(1) }
                 }
@@ -290,7 +301,7 @@ private struct WrapLayout: Layout {
                 if let note { Text(verbatim: note).cyText(.meta) } else if unownedNote { Text("deduce.unowned").cyText(.meta) }
             }
         }
-        .sensoryFeedback(trigger: testimony.verdict.attempts) { _, _ in testimony.verdict.passed ? .success : .error }
+        .modifier(DeductionVerdictHaptics(verdict: testimony.verdict))
         .onChange(of: testimony) { old, new in
             if new.verdict.attempts != old.verdict.attempts {
                 presenting = false
@@ -347,7 +358,7 @@ private struct WrapLayout: Layout {
             if let pictogram = street.pictogram, let url = URL(string: pictogram), url.scheme == "https" {
                 AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
                     .frame(maxWidth: .infinity, maxHeight: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                     .accessibilityHidden(true)
             }
             HStack(spacing: CYSpacing.sm) {
@@ -363,7 +374,7 @@ private struct WrapLayout: Layout {
                         Text(LocalizedStringKey("deduce.dir." + DeductionStreet.direction(for: deg, ways: street.directions)))
                             .font(.largeTitle.weight(.semibold)).frame(maxWidth: .infinity)
                         Text("deduce.street.capture")
-                            .frame(maxWidth: .infinity).padding().background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                            .frame(maxWidth: .infinity).padding().background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                             .onLongPressGesture(minimumDuration: Double(street.holdSeconds)) { capture(deg) }
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { capture(deg) }
@@ -378,7 +389,7 @@ private struct WrapLayout: Layout {
                                 }
                                 .frame(maxWidth: .infinity).padding(.vertical, CYSpacing.sm)
                             }
-                            .buttonStyle(.bordered).disabled(!ready)
+                            .buttonStyle(.cy(.secondary)).disabled(!ready)
                         }
                     }
                 }
@@ -390,7 +401,7 @@ private struct WrapLayout: Layout {
             }
         }
         .sensoryFeedback(.selection, trigger: count)
-        .sensoryFeedback(trigger: street.verdict.attempts) { _, _ in street.verdict.passed ? .success : .error }
+        .modifier(DeductionVerdictHaptics(verdict: street.verdict))
         .onAppear { if sensor && !street.verdict.finished { heading.start() } }
         .onDisappear { heading.stop() }
         .onChange(of: street) { old, new in

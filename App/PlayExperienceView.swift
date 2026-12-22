@@ -3303,12 +3303,12 @@ struct PlayLeadGatherAvatars: View {
 /// r17 #10 hint-ready pulse on the hint entry. Reduce Motion turns it off at the call site.
 private struct HintReadyPulse: ViewModifier {
     let active: Bool
+    @State private var dimmed = false
     func body(content: Content) -> some View {
-        if active {
-            content.phaseAnimator([1.0, 0.45]) { view, phase in view.opacity(phase) } animation: { _ in .easeInOut(duration: 0.8) }
-        } else {
-            content
-        }
+        content
+            .opacity(active && dimmed ? 0.45 : 1)
+            .animation(active ? CYMotion.breathe : nil, value: dimmed)
+            .onChange(of: active, initial: true) { _, on in dimmed = on }
     }
 }
 

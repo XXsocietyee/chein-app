@@ -238,6 +238,9 @@ import QuestifyCore
             let options: [L19PlayOption] = node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
+            let cooldown: Date? = task == .answer ? runtime?.answerCooldowns[node.id] : nil
+            let hints: Bool = task == .answer && Self.hasHints(node, runtime: runtime)
+            let said: L19SpokenLine? = runtime.flatMap { Self.said($0, stationID: node.id) }
             return L19PlayStation(
                 id: node.id,
                 name: Self.trimmed(node.name) ?? "",
@@ -256,10 +259,10 @@ import QuestifyCore
                 closed: Self.closedReason(node) != nil,
                 closedReason: Self.closedReason(node) ?? "",
                 answerCost: cost?.line ?? "",
-                answerAfter: task == .answer ? runtime?.answerCooldowns[node.id] : nil,
+                answerAfter: cooldown,
                 outOfTries: cost?.triesExhausted ?? false,
-                hints: task == .answer && Self.hasHints(node, runtime: runtime),
-                said: runtime.flatMap { Self.said($0, stationID: node.id) }
+                hints: hints,
+                said: said
             )
         }
         let mode: L19PlayMode
