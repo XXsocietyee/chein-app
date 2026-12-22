@@ -154,7 +154,7 @@ import SwiftUI
                     .merchantProjectHostDestinations(session: session)
                     .toolbar {
                         TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: entryScope)
-                        AuthorFunnelToolbarLink(topicID: id, entryScope: entryScope)
+                        // r17-L16 AuthorFunnelToolbarLink (node funnel) is a new screen: held out until the owner approves new pages (r17 BRIEF owner rule, r17-L34).
                     })
                 case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session)
                     .toolbar { MyProjectActivityDetailWriteToolbar(session: session, activityID: id) })
