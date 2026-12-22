@@ -76,7 +76,8 @@ final class IMInboxTests: XCTestCase {
           {"id":6,"conversationId":9,"status":0,"createTime":"2026-10-01 09:01:00"}
         ],"hasMore":false}
         """#.utf8))
-        let dividers = IMInboxTime.dividers(for: page.messages, now: now)
+        // A phone on Beijing time (Asia/Shanghai): the divider days are the China days.
+        let dividers = IMInboxTime.dividers(for: page.messages, now: now, zone: TimeZone(identifier: "Asia/Shanghai")!)
         XCTAssertEqual(dividers[1], .yesterday(clock: "21:00"))
         XCTAssertNil(dividers[2]); XCTAssertNil(dividers[3])
         XCTAssertEqual(dividers[4], .yesterday(clock: "21:10"))

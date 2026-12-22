@@ -1,0 +1,40 @@
+import XCTest
+@testable import QuestifyCore
+
+/// Rule 1 of `CheinZone` (CheinUI/Sources/CheinRoute/CheinZone.swift) for the Core formatters a shipped page shows:
+/// what happened to the player is shown on the phone's clock. Every case names its zone, so no case depends on the
+/// machine's zone. The server text `2026-12-12 08:40:00` (Beijing) is 19:40 on Dec 11 in New York (EST, UTC-5).
+final class PlayerZoneCoreTests: XCTestCase {
+    private let newYork = TimeZone(identifier: "America/New_York")!
+    private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+
+    // MARK: chat dividers (IMInboxTime.dividerText / dividers)
+
+    func testChatDividerNewYorkEveningShowsThePhoneDayAndClock() throws {
+        let sent = try XCTUnwrap(IMInboxTime.parse("2026-12-12 08:40:00"))
+        let now = try XCTUnwrap(IMInboxTime.parse("2026-12-20 12:00:00"))
+        XCTAssertEqual(IMInboxTime.dividerText(sent, now: now, zone: newYork), .date(month: 12, day: 11, clock: "19:40"))
+    }
+
+    func testChatDividerShanghaiIsUnchanged() throws {
+        let sent = try XCTUnwrap(IMInboxTime.parse("2026-12-12 08:40:00"))
+        let now = try XCTUnwrap(IMInboxTime.parse("2026-12-20 12:00:00"))
+        XCTAssertEqual(IMInboxTime.dividerText(sent, now: now, zone: shanghai), .date(month: 12, day: 12, clock: "08:40"))
+    }
+
+    func testChatDividersYesterdayFollowsThePhoneDay() throws {
+        // 12-12 13:30 Beijing is 00:30 on Dec 12 in New York; "now" 12-13 12:30 Beijing is 23:30 on Dec 12 there.
+        let page = try JSONDecoder().decode(MessagingPage.self, from: Data(#"""
+        {"list":[{"id":1,"conversationId":9,"status":0,"createTime":"2026-12-12 13:30:00"}],"hasMore":false}
+        """#.utf8))
+        let now = try XCTUnwrap(IMInboxTime.parse("2026-12-13 12:30:00"))
+        XCTAssertEqual(IMInboxTime.dividers(for: page.messages, now: now, zone: newYork)[1], .today(clock: "00:30"))
+        XCTAssertEqual(IMInboxTime.dividers(for: page.messages, now: now, zone: shanghai)[1], .yesterday(clock: "13:30"))
+    }
+
+    func testInboxListTextStaysOnChinaTime() throws {
+        // `listText` is drawn only by the old inbox row that no shipped page opens: unchanged.
+        let now = try XCTUnwrap(IMInboxTime.parse("2026-12-12 12:00:00"))
+        XCTAssertEqual(IMInboxTime.listText("2026-12-12 08:40:00", now: now), .clock("08:40"))
+    }
+}
