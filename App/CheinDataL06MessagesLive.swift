@@ -510,11 +510,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
 
     // MARK: Read and mute
 
-    func markRead(conversationID id: Int) async {
+    func markRead(conversationID id: Int, afterNewMessages: Bool) async {
         sync()
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else { return }
         let captured = sessionKey
-        let unread = rows[id]?.unread
+        // After a re-read that brought someone else's message the listed count is old: unknown, so the mark goes out.
+        let unread: Int? = afterNewMessages ? nil : rows[id]?.unread
         // Same as MessagingHistoryView.markReadAfterFirstPage: the plain read when the reviewed one is not issued.
         if !owner.canReviewOrdinaryRead {
             guard unread != 0, let writer = owner.writer as? IMExpandedWriter, writer.canWriteInboxConversationRead else { return }

@@ -58,7 +58,11 @@ private final class FakeChatData: U3ChatLiveData {
         return retryAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .notConfirmed) : retryAnswers.removeFirst()
     }
 
-    func markRead(conversationID: Int) async { markedRead += 1 }
+    private(set) var readAfterNew = 0
+    func markRead(conversationID: Int, afterNewMessages: Bool) async {
+        markedRead += 1
+        if afterNewMessages { readAfterNew += 1 }
+    }
 
     func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome {
         muteCalls += 1
@@ -496,4 +500,24 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     await store.open()
     #expect(data.conversationReads == 2)
     #expect(store.muted == true)
+}
+
+@MainActor
+@Test func aReReadWithSomeoneElsesMessageMarksReadOnce() async {
+    let data = FakeChatData()
+    data.latestPages = [
+        page([text(1, "a")]),
+        page([text(1, "a"), text(2, "mine", from: me)]),
+        page([text(2, "mine", from: me), text(3, "b"), text(4, "c")]),
+        page([text(3, "b"), text(4, "c")])
+    ]
+    let (store, _) = await openStore(data)
+    #expect(data.markedRead == 1)
+    await store.refreshLatest()
+    #expect(data.readAfterNew == 0)
+    await store.refreshLatest()
+    #expect(data.readAfterNew == 1)
+    await store.refreshLatest()
+    #expect(data.readAfterNew == 1)
+    #expect(data.markedRead == 2)
 }

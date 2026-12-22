@@ -237,8 +237,9 @@ public protocol U3ChatLiveData: AnyObject {
     /// A refused message whose id the engine no longer holds goes out as a new message (`text`), with a new id.
     func retry(clientID: String, text: String, conversationID: Int) async -> U3ChatLiveSend
 
-    /// Silent: no answer is shown either way.
-    func markRead(conversationID: Int) async
+    /// Silent: no answer is shown either way. `afterNewMessages`: a re-read just brought someone else's message, so
+    /// the list's unread count is out of date and must not stop the mark.
+    func markRead(conversationID: Int, afterNewMessages: Bool) async
     func setMuted(_ muted: Bool, conversationID: Int) async -> U3ChatLiveOutcome
     /// `messageID` nil: the latest message someone else sent.
     func report(messageID: Int?, conversationID: Int) async -> U3ChatLiveOutcome
@@ -515,7 +516,7 @@ final class U3ChatLiveStore: ObservableObject {
             phase = .ready
             push()
             readPolls()
-            await data.markRead(conversationID: conversationID)
+            await data.markRead(conversationID: conversationID, afterNewMessages: false)
         case .failed(let failure):
             messages = []
             phase = failure == .signedOut ? .signedOut : .failed(failure)
@@ -550,9 +551,14 @@ final class U3ChatLiveStore: ObservableObject {
         guard current() else { return false }
         switch read {
         case .loaded(let page):
+            let known = Set(messages.map(\.id))
             apply(page, mode: .latest)
             push()
             readPolls()
+            // Someone else's new message is on screen: mark read again, once for this re-read.
+            if page.messages.contains(where: { !known.contains($0.id) && !$0.sender.isMe }) {
+                await data.markRead(conversationID: conversationID, afterNewMessages: true)
+            }
             return true
         case .failed(let failure):
             if failure == .signedOut { stop() }
