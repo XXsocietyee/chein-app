@@ -269,8 +269,7 @@ struct L03SheetModifier<Item: Identifiable, Sheet: View>: ViewModifier where Ite
 
     func body(content: Content) -> some View {
         content.sheet(item: $item) { held in
-            L03SheetNav { sheet(held) }
-                .cheinPresentation(tall(held) ? .tall : .medium)
+            L03SheetHost(tall: tall(held)) { sheet(held) }
                 .overlay { L03Popups(level: level + 1) }
                 .environment(\.l03SheetLevel, level + 1)
                 .onAppear { chrome.sheetLevel = level + 1 }
@@ -938,25 +937,46 @@ struct L03UndoBar: View {
     }
 }
 
-/// A sheet's title line. Close is the system one: `.cancellationAction` (leading) in the sheet's navigation bar,
-/// or Done at `.confirmationAction` for pickers whose primary action closes (UI-STANDARD §4.2).
-/// Every L03 sheet container wraps its content in a `NavigationStack` (`L03SheetNav`) so these items show.
-struct L03SheetHeader: View {
+private struct L03SheetHeightKey: EnvironmentKey {
+    static var defaultValue: Binding<CGFloat?>? { nil }
+}
+
+extension EnvironmentValues {
+    /// Where a sheet's body reports how tall it is (`L03SheetHost`).
+    var l03SheetHeight: Binding<CGFloat?>? {
+        get { self[L03SheetHeightKey.self] }
+        set { self[L03SheetHeightKey.self] = newValue }
+    }
+}
+
+/// One L03 sheet: the navigation container at the kit's height. A body with a known height (`l03SheetBody`) makes a
+/// medium sheet exactly that tall.
+struct L03SheetHost<Content: View>: View {
+    let tall: Bool
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat? = nil
+
+    var body: some View {
+        L03SheetNav(content: content)
+            .environment(\.l03SheetHeight, $height)
+            .cheinPresentation(tall ? .tall : .medium, contentHeight: tall ? nil : height)
+    }
+}
+
+/// The bar of an L03 sheet: title in the middle, the system Close leading, or Done trailing for pickers whose primary
+/// action closes (UI-STANDARD §4.2). The sheet colour fills the whole sheet, so no strip of glass stays around the content.
+private struct L03SheetBar: ViewModifier {
     let title: String
-    // Only pickers whose primary action is data-close share the close handler.
-    var showsDone = false
+    let done: Bool
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
 
-    var body: some View {
-        Text(title)
-            .font(.chein(.title3, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
+    func body(content: Content) -> some View {
+        content
+            .background(CheinColor.sheet.ignoresSafeArea())
+            .navigationTitle(title)
             .toolbar {
-                if showsDone {
+                if done {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(action: close) {
                             Text(L03Text.done.text(lang))
@@ -965,15 +985,52 @@ struct L03SheetHeader: View {
                         }
                     }
                 } else {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(action: close) {
-                            Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
-                                .font(.chein(.body))
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                    }
+                    ToolbarItem(placement: .cancellationAction) { closeButton }
                 }
             }
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close, action: close)
+        } else {
+            Button(CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
+                .foregroundStyle(CheinColor.textPrimary)
+        }
+    }
+}
+
+/// A sheet body that is not a list: it starts under the bar, scrolls only when it outgrows the sheet and reports its
+/// height to `L03SheetHost`.
+private struct L03SheetBody: ViewModifier {
+    @Environment(\.l03SheetHeight) private var height
+    @State private var bar: CGFloat = 0
+    @State private var inner: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inner = $0; report() }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { bar = $0; report() }
+    }
+
+    private func report() {
+        if inner > 0 { height?.wrappedValue = bar + inner }
+    }
+}
+
+extension View {
+    /// Title, Close or Done, and the sheet colour, for a sheet body that scrolls by itself.
+    func l03SheetBar(_ title: String, done: Bool = false, close: @escaping () -> Void) -> some View {
+        modifier(L03SheetBar(title: title, done: done, close: close))
+    }
+
+    /// The same for a short body: the sheet is as tall as its content.
+    func l03SheetBody(_ title: String, done: Bool = false, close: @escaping () -> Void) -> some View {
+        modifier(L03SheetBody()).l03SheetBar(title, done: done, close: close)
     }
 }
 
@@ -1120,54 +1177,51 @@ struct L03SpotSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: poi.name.text(lang)) { close() }
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: CheinSpace.cardGap) {
+                Text(poi.kind.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(L03Paint.color(poi.tone))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
+                Text(status)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if session {
+                sessionActions
                 HStack(spacing: CheinSpace.cardGap) {
-                    Text(poi.kind.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(L03Paint.color(poi.tone))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
-                    Text(status)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if session {
-                    sessionActions
-                    HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L03Text.spot.text(lang), kind: .secondary) {
-                            leave()
-                            chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
-                        }
-                        CheinButton(L03Text.code.text(lang), kind: .secondary) {
-                            leave()
-                            chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
-                        }
-                    }
-                } else {
-                    HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L03Text.spot.text(lang), kind: .secondary) {
-                            leave()
-                            chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
-                        }
-                        CheinButton(L03Text.navigate.text(lang)) {
-                            leave()
-                            chrome.maps(for: poi.name.text(lang), lang: lang)
-                        }
-                    }
-                    L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
+                    CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                         leave()
-                        chrome.go(CheinLink.to("city-stamp"))
+                        chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                     }
+                    CheinButton(L03Text.code.text(lang), kind: .secondary) {
+                        leave()
+                        chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                    }
+                }
+            } else {
+                HStack(spacing: CheinSpace.cardGap) {
+                    CheinButton(L03Text.spot.text(lang), kind: .secondary) {
+                        leave()
+                        chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
+                    }
+                    CheinButton(L03Text.navigate.text(lang)) {
+                        leave()
+                        chrome.maps(for: poi.name.text(lang), lang: lang)
+                    }
+                }
+                L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
+                    leave()
+                    chrome.go(CheinLink.to("city-stamp"))
                 }
             }
-            .padding(CheinSpace.side)
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .padding(CheinSpace.side)
+        .l03SheetBody(poi.name.text(lang)) { close() }
     }
 
     @ViewBuilder private var sessionActions: some View {
