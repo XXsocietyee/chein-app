@@ -72,6 +72,12 @@ struct TopicEditorScreen: View {
     @State private var gameTab = 0
     @State private var gameQuery = ""
     @State private var locQuery = ""
+    /// Live 节点地点 search (`l18SearchPlaces`); the sample places stay for previews and tests.
+    @StateObject private var placeSearch = L18TopicPlaceSearch()
+    /// Live 玩法模板: the author's own templates (nil until loaded), and each chosen id's check.
+    @State private var liveTemplates: [L18PublishOption]?
+    @State private var templatesFailed = false
+    @State private var templateChecks: [Int: L18TopicTemplateCheck] = [:]
     @State private var dateEdit = DateEdit()
     @State private var pickSrc = 0
     @State private var pickSel: Int?
@@ -311,6 +317,7 @@ struct TopicEditorScreen: View {
         }
         .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task { await loadLive() }
+        .task(id: L18TopicTemplates.chosenIDs(form.chapters)) { await checkTemplates() }
         .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
         .onChange(of: mediaItem) { _, item in
             guard let item else { return }
@@ -345,6 +352,8 @@ struct TopicEditorScreen: View {
         .onChange(of: live) { _, next in
             cancelDraftSave()
             if next == "published" { soldLocked = true }
+            // A signed-out page keeps nothing of the old account's templates.
+            if next == "signed-out" { liveTemplates = nil; templateChecks = [:] }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
                 form.chapters = [Chapter.fresh(id: nid("ch"), title: "第一章")]
@@ -2058,26 +2067,10 @@ struct TopicEditorScreen: View {
         let catIDs: [Int] = form.cats.compactMap { Int($0) }
         let cover: String = form.coverV
         let coverURL: String? = cover.hasPrefix("http") ? cover : nil
-        var chapters: [L18TopicChapter] = []
-        for chapter in form.chapters {
-            var story: String = chapter.story.trimmingCharacters(in: .whitespacesAndNewlines)
-            if story.isEmpty {
-                let texts: [String] = chapter.blocks.filter { $0.type == "text" }.map(\.text)
-                story = texts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            var stops: [L18TopicStop] = []
-            for stop in chapter.nodes {
-                stops.append(L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
-                                          minutes: stop.visit > 0 ? stop.visit : 30))
-            }
-            chapters.append(L18TopicChapter(title: chapter.title, story: story, stops: stops,
-                                            reward: chapter.opening || chapter.ending ? "" : chapter.reward.trimmingCharacters(in: .whitespacesAndNewlines)))
-        }
-        var tickets: [L18TopicTicket] = []
-        for ticket in form.tickets {
-            tickets.append(L18TopicTicket(name: ticket.name, price: String(ticket.price), stock: String(ticket.stock),
-                                          saleStart: ticket.saleStart, saleEnd: ticket.saleEnd, note: ticket.note))
-        }
+        // Stops, story blocks and tickets: L18TopicStoryWire.swift (the page lists what can't be sent before this runs).
+        let free: Bool = form.playMode == 2
+        let chapters: [L18TopicChapter] = form.chapters.enumerated().map { L18TopicWire.chapter($0.element, index: $0.offset, freeExplore: free) }
+        let tickets: [L18TopicTicket] = form.tickets.map { L18TopicWire.ticket($0, freeExplore: free) }
         return L18TopicDraft(
             name: form.name.trimmingCharacters(in: .whitespacesAndNewlines),
             about: form.desc.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -2609,13 +2602,13 @@ struct TopicEditorScreen: View {
                         openSheet(.loc)
                     }
                     L18TopicEdSeparator()
-                    navRow(icon: "sparkles", title: c("玩法", "Games"), value: show(node.game.isEmpty ? "选择玩法模板" : node.game), valueSet: !node.game.isEmpty) {
+                    navRow(icon: "sparkles", title: c("玩法", "Games"), value: node.templateID.flatMap { templateChecks[$0] } == .missing ? c("模板不可用", "Template unavailable") : show(node.game.isEmpty ? "选择玩法模板" : node.game), valueSet: !node.game.isEmpty) {
                         gameQuery = ""
                         openSheet(.games)
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
-                if let game = Self.games.first(where: { $0.title == node.game }) {
+                if !livePublish, let game = Self.games.first(where: { $0.title == node.game }) {
                     Button { openSheet(.games) } label: {
                         gameLine(game, on: false, mark: nil)
                     }
@@ -2708,8 +2701,12 @@ struct TopicEditorScreen: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: 2) {
                 L18Label(copy: show(game.title), style: .body, weight: .medium)
-                L18Label(copy: show(game.sub), style: .caption, color: CheinColor.textTertiary)
-                if mark == nil {
+                if !game.sub.isEmpty {
+                    L18Label(copy: show(game.sub), style: .caption, color: CheinColor.textTertiary)
+                }
+                if game.mins <= 0 {
+                    EmptyView()
+                } else if mark == nil {
                     L18Label(copy: c("\(game.mins) 分钟 · \(game.people) · \(game.diff)", "\(game.mins) min · \(Self.english[game.people] ?? game.people) · \(Self.english[game.diff] ?? game.diff)"), style: .caption, color: CheinColor.textTertiary)
                 } else {
                     L18Label(copy: c("\(game.cat) · \(game.mins) 分钟 · \(game.people)", "\(Self.english[game.cat] ?? game.cat) · \(game.mins) min · \(Self.english[game.people] ?? game.people)"), style: .caption, color: CheinColor.textTertiary)
@@ -2735,10 +2732,17 @@ struct TopicEditorScreen: View {
         }
         return VStack(spacing: 0) {
             sheetHead(c("玩法模板", "Gameplay templates"), back: true, onLeading: { openSheet(.node) }) {
-                L18TopicEdPill(title: c("自己建一个", "Build your own"), kind: .secondary, small: true) {
-                    openPage("template-editor")
+                L18TopicEdPill(title: c("创建玩法", "Create gameplay"), kind: .secondary, small: true) {
+                    // The editor's last step returns here with the new template selected (`adoptCreatedTemplate`).
+                    openPage("template-editor", params: ["from": "story"])
                 }
             }
+            if livePublish {
+                // Live: the author's own templates only (no public list, no saved list on the server).
+                searchField(c("搜索我的模板", "Search my templates"), text: $gameQuery)
+                sheetScroll { liveTemplateRows(query: query) }
+                    .task { await loadTemplates() }
+            } else {
             segment([c("公共模板", "Public templates"), c("我的模板", "My templates")], selected: gameTab) { pick in
                 withAnimation(CheinMotion.pop) { gameTab = pick }
             }
@@ -2765,12 +2769,104 @@ struct TopicEditorScreen: View {
                 }
             }
             .animation(CheinMotion.pop, value: list.map(\.id))
+            }
         }
     }
 
+    /// Live 我的模板 rows: pick one, or 创建玩法 (sheet head). Nothing of the template is edited here.
+    @ViewBuilder
+    private func liveTemplateRows(query: String) -> some View {
+        if let rows = liveTemplates {
+            let shown = L18TopicTemplates.filter(rows, query: query)
+            if shown.isEmpty {
+                L18TopicEdStateBox(icon: "square.grid.2x2", title: rows.isEmpty ? c("暂无玩法模板", "No gameplay templates") : c("无匹配模板", "No matching templates"), detail: nil,
+                                   button: rows.isEmpty ? c("创建玩法", "Create gameplay") : nil) {
+                    openPage("template-editor", params: ["from": "story"])
+                }
+            } else {
+                ForEach(Array(shown.enumerated()), id: \.element.id) { order, row in
+                    Button { pickTemplate(row) } label: {
+                        gameLine(L18TopicTemplates.line(row), on: nodeEdit?.templateID == row.id, mark: c("我的", "Mine"))
+                    }
+                    .buttonStyle(L18TopicEdRowPress())
+                    .accessibilityLabel(c("选用\(row.name)", "Use \(row.name)").text(lang))
+                    .l18TopicRise(order)
+                }
+            }
+        } else if templatesFailed {
+            L18TopicEdStateBox(icon: "exclamationmark.triangle", title: c("未成功，请重试", "Not completed. Try again."), detail: nil, button: L18Copy.retry) {
+                Task { @MainActor in await loadTemplates(force: true) }
+            }
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum * 2)
+        }
+    }
+
+    /// `l18Options(.templates)` (`api/template/my-list`, the author's own templates). Read again on each open.
+    private func loadTemplates(force: Bool = false) async {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        if force { liveTemplates = nil }
+        templatesFailed = false
+        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.templates(keyword: ""))
+        switch answer {
+        case .loaded(let rows):
+            liveTemplates = rows
+        case .empty:
+            liveTemplates = []
+        case .failed, .loading:
+            if liveTemplates == nil { templatesFailed = true }
+            return
+        }
+        for id in L18TopicTemplates.chosenIDs(form.chapters) where templateChecks[id] != .missing {
+            if (liveTemplates ?? []).contains(where: { $0.id == id }) { templateChecks[id] = .ready }
+        }
+    }
+
+    private func pickTemplate(_ row: L18PublishOption) {
+        nodeEdit?.templateID = row.id
+        nodeEdit?.game = row.name
+        templateChecks[row.id] = .ready
+        buzz.play(.selection)
+        openSheet(.node)
+        report(c("已选用「\(row.name)」", "Using “\(row.name)”"))
+    }
+
+    /// The template editor's last step (PR #809: its `Studio2GameRef` via `l18TemplateCreated`, read as
+    /// `ref.templateID` / `ref.title`): the new template is selected on the stop being edited.
+    private func adoptCreatedTemplate(templateID: Int, title: String) {
+        guard templateID > 0 else { return }
+        templateChecks[templateID] = .ready
+        if var rows = liveTemplates, !rows.contains(where: { $0.id == templateID }) {
+            rows.insert(L18PublishOption(id: templateID, name: title), at: 0)
+            liveTemplates = rows
+        }
+        guard nodeEdit != nil else { return }
+        nodeEdit?.templateID = templateID
+        nodeEdit?.game = title
+        openSheet(.node)
+    }
+
+    /// Confirms each chosen template id is still one of the author's own (an old draft may hold a deleted one).
+    private func checkTemplates() async {
+        guard livePublish, let data = CheinData.resolve(L18PublishData.self) else { return }
+        let ids = L18TopicTemplates.chosenIDs(form.chapters)
+        guard !ids.isEmpty else { return }
+        let checked = await L18TopicTemplates.verify(ids: ids, titles: L18TopicTemplates.titles(form.chapters), known: liveTemplates,
+                                                     current: templateChecks, data: data)
+        guard !Task.isCancelled else { return }
+        // A pick made while the check ran came from the live list: it stays ready.
+        for (id, state) in checked where templateChecks[id] != .ready { templateChecks[id] = state }
+    }
+
+    private var livePublish: Bool { CheinData.resolve(L18PublishData.self) != nil }
+
     private var locSheet: some View {
         let query = locQuery.trimmingCharacters(in: .whitespaces)
-        let list = Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
+        let live = livePublish
+        let list: [Place] = live
+            ? placeSearch.places.map { Place(name: $0.name, addr: $0.address, latitude: $0.latitude, longitude: $0.longitude, countryCode: $0.countryCode) }
+            : Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
         return VStack(spacing: 0) {
             sheetHead(c("选择地点", "Choose a location"), back: true, onLeading: {
                 if nodeDirect { closeSheet() } else { openSheet(.node) }
@@ -2779,10 +2875,21 @@ struct TopicEditorScreen: View {
             }
             searchField(c("搜索地点", "Search places"), text: $locQuery)
             sheetScroll {
-                if list.isEmpty {
+                if live, placeSearch.phase == .searching {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum * 2)
+                } else if live, case .failed(let network) = placeSearch.phase {
+                    L18TopicEdStateBox(icon: network ? "wifi.slash" : "exclamationmark.triangle",
+                                       title: network ? c("网络异常", "Network error") : c("未成功，请重试", "Not completed. Try again."),
+                                       detail: nil, button: L18Copy.retry) {
+                        placeSearch.retry(search: livePlaceSearch)
+                    }
+                } else if live, placeSearch.phase == .idle {
+                    EmptyView()
+                } else if list.isEmpty {
                     L18TopicEdStateBox(icon: "mappin.slash", title: c("没有找到这个地点", "Couldn't find this place"), detail: c("换个关键词试试", "Try another keyword"))
                 } else {
-                    ForEach(Array(list.enumerated()), id: \.element.addr) { order, place in
+                    ForEach(Array(list.enumerated()), id: \.element.key) { order, place in
                         Button { pickPlace(place) } label: {
                             HStack(spacing: CheinRadius.s) {
                                 Image(systemName: "mappin")
@@ -2809,7 +2916,19 @@ struct TopicEditorScreen: View {
                     }
                 }
             }
-            .animation(CheinMotion.pop, value: list.map(\.addr))
+            .animation(CheinMotion.pop, value: list.map(\.key))
+        }
+        .onChange(of: locQuery) { _, text in
+            if live { placeSearch.update(text, search: livePlaceSearch) }
+        }
+        .onDisappear { placeSearch.cancel() }
+    }
+
+    /// `l18SearchPlaces` (Apple Maps local search in the app); nil data never reaches here (samples instead).
+    private var livePlaceSearch: L18TopicPlaceSearch.Search {
+        { query in
+            guard let data = CheinData.resolve(L18PublishData.self) else { return .failed(message: "") }
+            return await data.l18SearchPlaces(query)
         }
     }
 
@@ -2823,6 +2942,9 @@ struct TopicEditorScreen: View {
             }
             sheetScroll {
                 labeled(c("票种名称", "Ticket type name")) { formField(c("例如：早鸟票、团体票", "e.g. Early-bird tickets, group tickets"), text: ticketNameBinding) }
+                if form.playMode == 1 {
+                    labeled(c("集合地点", "Meeting point")) { formField(c("集合地点", "Meeting point"), text: ticketMeetingBinding) }
+                }
                 labeled(c("票单价格 (¥)", "Ticket price (¥)")) {
                     HStack(spacing: CheinRadius.xs) {
                         stepper(ticket.price, text: money(ticket.price), range: 0...9999) { ticketEdit?.price = $0 }
@@ -3557,6 +3679,14 @@ struct TopicEditorScreen: View {
         if form.realName.isEmpty || form.idNo.isEmpty {
             list.append(Issue(key: "identity", label: c("发布者实名", "Publisher's real name"), whereText: c("票务设置 · 发布者实名", "Ticketing settings · Publisher real name")))
         }
+        if livePublish {
+            let gaps = L18TopicWire.gaps(chapters: form.chapters, tickets: form.tickets, freeExplore: form.playMode == 2, templates: templateChecks)
+            for gap in gaps {
+                let label = gap.label { form.chapters.indices.contains($0) ? chTitle(form.chapters[$0], $0) : c("章节", "Chapter") }
+                let place = gap.key == "tickets" ? c("票务设置 · 票务", "Ticketing settings · Tickets") : c("创作 · 章节", "Create · Chapter")
+                if !list.contains(where: { $0.label == label }) { list.append(Issue(key: gap.key, label: label, whereText: place)) }
+            }
+        }
         return list
     }
 
@@ -3652,6 +3782,9 @@ struct TopicEditorScreen: View {
     private var nodeDescBinding: Binding<String> { Binding(get: { nodeEdit?.desc ?? "" }, set: { nodeEdit?.desc = $0 }) }
     private var ticketNameBinding: Binding<String> { Binding(get: { ticketEdit?.name ?? "" }, set: { ticketEdit?.name = $0 }) }
     private var ticketNoteBinding: Binding<String> { Binding(get: { ticketEdit?.note ?? "" }, set: { ticketEdit?.note = $0 }) }
+    private var ticketMeetingBinding: Binding<String> { Binding(get: { ticketEdit?.meetingPoint ?? "" }, set: { ticketEdit?.meetingPoint = String($0.prefix(64)) }) }
+    /// 集合地点 starts as the route's first stop.
+    private var firstStopName: String { form.chapters.lazy.flatMap(\.nodes).first?.name ?? "" }
 
     private func markDirty() { if form.saved != "saved" { form.saved = "local" } }
     private func nid(_ prefix: String) -> String { seq += 1; return "\(prefix)-\(seq)" }
@@ -4008,7 +4141,7 @@ struct TopicEditorScreen: View {
             report(c("请填写节点名称", "Enter a node name"))
             return
         }
-        if node.game.isEmpty { node.game = Self.games[0].title }
+        if node.game.isEmpty, !livePublish { node.game = Self.games[0].title }
         guard form.chapters.indices.contains(nodeChapter) else { return }
         closeSheet()
         if nodeIndex < 0 {
@@ -4052,6 +4185,9 @@ struct TopicEditorScreen: View {
             let old = form.chapters[nodeChapter].nodes[nodeIndex].name
             form.chapters[nodeChapter].nodes[nodeIndex].name = place.name
             form.chapters[nodeChapter].nodes[nodeIndex].addr = place.addr
+            form.chapters[nodeChapter].nodes[nodeIndex].latitude = place.latitude
+            form.chapters[nodeChapter].nodes[nodeIndex].longitude = place.longitude
+            form.chapters[nodeChapter].nodes[nodeIndex].countryCode = place.countryCode
             for bi in form.chapters[nodeChapter].blocks.indices where form.chapters[nodeChapter].blocks[bi].type == "game" && form.chapters[nodeChapter].blocks[bi].node == old {
                 form.chapters[nodeChapter].blocks[bi].node = place.name
             }
@@ -4063,12 +4199,17 @@ struct TopicEditorScreen: View {
         }
         if nodeEdit?.name.isEmpty != false { nodeEdit?.name = place.name }
         nodeEdit?.addr = place.addr
+        // Only a picked place carries a position (the samples have none).
+        nodeEdit?.latitude = place.latitude
+        nodeEdit?.longitude = place.longitude
+        nodeEdit?.countryCode = place.countryCode
         openSheet(.node)
     }
 
     private func beginTicket(child: Bool) {
         ticketIndex = -1
-        ticketEdit = Ticket(id: nid("k"), name: child ? "亲子票" : "", price: child ? 59 : 39, stock: 50, child: child, saleStart: "", saleEnd: "", note: "")
+        ticketEdit = Ticket(id: nid("k"), name: child ? "亲子票" : "", price: child ? 59 : 39, stock: 50, child: child, saleStart: "", saleEnd: "", note: "",
+                            meetingPoint: form.playMode == 1 ? firstStopName : "")
         openSheet(.ticket)
     }
 
@@ -4076,6 +4217,7 @@ struct TopicEditorScreen: View {
         guard form.tickets.indices.contains(index) else { return }
         ticketIndex = index
         ticketEdit = form.tickets[index]
+        if form.playMode == 1, ticketEdit?.meetingPoint.isEmpty == true { ticketEdit?.meetingPoint = firstStopName }
         openSheet(.ticket)
     }
 
@@ -4784,6 +4926,12 @@ extension TopicEditorScreen {
         var radius: Int
         var photos: Int
         var mapPoint: CGPoint? = nil
+        /// The picked place's position and country (live search); nil until a place is picked for this stop.
+        var latitude: Double? = nil
+        var longitude: Double? = nil
+        var countryCode: String? = nil
+        /// The chosen gameplay template (live list); `game` keeps its title.
+        var templateID: Int? = nil
     }
 
     struct Block: Identifiable, Equatable {
@@ -4793,6 +4941,11 @@ extension TopicEditorScreen {
         var node: String
         var playing: Bool
         var img: Int
+        /// Image / audio: the uploaded URL; empty while the block holds a sample.
+        var url: String = ""
+        /// Branch options; dialogue speaker.
+        var options: [String] = []
+        var speaker: String = ""
     }
 
     struct Ticket: Identifiable, Equatable {
@@ -4804,6 +4957,8 @@ extension TopicEditorScreen {
         var saleStart: String
         var saleEnd: String
         var note: String
+        /// 集合地点 (city routes).
+        var meetingPoint: String = ""
     }
 
     struct Role: Identifiable, Equatable {
@@ -4827,7 +4982,14 @@ extension TopicEditorScreen {
         var note: String
     }
 
-    struct Place: Equatable { var name: String; var addr: String }
+    struct Place: Equatable {
+        var name: String
+        var addr: String
+        var latitude: Double? = nil
+        var longitude: Double? = nil
+        var countryCode: String? = nil
+        var key: String { name + "|" + addr + "|" + (latitude.map { String($0) } ?? "") + "|" + (longitude.map { String($0) } ?? "") }
+    }
     struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String }
     struct Issue: Identifiable { var id: String { key + label.zh }; var key: String; var label: CheinCopy; var whereText: CheinCopy }
     struct Preset { var id: String; var name: String; var en: String; var style: Int; var palette: Int }

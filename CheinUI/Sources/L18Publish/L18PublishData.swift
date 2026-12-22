@@ -291,12 +291,27 @@ public struct L18TopicStop: Sendable, Equatable {
     public var about: String
     /// Minutes at this stop (`nodeTime`).
     public var minutes: Int
+    /// The page's stop id; `L18TopicStoryBlock.stopID` of a node block refers to it.
+    public var id: String
+    /// From the picked place exactly as Apple Maps gave them; nil when no place was picked for this stop.
+    public var latitude: Double?
+    public var longitude: Double?
+    /// ISO 3166 alpha-2 of the picked place (`US`, `CN`), nil when unknown.
+    public var countryCode: String?
+    /// The chosen gameplay template (`templateId`), nil when none.
+    public var templateID: Int?
 
-    public init(name: String, address: String, about: String, minutes: Int) {
+    public init(name: String, address: String, about: String, minutes: Int, id: String = "",
+                latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil, templateID: Int? = nil) {
         self.name = name
         self.address = address
         self.about = about
         self.minutes = minutes
+        self.id = id
+        self.latitude = latitude
+        self.longitude = longitude
+        self.countryCode = countryCode
+        self.templateID = templateID
     }
 }
 
@@ -306,12 +321,15 @@ public struct L18TopicChapter: Sendable, Equatable {
     public var stops: [L18TopicStop]
     /// 章节奖励 (`rewardText`, one line on the chapter-end card; empty = none).
     public var reward: String
+    /// 故事流 in page order (city routes). Empty for 自由探索, which sends `story` only.
+    public var blocks: [L18TopicStoryBlock]
 
-    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "") {
+    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "", blocks: [L18TopicStoryBlock] = []) {
         self.title = title
         self.story = story
         self.stops = stops
         self.reward = reward
+        self.blocks = blocks
     }
 }
 
@@ -323,14 +341,17 @@ public struct L18TopicTicket: Sendable, Equatable {
     public var saleStart: String
     public var saleEnd: String
     public var note: String
+    /// 集合地点 (city routes; `ProjectEditTicket.meetingPoint`). Empty for 自由探索.
+    public var meetingPoint: String
 
-    public init(name: String, price: String, stock: String, saleStart: String, saleEnd: String, note: String) {
+    public init(name: String, price: String, stock: String, saleStart: String, saleEnd: String, note: String, meetingPoint: String = "") {
         self.name = name
         self.price = price
         self.stock = stock
         self.saleStart = saleStart
         self.saleEnd = saleEnd
         self.note = note
+        self.meetingPoint = meetingPoint
     }
 }
 
@@ -443,14 +464,22 @@ public struct L18ActivityTicket: Sendable, Equatable {
     }
 }
 
-/// One 活动地点 search result; the activity request sends `name` as `addressName`.
+/// One 活动地点 / 节点地点 search result; the activity request sends `name` as `addressName`.
 public struct L18PublishPlace: Sendable, Equatable {
     public var name: String
     public var address: String
+    /// Exactly as Apple Maps returned them (no datum conversion); nil when the source has none.
+    public var latitude: Double?
+    public var longitude: Double?
+    /// ISO 3166 alpha-2 from the map item's placemark, nil when missing or not two capital letters.
+    public var countryCode: String?
 
-    public init(name: String, address: String) {
+    public init(name: String, address: String, latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil) {
         self.name = name
         self.address = address
+        self.latitude = latitude
+        self.longitude = longitude
+        self.countryCode = L18PublishPlace.countryCode(countryCode)
     }
 }
 
