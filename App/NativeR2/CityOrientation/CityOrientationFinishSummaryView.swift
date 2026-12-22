@@ -203,6 +203,13 @@ import MapKit
                             }
                             .accessibilityIdentifier("nativeR2.city.finish.collection")
                         }
+                        // c1-P2-13: MP 收尾页成就区「去徽章墙 ›」, when the collection link above is not already shown.
+                        if collectionDestination == nil {
+                            NavigationLink { FinishBadgeWallDestination() } label: {
+                                Label("finish.openBadgeWall", systemImage: "medal")
+                            }
+                            .accessibilityIdentifier("nativeR2.city.finish.badgeWall")
+                        }
                     }
                 }
                 rankingSection
@@ -581,5 +588,13 @@ struct PlayFinishGameEnding: Equatable {
         self.title = title?.isEmpty == false ? title : nil
         self.summary = summary?.isEmpty == false ? summary : nil
         if self.title == nil && self.summary == nil { return nil }
+    }
+}
+
+/// c1-P2-13: the same badge wall the POI medal screen opens (`ObjectBadgeWallView`), read through the session.
+@MainActor private struct FinishBadgeWallDestination: View {
+    @EnvironmentObject private var session: AppSession
+    var body: some View {
+        ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader(), focusBadgeCode: nil)
     }
 }

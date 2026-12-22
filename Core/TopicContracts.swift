@@ -424,6 +424,8 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     /// PC-B-1-3: sale deadline (`saleEndAt`, backend `assertFreeTopicOpen`); nil falls back to `endDate`.
     public let saleEndAt: String?
     public let totalMileage: Double?
+    /// c1-P1-3: easy / medium / hard from `api/topic/info-to-user` (additive; nil on old servers).
+    public let difficulty: String?
     public let audioURL: String?
     public let audioDuration: Int?
     /// Authoritative full-route total; absent is unknown, never a visible-node count.
@@ -500,6 +502,7 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
         endDate = c.text("endDate")
         saleEndAt = c.text("saleEndAt")
         totalMileage = c.number("totalMileage")
+        difficulty = c.text("difficulty").flatMap { ["easy", "medium", "hard"].contains($0.lowercased()) ? $0.lowercased() : nil }
         audioURL = c.text("audioUrl")
         audioDuration = c.int("audioDuration")
         locationCount = c.int("locationCount").flatMap { $0 >= 0 ? $0 : nil }

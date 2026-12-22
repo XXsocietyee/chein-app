@@ -275,8 +275,11 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     var openPreferences: (() -> Void)? = nil
     /// r17-L16 §7 「遇到问题」: category + one sentence to play feedback and a consult ticket. nil hides the row.
     var openReportIssue: (() -> Void)? = nil
+    /// c1-P1-9: MP 常驻「遇到问题」(`open-type=contact`). The app has no WeChat contact, so it opens the
+    /// reviewed platform support contact (same source as 设置 › 客服与安全). nil hides the row.
+    var openSupport: (() -> Void)? = nil
     var body: some View {
-        if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil || openReportIssue != nil {
+        if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil || openReportIssue != nil || openSupport != nil {
             Menu {
                 if let openScanArrival {
                     // G8 tools_popups #11 (MP index.wxml:448-452): the subtitle 到站后扫现场的码 is visible, as a menu subtitle.
@@ -299,6 +302,11 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                 if let openReportIssue {
                     Button(action: openReportIssue) { Label("play.issue.entry", systemImage: "exclamationmark.bubble") }
                         .accessibilityIdentifier("play.tools.reportIssue")
+                }
+                if let openSupport {
+                    Button(action: openSupport) { Label("play.tools.support", systemImage: "bubble.left.and.bubble.right") }
+                        .accessibilityHint(Text("play.tools.support.hint"))
+                        .accessibilityIdentifier("play.tools.support")
                 }
                 if showsEmergency {
                     Button(role: .destructive, action: openEmergency) { Label("mpd.sos.title", systemImage: "exclamationmark.triangle.fill") }

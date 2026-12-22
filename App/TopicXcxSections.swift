@@ -405,6 +405,7 @@ struct TopicXcxStatBar: View {
     /// MP `validDays` (free exploration only); 0 hides the cell.
     var validDays: Int = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     private struct Tile: Identifiable {
         let id: String
@@ -441,6 +442,8 @@ struct TopicXcxStatBar: View {
             case .open(let start, let end): out.append(Tile(id: "open", value: Text(verbatim: start + "\u{2013}" + end), label: Text("topicXcx.stat.open")))
             case .mileage(let text): out.append(Tile(id: "mileage", value: Text(verbatim: text), label: Text("topicXcx.stat.mileage"), unit: Text("topicXcx.stat.mileageUnit")))
             case .merchants(let count): out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit"), numericValue: Double(count)))
+            case .difficulty(let level):
+                out.append(Tile(id: "difficulty", value: Text(verbatim: appLocalized(String.LocalizationValue("topicXcx.difficulty." + level), locale: locale)), label: Text("topicXcx.stat.difficulty")))
             }
         }
         return out

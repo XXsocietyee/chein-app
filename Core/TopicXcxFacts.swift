@@ -10,6 +10,8 @@ public enum TopicXcxFacts {
         case open(start: String, end: String)
         case mileage(text: String)
         case merchants(Int)
+        /// c1-P1-3: easy / medium / hard (MP `难度` cell: 轻松 / 适中 / 烧脑).
+        case difficulty(String)
     }
     public static func statBar(_ topic: TopicDetail) -> [StatCell] {
         var cells: [StatCell] = []
@@ -25,6 +27,7 @@ public enum TopicXcxFacts {
         if let mileage = topic.totalMileage, mileage.isFinite, mileage > 0 {
             cells.append(.mileage(text: mileage == mileage.rounded() ? String(Int(mileage)) : String(mileage)))
         }
+        if let level = topic.difficulty { cells.append(.difficulty(level)) }
         if let merchants = topic.merchantCount, merchants > 0 { cells.append(.merchants(merchants)) }
         return cells
     }

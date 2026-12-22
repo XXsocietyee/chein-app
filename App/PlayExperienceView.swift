@@ -101,6 +101,7 @@ struct PlayThemeMusicKey: Equatable {
     @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
+    @State private var showSupportContact = false
     @State private var titleCardTopic: Int?
     /// Cast for this run. Nil until a nodes read carries cast. Capabilities stay empty.
     @State private var castModel: CastCoordinator?
@@ -300,6 +301,14 @@ struct PlayThemeMusicKey: Equatable {
                 Task { await endRunAndOpenFinish() }
             }
         ))
+        .cySheet(isPresented: $showSupportContact) {
+            // c1-P1-9: platform support fallback, available even when the organiser left no phone.
+            NavigationStack {
+                WithdrawalSupportContactView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showSupportContact = false } } }
+            }
+            .cyPlayerSheetGlass()
+        }
         .cySheet(isPresented: $showEmergencyHelp) {
             PlayEmergencyHelpSheet()
                 .cyPlayerSheetGlass()
@@ -920,7 +929,8 @@ struct PlayThemeMusicKey: Equatable {
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },
                               openPreferences: openPlayTools,
-                              openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true })
+                              openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true },
+                              openSupport: { showSupportContact = true })
             }
     }
     private func openPlayTools() {
@@ -1415,7 +1425,9 @@ struct PlayThemeMusicKey: Equatable {
                 AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                                       openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                                       openPreferences: openPlayTools,
-                                      openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true }))
+                                      openReportIssue: retention == nil || model.snapshot == nil ? nil : { showReportIssue = true },
+                                      // c1-P1-9: 遇到问题 stays in the reader's tools too.
+                                      openSupport: { showSupportContact = true }))
             },
             attributeHUD: attributeHUD,
             onAttributeHUD: {

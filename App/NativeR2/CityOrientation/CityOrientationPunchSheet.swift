@@ -49,6 +49,9 @@ import SwiftUI
     private var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: cardRadius, style: .continuous) }
 
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
+    /// c1-P2-3 (MP `_hasStationCodes`): only routes with merchant stops have codes to scan; street routes never offer scanning.
+    /// (`merchantId` is a node extra, read from the same nodes response.)
+    private var hasStationCodes: Bool { model.snapshot?.visibleNodes.contains { (model.extras[$0.id]?.merchantID ?? 0) > 0 } == true }
     private var done: Bool {
         guard let snapshot = model.snapshot, let node else { return false }
         return snapshot.isDone(node)
@@ -460,13 +463,17 @@ import SwiftUI
         if node.latitude != nil {
             let anyDone = snapshot.visibleNodes.contains { snapshot.isDone($0) }
             if !anyDone, location.access == .denied {
-                Text("nativeR2.city.punch.startFooter").cyText(.meta).foregroundStyle(surface.text2)
+                // c1-P2-3 (MP `_hasStationCodes`): a street route without station codes never offers scanning.
+                Text(LocalizedStringKey(hasStationCodes ? "nativeR2.city.punch.startFooter" : "nativeR2.city.punch.locationOffNoCode"))
+                    .cyText(.meta).foregroundStyle(surface.text2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nativeR2.city.punch.firstStopNote")
                 enableLocationButton
-                Button("nativeR2.city.punch.scan") { startScan() }
-                    .disabled(model.phase == .submitting)
-                    .accessibilityIdentifier("nativeR2.city.punch.firstStopScan")
+                if hasStationCodes {
+                    Button("nativeR2.city.punch.scan") { startScan() }
+                        .disabled(model.phase == .submitting)
+                        .accessibilityIdentifier("nativeR2.city.punch.firstStopScan")
+                }
             } else if PlayArrivalAccuracy.isLow(location.fix?.accuracyMeters) {
                 Text("playx.device.lowAccuracy").cyText(.meta).foregroundStyle(surface.text2)
                     .accessibilityIdentifier("nativeR2.city.punch.lowAccuracy")
@@ -488,7 +495,8 @@ import SwiftUI
         switch offer {
         case .start?:
             guard let fix = location.fix, let distance else {
-                return location.access == .denied ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.noFix"
+                if location.access == .denied { return hasStationCodes ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode" }
+                return "nativeR2.city.lock.noFix"
             }
             switch PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters) {
             case .pass: return "nativeR2.city.lock.pass"
