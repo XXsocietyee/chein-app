@@ -3,7 +3,7 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-// MARK: - Shared helpers for impact-*, safety-share, privacy-nearby and widgets-gallery
+// MARK: - Shared helpers for impact-*, safety-share and privacy-nearby
 
 /// Prototype timings from `proto/pages/impact/*.js` that CheinMotion does not tokenise.
 enum L01ImpactTime {
