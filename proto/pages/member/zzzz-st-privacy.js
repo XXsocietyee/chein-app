@@ -1,6 +1,6 @@
 /* ui-1 lane st-privacy (design/ui1-1222, ui1-settings phones A1 + A4).
-   A1: 隐私与定位 keeps its order and rows (icons drawn black and white) and gets the group 你的数据 between the location
-       rows and 我的待审媒体: 使用数据 switch, 我的资料副本 (→ my-data-copy, lane st-data-copy), 我同意过的 (→ consent-record).
+   A1: the approved page 隐私保护 stays exactly as it is (title, rows, icons, switches) and gets one new group, 你的数据,
+       between the location rows and 我的待审媒体, drawn with the page's own rows: 使用数据 switch, 我的资料副本 (→ my-data-copy, lane st-data-copy), 我同意过的 (→ consent-record).
    A4: new page consent-record — grouped by month, loads more while scrolling, only SOURCE_AVAILABLE rows open the text.
    Server contract (backend draft, not live): /api/privacy/analytics/state|set, /api/compliance/usage-records(?beforeId=),
    /api/compliance/usage-records/request?requestId=, /api/config/features personalDataCopy. The prototype calls nothing. */
@@ -31,9 +31,6 @@
   if (!document.getElementById('stp-css')) {
     const st = document.createElement('style'); st.id = 'stp-css';
     st.textContent = `
-#phone .screen[data-page="privacy"] .cell .ic{background:transparent!important;color:#d1d1d6!important;box-shadow:none!important}
-#phone .screen[data-page="privacy"] .toggle.on,#phone .screen[data-page="consent-record"] .toggle.on{background:#fff}
-#phone .screen[data-page="privacy"] .toggle.on::after{background:#000}
 #phone .stp-saving{opacity:.5;pointer-events:none}
 #phone .stp-cs{padding:6px 20px 0}
 #phone .stp-cs .m{font-size:13px;color:#98989d;font-weight:600;padding:16px 0 6px}
@@ -78,8 +75,7 @@
     render: (ctx) => {
       const st = ctx.state;
       const baseState = extra.includes(st) ? 'normal' : st;
-      // the approved phone titles the page like the settings row: 隐私与定位
-      const html = baseRender(Object.assign({}, ctx, { state: baseState })).replace('<div class="lt">隐私保护</div>', `<div class="lt">${L('隐私与定位', 'Privacy & location')}</div>`);
+      const html = baseRender(Object.assign({}, ctx, { state: baseState })); // the approved page, unchanged
       if (st === 'signed-out') return html + `<div style="margin-top:-24px">${dataGroup(st)}</div><div style="height:40px"></div>`;
       const anchor = '<div class="group-title">我的待审媒体</div>';
       if (html.indexOf(anchor) < 0) return html;
