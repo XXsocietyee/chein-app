@@ -54,7 +54,7 @@ class LocationPurposeText(unittest.TestCase):
         gate = read('App/UsageConsentGateView.swift')
         self.assertIn('refused: policy.refused', gate)
         self.assertNotIn('declinedThisLaunch', gate)
-        decline = read('Core/UsageConsentPolicy.swift').split('public func decline()', 1)[1].split('\n    }', 1)[0]
+        decline = read('Core/UsageConsentPolicy.swift').split('public func decline(accountID: Int? = nil)', 1)[1].split('\n    }', 1)[0]
         self.assertIn('storeCurrentVersions(Self.refusalKey)', decline)
 
     def test_diagnostics_and_analytics_wait_for_the_agreement(self):
@@ -118,7 +118,7 @@ class LocationPurposeText(unittest.TestCase):
         # Signed in and guest: a guest can agree at first launch.
         self.assertEqual(page.count('withdrawRow'), 3)
         decline = read('App/CheinDataL15SettingsLive.swift').split('func privacyDecline() {', 1)[1].split('\n    }', 1)[0]
-        self.assertIn('policy.decline()', decline)
+        self.assertIn('policy.decline(accountID: session.account?.id)', decline)
         self.assertIn('UsageConsentLocationGate.stopSessions()', decline)
         self.assertEqual(read('App/PrivacyProtectionView.swift').count('UsageConsentLocationGate.stopSessions()'), 2)
 

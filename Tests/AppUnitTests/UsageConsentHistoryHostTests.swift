@@ -65,7 +65,7 @@ import XCTest
     func testNormalHostHasNoReadSourceByDefault() async throws {
         let f = try fixture(), session = await f.boot()
         XCTAssertNil(session.makeUsageConsentReadCoordinator()); XCTAssertNil(session.usageConsentReadIdentity.approval)
-        XCTAssertTrue(f.wire.requests.isEmpty); XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
+        XCTAssertTrue(f.wire.requests.isEmpty)
     }
     func testNormalSettingsHostReadsHistoryThenExactOriginalWithoutMutation() async throws {
         let f = try fixture(), session = await f.boot(); try f.root.usageConsentReadSelection.replace(with: f.approval())
@@ -162,7 +162,6 @@ import XCTest
         try policy.agree(agreementChecked: true); let before = policy.pendingRecords(accountID: 7)
         let flow = try XCTUnwrap(session.makeUsageConsentReadCoordinator()); await flow.reload(); await flow.read("host-key")
         XCTAssertEqual(policy.pendingRecords(accountID: 7), before); XCTAssertTrue(policy.granted)
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
         XCTAssertTrue(f.wire.requests.allSatisfy { $0.httpMethod == "GET" })
     }
     func testEvidenceAndSourceBoundaryCatalogIsBilingual() throws {

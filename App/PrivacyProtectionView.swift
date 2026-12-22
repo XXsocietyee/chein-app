@@ -105,12 +105,14 @@ struct PrivacyProtectionView: View {
         guard serviceAgreed else { return }
         try? policy.agree(agreementChecked: serviceAgreed)
         granted = policy.granted
+        UsageConsentRecording.send()
         if granted { dismiss() }
     }
 
     /// MP disagreePrivacy: clears the stored choice, then leaves. Browsing stays available.
     private func declineAndLeave() {
-        policy.decline()
+        policy.decline(accountID: UsageConsentRecording.accountID)
+        UsageConsentRecording.send()
         UsageConsentLocationGate.stopSessions()
         granted = policy.granted
         dismiss()
@@ -155,7 +157,8 @@ struct PrivacyProtectionView: View {
                 }
                 if granted {
                     Button(role: .destructive) {
-                        policy.decline()
+                        policy.decline(accountID: UsageConsentRecording.accountID)
+                        UsageConsentRecording.send()
                         UsageConsentLocationGate.stopSessions()
                         granted = policy.granted
                     } label: {

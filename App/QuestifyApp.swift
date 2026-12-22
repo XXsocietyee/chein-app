@@ -372,6 +372,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .modifier(QuestAppIntentIntake(open: $open))
             .modifier(PlatformDiagnosticsUploadTrigger(session: session))
+            .modifier(UsageConsentRecordTrigger(session: session, accountID: session.account?.id))
             // st-privacy: a 使用数据 choice made while signed out goes out with /set as soon as an account is active.
             .modifier(PrivacyAnalyticsSignInSync(session: session))
             // QA-195: no link outlives the account that received it — a shell built after sign-out sees no request.
