@@ -130,17 +130,25 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(wire[1].templateID == nil)
     let chapters = [chapter([chosen, none], blocks: []), chapter([stop("n3", "C", template: 812), stop("n4", "D", template: 90)], blocks: [])]
     #expect(L18TopicTemplates.chosenIDs(chapters) == [90, 812])
-    #expect(L18TopicTemplates.titles(chapters)[812] == "Riddle walk")
 }
 
 @Test func topicTemplateCheckAgainstTheOwnList() {
-    let rows = [L18PublishOption(id: 812, name: "Riddle walk"), L18PublishOption(id: 90, name: "Photo hunt")]
+    let rows = [Studio2GameRef(templateID: 812, title: "Riddle walk", minutes: 20), Studio2GameRef(templateID: 90, title: "Photo hunt", status: .draft)]
     #expect(L18TopicTemplates.check(812, in: .loaded(rows)) == .ready)
     #expect(L18TopicTemplates.check(7, in: .loaded(rows)) == .missing)
     #expect(L18TopicTemplates.check(7, in: .empty) == .missing)
     #expect(L18TopicTemplates.check(812, in: .failed(message: "")) == .unknown)
     #expect(L18TopicTemplates.filter(rows, query: "photo").count == 1)
     #expect(L18TopicTemplates.filter(rows, query: " ").count == 2)
+    // A failed read keeps a definite answer already held, by id only.
+    let kept = L18TopicTemplates.verify(ids: [812, 7], answer: .failed(message: ""), current: [812: .ready])
+    #expect(kept[812] == .ready)
+    #expect(kept[7] == .unknown)
+    let fresh = L18TopicTemplates.verify(ids: [812, 7], answer: .loaded(rows), current: [7: .unknown])
+    #expect(fresh[812] == .ready)
+    #expect(fresh[7] == .missing)
+    #expect(L18TopicTemplates.line(rows[0]).mins == 20)
+    #expect(L18TopicTemplates.mark(rows[1]).zh == "草稿")
 }
 
 @Test func topicDeletedTemplateIsShownMissingNotKept() {

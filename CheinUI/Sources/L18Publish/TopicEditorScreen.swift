@@ -75,7 +75,7 @@ struct TopicEditorScreen: View {
     /// Live 节点地点 search (`l18SearchPlaces`); the sample places stay for previews and tests.
     @StateObject private var placeSearch = L18TopicPlaceSearch()
     /// Live 玩法模板: the author's own templates (nil until loaded), and each chosen id's check.
-    @State private var liveTemplates: [L18PublishOption]?
+    @State private var liveTemplates: [Studio2GameRef]?
     @State private var templatesFailed = false
     @State private var templateChecks: [Int: L18TopicTemplateCheck] = [:]
     @State private var dateEdit = DateEdit()
@@ -366,6 +366,8 @@ struct TopicEditorScreen: View {
         .toolbar { editorToolbar }
         .l18EditorCancel(dirty: edited, shell: kitForm || L18EditorShell.states.contains(live)) { cancelEditing() }
         .l18Push($pushed)
+        // 创建玩法: template-editor hands back a template the server saved; it goes onto the stop being edited.
+        .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
             ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
     }
@@ -2695,7 +2697,7 @@ struct TopicEditorScreen: View {
 
     private func gameLine(_ game: GameItem, on: Bool, mark: CheinCopy?) -> some View {
         HStack(spacing: CheinRadius.s) {
-            CheinPicture(game.cover)
+            L18LivePicture(path: game.cover)
                 .frame(width: 64, height: 64)
                 .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -2708,6 +2710,9 @@ struct TopicEditorScreen: View {
                     EmptyView()
                 } else if mark == nil {
                     L18Label(copy: c("\(game.mins) 分钟 · \(game.people) · \(game.diff)", "\(game.mins) min · \(Self.english[game.people] ?? game.people) · \(Self.english[game.diff] ?? game.diff)"), style: .caption, color: CheinColor.textTertiary)
+                } else if game.cat.isEmpty {
+                    // A live template: its own length, and players when the server has them.
+                    L18Label(copy: c("\(game.mins) 分钟" + (game.people.isEmpty ? "" : " · \(game.people)"), "\(game.mins) min" + (game.people.isEmpty ? "" : " · \(game.people)")), style: .caption, color: CheinColor.textTertiary)
                 } else {
                     L18Label(copy: c("\(game.cat) · \(game.mins) 分钟 · \(game.people)", "\(Self.english[game.cat] ?? game.cat) · \(game.mins) min · \(Self.english[game.people] ?? game.people)"), style: .caption, color: CheinColor.textTertiary)
                 }
@@ -2784,12 +2789,12 @@ struct TopicEditorScreen: View {
                     openPage("template-editor", params: ["from": "story"])
                 }
             } else {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { order, row in
+                ForEach(Array(shown.enumerated()), id: \.element.templateID) { order, row in
                     Button { pickTemplate(row) } label: {
-                        gameLine(L18TopicTemplates.line(row), on: nodeEdit?.templateID == row.id, mark: c("我的", "Mine"))
+                        gameLine(L18TopicTemplates.line(row), on: nodeEdit?.templateID == row.templateID, mark: L18TopicTemplates.mark(row))
                     }
                     .buttonStyle(L18TopicEdRowPress())
-                    .accessibilityLabel(c("选用\(row.name)", "Use \(row.name)").text(lang))
+                    .accessibilityLabel(c("选用\(row.title)", "Use \(row.title)").text(lang))
                     .l18TopicRise(order)
                 }
             }
@@ -2803,12 +2808,18 @@ struct TopicEditorScreen: View {
         }
     }
 
-    /// `l18Options(.templates)` (`api/template/my-list`, the author's own templates). Read again on each open.
+    /// The author's own templates, every page (`Studio2TemplatesData.studio2Templates`, refused ones left out).
+    /// Read again on each open of the sheet; the same answer checks the chosen ids.
     private func loadTemplates(force: Bool = false) async {
-        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        guard let source = CheinData.resolve(Studio2TemplatesData.self) else {
+            if liveTemplates == nil { templatesFailed = true }
+            return
+        }
         if force { liveTemplates = nil }
         templatesFailed = false
-        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.templates(keyword: ""))
+        let answer: CheinLoad<[Studio2GameRef]> = await source.studio2Templates()
+        guard !Task.isCancelled else { return }
+        applyTemplateAnswer(answer)
         switch answer {
         case .loaded(let rows):
             liveTemplates = rows
@@ -2816,47 +2827,51 @@ struct TopicEditorScreen: View {
             liveTemplates = []
         case .failed, .loading:
             if liveTemplates == nil { templatesFailed = true }
-            return
-        }
-        for id in L18TopicTemplates.chosenIDs(form.chapters) where templateChecks[id] != .missing {
-            if (liveTemplates ?? []).contains(where: { $0.id == id }) { templateChecks[id] = .ready }
         }
     }
 
-    private func pickTemplate(_ row: L18PublishOption) {
-        nodeEdit?.templateID = row.id
-        nodeEdit?.game = row.name
-        templateChecks[row.id] = .ready
+    /// Each chosen id against the whole list, by id. A pick made while the read ran stays ready.
+    private func applyTemplateAnswer(_ answer: CheinLoad<[Studio2GameRef]>) {
+        let ids = L18TopicTemplates.chosenIDs(form.chapters)
+        for (id, state) in L18TopicTemplates.verify(ids: ids, answer: answer, current: templateChecks) where templateChecks[id] != .ready || state == .missing {
+            templateChecks[id] = state
+        }
+    }
+
+    private func pickTemplate(_ row: Studio2GameRef) {
+        nodeEdit?.templateID = row.templateID
+        nodeEdit?.templateMinutes = row.minutes
+        nodeEdit?.game = row.title
+        templateChecks[row.templateID] = .ready
         buzz.play(.selection)
         openSheet(.node)
-        report(c("已选用「\(row.name)」", "Using “\(row.name)”"))
+        report(c("已选用「\(row.title)」", "Using “\(row.title)”"))
     }
 
-    /// The template editor's last step (PR #809: its `Studio2GameRef` via `l18TemplateCreated`, read as
-    /// `ref.templateID` / `ref.title`): the new template is selected on the stop being edited.
+    /// The template editor's last step (`l18TemplateCreated`, an `L18CreatedTemplate` the server confirmed): the new
+    /// template is selected on the stop being edited.
     private func adoptCreatedTemplate(templateID: Int, title: String) {
         guard templateID > 0 else { return }
+        pushed = nil
         templateChecks[templateID] = .ready
-        if var rows = liveTemplates, !rows.contains(where: { $0.id == templateID }) {
-            rows.insert(L18PublishOption(id: templateID, name: title), at: 0)
+        if var rows = liveTemplates, !rows.contains(where: { $0.templateID == templateID }) {
+            rows.insert(Studio2GameRef(templateID: templateID, title: title, status: .draft), at: 0)
             liveTemplates = rows
         }
         guard nodeEdit != nil else { return }
         nodeEdit?.templateID = templateID
+        nodeEdit?.templateMinutes = nil
         nodeEdit?.game = title
         openSheet(.node)
     }
 
     /// Confirms each chosen template id is still one of the author's own (an old draft may hold a deleted one).
     private func checkTemplates() async {
-        guard livePublish, let data = CheinData.resolve(L18PublishData.self) else { return }
-        let ids = L18TopicTemplates.chosenIDs(form.chapters)
-        guard !ids.isEmpty else { return }
-        let checked = await L18TopicTemplates.verify(ids: ids, titles: L18TopicTemplates.titles(form.chapters), known: liveTemplates,
-                                                     current: templateChecks, data: data)
+        guard livePublish, let source = CheinData.resolve(Studio2TemplatesData.self) else { return }
+        guard !L18TopicTemplates.chosenIDs(form.chapters).isEmpty else { return }
+        let answer: CheinLoad<[Studio2GameRef]> = await source.studio2Templates()
         guard !Task.isCancelled else { return }
-        // A pick made while the check ran came from the live list: it stays ready.
-        for (id, state) in checked where templateChecks[id] != .ready { templateChecks[id] = state }
+        applyTemplateAnswer(answer)
     }
 
     private var livePublish: Bool { CheinData.resolve(L18PublishData.self) != nil }
@@ -4932,6 +4947,8 @@ extension TopicEditorScreen {
         var countryCode: String? = nil
         /// The chosen gameplay template (live list); `game` keeps its title.
         var templateID: Int? = nil
+        /// The chosen template's own length in minutes (live list), nil when the server has none.
+        var templateMinutes: Int? = nil
     }
 
     struct Block: Identifiable, Equatable {
