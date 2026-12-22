@@ -22,37 +22,6 @@ enum ActivityFixtureScenario: String {
 }
 
 @MainActor
-struct ActivityFixtureRootView: View {
-    @State private var reader: ActivityFixtureReader
-    @State private var profile = ActivityPeopleFixtureProfileReader()
-    @State private var revision = 0
-    private let scenario: ActivityFixtureScenario
-    private let square = SquareFixtureReader()
-
-    init(scenario: ActivityFixtureScenario) {
-        self.scenario = scenario
-        _reader=State(initialValue:ActivityFixtureReader(scenario:scenario))
-    }
-
-    var body: some View {
-        VStack(spacing:0) {
-            Text("activity.fixtureNotice")
-                .cyText(.meta, weight: .bold)
-                .padding(8)
-                .frame(maxWidth:.infinity)
-                .background(.yellow.opacity(0.2))
-                .accessibilityIdentifier("activity.fixture.notice")
-            if scenario == .people {
-                Button("Switch fixture account") { profile.switchAccount(); revision += 1 }
-                    .accessibilityIdentifier("activity.people.switchAccount")
-            }
-            ActivityBrowserView(reader:reader, peopleProfile: scenario == .people ? .init(reader: profile, squareReader: square) : nil)
-                .id(revision)
-        }
-    }
-}
-
-@MainActor
 final class ActivityFixtureReader: ActivityReading {
     let isConfigured=true
     private let scenario: ActivityFixtureScenario

@@ -31,6 +31,10 @@ struct L19LivePlay: View {
                         L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
                             .padding(.horizontal, CheinSpace.side)
                     }
+                    ForEach(read.stations.filter(\.showsForkEntry), id: \.id) { station in
+                        L19StoryForkEntry(station: station) { model.openLiveStop(station.id) }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                     ForEach(read.stations, id: \.id) { station in
                         stationCard(station, submission: read.submission)
                     }
@@ -41,7 +45,12 @@ struct L19LivePlay: View {
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
             .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
-                if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
+                if let station = model.liveStation(ref.id), station.fork, !station.done {
+                    L19StoryForkSheet(stationID: ref.id)
+                        .environmentObject(model)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                } else if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
                     L19LiveKitSheet(page: page)
                         .environmentObject(model)
                         .presentationDetents([.large])
@@ -60,6 +69,10 @@ struct L19LivePlay: View {
         Task { await model.loadLivePlay() }
     }
 
+    private func checkAgain() {
+        Task { await model.resumeLive(.reconnected) }
+    }
+
     @ViewBuilder
     private func submissionBanner(_ submission: L19Submission) -> some View {
         switch submission {
@@ -67,8 +80,17 @@ struct L19LivePlay: View {
             L19Banner(text: L19LiveCopy.checking.text(lang), icon: "clock.arrow.circlepath")
                 .accessibilityIdentifier("play.live.pending")
         case .pending:
-            L19Banner(text: L19LiveCopy.waiting.text(lang), icon: "clock", actionTitle: L19LiveCopy.refresh.text(lang), action: refresh)
-                .accessibilityIdentifier("play.live.pending")
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L19Banner(text: L19LiveCopy.waiting.text(lang), icon: "clock", actionTitle: L19RecoveryCopy.checkAgain.text(lang), action: checkAgain)
+                    .accessibilityIdentifier("play.live.pending")
+                if model.livePlay?.retryAllowed == true {
+                    // O5: the player's choice only; the page never re-sends on its own.
+                    CheinButton(L19RecoveryCopy.sendSame.text(lang), kind: .secondary, enabled: model.liveBusy == nil, haptic: .light,
+                                identifier: "play.live.retrySame") {
+                        Task { await model.liveRetryPending() }
+                    }
+                }
+            }
         case .confirmed:
             L19Banner(text: L19LiveCopy.confirmed.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
                 .accessibilityIdentifier("play.live.confirmed")
@@ -108,6 +130,7 @@ struct L19LivePlay: View {
     private func status(_ station: L19PlayStation, submission: L19Submission?) -> String {
         if station.done { return L19LiveCopy.done.text(lang) }
         if station.locked { return station.lockReason ?? L19LiveCopy.locked.text(lang) }
+        if station.closed { return station.closedReason.isEmpty ? L19RecoveryCopy.title(.closed).text(lang) : station.closedReason }
         if let submission, submission.stationID == station.id {
             switch submission {
             case .checking: return L19LiveCopy.checking.text(lang)
@@ -134,8 +157,9 @@ struct L19LiveStopSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack {
-                    Spacer()
+                    // Close leads (UI-STANDARD §4.2).
                     CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { model.liveStop = nil }
+                    Spacer()
                 }
                 if let station = model.liveStation(stationID) {
                     L19Text(text: station.name, style: .title3, weight: .bold)
@@ -151,6 +175,11 @@ struct L19LiveStopSheet: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground)
+        .safeAreaInset(edge: .bottom) {
+            if let station = model.liveStation(stationID), let narration = model.livePlay?.narration(for: station) {
+                L19NarrationBar(narration: narration).padding(.bottom, 8)
+            }
+        }
         .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }
     }
 
@@ -172,6 +201,17 @@ struct L19LiveStopSheet: View {
             }
         } else if station.locked {
             L19Banner(text: station.lockReason ?? L19LiveCopy.locked.text(lang), tone: CheinColor.textSecondary, icon: "lock")
+        } else if station.closed {
+            // O5: a closed / unsafe place never gets an arrive or answer button, only safe ways on.
+            L19Banner(text: station.closedReason.isEmpty ? L19RecoveryCopy.detail(.closed).text(lang) : station.closedReason,
+                      tone: CheinColor.destructive, icon: "xmark.octagon")
+                .accessibilityIdentifier("play.live.closed")
+            CheinButton(L19RecoveryCopy.otherStop.text(lang), kind: .secondary, haptic: .light, identifier: "play.live.closedOther") {
+                model.liveStop = nil
+            }
+            CheinButton(L19RecoveryCopy.saveAndExit.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.closedExit") {
+                Task { await model.saveAndExit() }
+            }
         } else if !canSubmit {
             L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
         } else if station.task == .arrive || (station.needsArrival && !station.arrived) {
@@ -250,7 +290,11 @@ struct L19LiveStopSheet: View {
         } else {
             VStack(spacing: CheinSpace.side) {
                 L19Text(text: L19LiveCopy.noCamera.text(lang), align: .center)
-                CheinButton(L19LiveCopy.close.text(lang), kind: .secondary) { scanning = false }
+                CheinButton(L19RecoveryCopy.useCode.text(lang), haptic: .light) { scanning = false }
+                CheinButton(L19RecoveryCopy.saveAndExit.text(lang), kind: .secondary, haptic: .light) {
+                    scanning = false
+                    Task { await model.saveAndExit() }
+                }
             }
             .padding(CheinSpace.side)
         }

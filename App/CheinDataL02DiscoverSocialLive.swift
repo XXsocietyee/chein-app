@@ -124,8 +124,10 @@ import L02Discover
         guard reader.isConfigured else { return .failed(message: "") }
         let scope = reader.scope
         do {
-            let posts: AccountCollectionPostPage = try await reader.favoritePosts(pageNumber: 1, pageSize: 20)
-            let topics: TopicPage = try await reader.favoriteTopics(pageNumber: 1, pageSize: 20)
+            async let postsRead = reader.favoritePosts(pageNumber: 1, pageSize: 20)
+            async let topicsRead = reader.favoriteTopics(pageNumber: 1, pageSize: 20)
+            let posts: AccountCollectionPostPage = try await postsRead
+            let topics: TopicPage = try await topicsRead
             savedScope = scope
             savedPosts = [:]
             for row in posts.rows { savedPosts[row.id] = row }
@@ -382,7 +384,7 @@ import L02Discover
 
     private static func name(_ raw: String?) -> String {
         let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? "城瘾玩家" : value
+        return value.isEmpty ? cheinLiveText("chein.live.player.fallbackName") : value
     }
 }
 

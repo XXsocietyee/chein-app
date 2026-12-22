@@ -40,9 +40,6 @@
     "App/BundleExitSwapView.swift": {
       "default_list_form": 1
     },
-    "App/BundleMerchantStallView.swift": {
-      "default_list_form": 1
-    },
     "App/BundleReserveWindowView.swift": {
       "default_list_form": 3
     },
@@ -51,7 +48,7 @@
     },
     "App/ChapterStoryView.swift": {
       "default_list_form": 1,
-      "untinted_toggle": 2
+      "untinted_toggle": 1
     },
     "App/CityCurrentSnapshotView.swift": {
       "default_list_form": 1
@@ -115,9 +112,6 @@
     },
     "App/ClubKit/ClubMemberActionKit.swift": {
       "default_list_form": 1
-    },
-    "App/ClubKit/ClubR1Kit.swift": {
-      "untinted_toggle": 1
     },
     "App/ClubLeadPrimaryActionView.swift": {
       "default_list_form": 1
@@ -325,7 +319,7 @@
       "bordered_button": 2
     },
     "App/DoorReferralViews.swift": {
-      "default_list_form": 2
+      "default_list_form": 1
     },
     "App/EditorKitFields.swift": {
       "untinted_toggle": 1
@@ -394,7 +388,7 @@
     },
     "App/MPGap/AccountPublish/AccountPublishGapRound4Views.swift": {
       "default_list_form": 1,
-      "untinted_toggle": 6
+      "untinted_toggle": 4
     },
     "App/MPGap/AccountPublish/AccountPublishGapViews.swift": {
       "untinted_toggle": 1
@@ -495,7 +489,7 @@
       "untinted_toggle": 1
     },
     "App/MemberHomeFixture.swift": {
-      "default_list_form": 2
+      "default_list_form": 1
     },
     "App/MerchantAftercareEvidenceFlow.swift": {
       "default_list_form": 1
@@ -1420,20 +1414,20 @@
       "bordered_button": 1
     }
   },
-  "files_scanned": 2594,
+  "files_scanned": 2644,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 733,
+  "total": 726,
   "totals": {
     "bordered_button": 5,
-    "default_list_form": 450,
+    "default_list_form": 447,
     "rounded_border_field": 15,
     "segmented_picker": 10,
     "system_blue": 13,
     "unstyled_link": 20,
-    "untinted_toggle": 220
+    "untinted_toggle": 216
   }
 }

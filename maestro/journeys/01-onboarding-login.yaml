@@ -1,0 +1,50 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 01-onboarding-login"
+tags:
+  - journeys
+  - onboarding-login
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "onb-hero"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.onb-hero"
+    timeout: 20000
+- takeScreenshot: "j01-onboarding-hero"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "login"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.login"
+    timeout: 20000
+- takeScreenshot: "j01-login"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- assertVisible:
+    id: "auth.phone"

@@ -239,7 +239,7 @@ final class L14WalletLive: L14WalletData {
         let reason = (row.changeReason ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return L14WalletPoint(
             id: String(row.id),
-            reason: reason.isEmpty ? "积分变动" : reason,
+            reason: reason.isEmpty ? cheinLiveText("chein.live.points.change") : reason,
             timeZH: raw.isEmpty ? "—" : WalletPointsShortTime.text(raw, locale: Locale(identifier: "zh_Hans_CN")),
             timeEN: raw.isEmpty ? "—" : WalletPointsShortTime.text(raw, locale: Locale(identifier: "en_US")),
             month: month,

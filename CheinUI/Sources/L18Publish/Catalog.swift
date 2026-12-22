@@ -6,6 +6,11 @@ public enum L18Publish {
     /// Contract order. Titles and states are the prototype registrations in proto/pages.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
+            id: "studio2-place",
+            title: "选地点",
+            states: ["normal", "moving", "searching", "empty", "offline", "loading", "error", "signed-out"]
+        ),
+        CheinPageSpec(
             id: "publish-template",
             title: "创建节点玩法",
             states: ["normal", "loading", "error", "empty", "failed", "signed-out"]
@@ -13,17 +18,17 @@ public enum L18Publish {
         CheinPageSpec(
             id: "template-editor",
             title: "编辑玩法模板",
-            states: ["normal", "loading", "error", "draft", "submitting", "review", "rejected", "failed", "signed-out"]
+            states: ["normal", "loading", "error", "draft", "submitting", "review", "rejected", "failed", "signed-out", "load-access", "load-invalid", "load-op", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "publish-activity",
             title: "发布活动",
-            states: ["normal", "step2", "step3", "no-permission", "submitting", "success", "review", "failed", "loading", "error", "signed-out", "updated", "net-fail", "load-error", "editing", "tpl-loading", "tpl-error", "tpl-empty", "collab-error", "collab-empty", "collab-more"]
+            states: ["normal", "step2", "step3", "identity", "no-permission", "submitting", "success", "review", "failed", "checking", "loading", "error", "signed-out", "updated", "net-fail", "load-error", "editing", "tpl-loading", "tpl-error", "tpl-empty", "collab-error", "collab-empty", "collab-more"]
         ),
         CheinPageSpec(
             id: "publish-topic",
             title: "发布主题",
-            states: ["normal", "step2", "step3", "loading", "draft", "submitting", "review", "rejected", "failed", "signed-out", "published-ok", "published-fe", "merchant-ok", "publish-unknown", "save-unknown", "save-kept", "draft-recheck", "draft-fail", "rejected-unsaved", "saved-cloud", "draft-conflict", "resume-unknown", "exit-blocked", "resave", "remap", "onsale", "publish-warn", "copy-notice", "staging"]
+            states: ["normal", "step2", "step3", "loading", "draft", "submitting", "review", "rejected", "failed", "signed-out", "published-ok", "published-fe", "merchant-ok", "publish-unknown", "save-unknown", "save-kept", "draft-recheck", "draft-fail", "rejected-unsaved", "saved-cloud", "draft-conflict", "resume-unknown", "exit-blocked", "resave", "remap", "onsale", "publish-warn", "copy-notice", "staging", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "project-edit",
@@ -58,7 +63,7 @@ public enum L18Publish {
         CheinPageSpec(
             id: "game-import",
             title: "导入游戏",
-            states: ["normal", "filled", "reading", "checking", "ready", "confirm", "failed", "done", "signed-out"]
+            states: ["normal", "filled", "reading", "checking", "ready", "confirm", "failed", "done", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "ar-import",
@@ -130,6 +135,8 @@ public struct L18PublishScreen: View {
             }
         case "ar-import":
             ARModelImportScreen(state: state)
+        case "studio2-place":
+            Studio2PlaceScreen(state: state, params: params)
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }

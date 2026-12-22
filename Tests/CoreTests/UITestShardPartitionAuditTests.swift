@@ -155,7 +155,7 @@ final class UITestShardPartitionAuditTests: XCTestCase {
             sessionShortCircuitedToNil: true,
             outboundNetworkURLs: [
                 "https://api.example.com/api/userInfo",
-                "http://47.103.124.64:8080/api/config/features"
+                "http://203.0.113.77:8080/api/config/features"
             ]
         )
 
@@ -168,7 +168,7 @@ final class UITestShardPartitionAuditTests: XCTestCase {
         XCTAssertEqual(
             report.leakedNetworkURLs,
             [
-                "http://47.103.124.64:8080/api/config/features",
+                "http://203.0.113.77:8080/api/config/features",
                 "https://api.example.com/api/userInfo"
             ]
         )
@@ -176,7 +176,7 @@ final class UITestShardPartitionAuditTests: XCTestCase {
             report.violations,
             [
                 .liveNetworkTrafficDetected([
-                    "http://47.103.124.64:8080/api/config/features",
+                    "http://203.0.113.77:8080/api/config/features",
                     "https://api.example.com/api/userInfo"
                 ])
             ]

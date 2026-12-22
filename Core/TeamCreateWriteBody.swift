@@ -19,7 +19,7 @@ public enum TeamCreateWriteBody {
     private static func exactInt(_ value: Any?) -> Int? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         let double = number.doubleValue
-        guard double.isFinite, double.rounded() == double, double >= Double(Int.min), double <= Double(Int.max) else { return nil }
+        guard double.isFinite, double.rounded() == double, double >= Double(Int.min), double < Double(Int.max) else { return nil }
         return Int(double)
     }
 }

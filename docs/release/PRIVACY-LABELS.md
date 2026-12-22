@@ -27,7 +27,7 @@ All of these rows are linked to the account and not used for tracking. The purpo
 | Purchases › Purchase History | Read-only order and ticket history from the server | `order-list`, `ticket-wallet`. No purchase is made in the app. |
 | Search History | Search queries sent to the search endpoint | `search`, `search-results` (live) |
 | Health & Fitness › Fitness | Step counts from `CMPedometer`, read only when the player views a walking activity and turns steps on | `App/IPhonePedometerProvider.swift` (`enabled: approval.stepsEnabled`). Owner check: confirm whether step counts are sent to the server. If they stay on the phone, delete this row (data processed only on device is not "collected"). |
-| Usage Data › Product Interaction | First-party events such as `signup_submit` and `roam_route_story_shown`, sent only when the deployment grant admits `api/analytics/events/batch` | `Core/AnalyticsEventClient.swift`, `Core/MiniProgramAnalytics.swift`. **Purpose: Analytics and App Functionality.** The manifest lists App Functionality only. Add Analytics to the manifest and the label if the production grant is on; delete the row if it is off. |
+| Usage Data › Product Interaction | First-party events such as `signup_submit` and `roam_route_story_shown`, sent only when the deployment grant admits `api/analytics/events/batch` | `Core/AnalyticsEventClient.swift`, `Core/MiniProgramAnalytics.swift`. **Purpose: Analytics and App Functionality.** The manifest lists both. Add Analytics to the App Store Connect label too if the production grant is on; delete the row if it is off. |
 | Other Data | Club and event application answers | Manifest row `OtherDataTypes`; keep it while application forms collect free-form answers. |
 
 ## Not collected

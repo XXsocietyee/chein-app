@@ -52,7 +52,7 @@ struct L13CoverPicture: View {
 
     var body: some View {
         if let remote {
-            AsyncImage(url: remote) { phase in
+            CheinAsyncImage(url: remote) { phase in
                 if let image = phase.image {
                     Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }.clipped()
                 } else {

@@ -1286,7 +1286,8 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
                     } label: {
                         VStack(alignment: .leading) {
                             Text(verbatim: coupon.name ?? "")
-                            Text(verbatim: (coupon.startTime ?? "") + " – " + (coupon.endTime ?? ""))
+                            // O8: validity to the minute in China time, never the wire seconds.
+                            Text(verbatim: CouponValidityTime.rangeText(start: coupon.startTime, end: coupon.endTime) ?? "")
                         }
                     }
                     .accessibilityIdentifier("rewards.pledge.coupon." + String(coupon.id.value))

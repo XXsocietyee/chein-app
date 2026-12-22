@@ -66,6 +66,9 @@ final class ProductionSigningAndLocalXcconfigValidatorContractTests: XCTestCase 
     }
 
     func testLegacyMiniProgramHostAndNonHTTPSReleaseURLAreRejected() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let allowsLegacyHostCoord = XcconfigSigningCoordinateCheck(
             keyName: "QUESTIFY_API_BASE_URL",
             baseDefaultIsFailClosedSafe: true,
@@ -78,7 +81,7 @@ final class ProductionSigningAndLocalXcconfigValidatorContractTests: XCTestCase 
         )
 
         XCTAssertFalse(
-            ProductionSigningAndLocalXcconfigValidatorContract.isAllowedReleaseAPIBaseURL("https://47.103.124.64")
+            ProductionSigningAndLocalXcconfigValidatorContract.isAllowedReleaseAPIBaseURL("https://203.0.113.77")
         )
         XCTAssertFalse(
             ProductionSigningAndLocalXcconfigValidatorContract.isAllowedReleaseAPIBaseURL("http://api.chengyin.example")
@@ -113,6 +116,9 @@ final class ProductionSigningAndLocalXcconfigValidatorContractTests: XCTestCase 
     }
 
     func testEachInvalidCoordinateIsRejected() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         func result(replacing key: String, with value: String) -> ProductionSigningEvidenceResult {
             var s = ProductionSigningAndLocalXcconfigValidatorContract.parseBuildSettings(validEvidence)
             s[key] = value
@@ -122,7 +128,7 @@ final class ProductionSigningAndLocalXcconfigValidatorContractTests: XCTestCase 
         XCTAssertFalse(result(replacing: "DEVELOPMENT_TEAM", with: "").isReleaseEvidenceValid)
         XCTAssertFalse(result(replacing: "PRODUCT_BUNDLE_IDENTIFIER", with: "invalid.example.questify.ios").isReleaseEvidenceValid)
         XCTAssertFalse(result(replacing: "QUESTIFY_API_BASE_URL", with: "").isReleaseEvidenceValid)
-        XCTAssertFalse(result(replacing: "QUESTIFY_API_BASE_URL", with: "https://47.103.124.64").isReleaseEvidenceValid)
+        XCTAssertFalse(result(replacing: "QUESTIFY_API_BASE_URL", with: "https://203.0.113.77").isReleaseEvidenceValid)
         XCTAssertFalse(result(replacing: "QUESTIFY_SESSION_REALM", with: "<YOUR_SESSION_REALM>").isReleaseEvidenceValid)
         var missing = ProductionSigningAndLocalXcconfigValidatorContract.parseBuildSettings(validEvidence)
         missing.removeValue(forKey: "CODE_SIGNING_ALLOWED")

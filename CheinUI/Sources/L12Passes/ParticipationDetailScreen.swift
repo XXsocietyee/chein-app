@@ -56,7 +56,9 @@ struct ParticipationDetailScreen: View {
         switch result {
         case .loaded(let value):
             feed = value
-            live = value.tab == 3 ? "completed" : "normal"
+            // An upcoming record that can still be cancelled is the prototype's `cancel` state (未开始, the
+            // 取消报名 row and the 退出与暂停规则 note).
+            live = value.tab == 3 ? "completed" : (value.tab == 1 && value.canCancel ? "cancel" : "normal")
         case .empty:
             live = "missing-param"
         case .failed:
@@ -195,7 +197,7 @@ struct ParticipationDetailScreen: View {
 
     private var showsRecord: Bool {
         switch live {
-        case "normal", "completed", "cancel-confirm", "soon", "modify", "contact", "host", "links", "entry-error":
+        case "normal", "completed", "cancel", "cancel-confirm", "soon", "modify", "contact", "host", "links", "entry-error":
             true
         default:
             false
@@ -219,7 +221,7 @@ struct ParticipationDetailScreen: View {
         switch live {
         case "soon": return CheinPaper.warn
         case "modify": return CheinPaper.coral
-        case "cancel-confirm": return CheinPaper.ink3
+        case "cancel", "cancel-confirm": return feed == nil ? CheinPaper.ink3 : CheinPaper.warn
         default: return record.tab == 1 ? CheinPaper.warn : (record.tab == 0 ? CheinPaper.ink3 : CheinPaper.jade)
         }
     }
@@ -228,7 +230,7 @@ struct ParticipationDetailScreen: View {
         switch live {
         case "soon": return L12Copy.soonLeft.text(lang)
         case "modify": return L12PDCopy.needsEdit.text(lang)
-        case "cancel-confirm": return L12PDCopy.notStarted.text(lang)
+        case "cancel", "cancel-confirm": return feed == nil ? L12PDCopy.notStarted.text(lang) : record.status.text(lang)
         default: return record.status.text(lang)
         }
     }
@@ -284,8 +286,11 @@ struct ParticipationDetailScreen: View {
                         .padding(.top, 10)
                     }
                 }
+                if !record.stops.isEmpty {
+                    route
+                }
                 onSite
-                if live == "soon" || live == "cancel-confirm" {
+                if live == "soon" || live == "cancel" || live == "cancel-confirm" {
                     L12PaperNote(text: L12Copy.leaveRules.text(lang))
                         .padding(.top, 10)
                 }
@@ -296,6 +301,33 @@ struct ParticipationDetailScreen: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { bar }
+    }
+
+    /// proto `pd` 路线: the numbered stops (起点 / 终点), done count, then the gift line. Sample records only — the
+    /// live read carries no stops.
+    private var route: some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            L12PaperSection(title: L12Copy.route.text(lang), trailing: finished ? "\(record.stops.count)/\(record.stops.count)" : "0/\(record.stops.count)")
+            L12PaperList {
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    ForEach(Array(record.stops.enumerated()), id: \.offset) { index, stop in
+                        L12RouteStop(
+                            number: index + 1,
+                            title: stop.text(lang),
+                            sub: index == 0 ? L12Copy.routeStart.text(lang) : (index == record.stops.count - 1 ? L12Copy.routeFinish.text(lang) : nil),
+                            done: finished,
+                            last: index == record.stops.count - 1
+                        )
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            L12PaperList {
+                CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.gold), title: L12Copy.xmasGift.text(lang),
+                                sub: L12Copy.xmasGiftSub.text(lang), chevron: false)
+            }
+            .padding(.top, 10)
+        }
     }
 
     /// `现场与自助`: code, venue scan, edit, support, cancel (live: the code lives on the ticket; the venue scan,
@@ -546,4 +578,57 @@ enum L12PDCopy {
     static let startsIn = CheinCopy(zh: "距离路线开始还剩2天", en: "Route starts in 2 days")
     static let notStarted = CheinCopy(zh: "未开始", en: "Not started")
     static let needsEdit = CheinCopy(zh: "需修改", en: "Needs changes")
+}
+
+/// `c7.timeline({ numbers: true })` row: a 32 pt number well (seal square once done), the title and one line,
+/// joined to the next stop by a 2 pt rail.
+private struct L12RouteStop: View {
+    let number: Int
+    let title: String
+    var sub: String?
+    let done: Bool
+    let last: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 0) {
+                Text("\(number)")
+                    .font(.chein(.footnote, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(done ? CheinPaper.onSeal : CheinPaper.ink2)
+                    .frame(minWidth: 32, minHeight: 32)
+                    .background {
+                        if done {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(CheinPaper.seal)
+                        } else {
+                            Circle().fill(CheinPaper.raised)
+                        }
+                    }
+                if !last {
+                    Rectangle()
+                        .fill(done ? CheinPaper.seal : CheinPaper.line)
+                        .frame(width: 2)
+                        .frame(minHeight: 22, maxHeight: .infinity)
+                        .padding(.vertical, 4)
+                }
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(done ? CheinPaper.ink : CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let sub {
+                    Text(sub)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink3)
+                }
+            }
+            .padding(.top, 5)
+            .padding(.bottom, last ? 0 : 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+        .accessibilityElement(children: .combine)
+    }
 }

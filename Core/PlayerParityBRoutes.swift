@@ -126,9 +126,12 @@ extension PlayerGapService {
     // MARK: analytics
 
     /// `analytics.js postBatch`: JSON `{events}`. True only when `data.accepted` equals the batch size.
-    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent]) async -> Bool {
+    /// `attribution` adds the batch-level fields of platform-metrics.md §1 (`platform`, `appVersion`, `region`,
+    /// `testBuild`); the caller passes them only when `/api/config/features` has `platformMetrics: true`.
+    public func postAnalyticsBatch(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue] = [:]) async -> Bool {
         guard !events.isEmpty, events.count <= AnalyticsEventClient.maxBatch,
-              let request = try? makeRequest("api/analytics/events/batch", method: "POST", json: ["events": .array(events.map(\.wire))]),
+              let request = try? makeRequest("api/analytics/events/batch", method: "POST",
+                                             json: AnalyticsEventClient.batchBody(events, attribution: attribution)),
               case .ok(let data, _) = await send(request) else { return false }
         return data["accepted"].integer == events.count
     }

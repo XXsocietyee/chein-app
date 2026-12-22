@@ -1445,9 +1445,9 @@ struct FreeExplorePage: View {
                     session.open(CheinLink.to("order-detail"))
                 }
                 .padding(.top, CheinRadius.xs)
-            case "catalog":
+            case "catalog", "unsold":
                 catalog
-            case "normal", "reserve", "pending":
+            case "normal", "reserve", "pending", "swap-pending", "review-pending":
                 ledger
             default:
                 ledger
@@ -1465,6 +1465,12 @@ struct FreeExplorePage: View {
         VStack(alignment: .leading, spacing: 0) {
             Txt("一猫三主 · 自由探索", style: .title2, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
+            // free-explore.js `unsold`: the same catalog under a 暂未开售 banner (no buy button in the app either way).
+            if session.state == "unsold" {
+                Banner(zh: "暂未开售", role: .warning, system: "clock")
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+            }
             ForEach(Array(["红砖街角", "嘉澜庭", "步高里"].enumerated()), id: \.offset) { index, chapter in
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · 1 per person", style: .subhead, weight: .semibold, role: .secondary)
@@ -1496,6 +1502,14 @@ struct FreeExplorePage: View {
             }
             if session.state == "pending" {
                 pendingCard
+                    .padding(.bottom, 14)
+            }
+            if session.state == "swap-pending" {
+                confirmCard("换店结果确认中", detail: "还没查到结果，不代表没提交成功，先别重复操作", toast: "已更换商家")
+                    .padding(.bottom, 14)
+            }
+            if session.state == "review-pending" {
+                confirmCard("评价结果确认中", detail: nil, toast: "评价已提交，审核通过后公开")
                     .padding(.bottom, 14)
             }
             L20PlaySection(title: "订单") {
@@ -1595,6 +1609,36 @@ struct FreeExplorePage: View {
             FidEBusyButton("重新确认", kind: .secondary, small: true) {
                 session.report("已取消预约")
                 session.setState("normal")
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .stroke(CheinColor.warning, lineWidth: 1)
+                .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    /// free-explore.js `swap-pending` / `review-pending`: the same amber 结果确认中 card as `pending`; the review one is a
+    /// single row (title + 重新确认), as in the prototype.
+    private func confirmCard(_ title: String, detail: String?, toast: String) -> some View {
+        PlayCard {
+            if let detail {
+                Txt(title, weight: .bold)
+                Txt(detail, role: .secondary)
+                FidEBusyButton("重新确认", kind: .secondary, small: true) {
+                    session.report(toast)
+                    session.setState("normal")
+                }
+            } else {
+                HStack(spacing: CheinRadius.xs) {
+                    Txt(title, weight: .bold)
+                    FidEBusyButton("重新确认", kind: .secondary, small: true) {
+                        session.report(toast)
+                        session.setState("normal")
+                    }
+                    Spacer(minLength: 0)
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)

@@ -1,0 +1,129 @@
+# T1 journey (wave-1224). Mirrors Tests/AppUITests/JourneyUITests.swift on the DEBUG offline preview world
+# (`--cheinui-preview`, App/CheinPreviewLaunch.swift): no session, no network. Run: maestro test maestro/journeys
+appId: invalid.example.questify.ios
+name: "journey 02-home-topic-play"
+tags:
+  - journeys
+  - home-topic-play
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "home"
+      "--state": "normal"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.home"
+    timeout: 20000
+- takeScreenshot: "j02-home"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "home.menu.topic-list"
+- extendedWaitUntil:
+    visible:
+      id: "page.topic-list"
+    timeout: 20000
+- takeScreenshot: "j02-topic-list"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "topic.card"
+- extendedWaitUntil:
+    visible:
+      id: "page.topic-detail"
+    timeout: 20000
+- takeScreenshot: "j02-topic-detail"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--cheinui-preview": "YES"
+      "--page": "topic-detail"
+      "--state": "applied"
+      "--en": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(en)"
+      "-AppleLocale": "en_US"
+- extendedWaitUntil:
+    visible:
+      id: "page.topic-detail"
+    timeout: 20000
+- takeScreenshot: "j02-topic-applied"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- tapOn:
+    id: "topic.cta.primary"
+- runFlow:
+    when:
+      notVisible:
+        id: "topic.prep.item.0"
+        selected: true
+    commands:
+      - tapOn:
+          id: "topic.prep.item.0"
+- runFlow:
+    when:
+      notVisible:
+        id: "topic.prep.item.1"
+        selected: true
+    commands:
+      - tapOn:
+          id: "topic.prep.item.1"
+- runFlow:
+    when:
+      notVisible:
+        id: "topic.prep.item.2"
+        selected: true
+    commands:
+      - tapOn:
+          id: "topic.prep.item.2"
+- tapOn:
+    id: "topic.prep.start"
+- extendedWaitUntil:
+    visible:
+      id: "page.play-session"
+    timeout: 20000
+- takeScreenshot: "j02-play-session"
+- assertNotVisible:
+    text: ".*can't be opened right now.*"
+- assertNotVisible:
+    text: ".*这个页面暂时打不开.*"
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
+      - runFlow:
+          when:
+            visible: "Leave"
+          commands:
+            - tapOn: "Leave"
+- runFlow:
+    when:
+      visible:
+        id: "nav.back"
+    commands:
+      - tapOn:
+          id: "nav.back"
+- extendedWaitUntil:
+    visible:
+      id: "page.topic-detail"
+    timeout: 15000
+- takeScreenshot: "j02-back-on-topic"

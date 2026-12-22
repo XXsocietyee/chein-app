@@ -320,6 +320,8 @@ struct L01ClubsStateBox: View {
     var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var halo = false
+    /// Reference home@error: a larger, regular-weight glyph (about 36 pt) over the title. Other callers keep title2.
+    var largeGlyph = false
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -331,9 +333,9 @@ struct L01ClubsStateBox: View {
                     .padding(.bottom, CheinRadius.card - 2)
             } else {
                 Image(systemName: symbol)
-                    .font(.chein(.title2, weight: .semibold))
+                    .font(largeGlyph ? Font.chein(.largeTitle, weight: .regular) : Font.chein(.title2, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .frame(height: CheinSpace.fieldHeight - 8)
+                    .frame(minHeight: CheinSpace.fieldHeight - 8)
                     .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 2)
                     .accessibilityHidden(true)
             }

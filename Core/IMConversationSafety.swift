@@ -72,6 +72,10 @@ public struct IMSafetyMenu: Equatable {
         if conversation?.kind == .system { items = [.hide]; return }
         // QA-244: a group has no single peer to block, and leaving it is not 隐藏会话; its menu keeps 举报.
         if conversation?.kind == .group { items = [.report]; return }
+        // QA-244 (R16 still failing): a chat opened by id only (club group chat from 消息, a push, a link) has no
+        // conversation record until QA-246 resolves it, so it cannot tell a group from a DM. Until then it offers
+        // only 举报 — never 拉黑 / 隐藏会话, which are 1-to-1 rows. The menu re-renders once the record lands.
+        guard conversation != nil else { items = [.report]; return }
         items = [.report, blockedByMe == true ? .unblock : .block, .hide]
     }
 

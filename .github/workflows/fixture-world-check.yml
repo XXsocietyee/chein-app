@@ -1,0 +1,65 @@
+name: Fixture world check
+# F11 (wave-1224): the DEBUG `--fixture-world` data sources for the non-game domains.
+#   release — builds Release (iOS Simulator, no signing) and greps the product: no fixture file, no fixture
+#             launch argument, no fixture type may be in it (handoff/fixtures/README.md "Release proof").
+#   tests   — runs the fixture loader + per-lane fixture provider suites (CheinUI package, Debug, simulator).
+on:
+  push:
+    branches: ['qa/fix-f11-*']
+    paths: ['CheinUI/**', 'App/**', 'handoff/fixtures/**', 'tools/generate_project.py', '.github/workflows/fixture-world-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fixture-world-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Generate project
+        run: python3 tools/generate_project.py
+      - name: Build Release (iOS Simulator, no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -project Questify.xcodeproj -scheme Questify \
+            -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-Release \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build 2>&1 \
+            | tee release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" release.log
+      - name: Grep the Release product for fixture code and data
+        run: bash tools/ci/check_release_fixture_free.sh DerivedData-Release/Build/Products/Release-iphonesimulator/Questify.app
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Select Xcode and simulator
+        id: env
+        run: bash tools/ci/select_xcode_and_sim.sh
+      - name: Fixture suites (CheinUI-Package)
+        if: steps.env.outputs.ok == 'true'
+        working-directory: CheinUI
+        run: |
+          set -o pipefail
+          only=""
+          for t in CheinRouteTests/CheinFixtureWorldTests CheinRouteTests/CheinCommunityFixtureDataTests \
+                   L02DiscoverTests/L02DiscoverSocialFixtureDataTests L03RoamLiveTests/L03RoamLiveFixtureDataTests \
+                   L04PassportTests/L04PassportFixtureDataTests L05JourneyTests/L05JourneyFixtureDataTests \
+                   L06MessagesTests/L06MessagesFixtureDataTests L08ClubsTests/L08ClubsFixtureDataTests \
+                   L09ClubOfficeTests/L09ClubOfficeFixtureDataTests L12PassesTests/L12PassesFixtureDataTests \
+                   L13OrdersTests/L13OrdersFixtureDataTests L14WalletTests/L14WalletFixtureDataTests; do
+            only="$only -only-testing:$t"
+          done
+          xcodebuild test -scheme CheinUI-Package \
+            -destination "platform=iOS Simulator,id=${{ steps.env.outputs.udid }}" \
+            -derivedDataPath ../DerivedData-CheinUI -configuration Debug $only \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee ../fixture-tests.log | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test .*(passed|failed)|✘|\*\* TEST)'
+      - name: Failures
+        if: failure()
+        run: grep -E "error:|✘|failed" fixture-tests.log | sort -u | head -200 || true

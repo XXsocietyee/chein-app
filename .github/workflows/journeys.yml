@@ -1,0 +1,74 @@
+name: Journey UI tests
+# T1 (wave-1224): the end-to-end player journeys (Tests/AppUITests/JourneyUITests.swift) on the DEBUG offline preview
+# world (`--cheinui-preview`: no session, no network, never production). Opt-in so it does not join every PR's macOS
+# queue: run it from the Actions tab (workflow_dispatch) or add the `journeys` label to a PR. Unlabelled PR events
+# only create a skipped run (no macOS runner is taken).
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: journeys-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  journeys:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'journeys')
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/cache@v4
+        with:
+          path: DerivedData-Journeys
+          key: journeys-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
+          restore-keys: journeys-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-
+      - name: Generate project
+        run: python3 tools/generate_project.py
+      - name: Simulator (iPhone, dark)
+        id: sim
+        run: |
+          udid=$(python3 - <<'EOF'
+          import json, subprocess
+          d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          devs = [x for rt, xs in d['devices'].items() if 'iOS' in rt for x in xs]
+          for name in ['iPhone 17 Pro', 'iPhone 17', 'iPhone 16 Pro', 'iPhone 16']:
+              hit = [x for x in devs if x['name'] == name]
+              if hit:
+                  print(hit[-1]['udid']); raise SystemExit
+          print(next(x['udid'] for x in devs if x['name'].startswith('iPhone')))
+          EOF
+          )
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance dark
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Journey UI tests
+        run: |
+          set -o pipefail
+          mkdir -p results
+          xcodebuild -project Questify.xcodeproj -scheme QuestifyUITests -configuration Debug -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData-Journeys \
+            -resultBundlePath results/journeys.xcresult -only-testing:QuestifyUITests/JourneyUITests \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES test 2>&1 | tee results/journeys.log \
+            | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" results/journeys.log
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/xcresult_summary.py JourneyUITests results/journeys.xcresult results/journeys.log >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Screenshots (xcresult attachments)
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p results/shots
+          xcrun xcresulttool export attachments --path results/journeys.xcresult --output-path results/shots >/dev/null 2>&1 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: journeys
+          path: |
+            results/journeys.xcresult
+            results/journeys.log
+            results/shots
+          if-no-files-found: ignore

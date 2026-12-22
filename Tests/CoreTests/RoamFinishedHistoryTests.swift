@@ -95,6 +95,9 @@ import XCTest
         let rows = try f.reader.history()
         XCTAssertEqual(rows.count, 1); XCTAssertEqual(rows.first?.ts, f.owner.completedHistory?.timestamp); XCTAssertEqual(rows.first?.serverSessionID, 12)
         XCTAssertEqual(f.service.calls, calls); XCTAssertEqual(f.location.calls, fixes); XCTAssertEqual(f.storage.writes, writes)
+        // QA-260: the archive keeps the settlement's lit counts (recap 1 新地块), so the record never says 没有点亮新地点.
+        XCTAssertEqual(rows.first?.newTiles, 1); XCTAssertEqual(rows.first?.newPois, 0)
+        XCTAssertEqual(RoamRecordLitSummary(rows.first), .counts(places: 0, tiles: 1))
     }
     func testAllHistoryRetainsOlderOwnedRecordsAlongsideTheFinishedWalk() async throws {
         let f = try fixture()

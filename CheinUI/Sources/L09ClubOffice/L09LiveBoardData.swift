@@ -143,6 +143,7 @@ extension L09LiveBoardFixture {
     }
 
     /// Preview only — `teamCover` in club-live-board.js (members, 答对 count, `avOf` faces).
+    #if DEBUG
     static let detail: [String: TeamDetail] = [
         "t2": TeamDetail(place: CheinCopy(zh: "邮政大楼附近", en: "near Post Office"), correct: 8, members: [
             member("阿柚", "Ayou", leader: true, ago: 1, face: 0), member("Kiki", "Kiki", ago: 2, face: 1),
@@ -161,4 +162,7 @@ extension L09LiveBoardFixture {
             member("周一一", "Zhou Yiyi", ago: 7, face: 11), member("阿哲", "A-Zhe", ago: 8, face: 12)
         ])
     ]
+    #else
+    static let detail: [String: TeamDetail] = [:]
+    #endif
 }

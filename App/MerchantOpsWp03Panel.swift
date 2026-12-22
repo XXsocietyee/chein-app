@@ -1,5 +1,8 @@
 import SwiftUI
 
+// The WP03 probe panel (and its fixed claim-submit body) is a design-fixture surface only
+// (App/DesignFixtures, Debug). Release keeps just the bridge the product sheets read.
+#if DEBUG
 enum MerchantOpsWp03Page: String {
     case decor, npc, team, coupon, chapter
 
@@ -48,6 +51,8 @@ enum MerchantOpsWp03Route: String, Identifiable, CaseIterable {
     }
 }
 
+#endif
+
 final class MerchantOpsWp03Bridge {
     let baseURL: URL?
     let token: String?
@@ -75,6 +80,7 @@ extension EnvironmentValues {
     }
 }
 
+#if DEBUG
 enum MerchantOpsWp03Phase: Equatable {
     case loading, ready, empty, failed, withheld, signedOut
 }
@@ -265,3 +271,4 @@ private struct MerchantOpsWp03RowView: View {
         }
     }
 }
+#endif

@@ -46,7 +46,10 @@ class PrivacyManifestContract(unittest.TestCase):
         for key, item in self.declared.items():
             self.assertIs(item['NSPrivacyCollectedDataTypeTracking'], False, key)
             self.assertIs(item['NSPrivacyCollectedDataTypeLinked'], True, key)
-            self.assertEqual(item['NSPrivacyCollectedDataTypePurposes'], ['NSPrivacyCollectedDataTypePurposeAppFunctionality'], key)
+            # Usage events also measure how the app is used; every other type serves the app's own functions only.
+            purposes = ['AppFunctionality', 'Analytics'] if key == PREFIX + 'ProductInteraction' else ['AppFunctionality']
+            self.assertEqual(item['NSPrivacyCollectedDataTypePurposes'],
+                             ['NSPrivacyCollectedDataTypePurpose' + purpose for purpose in purposes], key)
 
     def test_no_duplicate_types(self):
         types = [item[PREFIX] for item in self.manifest['NSPrivacyCollectedDataTypes']]

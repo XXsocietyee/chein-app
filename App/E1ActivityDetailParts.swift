@@ -239,32 +239,6 @@ struct E1ActivityStatsRow: View {
     }
 }
 
-/// Template 4 sticky underline tabs (`详情 / 票种 / 更多与评价`) built on shared `CYTabs`.
-struct E1ActivitySectionTabs: View {
-    let proxy: ScrollViewProxy
-    @Environment(\.locale) private var locale
-    @QuestifyReduceMotion private var reduceMotion
-    @State private var selection: E1ActivityAnchor = .overview
-
-    var body: some View {
-        CYTabs(
-            items: [
-                CYTabItem(id: .overview, title: appLocalized("activity.facts.tab.overview", locale: locale)),
-                CYTabItem(id: .tickets, title: appLocalized("activity.tickets", locale: locale)),
-                CYTabItem(id: .details, title: appLocalized("activity.facts.tab.details", locale: locale))
-            ],
-            selection: $selection,
-            variant: .sticky
-        )
-        .accessibilityIdentifier("activity.detail.tabs")
-        .onChange(of: selection) { _, anchor in
-            withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
-                proxy.scrollTo(anchor.rawValue, anchor: .top)
-            }
-        }
-    }
-}
-
 /// Template 4 info card ordered strictly: what -> where -> how long/when -> price -> who it suits.
 struct E1ActivityInfoCard: View {
     let detail: ActivityDetail

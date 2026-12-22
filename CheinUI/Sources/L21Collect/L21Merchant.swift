@@ -29,12 +29,13 @@ struct L21MerchantHomePage: View {
             if samples {
                 content
             } else {
-                CheinUnavailable()
+                L21Unavailable()
             }
         }
         .background(palette.ground.ignoresSafeArea())
         .navigationTitle("")
         .l21LargeTitle(false)
+        .toolbar { ToolbarItem(placement: .navigation) { L21RootBackButton() } }
         .cheinMerchantSide()
         .cheinSheet(isPresented: $statsOpen) {
             L21MerchantStatsSheet { action in

@@ -17,6 +17,7 @@ enum L20PlayContract {
         "free-explore",
         "poi-challenge",
         "playkit-holder",
+        "studio2-test",
         "station-reveal",
         "ar-reveal"
     ]

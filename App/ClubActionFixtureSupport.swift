@@ -12,29 +12,6 @@ enum ClubActionFixtureScenario: String {
 }
 
 @MainActor
-struct ClubActionFixtureRootView: View {
-    @StateObject private var store: ClubActionFixtureStore
-    init(scenario: ClubActionFixtureScenario) { _store = StateObject(wrappedValue: ClubActionFixtureStore(scenario: scenario)) }
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                Text("club.action.fixtureNotice").cyText(.meta, weight: .bold).accessibilityIdentifier("club.action.fixture.notice")
-                HStack {
-                    Button("club.fixtureSwitchAccount") { store.switchAccount() }.accessibilityIdentifier("club.action.fixture.switchAccount")
-                    Button("club.fixtureSignOut") { store.signOut() }.accessibilityIdentifier("club.action.fixture.signOut")
-                    Button("club.signIn") { store.signIn() }.accessibilityIdentifier("club.action.fixture.signIn")
-                }.cyText(.meta)
-                HStack { Text("club.action.fixtureWrites"); Text(store.writeCount, format: .number).accessibilityIdentifier("club.action.fixture.writeCount") }.cyText(.meta)
-            }.padding(8).frame(maxWidth: .infinity).background(.yellow.opacity(0.15))
-            Text(verbatim: store.lastMessage).accessibilityIdentifier("club.application.fixture.message")
-            NavigationStack {
-                ClubDetailView(id: 81, reader: store, onSignIn: { store.signIn() }, actionCoordinator: store.coordinator)
-            }.id(store.clubIdentity)
-        }
-    }
-}
-
-@MainActor
 private final class ClubActionFixtureStore: ObservableObject, ClubReading, ClubActionWriting {
     let isConfigured = true
     let isClubConfigured = true

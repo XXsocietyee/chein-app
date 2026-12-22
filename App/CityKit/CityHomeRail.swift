@@ -115,9 +115,7 @@ private struct CityHomeRailFocus: ViewModifier {
             guard let store, store.isAvailable else { return }
             // Function audit P2-3: 首页 never asks for location on load. A device fix only when the player already
             // granted it; otherwise the chosen area, and the permission ask stays behind an explicit tap.
-            let status = CLLocationManager().authorizationStatus
-            let authorized = status == .authorizedWhenInUse || status == .authorizedAlways
-            let fix = authorized ? (try? await session.cityCaptureFix()())?.coordinate : nil
+            let fix = RoamDeviceFixGCJ.isAuthorized ? (try? await session.cityCaptureFix()())?.coordinate : nil
             let center = fix ?? session.roamArea?.coordinate
             if let center { await store.load(center: center, radiusMeters: 25_000) }
         }

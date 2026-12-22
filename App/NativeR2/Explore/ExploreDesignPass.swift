@@ -89,52 +89,6 @@ struct ExploreStartsInLine: View {
     }
 }
 
-/// P6: who is going, next to the action it affects. Up to three participant avatars from the MP roster
-/// (`registrationList`), then the MP `registrationCount` rolling with `CYLiveCounter`: "12 人已报名" / "12 going".
-/// The roster can be partial, so the number is always `registrationCount`, never the roster length.
-/// Shows nothing when the count is unknown or zero (no invented social proof).
-@MainActor struct ExploreGoingStack: View {
-    let people: ActivityPeople
-    @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 24
-
-    private var faces: [ActivityPerson] {
-        Array(people.participants.prefix(3))
-    }
-
-    var body: some View {
-        if let count = people.registrationCount, count > 0 {
-            HStack(spacing: CYSpacing.sm) {
-                if !faces.isEmpty {
-                    avatars
-                } else {
-                    Image(systemName: "person.2.fill")
-                        .foregroundStyle(CYColor.textSecondary)
-                        .accessibilityHidden(true)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xxs) {
-                    CYLiveCounter(count, style: .label, tint: CYColor.textPrimary)
-                    Text("explore.going")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(count, format: .number) + Text(verbatim: " ") + Text("explore.going"))
-            .accessibilityIdentifier("explore.going")
-        }
-    }
-
-    private var avatars: some View {
-        HStack(spacing: -side * 0.32) {
-            ForEach(Array(faces.enumerated()), id: \.offset) { _, person in
-                ExploreAvatar(url: MemberIdentityCardSection.remoteAvatarURL(person.avatarURL), side: side)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// One round avatar with a ring so overlapping faces stay separate. https only (via `remoteAvatarURL`).
 private struct ExploreAvatar: View {
     let url: URL?

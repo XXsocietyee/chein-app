@@ -998,13 +998,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is used only while you roam, play, or turn on home-city location. Photos, text, and recordings are sent to a third-party model only after you agree separately."
+            "value": "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Photos, text and recordings go to third-party models only after your separate consent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位只在你漫游、游玩或开启首页城市定位时使用；照片、文字和录音只在你单独同意后才会交给第三方模型处理。"
+            "value": "位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到。照片、文字和录音只在你单独同意后才会交给第三方模型处理。"
           }
         }
       }

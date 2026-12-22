@@ -55,7 +55,13 @@ import UniformTypeIdentifiers
     }
 
     private var items: [TemplateGameplayPickerSheet.CatalogItem] {
+        #if DEBUG
         TemplateGameplayPickerSheet.catalogItems(current: current)
+        #else
+        // 外部游戏 runs on `TemplateExternalGameStubReader` (fixed timing, made-up size, no server check), so Release
+        // does not offer it until a real import contract exists.
+        TemplateGameplayPickerSheet.catalogItems(current: current, includeExternal: false)
+        #endif
     }
 
     private var visibleItems: [TemplateGameplayPickerSheet.CatalogItem] {
@@ -150,7 +156,7 @@ import UniformTypeIdentifiers
     private var categoryRail: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYDS.Space.x2) {
-                ForEach(TemplateGameplayPickerSheet.Category.allCases) { value in
+                ForEach(TemplateGameplayPickerSheet.Category.allCases.filter { value in value == .all || items.contains { $0.category == value } }) { value in
                     let count = value == .all ? items.count : items.filter { $0.category == value }.count
                     CYFilterChip(verbatim: value.label, systemImage: value.systemImage, count: count, isSelected: category == value) {
                         withAnimation(reduceMotion ? nil : CYMotion.snappy) { category = value }

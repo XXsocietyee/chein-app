@@ -155,8 +155,11 @@ struct L17TplCardMenu: ViewModifier {
                 Button(action: { present(.share(shareLine)) }) {
                     Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
                 }
-                Button(action: { session.report(L17Copy("已收藏，可在 我的 → 收藏 查看", "Saved. Find it in Me → Saved")) }) {
-                    Label(L17Copy("收藏", "Save").text(lang), systemImage: "star")
+                // Live: no favourite or feedback write in the contract, so 收藏 and 不感兴趣 (banner-only) are hidden.
+                if !L17Live.isLive {
+                    Button(action: { session.report(L17Copy("已收藏，可在 我的 → 收藏 查看", "Saved. Find it in Me → Saved")) }) {
+                        Label(L17Copy("收藏", "Save").text(lang), systemImage: "star")
+                    }
                 }
                 if let link = CheinShareLink.link() {
                     Button(action: { copy(link) }) {
@@ -166,8 +169,10 @@ struct L17TplCardMenu: ViewModifier {
                 Button(action: open) {
                     Label(L17Copy("预览", "Preview").text(lang), systemImage: "eye")
                 }
-                Button(action: { session.report(L17Copy("将减少类似内容", "You'll see less like this")) }) {
-                    Label(L17Copy("不感兴趣", "Not interested").text(lang), systemImage: "xmark")
+                if !L17Live.isLive {
+                    Button(action: { session.report(L17Copy("将减少类似内容", "You'll see less like this")) }) {
+                        Label(L17Copy("不感兴趣", "Not interested").text(lang), systemImage: "xmark")
+                    }
                 }
             }
     }

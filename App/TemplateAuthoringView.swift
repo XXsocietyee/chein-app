@@ -2513,32 +2513,6 @@ struct TemplateAuthoringAdvancedGroupHeader: View {
 
 // MARK: - Trip Way Liquid Glass Authoring Helpers
 
-/// Frosted Liquid Glass capsule config row: `[Icon + Label | Tinted Pill/Value]`.
-struct TemplateGlassConfigRow<Trailing: View>: View {
-    let icon: String
-    let label: String
-    @ViewBuilder let trailing: () -> Trailing
-
-    var body: some View {
-        HStack(spacing: CYDS.Space.x3) {
-            Image(systemName: icon)
-                .cyText(.bodyMedium)
-                .foregroundStyle(CYDS.Tone.text2)
-                .frame(width: 24)
-                .accessibilityHidden(true)
-            Text(verbatim: label)
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text)
-            Spacer(minLength: CYDS.Space.x2)
-            trailing()
-        }
-        .padding(.horizontal, CYDS.Space.x4)
-        .frame(minHeight: CYDS.Size.row)
-        .background(CYDS.Tone.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
-    }
-}
-
 /// Crisp white module card (`CYDS.Tone.card`) for grouping creator authoring controls.
 struct TemplateGlassModuleCard<Content: View>: View {
     let titleKey: String?

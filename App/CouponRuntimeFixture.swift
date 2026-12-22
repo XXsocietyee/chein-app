@@ -143,15 +143,4 @@ import SwiftUI
         return (try JSONSerialization.data(withJSONObject: response), 200)
     }
 }
-@MainActor struct CouponRuntimeEvidence: View {
-    @ObservedObject var fixture: CouponRuntimeFixture
-    @ObservedObject var session: AppSession
-    @Environment(\.locale) private var locale
-    var body: some View {
-        Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "合成优惠券运行记录" : "Synthetic coupon runtime")
-            .cyText(.caption).frame(maxWidth: .infinity).cyGlass(in: Rectangle())
-            .accessibilityIdentifier("couponRuntime.evidence")
-            .accessibilityValue(Text(verbatim: fixture.evidence))
-    }
-}
 #endif

@@ -1,0 +1,9 @@
+CityAcquisitionController.swift
+CityAcquisitionService.swift
+KeychainItemProtection.swift
+MemberIdentityAvatarRead.swift
+MemberIdentityAvatarTransport.swift
+NativeChannelNotificationPresentation.swift
+ProfileCurrentAvatarReader.swift
+ProfileCurrentMediaReader.swift
+ProfileSavedMediaTransport.swift

@@ -28,7 +28,7 @@ struct L01LivePicture: View {
         ZStack {
             CheinPicture(local, mode: mode)
             if let remote = L01LivePicture.remoteURL(url) {
-                AsyncImage(url: remote) { phase in
+                CheinAsyncImage(url: remote) { phase in
                     if let image = phase.image {
                         Color.clear.overlay {
                             image.resizable().aspectRatio(contentMode: mode)
@@ -58,7 +58,7 @@ struct L01LiveCoverOverlay: View {
 
     var body: some View {
         if let remote = L01LivePicture.remoteURL(url) {
-            AsyncImage(url: remote) { phase in
+            CheinAsyncImage(url: remote) { phase in
                 if let image = phase.image {
                     Color.clear.overlay {
                         image.resizable().aspectRatio(contentMode: .fill)

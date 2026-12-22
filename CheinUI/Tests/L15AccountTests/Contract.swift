@@ -13,6 +13,7 @@ enum L15AccountContract {
         "about",
         "marketing",
         "privacy",
+        "consent-record",
         "legal",
         "deregister",
         "age-gate",

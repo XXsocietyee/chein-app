@@ -485,10 +485,11 @@ import FoundationNetworking
         await trail.load()
         let request = try XCTUnwrap(wire.requests.first)
         XCTAssertEqual(request.httpMethod, "GET")
-        XCTAssertEqual(request.url?.path, "/api/team/trail/state")
+        XCTAssertEqual(request.url?.path, "/api/team/area/state")
         XCTAssertNil(request.httpBody)
         XCTAssertEqual(queryMap(request), ["activityId": "88"])
-        XCTAssertEqual(trail.state, TeamTrailState(available: true, share: true, decided: false))
+        // O9: a server-side share=true with no local session is shown off and asked again; the server is told to stop.
+        XCTAssertEqual(trail.state, TeamTrailState(available: true, share: false, decided: false))
         XCTAssertTrue(trail.needsConsent)
     }
 
@@ -499,7 +500,7 @@ import FoundationNetworking
         let confirmed = await trail.consent(false)
         let request = try XCTUnwrap(wire.requests.first)
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/api/team/trail/consent")
+        XCTAssertEqual(request.url?.path, "/api/team/area/consent")
         XCTAssertEqual(bodyText(request), #"{"activityId":"88","share":false}"#)
         XCTAssertTrue(confirmed)
         XCTAssertEqual(trail.state, TeamTrailState(available: true, share: false, decided: true))
@@ -507,26 +508,26 @@ import FoundationNetworking
 
     func testTrailSyncIsJSONPostWithPointsDoneAndDecodesTeams() async throws {
         let wire = TeamWire()
-        wire.replies = [#"{"code":200,"data":{"available":true,"share":true}}"#,
-                        #"{"code":200,"data":{"available":true,"share":true,"teams":[{"key":"t1","name":"Fox","avatar":"https://cdn.team.test/a/t1.png","done":2,"pts":[[30.25,120.15],[30.26,120.16]]},{"key":"t2","name":"Owl","done":"1","pts":[["30.3","120.2"]]}]}}"#]
+        wire.replies = [#"{"code":200,"data":{"available":true,"share":true,"mutual":true}}"#,
+                        #"{"code":200,"data":{"available":true,"share":true,"mutual":true,"teams":[{"key":"t1","name":"Fox","avatar":"https://cdn.team.test/a/t1.png","done":2,"pts":[[30.25,120.15]],"ago":15},{"key":"t2","name":"Owl","avatar":"","done":"1","pts":[["30.3","120.2"]],"ago":40}]}}"#]
         let trail = TeamTrailModel(service: gapService(wire), activityID: 88)
         _ = await trail.consent(true)
         let points = [TeamTrailPoint(latitude: 30.25, longitude: 120.15), TeamTrailPoint(latitude: 30.26, longitude: 120.16)]
         let synced = await trail.tick(points: points, done: 3)
         let request = try XCTUnwrap(wire.requests.last)
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/api/team/trail/sync")
+        XCTAssertEqual(request.url?.path, "/api/team/area/sync")
         let body = bodyObject(request)
         XCTAssertEqual(Set(body.keys), ["activityId", "pts", "done"])
         XCTAssertEqual(body["activityId"] as? String, "88")
         XCTAssertEqual(body["done"] as? Int, 3)
-        XCTAssertEqual((body["pts"] as? [[Double]])?.count, 2)
+        XCTAssertEqual((body["pts"] as? [[Double]])?.count, 1, "O9: one coarse area, not the route")
         XCTAssertTrue(synced)
         XCTAssertEqual(trail.teams.map(\.id), ["t1", "t2"])
         XCTAssertEqual(trail.teams[0].name, "Fox")
         XCTAssertEqual(trail.teams[0].avatar, "https://cdn.team.test/a/t1.png")
         XCTAssertEqual(trail.teams[0].done, 2)
-        XCTAssertEqual(trail.teams[0].points.count, 2)
+        XCTAssertEqual(trail.teams[0].points.count, 1, "one coarse point per teammate")
         XCTAssertEqual(trail.teams[1].done, 1)
         XCTAssertEqual(trail.teams[1].initial, "O")
     }

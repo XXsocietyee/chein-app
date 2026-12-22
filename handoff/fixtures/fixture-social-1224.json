@@ -1,0 +1,105 @@
+{
+  "_note": "F11 fixture world · social (posts / channels / DMs). All names, ids and texts are invented test data. Times: `minutesAgo` (relative to launch) wins over `lastAt` / `when`.",
+  "viewer": { "id": 9001, "name": "测试玩家A" },
+  "guideline": { "id": 1, "text": "发帖前请确认：不发布他人隐私、不引战、不发广告（测试公约）。" },
+  "publishResult": "published",
+  "conversations": [
+    { "id": 5001, "kind": "direct", "title": "测试玩家B", "peerID": 9101, "minutesAgo": 3, "unread": 2, "muted": false },
+    { "id": 5002, "kind": "direct", "title": "测试玩家C", "peerID": 9102, "minutesAgo": 95, "unread": 0, "muted": true },
+    { "id": 5003, "kind": "group", "title": "示例小队 · 外滩夜行", "minutesAgo": 12, "unread": 5, "muted": false },
+    { "id": 5004, "kind": "group", "title": "示例俱乐部 · 成员频道", "minutesAgo": 240, "unread": 18, "muted": true },
+    { "id": 5005, "kind": "system", "title": "", "minutesAgo": 30, "unread": 1, "muted": false },
+    { "id": 5006, "kind": "merchant", "title": "示例咖啡店", "peerID": 9201, "minutesAgo": 1500, "unread": 0, "muted": false },
+    { "id": 5007, "kind": "direct", "title": "测试玩家D", "peerID": 9103, "minutesAgo": 8, "unread": 1, "muted": false, "request": true },
+    { "id": 5008, "kind": "other", "title": "", "minutesAgo": 4320, "unread": 0, "muted": false },
+    { "id": 5009, "kind": "direct", "title": "", "peerID": 9104, "lastAt": "2026-12-01 20:15:00", "unread": 0, "muted": false }
+  ],
+  "roleConversations": [],
+  "posts": [
+    {
+      "id": 7101, "authorID": 9101, "authorName": "测试玩家B", "verified": false,
+      "topic": "外滩夜行", "body": "昨晚外滩夜行路线很好玩，第三个线索在观景平台附近（测试帖）。",
+      "minutesAgo": 45, "likes": 128, "reposts": 6, "liked": true, "canComment": true,
+      "images": ["https://example.com/fixture/post-7101.jpg"],
+      "commentList": [
+        { "id": 81001, "authorID": 9102, "authorName": "测试玩家C", "body": "第三个线索我也找到了！", "minutesAgo": 30, "likes": 4, "liked": false },
+        { "id": 81002, "authorID": 9001, "authorName": "测试玩家A", "body": "下周再组一次？", "minutesAgo": 20, "likes": 1, "liked": false },
+        { "id": 81003, "authorID": 9103, "authorName": "测试玩家D", "body": "该评论已被删除", "minutesAgo": 15, "likes": 0, "liked": false, "removed": true }
+      ]
+    },
+    {
+      "id": 7102, "authorID": 9201, "authorName": "示例俱乐部官方", "verified": true,
+      "topic": "示例俱乐部", "body": "本周六 14:00 人民广场集合，城市相机漫步，免费报名（测试公告）。",
+      "minutesAgo": 300, "likes": 56, "commentCount": 12, "reposts": 20, "liked": false, "canComment": false,
+      "images": [], "commentList": []
+    },
+    {
+      "id": 7103, "authorID": 9001, "authorName": "测试玩家A", "verified": false,
+      "topic": "西湖断桥", "body": "第一次玩城市定向，断桥打卡完成（我的测试帖）。",
+      "minutesAgo": 1440, "likes": 9, "reposts": 0, "liked": false, "canComment": true,
+      "images": [], "commentsFailed": true, "commentList": []
+    },
+    {
+      "id": 7104, "authorID": 9102, "authorName": "测试玩家C", "verified": false,
+      "topic": "", "body": "数据缺失示例：点赞、评论、转发数为空（测试帖）。",
+      "when": "2026-12-10 09:00:00", "likes": null, "commentCount": null, "reposts": null, "liked": false, "canComment": true,
+      "images": [], "commentList": []
+    },
+    {
+      "id": 7105, "authorID": 9002, "authorName": "Fixture 团长", "verified": false,
+      "topic": "示例俱乐部", "body": "团长测试帖：本月活动复盘。", "minutesAgo": 2880, "likes": 33, "reposts": 2,
+      "liked": false, "canComment": true, "images": [], "commentList": []
+    },
+    {
+      "id": 7106, "authorID": 9003, "authorName": "Fixture 主理人", "verified": true,
+      "topic": "示例俱乐部联盟", "body": "主理人测试帖：下季度活动计划征集。", "minutesAgo": 3000, "likes": 70, "reposts": 9,
+      "liked": true, "canComment": true, "images": [], "commentList": []
+    },
+    {
+      "id": 7107, "authorID": 9004, "authorName": "Fixture 店长", "verified": true,
+      "topic": "示例咖啡店", "body": "店长测试帖：圣诞季打卡点上新。", "minutesAgo": 3100, "likes": 21, "reposts": 1,
+      "liked": false, "canComment": true, "images": ["https://example.com/fixture/post-7107.jpg"], "commentList": []
+    },
+    {
+      "id": 7199, "authorID": 9105, "authorName": "测试玩家E", "verified": false,
+      "topic": "仅俱乐部成员", "body": "仅俱乐部成员可见的测试帖。", "minutesAgo": 600, "state": "closed",
+      "likes": 0, "reposts": 0, "liked": false, "canComment": false, "images": [], "commentList": []
+    }
+  ],
+  "saved": {
+    "posts": [
+      { "id": "7101", "author": "测试玩家B", "minutesAgo": 45, "text": "昨晚外滩夜行路线很好玩，第三个线索在观景平台附近（测试帖）。", "likes": 128, "comments": 3, "imageURL": "https://example.com/fixture/post-7101.jpg" },
+      { "id": "7102", "author": "示例俱乐部官方", "minutesAgo": 300, "text": "本周六 14:00 人民广场集合，城市相机漫步（测试公告）。", "likes": 56, "comments": 12, "imageURL": null }
+    ],
+    "topics": [
+      { "id": "t-fx-1", "name": "示例主题 · 外滩夜行", "detail": "城市定向 · 3 小时", "imageURL": null },
+      { "id": "t-fx-2", "name": "示例主题 · 故宫午门寻迹", "detail": "城市剧情 · 2 小时", "imageURL": "https://example.com/fixture/topic-2.jpg" }
+    ]
+  },
+  "roles": {
+    "leader": {
+      "viewer": { "id": 9002, "name": "Fixture 团长" },
+      "roleConversations": [
+        { "id": 5101, "kind": "group", "title": "示例俱乐部 · 管理员频道（我管理）", "minutesAgo": 5, "unread": 3, "muted": false },
+        { "id": 5102, "kind": "direct", "title": "入会申请人 · 测试玩家F", "peerID": 9106, "minutesAgo": 60, "unread": 1, "muted": false, "request": true }
+      ]
+    },
+    "director": {
+      "viewer": { "id": 9003, "name": "Fixture 主理人" },
+      "roleConversations": [
+        { "id": 5201, "kind": "group", "title": "示例俱乐部 · 管理员频道（我管理）", "minutesAgo": 5, "unread": 3, "muted": false },
+        { "id": 5202, "kind": "group", "title": "示例俱乐部联盟 · 主理人频道（我管理）", "minutesAgo": 40, "unread": 7, "muted": false },
+        { "id": 5203, "kind": "direct", "title": "Fixture 团长", "peerID": 9002, "minutesAgo": 90, "unread": 0, "muted": false }
+      ]
+    },
+    "merchant": {
+      "viewer": { "id": 9004, "name": "Fixture 店长" },
+      "publishResult": "underReview",
+      "roleConversations": [
+        { "id": 5301, "kind": "merchant", "title": "顾客 · 测试玩家B", "peerID": 9101, "minutesAgo": 2, "unread": 2, "muted": false },
+        { "id": 5302, "kind": "merchant", "title": "顾客 · 测试玩家G", "peerID": 9107, "minutesAgo": 180, "unread": 0, "muted": false },
+        { "id": 5303, "kind": "merchant", "title": "顾客 · 测试玩家H", "peerID": 9108, "minutesAgo": 2000, "unread": 0, "muted": true }
+      ]
+    }
+  }
+}

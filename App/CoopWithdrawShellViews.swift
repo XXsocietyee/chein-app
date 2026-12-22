@@ -73,23 +73,3 @@ import SwiftUI
     }
 }
 
-/// Legacy `pages/coop/withdraw` and `pages/coop/withdraw/records` routes are deep links in the source;
-/// natively they hang off the cooperation business section next to profit share details.
-@MainActor struct CoopWithdrawEntryLinks: View {
-    let isSignedIn: Bool
-    @Environment(\.coopWalletReader) private var walletReader
-    var body: some View {
-        NavigationLink { CoopWithdrawNoticeView(isSignedIn: isSignedIn) } label: {
-            CYListRow("cooperation.withdraw.entry", meta: "cooperation.withdraw.subtitle", trailing: .none) {
-                CYRowIcon(systemImage: "bubble.left.and.text.bubble.right")
-            }
-        }
-        .accessibilityIdentifier("cooperation.withdraw.open")
-        NavigationLink { CoopWithdrawRecordsShell(reader: walletReader) } label: {
-            CYListRow("cooperation.withdrawRecords.title", meta: "cooperation.withdrawRecords.subtitle", trailing: .none) {
-                CYRowIcon(systemImage: "list.bullet")
-            }
-        }
-        .accessibilityIdentifier("cooperation.withdrawRecords.open")
-    }
-}

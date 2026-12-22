@@ -148,31 +148,6 @@ struct ClubStoryChapterHeader: View {
         }
     }
 }
-@MainActor struct ClubStoryCover: View {
-    let raw: String?
-    let imageReader: (any RetainedPublicImageReading)?
-    var seed = "story"
-    var body: some View {
-        Color.clear
-            .aspectRatio(16.0 / 10.0, contentMode: .fit)
-            .overlay { media }
-            .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-            .accessibilityHidden(true)
-    }
-    @ViewBuilder private var media: some View {
-        if let raw {
-            NativeMediaImage(raw: raw, reader: imageReader ?? RetainedPublicImageReader(), zoomable: false)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            // A plain system tile with the map glyph stands in for a missing photo (`seed` kept for callers).
-            let _ = seed
-            ZStack {
-                Color(uiColor: .secondarySystemFill)
-                Image(systemName: "map.fill").foregroundStyle(.secondary).accessibilityHidden(true)
-            }
-        }
-    }
-}
 /// CLB-topic-story-08 (MP topic-story wxml:28-52): one list row per stop. The numbered symbol on the left, then a
 /// thumbnail beside 时间 / 站名 / 地址. The estimated walk sits above as one secondary line.
 /// CLB-topic-story-04: the address is the mounted `ClubGapStoryMapAddressRow` (opens Maps once Core supplies coordinates).

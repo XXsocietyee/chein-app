@@ -594,36 +594,3 @@ extension MerchantPredictionReading {
     }
 }
 
-/// Source predict/index.wxml card: "{playDay} 那一轮", the deadline badge (red on the last day) and the bet line.
-@MainActor struct MerchantPredictionRoundFacts: View {
-    let round: MerchantPredictionInboxRound
-    var body: some View {
-        let facts = MerchantPredictionInboxPresentation(daysLeft: round.daysLeft, betCount: round.betCount, optionCount: round.options.count)
-        Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.round %@", round.playDay))
-            .cyText(.meta)
-            .foregroundStyle(CYColor.textSecondary)
-        Group {
-            switch facts.deadline {
-            case .daysLeft(let days):
-                CYStatusChip(verbatim: MerchantOpsCopy.text("merchantOps.predict.daysLeft %lld", days), tone: .warning)
-            case .lastDay:
-                CYStatusChip(verbatim: MerchantOpsCopy.text("merchantOps.predict.lastDay"), tone: .danger)
-            }
-        }.accessibilityIdentifier("merchantOps.predict.deadline.\(round.id)")
-        switch facts.bets {
-        case .count(let count):
-            Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.bets %lld", count))
-                .cyText(.meta)
-                .monospacedDigit()
-                .foregroundStyle(CYColor.textSecondary)
-        case .none:
-            Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.noBets"))
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-        }
-        Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.options %lld", facts.optionCount))
-            .cyText(.meta)
-            .monospacedDigit()
-            .foregroundStyle(CYColor.textSecondary)
-    }
-}

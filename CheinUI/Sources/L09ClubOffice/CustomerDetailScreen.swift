@@ -408,7 +408,7 @@ struct CustomerDetailScreen: View {
                 // FORMS-REVOLUT capsule fields (kit `CheinTextField`): floating label, native focus, ⓧ clear.
                 HStack(alignment: .center, spacing: CheinRadius.xs) {
                     CheinTextField(
-                        CheinCopy(zh: "加个标签，例如：常客", en: "Add a tag, e.g. Regular").text(lang),
+                        CheinCopy(zh: "加个标签，例如：夜场", en: "Add a tag, e.g. Evening session").text(lang),
                         text: $tagDraft,
                         submitLabel: .done,
                         focus: $tagFocused,
@@ -689,8 +689,6 @@ struct CustomerDetailScreen: View {
 
     private func removeLabel(_ tag: CheinCopy) -> CheinCopy {
         switch tag.zh {
-        case "常客":
-            return CheinCopy(zh: "移除标签 常客", en: "Remove tag Regular")
         case "夜场":
             return CheinCopy(zh: "移除标签 夜场", en: "Remove tag Evening session")
         default:

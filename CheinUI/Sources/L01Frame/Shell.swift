@@ -119,7 +119,9 @@ struct L01ShellBody: View {
 
     private var chatOnScreen: Bool { dockHiders.hidesDock }
 
-    private var hidesDock: Bool { session.hidesDock || chatOnScreen }
+    /// A pushed page that keeps the bar (R2) hides it again once it goes deeper in its own stack: those inner
+    /// pages are not on `L01Session.pagesKeepingDock`.
+    private var hidesDock: Bool { session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
 
     private var underID: String {
         if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
@@ -139,6 +141,8 @@ struct L01ShellBody: View {
                         .accessibilityHidden(true)
                         // U10d: the parallax page under the pushed one never sets the window's scheme.
                         .cheinRoleCovered()
+                        // QA-227: nor does its stack count as the one showing the app's top banner.
+                        .cheinCoveredForTopBanner()
                 }
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.
@@ -640,7 +644,7 @@ struct L01ShellBody: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
             L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), haptic: .success) {
-                session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存到相册", en: "Saved to Photos") : CheinCopy(zh: "暂时不能保存图片", en: "The image can't be saved right now"))
             }
         }
         .frame(maxWidth: .infinity)
@@ -703,7 +707,7 @@ struct L01ShellBody: View {
                 .multilineTextAlignment(.center)
             HStack(spacing: CheinSpace.cardGap) {
                 L01Button(title: CheinCopy(zh: "复制玩家码", en: "Copy player code"), kind: .secondary, haptic: .success) {
-                    session.toast(CheinCopy(zh: "玩家码已复制", en: "Player code copied"))
+                    session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "玩家码已复制", en: "Player code copied") : CheinCopy(zh: "暂时不能复制玩家码", en: "The player code can't be copied right now"))
                 }
                 L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) {
                     session.presentSheet(.share)
@@ -740,7 +744,7 @@ struct L01ShellBody: View {
             .accessibilityLabel(Text(CheinCopy(zh: "主页分享卡片", en: "Profile share card").text(lang)))
             HStack(spacing: CheinSpace.cardGap) {
                 L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
-                    session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                    session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存到相册", en: "Saved to Photos") : CheinCopy(zh: "暂时不能保存图片", en: "The image can't be saved right now"))
                 }
                 L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.presentSheet(.share) }
             }
@@ -993,7 +997,7 @@ struct InviteSheet: View {
                     L01Text(person.name).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
                     Spacer(minLength: CheinSpace.side)
                     Button {
-                        session.toast(CheinCopy(zh: "已发送邀请", en: "Invite sent"))
+                        session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已发送邀请", en: "Invite sent") : CheinCopy(zh: "暂时不能发送邀请", en: "Invites can't be sent right now"))
                     } label: {
                         Text(CheinCopy(zh: "邀请", en: "Invite").text(lang))
                             .font(.chein(.footnote, weight: .semibold))
@@ -1007,7 +1011,7 @@ struct InviteSheet: View {
                 .frame(minHeight: CheinSpace.rowHeight)
             }
             Button {
-                session.toast(CheinCopy(zh: "链接已复制", en: "Link copied"))
+                session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "链接已复制", en: "Link copied") : CheinCopy(zh: "暂时没有邀请链接", en: "No invite link right now"))
             } label: {
                 HStack {
                     L01Text(CheinCopy(zh: "chein.cn/i/\(session.channelServer)x7Kz", en: "chein.cn/i/\(session.channelServer)x7Kz"))

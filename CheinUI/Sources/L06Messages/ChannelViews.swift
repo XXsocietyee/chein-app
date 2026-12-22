@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 @MainActor
 private func sheetHead(_ title: CheinCopy, close: @escaping () -> Void) -> some View {
@@ -149,10 +150,18 @@ struct L06ShareSurface: View {
         (CheinCopy(zh: "保存图片", en: "Save image"), CheinCopy(zh: "已保存到相册", en: "Saved to Photos"), "square.and.arrow.down")
     ]
 
+    /// Live sessions keep only 复制链接 (a real link); the WeChat / poster / save targets only toast a sample success.
+    private var shown: [(CheinCopy, CheinCopy, String)] {
+        targets.filter { $0.0.zh == "复制链接" ? CheinShareLink.isAvailable : CheinData.samplesAllowed }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             sheetHead(CheinCopy(zh: "分享", en: "Share"), close: close)
-            ForEach(Array(targets.filter { $0.0.zh != "复制链接" || CheinShareLink.isAvailable }.enumerated()), id: \.offset) { _, target in
+            if shown.isEmpty {
+                L06Status(title: CheinCopy(zh: "暂时不能分享这条内容", en: "You can't share this right now"))
+            }
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, target in
                 Button {
                     if target.0.zh == "复制链接" { session.copyLink() } else { session.toast(target.1) }
                     close()
