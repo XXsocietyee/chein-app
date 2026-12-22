@@ -17,9 +17,9 @@
   const PJ = 'studio2-invite-join';
 
   Object.assign(P.stateNames, {
-    'iv-wait': '等朋友', 'iv-one': '1 人到了', 'iv-two': '2 人到了', 'iv-qr': '二维码面', 'iv-withdrawn': '码已收回', 'iv-withdrawn-empty': '码已收回 · 没人', 'iv-expired': '码过期了', 'iv-new': '换了新码', 'iv-not-open': '还没开放',
-    'iv-many': '12 人到了', 'iv-full': '人满了', 'iv-soon': '今天到期',
-    'iv-open': '收到邀请', 'iv-joined': '已加入', 'iv-unusable': '码不能用', 'iv-blocked': '试得太多',
+    'iv-wait': '等待加入', 'iv-one': '已加入 1 人', 'iv-two': '已加入 2 人', 'iv-qr': '二维码面', 'iv-withdrawn': '码已收回', 'iv-withdrawn-empty': '码已收回 · 没人', 'iv-expired': '码过期了', 'iv-new': '换了新码', 'iv-not-open': '还没开放',
+    'iv-many': '已加入 12 人', 'iv-full': '已满', 'iv-soon': '今天到期',
+    'iv-open': '收到邀请', 'iv-joined': '已加入', 'iv-unusable': '码不能用', 'iv-blocked': '尝试次数过多',
   });
   P.parents[PG] = 'studio2-publish';
   P.parents[PJ] = 'home';
@@ -37,7 +37,7 @@
   IV.spoken = (c) => [...c].join(' '); // VoiceOver reads it one character at a time
   IV.canStart = (m) => m.friends.length >= 1;
   IV.isFull = (m) => m.friends.length >= IV.MAX;
-  IV.seatLine = (m) => IV.isFull(m) ? '人满了' : m.friends.length === 0 ? '等朋友加入' : m.friends.length === 1 ? `${m.friends[0][1]} 到了` : `${m.friends.length} 个人到了`;
+  IV.seatLine = (m) => IV.isFull(m) ? '已满' : m.friends.length === 0 ? '等待加入' : m.friends.length === 1 ? `${m.friends[0][1]} 已加入` : `已加入 ${m.friends.length} 人`;
   /* faces: the first three people (author first), then +N for the rest */
   IV.faces = (people) => ({ shown: people.slice(0, IV.FACES), more: Math.max(0, people.length - IV.FACES) });
   IV.expiry = (now) => new Date(now.getTime() + IV.DAYS * 864e5);
@@ -220,7 +220,7 @@
   const authorView = (m) => {
     const close = `<div class="hd1"><button class="rb" data-t="close" aria-label="关闭">${ic('x')}</button></div>`;
     if (m.phase === 'loading') return `<div class="sc" aria-busy="true">${close}<div class="skl" role="progressbar" aria-label="加载中"></div><div class="skl s2"></div></div>`;
-    if (m.phase === 'error') return `<div class="sc">${close}<div class="msg"><h3>读取失败</h3><p>网络开小差了</p></div></div><div class="btm"><button class="kb" data-t="retry">重试</button></div>`;
+    if (m.phase === 'error') return `<div class="sc">${close}<div class="msg"><h3>读取失败</h3><p>网络异常</p></div></div><div class="btm"><button class="kb" data-t="retry">重试</button></div>`;
     if (m.phase === 'notopen') return `<div class="sc">${close}<div class="msg"><h3>请人试玩</h3><p>还没开放</p></div></div><div class="btm"><button class="kb" data-t="close">返回</button></div>`;
     const full = IV.isFull(m);
     const people = [['', STORY.author, 'av0']].concat(m.friends.map((f, i) => [f[0], f[1], m.justJoined === i ? 'in1' : '']));
@@ -232,10 +232,10 @@
     const dis = dead ? ' aria-disabled="true"' : '';
     return `<div class="sc">${close}
       <div class="stage"><div class="fl${m.flipped ? ' f' : ''}${reduce() ? ' rm' : ''}">
-        <div class="sd fr" ${m.flipped ? 'aria-hidden="true"' : ''}><div class="ph"><div><b>${esc(STORY.name)}</b><small>第 ${STORY.version} 版 · 没上线</small></div></div>
+        <div class="sd fr" ${m.flipped ? 'aria-hidden="true"' : ''}><div class="ph"><div><b>${esc(STORY.name)}</b><small>第 ${STORY.version} 版 · 未上线</small></div></div>
           <button class="cod" data-t="copy"${dis} aria-label="${m.withdrawn ? '邀请码已收回' : expired ? '邀请码已过期' : '邀请码 ' + IV.spoken(m.code) + '，拷贝'}"><span>${esc(m.code)}</span><i>${ic(m.copied ? 'check' : 'copy')}</i></button>
           <div class="exp"><span>${m.withdrawn ? '这个码不能用了' : expired ? '已过期' : IV.expiryText(m.expiresAt, now)}</span><span class="ac">${dead ? '' : '<button data-t="extend">延长</button>'}<button data-t="${dead ? 'renew' : 'withdraw'}">${dead ? '换一个新码' : '收回'}</button></span></div></div>
-        <div class="sd bk" ${m.flipped ? '' : 'aria-hidden="true"'}>${qrSvg(m.code)}<b>用微信或相机扫一扫</b></div>
+        <div class="sd bk" ${m.flipped ? '' : 'aria-hidden="true"'}>${qrSvg(m.code)}<b>扫码加入</b></div>
       </div></div>
       <div class="shr" role="group" aria-label="分享">
         <button data-t="wx"${dis}><span>${ic('chat')}</span>微信</button>
@@ -267,7 +267,7 @@
         const sc2 = host.querySelector('.sc'); if (sc2) sc2.scrollTop = y;
         if (focus) { const el = host.querySelector(focus); if (el) el.focus({ preventScroll: true }); }
       };
-      const arrive = (f) => { if (!host.isConnected || IV.isDead(m, new Date())) return; if (IV.join(m, f)) { m.justJoined = m.friends.length - 1; paint(); live(`${f[1]} 加入了`); if (P.haptic && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) P.haptic('light'); } };
+      const arrive = (f) => { if (!host.isConnected || IV.isDead(m, new Date())) return; if (IV.join(m, f)) { m.justJoined = m.friends.length - 1; paint(); live(`${f[1]} 已加入`); if (P.haptic && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) P.haptic('light'); } };
       /* the card switches to 已过期 by itself when the code runs out */
       const face = () => (IV.isDead(m, new Date()) ? 'dead' : IV.expiryText(m.expiresAt, new Date()));
       let shown = face();
@@ -314,21 +314,21 @@
   const friendView = (f) => {
     const x = `<button class="xb" data-t="close" aria-label="关闭">${ic('x')}</button>`;
     if (f.phase === 'loading') return `${x}<div class="skl" role="progressbar" aria-label="加载中"><i style="height:30px;width:46%"></i><i style="height:50px;width:80%"></i><i style="height:48px;width:60%"></i><i style="height:54px;border-radius:27px"></i></div>`;
-    if (f.phase === 'error') return `${x}<div class="msg"><h3>读取失败</h3><p>网络开小差了</p><button class="wb" data-t="retry">重试</button></div>`;
+    if (f.phase === 'error') return `${x}<div class="msg"><h3>读取失败</h3><p>网络异常</p><button class="wb" data-t="retry">重试</button></div>`;
     if (f.phase === 'notopen') return `${x}<div class="msg"><h3>请人试玩</h3><p>还没开放</p><button class="wb" data-t="close">返回</button></div>`;
     if (f.phase === 'unusable') return `${x}<div class="msg"><h3>这个码不能用了</h3><button class="wb" data-t="close">好</button></div>`;
-    if (f.phase === 'blocked') return `${x}<div class="msg"><h3>试得太多了</h3><p>15 分钟后再来</p><button class="wb" data-t="close">好</button></div>`;
-    const head = `<div class="bg" aria-hidden="true"></div>${x}<div class="bd"><div class="who"><i aria-hidden="true"></i>${esc(STORY.author)}请你试玩</div><h3>${esc(STORY.name)}</h3><p>还没上线 · ${STORY.chapters} 章 · 步行约 ${STORY.km} 公里</p>`;
+    if (f.phase === 'blocked') return `${x}<div class="msg"><h3>尝试次数过多</h3><p>15 分钟后重试</p><button class="wb" data-t="close">好</button></div>`;
+    const head = `<div class="bg" aria-hidden="true"></div>${x}<div class="bd"><div class="who"><i aria-hidden="true"></i>${esc(STORY.author)} 邀请你试玩</div><h3>${esc(STORY.name)}</h3><p>未上线 · ${STORY.chapters} 章 · 步行约 ${STORY.km} 公里</p>`;
     /* who is already in: the author, then this person once joined, then the others */
     const people = f.me ? [f.inside[0], ['我', '我', 'you']].concat(f.inside.slice(1)) : f.inside;
     const fc = IV.faces(people);
     const faces = fc.shown.map((p) => `<i class="${p[2]}" aria-hidden="true">${esc(p[0])}</i>`).join('') + (fc.more ? `<i class="mo" aria-hidden="true">+${fc.more}</i>` : '');
-    const line = f.full && !f.me ? '人满了' : `${people.length} 个人到了`;
+    const line = f.full && !f.me ? '已满' : `已加入 ${people.length} 人`;
     const lbl = `${people.length} 人：${people.slice(0, 4).map((p) => p[1]).join('，')}${people.length > 4 ? ' 等' : ''}`;
     let btn;
-    if (f.full && !f.me) btn = '<button class="wb off" aria-disabled="true" data-t="none">人满了</button>';
+    if (f.full && !f.me) btn = '<button class="wb off" aria-disabled="true" data-t="none">已满</button>';
     else if (!f.signed) btn = '<button class="wb" data-t="login">登录后加入</button>';
-    else if (f.me) btn = `<button class="wb off" data-t="leave" aria-label="等${esc(STORY.author)}开始，轻点可退出">等${esc(STORY.author)}开始</button>`;
+    else if (f.me) btn = `<button class="wb off" data-t="leave" aria-label="等待开始 · 轻点可退出">等待开始</button>`;
     else btn = '<button class="wb" data-t="join">加入</button>';
     return `${head}<div class="avs" role="group" aria-label="${esc(lbl)}">${faces}<b aria-hidden="true">${esc(line)}</b></div>${btn}<div class="${PG}-sr" aria-live="polite" data-live></div></div>`;
   };
@@ -350,7 +350,7 @@
         if (k === 'close') { P.nav.pop(); return; }
         if (k === 'retry') { f.phase = 'loading'; paint(); setTimeout(() => { if (!host.isConnected) return; Object.assign(f, friendFor('iv-open')); paint('.wb'); }, 700); return; }
         if (k === 'login') { P.nav.push('login'); return; }
-        if (k === 'join') { b.classList.add('busy'); setTimeout(() => { if (!host.isConnected) return; f.me = true; paint('.wb'); live(`你加入了，等${STORY.author}开始`); P.haptic && P.haptic('success'); }, 450); return; }
+        if (k === 'join') { b.classList.add('busy'); setTimeout(() => { if (!host.isConnected) return; f.me = true; paint('.wb'); live('已加入 · 等待开始'); P.haptic && P.haptic('success'); }, 450); return; }
         if (k === 'leave') { P.openActionSheet({ items: [{ t: '退出试玩', destructive: true, state: 'iv-open' }] }); }
       });
     },
