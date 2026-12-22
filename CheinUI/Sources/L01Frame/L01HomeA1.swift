@@ -315,7 +315,7 @@ struct HomePage: View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
-                    L01LivePicture(local: card.localCover, url: card.coverURL)
+                    L01LivePicture(card.cover(sample: isSample), sample: card.localCover)
                         .frame(width: L01A1.stampWidth - 12, height: L01A1.stampHeight - 12)
                         .background(CheinPaper.well)
                 }
@@ -353,7 +353,7 @@ struct HomePage: View {
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
-                            L01LivePicture(local: card.localCover, url: card.coverURL)
+                            L01LivePicture(card.cover(sample: isSample), sample: card.localCover)
                                 .frame(width: 56, height: 56)
                                 .background(CheinPaper.well)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -490,7 +490,7 @@ struct HomePage: View {
     private func feedCard(_ card: L01LiveHomeCard) -> some View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                L01LivePicture(local: card.localCover, url: card.coverURL)
+                L01LivePicture(card.cover(sample: isSample), sample: card.localCover)
                     .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210)
                     .background(CheinPaper.well)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -740,7 +740,10 @@ struct L01HomeContent: Equatable {
 }
 
 extension L01LiveHomeCard {
-    /// Bundled prototype cover under the live one (sample ids are the picture names).
+    /// QA-404: sample cards draw `localCover`; live cards (and their loading stand-ins) only their own cover.
+    func cover(sample: Bool) -> L01Cover { sample ? .sample : .live(url: coverURL) }
+
+    /// Bundled prototype cover of a sample card (sample ids are the picture names).
     var localCover: String {
         ["flavor-tour", "shanghai-slice", "heat-escape", "treasure-hunter", "midlife-day", "fe-night"].contains(id) ? id + ".jpg" : ""
     }

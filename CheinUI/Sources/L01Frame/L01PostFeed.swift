@@ -370,11 +370,12 @@ private struct L01FeedActPress: ButtonStyle {
 /// `.th2-av img` / `.th2-card img`: the account's own round photo (memoji, logo or your avatar).
 private struct L01FeedAvatar: View {
     let picture: String
-    var url: String? = nil
+    /// QA-404: `.live` for a server post, so its author never gets a sample face.
+    var cover: L01Cover = .sample
     var size: CGFloat = L01FeedSize.avatar
 
     var body: some View {
-        L01LivePicture(local: picture, url: url)
+        L01LivePicture(cover, sample: picture)
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
@@ -495,7 +496,7 @@ struct L01ThreadCard: View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             Button(action: openProfile) {
-                L01FeedAvatar(picture: card.bFace, url: card.avatarURL)
+                L01FeedAvatar(picture: card.bFace, cover: card.avatarCover)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
             }

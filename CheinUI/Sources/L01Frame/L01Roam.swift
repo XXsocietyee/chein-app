@@ -69,7 +69,7 @@ struct RoamPage: View {
                 when: CheinCopy(zh: when, en: when),
                 place: CheinCopy(zh: place, en: place)
             )
-            activity.coverURL = item.coverURL
+            activity.cover = .live(url: item.coverURL)
             switch item.productType {
             case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City orienteering")
             case 2:
@@ -601,7 +601,7 @@ struct RoamPage: View {
                                 }
                             }
                         } label: {
-                            bandCard(picture: activity.picture, coverURL: activity.coverURL, tag: activity.tag, tagFree: activity.tagFree,
+                            bandCard(picture: activity.picture, cover: activity.cover, tag: activity.tag, tagFree: activity.tagFree,
                                      title: activity.title, caption: L01RoamCopy.caption(activity))
                         }
                         .buttonStyle(L01CardTap())
@@ -625,7 +625,7 @@ struct RoamPage: View {
                         taps += 1
                         session.setState("roam", "entry-place")
                     } label: {
-                        bandCard(picture: place.picture, coverURL: nil, tag: place.category, tagFree: false,
+                        bandCard(picture: place.picture, cover: .sample, tag: place.category, tagFree: false,
                                  title: place.name, caption: place.reason)
                     }
                     .buttonStyle(L01CardTap())
@@ -639,10 +639,9 @@ struct RoamPage: View {
     }
 
     /// `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line.
-    private func bandCard(picture: String, coverURL: String?, tag: CheinCopy?, tagFree: Bool, title: CheinCopy, caption: CheinCopy) -> some View {
+    private func bandCard(picture: String, cover: L01Cover, tag: CheinCopy?, tagFree: Bool, title: CheinCopy, caption: CheinCopy) -> some View {
         ZStack(alignment: .bottomLeading) {
-            L01HomePhoto(picture)
-            L01LiveCoverOverlay(url: coverURL)
+            L01LivePicture(cover, sample: picture)
             LinearGradient(
                 stops: [
                     .init(color: Color.black.opacity(0), location: 0.3),
