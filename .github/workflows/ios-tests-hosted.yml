@@ -197,6 +197,7 @@ jobs:
     env:
       SCHEME: QuestifyCoreTests-Linux
       SWIFT_IMAGE: swift-6.3.3-noble
+      ENTRY: .build/linux-entry/QuestifyCoreLinuxMain.swift
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -220,7 +221,14 @@ jobs:
           set +e
           mkdir -p results logs
           start=$(date +%s)
-          swift build --package-path . -c debug --build-tests 2>&1 | tee "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Compiling QuestifyCore|Build complete)'
+          # Pass 1 builds Core and the tests and lets SwiftPM write its test list. That list does not
+          # compile for @MainActor classes with sync and async tests (Swift 6.3 on Linux), so pass 1
+          # ends red there; the script turns the list into an entry point and pass 2 links with it.
+          swift build --package-path . -c debug --build-tests 2>&1 | tee "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build complete)'
+          if ! python3 Tests/LinuxShims/make_linux_test_entry.py .build "$ENTRY" >> "logs/$SCHEME-build.log" 2>&1; then
+            tail -n 60 "logs/$SCHEME-build.log"; exit 1
+          fi
+          swift build --package-path . -c debug --build-tests --experimental-test-entry-point-path "$ENTRY" 2>&1 | tee -a "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Build complete)'
           status=${PIPESTATUS[0]}
           echo "build seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
           tail -n 40 "logs/$SCHEME-build.log"
@@ -230,6 +238,7 @@ jobs:
           set +e
           start=$(date +%s)
           swift test --package-path . -c debug --skip-build --parallel \
+            --experimental-test-entry-point-path "$ENTRY" \
             --xunit-output "results/$SCHEME.xml" \
             2>&1 | tee "logs/$SCHEME.log" | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|failed \(|Executed [0-9]+ tests)'
           echo "test seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -27,6 +27,21 @@ coreExclude = LinuxShimLists.coreExclude
 testExclude = LinuxShimLists.testExclude
 #endif
 
+#if os(Linux)
+// Pass 2 of the Linux job (QUESTIFY_LINUX_TEST_RUNNER=1): the tests are a plain library and a small
+// executable runs them from the list SwiftPM generated in pass 1 (see Tests/LinuxShims/README.md).
+let linuxTestRunner = Context.environment["QUESTIFY_LINUX_TEST_RUNNER"] == "1"
+#else
+let linuxTestRunner = false
+#endif
+let testTarget: Target = linuxTestRunner
+    ? .target(name: "QuestifyCoreTests", dependencies: ["QuestifyCore"] + coreDependencies, path: "Tests/CoreTests", exclude: testExclude,
+              swiftSettings: swiftSettings, linkerSettings: [.linkedLibrary("XCTest")])
+    : .testTarget(name: "QuestifyCoreTests", dependencies: ["QuestifyCore"] + coreDependencies, path: "Tests/CoreTests", exclude: testExclude, swiftSettings: swiftSettings)
+if linuxTestRunner {
+    extraTargets.append(.executableTarget(name: "QuestifyCoreLinuxTestRunner", dependencies: ["QuestifyCoreTests"], path: "Tests/LinuxShims/Runner"))
+}
+
 let package = Package(
     name: "QuestifyCore",
     platforms: [.iOS(.v17), .macOS(.v14)],
@@ -34,7 +49,7 @@ let package = Package(
     dependencies: packageDependencies,
     targets: [
         .target(name: "QuestifyCore", dependencies: coreDependencies, path: "Core", exclude: coreExclude, swiftSettings: swiftSettings),
-        .testTarget(name: "QuestifyCoreTests", dependencies: ["QuestifyCore"] + coreDependencies, path: "Tests/CoreTests", exclude: testExclude, swiftSettings: swiftSettings)
+        testTarget
     ] + extraTargets
 )
 

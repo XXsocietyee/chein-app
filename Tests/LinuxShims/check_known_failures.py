@@ -3,12 +3,12 @@
 
 usage: check_known_failures.py XUNIT LOG KNOWN_LIST
 
-Exit 0 when every failing test is in KNOWN_LIST; exit 1 when a test outside the list fails, when
-the xUnit file is missing or empty, or when the log shows a crash/abort without a result.
+Exit 0 when every failing test is in KNOWN_LIST; exit 1 when a test outside the list fails or when
+the xUnit file is missing or lists no test. A crash or timeout is a failure of the test that ran
+(run_linux_tests.py records it in the xUnit file). LOG is kept for the message text only.
 A listed test that passes is reported as a warning (remove it from the list).
 """
 import pathlib
-import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -39,11 +39,8 @@ for case in ET.parse(xunit).getroot().iter('testcase'):
     if case.find('failure') is not None or case.find('error') is not None:
         failed.add(name)
 
-text = log.read_text(errors='replace') if log.exists() else ''
-for m in re.finditer(r"Test Case '-?\[?(?:\S+\.)?(\w+)[ .](\w+)\]?' failed", text):
-    failed.add(f'{m.group(1)}.{m.group(2)}')
-if re.search(r'(Fatal error|Exited with (signal|unexpected) |Segmentation fault|Illegal instruction)', text):
-    print('::error::the test process crashed; see the log')
+if not ran:
+    print('::error::the xUnit result lists no test')
     sys.exit(1)
 
 unexpected = sorted(failed - set(known))
