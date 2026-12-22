@@ -1,0 +1,3 @@
+# Written by make_linux_test_entry.py in the core-linux job; never committed.
+*.swift
+*.json

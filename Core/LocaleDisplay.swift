@@ -208,16 +208,21 @@ public enum LocaleDisplay {
 
     /// `in 3 hours` / `3小时后`, `yesterday` / `昨天`.
     public static func relative(_ value: Date, to reference: Date, locale: Locale) -> String {
+        #if canImport(Darwin)
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = locale
         formatter.dateTimeStyle = .named
         formatter.unitsStyle = .full
         return formatter.localizedString(for: value, relativeTo: reference)
+        #else
+        preconditionFailure("LocaleDisplay.relative: RelativeDateTimeFormatter is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     /// `1 hr 5 min` / `1小时5分钟`. Negative or non-finite input returns nil.
     public static func duration(seconds: Double, allowsSeconds: Bool = false, locale: Locale) -> String? {
         guard seconds.isFinite, seconds >= 0 else { return nil }
+        #if canImport(Darwin)
         let formatter = DateComponentsFormatter()
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = locale
@@ -227,6 +232,9 @@ public enum LocaleDisplay {
         formatter.zeroFormattingBehavior = .dropAll
         if seconds < 60, !allowsSeconds { formatter.allowedUnits = [.minute]; formatter.zeroFormattingBehavior = .pad }
         return formatter.string(from: seconds)
+        #else
+        preconditionFailure("LocaleDisplay.duration: DateComponentsFormatter is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     // MARK: Distance
@@ -234,9 +242,13 @@ public enum LocaleDisplay {
     /// Road distance in the locale's system: `850 m` / `1.2 km` (CN), `0.5 mi` / `500 ft` (US).
     public static func distance(meters: Double, locale: Locale) -> String? {
         guard meters.isFinite, meters >= 0 else { return nil }
+        #if canImport(Darwin)
         let number = FloatingPointFormatStyle<Double>(locale: locale).precision(.fractionLength(0...1))
         let style = Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: locale, usage: .road, numberFormatStyle: number)
         return style.format(Measurement(value: meters, unit: UnitLength.meters))
+        #else
+        preconditionFailure("LocaleDisplay.distance: Measurement.FormatStyle is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     /// i18n r2: argument for a catalog value that no longer spells its unit (`距你 %@` / `%@ away`).
@@ -273,37 +285,53 @@ public enum LocaleDisplay {
     /// Search/filter radius: always a whole number in the locale's large road unit (`3 km` / `2 mi`).
     public static func radius(meters: Double, locale: Locale) -> String? {
         guard meters.isFinite, meters >= 0 else { return nil }
+        #if canImport(Darwin)
         let number = FloatingPointFormatStyle<Double>(locale: locale).precision(.fractionLength(0...1))
         let style = Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: locale, usage: .asProvided, numberFormatStyle: number)
         let usesMetric = locale.measurementSystem == .metric
         let measure = Measurement(value: meters, unit: UnitLength.meters).converted(to: usesMetric ? .kilometers : .miles)
         return style.format(measure)
+        #else
+        preconditionFailure("LocaleDisplay.radius: Measurement.FormatStyle is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     /// Speed (`12 km/h` / `7.5 mph`).
     public static func speed(metersPerSecond: Double, locale: Locale) -> String? {
         guard metersPerSecond.isFinite, metersPerSecond >= 0 else { return nil }
+        #if canImport(Darwin)
         let number = FloatingPointFormatStyle<Double>(locale: locale).precision(.fractionLength(0...1))
         let style = Measurement<UnitSpeed>.FormatStyle(width: .abbreviated, locale: locale, usage: .general, numberFormatStyle: number)
         return style.format(Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond))
+        #else
+        preconditionFailure("LocaleDisplay.speed: Measurement.FormatStyle is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     // MARK: Lists and names
 
     /// `A, B, and C` (en) / `A、B和C` (zh). Empty items are dropped.
     public static func list(_ items: [String], locale: Locale) -> String {
+        #if canImport(Darwin)
         let values = items.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         let formatter = ListFormatter()
         formatter.locale = locale
         return formatter.string(from: values) ?? values.joined(separator: ", ")
+        #else
+        preconditionFailure("LocaleDisplay.list: ListFormatter is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     /// Family-first for Chinese, given-first for English. A Chinese name typed as one string is shown as given.
     public static func personName(given: String?, family: String?, locale: Locale) -> String {
+        #if canImport(Darwin)
         var components = PersonNameComponents()
         components.givenName = given?.trimmingCharacters(in: .whitespaces).nilIfEmpty
         components.familyName = family?.trimmingCharacters(in: .whitespaces).nilIfEmpty
         return PersonNameComponents.FormatStyle(style: .medium, locale: locale).format(components)
+        #else
+        preconditionFailure("LocaleDisplay.personName: PersonNameComponents.FormatStyle is not in swift-corelibs-foundation (Linux test build)")
+        #endif
     }
 
     // MARK: Addresses
