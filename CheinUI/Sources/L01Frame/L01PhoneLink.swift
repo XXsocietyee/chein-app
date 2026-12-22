@@ -301,10 +301,10 @@ public enum L01PhoneLinkSampleHost {
 }
 
 #Preview("link · number") {
-    NavigationStack { L01PhoneLinkSampleForm(state: "link-phone-filled", checkout: false) { _ in } }
+    L01PhoneLinkSampleForm(state: "link-phone-filled", checkout: false) { _ in }
 }
 
 #Preview("link · code") {
-    NavigationStack { L01PhoneLinkSampleForm(state: "link-code", checkout: false) { _ in } }
+    L01PhoneLinkSampleForm(state: "link-code", checkout: false) { _ in }
 }
 #endif
