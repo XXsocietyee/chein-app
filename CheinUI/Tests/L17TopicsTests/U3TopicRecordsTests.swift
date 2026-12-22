@@ -291,3 +291,50 @@ private actor U3TopicRecordsAccount {
     #expect(store.list.runs.allSatisfy { !$0.isUnfinished })
     #expect(store.list.runs.first?.endingTitle == "末班车没有停")
 }
+
+// MARK: - Review 12-22 (2): a late answer from the previous account is dropped
+
+private actor U3TopicRecordsCounter {
+    var value = 0
+    func next() -> Int { value += 1; return value }
+}
+
+@MainActor @Test func reloadDropsALateAnswerFromThePreviousAccount() async {
+    let counter = U3TopicRecordsCounter()
+    let old = runs(from: 90, count: 3)
+    let new = runs(from: 40, count: 2)
+    let store = U3TopicRecordsStore(topicID: 12, source: .script(U3TopicRecordsScript(
+        history: { _ in
+            if await counter.next() == 1 {
+                try await Task.sleep(for: .milliseconds(300))
+                return U3TopicRecordsPage(runs: old, hasMore: false)
+            }
+            return U3TopicRecordsPage(runs: new, hasMore: false)
+        },
+        card: { _ in U3TopicRecordsCard(title: nil, summary: nil) })))
+    let first = Task { await store.start() }
+    try? await Task.sleep(for: .milliseconds(50))
+    await store.reload()
+    await first.value
+    #expect(store.list.runs.map(\.sessionID) == [40, 39])
+    #expect(store.phase == .loaded)
+}
+
+@MainActor @Test func cardReloadDropsALateAnswer() async {
+    let counter = U3TopicRecordsCounter()
+    let store = U3TopicRecordsCardStore(topicID: 12, sessionID: 7, source: .script(U3TopicRecordsScript(
+        history: { _ in U3TopicRecordsPage(runs: [], hasMore: false) },
+        card: { _ in
+            if await counter.next() == 1 {
+                try await Task.sleep(for: .milliseconds(300))
+                return U3TopicRecordsCard(title: "旧账号的结局", summary: nil)
+            }
+            return U3TopicRecordsCard(title: "末班车没有停", summary: nil)
+        })))
+    let first = Task { await store.start() }
+    try? await Task.sleep(for: .milliseconds(50))
+    await store.load()
+    await first.value
+    #expect(store.card?.title == "末班车没有停")
+    #expect(store.phase == .loaded)
+}
