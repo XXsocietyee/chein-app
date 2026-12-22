@@ -34,6 +34,8 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     static let rates: [Float] = [1, 1.25, 1.5]
     /// One player at a time.
     private static weak var current: L19NarrationPlayer?
+    /// ui-1 play-chapter: a narration is playing now (a chapter never opens by itself over it).
+    static var anyPlaying: Bool { current?.playing == true }
 
     @Published private(set) var playing = false
     @Published private(set) var position: Double = 0

@@ -39,6 +39,8 @@ struct L19LivePlayGate: View {
                 }, secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             case "success", "ended":
                 L19FinishRecordView(ended: model.state == "ended", summary: summary(ended: model.state == "ended"))
+                    // ui-1 play-chapter: the ending chapter the last stop opened shows once over the finished page.
+                    .modifier(L19ChapterCover())
             default:
                 L19Mask(message: L19Copy.routeSettingUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             }
