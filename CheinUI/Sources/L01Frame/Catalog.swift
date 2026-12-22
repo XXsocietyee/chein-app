@@ -56,6 +56,8 @@ public struct L01FrameShell: View {
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
+    @Environment(\.cheinRootTab) private var outerRootTab
+    @Environment(\.cheinPushedPage) private var pushed
     @StateObject private var session: L01Session
     private let bootPage: String
     private let bootState: String
@@ -92,8 +94,17 @@ public struct L01FrameShell: View {
         let _ = installHostedLeave()
         L01ShellBody()
             .environmentObject(session)
-            .onAppear { session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview) }
+            .onAppear {
+                session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview)
+                if hosted { session.syncExit() }
+            }
+            // QA-349: only a hosted frame; the app's own frame keeps its exit while it has pages.
+            .onDisappear { if hosted { session.dropHostedExit() } }
             .modifier(L01OpenIntake(session: session))
+            // QA-349 / QA-314: a lane that shows this page in place (`L20Router`) pops one of its own pages and asks the
+            // page to draw its own back; the system back of the push around the lane would leave the whole lane, so
+            // it is hidden here. One back control, one step.
+            .modifier(L01HidesOuterBack(hidden: hosted && lanePop != nil && !pushed))
     }
 
     /// The pop of the page around a hosted frame: the hosting lane's pop, the presented page itself (the push or sheet
@@ -101,6 +112,11 @@ public struct L01FrameShell: View {
     private func installHostedLeave() {
         guard hosted else { return }
         let lanePop = lanePop, localBack = localBack, dismiss = dismiss, isPresented = isPresented
+        if let outerRootTab {
+            session.hostedRootTab = { id in outerRootTab(id, nil, nil) }
+        } else {
+            session.hostedRootTab = nil
+        }
         session.hostedLeave = { [weak session] in
             if let lanePop {
                 lanePop()
@@ -112,6 +128,14 @@ public struct L01FrameShell: View {
                 CheinRoute.exitRoute(skipping: session)
             }
         }
+    }
+}
+
+private struct L01HidesOuterBack: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        if hidden { content.navigationBarBackButtonHidden(true) } else { content }
     }
 }
 

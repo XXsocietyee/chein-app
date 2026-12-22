@@ -15,6 +15,8 @@ struct L01ShellBody: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.l01Account) private var account
+    /// QA-349: the app's tab switch from the frame below; a hosted frame hands it to its pages unchanged.
+    @Environment(\.cheinRootTab) private var outerRootTab
     @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
     /// QA-349: true while an edge drag is under way; it resets on its own when SwiftUI drops the drag without `onEnded`
@@ -169,10 +171,7 @@ struct L01ShellBody: View {
                     }
                     .environment(\.cheinDockHiders, dockHiders)
                     .environment(\.cheinPosts, session.posts)
-                    .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
-                        guard let target, target.currentID == origin else { return }
-                        target.switchRoot(id, state, message)
-                    }
+                    .environment(\.cheinRootTab, session.hosted ? (outerRootTab ?? ownRootTab) : ownRootTab)
                     .background { if !session.stack.isEmpty { ground } }
                     .offset(x: backX)
                     .transition(session.cardOrigin ? .scale : .move(edge: .trailing))
@@ -189,6 +188,13 @@ struct L01ShellBody: View {
                     withAnimation(CheinMotion.swipeBackCancel) { backX = 0 }
                 }
             }
+        }
+    }
+
+    private var ownRootTab: @MainActor @Sendable (String, String?, CheinCopy?) -> Void {
+        { [weak target = session, origin = session.currentID] id, state, message in
+            guard let target, target.currentID == origin else { return }
+            target.switchRoot(id, state, message)
         }
     }
 

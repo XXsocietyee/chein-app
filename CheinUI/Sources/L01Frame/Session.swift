@@ -128,12 +128,13 @@ final class L01Session: ObservableObject {
     var hostsRoot = false
     /// Pops the page around a hosted frame (set by `L01FrameShell` from its environment).
     var hostedLeave: (() -> Void)?
-
-    deinit { CheinRoute.removeExit(for: self) }
+    /// The app's tab switch (`cheinRootTab` of the frame below, set by `L01FrameShell`): a hosted frame's jump to a
+    /// root tab switches the app's tab instead of leaving.
+    var hostedRootTab: ((String) -> Void)?
 
     /// The frame's exit is registered while it has pushed pages (`CheinRoute.setExit(_:for:)`), so a lane page at
-    /// its own root pops this frame's top page, and a frame that is gone never takes the exit with it.
-    private func syncExit() {
+    /// its own root pops this frame's top page. A frame that is gone never counts (owners are weak, reads prune).
+    func syncExit() {
         if stack.isEmpty {
             CheinRoute.removeExit(for: self)
         } else {
@@ -146,8 +147,16 @@ final class L01Session: ObservableObject {
         hosted && (stack.isEmpty || (stack.count == 1 && !hostsRoot))
     }
 
+    /// A popped page can live on for a moment (`NavigationStack` may keep the view): a hosted frame drops its exit
+    /// before it leaves, and while it is off screen (`L01FrameShell` onDisappear / onAppear), so the frame below is in force.
     func leaveHosted() {
+        dropHostedExit()
         hostedLeave?()
+    }
+
+    func dropHostedExit() {
+        guard hosted else { return }
+        CheinRoute.removeExit(for: self)
     }
     /// `data-params` of the last push of each page (e.g. `topic-detail` → `["id": "t1"]`), handed to the owning lane.
     @Published var params: [String: [String: String]] = [:]
@@ -365,9 +374,11 @@ final class L01Session: ObservableObject {
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
         // QA-349: a hosted frame never shows a root tab the person did not open; it leaves the page around it.
+        // With the app's tab switch below, the jump switches the app's tab; without one, it leaves the page around it.
         if hosted, (L01Frame.rootIDs.contains(dest) || dest == "im-list" || (preview && dest == "notifications")),
            !(hostsRoot && dest == rootID) {
-            leaveHosted()
+            let tab = L01Frame.rootIDs.contains(dest) ? dest : "channel"
+            if let hostedRootTab { hostedRootTab(tab) } else { leaveHosted() }
             return
         }
         if (preview && dest == "notifications") || dest == "im-list" {

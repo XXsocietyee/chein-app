@@ -240,6 +240,57 @@ import CheinRoute
         #expect(hosted.currentID == "me")
     }
 
+    @Test func aHostedFrameSwitchesTheAppsTabThroughTheFrameBelow() {
+        let hosted = L01FrameShell.l01Preboot(page: "login", state: "normal", hosted: true)
+        var leaves = 0
+        var tabs: [String] = []
+        hosted.hostedLeave = { leaves += 1 }
+        hosted.hostedRootTab = { tabs.append($0) }
+
+        hosted.open("roam")
+        #expect(tabs == ["roam"])
+        #expect(leaves == 0)
+        #expect(hosted.rootID == "home")
+        #expect(hosted.currentID == "login")
+
+        hosted.switchRoot("clubs", nil, nil)
+        #expect(tabs == ["roam", "clubs"])
+        #expect(hosted.rootID == "home")
+
+        // Back and a finished sign-in still leave the page around it.
+        hosted.back()
+        hosted.finishLogin(authenticated: true)
+        #expect(leaves == 2)
+        #expect(tabs == ["roam", "clubs"])
+    }
+
+    @Test func aHostedFrameThatLivesOnAfterLeavingNoLongerHoldsTheExit() async {
+        let main = mainFrame(with: "post-detail")
+        let hosted = L01FrameShell.l01Preboot(page: "login", state: "normal", hosted: true)
+        var leaves = 0
+        hosted.hostedLeave = { leaves += 1 }
+        hosted.back()
+        #expect(leaves == 1)
+        // Still alive (a popped page the stack keeps for a moment), but the main frame's exit is in force.
+        #expect(hosted.stack == ["login"])
+        #expect(CheinRoute.exitRoute())
+        await nextMainTurn()
+        #expect(main.stack.isEmpty)
+        #expect(leaves == 1)
+        #expect(!CheinRoute.hasExit)
+
+        // Off screen and back again (`L01FrameShell` onDisappear / onAppear): only a hosted frame drops its exit.
+        hosted.syncExit()
+        #expect(CheinRoute.hasExit)
+        hosted.dropHostedExit()
+        #expect(!CheinRoute.hasExit)
+        let own = mainFrame(with: "post-detail")
+        own.dropHostedExit()
+        #expect(CheinRoute.hasExit)
+        own.back()
+        #expect(!CheinRoute.hasExit)
+    }
+
     @Test func theAppsOwnFrameKeepsItsRootsAfterSignIn() {
         let session = L01Session()
         session.boot(page: "home", state: "normal")

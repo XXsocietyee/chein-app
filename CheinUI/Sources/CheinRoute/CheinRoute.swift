@@ -42,7 +42,7 @@ public enum CheinRoute {
         noteChange()
     }
 
-    /// Drops `owner`'s exit. Safe from `deinit` (matched by identity, not by the weak reference).
+    /// Drops `owner`'s exit.
     nonisolated public static func removeExit(for owner: AnyObject) {
         let id = ObjectIdentifier(owner)
         exits.removeAll { $0.id == id || $0.owner == nil }
