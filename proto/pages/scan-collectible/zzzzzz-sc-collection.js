@@ -1,11 +1,11 @@
 /* sc-collection, drawn again (ui2-1222, spec handoff/ui2-1222/r5-phones.html #co, phones C1–C3).
    1 A dark cabinet. One object stands under the lamp on the same stand as on the 找到了 page; drag turns it. Under it the
-     name (opens sc-item), then shop · 第 N 个 · day. Below one shelf per district with found / total on the right.
+     name (opens sc-item), then shop · 编号 N · day. Below one shelf per district with found / total on the right.
      Tap one on a shelf: the old object lifts out, the new one turns in, a white line marks its place on the shelf.
      The page opens with the newest found object.
-   2 Not found yet: the lamp goes down, only the outline stands there, 还没找到 and 在<shop> (opens the shop).
-     Hidden: a covered object (grey cloth), 盖着的一件 and the server's hint, nothing else: never a shop, a time or a name.
-   3 Nothing found yet: the lamp shines on an empty stand, 还没有收藏, one button 去附近的店里找.
+   2 Not found yet: the lamp goes down, only the outline stands there, 未收藏 and the shop (opens the shop).
+     Hidden: a covered object (grey cloth), 隐藏收藏品 and the server's hint, nothing else: never a shop, a time or a name.
+   3 Nothing found yet: the lamp shines on an empty stand, 暂无收藏, one button 查找附近店铺.
    4 The city name opens the cities with found / total. The i opens the existing about sheet (scp-about). The district
      chips are gone: the shelves replace them. The old state `district` opens the page scrolled to that shelf.
    Only what is certain has colour: not found is a black and white outline, and the words say it too.
@@ -170,7 +170,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     if (hidden && !f) return { id, d: it.d, hidden: true, hint: it.hint, f: false, k: 8 };
     return { id, d: it.d, hidden, f, k: KIND[it.art] || 0, art: it.art, name: f ? it.name : '', shop: it.shop, no: f ? it.n : 0, day: f ? day(it.found) : '' };
   });
-  const label = (x) => x.f ? x.name : x.hidden ? '盖着的一件' : `还没找到，在${x.shop}`;
+  const label = (x) => x.f ? x.name : x.hidden ? `隐藏收藏品${x.hint ? '，' + x.hint : ''}` : `未收藏，${x.shop}`;
   const yaw0 = (x) => x.k === 3 ? 0.5 : -0.45;
 
   /* ---------- look ---------- */
@@ -231,14 +231,14 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 
   /* ---------- pieces ---------- */
   const top = () => `<div class="scc2-top"><button class="scc2-xb" aria-label="返回"${at({ back: '' })}>${I('back', 21)}</button><button class="scc2-xb" aria-label="收藏品是什么"${at({ sheet: 'scp-about' })}>${I('info', 21)}</button></div>`;
-  const cityBtn = (c) => `<button class="scc2-cty" data-sc="scc2-city" aria-label="${esc(c.name)}，找到 ${c.found} 件，一共 ${c.total} 件，换城市">${esc(c.name)}<em>${c.found} / ${c.total}</em>${I('down', 16)}</button>`;
+  const cityBtn = (c) => `<button class="scc2-cty" data-sc="scc2-city" aria-label="${esc(c.name)}，找到 ${c.found} 件，一共 ${c.total} 件，切换城市">${esc(c.name)}<em>${c.found} / ${c.total}</em>${I('down', 16)}</button>`;
   const shell = (cls, body, o) => `<div class="scc2${cls ? ' ' + cls : ''}" data-scc2 translate="no">${'<div class="scc2-lamp" aria-hidden="true"></div>'}${top()}${o && o.city ? cityBtn(o.city) : ''}<div class="scc2-ped" aria-hidden="true"></div>${body}</div>`;
   const big = (txt) => `<div class="n" role="heading" aria-level="1">${txt}</div>`;
   const words = (x) => {
-    if (!x) return `${big('还没有收藏')}<div class="s">找到第一件，它就站在这里</div>`;
-    if (x.f) return `<button class="n"${at({ push: 'sc-item', params: { id: x.id } })}>${esc(x.name)}${I('chev', 19)}</button><div class="s">${esc(x.shop)} · 第 ${x.no} 个 · ${esc(x.day)}</div>`;
-    if (x.hidden) return `${big('盖着的一件')}<div class="s">${esc(x.hint || '')}</div>`;
-    return `${big('还没找到')}<button class="s"${at({ push: 'poi-detail', params: { name: x.shop } })}>在${esc(x.shop)}${I('chev', 16)}</button>`;
+    if (!x) return big('暂无收藏');
+    if (x.f) return `<button class="n"${at({ push: 'sc-item', params: { id: x.id } })}>${esc(x.name)}${I('chev', 19)}</button><div class="s">${esc(x.shop)} · 编号 ${x.no} · ${esc(x.day)}</div>`;
+    if (x.hidden) return `${big('隐藏收藏品')}<div class="s">${esc(x.hint || '')}</div>`;
+    return `${big('未收藏')}<button class="s"${at({ push: 'poi-detail', params: { name: x.shop } })}>${esc(x.shop)}${I('chev', 16)}</button>`;
   };
   // five on a row; every row stands on its own board
   const rows = (g) => { const out = []; for (let i = 0; i < g.length; i += 5) out.push(g.slice(i, i + 5)); return out; };
@@ -253,16 +253,16 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   const SEL = { normal: null, district: null, silhouette: 'c8', covered: 'c9' };
   function render(state, params) {
     if (state === 'loading') return shell('em', `<div class="scc2-tx" aria-live="polite"><div class="scc2-spin" role="progressbar" aria-label="正在加载"></div></div><div class="scc2-shs">${skeleton()}</div>`);
-    if (state === 'error') return shell('em lk', `<div class="scc2-tx">${big('没有加载出来')}</div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
-    // only when the phone is offline does the page say so; every other failure is 没有加载出来 and 重试
-    if (state === 'offline') return shell('em lk', `<div class="scc2-tx">${big('没有加载出来')}<div class="s">检查网络后再试</div></div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
-    if (state === 'signed-out') return shell('em', `<div class="scc2-tx">${big('登录后看收藏')}<div class="s">在店里收下的东西都站在这里</div></div><div class="scc2-bot"><button class="scc2-wb"${at({ push: 'login' })}>登录</button></div>`);
-    if (state === 'not-open') return shell('em lk', `<div class="scc2-tx">${big('还没开放')}<div class="s">收藏品还没上线</div></div><div class="scc2-bot"><button class="scc2-wb"${at({ back: '' })}>返回</button></div>`);
-    if (state === 'no-shops') { const c = CITIES[1]; return shell('em', `<div class="scc2-tx">${big('这里还没有收藏品')}<div class="s">${esc(c.name)}还没有店参加</div></div><div class="scc2-bot"><button class="scc2-wb" data-sc="scc2-city">换城市</button></div>`, { city: c }); }
+    if (state === 'error') return shell('em lk', `<div class="scc2-tx">${big('加载失败')}</div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
+    // only when the phone is offline does the page say so; every other failure is 加载失败 and 重试
+    if (state === 'offline') return shell('em lk', `<div class="scc2-tx">${big('网络异常')}</div><div class="scc2-bot"><button class="scc2-wb" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`);
+    if (state === 'signed-out') return shell('em', `<div class="scc2-tx">${big('登录后查看收藏')}</div><div class="scc2-bot"><button class="scc2-wb"${at({ push: 'login' })}>登录</button></div>`);
+    if (state === 'not-open') return shell('em lk', `<div class="scc2-tx">${big('暂未开放')}</div><div class="scc2-bot"><button class="scc2-wb"${at({ back: '' })}>返回</button></div>`);
+    if (state === 'no-shops') { const c = CITIES[1]; return shell('em', `<div class="scc2-tx">${big('该城市暂无收藏品')}</div><div class="scc2-bot"><button class="scc2-wb" data-sc="scc2-city">切换城市</button></div>`, { city: c }); }
     const none = state === 'empty';
     const L = list(none);
     const city = none ? Object.assign({}, SH, { found: 0 }) : SH;
-    if (none) return shell('em', `<div class="scc2-stg" role="img" aria-label="空的台子"><canvas aria-hidden="true"></canvas></div><div class="scc2-tx" aria-live="polite">${words(null)}</div><div class="scc2-shs" style="padding-bottom:140px">${shelvesNone(L)}</div><div class="scc2-bot"><button class="scc2-wb"${at({ push: 'search-map' })}>去附近的店里找</button></div>`, { city });
+    if (none) return shell('em', `<div class="scc2-stg" role="img" aria-label="空的台子"><canvas aria-hidden="true"></canvas></div><div class="scc2-tx" aria-live="polite">${words(null)}</div><div class="scc2-shs" style="padding-bottom:140px">${shelvesNone(L)}</div><div class="scc2-bot"><button class="scc2-wb"${at({ push: 'search-map' })}>查找附近店铺</button></div>`, { city });
     return shell('', `<div class="scc2-stg" role="img" tabindex="0"><canvas aria-hidden="true"></canvas></div><div class="scc2-tx" aria-live="polite" translate="no"></div><div class="scc2-shs">${shelves(L)}</div>`, { city });
   }
   // nothing found: the server still sends every district, all of them 0 / total
@@ -289,7 +289,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     if (none) { if (K) K.on = false; }
     const put = (x) => {
       el.classList.toggle('lk', !x.f);
-      stg.setAttribute('aria-label', x.f ? `${x.name}，左右拖可以转` : x.hidden ? '盖着布的一件' : '还没找到，只有轮廓');
+      stg.setAttribute('aria-label', x.f ? `${x.name}，左右拖可以转` : x.hidden ? '隐藏收藏品' : '未收藏');
       tx.innerHTML = words(x);
       if (K) { K.o.k = x.k; K.o.sil = x.f || x.k === 8 ? 0 : 1; }
       else stg.innerHTML = flat(x, 200);
@@ -337,6 +337,6 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
 
   /* ---------- the cities: a system menu, each with found / total ---------- */
   Object.assign(SC.on, {
-    'scc2-city': () => P.openActionSheet({ title: '换城市', items: CITIES.map((c) => ({ t: `${c.name}  ${c.found} / ${c.total}`, state: c.total ? 'normal' : 'no-shops' })) }),
+    'scc2-city': () => P.openActionSheet({ title: '切换城市', items: CITIES.map((c) => ({ t: `${c.name}  ${c.found} / ${c.total}`, state: c.total ? 'normal' : 'no-shops' })) }),
   });
 })(window.Proto);
