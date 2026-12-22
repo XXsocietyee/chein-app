@@ -22,11 +22,17 @@ struct L19CityLobbySheet: View {
             ScrollView {
                 content.padding(.horizontal, CheinSpace.side).padding(.bottom, CheinSpace.side)
             }
-            .navigationTitle(title.text(lang))
+            .navigationTitle(title?.text(lang) ?? "")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { model.sheet = nil }
+                    if #available(iOS 26.0, macOS 26.0, *) {
+                        Button(role: .close) { model.sheet = nil }
+                    } else {
+                        Button(L19CityLobbyCopy.close.text(lang)) { model.sheet = nil }
+                    }
                 }
             }
         }
@@ -34,12 +40,12 @@ struct L19CityLobbySheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private var title: CheinCopy {
+    /// The team and game sheets carry their heading under the picture, as the HTML's `.dcx-sh`.
+    private var title: CheinCopy? {
         switch sheet {
-        case .team: return L19CityLobbyCopy.myTeam
+        case .team, .game: return nil
         case .invite: return L19CityLobbyCopy.invite
         case .code: return L19CityLobbyCopy.enterCode
-        case .game: return L19CityLobbyCopy.gameName
         case .everyone: return L19CityLobbyCopy.playingTitle
         }
     }
@@ -75,18 +81,21 @@ struct L19CityTeamSheet: View {
     var body: some View {
         if let team = play.team {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    let minutes = team.minutesLeft(now: context.date)
-                    HStack(spacing: CheinRadius.s) {
-                        Label { Text(verbatim: "\(team.count)/\(L19CityTeam.seats)") } icon: {
-                            Circle().fill(CheinColor.success).frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L19CityLobbyHero(title: L19CityLobbyCopy.myTeam)
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        let minutes = team.minutesLeft(now: context.date)
+                        HStack(spacing: CheinRadius.s) {
+                            Label { Text(verbatim: "\(team.count)/\(L19CityTeam.seats)") } icon: {
+                                Circle().fill(CheinColor.success).frame(width: 8, height: 8)
+                            }
+                            Label(L19CityLobbyRules.timeLeft(minutes).text(lang), systemImage: "clock")
+                                .accessibilityLabel(Text(verbatim: "\(L19CityLobbyCopy.timeLeft.text(lang)) \(L19CityLobbyRules.timeLeft(minutes).text(lang))"))
                         }
-                        Label(L19CityLobbyRules.timeLeft(minutes).text(lang), systemImage: "clock")
-                            .accessibilityLabel(Text(verbatim: "\(L19CityLobbyCopy.timeLeft.text(lang)) \(L19CityLobbyRules.timeLeft(minutes).text(lang))"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .onChange(of: minutes) { _, left in if left == 0 { play.teamTimeUp() } }
                     }
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .onChange(of: minutes) { _, left in if left == 0 { play.teamTimeUp() } }
                 }
                 seats(team)
                 if model.showsPhrases { phrases(team) }
@@ -98,7 +107,7 @@ struct L19CityTeamSheet: View {
                         .foregroundStyle(CheinColor.destructive)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         .padding(.horizontal, CheinRadius.s)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 }
                 .buttonStyle(.cheinRow)
                 .disabled(play.busy)
@@ -123,11 +132,15 @@ struct L19CityTeamSheet: View {
             ForEach(Array(seats.enumerated()), id: \.offset) { _, seat in
                 VStack(spacing: 6) {
                     if let member = L19CityTeamRow.member(seat, lang: lang) {
-                        L19CityFace(name: member.name, avatar: member.avatar, key: member.name, size: 56, isMe: member.me)
-                            .accessibilityHidden(true)
-                        Text(verbatim: member.name)
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textSecondary)
+                        VStack(spacing: 6) {
+                            L19CityFace(name: member.name, avatar: member.avatar, key: member.key, size: 56, isMe: member.me)
+                                .accessibilityHidden(true)
+                            Text(verbatim: member.name)
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        // Only an occupied seat is one element; the open seat stays a button with its label and value.
+                        .accessibilityElement(children: .combine)
                     } else {
                         Button { model.sheet = .invite } label: {
                             Image(systemName: "plus")
@@ -142,7 +155,6 @@ struct L19CityTeamSheet: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -198,7 +210,7 @@ struct L19CityTeamSheet: View {
         }
         .foregroundStyle(CheinColor.textPrimary)
         .frame(maxWidth: .infinity, minHeight: 56)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private func codeRow(_ code: String) -> some View {
@@ -222,7 +234,7 @@ struct L19CityTeamSheet: View {
             .frame(minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinRadius.s)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(nanoseconds: 1_600_000_000)
@@ -277,7 +289,7 @@ struct L19CityInviteSheet: View {
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .padding(.horizontal, CheinRadius.s)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
     }
 }
 
@@ -296,13 +308,12 @@ struct L19CityCodeSheet: View {
             TextField(L19CityLobbyCopy.teamCode.text(lang), text: $code)
                 .font(.chein(.title2, weight: .semibold).monospaced())
                 .multilineTextAlignment(.center)
-                .textInputAutocapitalization(.characters)
+                .modifier(L19CityCodeField())
                 .autocorrectionDisabled()
-                .textContentType(.oneTimeCode)
                 .focused($focused)
                 .privacySensitive()
                 .padding(.vertical, CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 .onChange(of: code) { _, value in
                     let kept = String(value.uppercased().filter { !$0.isWhitespace && $0 != "-" }.prefix(L19CityPlayDecode.codeLength))
                     if kept != value { code = kept }
@@ -332,50 +343,6 @@ struct L19CityCodeSheet: View {
     }
 }
 
-// MARK: - The game
-
-/// Picture, name, number and the 公开显示 switch.
-struct L19CityGameSheet: View {
-    @ObservedObject private var play = L19CityPlay.shared
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            CheinPicture(L19CityLobbyCopy.banner)
-                .frame(maxWidth: .infinity)
-                .frame(height: 128)
-                .clipShape(CheinRadius.continuous(CheinRadius.s))
-                .accessibilityHidden(true)
-            HStack(spacing: CheinRadius.s) {
-                CheinPicture(L19CityLobbyCopy.icon)
-                    .frame(width: 48, height: 48)
-                    .clipShape(CheinRadius.continuous(CheinRadius.s))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L19CityLobbyCopy.gameName.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    if let playing = L19CityLobbyRules.playing(count: play.count) {
-                        Label { Text(L19CityLobbyCopy.playing(playing).text(lang)) } icon: {
-                            Circle().fill(CheinColor.success).frame(width: 8, height: 8)
-                        }
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                    }
-                }
-            }
-            Toggle(L19CityLobbyCopy.show.text(lang), isOn: Binding(get: { play.visible }, set: { play.setVisible($0) }))
-                .toggleStyle(.chein)
-                .font(.chein(.body))
-                .frame(minHeight: CheinHit.minimum)
-                .disabled(!play.available)
-            if play.notice == .visibilityFailed {
-                Text(L19CityLobbyCopy.notice(.visibilityFailed).text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-            }
-        }
-    }
-}
-
 // MARK: - Everyone
 
 struct L19CityEveryoneSheet: View {
@@ -383,7 +350,7 @@ struct L19CityEveryoneSheet: View {
 
     var body: some View {
         LazyVStack(spacing: 0) {
-            ForEach(L19CityPlayRules.ordered(play.people)) { person in
+            ForEach(L19CityLobbyRules.lobbyOrder(play.people)) { person in
                 L19CityPersonRow(person: person, accept: acceptFromSheet).padding(.horizontal, -CheinSpace.side)
             }
         }

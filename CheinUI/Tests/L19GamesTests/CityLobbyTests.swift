@@ -14,8 +14,8 @@ final class CityLobbyTests: XCTestCase {
         L19CityPerson(personRef: ref, nickname: ref, avatar: nil, relation: relation, invite: invite)
     }
 
-    private func team(leader: Bool, count: Int = 2) -> L19CityTeam {
-        L19CityTeam(teamID: 7, conversationID: 70, isLeader: leader, count: count, code: leader ? "7K2M9QX4HB" : nil,
+    private func team(leader: Bool, count: Int = 2, id: Int = 7) -> L19CityTeam {
+        L19CityTeam(teamID: id, conversationID: 70, isLeader: leader, count: count, code: leader ? "7K2M9QX4HB" : nil,
                     expiresAt: now.addingTimeInterval(3_600))
     }
 
@@ -38,13 +38,40 @@ final class CityLobbyTests: XCTestCase {
         XCTAssertEqual(L19CityLobbyRules.groups(phase: .failed, hasInvite: false, others: 0), [.failed])
     }
 
-    func testPlayingShowsFiveFriendsFirstWithoutTeamMates() {
-        let people = [person("a", .unrelated), person("b", .club), person("t", .team), person("c", .friend),
-                      person("d", .unrelated), person("e", .friend), person("f", .unrelated)]
+    func testPlayingShowsTeamMatesThenFriendsThenClubThenOthers() {
+        let people = [person("a", .unrelated), person("b", .club), person("t", .team, .inYourTeam), person("c", .friend),
+                      person("d", .unrelated), person("e", .friend), person("f", .unrelated), person("m", .friend, .inYourTeam)]
         let shown = L19CityLobbyRules.playingRows(people)
-        XCTAssertEqual(shown.rows.map(\.personRef), ["c", "e", "b", "a", "d"])
+        XCTAssertEqual(shown.rows.map(\.personRef), ["t", "m", "c", "e", "b"])
         XCTAssertTrue(shown.more)
+        XCTAssertEqual(L19CityLobbyRules.lobbyOrder(people).map(\.personRef), ["t", "m", "c", "e", "b", "a", "d", "f"])
         XCTAssertFalse(L19CityLobbyRules.playingRows(Array(people.prefix(3))).more)
+        // The older channel's order is unchanged: no team mates.
+        XCTAssertFalse(L19CityPlayRules.ordered(people).contains { $0.personRef == "t" })
+        XCTAssertEqual(L19CityLobbyRules.rowButton(for: people[2], sent: nil, received: nil, now: now), .mate)
+    }
+
+    func testOnlyTeamMatesInTheGameIsNotNobody() {
+        let mates = [person("t", .team, .inYourTeam)]
+        XCTAssertEqual(L19CityLobbyRules.groups(phase: .ready, hasInvite: false, others: mates.count), [.team, .playing])
+        XCTAssertEqual(L19CityLobbyRules.playingRows(mates).rows.map(\.personRef), ["t"])
+        XCTAssertEqual(L19CityLobbyRules.invitable(mates, sent: [:], now: now), [], "the invite sheet leaves team mates out")
+    }
+
+    func testTheNewestInviteIsInThePill() async {
+        let older = L19CityInvite(inviteID: "1", fromNickname: "old", fromAvatar: nil, title: "城市定向", expiresAt: Date().addingTimeInterval(600))
+        let newest = L19CityInvite(inviteID: "2", fromNickname: "new", fromAvatar: nil, title: "城市定向", expiresAt: Date().addingTimeInterval(600))
+        XCTAssertEqual(L19CityLobbyRules.pillInvite([newest, older]), newest)
+        let data = L19CityLobbyFakeData()
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 300, count: 0, people: [],
+                                                 invites: [newest, older]))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertEqual(L19CityLobbyRules.pillInvite(play.invites), newest)
+        XCTAssertEqual(play.arriving, newest, "the server sends the newest first")
+        play.gameClosed()
     }
 
     func testPlayingCountsThePlayer() {
@@ -190,6 +217,10 @@ final class CityLobbyTests: XCTestCase {
         XCTAssertFalse(L19CityLobbyRules.rereadsSwitch(.unknown, reading: true))
         XCTAssertFalse(L19CityLobbyRules.rereadsSwitch(.off, reading: false))
         XCTAssertFalse(L19CityLobbyRules.rereadsSwitch(.on, reading: false))
+        // The retry is planned also while a read is out: that read may fail.
+        XCTAssertTrue(L19CityLobbyRules.plansSwitchRetry(.unknown))
+        XCTAssertFalse(L19CityLobbyRules.plansSwitchRetry(.off))
+        XCTAssertFalse(L19CityLobbyRules.plansSwitchRetry(.on))
         XCTAssertEqual(L19CityLobbyRules.switchRetrySeconds, 30)
     }
 
@@ -201,7 +232,9 @@ final class CityLobbyTests: XCTestCase {
         XCTAssertEqual(L19CityPhraseAnswer.from(status: 429, envelope: nil, errorCode: "PHRASE_TOO_FAST"), .tooFast)
         XCTAssertEqual(L19CityPhraseAnswer.from(status: 200, envelope: 429, errorCode: "PHRASE_TOO_FAST"), .tooFast)
         XCTAssertEqual(L19CityPhraseAnswer.from(status: 404, envelope: nil, errorCode: "CREW_OFF"), .off)
-        XCTAssertEqual(L19CityPhraseAnswer.from(status: 404, envelope: nil, errorCode: nil), .off)
+        XCTAssertEqual(L19CityPhraseAnswer.from(status: 404, envelope: nil, errorCode: nil), .off, "the route is not there")
+        XCTAssertEqual(L19CityPhraseAnswer.from(status: 404, envelope: nil, errorCode: "CREW_GONE"), .gone)
+        XCTAssertEqual(L19CityPhraseAnswer.from(status: 404, envelope: nil, errorCode: "SOMETHING_ELSE"), .failed)
         XCTAssertEqual(L19CityPhraseAnswer.from(status: 401, envelope: nil, errorCode: nil), .signedOut)
         XCTAssertEqual(L19CityPhraseAnswer.from(status: 500, envelope: nil, errorCode: nil), .failed)
 
@@ -210,6 +243,8 @@ final class CityLobbyTests: XCTestCase {
         XCTAssertEqual(L19CityLobbyRules.outcome(.timeout), .line(L19CityLobbyCopy.timedOut, keepsRequest: true))
         XCTAssertEqual(L19CityLobbyRules.outcome(.failed), .line(L19CityLobbyCopy.sendFailed, keepsRequest: true))
         XCTAssertEqual(L19CityLobbyRules.outcome(.off), .hideRow)
+        XCTAssertEqual(L19CityLobbyRules.outcome(.gone), .teamGone)
+        XCTAssertEqual(L19CityPhrase.allCases.map { $0.title.en }, ["I’m ready", "Wait for me", "I’m here", "I need help"])
         XCTAssertEqual(L19CityPhrase.allCases.map(\.rawValue), ["READY", "WAIT", "ARRIVED", "HELP"])
         XCTAssertEqual(L19CityPhrase.allCases.map { $0.title.zh }, ["准备好了", "等我一下", "我到了", "需要帮忙"])
     }
@@ -246,6 +281,45 @@ final class CityLobbyTests: XCTestCase {
         model.send(.help, team: team(leader: false), play: play)
         await settle()
         XCTAssertFalse(model.showsPhrases)
+    }
+
+    func testCrewGoneReadsTheTeamAndSaysItEnded() async {
+        let sample = L19CityPhrasesSample()
+        sample.answer = .gone
+        let model = L19CityLobbyModel()
+        model.phrasesData = sample
+        model.cooldown = 0
+        model.send(.ready, team: team(leader: false), play: L19CityPlay())
+        await settle()
+        XCTAssertEqual(model.phraseLine?.zh, "队伍已解散")
+        XCTAssertTrue(model.showsPhrases, "CREW_GONE is not the switch: the row is not hidden for the visit")
+    }
+
+    func testAnotherTeamStartsClean() async {
+        let sample = L19CityPhrasesSample()
+        let model = L19CityLobbyModel()
+        model.phrasesData = sample
+        model.cooldown = 0
+        let play = L19CityPlay()
+
+        sample.answer = .timeout
+        model.send(.ready, team: team(leader: false, id: 7), play: play)
+        await settle()
+        XCTAssertNotNil(model.phraseLine)
+        // Straight from one team to another: nothing of team 7 is sent for team 8.
+        model.send(.ready, team: team(leader: false, id: 8), play: play)
+        await settle()
+        XCTAssertEqual(sample.sent.count, 2)
+        XCTAssertNotEqual(sample.sent[0].requestID, sample.sent[1].requestID)
+
+        // An answer that arrives after the change is ignored.
+        sample.answer = .off
+        model.send(.help, team: team(leader: false, id: 8), play: play)
+        model.follow(teamID: 9)
+        await settle()
+        XCTAssertTrue(model.showsPhrases)
+        XCTAssertNil(model.phraseLine)
+        XCTAssertTrue(model.cooling.isEmpty)
     }
 
     func testSentPhraseIsDisabledShortly() {

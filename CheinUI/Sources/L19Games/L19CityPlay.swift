@@ -159,9 +159,14 @@ public final class L19CityPlay: ObservableObject {
     @Published public private(set) var available = false { didSet { syncLobbyGuest() } }
     /// The last read of `playTogether`: `unknown` is read again when the game opens and 30 s later; a real off is not.
     @Published public private(set) var playSwitch: L19CitySwitch = .unknown
-    @Published public private(set) var team: L19CityTeam?
+    @Published public private(set) var team: L19CityTeam? {
+        didSet {
+            // Another team starts clean on the channel page: no phrase request or line of the last one carries over.
+            if oldValue?.teamID != team?.teamID { L19CityLobbyModel.shared.follow(teamID: team?.teamID) }
+        }
+    }
     @Published public private(set) var people: [L19CityPerson] = []
-    /// Invites somebody sent to this player, newest last.
+    /// Invites somebody sent to this player, newest first, as the server sends them.
     @Published public private(set) var invites: [L19CityInvite] = []
     @Published public private(set) var phase: Phase = .loading
     /// The server's `asked`; true until an answer says otherwise.
@@ -352,7 +357,8 @@ public final class L19CityPlay: ObservableObject {
         resolveData()
         scope = L19CityScope(city: city ?? data?.l19CityCode())
         onScreen = true
-        if L19CityLobbyRules.rereadsSwitch(playSwitch, reading: switchReading) {
+        if L19CityLobbyRules.plansSwitchRetry(playSwitch) {
+            // A read that is already out is not doubled; the retry is planned anyway, in case that read fails.
             startSwitchRead()
             let stamp = generation
             switchRetry?.cancel()
@@ -491,7 +497,8 @@ public final class L19CityPlay: ObservableObject {
         let now = Date()
         invites = Self.ofGame(presence.invites, scope?.id, now: now)
         incoming = incoming.filter { pair in invites.contains { $0.inviteID == pair.value.inviteID } }
-        if let newest = invites.last(where: { !announced.contains($0.inviteID) }) {
+        // The server sends the newest first.
+        if let newest = invites.first(where: { !announced.contains($0.inviteID) }) {
             announced.formUnion(invites.map(\.inviteID))
             arriving = newest
         }
@@ -734,7 +741,7 @@ public final class L19CityPlay: ObservableObject {
             await read()
             return
         }
-        if !invites.contains(where: { $0.inviteID == invite.inviteID }) { invites.append(invite) }
+        if !invites.contains(where: { $0.inviteID == invite.inviteID }) { invites.insert(invite, at: 0) }
         announced.insert(invite.inviteID)
         incoming[person.personRef] = invite
     }

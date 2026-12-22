@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -17,13 +18,18 @@ struct L19CityInvitePill: View {
         self.accept = accept
     }
 
+    /// The sender's `personRef` when a row already linked this invite, so the face has the same colour as in 在玩.
+    private var faceKey: String {
+        play.incoming.first { $0.value.inviteID == invite.inviteID }?.key ?? invite.fromNickname
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(reduceMotion ? nil : CheinMotion.push) { model.inviteOpen.toggle() }
             } label: {
                 HStack(spacing: 10) {
-                    L19CityFace(name: invite.fromNickname, avatar: invite.fromAvatar, key: invite.fromNickname, size: 30)
+                    L19CityFace(name: invite.fromNickname, avatar: invite.fromAvatar, key: faceKey, size: 30)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: invite.fromNickname)
@@ -51,15 +57,20 @@ struct L19CityInvitePill: View {
             .accessibilityValue(Text((model.inviteOpen ? L19CityLobbyCopy.expanded : L19CityLobbyCopy.collapsed).text(lang)))
             if model.inviteOpen {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    Text(invite.title ?? L19CityLobbyCopy.teamOf(invite.fromNickname).text(lang))
+                    // `invite.title` is the game's name, not the team's: the heading is always 某某的队伍.
+                    Text(L19CityLobbyCopy.teamOf(invite.fromNickname).text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     HStack(spacing: CheinRadius.xs) {
-                        Button(L19CityLobbyCopy.decline.text(lang)) { play.decline(invite) }
-                            .buttonStyle(.cheinSecondary)
-                        Button(L19CityLobbyCopy.accept.text(lang)) { accept(invite) }
-                            .buttonStyle(.cheinPrimary)
-                            .disabled(play.busy)
+                        Button { play.decline(invite) } label: {
+                            Text(L19CityLobbyCopy.decline.text(lang)).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cheinSecondary)
+                        Button { accept(invite) } label: {
+                            Text(L19CityLobbyCopy.accept.text(lang)).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cheinPrimary)
+                        .disabled(play.busy)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -210,5 +221,71 @@ struct L19CityPersonRow: View {
         }
         .buttonStyle(.cheinPill)
         .accessibilityLabel(Text(verbatim: "\(title.text(lang)), \(person.nickname)"))
+    }
+}
+
+// MARK: - Sheet heads
+
+/// `.dcx-sh` head: the banner, the game's icon over its lower edge, the heading.
+struct L19CityLobbyHero: View {
+    let title: CheinCopy
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            CheinPicture(L19CityLobbyCopy.banner)
+                .frame(maxWidth: .infinity)
+                .frame(height: 120)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .overlay(alignment: .bottomLeading) {
+                    CheinPicture(L19CityLobbyCopy.icon)
+                        .frame(width: 56, height: 56)
+                        .clipShape(CheinRadius.continuous(14))
+                        .overlay(CheinRadius.continuous(14).stroke(CheinColor.sheet, lineWidth: 3))
+                        .offset(x: CheinSpace.side, y: 28)
+                }
+                .padding(.bottom, 28)
+                .accessibilityHidden(true)
+            Text(title.text(lang))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+// MARK: - The game's sheet
+
+/// Picture, name, number and the 公开显示 switch (`lb-server`, without the parts the server cannot do).
+struct L19CityGameSheet: View {
+    @ObservedObject private var play = L19CityPlay.shared
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L19CityLobbyHero(title: L19CityLobbyCopy.gameName)
+                if let playing = L19CityLobbyRules.playing(count: play.count) {
+                    Label { Text(L19CityLobbyCopy.playing(playing).text(lang)) } icon: {
+                        Circle().fill(CheinColor.success).frame(width: 8, height: 8)
+                    }
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                }
+            }
+            Toggle(isOn: Binding(get: { play.visible }, set: { play.setVisible($0) })) {
+                Label(L19CityLobbyCopy.show.text(lang), systemImage: "person")
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+            .toggleStyle(.chein)
+            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinRadius.s)
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            .disabled(!play.available)
+            if play.notice == .visibilityFailed {
+                Text(L19CityLobbyCopy.notice(.visibilityFailed).text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+            }
+        }
     }
 }

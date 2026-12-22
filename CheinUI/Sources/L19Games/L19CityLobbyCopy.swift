@@ -86,6 +86,7 @@ enum L19CityLobbyCopy {
     static let offline = CheinCopy(zh: "网络未连接", en: "No connection")
     static let failed = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
+    static let close = CheinCopy(zh: "关闭", en: "Close")
     static let done = CheinCopy(zh: "完成", en: "Done")
 
     // One line after an action

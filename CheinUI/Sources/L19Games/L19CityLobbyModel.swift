@@ -49,6 +49,12 @@ public enum L19CityLobbyRules {
         state == .unknown && !reading
     }
 
+    /// The 30 s retry is planned whenever the switch is unknown when the game opens, also while a read is out: that
+    /// read may fail too.
+    public static func plansSwitchRetry(_ state: L19CitySwitch) -> Bool {
+        state == .unknown
+    }
+
     // MARK: Groups
 
     public enum Group: Hashable, Sendable {
@@ -65,6 +71,7 @@ public enum L19CityLobbyRules {
     }
 
     /// The groups in the page's order. A state that is not ready shows one group only; the page's channels stay usable.
+    /// `others`: everybody the presence answer returned, team mates included; 暂无其他玩家 only when nobody.
     public static func groups(phase: L19CityPlay.Phase, hasInvite: Bool, others: Int) -> [Group] {
         switch phase {
         case .loading: return [.loading]
@@ -75,10 +82,26 @@ public enum L19CityLobbyRules {
         }
     }
 
-    /// The people of 在玩: friends first, then the same club, then the others; at most five, `more` when 全部 has more.
+    /// The order of 在玩 and 全部: team mates, friends, the same club, the others (the server's order within each).
+    /// Unlike `L19CityPlayRules.ordered` (the older channel), team mates are listed, with 队友 and no button.
+    public static func lobbyOrder(_ people: [L19CityPerson]) -> [L19CityPerson] {
+        func rank(_ person: L19CityPerson) -> Int {
+            person.invite == .inYourTeam ? L19CityRelation.team.order : person.relation.order
+        }
+        return people.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    /// The people of 在玩, at most five; `more` when 全部 has more.
     public static func playingRows(_ people: [L19CityPerson]) -> (rows: [L19CityPerson], more: Bool) {
-        let all = L19CityPlayRules.ordered(people)
+        let all = lobbyOrder(people)
         return (Array(all.prefix(rowsShown)), all.count > rowsShown)
+    }
+
+    /// The pill shows the newest open invite: the server sends the newest first.
+    public static func pillInvite(_ invites: [L19CityInvite]) -> L19CityInvite? {
+        invites.first
     }
 
     /// The one button of a row.
@@ -105,7 +128,7 @@ public enum L19CityLobbyRules {
         }
     }
 
-    /// The invite sheet lists the people who can be invited now.
+    /// The invite sheet lists the people who can be invited now (never team mates).
     public static func invitable(_ people: [L19CityPerson], sent: [String: L19CitySentInvite], now: Date = Date()) -> [L19CityPerson] {
         L19CityPlayRules.ordered(people).filter {
             rowButton(for: $0, sent: sent[$0.personRef], received: nil, now: now) == .invite
@@ -138,8 +161,10 @@ public enum L19CityLobbyRules {
         case sent
         /// One short line; the same request id is kept for the next tap when `keepsRequest`.
         case line(CheinCopy, keepsRequest: Bool)
-        /// The row goes (404 `CREW_OFF`).
+        /// The row goes (`CREW_OFF`, or a 404 without a code: the route is not there).
         case hideRow
+        /// `CREW_GONE`: the team ended or the player is no longer in it. The team is read again; 队伍已解散.
+        case teamGone
     }
 
     public static func outcome(_ answer: L19CityPhraseAnswer) -> PhraseOutcome {
@@ -150,6 +175,7 @@ public enum L19CityLobbyRules {
         case .timeout: return .line(L19CityLobbyCopy.timedOut, keepsRequest: true)
         case .failed, .signedOut: return .line(L19CityLobbyCopy.sendFailed, keepsRequest: true)
         case .off: return .hideRow
+        case .gone: return .teamGone
         }
     }
 }
@@ -164,16 +190,16 @@ public enum L19CityPhrase: String, CaseIterable, Identifiable, Sendable {
 
     var title: CheinCopy {
         switch self {
-        case .ready: return CheinCopy(zh: "准备好了", en: "Ready")
+        case .ready: return CheinCopy(zh: "准备好了", en: "I’m ready")
         case .wait: return CheinCopy(zh: "等我一下", en: "Wait for me")
-        case .arrived: return CheinCopy(zh: "我到了", en: "I'm here")
-        case .help: return CheinCopy(zh: "需要帮忙", en: "Need help")
+        case .arrived: return CheinCopy(zh: "我到了", en: "I’m here")
+        case .help: return CheinCopy(zh: "需要帮忙", en: "I need help")
         }
     }
 }
 
 public enum L19CityPhraseAnswer: Equatable, Sendable {
-    case sent, tooFast, timeout, off, signedOut, failed
+    case sent, tooFast, timeout, off, gone, signedOut, failed
 
     /// The answer of `POST /api/play/crew/phrases/send` from its status, `{code}` envelope and `errorCode`.
     public static func from(status: Int, envelope: Int?, errorCode: String?) -> L19CityPhraseAnswer {
@@ -183,11 +209,13 @@ public enum L19CityPhraseAnswer: Equatable, Sendable {
         switch errorCode?.uppercased() {
         case "PHRASE_TOO_FAST": return .tooFast
         case "CREW_OFF": return .off
+        case "CREW_GONE": return .gone
         default: break
         }
         switch effective {
         case 401: return .signedOut
-        case 404: return .off
+        // A 404 without any code: the route is not there.
+        case 404 where errorCode == nil: return .off
         default: return .failed
         }
     }
@@ -230,6 +258,8 @@ public final class L19CityLobbyModel: ObservableObject {
     public var teamChat: (@MainActor (Int) -> AnyView?)?
 
     var phrasesData: (any L19CityPhrasesData)?
+    /// The team the phrase state belongs to; another team starts clean.
+    private(set) var phraseTeam: Int?
     /// How long a sent phrase's button stays disabled (tests set 0).
     var cooldown = L19CityLobbyRules.phraseCooldown
     private var requests: [L19CityPhrase: UUID] = [:]
@@ -252,7 +282,19 @@ public final class L19CityLobbyModel: ObservableObject {
     /// The row shows while a client is there and the server did not answer `CREW_OFF`.
     var showsPhrases: Bool { !phrasesHidden && resolvedPhrases != nil }
 
+    /// The player's team changed (or ended): requests, the disabled buttons, the line and a hidden row are forgotten,
+    /// so a request id of the old team is never sent for the new one.
+    func follow(teamID: Int?) {
+        guard teamID != phraseTeam else { return }
+        phraseTeam = teamID
+        requests = [:]
+        cooling = []
+        phraseLine = nil
+        phrasesHidden = false
+    }
+
     func send(_ phrase: L19CityPhrase, team: L19CityTeam, play: L19CityPlay) {
+        follow(teamID: team.teamID)
         guard !cooling.contains(phrase), let data = resolvedPhrases else { return }
         let request = requests[phrase] ?? UUID()
         requests[phrase] = request
@@ -262,13 +304,16 @@ public final class L19CityLobbyModel: ObservableObject {
         Task {
             let answer = await data.l19SendPhrase(teamID: team.teamID, conversationID: team.conversationID, phrase: phrase,
                                                   requestID: request)
-            self.apply(L19CityLobbyRules.outcome(answer), phrase: phrase)
+            // An answer for a team the player is no longer in says nothing about the new one.
+            guard self.phraseTeam == team.teamID else { return }
+            self.apply(L19CityLobbyRules.outcome(answer), phrase: phrase, play: play)
             if self.cooldown > 0 { try? await Task.sleep(nanoseconds: UInt64(self.cooldown * 1_000_000_000)) }
+            guard self.phraseTeam == team.teamID else { return }
             self.cooling.remove(phrase)
         }
     }
 
-    func apply(_ outcome: L19CityLobbyRules.PhraseOutcome, phrase: L19CityPhrase) {
+    func apply(_ outcome: L19CityLobbyRules.PhraseOutcome, phrase: L19CityPhrase, play: L19CityPlay) {
         switch outcome {
         case .sent:
             requests[phrase] = nil
@@ -278,6 +323,10 @@ public final class L19CityLobbyModel: ObservableObject {
         case .hideRow:
             requests = [:]
             phrasesHidden = true
+        case .teamGone:
+            requests = [:]
+            phraseLine = L19CityLobbyCopy.notice(.teamGone)
+            Task { await play.readTeam() }
         }
     }
 

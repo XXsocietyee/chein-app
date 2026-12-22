@@ -16,8 +16,9 @@ struct L19CityLobby: View {
 
     init() {}
 
-    private var invite: L19CityInvite? { play.invites.last }
-    private var others: Int { L19CityPlayRules.ordered(play.people).count }
+    private var invite: L19CityInvite? { L19CityLobbyRules.pillInvite(play.invites) }
+    /// Everybody the presence answer returned, team mates included.
+    private var others: Int { play.people.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -104,15 +105,7 @@ struct L19CityLobby: View {
             }
         case .nobody:
             L19CityGroup(key: "here", title: L19CityLobbyCopy.playingGroup(1)) {
-                ContentUnavailableView {
-                    Label(L19CityLobbyCopy.nobody.text(lang), systemImage: "person.2")
-                } description: {
-                    EmptyView()
-                } actions: {
-                    Button(L19CityLobbyCopy.inviteFriends.text(lang)) { model.sheet = .invite }
-                        .buttonStyle(.cheinSecondary)
-                }
-                .font(.chein(.subhead))
+                L19CityNobody { model.sheet = .invite }
             }
         case .loading:
             L19CityGroup(key: "team", title: L19CityLobbyCopy.teams) {
@@ -149,7 +142,7 @@ struct L19CityLobby: View {
     @ViewBuilder
     private var teamRows: some View {
         if let team = play.team {
-            L19CityTeamRow(team: team, seats: L19CityPlayRules.seats(team: team, people: play.people)) { model.sheet = .team }
+            L19CityTeamRow(team: team, seats: L19CityPlayRules.seats(team: team, people: play.people), lang: lang) { model.sheet = .team }
         } else {
             Button { play.createTeam() } label: {
                 L19CityChannelRow(symbol: "plus", title: L19CityLobbyCopy.createTeam, trailing: nil, strong: false)
@@ -260,8 +253,8 @@ struct L19CityChannelRow: View {
 struct L19CityTeamRow: View {
     let team: L19CityTeam
     let seats: [L19CityPlayRules.Seat]
+    let lang: CheinLang
     let open: () -> Void
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -276,7 +269,7 @@ struct L19CityTeamRow: View {
                 ForEach(Array(seats.enumerated()), id: \.offset) { _, seat in
                     if let member = Self.member(seat, lang: lang) {
                         HStack(spacing: CheinRadius.xs) {
-                            L19CityFace(name: member.name, avatar: member.avatar, key: member.name, size: 24, isMe: member.me)
+                            L19CityFace(name: member.name, avatar: member.avatar, key: member.key, size: 24, isMe: member.me)
                                 .accessibilityHidden(true)
                             Text(verbatim: member.name)
                                 .font(.chein(.footnote))
@@ -293,12 +286,13 @@ struct L19CityTeamRow: View {
         .padding(.horizontal, CheinRadius.xs)
     }
 
-    /// A seat of an unknown mate says 队友; open seats are not listed here.
-    static func member(_ seat: L19CityPlayRules.Seat, lang: CheinLang) -> (name: String, avatar: URL?, me: Bool)? {
+    /// A seat of an unknown mate says 队友; open seats are not listed here. `key` is the face colour's key: the
+    /// `personRef` wherever it is known, as in 在玩.
+    static func member(_ seat: L19CityPlayRules.Seat, lang: CheinLang) -> (name: String, avatar: URL?, key: String, me: Bool)? {
         switch seat {
-        case .me: return (L19CityLobbyCopy.me.text(lang), nil, true)
-        case .mate(let person): return (person.nickname, person.avatar, false)
-        case .taken: return (L19CityLobbyCopy.mate.text(lang), nil, false)
+        case .me: return (L19CityLobbyCopy.me.text(lang), nil, "me", true)
+        case .mate(let person): return (person.nickname, person.avatar, person.personRef, false)
+        case .taken: return (L19CityLobbyCopy.mate.text(lang), nil, "taken", false)
         case .open: return nil
         }
     }
@@ -315,5 +309,37 @@ struct L19CityQuietRow: View {
         .padding(.vertical, 7)
         .padding(.leading, CheinSpace.side)
         .padding(.trailing, 14)
+    }
+}
+
+/// 暂无其他玩家 as the HTML's `ui.empty` inside the group: an icon tile, the title and one button.
+struct L19CityNobody: View {
+    let invite: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: "person.2.fill")
+                .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: 64, height: 64)
+                .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+                .background {
+                    Circle().stroke(CheinColor.separator, lineWidth: 1).frame(width: 104, height: 104)
+                }
+                .padding(.vertical, 20)
+                .accessibilityHidden(true)
+            Text(L19CityLobbyCopy.nobody.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Button(L19CityLobbyCopy.inviteFriends.text(lang), action: invite)
+                .buttonStyle(.cheinPrimary)
+                .fixedSize()
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
