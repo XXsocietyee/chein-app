@@ -387,7 +387,9 @@ struct TeamTrailSection: View {
     /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
     @State private var consentDecided = false
     /// L01-039: never upload for a player who has not decided, even when the server's default says share.
-    private var recording: Bool { scenePhase == .active && model?.canRun == true && model?.needsConsent == false }
+    private var recording: Bool { scenePhase == .active && !left && model?.canRun == true && model?.needsConsent == false }
+    /// O5: the player left the team; nothing more is uploaded from this section.
+    @State private var left = false
 
     var body: some View {
         Group {
@@ -440,7 +442,8 @@ struct TeamTrailSection: View {
                 try? await Task.sleep(for: .seconds(wait))
                 // O9: no isAuthorized guard here — a revoked permission or an expiry must reach `tick`, which ends
                 // sharing and revokes on the server; `wantsTick` also keeps a pending revoke retrying.
-                guard !Task.isCancelled, trail.wantsTick, !trail.needsConsent, scenePhase == .active else { continue }
+                // O5: nothing more after leaving the team.
+                guard !Task.isCancelled, !left, trail.wantsTick, !trail.needsConsent, scenePhase == .active else { continue }
                 let ok = await trail.tick(points: recorder.points, done: done())
                 wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
             }
@@ -470,6 +473,12 @@ struct TeamTrailSection: View {
         }
         .onChange(of: model?.state.share == true ? (model?.teams ?? []) : [], initial: true) { _, teams in teamsSink?(teams) }
         .onDisappear {
+            recorder.stop()
+            if let model { Task { await model.finish() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cheinTeamLeft)) { _ in
+            guard !left else { return }
+            left = true
             recorder.stop()
             if let model { Task { await model.finish() } }
         }

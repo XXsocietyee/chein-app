@@ -98,9 +98,16 @@ public struct L19PlayStation: Sendable, Equatable {
     /// The station runs a playkit (qa pick, dice, hint ladder, photo check…) or a task this page does not draw:
     /// it opens the app's full station page (`L19GamesData.l19StationPage`), as MP pages/play opens advanced-game.
     public let kit: Bool
+    /// O5: the place is closed (已打烊 / weather lock) or unsafe right now; the page offers a safe way on, never "go there".
+    public let closed: Bool
+    /// The server's words for `closed` (营业状态, weather), else empty.
+    public let closedReason: String
+    /// The server lets this closed station be skipped (archived, 0 points) instead of played.
+    public let skippable: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
-                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false) {
+                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
+                closed: Bool = false, closedReason: String = "", skippable: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -115,6 +122,9 @@ public struct L19PlayStation: Sendable, Equatable {
         self.needsArrival = needsArrival
         self.arrived = arrived
         self.kit = kit
+        self.closed = closed
+        self.closedReason = closedReason
+        self.skippable = skippable
     }
 }
 
@@ -145,6 +155,12 @@ public enum L19Refusal: Sendable, Equatable {
     case scanRequired
     /// The station cannot take this command now (locked, done, needs arrival first, not this build).
     case notOpen
+    /// O5: the camera was refused (the scan falls back to the typed code).
+    case cameraOff
+    /// O5: the recognition model this station needs is unavailable.
+    case modelUnavailable
+    /// O5: the place is closed or unsafe now.
+    case placeClosed
 }
 
 /// Result of one play command. Progress on the page only changes from `read`, never locally.
@@ -176,6 +192,10 @@ public struct L19PlayRead: Sendable, Equatable {
     /// The run's dice seed from the server, when the server sends one: online D20 checks roll on it
     /// (`L19StoryRun.online`), so a roll is the same on every device and after a reinstall.
     public let rollSeed: String?
+    /// O5: the unsettled command may be sent again with its journaled request id (the runtime verified the readback).
+    public let retryAllowed: Bool
+    /// O5: the play's content version; a change mid-play asks the player before the run goes on.
+    public let contentVersion: String?
 
     public init(
         scope: L19PlayScope,
@@ -188,7 +208,9 @@ public struct L19PlayRead: Sendable, Equatable {
         activityID: Int?,
         canSubmit: Bool = false,
         submission: L19Submission? = nil,
-        rollSeed: String? = nil
+        rollSeed: String? = nil,
+        retryAllowed: Bool = false,
+        contentVersion: String? = nil
     ) {
         self.scope = scope
         self.title = title
@@ -201,6 +223,8 @@ public struct L19PlayRead: Sendable, Equatable {
         self.canSubmit = canSubmit
         self.submission = submission
         self.rollSeed = rollSeed
+        self.retryAllowed = retryAllowed
+        self.contentVersion = contentVersion
     }
 }
 
@@ -222,8 +246,21 @@ public protocol L19GamesData: AnyObject {
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
     /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// O5: an opaque key of the signed-in account (memory only, never logged or sent). A change drops the open run.
+    var l19AccountKey: String? { get }
+    /// O5: send the unsettled command again with its journaled request id, only when `L19PlayRead.retryAllowed`.
+    /// Never called automatically.
+    func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome
+    /// O5: pause the run's clock and keep its journal before leaving. False when the save could not be confirmed.
+    func l19SaveAndExit(scope: L19PlayScope) async -> Bool
+    /// O5: skip a closed / unsafe station where the server allows it (`L19PlayStation.skippable`).
+    func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome
 }
 
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public var l19AccountKey: String? { nil }
+    public func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome { .unavailable(.notOpen) }
+    public func l19SaveAndExit(scope: L19PlayScope) async -> Bool { true }
+    public func l19SkipClosed(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .unavailable(.notOpen) }
 }
