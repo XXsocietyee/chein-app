@@ -810,7 +810,11 @@ final class U3SendToChatLive: U3SendToChatData {
     /// the page id: a retry uses `retry` (send-receipt first, then the same id), and when the engine no longer holds it the
     /// receipt is only read. The text is never started a second time for the same page id.
     private func sendText(_ state: inout U3SendToChatProgress, pageID: String, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
-        guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else { return .failed }
+        // No reader identity while signed in is the hourly read approval between issues: try again, never "not sent"
+        // for a text (or card) that already left the phone.
+        guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else {
+            return state.stopOutcome
+        }
         if let wire = state.textWireID {
             if sender.pendingClientMessageID == wire {
                 switch sender.visibleState {
@@ -940,8 +944,9 @@ final class U3ChatPhotosLive: U3ChatPhotosData {
 
     func photosSource(conversationID: String) -> (any U3ChatPhotosSource)? {
         sync()
-        guard let id = Int(conversationID), id > 0, let session, session.account != nil,
-              session.messagingReader.identity != nil else { return nil }
+        // Only a signed-in account is required: the hourly read approval can be between issues for a moment, and a
+        // read then fails and is retried by the page; it never means signed out.
+        guard let id = Int(conversationID), id > 0, let session, session.account != nil else { return nil }
         let captured = sessionKey
         // One message page per call: the store reads on by itself when a page brings no picture, so the source never loops.
         return U3ChatPhotosMessagesSource(loaded: [], maxFetchesPerPage: 1, fetchOlder: { [weak self] before, _ in
