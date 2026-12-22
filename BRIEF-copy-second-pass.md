@@ -21,3 +21,13 @@ Each edited `.xcstrings` loads as JSON, has the same keys and the same placehold
 
 ## PR
 Draft, title `[WIP] Plain words, second pass`, base `ui/copy-unconfirmed-1222`. Text: what was done, "Not compiled or run", a before → after table (zh / en, catalogue and key), the kept list, and `## Shared entries` with one fenced json block `{}`. End with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. No project.pbxproj, no server addresses, no personal data.
+
+## Added by review (not in the list, also yours)
+
+These texts of #844's base still speak about the old request instead of the state. Same rules.
+
+- `App/CityParticipationFormView.swift` lines 85, 88, 90, 101, 107–110, 137–145
+- `App/CityParticipationRuntimeHostView.swift` line 40
+- `App/CreatorApplicationView.swift` line 86
+
+Also look once through the literals written directly in `App/*.swift` (`Text("…")`, `LocalizedStringKey("…")`, `zh ? "…" : "…"`) for 原请求, 原结果, 原记录, 刚读取的: these are not in the string catalogue, so the first pass missed some.
