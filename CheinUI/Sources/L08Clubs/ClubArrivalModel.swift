@@ -395,11 +395,11 @@ final class ClubArrivalLocator: NSObject, CLLocationManagerDelegate {
 @MainActor
 enum ClubArrivalCheck {
     static func run(source: any ClubArrivalSource, eventID: String) async -> ClubArrivalAnswer {
-        #if canImport(CoreLocation) && os(iOS)
         if source is ClubArrivalOff { return .notOpen }
         #if DEBUG
         if source is ClubArrivalSample { return await source.checkIn(eventID: eventID, position: ClubArrivalPosition(latitude: 0, longitude: 0, accuracy: nil)) }
         #endif
+        #if canImport(CoreLocation) && os(iOS)
         let locator = ClubArrivalLocator()
         switch await locator.readOnce() {
         case .fix(let position): return await source.checkIn(eventID: eventID, position: position)
