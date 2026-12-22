@@ -122,7 +122,7 @@ struct L21StudioPage: View {
     @ViewBuilder private var capture: some View {
         #if os(iOS) && canImport(RealityKit) && !targetEnvironment(simulator)
         if flow.canScan {
-            L21StudioCaptureView(title: t("招牌收藏品", "Signature collectible"), leave: { flow.giveUpFiles(); leave() }, finished: { folder in
+            L21StudioCaptureView(title: t("招牌收藏品", "Signature collectible"), leave: { leave() }, finished: { folder in
                 builder.build(folder: folder)
                 flow.state = "processing"
             }, report: { flow.state = $0 })
@@ -243,7 +243,7 @@ struct L21StudioPage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(.white.opacity(0.65))
                 Button(t("再扫一次", "Scan again")) {
-                    flow.giveUpFiles()
+                    builder.discard()  // only the failed scan; the draft's model stays
                     flow.state = flow.canScan ? "intro" : "no-lidar"
                 }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
@@ -449,7 +449,7 @@ struct L21StudioPage: View {
                     .disabled(model == nil)
                 if state == "preview" {
                     CheinCapsuleButton(t("再扫一次", "Scan again"), kind: .secondary, haptic: .light) {
-                        flow.giveUpFiles()
+                        flow.dropCandidate()  // only the new scan; the draft's model stays until 用这个
                         flow.state = flow.canScan ? "intro" : "no-lidar"
                     }
                 } else {
@@ -588,7 +588,7 @@ struct L21StudioPage: View {
     private var writeMenu: some View {
         Menu {
             if flow.canScan {
-                Button(t("重扫", "Scan again"), systemImage: "camera.viewfinder") { flow.giveUpFiles(); flow.state = "intro" }
+                Button(t("重扫", "Scan again"), systemImage: "camera.viewfinder") { flow.state = "intro" }
             }
             Button(t("换一个模型文件", "Choose another model file"), systemImage: "doc") { importing = true }
             Button(t("清空", "Clear"), systemImage: "trash", role: .destructive) { confirmClear = true }

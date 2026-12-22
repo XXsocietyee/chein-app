@@ -418,3 +418,30 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     #expect(flow.startPage == "intro")
 }
 #endif
+
+// MARK: review 788 · 3 · scanning again keeps the good model until 用这个
+
+@MainActor @Test func theOldModelStaysUntilTheNewOneIsChosen() throws {
+    let store = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-keep-" + UUID().uuidString, isDirectory: true)
+    let oldFolder = L21StudioFiles.newSession()
+    let newFolder = L21StudioFiles.newSession()
+    defer { try? FileManager.default.removeItem(at: store); try? FileManager.default.removeItem(at: oldFolder); try? FileManager.default.removeItem(at: newFolder) }
+    let oldURL = oldFolder.appendingPathComponent("model.usdz"); try Data([1]).write(to: oldURL)
+    let newURL = newFolder.appendingPathComponent("model.usdz"); try Data([2]).write(to: newURL)
+    let flow = L21StudioFlow(initial: "details", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: store), canScan: true, builder: L21StudioBuilder())
+    flow.use(model: L21StudioModelFile(relativePath: L21StudioFiles.relativePath(of: oldURL), displayName: "old", bytes: 1, origin: .scan))
+    // A new scan that is thrown away: the old model is untouched.
+    flow.candidate = L21StudioModelFile(relativePath: L21StudioFiles.relativePath(of: newURL), displayName: "new", bytes: 1, origin: .scan)
+    flow.dropCandidate()
+    #expect(FileManager.default.fileExists(atPath: oldURL.path))
+    #expect(!FileManager.default.fileExists(atPath: newURL.path))
+    #expect(flow.draft.model?.displayName == "old")
+    // A new one chosen with 用这个: only now does the old one go.
+    try FileManager.default.createDirectory(at: newFolder, withIntermediateDirectories: true)
+    try Data([2]).write(to: newURL)
+    flow.candidate = L21StudioModelFile(relativePath: L21StudioFiles.relativePath(of: newURL), displayName: "new", bytes: 1, origin: .scan)
+    flow.useCandidate()
+    #expect(flow.draft.model?.displayName == "new")
+    #expect(!FileManager.default.fileExists(atPath: oldURL.path))
+    #expect(FileManager.default.fileExists(atPath: newURL.path))
+}
