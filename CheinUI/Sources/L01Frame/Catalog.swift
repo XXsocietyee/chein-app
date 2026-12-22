@@ -111,7 +111,7 @@ struct L01Screen: View {
         case "template": TemplateRoot(state: state)
         case "me": MeRoot(state: state)
         case "channel":
-            if case .host = loginHost { L01LinkedPage(id: "im-list") }
+            if case .host = loginHost { U3ChannelLiveRoot() }
             else { ChannelRoot(state: state) }
         case "login": loginPage
         case "onb-hero": OnbHeroPage()

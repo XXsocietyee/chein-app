@@ -1400,6 +1400,7 @@ struct L01OffsetKey: PreferenceKey {
 /// id-less 暂时无法查看此活动 page. An `official-detail` that carries its own id keeps the lane route.
 enum L01HostedPage {
     static func sessionPath(for id: String, params: [String: String]) -> String? {
+        if id == "club-chat", let club = params["id"], CheinSendToChatRequest.isServerID(club) { return CheinSessionPage.clubChat(id: club) }
         guard id == "official-detail", (params["id"] ?? "").isEmpty else { return nil }
         return CheinSessionPage.roamOfficialEvent
     }
