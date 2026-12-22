@@ -614,13 +614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original result is unknown. Only the same receipt is checked; no new request is created."
+            "value": "Not confirmed yet. Only the result is checked; no new request is created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原结果未知。只核对同一原回执，不创建新请求。"
+            "value": "结果待确认。只查询结果，不会创建新请求。"
           }
         }
       }
@@ -662,13 +662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm original request"
+            "value": "Confirm request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认原请求"
+            "value": "确认请求"
           }
         }
       }

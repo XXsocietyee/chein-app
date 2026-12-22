@@ -211,7 +211,7 @@ extension NativeChannelNotificationBindingTests {
         }
         // ds-consistency r3 run 94: house failure words (Couldn't load ↔ 加载失败), same wording as d7.channelNotify.error.read.
         XCTAssertEqual(NativeChannelNotificationPresentation.state(.failed(unknown), locale: Locale(identifier: "zh-Hans")), "设置加载失败，请重试。")
-        XCTAssertEqual(NativeChannelNotificationPresentation.failureDetail(conflict, state: .outcomeUnknown, locale: Locale(identifier: "zh-Hans")), "设置已被另一端更新，请读取当前设置并先核对原请求。")
+        XCTAssertEqual(NativeChannelNotificationPresentation.failureDetail(conflict, state: .outcomeUnknown, locale: Locale(identifier: "zh-Hans")), "设置已在其他设备上更新，请刷新后查询你的修改是否已保存。")
     }
     func testNotificationPermissionUnknownAndQuietAuthorizationStayDistinct() {
         let locale = Locale(identifier: "en")
