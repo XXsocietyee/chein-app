@@ -19,6 +19,7 @@ import XCTest
         func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .confirmed(next()) }
         func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
         func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19HintPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
         func l19TeamEntry(scope: L19PlayScope) -> AnyView? { scope == .activity(7) ? AnyView(EmptyView()) : nil }
     }
 
@@ -62,6 +63,13 @@ import XCTest
         live.cityGameFailed(game: "monopoly", reason: "other")
         XCTAssertEqual(seen, [.cityGameStarted(.monopoly, resumed: false), .cityGameStarted(.orienteering, resumed: true),
                               .cityGameFinished(.mist), .cityGameFailed(.mist, reason: .crash)])
+    }
+
+    /// These have protocol defaults: a missing forward compiles and silently hides the live version.
+    func testTheWrapperForwardsPagesThatHaveDefaults() {
+        let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
+        XCTAssertNotNil(usage.l19StationPage(scope: scope, stationID: 1))
+        XCTAssertNotNil(usage.l19HintPage(scope: scope, stationID: 1))
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {

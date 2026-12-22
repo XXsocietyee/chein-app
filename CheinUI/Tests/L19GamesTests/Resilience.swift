@@ -264,6 +264,28 @@ struct L19ResilienceTests {
         #expect(fake.skips == 1)
     }
 
+    // MARK: r17 #9 answer costs and the hint page
+
+    @Test func theServerCooldownRoundsUpAndEnds() {
+        let now = Date(timeIntervalSince1970: 1000)
+        #expect(L19AnswerGate.secondsLeft(until: nil, now: now) == 0)
+        #expect(L19AnswerGate.secondsLeft(until: now.addingTimeInterval(1.2), now: now) == 2)
+        #expect(L19AnswerGate.secondsLeft(until: now.addingTimeInterval(-3), now: now) == 0)
+    }
+
+    @Test func aHintPageThatSettledTheStationClosesItOtherwiseItStaysOpen() async {
+        let fake = FakePlay(read())
+        let model = session(fake)
+        await model.resumeLive(.relaunch)
+        model.openLiveStop(1)
+        await model.hintPageClosed(1)
+        #expect(model.liveStop?.id == 1)
+        fake.read = read([station(done: true)])
+        await model.hintPageClosed(1)
+        #expect(model.liveStop == nil)
+        #expect(fake.answers == 0)
+    }
+
     // MARK: (5) sharing stopped
 
     @Test func sharingStoppedShowsItsScreen() {

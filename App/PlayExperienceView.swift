@@ -3422,6 +3422,8 @@ struct PlayLeadGatherAvatars: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
     let nodeID: Int
+    /// r17 L09: the CheinUI play page's 提示 opens this page with the hint ladder showing.
+    var opensHelp = false
 
     var body: some View {
         Group {
@@ -3439,7 +3441,8 @@ struct PlayLeadGatherAvatars: View {
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval,
-                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
+                    opensHelp: opensHelp)
                 .task { if model.snapshot == nil { await model.load() } }
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
