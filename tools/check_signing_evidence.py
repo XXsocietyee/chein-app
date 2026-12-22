@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Validate a given xcconfig or `xcodebuild -showBuildSettings` output file as release signing
 evidence. Never runs xcodebuild, never signs/uploads. Exit 0 only if evidence is real."""
+import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import forbidden_hosts  # noqa: E402
+
 PLACEHOLDER = ("<", ">", "invalid", "placeholder", "your_", "example", "changeme", "todo")
-BAD_HOSTS = {"47.103.124.64", "localhost", "127.0.0.1"}
+BAD_HOSTS = {"localhost", "127.0.0.1"}  # plus the production DB host, by digest
 
 
 def parse(text):
@@ -40,7 +44,7 @@ def validate(settings):
     api = settings.get("QUESTIFY_API_BASE_URL", "")
     m = re.fullmatch(r"https://([^/:\s]+)(:\d+)?(/\S*)?", api.strip())
     host = m.group(1).lower() if m else ""
-    if placeholder(api) or not m or host in BAD_HOSTS or host.endswith(".invalid"):
+    if placeholder(api) or not m or host in BAD_HOSTS or forbidden_hosts.is_forbidden_host(host) or host.endswith(".invalid"):
         v.append("QUESTIFY_API_BASE_URL missing, placeholder or disallowed")
     if placeholder(settings.get("QUESTIFY_SESSION_REALM", "")):
         v.append("QUESTIFY_SESSION_REALM missing or placeholder")
