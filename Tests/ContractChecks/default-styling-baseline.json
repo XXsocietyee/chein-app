@@ -40,9 +40,6 @@
     "App/BundleExitSwapView.swift": {
       "default_list_form": 1
     },
-    "App/BundleMerchantStallView.swift": {
-      "default_list_form": 1
-    },
     "App/BundleReserveWindowView.swift": {
       "default_list_form": 3
     },
