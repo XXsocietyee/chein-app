@@ -257,3 +257,29 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(store.link == nil)
 }
 #endif
+
+// MARK: review fixes
+
+#if DEBUG
+@Test func questCertHoldResetsAfterFailedSave() {
+    var hold = QuestCertHold()
+    hold.press()
+    hold.release()
+    #expect(hold == QuestCertHold()) // letting go early springs back
+    hold.press()
+    hold.complete()
+    #expect(hold.held && hold.progress == 1)
+    hold.release()
+    #expect(hold.progress == 1) // a completed hold does not spring back by itself
+    hold.press()
+    #expect(hold.held)
+    hold.reset() // the save ended without success
+    #expect(!hold.held && hold.progress == 0)
+    hold.press()
+    #expect(hold.progress == 1) // a second hold fills again
+    hold.release()
+    #expect(hold.progress == 0)
+    #expect(QuestCertHold(seed: 0.5).progress == 0.5)
+    #expect(QuestCertHold(seed: 3).progress == 1)
+}
+#endif

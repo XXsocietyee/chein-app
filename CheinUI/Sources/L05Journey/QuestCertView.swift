@@ -224,6 +224,24 @@ struct QuestCertTicket: View {
     }
 }
 
+/// The hold's own state, kept pure so it can be tested: press fills, release springs back unless held, a save that
+/// ends without success resets it so the next hold fills again.
+struct QuestCertHold: Equatable {
+    private(set) var progress: CGFloat
+    private(set) var held = false
+
+    init(seed: CGFloat = 0) { progress = min(1, max(0, seed)) }
+
+    /// Start of a press: the bar animates to full (unless the hold already completed).
+    mutating func press() { if !held { progress = 1 } }
+    /// Letting go early: springs back.
+    mutating func release() { if !held { progress = 0 } }
+    /// 0.8 s reached: the hold is the consent.
+    mutating func complete() { held = true; progress = 1 }
+    /// The save ended without success (没有确认, not open, signed out).
+    mutating func reset() { held = false; progress = 0 }
+}
+
 /// Press and hold for 0.8 s. Letting go early springs back. VoiceOver's activate opens the same confirmation.
 struct QuestCertHoldButton: View {
     let title: String
@@ -231,11 +249,12 @@ struct QuestCertHoldButton: View {
     let disabled: Bool
     let onHeld: () -> Void
     let onAccessible: () -> Void
-    @State private var progress: CGFloat = 0
-    @State private var held = false
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 56
-
+    /// Bumped by the page when a save ends without success.
+    var resets: Int = 0
     var seed: CGFloat = 0
+    @State private var hold = QuestCertHold()
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 56
+    private var progress: CGFloat { hold.progress }
 
     var body: some View {
         ZStack {
@@ -252,17 +271,20 @@ struct QuestCertHoldButton: View {
         .frame(maxWidth: .infinity, minHeight: max(height, CheinSpace.hit))
         .contentShape(Capsule(style: .continuous))
         .opacity(disabled ? 0.6 : 1)
-        .onAppear { if progress == 0 { progress = seed } }
+        .onAppear { if hold.progress == 0 && !hold.held { hold = QuestCertHold(seed: seed) } }
+        .onChange(of: resets) { _, _ in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { hold.reset() }
+        }
         .onLongPressGesture(minimumDuration: 0.8, maximumDistance: 40) {
-            guard !disabled else { return }
-            held = true
+            guard !disabled, !hold.held else { return }
+            hold.complete()
             onHeld()
         } onPressingChanged: { pressing in
-            guard !disabled, !held else { return }
+            guard !disabled, !hold.held else { return }
             if pressing {
-                withAnimation(.linear(duration: 0.8)) { progress = 1 }
+                withAnimation(.linear(duration: 0.8)) { hold.press() }
             } else {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { progress = 0 }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { hold.release() }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -289,6 +311,7 @@ struct QuestCertFinish: View {
     @State private var keep: Keep = .can
     @State private var confirming = false
     @State private var keptCount = 0
+    @State private var holdResets = 0
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -357,7 +380,7 @@ struct QuestCertFinish: View {
                 } else {
                     QuestCertHoldButton(title: QuestCertCopy.hold.text(lang), hint: QuestCertCopy.onlyYou.text(lang),
                                         disabled: keep == .saving, onHeld: save, onAccessible: { confirming = true },
-                                        seed: seed == "holding" ? 0.5 : 0)
+                                        resets: holdResets, seed: seed == "holding" ? 0.5 : 0)
                 }
             }
             .padding(.horizontal, 26)
@@ -402,12 +425,15 @@ struct QuestCertFinish: View {
                 keep = .already
             case .signedOut:
                 keep = .can
+                holdResets += 1
                 phase = .signedOut
             case .notOpen:
                 keep = .can
+                holdResets += 1
                 l05.notice(QuestCertCopy.notOpen)
             case .unconfirmed:
                 keep = .can
+                holdResets += 1
                 l05.notice(QuestCertCopy.unconfirmed)
             }
         }
