@@ -15,6 +15,8 @@ struct RecordPage: View {
     @State private var showCard: Bool
     /// ui-1 walk-share: 分享这次漫游 (`RecordShareSheet`); its 存成图片 opens the card above.
     @State private var showWalkShare = false
+    /// `walk-share` (CheinHost) opens 分享这次漫游 once, after the record is on screen (as `map-display` on the map).
+    @State private var walkShareSeeded = false
     @State private var askPhotos: Bool
     @State private var pinID: String?
     @State private var showDirections = false
@@ -26,8 +28,6 @@ struct RecordPage: View {
         _mode = State(initialValue: state)
         _showCard = State(initialValue: Self.opensShare(state))
         _askPhotos = State(initialValue: state == "share-denied")
-        // `walk-share` (CheinHost): 分享这次漫游 already up over the record (reference roam-record-share).
-        _showWalkShare = State(initialValue: state == "walk-share")
     }
 
     /// The share-card sheet opens over the record. The open-error replaces the page; the denial is a dialog.
@@ -92,6 +92,13 @@ struct RecordPage: View {
         }
         .animation(CheinMotion.pop, value: askPhotos)
         .onAppear { checkFound() }
+        .task {
+            // `walk-share` (CheinHost): 分享这次漫游 up over the record (reference roam-record-share). A sheet bound to
+            // true before the page is on screen never shows, so it opens here, once (as `map-display` in RoamMapView).
+            guard state == "walk-share", !walkShareSeeded else { return }
+            walkShareSeeded = true
+            showWalkShare = true
+        }
         .onChange(of: session.overlayTick) { _, _ in
             showCard = false
             pinID = nil

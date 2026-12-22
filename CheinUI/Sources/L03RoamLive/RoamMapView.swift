@@ -46,7 +46,7 @@ struct RoamMapPage: View {
     /// zz-invite-1219d.js: the received team invitation, a system sheet over the map (opened from the pin).
     @State private var inviteOpen = false
     @State private var inviteSeeded = false
-    /// `map-display` (CheinHost): the walk map's 地图显示 sheet (L03FogMemory.swift) already up over the map.
+    /// `map-display` (CheinHost): the walk map's 地图图层 sheet (L03FogMemory.swift) already up over the map.
     @State private var displayOpen = false
     @State private var displaySeeded = false
 
