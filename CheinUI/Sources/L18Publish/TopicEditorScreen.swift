@@ -120,6 +120,8 @@ struct TopicEditorScreen: View {
     @State private var liveRefusal: String?? = nil
     /// An approved route not on sale yet: only its listing fields change.
     @State private var liveLimited = false
+    /// 归属俱乐部 with live data: the clubs the author owns (nil until read).
+    @State private var liveClubs: [L18PublishOption]?
 
     init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "", initialDesc: String = "",
          topicID: Int? = nil) {
@@ -2118,7 +2120,10 @@ struct TopicEditorScreen: View {
                 group {
                     toggleRow("square.and.arrow.up", c("发布到创意广场", "Publish to Creative Plaza"), isOn: squareBinding)
                     L18TopicEdSeparator()
-                    navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) { menu = .clubs }
+                    navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
+                        // With live data and no owned club: the club is created first.
+                        if liveSend != nil, liveClubs?.isEmpty == true { openPage("club-create") } else { menu = .clubs }
+                    }
                     L18TopicEdSeparator()
                     navRow(
                         icon: "gift",
@@ -3919,10 +3924,15 @@ struct TopicEditorScreen: View {
                 report(Self.hours[index].1)
             }, onCancel: { menu = nil })
         case .clubs:
-            L18TopicEdActionSheet(title: c("归属俱乐部", "Owning club"), items: Self.clubs.map { L18MenuItem(id: $0, title: show($0)) } + [L18MenuItem(id: "create", title: c("去创建俱乐部", "Create a club"))], onPick: { item in
+            L18TopicEdActionSheet(title: c("归属俱乐部", "Owning club"), items: (liveSend != nil ? (liveClubs ?? []).map { L18MenuItem(id: String($0.id), title: c($0.name, $0.name)) } : Self.clubs.map { L18MenuItem(id: $0, title: show($0)) }) + [L18MenuItem(id: "create", title: c("去创建俱乐部", "Create a club"))], onPick: { item in
                 menu = nil
                 if item.id == "create" {
                     openPage("club-create")
+                } else if liveSend != nil {
+                    form.club = item.id
+                    markDirty()
+                    let name: String = liveClubs?.first(where: { String($0.id) == item.id })?.name ?? ""
+                    report(c("已选择 \(name)", "Selected \(name)"))
                 } else {
                     form.club = item.id
                     markDirty()
@@ -4095,6 +4105,9 @@ struct TopicEditorScreen: View {
         }
         if form.tickets.isEmpty, !pass {
             list.append(Issue(key: "tickets", label: c("至少添加一个票种", "Add at least one ticket type"), whereText: c("票务设置 · 票务", "Ticketing settings · Tickets")))
+        }
+        if liveSend != nil, pass, form.club.isEmpty {
+            list.append(Issue(key: "club", label: c("请选择归属俱乐部", "Choose the owning club"), whereText: c("主题详情 · 归属俱乐部", "Theme details · Owning club")))
         }
         if identityGaps > 0 {
             list.append(Issue(key: "identity", label: c("发布者实名", "Publisher's real name"), whereText: c("票务设置 · 发布者实名", "Ticketing settings · Publisher real name")))
@@ -4442,7 +4455,7 @@ struct TopicEditorScreen: View {
     private func goIssue(_ key: String) {
         closeSheet()
         switch key {
-        case "detail":
+        case "detail", "club":
             go("normal")
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 340_000_000)
@@ -6131,6 +6144,7 @@ extension TopicEditorScreen {
     /// route), so the provider matches rows by id and never by position. `liveTopicDraft` builds the rows in form order.
     private func liveDraftWithIDs() -> L18TopicDraft {
         var draft: L18TopicDraft = liveTopicDraft()
+        draft.clubID = Int(form.club)
         for (index, chapter) in form.chapters.enumerated() where index < draft.chapters.count {
             draft.chapters[index].id = chapter.id
             for (stopIndex, stop) in chapter.nodes.enumerated() where stopIndex < draft.chapters[index].stops.count {
@@ -6194,6 +6208,63 @@ extension TopicEditorScreen {
             )
         }
         liveIdentity = await sender.readIdentity()
+        await liveLoadClubs(data)
+    }
+
+    /// 归属俱乐部: the author's own clubs. One is filled in, several are picked from, none leads to 创建俱乐部.
+    private func liveLoadClubs(_ data: any L18PublishData) async {
+        switch await data.l18OwnedClubs() {
+        case .loaded(let rows):
+            liveClubs = rows
+            if !rows.contains(where: { String($0.id) == form.club }) {
+                // Filled in (one club) or left to pick: not an edit of the author's.
+                let unchanged: Bool = form == baseline
+                form.club = rows.count == 1 ? String(rows[0].id) : ""
+                if unchanged { baseline = form }
+            }
+        case .empty:
+            liveClubs = []
+            let unchanged: Bool = form == baseline
+            form.club = ""
+            if unchanged { baseline = form }
+        case .failed, .loading:
+            liveClubs = nil
+        }
+    }
+
+    /// The 归属俱乐部 row's value with live data.
+    private var liveClubValue: CheinCopy {
+        if let name = liveClubs?.first(where: { String($0.id) == form.club })?.name { return c(name, name) }
+        if liveClubs?.isEmpty == true { return c("请先创建俱乐部", "Create a club first") }
+        return c("未选择", "Not chosen")
+    }
+
+    /// A publish-check line opens where it points: the club row, a stop's place, or the stop.
+    private func liveOpenProblem(_ problem: L18TopicProblem) {
+        func find(_ stopID: String?) -> (Int, Int)? {
+            for (chapter, row) in form.chapters.enumerated() {
+                if let index = row.nodes.firstIndex(where: { stopID != nil ? $0.id == stopID : $0.countryCode == nil }) { return (chapter, index) }
+            }
+            return nil
+        }
+        switch L18TopicSend.problemPlace(problem) {
+        case .club:
+            goIssue("club")
+        case .place(let stopID):
+            guard let hit = find(stopID) else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 340_000_000)
+                beginPlaceDirect(hit.0, hit.1)
+            }
+        case .stop(let stopID):
+            guard let hit = find(stopID) else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 340_000_000)
+                beginNodeEdit(hit.0, hit.1)
+            }
+        case .none:
+            break
+        }
     }
 
     /// 继续编辑: the saved form comes back whole (its wire shape when the form can't be read back).
@@ -6316,8 +6387,11 @@ extension TopicEditorScreen {
             buzz.play(.warning)
             live = "rejected"
             return
-        case .problems(let lines, _):
-            liveFail = lines.isEmpty ? c("未成功，请重试", "Didn't go through. Try again.") : c(lines.joined(separator: "、"), lines.joined(separator: "; "))
+        case .problems(let problems, _):
+            let words: [CheinCopy] = problems.map { L18TopicSend.problemWords($0) }
+            liveFail = words.isEmpty ? c("未成功，请重试", "Didn't go through. Try again.")
+                : c(words.map(\.zh).joined(separator: "、"), words.map(\.en).joined(separator: "; "))
+            if let first = problems.first { liveOpenProblem(first) }
         case .signedOut:
             signInResume = "step3"
             live = "signed-out"

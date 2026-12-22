@@ -188,7 +188,11 @@ public struct ProjectEditCredentials: Equatable {
             try check(credentials)
             guard let saved = try store.pending(session: session, identity: dispatched.identity),
                   ProjectEditLocalStore.exactPending(saved, dispatched) else { return .unknown }
-            if dispatched.serverRequest == nil { return Self.decodeAcknowledgment(data, status: status, operation: dispatched) }
+            if dispatched.serverRequest == nil {
+                let outcome = Self.decodeAcknowledgment(data, status: status, operation: dispatched)
+                if outcome == .rejected { rejections[operation.operationID] = Self.rejectionText(data) }
+                return outcome
+            }
             return Self.decodeRequestReceipt(data, status: status, operation: dispatched)
         } catch { return .unknown }
     }
@@ -279,8 +283,18 @@ public struct ProjectEditCredentials: Equatable {
             try check(credentials)
             guard let current = try store.pending(session: session, identity: operation.identity),
                   ProjectEditLocalStore.exactPending(current, operation) else { return .unknown }
-            return Self.decodeAcknowledgment(data, status: status, operation: operation)
+            let outcome = Self.decodeAcknowledgment(data, status: status, operation: operation)
+            if outcome == .rejected { rejections[operation.operationID] = Self.rejectionText(data) }
+            return outcome
         } catch { return .unknown }
+    }
+    /// ui2 1222: the refused write's own `msg`, kept per operation for the page (never a decision input).
+    private var rejections: [UUID: String] = [:]
+    public func rejectionMessage(operationID: UUID) -> String? { rejections[operationID] }
+    static func rejectionText(_ data: Data) -> String? {
+        guard let envelope = try? OperationAdapterHTTP.envelope(data),
+              let text = envelope["msg"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return String(text.prefix(300))
     }
     public var supportsPublishCheck: Bool { allows(TopicPublicationPath.check) }
     public var supportsPublicationStatus: Bool { allows(TopicPublicationPath.status) }

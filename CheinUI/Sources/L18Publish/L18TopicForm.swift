@@ -43,6 +43,7 @@ enum L18TopicForm {
         form.coverV = draft.coverURL ?? ""
         form.coversH = draft.galleryURLs
         form.playMode = draft.freeExplore ? 2 : 1
+        form.club = draft.clubID.map { String($0) } ?? ""
         form.startDate = draft.start
         form.endDate = draft.end
         form.recruitDate = draft.recruitDeadline

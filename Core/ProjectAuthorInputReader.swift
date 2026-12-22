@@ -92,6 +92,7 @@ import FoundationNetworking
     public func terminalReceipt(operation: ProjectEditPending, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome? { try await original.terminalReceipt(operation: operation, session: session) }
     public func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { await original.retrySameRequest(operation, session: session) }
     public func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { await original.replayOriginalCreate(operation, session: session) }
+    public func rejectionMessage(operationID: UUID) -> String? { original.rejectionMessage(operationID: operationID) }
     public func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { await original.resumePostProcessing(operation, session: session) }
     public func preflight(topicID: Int?, session: ProjectEditSession) async throws -> ProjectEditPreflight { try await original.preflight(topicID: topicID, session: session) }
     public func submit(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { await original.submit(operation, session: session) }

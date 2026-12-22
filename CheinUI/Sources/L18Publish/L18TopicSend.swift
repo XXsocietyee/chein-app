@@ -46,20 +46,43 @@ public enum L18TopicStep: String, Sendable, Equatable {
     case publish
 }
 
-/// What `publish-status` says after sending.
+/// What `publish-status` says after sending (`sale.onSale`, `sale.nextStepCode`).
 public enum L18TopicOutcome: String, Sendable, Equatable {
-    /// Public and on sale.
+    /// On sale.
     case published
-    /// Everything else after sending: in review, kept hidden while a check could not run, or public but not on sale yet.
+    /// `PROJECT_REVIEW`, `SALE_REVIEW`, or anything not on sale yet.
     case inReview
+    /// `PRICING_NEEDED`.
+    case pricingNeeded
+    /// `RECRUITING`.
+    case recruiting
+}
+
+/// One `publish-check` line, decided by its `code` (never by its text).
+public struct L18TopicProblem: Sendable, Equatable {
+    public var code: String?
+    /// The stop it names, as the page's stop key (`s<nodeId>`), when it names one.
+    public var stopID: String?
+    /// The server's own text, shown only for a code the page doesn't know.
+    public var message: String
+
+    public init(code: String?, stopID: String? = nil, message: String = "") {
+        self.code = code
+        self.stopID = stopID
+        self.message = message
+    }
+
+    /// The page sets the sale dates itself; this one came back after it did.
+    public static let datesCode = "SALE_DATES_INVALID"
+    public static let clubCode = "SALE_CLUB_REQUIRED"
 }
 
 public enum L18TopicSendResult: Sendable, Equatable {
     case sent(L18TopicOutcome, topicID: Int)
     /// The review refused the route; `reason` is the server's own text.
     case refused(reason: String?, topicID: Int)
-    /// `publish-check` listed problems (the server's own lines); nothing was sent.
-    case problems([String], topicID: Int)
+    /// `publish-check` listed problems; nothing was sent. `topicID` is nil when the page's own check stopped it first.
+    case problems([L18TopicProblem], topicID: Int?)
     case signedOut
     /// The editor's own validation stopped it; each line names a field (zh).
     case invalid(missing: [String])
@@ -170,6 +193,7 @@ extension L18PublishData {
         .blocked(message: nil)
     }
     public func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed> { .empty }
+    public func l18OwnedClubs() async -> CheinLoad<[L18PublishOption]> { .empty }
 }
 
 /// Page-side rules for publish-topic's saving and sending (kept out of the view so they can be tested).
@@ -256,6 +280,14 @@ enum L18TopicSend {
             return (CheinCopy(zh: "审核中", en: "In review"),
                     CheinCopy(zh: "审核通过后公开", en: "Public once approved"),
                     CheinCopy(zh: "审核中", en: "In review"))
+        case .pricingNeeded:
+            return (CheinCopy(zh: "待定价", en: "Pricing needed"),
+                    CheinCopy(zh: "定价后开售", en: "On sale once priced"),
+                    CheinCopy(zh: "待定价", en: "Pricing needed"))
+        case .recruiting:
+            return (CheinCopy(zh: "招募中", en: "Recruiting"),
+                    CheinCopy(zh: "招募完成后开售", en: "On sale once recruiting ends"),
+                    CheinCopy(zh: "招募中", en: "Recruiting"))
         }
     }
 
@@ -264,6 +296,38 @@ enum L18TopicSend {
         let line: CheinCopy
         if let reason, !reason.isEmpty { line = CheinCopy(zh: reason, en: reason) } else { line = CheinCopy(zh: "修改后重新发布", en: "Edit and publish again") }
         return (CheinCopy(zh: "未通过", en: "Not approved"), line, CheinCopy(zh: "修改", en: "Edit"))
+    }
+
+    /// Our own words for a `publish-check` code; the server's text only for a code we don't know.
+    static func problemWords(_ problem: L18TopicProblem) -> CheinCopy {
+        switch problem.code {
+        case L18TopicProblem.datesCode?, "SALE_DATES_MISSING"?, "SALE_END_MISSING"?, "SALE_END_AFTER_ROUTE_END"?, "SALE_END_PASSED"?:
+            return CheinCopy(zh: "有效期无效，请重试", en: "Dates not valid. Try again.")
+        case L18TopicProblem.clubCode?:
+            return CheinCopy(zh: "请选择归属俱乐部", en: "Choose the owning club")
+        case "NODE_COUNTRY_REQUIRED"?:
+            return CheinCopy(zh: "请为节点选择地点", en: "Pick a place for the stop")
+        case "NODE_POSITION_OUTSIDE_COUNTRY"?, "NODE_POSITION_INVALID"?:
+            return CheinCopy(zh: "节点位置无效，请重新选择地点", en: "This stop's place isn't valid. Pick it again.")
+        case "QUESTION_UNANSWERABLE"?:
+            return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
+                             en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
+        default:
+            let text = problem.message.isEmpty ? "未成功，请重试" : problem.message
+            return CheinCopy(zh: text, en: problem.message.isEmpty ? "Didn't go through. Try again." : problem.message)
+        }
+    }
+
+    /// What the page opens for a code: the club row, a stop's place, a stop, or nothing.
+    enum ProblemPlace: Equatable { case club, place(stopID: String?), stop(stopID: String?), none }
+
+    static func problemPlace(_ problem: L18TopicProblem) -> ProblemPlace {
+        switch problem.code {
+        case L18TopicProblem.clubCode?: return .club
+        case "NODE_COUNTRY_REQUIRED"?, "NODE_POSITION_OUTSIDE_COUNTRY"?, "NODE_POSITION_INVALID"?: return .place(stopID: problem.stopID)
+        case "QUESTION_UNANSWERABLE"?: return .stop(stopID: problem.stopID)
+        default: return .none
+        }
     }
 
     static func identityWords(_ status: L18PublisherIdentityStatus) -> CheinCopy? {
@@ -396,7 +460,7 @@ enum L18TopicSend {
             unconfirmed = nil
             cloudDraft = false
         case .problems(_, let id):
-            topicID = id
+            if let id { topicID = id }
             unconfirmed = nil
         case .failed(_, let id, _, _):
             if let id { topicID = id }

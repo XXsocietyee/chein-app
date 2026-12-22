@@ -49,6 +49,8 @@ public struct ProjectEditContinuation {
     public private(set) var state: State = .idle
     public private(set) var messageKey: String?
     public private(set) var issues: [ProjectEditIssue] = []
+    /// ui2 1222: the server's own text for the last refused write, when it sent one (cleared by the next send).
+    public private(set) var rejectionMessage: String?
     private struct ChapterRemovalOwner: Hashable {
         let ownerKey: String
         let bucket: String
@@ -352,7 +354,7 @@ public struct ProjectEditContinuation {
         guard let session = value.session, let identity else { messageKey = "projectEdit.signIn"; confirmation = nil; return }
         guard canSubmit else { messageKey = "projectEdit.unconfigured"; confirmation = nil; return }
         generation += 1; let stamp = generation
-        state = .reviewing; confirmation = nil
+        state = .reviewing; confirmation = nil; rejectionMessage = nil
         do {
             let check = try await service.preflight(topicID: value.baseline.topicID, session: session)
             guard active(session, stamp) else { return }
@@ -424,6 +426,7 @@ public struct ProjectEditContinuation {
         case .bundleAcknowledged(let operationID, let acknowledgment):
             acknowledge(operationID: operationID, topicID: acknowledgment.topicID, bundle: acknowledgment, operation: operation, session: session)
         case .rejected, .notSent:
+            rejectionMessage = result == .rejected ? service.rejectionMessage(operationID: operation.operationID) : nil
             do {
                 try store.clearPending(session: session, identity: operation.identity); pending = nil
                 state = result == .rejected ? .rejected : .notSent

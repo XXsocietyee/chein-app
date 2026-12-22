@@ -297,6 +297,8 @@ extension L18PublishLive {
         }
         wire.chapters = chapters
         wire.tickets = draft.tickets.map { L18TopicEditWire.ticket($0, product: product) }
+        // 归属俱乐部: a club the author owns (a pass route needs one; `openClubPool` then goes out as 0).
+        if let club = draft.clubID, club > 0 { wire.clubID = club }
         // 通行证 route (country not CN): no tickets, the pass price the server needs, the end of sale, no recruitDeadline.
         if draft.pass { L18TopicEditWire.applyPass(to: &wire) }
         return wire

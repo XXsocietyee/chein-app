@@ -101,6 +101,8 @@ public protocol L18PublishData: AnyObject {
     func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicSendResult
     /// An existing route's edit detail.
     func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed>
+    /// 归属俱乐部: the clubs the signed-in author owns (`api/club/my`, owned ones only, not joined ones).
+    func l18OwnedClubs() async -> CheinLoad<[L18PublishOption]>
 
     /// 创建玩法 / 保存草稿 / 发布 (`template-editor`): `POST api/template/draft` / `api/template/publish` with a
     /// `requestId`. One `visit` is one template: a new `requestId` per save, the same one when the same body is sent
@@ -631,6 +633,8 @@ public struct L18TopicDraft: Sendable, Equatable {
     /// 通行证 route (country not CN): no tickets; the app sends the pass fields (`selfPlay`, `selfPlayPrice`,
     /// `saleEndAt` = `end`) and no `recruitDeadline`.
     public var pass: Bool = false
+    /// 归属俱乐部: a club the author owns (`clubId`); a pass route needs one. Nil when none is chosen.
+    public var clubID: Int? = nil
 
     public init(name: String, about: String, categoryIDs: [Int], coverURL: String?, freeExplore: Bool,
                 start: String, end: String, recruitDeadline: String,

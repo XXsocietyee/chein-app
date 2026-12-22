@@ -84,6 +84,19 @@ extension L18PublishLive {
         return await l18PublisherIdentity() == .registered
     }
 
+    // MARK: 归属俱乐部
+
+    func l18OwnedClubs() async -> CheinLoad<[L18PublishOption]> {
+        guard let session = l18Session, session.isSignedIn, let configuration = session.regionalConfiguration?.apiConfiguration,
+              let token = session.token else { return .failed(message: "") }
+        do {
+            let clubs: [ClubRecord] = try await ClubService(configuration: configuration, transport: session.runtimeHTTPTransport).owned(token: token)
+            return clubs.isEmpty ? .empty : .loaded(clubs.map { L18PublishOption(id: $0.id, name: $0.name) })
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
     // MARK: drafts
 
     func l18SavedTopicDraft() async -> L18TopicSavedDraft? {
@@ -120,7 +133,9 @@ extension L18PublishLive {
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             guard l18SaveLocal(wire, on: target) else { return .failed }
-            guard await l18IdentityReady(draft), await l18SaveCloud(wire, on: target) else { return .saved(.device, topicID: topicID) }
+            guard !(draft.pass && draft.clubID == nil), await l18IdentityReady(draft), await l18SaveCloud(wire, on: target) else {
+                return .saved(.device, topicID: topicID)
+            }
             await l18ContinueIfAcknowledged(target)
             if let fresh = target.snapshot {
                 l18Remember(draft, topicID: topicID, stored: fresh.draft, session: session)
@@ -141,8 +156,9 @@ extension L18PublishLive {
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         guard l18SaveLocal(wire, on: editor) else { return .failed }
-        // The cloud draft is a create: the publisher registers first, so before that the draft stays on this device.
-        guard await l18IdentityReady(draft), await l18SaveCloud(wire, on: editor), let created = Self.l18CloudDraftID(editor) else { return .saved(.device, topicID: nil) }
+        // The cloud draft is a create: the publisher registers first, and a pass route needs its owned club (the server
+        // refuses it at the first save), so before that the draft stays on this device.
+        guard !(draft.pass && draft.clubID == nil), await l18IdentityReady(draft), await l18SaveCloud(wire, on: editor), let created = Self.l18CloudDraftID(editor) else { return .saved(.device, topicID: nil) }
         await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
         return .saved(.cloud, topicID: created)
     }
@@ -174,6 +190,10 @@ extension L18PublishLive {
             case .failed(let network): return .failed(step: .identity, topicID: topicID, network: network, message: nil)
             case .unavailable: return .failed(step: .identity, topicID: topicID, network: false, message: nil)
             }
+        }
+        // A pass route needs a club the author owns; without one the server keeps it in review for ever.
+        if draft.pass, draft.clubID == nil {
+            return .problems([L18TopicProblem(code: L18TopicProblem.clubCode)], topicID: topicID)
         }
         if let topicID {
             return await l18Publish(draft, page: page, countryCode: countryCode, topicID: topicID, loaded: loaded,
@@ -215,7 +235,7 @@ extension L18PublishLive {
             switch editor.state {
             case .blocked: return .blocked(message: Self.l18Text(editor.messageKey))
             case .rejected, .notSent, .simulated:
-                return .failed(step: .draft, topicID: nil, network: false, message: Self.l18Text(editor.messageKey))
+                return .failed(step: .draft, topicID: nil, network: false, message: editor.rejectionMessage ?? Self.l18Text(editor.messageKey))
             case .acknowledged, .unknown, .submitting, .reviewing, .loading, .idle:
                 return .unconfirmed(step: .draft, topicID: nil)
             }
@@ -275,7 +295,7 @@ extension L18PublishLive {
                 }
                 return .blocked(message: Self.l18Text(target.messageKey))
             case .rejected, .notSent, .simulated:
-                return .failed(step: step, topicID: topicID, network: false, message: Self.l18Text(target.messageKey))
+                return .failed(step: step, topicID: topicID, network: false, message: target.rejectionMessage ?? Self.l18Text(target.messageKey))
             case .unknown, .submitting, .reviewing, .loading, .idle:
                 return .unconfirmed(step: step, topicID: topicID)
             }
@@ -295,20 +315,55 @@ extension L18PublishLive {
             target.discardLocalDraft()
             return await l18Result(target, topicID: topicID, session: session)
         }
-        // c. publish-check: the server's list of problems. Shown, and nothing is sent.
+        // c. publish-check: decided by `code`. For a pass route the sale and place codes stop it even at level `warn`.
+        //    The sale dates are the page's own: set again, saved, and checked once more.
         if target.supportsPublishCheck {
-            do {
-                let report: TopicPublishCheckReport = try await target.readPublishCheck(topicID: topicID)
-                if !report.structurePassed {
-                    var lines: [String] = []
-                    for issue in report.blocking where !lines.contains(issue.message) { lines.append(issue.message) }
-                    return .problems(lines, topicID: topicID)
-                }
-            } catch {
+            var problems: [L18TopicProblem]
+            do { problems = try await l18Check(target, topicID: topicID, pass: draft.pass) } catch {
                 return .failed(step: .publish, topicID: topicID, network: Self.l18IsNetwork(error), message: nil)
             }
+            if problems.contains(where: { Self.l18DateCodes.contains($0.code ?? "") }) {
+                guard await l18RefreshDates(target, topicID: topicID, session: session) else {
+                    return .problems([L18TopicProblem(code: L18TopicProblem.datesCode)], topicID: topicID)
+                }
+                do { problems = try await l18Check(target, topicID: topicID, pass: draft.pass) } catch {
+                    return .failed(step: .publish, topicID: topicID, network: Self.l18IsNetwork(error), message: nil)
+                }
+                if problems.contains(where: { Self.l18DateCodes.contains($0.code ?? "") }) {
+                    problems = problems.filter { !Self.l18DateCodes.contains($0.code ?? "") } + [L18TopicProblem(code: L18TopicProblem.datesCode)]
+                }
+            }
+            if !problems.isEmpty { return .problems(problems, topicID: topicID) }
         }
         return await l18PublishDraft(target, topicID: topicID, session: session)
+    }
+
+    static let l18DateCodes: Set<String> = ["SALE_DATES_MISSING", "SALE_END_MISSING", "SALE_END_AFTER_ROUTE_END", "SALE_END_PASSED"]
+    static let l18PassStopCodes: Set<String> = l18DateCodes.union([L18TopicProblem.clubCode, "NODE_COUNTRY_REQUIRED",
+                                                                   "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID",
+                                                                   "QUESTION_UNANSWERABLE"])
+
+    /// The check lines that stop publishing: level `error`, and for a pass route also the listed codes at `warn`.
+    static func l18Problems(_ report: TopicPublishCheckReport, pass: Bool) -> [L18TopicProblem] {
+        var out: [L18TopicProblem] = []
+        for issue in report.issues where issue.blocks || (pass && l18PassStopCodes.contains(issue.code ?? "")) {
+            let problem = L18TopicProblem(code: issue.code, stopID: issue.nodeID.map { "s\($0)" }, message: issue.message)
+            if !out.contains(problem) { out.append(problem) }
+        }
+        return out
+    }
+
+    private func l18Check(_ target: ProjectEditCoordinator, topicID: Int, pass: Bool) async throws -> [L18TopicProblem] {
+        Self.l18Problems(try await target.readPublishCheck(topicID: topicID), pass: pass)
+    }
+
+    /// The sale dates set again on the stored draft (China time) and saved as the draft; false when that save failed.
+    private func l18RefreshDates(_ target: ProjectEditCoordinator, topicID: Int, session: AppSession) async -> Bool {
+        await l18ContinueIfAcknowledged(target)
+        guard let baseline = target.snapshot, target.canSaveCloudDraft else { return false }
+        var wire = baseline.draft
+        Self.l18Dates(&wire, force: true)
+        return await l18SaveCloud(wire, on: target)
     }
 
     /// What a kept `publishRequestId` means once `publish-status` is read: still a draft (or no status to read) → send
@@ -371,10 +426,12 @@ extension L18PublishLive {
         case .refused(let reason): return .refused(reason: reason, topicID: topicID)
         case .published: return .sent(.published, topicID: topicID)
         case .inReview: return .sent(.inReview, topicID: topicID)
+        case .pricingNeeded: return .sent(.pricingNeeded, topicID: topicID)
+        case .recruiting: return .sent(.recruiting, topicID: topicID)
         }
     }
 
-    enum L18StatusOutcome: Equatable { case published, inReview, refused(String?) }
+    enum L18StatusOutcome: Equatable { case published, inReview, pricingNeeded, recruiting, refused(String?) }
 
     static func l18Outcome(_ status: TopicPublicationStatus) -> L18StatusOutcome {
         if status.review?.state == "REJECTED" {
@@ -382,8 +439,13 @@ extension L18PublishLive {
                 .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
             return .refused(reason)
         }
-        if status.visibility?.visible == true, status.sale?.onSale == true { return .published }
-        return .inReview
+        // `sale.onSale` alone decides 已发布 (never `review.passed`); the next step names the rest.
+        if status.sale?.onSale == true { return .published }
+        switch status.sale?.nextStepCode {
+        case "PRICING_NEEDED"?: return .pricingNeeded
+        case "RECRUITING"?: return .recruiting
+        default: return .inReview
+        }
     }
 
     /// The `publishRequestId` for this topic's publish-draft, kept in the editor's secure storage per account until the
@@ -404,11 +466,15 @@ extension L18PublishLive {
         return fresh
     }
 
-    /// Dates go with create / update: start and end (today and one year from now when the page has none), `saleEndAt`
-    /// after now and not after the end, and no `recruitDeadline` (an existing non-draft route keeps its own).
-    static func l18Dates(_ wire: inout ProjectEditDraft, keepRecruitDeadline: Bool = false, now: Date = Date()) {
+    /// The server's dates are China time (GMT+8), whatever the phone's time zone is.
+    static let l18ChinaTime: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
+
+    /// Dates go with create / update: start and end (now and one year later, in China time, when the page has none),
+    /// `saleEndAt` after now and not after the end, and no `recruitDeadline` (an existing non-draft route keeps its
+    /// own). `force` sets start and end again when the end is not ahead (publish-check said the sale dates are wrong).
+    static func l18Dates(_ wire: inout ProjectEditDraft, keepRecruitDeadline: Bool = false, force: Bool = false, now: Date = Date()) {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
+        calendar.timeZone = l18ChinaTime
         let minutes = DateFormatter()
         minutes.locale = Locale(identifier: "en_US_POSIX"); minutes.calendar = calendar; minutes.timeZone = calendar.timeZone
         minutes.dateFormat = "yyyy-MM-dd HH:mm"
@@ -416,13 +482,18 @@ extension L18PublishLive {
         seconds.locale = minutes.locale; seconds.calendar = calendar; seconds.timeZone = calendar.timeZone
         seconds.dateFormat = "yyyy-MM-dd HH:mm:ss"
         if !keepRecruitDeadline { wire.recruitDeadline = "" }
+        let current: String = seconds.string(from: now)
+        let endAhead: Bool = ProjectEditValidation.dateTime(wire.endDate, endOfDay: true).map { $0 > current } ?? false
+        if force, !endAhead {
+            wire.startDate = ""
+            wire.endDate = ""
+        }
         if wire.startDate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { wire.startDate = minutes.string(from: now) }
         if wire.endDate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            let year = calendar.date(byAdding: .year, value: 1, to: now) { wire.endDate = minutes.string(from: year) }
         guard let end = ProjectEditValidation.dateTime(wire.endDate, endOfDay: true) else { return }
-        let current: String = seconds.string(from: now)
         let kept: String? = wire.preserved["saleEndAt"]?.text.flatMap { ProjectEditValidation.dateTime($0) }
-        if let kept, kept > current, kept <= end { return }
+        if !force, let kept, kept > current, kept <= end { return }
         wire.preserved["saleEndAt"] = .string(end)
     }
 
@@ -552,6 +623,11 @@ extension L18PublishLive {
         if page.start != loaded.start { out.startDate = fresh.startDate }
         if page.end != loaded.end { out.endDate = fresh.endDate }
         if page.recruitDeadline != loaded.recruitDeadline { out.recruitDeadline = fresh.recruitDeadline }
+        if page.clubID != loaded.clubID { out.clubID = fresh.clubID }
+        if page.pass != loaded.pass {
+            out.tickets = fresh.tickets
+            for key in ["selfPlay", "selfPlayPrice", "selfPlayQuota", "saleEndAt"] { out.preserved[key] = fresh.preserved[key] }
+        }
         if page.chapters != loaded.chapters {
             out.chapters = l18MergeChapters(page: page.chapters, loaded: loaded.chapters, baseline: baseline.chapters, fresh: fresh.chapters)
         }
@@ -786,6 +862,7 @@ extension L18PublishLive {
                                   start: wire.startDate, end: wire.endDate, recruitDeadline: wire.recruitDeadline,
                                   chapters: chapters, tickets: tickets, galleryURLs: gallery)
         draft.pass = wire.tickets.isEmpty && (wire.preserved["selfPlay"] == .number(1) || wire.preserved["selfPlay"] == .bool(true))
+        draft.clubID = wire.clubID
         return draft
     }
 

@@ -361,3 +361,26 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     L18TopicForm.rekey(&form, to: stored)
     #expect(form.chapters[0].nodes.map { $0.id } == ["s1001", "page-n11", "s1002"])
 }
+
+// MARK: publish-check codes and the result states
+
+@Test func eachCheckCodeLeadsToItsPlace() {
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "SALE_CLUB_REQUIRED")) == .club)
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "NODE_COUNTRY_REQUIRED")) == .place(stopID: nil))
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "NODE_POSITION_OUTSIDE_COUNTRY", stopID: "s1001")) == .place(stopID: "s1001"))
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "NODE_POSITION_INVALID", stopID: "s1002")) == .place(stopID: "s1002"))
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "QUESTION_UNANSWERABLE", stopID: "s1000")) == .stop(stopID: "s1000"))
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: L18TopicProblem.datesCode)) == .none)
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: L18TopicProblem.datesCode)).zh == "有效期无效，请重试")
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "SALE_CLUB_REQUIRED", message: "server")).zh == "请选择归属俱乐部")
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "QUESTION_UNANSWERABLE")).en.hasPrefix("Players can't answer this stop yet."))
+    // A code the page doesn't know shows the server's own text.
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "服务器的话")).zh == "服务器的话")
+}
+
+@Test func resultWordsFollowTheNextStep() {
+    #expect(L18TopicSend.outcomeWords(.pricingNeeded).title.zh == "待定价")
+    #expect(L18TopicSend.outcomeWords(.pricingNeeded).title.en == "Pricing needed")
+    #expect(L18TopicSend.outcomeWords(.recruiting).title.zh == "招募中")
+    #expect(L18TopicSend.outcomeWords(.recruiting).title.en == "Recruiting")
+}

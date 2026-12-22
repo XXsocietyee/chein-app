@@ -17,18 +17,25 @@ enum L18TopicPass {
         return country != "CN"
     }
 
+    /// The server reads route dates as China time (GMT+8), whatever the phone's time zone is.
+    static let chinaTime: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
+
     private static func formatter(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = .current
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = chinaTime
+        f.calendar = calendar
+        f.timeZone = chinaTime
         f.dateFormat = pattern
         return f
     }
 
     /// Default dates of a pass route: start today, end (and end of sale) one year later, in the page's
     /// `yyyy-MM-dd HH:mm` shape.
-    static func defaultDates(now: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> (start: String, end: String) {
+    static func defaultDates(now: Date, calendar given: Calendar = Calendar(identifier: .gregorian)) -> (start: String, end: String) {
+        var calendar = given
+        calendar.timeZone = chinaTime
         let day = formatter("yyyy-MM-dd")
         let startOfDay = calendar.startOfDay(for: now)
         let later = calendar.date(byAdding: .year, value: 1, to: startOfDay) ?? startOfDay

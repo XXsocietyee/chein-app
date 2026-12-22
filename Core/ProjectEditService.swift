@@ -42,6 +42,8 @@ public enum ProjectEditWriteOutcome: Equatable {
     func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
     /// The exact stored original create again (only one with its own `requestId`).
     func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
+    /// The server's own text (`msg`) for a write it refused, when it sent one.
+    func rejectionMessage(operationID: UUID) -> String?
     func terminalReceipt(operationID: UUID, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome?
 }
 public extension ProjectEditServing {
@@ -55,6 +57,7 @@ public extension ProjectEditServing {
     }
     func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { .unknown }
     func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { .unknown }
+    func rejectionMessage(operationID: UUID) -> String? { nil }
 }
 /// Default composition remains disabled. The separate HTTP adapter requires independently
 /// scoped approval and a durable local lock; it never invents a reconciliation endpoint.

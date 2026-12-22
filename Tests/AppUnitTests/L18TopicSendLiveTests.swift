@@ -536,6 +536,64 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(confirmation.payload["requestId"] == .string(confirmation.id.uuidString.lowercased()))
 }
 
+// MARK: pass routes (owner's server notes, 22 Dec)
+
+@Test func passRouteDatesAreChinaTimeFromAPhoneInLosAngeles() throws {
+    // 22 Dec 23:30 in Los Angeles is 23 Dec 15:30 in China.
+    let now = try #require(ISO8601DateFormatter().date(from: "2026-12-23T07:30:00Z"))
+    var wire = ProjectEditDraft(product: .city)
+    wire.recruitDeadline = "2027-01-01"
+    L18PublishLive.l18Dates(&wire, now: now)
+    #expect(wire.startDate == "2026-12-23 15:30")
+    #expect(wire.endDate == "2027-12-23 15:30")
+    #expect(wire.preserved["saleEndAt"] == .string("2027-12-23 15:30:00"))
+    #expect(wire.recruitDeadline.isEmpty)
+    // A route end that already passed is set again when publish-check says the sale dates are wrong.
+    var passed = ProjectEditDraft(product: .city)
+    passed.startDate = "2026-01-01 09:00"; passed.endDate = "2026-06-01 21:00"
+    L18PublishLive.l18Dates(&passed, force: true, now: now)
+    #expect(passed.endDate == "2027-12-23 15:30")
+    #expect(passed.preserved["saleEndAt"] == .string("2027-12-23 15:30:00"))
+}
+
+@MainActor @Test func passRouteSendsItsOwnedClubAndNoClubPool() {
+    let baseline = topicSendStoredRoute()
+    let loaded = L18PublishLive.l18Draft(from: baseline)
+    var page = loaded
+    page.clubID = 42
+    var fresh = baseline
+    fresh.clubID = 42
+    let merged = L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: baseline, fresh: fresh)
+    #expect(merged.clubID == 42)
+    #expect((try? ProjectClubLead.wireValue(merged)) == .number(0))
+}
+
+@MainActor @Test func checkCodesStopAPassRouteEvenAtWarn() throws {
+    let body = #"{"code":200,"data":[{"level":"warn","code":"SALE_CLUB_REQUIRED","message":"x"},{"level":"warn","code":"NODE_POSITION_OUTSIDE_COUNTRY","nodeId":1001,"message":"y"},{"level":"warn","code":"SOMETHING_ELSE","message":"z"},{"level":"error","code":"NEW_CODE","message":"服务器的话"}]}"#
+    let report = try TopicPublishCheckReport.decode(Data(body.utf8), status: 200, topicID: 501)
+    let pass = L18PublishLive.l18Problems(report, pass: true)
+    #expect(pass.map { $0.code } == ["SALE_CLUB_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NEW_CODE"])
+    #expect(pass[1].stopID == "s1001")
+    let city = L18PublishLive.l18Problems(report, pass: false)
+    #expect(city.map { $0.code } == ["NEW_CODE"])
+    #expect(city.first?.message == "服务器的话")
+}
+
+@MainActor @Test func nextStepCodeNamesTheStateAndOnSaleAloneIsPublished() {
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(sale: .init(onSale: true))) == .published)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(review: .init(passed: false), sale: .init(onSale: true))) == .published)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(sale: .init(onSale: false, nextStepCode: "PROJECT_REVIEW"))) == .inReview)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(sale: .init(onSale: false, nextStepCode: "SALE_REVIEW"))) == .inReview)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(sale: .init(onSale: false, nextStepCode: "PRICING_NEEDED"))) == .pricingNeeded)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(sale: .init(onSale: false, nextStepCode: "RECRUITING"))) == .recruiting)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(review: .init(passed: true), visibility: .init(visible: true))) == .inReview)
+}
+
+@Test func aRefusedWriteKeepsTheServersOwnText() {
+    #expect(ProjectEditHTTPService.rejectionText(Data(#"{"code":500,"msg":"节点坐标不在所选国家"}"#.utf8)) == "节点坐标不在所选国家")
+    #expect(ProjectEditHTTPService.rejectionText(Data(#"{"code":500}"#.utf8)) == nil)
+}
+
 // MARK: place-country
 
 @MainActor @Test func placeCountryIsTheExactTwoFieldForm() throws {

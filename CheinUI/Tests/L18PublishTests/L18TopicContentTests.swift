@@ -362,7 +362,7 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
 
 @Test func topicPassDefaultsAndEndOfSale() {
     var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .current
+    calendar.timeZone = L18TopicPass.chinaTime
     let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 16))!
     let dates = L18TopicPass.defaultDates(now: now, calendar: calendar)
     #expect(dates.start == "2026-12-22 00:00")
@@ -371,6 +371,13 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(L18TopicPass.saleEndIsAhead(end: "2026-12-22", now: now))
     #expect(!L18TopicPass.saleEndIsAhead(end: "2026-12-21 23:59", now: now))
     #expect(!L18TopicPass.saleEndIsAhead(end: "", now: now))
+    // A phone in Los Angeles late on 22 Dec: it is already 23 Dec in China, and the dates are China days.
+    var losAngeles = Calendar(identifier: .gregorian)
+    losAngeles.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+    let late = losAngeles.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 23, minute: 30))!
+    let fromLA = L18TopicPass.defaultDates(now: late, calendar: losAngeles)
+    #expect(fromLA.start == "2026-12-23 00:00")
+    #expect(fromLA.end == "2027-12-23 23:59")
 }
 
 @Test func topicPassRouteSkipsTicketsAndRefusesFreeExplore() {
