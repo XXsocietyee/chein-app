@@ -587,6 +587,7 @@ struct L08PageBody: View {
         case "club-event": ClubEventPage(state: state, clubID: clubID, params: params)
         case "club-calendar": ClubCalendarPage(state: state, clubID: clubID)
         case "meetup-checkin": MeetupCheckinPage(state: state, clubID: clubID)
+        case "meetup-album": MeetupAlbumPage(state: state, clubID: clubID, params: params)
         default: L08ExternalPage(pageID: pageID, params: params)
         }
     }

@@ -31,6 +31,7 @@ import CheinRoute
         L14WalletLiveRegistration.register(session)
         L15AccountProfileLiveRegistration.register(session)
         L15SettingsLiveRegistration.register(session)
+        SupportRequestsLiveRegistration.register(session) // st-support: 客服记录
         PrivacyYourDataLiveRegistration.register(session)
         L16GrowthLiveRegistration.register(session)
         L17TopicsLiveRegistration.register(session)
@@ -41,6 +42,7 @@ import CheinRoute
         CheinCommunityLiveRegistration.register(session)
         L19FinishLiveRegistration.register(session)
         L19GameReportLiveRegistration.register(session) // G6
+        L19CityPetLiveRegistration.register(session)
         #if DEBUG
         // `--fixture-world`: fixture data sources for the non-game domains replace the live ones (handoff/fixtures).
         CheinDataFixtureWorldRegistration.install()

@@ -338,6 +338,12 @@ struct ClubEventPage: View {
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
             CheinButton(primaryTitle(state).text(lang)) { primary(event, state: state) }
+            // Only when there is an album source: until the server routes are on, a real build would only reach "not open yet".
+            if state == "ended", CheinData.resolve(MeetupAlbumSource.self) != nil || CheinData.samplesAllowed {
+                CheinButton(CheinCopy(zh: "看相册", en: "View album").text(lang), kind: .secondary, haptic: .light) {
+                    navigate("meetup-album", state: "normal", params: ["meetupId": event.id, "clubId": club.id])
+                }
+            }
             CheinButton(CheinCopy(zh: "打开俱乐部", en: "Open club").text(lang), kind: .secondary, haptic: .light) {
                 navigate("club-detail", state: "guest", params: ["id": club.id])
             }

@@ -20,6 +20,7 @@ enum L08DtLane {
     static let pages: Set<String> = [
         "club-detail", "club-members", "club-mine", "club-badges", "club-apply", "club-create", "club-edit",
         "club-enroll", "club-join-requests", "club-roles", "club-group-code", "club-notify", "club-transfer", "club-ai-plan",
+        "meetup-album",
         "club-calendar", "meetup-checkin"
     ]
 

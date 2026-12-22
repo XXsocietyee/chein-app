@@ -15,3 +15,4 @@ club-ai-plan
 club-event
 club-calendar
 meetup-checkin
+meetup-album

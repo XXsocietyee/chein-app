@@ -20,6 +20,7 @@ enum L08ClubsContract {
         "club-event",
         "club-calendar",
         "meetup-checkin"
+        , "meetup-album"
     ]
 }
 
