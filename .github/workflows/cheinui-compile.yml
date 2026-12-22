@@ -10,10 +10,16 @@ on:
     branches: ['crit/**', 'native/launch-*']
     paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**', '.github/workflows/cheinui-compile.yml', '!**/*.md']
   workflow_dispatch:
+    inputs:
+      linux_only:
+        description: 'Only the checks that run on Linux; no Mac, no app build'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # A Linux-only run has its own group, so it never cancels a compile that waits for a Mac.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}${{ inputs.linux_only && '-linux' || '' }}
   cancel-in-progress: true
 jobs:
   gate:
@@ -34,6 +40,12 @@ jobs:
         with: { persist-credentials: false }
       - name: Design names (members no source declares)
         run: python3 Tests/ContractChecks/check_design_names.py
+      - name: Members declared twice
+        if: ${{ !cancelled() }}
+        run: python3 Tests/ContractChecks/check_duplicate_members.py
+      - name: Test lines the Swift Testing macros refuse to compile
+        if: ${{ !cancelled() }}
+        run: python3 -B Tests/ContractChecks/check_expect_traps.py
       - name: Native-rules and default-styling ratchets (counts only go down)
         if: ${{ !cancelled() }}
         run: |
@@ -43,9 +55,19 @@ jobs:
           python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
             --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
           exit $status
+      - name: Release and project files (test shards, sample data, excludes, privacy, Info.plist)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for check in check_test_shards check_release_sample_data check_release_excludes \
+              check_privacy_manifest check_info_plist_usage; do
+            echo "== $check"
+            python3 -B "tools/$check.py" || status=1
+          done
+          exit $status
   app:
     needs: [gate, static-checks]
-    if: needs.gate.outputs.mac == 'true'
+    if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
     runs-on: macos-26
     timeout-minutes: 90
     steps:

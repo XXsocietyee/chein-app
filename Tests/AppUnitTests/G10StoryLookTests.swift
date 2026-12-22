@@ -45,7 +45,7 @@ import UIKit
         let survival = try surface(#","look":{"style":"SURVIVAL"}"#)
         XCTAssertEqual(survival.bg, CYRGB(hex: 0x0E1012))
         XCTAssertEqual(survival.ink, CYRGB(hex: 0xE4E7E9))
-        XCTAssertEqual(survival.accent, CYRGB(hex: 0xFF8A3D))
+        XCTAssertEqual(survival.accent, CYRGB(hex: 0xA99BFF)) // r17-L25: the mini-program look-tokens value
         XCTAssertEqual(survival.card, CYRGB(hex: 0x1F2123))
         let cyber = try surface(#","look":{"style":"CYBER"}"#)
         XCTAssertEqual(cyber.bg, CYRGB(hex: 0x0B0B0F))

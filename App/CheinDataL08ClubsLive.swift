@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CheinRoute
 import L08Clubs
 
@@ -651,5 +652,15 @@ enum L08ClubsLiveRegistration {
         CheinData.register(L08ClubsData.self, L08ClubsLive(session: session))
         // Wave 3 (L08-admin-b): club-edit, club-ai-plan, club-group-code.
         L08ClubAdminLiveRegistration.register(session)
+    }
+}
+
+/// Live 活动导演台 for club-detail and `club-director` (owner decision #31).
+@MainActor final class CheinDirectorDeskLive: CheinDirectorDesk {
+    private weak var session: AppSession?
+    init(session: AppSession) { self.session = session }
+    func page(activityID: Int) -> AnyView {
+        guard let session else { return AnyView(CYEmptyState(systemImage: "gamecontroller", "playx.disabled")) }
+        return AnyView(SessionPlayRuntimeView(session: session, destination: .director(activityID)))
     }
 }

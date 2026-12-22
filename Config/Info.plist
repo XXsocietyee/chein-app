@@ -14,6 +14,7 @@
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>QuestifyAppLinkDomain</key><string>$(QUESTIFY_APP_LINK_DOMAIN)</string>
     <key>QuestifyICPFiling</key><string>$(QUESTIFY_ICP_FILING)</string>
+    <key>QuestifyAppStoreID</key><string>$(QUESTIFY_APP_STORE_ID)</string>
     <key>QuestifyShareBaseURL</key><string>$(QUESTIFY_SHARE_BASE_URL)</string>
     <key>QuestifySignupNoticeURL</key><string>$(QUESTIFY_SIGNUP_NOTICE_URL)</string>
     <key>QuestifyWithdrawSupportWeChatID</key><string>$(QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID)</string>

@@ -435,6 +435,71 @@ final class G1ProductionGatesEndToEndTests: XCTestCase {
         XCTAssertEqual(vault.value, "synthetic-7")
     }
 
+    /// Review 1222: the first Apple authorization carries a name, the backend nonce and Apple's authorizationCode.
+    /// All of it goes through the real composition transport; any other shape (and any name or code on WeChat) is refused.
+    func testGate3AppleSignInWithNameNonceAndCodePassesTheCompositionTransportAndOtherShapesAreRefused() async throws {
+        let wire = G1TestWire()
+        let vault = G1TestVault()
+        let (_, session, _) = try makeReviewedSession(wire: wire, vault: vault)
+
+        let attempt = try XCTUnwrap(session.authChannels.beginAppleAuthorization())
+        let nonce = await session.authChannels.prepareAppleNonce(attempt)
+        XCTAssertEqual(nonce, G1TestWire.syntheticAppleNonce, "the nonce request must pass the transport")
+        // Synthetic credential sizes near the largest the service sends: a ~1.5 KB token and a 2048-byte code.
+        let token = "synthetic.apple." + String(repeating: "t", count: 1500)
+        let code = "synthetic-code-" + String(repeating: "c", count: 2048 - 15)
+        await session.authChannels.completeAppleAuthorization(attempt, identityToken: token,
+            givenName: "Synthetic", familyName: "Fixture", authorizationCode: code)
+        XCTAssertEqual(session.account?.id, 7)
+        XCTAssertEqual(vault.value, "synthetic-apple-7")
+        let sent = try XCTUnwrap(wire.requests.last { $0.url?.path == "/api/login/apple" })
+        let body = String(decoding: sent.httpBody ?? Data(), as: UTF8.self)
+        for field in ["identityToken", "givenName", "familyName", "rawNonce", "authorizationCode"] {
+            XCTAssertTrue(body.contains("name=\"\(field)\"\r\n"), field)
+        }
+        XCTAssertGreaterThan(sent.httpBody?.count ?? 0, 4096, "the old 4096-byte cap would have refused this form")
+
+        // The delete page asks for a nonce while signed in (no Authorization header); the same gate admits it.
+        let base = try XCTUnwrap(session.regionalConfiguration?.apiConfiguration?.baseURL)
+        let deleteNonce = try AccountDeleteAppleNonce.request(baseURL: base)
+        _ = try await session.runtimeHTTPTransport.send(deleteNonce)
+        XCTAssertEqual(wire.requests.filter { $0.url?.path == "/api/login/apple/nonce" }.count, 2)
+
+        let apple = base.appendingPathComponent("api/login/apple"), wechat = base.appendingPathComponent("api/login/wechat/app")
+        let boundary = UUID().uuidString
+        func form(_ url: URL, _ fields: [String: String]) throws -> URLRequest {
+            try AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary)
+        }
+        var duplicate = try form(apple, ["identityToken": "synthetic.apple.token", "givenName": "Synthetic"])
+        let part = "--\(boundary)\r\nContent-Disposition: form-data; name=\"givenName\"\r\n\r\nSynthetic\r\n"
+        duplicate.httpBody = Data((part + String(decoding: duplicate.httpBody!, as: UTF8.self)).utf8)
+        var nonceWithToken = try AccountDeleteAppleNonce.request(baseURL: base)
+        nonceWithToken.setValue("synthetic-apple-7", forHTTPHeaderField: "Authorization")
+        let refused: [(String, URLRequest)] = try [
+            ("unknown field", form(apple, ["identityToken": "synthetic.apple.token", "email": "synthetic"])),
+            ("duplicate field", duplicate),
+            ("bad nonce", form(apple, ["identityToken": "synthetic.apple.token", "rawNonce": String(repeating: "A", count: 64)])),
+            ("untrimmed name", form(apple, ["identityToken": "synthetic.apple.token", "givenName": " Synthetic"])),
+            ("oversized code", form(apple, ["identityToken": "synthetic.apple.token", "authorizationCode": String(repeating: "c", count: 2049)])),
+            ("name on WeChat", form(wechat, ["code": "synthetic-wechat-code", "givenName": "Synthetic"])),
+            ("code on WeChat", form(wechat, ["code": "synthetic-wechat-code", "authorizationCode": "synthetic-code"])),
+            ("nonce with a token", nonceWithToken),
+        ]
+        for (label, request) in refused {
+            let before = wire.requests.count
+            do {
+                _ = try await session.runtimeHTTPTransport.send(request)
+                XCTFail("\(label) must be refused")
+            } catch {
+                XCTAssertEqual(error as? APIError, .notConfigured, label)
+            }
+            XCTAssertEqual(wire.requests.count, before, "\(label) must not reach the network")
+        }
+        // The one-field WeChat form is still admitted exactly as before.
+        _ = try await session.runtimeHTTPTransport.send(try form(wechat, ["code": "synthetic-wechat-code"]))
+        XCTAssertEqual(wire.requests.last?.url?.path, "/api/login/wechat/app")
+    }
+
     func testGate4WalletHistoryAndOverviewReadsOpenWhileBankWithdrawalAndVirtualGoodsStayOff() async throws {
         let wire = G1TestWire()
         let vault = G1TestVault()
@@ -554,6 +619,7 @@ private final class G1TestVault: AppTokenStorage {
 }
 
 private final class G1TestWire: HTTPTransport {
+    static let syntheticAppleNonce = String(repeating: "0a", count: 32)
     var requests: [URLRequest] = []
     var account = 7
     var role = "player"
@@ -577,6 +643,9 @@ private final class G1TestWire: HTTPTransport {
         }
         if path.hasSuffix("/api/login/phone") {
             return (Data("{\"code\":200,\"token\":\"synthetic-\(account)\",\"data\":{\"id\":\(account),\"role\":\"\(role)\"}}".utf8), 200)
+        }
+        if path.hasSuffix("/api/login/apple/nonce") {
+            return (Data("{\"code\":200,\"data\":{\"rawNonce\":\"\(Self.syntheticAppleNonce)\"}}".utf8), 200)
         }
         if path.hasSuffix("/api/login/apple") {
             return (Data("{\"code\":200,\"token\":\"synthetic-apple-\(account)\",\"data\":{\"id\":\(account),\"role\":\"\(role)\"}}".utf8), 200)

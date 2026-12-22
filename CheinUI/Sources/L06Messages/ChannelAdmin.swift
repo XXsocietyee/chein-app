@@ -258,7 +258,7 @@ fileprivate struct L06ChannelToggleCell: View {
                 Text(title.text(lang))
             }
             .labelsHidden()
-            .tint(CheinColor.success)
+            .toggleStyle(CheinToggleStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
@@ -300,7 +300,7 @@ fileprivate struct L06ChannelCheck: View {
             Circle().strokeBorder(on ? CheinColor.accent : CheinColor.textTertiary, lineWidth: L06ChannelMetric.line)
             Image(systemName: "checkmark")
                 .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .scaleEffect(on ? 1 : 0.4)
                 .opacity(on ? 1 : 0)
         }

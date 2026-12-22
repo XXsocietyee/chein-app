@@ -23,6 +23,23 @@ extension EnvironmentValues {
 /// Mini-program `pages/play/utils/play-sos.js` (T-37): 拨打 110 / 拨打 120 / 复制我的位置.
 /// US market dials 911 only. Unknown market ⇒ no dial rows (copy row only, if available).
 enum PlayEmergencyHelp {
+    /// Where the phone is decides which number works, not where the account comes from or which market the build is for.
+    /// The time zone follows the phone's place without a location permission. Anywhere else the player's own market is used.
+    static func market(timeZone: String, playerMarket: RegionalMarket?) -> RegionalMarket? {
+        if mainlandZones.contains(timeZone) { return .china }
+        if unitedStatesZones.contains(timeZone) || unitedStatesZoneGroups.contains(where: timeZone.hasPrefix) { return .unitedStates }
+        return playerMarket
+    }
+    private static let mainlandZones: Set<String> = [
+        "Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Kashgar", "PRC"
+    ]
+    private static let unitedStatesZones: Set<String> = [
+        "America/New_York", "America/Detroit", "America/Chicago", "America/Menominee", "America/Denver", "America/Boise",
+        "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "America/Juneau", "America/Sitka",
+        "America/Metlakatla", "America/Yakutat", "America/Nome", "America/Adak", "America/Puerto_Rico", "Pacific/Honolulu"
+    ]
+    private static let unitedStatesZoneGroups = ["US/", "America/Indiana/", "America/Kentucky/", "America/North_Dakota/"]
+
     static func numbers(for market: RegionalMarket?) -> [String] {
         switch market {
         case .china: return ["110", "120"]
@@ -53,7 +70,9 @@ enum PlayEmergencyHelp {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copying = false
     @State private var notice: LocalizedStringKey?
-    private var market: RegionalMarket? { RegionalLaunchConfiguration.market }
+    private var market: RegionalMarket? {
+        PlayEmergencyHelp.market(timeZone: TimeZone.current.identifier, playerMarket: RegionalLaunchConfiguration.storefrontMarket)
+    }
 
     var body: some View {
         NavigationStack {
@@ -273,8 +292,13 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     var openScanArrival: (() -> Void)? = nil
     /// PLAY-6a: MP 游玩工具 sheet (pages/play/index.wxml 游玩工具: 背景音乐 / 到站自动播放 / 减少动态效果). nil hides the row.
     var openPreferences: (() -> Void)? = nil
+    /// r17-L16 §7 「遇到问题」: category + one sentence to play feedback and a consult ticket. nil hides the row.
+    var openReportIssue: (() -> Void)? = nil
+    /// c1-P1-9: MP 常驻「遇到问题」(`open-type=contact`). The app has no WeChat contact, so it opens the
+    /// reviewed platform support contact (same source as 设置 › 客服与安全). nil hides the row.
+    var openSupport: (() -> Void)? = nil
     var body: some View {
-        if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil {
+        if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil || openReportIssue != nil || openSupport != nil {
             Menu {
                 if let openScanArrival {
                     // G8 tools_popups #11 (MP index.wxml:448-452): the subtitle 到站后扫现场的码 is visible, as a menu subtitle.
@@ -293,6 +317,15 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                 if let openPreferences {
                     Button(action: openPreferences) { Label("playTools.title", systemImage: "slider.horizontal.3") }
                         .accessibilityIdentifier("play.tools.preferences")
+                }
+                if let openReportIssue {
+                    Button(action: openReportIssue) { Label("play.issue.entry", systemImage: "exclamationmark.bubble") }
+                        .accessibilityIdentifier("play.tools.reportIssue")
+                }
+                if let openSupport {
+                    Button(action: openSupport) { Label("play.tools.support", systemImage: "bubble.left.and.bubble.right") }
+                        .accessibilityHint(Text("play.tools.support.hint"))
+                        .accessibilityIdentifier("play.tools.support")
                 }
                 if showsEmergency {
                     Button(role: .destructive, action: openEmergency) { Label("mpd.sos.title", systemImage: "exclamationmark.triangle.fill") }

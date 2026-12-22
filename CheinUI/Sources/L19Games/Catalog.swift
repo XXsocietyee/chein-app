@@ -59,6 +59,11 @@ public enum L19Games {
             title: "圣诞寻树",
             states: ["normal", "detail", "book", "flip", "hunting", "xmas-finale", "map-failed", "not-found"]
         ),
+        CheinPageSpec(
+            id: "studio2-games",
+            title: "加一个游戏",
+            states: ["normal", "group", "search", "none", "write", "dup", "nook", "few", "try", "solved", "loading", "error"]
+        ),
     ]
 
     /// The hosted games that only exist as the embedded local game; a real play runs as play-session.

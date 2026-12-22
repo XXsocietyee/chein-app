@@ -146,6 +146,11 @@ public struct PlayKitScreenProjection: Equatable {
     }
     /// G5: MP `stripLeadingHandMark` — a leading `[手写]` marker is never shown in kit feedback.
     public var feedback: String? { PlayKitHandMark.strip(segment["lastFeedback"].text ?? segment["feedback"].text) }
+    /// r17 #12: "N or fewer wrong" after a wrong sort / match / classify / hangman answer; nil once passed.
+    public var closeHint: Int? {
+        guard [.sort, .match, .classify].contains(kind), segment["passed"].bool != true else { return nil }
+        return PlayKitCloseHint.read(segment["closeHint"])
+    }
     public var options: [PlayKitOption] {
         if kind == .predict || kind == .blindTaste { return PlayKitOption.read(segment["options"], idKey: "key") }
         if kind == .branch { return PlayKitOption.read(segment["currentStep"]["options"]) }
@@ -332,6 +337,10 @@ public enum PlayKitInputContract {
             try validateAlbum(action: action, payload: payload, segment: segment)
             return
         }
+        if let deduction = DeductionKitKind(rawValue: kind) {
+            try DeductionKitContract.validate(kind: deduction, action: action, payload: payload, segment: segment)
+            return
+        }
         guard let kind = PlayKitScreenKind(rawValue: kind) else { return } // Other existing kits keep their established boundary.
         guard segment.object != nil, !PlayKitScreenProjection(kind: kind, segment: segment).complete else { throw PlayExperienceError.invalidAction }
         func require(_ condition: Bool) throws { if !condition { throw PlayExperienceError.invalidAction } }
@@ -362,6 +371,14 @@ public enum PlayKitInputContract {
         switch kind {
         case .qa:
             let mode = (segment["mode"].text ?? "TYPE").uppercased()
+            if action == PlayKitPublishedWrites.accusationSlotsAction {
+                // r17 #12 multi-slot accusation: the suspect is one of the qa options; every slot value is a
+                // non-empty id. Which slot options exist and which are right is judged by the server only.
+                let slots = payload["slots"]?.object ?? [:]
+                try require(mode == "PICK" && keys == ["suspectId", "slots"] && projection.options.contains { $0.id == payload["suspectId"]?.text }
+                            && !slots.isEmpty && slots.count <= 3 && slots.values.allSatisfy { !($0.text ?? "").isEmpty })
+                return
+            }
             if mode == "SHOT" { try require(keys == ["imageUrl"] && PlayExperienceService.validHTTPS(payload["imageUrl"]?.text ?? "")) }
             else if mode == "PICK", segment["multi"].bool == true {
                 let ids = (payload["optionIds"]?.array ?? []).compactMap(\.text)
@@ -563,6 +580,47 @@ public enum PlayKitReferenceImage {
     public static func alt(in segment: PlayWireValue) -> String? {
         let value = segment["referenceImageAlt"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
         return value?.isEmpty == false ? value : nil
+    }
+}
+
+/// r17-L19: where the answer comes from, set per station by the author (root `answerSource` of the kit config).
+/// The server sends only `onsite`, `knowledge` or `story`, on the run view's `playKit` (and the template projection).
+/// It is a label, not part of judging. Missing or unknown values show nothing, like the mini program's stage.
+public enum PlayKitAnswerSource: String, Equatable, CaseIterable {
+    case onsite, knowledge, story
+
+    /// Reads the kit segment first, then the run's `playKit` root, the same order as the mini program's `pickPlayKit`.
+    public static func resolve(segment: PlayWireValue, playKit: PlayWireValue) -> PlayKitAnswerSource? {
+        for value in [segment["answerSource"], playKit["answerSource"]] {
+            if let raw = value.text, let source = PlayKitAnswerSource(rawValue: raw) { return source }
+        }
+        return nil
+    }
+
+    /// Same words as the mini program: 现场观察 / 知识题 / 线索推理.
+    public var title: String {
+        switch self {
+        case .onsite: return W8Text.t("现场观察", "Look on site")
+        case .knowledge: return W8Text.t("知识题", "General knowledge")
+        case .story: return W8Text.t("线索推理", "From the clues")
+        }
+    }
+
+    /// One line for VoiceOver that says what the label means for the player.
+    public var accessibilityHint: String {
+        switch self {
+        case .onsite: return W8Text.t("答案要在现场看", "The answer is something you can see here")
+        case .knowledge: return W8Text.t("不在现场也能答", "You can answer this without being here")
+        case .story: return W8Text.t("答案在故事线索里", "The answer is in the story's clues")
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .onsite: return "eye"
+        case .knowledge: return "book"
+        case .story: return "magnifyingglass"
+        }
     }
 }
 

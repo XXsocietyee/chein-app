@@ -708,6 +708,32 @@ public enum IMReviewState: Equatable { case idle, reviewing(IMMutation), submitt
               try retainedOrdinaryImage() == intent else { throw APIError.malformedResponse }
         try recovery?.settle(.send(intent)); state = .idle; ordinaryReceiptState = .idle; onChange?()
     }
+    /// Lets go of a send the server refused (`.rejected`), or of a picture whose receipt check answered not found.
+    /// Only for that exact client id, while nothing else runs. Settles the journal for exactly this mutation and goes
+    /// back to `.idle`. Never sends or uploads; if an earlier attempt did reach the server, the message comes back with
+    /// the history.
+    @discardableResult public func discardRefusedSend(clientMessageID: String) -> Bool {
+        guard isCurrent, !ordinaryReceiptInFlight, !ordinaryReadBusy, !ordinaryMuteBusy else { return false }
+        let intent: IMOutgoingIntent
+        switch state {
+        case .rejected(.send(let value)):
+            intent = value
+        case .outcomeUnknown(.send(let value)):
+            // Unknown is let go only when the server said it does not have this picture.
+            guard case .image = value.payload, ordinaryReceiptState == .notFound else { return false }
+            intent = value
+        default:
+            return false
+        }
+        guard intent.clientMessageID == clientMessageID else { return false }
+        if let recovery {
+            guard let operation = recovery.beginOperation() else { return false }
+            defer { recovery.endOperation(operation) }
+            do { try recovery.settle(.send(intent)) } catch { return false }
+        }
+        state = .idle; ordinaryReceiptState = .idle; onChange?()
+        return true
+    }
     public func invalidateOrdinaryImageRecovery() {
         ordinaryReceiptGeneration = UUID(); ordinaryReceiptState = .unknown; onChange?()
     }

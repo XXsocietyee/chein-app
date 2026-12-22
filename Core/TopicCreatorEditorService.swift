@@ -360,6 +360,8 @@ public struct TopicChapterSupplyTerms: Equatable {
         let code = envelope["code"].tolerantInteger
         if code == 401 { unauthorized(); throw TopicCreatorEditorIssue.unauthorized }
         guard code == 200 else {
+            // r17-L16 §6: `data.code == AUTHOR_CLEAR_REQUIRED` keeps the server sentence (or the contract's) in the same message row.
+            if let clear = AuthorClearRequirement.message(in: envelope) { throw TopicCreatorEditorIssue.rejected(clear) }
             if let message = envelope["msg"].text, !message.isEmpty { throw TopicCreatorEditorIssue.rejected(message) }
             throw TopicCreatorEditorIssue.unavailable
         }

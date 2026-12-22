@@ -69,7 +69,7 @@ final class PlayKitQuestoContractsTests: XCTestCase {
     func testHangmanAndAlbumActionsValidateAndRefuseMoneyFields() throws {
         XCTAssertEqual(PlayKitActionCatalog.actions["hangman"], Set(["SUBMIT_HANGMAN"]))
         XCTAssertEqual(PlayKitActionCatalog.actions["album"], Set(["SUBMIT_ALBUM"]))
-        XCTAssertEqual(PlayKitActionCatalog.actions["qa"], Set(["SUBMIT_QA"]))
+        XCTAssertEqual(PlayKitActionCatalog.actions["qa"], Set(["SUBMIT_QA", "SUBMIT_ACCUSATION"]), "r17 #12 multi-slot accusation stays on the qa segment")
         XCTAssertNil(PlayKitActionCatalog.actions["accusation"])
         XCTAssertEqual(UGGameplay.contractExecution, "NOT_RUN")
         let open = try wire(#"{"solved":false,"slots":[{"i":0,"kind":"PREFILLED","ch":"E"},{"i":1,"kind":"BLANK"},{"i":2,"kind":"SEPARATOR","ch":" "}]}"#)

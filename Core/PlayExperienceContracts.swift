@@ -147,6 +147,8 @@ public struct PlayNodeExtras: Equatable {
     public let puzzleScoring: Bool?
     public let puzzleHintLevel: Int?
     public let puzzleScoreCap: Int?
+    /// r17 #9: what answering costs before the first try (server `answerCost`). Nil on older servers.
+    public let answerCost: PlayAnswerCost?
     public let usedHints: [String]
     public let sensorConfig: PlayWireValue
     public let uploadedImage: String?
@@ -171,6 +173,7 @@ public struct PlayNodeExtras: Equatable {
         hintLocked = raw["hintLocked"].bool; hintCount = raw["hintCount"].tolerantInteger
         puzzleScoring = raw["puzzleScoring"].bool; puzzleHintLevel = raw["puzzleHintLevel"].tolerantInteger
         puzzleScoreCap = raw["puzzleScoreCap"].tolerantInteger
+        answerCost = PlayAnswerCost(raw["answerCost"])
         usedHints = raw["usedHints"].array?.compactMap(\.text) ?? []
         sensorConfig = raw["sensorConfig"]; uploadedImage = raw["imgUrl"].text; storyImage = raw["storyImg"].text; audioURL = raw["audioUrl"].text
         medalName = raw["medalName"].text; medalImage = raw["medalImg"].text
@@ -230,20 +233,20 @@ public enum PlayRunKeepsakes {
         snapshot.visibleNodes.compactMap { node in
             guard node.done == true, !snapshot.isStoryLocked(node) else { return nil }
             guard let text = node.feedbackText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-            return PlayEvidenceCard(id: node.id, title: node.name, text: String(text.prefix(4_000)))
+            return PlayEvidenceCard(id: node.id, title: node.playerName, text: String(text.prefix(4_000)))
         }
     }
     /// PLAY-r11-2: the 游玩工具 证据卡 — finished stations' `passText` (MP pages/play/utils/evidence-cards.js:1-6).
     public static func passTextEvidence(in snapshot: PlaySnapshot) -> [PlayEvidenceCard] {
         snapshot.visibleNodes.compactMap { node in
             guard snapshot.isDone(node), let text = node.passText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-            return PlayEvidenceCard(id: node.id, title: node.name, text: String(text.prefix(4_000)))
+            return PlayEvidenceCard(id: node.id, title: node.playerName, text: String(text.prefix(4_000)))
         }
     }
     public static func photos(in snapshot: PlaySnapshot) -> [PlayRunPhoto] {
         snapshot.visibleNodes.compactMap { node in
             guard node.done == true, let url = node.photoURL?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty else { return nil }
-            return PlayRunPhoto(id: node.id, title: node.name, url: url)
+            return PlayRunPhoto(id: node.id, title: node.playerName, url: url)
         }
     }
 }
@@ -309,7 +312,7 @@ public enum PlayJournal {
         var rows: [PlayJournalRow] = []
         for (index, node) in ordered.enumerated() {
             let done = snapshot.isDone(node)
-            let paragraph = firstParagraph(node.description)
+            let paragraph = firstParagraph(node.playerDescription ?? node.playerLead)
             let key: PlayJournalRow.Key
             var excerpt: String? = paragraph
             var redacted = false
@@ -332,8 +335,8 @@ public enum PlayJournal {
             }
             let opens = key != .ahead && key != .notYet
             let cover = node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL)
-            rows.append(PlayJournalRow(id: node.id, key: key, title: node.name ?? "", excerpt: excerpt, redacted: redacted,
-                                       chapterHead: head, story: opens ? (node.description ?? "") : nil,
+            rows.append(PlayJournalRow(id: node.id, key: key, title: node.playerName ?? "", excerpt: excerpt, redacted: redacted,
+                                       chapterHead: head, story: opens ? (node.playerLead ?? "") : nil,
                                        coverURL: opens ? cover : nil))
         }
         return rows
@@ -391,7 +394,9 @@ public enum PlayNodeTask: String, CaseIterable {
         }
         guard mode == 1 else { return .unsupported }
         switch node.validationMethod {
-        case 0, 5: return .arrive
+        // MP pages/play/index.js onAdvancedReady and client-capabilities.js: 8/9/10
+        // (estimate, price pair, hidden object) finish by arrival after the kit, same as 0/5.
+        case 0, 5, 8, 9, 10: return .arrive
         case 1, 3: return .answer
         case 2: return .photo
         case 4: return .scan

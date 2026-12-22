@@ -102,6 +102,7 @@ public struct CheinPaperKeyValueRow: View {
 // MARK: - Single choice
 
 /// The accent radio disc of `pickRow` / `.r2-radio`: a filled accent circle with a check when on, an ink3 ring off.
+/// U10: the accent fill is white, so the check is `onAccent` (black).
 public struct CheinPaperRadio: View {
     private let isOn: Bool
 
@@ -111,7 +112,7 @@ public struct CheinPaperRadio: View {
         Image(systemName: "checkmark")
             .font(.chein(.caption, weight: .bold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .foregroundStyle(isOn ? CheinPaper.onSeal : Color.clear)
+            .foregroundStyle(isOn ? CheinPaper.onAccent : Color.clear)
             .frame(width: 24, height: 24)
             .background {
                 if isOn {

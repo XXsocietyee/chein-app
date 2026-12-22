@@ -39,6 +39,8 @@ extension EnvironmentValues {
     let activityID: Int
     /// CLB-G13c: 联系商家 opens this topic's sent cooperation list (MP `goStationMerchants`).
     var topicID: Int? = nil
+    /// r17 L15: the club that owns the activity, for the team imposter takeover (server checks EVENT_OPERATE).
+    var clubID: Int? = nil
     @Environment(\.clubTopicDirectorHost) private var host
     @Environment(\.locale) private var locale
     @State private var openingTool = false
@@ -57,6 +59,7 @@ extension EnvironmentValues {
                                        writeLocked: model.phase != "ready",
                                        onOpenAction: { _ in openingTool = true },
                                        onSubmitted: { Task { await model.load() } })
+            if let clubID, clubID > 0 { TeamSocialDirectorSection(clubID: clubID, activityID: activityID) }
             ClubTopicPlanFallbackSection(activityID: activityID, revision: projection.revision) { Task { await model.load() } }
             ClubTopicDirectorReadySection(projection: projection, topicID: topicID)
             // CLB-G13d (MP topic-detail wxml:172-198, 262-295): MP copy for the write states, capability-gated tools,

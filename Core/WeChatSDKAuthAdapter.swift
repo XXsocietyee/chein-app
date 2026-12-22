@@ -87,10 +87,17 @@ public protocol WeChatSDKAuthDriving: AnyObject {
 /// Stateful, injected SDK adapter. The existing coordinator remains responsible for
 /// timeout, code exchange, verified account lookup, and guarded Keychain/session commit.
 @MainActor
-public final class WeChatSDKAuthAdapter: WeChatAppAuthorizing {
+public final class WeChatSDKAuthAdapter: WeChatAppAuthorizing, WeChatAppDeleteReconfirming {
+    /// st-wechat-reconfirm: every pending request carries its purpose. A sign-in request is checked against
+    /// `permitsLogin` exactly as before; a delete reconfirmation against the member it was started for.
+    private enum Purpose: Equatable {
+        case signIn
+        case accountDeleteReconfirm(memberID: Int)
+    }
     private struct Pending {
         let request: WeChatAppAuthorizationRequest
         let context: WeChatAppAuthContext
+        let purpose: Purpose
         let callback: (String?, WeChatAppAuthorizationOutcome) -> Void
     }
     private let driver: (any WeChatSDKAuthDriving)?
@@ -115,7 +122,31 @@ public final class WeChatSDKAuthAdapter: WeChatAppAuthorizing {
               request.state.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7f }) else {
             callback(nil, .unavailable); return
         }
-        pending = Pending(request: request, context: context(), callback: callback)
+        launch(request, purpose: .signIn, configuration: configuration, driver: driver, callback: callback)
+    }
+    /// st-wechat-reconfirm: a signed-in member asks WeChat for a one-time code, only to confirm an account deletion.
+    /// Same gate, configuration, driver and state checks as `start`; `permitsLogin` is replaced by the member check.
+    /// The code goes to `callback` and nowhere else: no exchange, no session, no token, no profile, no account switch.
+    public func startAccountDeleteReconfirm(_ request: WeChatAppAuthorizationRequest, memberID: Int,
+                                            callback: @escaping (String?, WeChatAppAuthorizationOutcome) -> Void) {
+        guard pending == nil else { callback(nil, .launchFailed); return }
+        guard gate().permitsAuthorization, context().permitsAccountDeleteReconfirm(memberID: memberID),
+              let configuration, let driver, driver.isLinked,
+              !request.state.isEmpty, request.state.utf8.count <= 1024,
+              request.state.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7f }) else {
+            callback(nil, .unavailable); return
+        }
+        launch(request, purpose: .accountDeleteReconfirm(memberID: memberID), configuration: configuration, driver: driver,
+               callback: callback)
+    }
+    /// WeChat is installed and new enough, the SDK is linked and configured, and the release gate is open.
+    public var isAccountDeleteReconfirmAvailable: Bool {
+        gate().permitsAuthorization && configuration != nil && driver?.isLinked == true && driver?.isInstalledAndSupported == true
+    }
+    private func launch(_ request: WeChatAppAuthorizationRequest, purpose: Purpose,
+                        configuration: WeChatSDKConfiguration, driver: any WeChatSDKAuthDriving,
+                        callback: @escaping (String?, WeChatAppAuthorizationOutcome) -> Void) {
+        pending = Pending(request: request, context: context(), purpose: purpose, callback: callback)
         if !registered { registered = driver.register(configuration) }
         guard registered else { finish(nil, .launchFailed); return }
         guard driver.isInstalledAndSupported else { finish(nil, .unavailable); return }
@@ -144,10 +175,16 @@ public final class WeChatSDKAuthAdapter: WeChatAppAuthorizing {
     }
     private func current(_ id: UUID) -> Bool {
         guard let pending, pending.request.attemptID == id else { return false }
-        guard gate().permitsAuthorization, context().permitsLogin, pending.context == context() else {
+        guard gate().permitsAuthorization, permits(pending.purpose), pending.context == context() else {
             finish(nil, .launchFailed); return false
         }
         return true
+    }
+    private func permits(_ purpose: Purpose) -> Bool {
+        switch purpose {
+        case .signIn: return context().permitsLogin
+        case .accountDeleteReconfirm(let memberID): return context().permitsAccountDeleteReconfirm(memberID: memberID)
+        }
     }
     private func receive(_ response: WeChatSDKAuthResponse, attemptID: UUID) {
         guard current(attemptID), let expected = pending?.request.state,

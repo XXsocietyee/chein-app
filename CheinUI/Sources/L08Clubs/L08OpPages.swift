@@ -249,7 +249,7 @@ struct ClubRolesPage: View {
                         L08Text(copy: CheinCopy(zh: "仅对活动核销员生效，默认关闭", en: "Applies to event checkers only; off by default"), style: .footnote, color: CheinPaper.ink2)
                     }
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
                 .transition(.opacity.combined(with: .move(edge: .top)))

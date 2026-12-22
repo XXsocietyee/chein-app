@@ -595,7 +595,9 @@ public enum AccountPublishMPContract {
         return .ready(DeregisterStatus(status: name, executeAfter: when))
     }
 
-    public static func deregisterPrecheck(from body: Data) -> DeregisterPrecheck? {
+    /// st-wechat-reconfirm: `phoneCan` is `AccountDeleteProofMethod.thisPhone(weChatAppReady:)` on the delete page.
+    public static func deregisterPrecheck(from body: Data,
+                                          phoneCan: Set<AccountDeleteProofMethod> = AccountDeleteProofMethod.thisPhone) -> DeregisterPrecheck? {
         guard let object = payload(body), let status = object["status"] as? String,
               status == "ELIGIBLE" || status == "BLOCKED",
               let blockers = stringList(object["blockers"]) else { return nil }
@@ -605,7 +607,8 @@ public enum AccountPublishMPContract {
         // st-account-delete: a present `availableMethods` list wins; the first method this phone can do, in the
         // server's order. None → UNAVAILABLE (the page says where the account can be deleted instead).
         if let list = object["availableMethods"], !(list is NSNull) {
-            let offered = AccountDeleteProofMethod.offered(availableMethods: list, verificationMethod: object["verificationMethod"])
+            let offered = AccountDeleteProofMethod.offered(availableMethods: list, verificationMethod: object["verificationMethod"],
+                                                           phoneCan: phoneCan)
             var precheck = DeregisterPrecheck(
                 status: status,
                 blockers: blockers,
@@ -617,6 +620,8 @@ public enum AccountPublishMPContract {
             method = "SMS"
         } else if let raw = object["verificationMethod"] as? String, ["SMS", "WECHAT", "APPLE", "UNAVAILABLE"].contains(raw) {
             method = raw
+        } else if object["verificationMethod"] as? String == "WECHAT_APP", phoneCan.contains(.wechatApp) {
+            method = "WECHAT_APP"
         } else {
             method = "UNAVAILABLE"
         }
