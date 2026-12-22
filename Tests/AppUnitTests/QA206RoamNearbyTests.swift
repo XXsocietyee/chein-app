@@ -1,0 +1,15 @@
+import XCTest
+import L01Frame
+@testable import Questify
+
+/// QA-206: 漫游 附近活动 shows the same nearby activities as 首页 (the home feed's nearby rail).
+@MainActor final class QA206RoamNearbyTests: XCTestCase {
+    func testRoamNearbyUsesTheHomeNearbyActivities() throws {
+        let a = try JSONDecoder().decode(ActivitySummary.self, from: Data(#"{"id":11,"name":"近处一","addressName":"静安","distance":320}"#.utf8))
+        let b = try JSONDecoder().decode(ActivitySummary.self, from: Data(#"{"id":12,"name":"近处二"}"#.utf8))
+        let rows = L01FrameLive.roamActivities([.activity(a), .activity(b), .activity(a)])
+        XCTAssertEqual(rows.map(\.id), ["11", "12"])
+        XCTAssertEqual(rows.first?.place, "静安")
+        XCTAssertEqual(rows.first?.distanceMeters, 320)
+    }
+}

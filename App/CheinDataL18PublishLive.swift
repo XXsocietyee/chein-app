@@ -793,5 +793,13 @@ extension L18PublishLive {
 enum L18PublishLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L18PublishData.self, L18PublishLive(session: session))
+        CheinData.register(Studio2Account.self, Studio2Account(
+            id: { [weak session] in
+                guard let session, session.isSignedIn, let account = session.account else { return nil }
+                return String(account.id)
+            },
+            locationAllowed: { UsageConsentLocationGate.allows },
+            askForLocation: { await UsageConsentLocationGate.ensure() }
+        ))
     }
 }

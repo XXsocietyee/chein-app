@@ -14,7 +14,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts",
                                    // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
-                                   "appDiagnostics", "platformMetrics"]
+                                   "appDiagnostics", "platformMetrics",
+                                   // BRIEF-5 city-channel: City Orienteering's own channel (people here, invites, team); off by default.
+                                   "playTogether"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }

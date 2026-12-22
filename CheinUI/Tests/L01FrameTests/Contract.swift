@@ -1,5 +1,6 @@
 import CoreGraphics
 import Testing
+import CheinDesign
 @testable import L01Frame
 
 enum L01FrameContract {
@@ -155,4 +156,80 @@ enum L01FrameContract {
     #expect(L01HostedPage.sessionPath(for: "official-detail", params: ["id": ""]) == "roam-official-event")
     #expect(L01HostedPage.sessionPath(for: "official-detail", params: ["id": "5"]) == nil)
     #expect(L01HostedPage.sessionPath(for: "official-routes", params: [:]) == nil)
+}
+
+// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed.
+@MainActor @Test func pushedBrowsingPageKeepsTheDockAndOthersHideIt() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.open("settings")
+    #expect(session.stack == ["settings"])
+    #expect(!session.hidesDock)
+    for id in ["checkout", "im-chat", "play-session", "topic-detail", "login"] {
+        #expect(!L01Session.pagesKeepingDock.contains(id))
+        session.open(id)
+        #expect(session.hidesDock)
+        session.back()
+        #expect(!session.hidesDock)
+    }
+    session.back()
+    #expect(session.stack.isEmpty && !session.hidesDock)
+}
+
+@MainActor @Test func hiddenPageStaysHiddenAboveAKeptPage() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.open("order-list")
+    #expect(!session.hidesDock)
+    session.open("checkout")
+    #expect(session.hidesDock)
+    session.back()
+    #expect(!session.hidesDock)
+    session.back()
+    #expect(!session.hidesDock)
+}
+
+/// A flow further down the stack keeps the bar hidden on a listed page it opens (no tab tap out of the flow).
+@MainActor @Test func keptPageStaysHiddenInsideAHidingFlow() {
+    for flow in ["checkout", "login", "onb-account"] {
+        let session = L01Session()
+        session.boot(page: "home", state: "normal")
+        session.open(flow)
+        session.open(flow == "checkout" ? "order-list" : "legal")
+        #expect(session.hidesDock, "\(flow) → listed page shows the bar")
+        session.back()
+        #expect(session.hidesDock)
+        session.back()
+        #expect(!session.hidesDock)
+    }
+    let onboarding = L01Session()
+    onboarding.boot(page: "onb-account", state: "normal")
+    onboarding.open("legal")
+    #expect(onboarding.hidesDock)
+}
+
+@MainActor @Test func tabFromAKeptPageReturnsToThatTabsRoot() {
+    for (tab, root) in [(CheinTab.home, "home"), (.roam, "roam"), (.clubs, "clubs"), (.posts, "post-feed")] {
+        let session = L01Session()
+        session.boot(page: "home", state: "normal")
+        session.updateScroll(-120)
+        #expect(session.dockCollapsed)
+        session.open("notifications")
+        // The collapsed dock is a root scroll state: the bar on a pushed page is the full bar.
+        #expect(!session.dockCollapsed && !session.hidesDock)
+        #expect(session.tab == .home)
+        session.select(tab: tab)
+        #expect(session.stack.isEmpty)
+        #expect(session.rootID == root)
+        #expect(session.tab == tab)
+        #expect(!session.hidesDock)
+    }
+}
+
+@MainActor @Test func pushingAHiddenPageLeavesTheRootScrollStateAlone() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.updateScroll(-120)
+    session.open("checkout")
+    #expect(session.dockCollapsed && session.hidesDock)
 }

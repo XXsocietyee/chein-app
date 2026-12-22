@@ -19,6 +19,10 @@ enum MPCommerceGate {
     /// write as the market gift page (owner rule 2026-11-25). MP subpackageJourney/pages/landing/index.js:201-215.
     static let journeyGiftClaimsEnabled = true
     static let payoutEnabled = false
+    /// QA-218 OWNER RULE: iOS v1 does not sell passes. 通行证 (market/passes) and the 30-day pass (market/membership)
+    /// show 通行证暂未开放 with no price and no buy button, whatever `api/platform-pass` or the product list answers
+    /// (TEST answers `enabled: true` with plans). Their reads are not sent.
+    static let passesSoldOnIOS = false
 }
 
 // MARK: - Load phase

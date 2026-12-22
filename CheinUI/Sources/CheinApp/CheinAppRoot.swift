@@ -189,6 +189,10 @@ public enum CheinApp {
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // studio2-test reads its draft by `draftID` and opens at `chapterID`; the play lane passes no other params.
+            if id == "studio2-test" {
+                return AnyView(L20PlayHost(pageID: id, state: state, params: params.filter { ["draftID", "chapterID"].contains($0.key) }).cheinRoleBoundary().cheinPageMarker(id))
+            }
             // The review host / previews have no notification behind a bare ticket link: they open the entry code itself.
             if CheinApp.previewHost, id == "ticket-detail" {
                 return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())

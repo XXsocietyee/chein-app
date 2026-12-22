@@ -21,8 +21,30 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+  # Seconds on Linux before minutes on a Mac: a typo such as `.chein(.headline)` (no such CheinTextStyle case) or a
+  # ratchet regression fails here, and 'app' (which needs this job) never takes a macOS runner. 'app' still runs the
+  # same two ratchets at its end.
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Design names (members no source declares)
+        run: python3 Tests/ContractChecks/check_design_names.py
+      - name: Native-rules and default-styling ratchets (counts only go down)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          exit $status
   app:
-    needs: gate
+    needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 90
@@ -81,6 +103,25 @@ jobs:
         with:
           name: Questify-sim-arm64-${{ steps.simapp.outputs.kind }}-${{ github.sha }}
           path: sim-app/*.zip
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+        continue-on-error: true
+      - name: Pack a small copy without debug symbols
+        id: smallapp
+        if: steps.simapp.outcome == 'success' && steps.simapp.outputs.kind == 'adhoc'
+        timeout-minutes: 8
+        run: |
+          mkdir -p small-app
+          tools/ci/pack_small_sim_app.sh DerivedData-App/Build/Products/Debug-iphonesimulator/Questify.app \
+            "small-app/Questify-sim-arm64-small-$GITHUB_SHA"
+        continue-on-error: true
+      - name: Upload the small copy
+        if: steps.smallapp.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Questify-sim-arm64-small-${{ github.sha }}
+          path: small-app/*
           compression-level: 0
           retention-days: 5
           if-no-files-found: error

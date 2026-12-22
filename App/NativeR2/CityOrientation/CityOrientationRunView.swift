@@ -17,7 +17,7 @@ private struct CityOrientationTeamsSinkKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The live run map listens to the teams the existing `TeamTrailSection` already polls.
+    /// The live run map listens to the teammates the existing `TeamTrailSection` already polls (teammates only).
     /// No second poller: the map only mirrors that section's last read.
     var cityOrientationTeamsSink: (([TeamTrailTeam]) -> Void)? {
         get { self[CityOrientationTeamsSinkKey.self] }
@@ -401,7 +401,7 @@ extension EnvironmentValues {
 
     private var controls: some View {
         HStack(spacing: 8) {
-            // Design pass roam (P6): the other teams on this route sit next to the map controls.
+            // Design pass roam (P6): teammates sharing their area sit next to the map controls.
             if !teammates.isEmpty {
                 // MP `.team-rail` (index.wxml:234-240, `onTeamRailTap` index.js:5925): pick a team and the map follows
                 // it; pick it again to stop.
@@ -867,7 +867,7 @@ extension EnvironmentValues {
     }
 }
 
-/// S9 large detent: teams sharing their route on this activity (Find My people rows).
+/// S9 large detent: teammates sharing their coarse area (Find My people rows).
 struct CityOrientationTeammatesSection: View {
     let teams: [TeamTrailTeam]
     /// Control points on the route; 0 shows the count only (comp-r1 C6 team progress).
@@ -893,8 +893,8 @@ struct CityOrientationTeammatesSection: View {
     }
 }
 
-/// Design pass roam (P6 other people are present): up to three team initials in their trail colours and
-/// "N 队在路上". One VoiceOver element. Reads the same `TeamTrailSection` poll as the map; sends nothing.
+/// Design pass roam (P6 other people are present): up to three teammate initials in their colours and
+/// "N 位队友在路上". One VoiceOver element. Reads the same `TeamTrailSection` poll as the map; sends nothing.
 struct CityOrientationTeamStack: View {
     let teams: [TeamTrailTeam]
     @ScaledMetric(relativeTo: .caption) private var faceSize: CGFloat = 24

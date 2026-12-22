@@ -24,6 +24,7 @@ public enum L20Play {
             "photo-missing", "photo-addr", "photo-account", "photo-check"
         ]),
         CheinPageSpec(id: "playkit-holder", title: "玩法", states: ["normal"]),
+        CheinPageSpec(id: "studio2-test", title: "试玩", states: ["gate", "walking", "quiz", "wrong", "hint", "solved", "report", "report-clean", "empty", "loading", "error", "signed-out"]),
         // proto topic-template/ar-3d.js (R2 rebuild zzz-r2-1219f-b.js; f-* import form zzzzz-forms-1219g).
         CheinPageSpec(id: "station-reveal", title: "显形", states: [
             "normal", "off", "marker", "privacy", "uploading", "converting", "review", "usdz", "heavy", "too-big",

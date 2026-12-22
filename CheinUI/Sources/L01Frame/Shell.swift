@@ -119,7 +119,9 @@ struct L01ShellBody: View {
 
     private var chatOnScreen: Bool { dockHiders.hidesDock }
 
-    private var hidesDock: Bool { session.hidesDock || chatOnScreen }
+    /// A pushed page that keeps the bar (R2) hides it again once it goes deeper in its own stack: those inner
+    /// pages are not on `L01Session.pagesKeepingDock`.
+    private var hidesDock: Bool { session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
 
     private var underID: String {
         if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
@@ -139,6 +141,8 @@ struct L01ShellBody: View {
                         .accessibilityHidden(true)
                         // U10d: the parallax page under the pushed one never sets the window's scheme.
                         .cheinRoleCovered()
+                        // QA-227: nor does its stack count as the one showing the app's top banner.
+                        .cheinCoveredForTopBanner()
                 }
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.

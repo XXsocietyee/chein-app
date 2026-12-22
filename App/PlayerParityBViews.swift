@@ -21,7 +21,8 @@ extension EnvironmentValues {
 extension AppSession {
     /// One queue per account and session epoch, as `analytics.js` keys its queue by account.
     var analyticsEventClient: AnalyticsEventClient? {
-        guard let service = playerGapService, let context = currentRuntimeDependencyContext else {
+        // No usage agreement on this device (never asked, refused or withdrawn): track nothing, send nothing.
+        guard UsageConsentEnvironment.policy.granted, let service = playerGapService, let context = currentRuntimeDependencyContext else {
             AnalyticsEventClientCache.client = nil; return nil
         }
         let epoch = context.session.epoch, account = context.session.accountID

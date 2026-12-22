@@ -309,6 +309,18 @@ public struct TeamAreaShareSession: Equatable, Sendable {
         }
     }
 
+    /// The server's `expiresAt` for this share. It may end sharing sooner than the local limit, never later: the
+    /// local limit (`ttl` from the player's own yes) always wins when the server's time is longer or missing.
+    public mutating func serverExpiry(_ at: Date?, now: Date) -> [TeamShareEffect] {
+        guard let at, let local = expiresAt, at < local else { return [] }
+        switch phase {
+        case .awaitingPeer: phase = .awaitingPeer(expiresAt: at)
+        case .sharing: phase = .sharing(expiresAt: at)
+        case .off, .ended: return []
+        }
+        return now >= at ? stop(.expired) : []
+    }
+
     /// An upload failed: the same area goes again on the next tick.
     public mutating func forgetLastUpload() { lastUploaded = nil }
 

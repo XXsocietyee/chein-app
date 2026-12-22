@@ -69,6 +69,12 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = NativeSessionLinkPage.request(link) {
+            // QA-310: `chein://mp/pages/club/detail/index?id=` (also a push tap or universal link to that page) opens the
+            // same native club page as `chein://club/<id>`, not the older reviewed sheet.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, link.page == PlayerLaunch.playerHomePage {
             // QA-232 / QA-231: a home link (and a hidden merchant/coop link that Lane G rewrote to home) selects the
             // native 首页 tab instead of opening the legacy home shell in the landing sheet.
@@ -125,5 +131,20 @@ enum NativeSessionLinkPage {
         case .poi, .roamSession: return nil
         }
         return CheinOpenRequest(page: page, params: ["id": String(target.id)])
+    }
+
+    /// Link keys of `pages/club/detail/index` that the native club page (L08 `club-detail`) has no entry for. It reads
+    /// only `id`: `tab` and `postId` are dropped (the page opens on its own default tab), and a `scan` / `owner` /
+    /// `scope` link (owner 扫码核销, owned-club picker) keeps the reviewed page, which owns those flows.
+    static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId"]
+    static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "owner", "scope"]
+
+    /// QA-310: a mini-program club-detail link with an id opens the same page and id as `chein://club/<id>`.
+    static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
+        guard link.page == ClubShareLink.page,
+              link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
+              let raw = link.query["id"], let id = Int(raw), String(id) == raw,
+              let target = NativeContentTarget(kind: .club, id: id) else { return nil }
+        return request(target)
     }
 }

@@ -180,6 +180,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
             // MP landing/index.js:175 / :204: 结果还没确认，请稍后查询 under 查询领取结果.
             content.actionError = appLocalized("mp.seats.unconfirmed", locale: .current)
         case .refused(let message, let buyOwn):
+            // QA-226: the server says the seat code itself is unknown or expired: the link's 链接已失效 state.
+            if link.kind == .seat, JourneySeatTokenFormat.isInvalidLinkRefusal(message) {
+                phase = .missing
+                return
+            }
             retainedGiftRequestID = nil
             retainedGiftKey = nil
             // MP landing `_claimSeat` / `_claimGift`: `res.msg || '领取失败'`.
@@ -219,6 +224,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
                 envelope = try await source.gift(token: link.token, sessionToken: session)
             case .seat:
                 // Seat codes have no anonymous read: the page only says what it is; the claim is the server's call.
+                // QA-226: a code that is not a server seat code, or whose own expiry has passed, is 链接已失效 at once.
+                guard JourneySeatTokenFormat.check(link.token, now: Date()) == .plausible else {
+                    phase = .missing
+                    return
+                }
                 var choices: JourneyEnvelope?
                 if let session, link.activityID != nil || link.topicID != nil {
                     choices = try? await source.choices(activityID: link.activityID,

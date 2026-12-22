@@ -76,6 +76,9 @@ public struct L01SignInForm: View {
 
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    /// QA-314: pushed on a navigation stack (topic 免费报名 → 登录城瘾) the page has the system back; the form then
+    /// draws no ‹ of its own. 我的 → 登录 (the frame's own stack, no system bar) keeps the form's ‹.
+    @Environment(\.cheinPushedPage) private var pushed
     @FocusState private var phoneFocus: Bool
     @State private var codeBusy = false
     @State private var loginBusy = false
@@ -203,6 +206,8 @@ public struct L01SignInForm: View {
                     if codeStep { codeFields } else if let region { phoneFields(region) } else { CheinFieldFooter(error: errorLine) }
                 }
                 .padding(.top, CheinFormMetrics.titleToFirstField)
+                // QA-315: at accessibility sizes Apple sign-in and the legal line scroll here; only the main button stays pinned.
+                CheinFormDockSlot()
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 2)
@@ -273,10 +278,16 @@ public struct L01SignInForm: View {
     }
 
     /// Back circle top-left (the code step goes back to the phone step first), help circle top-right (`fk-help`).
+    /// QA-314: one back control — the system back when the page is pushed, the form's ‹ otherwise. On the code step
+    /// 更换手机号 still returns to the number.
+    static func drawsOwnBack(pushed: Bool) -> Bool { !pushed }
+
     private var topBar: some View {
         HStack {
-            CheinBackButton {
-                if codeStep { codeStep = false } else { session.back() }
+            if Self.drawsOwnBack(pushed: pushed) {
+                CheinBackButton {
+                    if codeStep { codeStep = false } else { session.back() }
+                }
             }
             Spacer()
             if region != nil { CheinHelpButton { helpSheet = true } }

@@ -46,7 +46,8 @@ final class MetricKitReporter: NSObject, MXMetricManagerSubscriber, @unchecked S
     /// Sends the buffer, oldest first, in batches the server accepts. Stops at the first reply that says keep.
     func upload(_ upload: Upload) {
         queue.async {
-            guard !self.flushing else { return }
+            // Nothing is uploaded before the usage agreement, after a refusal, or after a withdrawal; the queue stays on disk.
+            guard !self.flushing, UsageConsentEnvironment.policy.granted else { return }
             let files = self.store.pending()
             guard !files.isEmpty else { return }
             self.flushing = true

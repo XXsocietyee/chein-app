@@ -327,6 +327,7 @@ import SwiftUI
                     try? await Task.sleep(nanoseconds: 20_000_000_000)
                 }
                 if Task.isCancelled { return }
+                if index > 0, !UsageConsentLocationGate.allows { break }
                 let captured = try? await captureFix()
                 if let captured { fixes.append(captured) }
             }

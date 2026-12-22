@@ -89,3 +89,51 @@ They don't conflict with #634's token values, so I left them in. #634's values a
 - **#626 + #599 `install`:** `launchBegan()` now runs on every `CheinAppRoot.init`. That is harmless (it guards itself), but after the first install the rest of `install` returns early for the same language. A language switch re-installs the routes as before.
 - **#615, #649 and #655** merged without conflicts but were written on older bases. Their new tests (`ExpiredSessionCooperationTests`, `MetricKitDiagnosticsUploadTests`, `L13TicketAccessTests`, fixture-page tests) have only been read here, never run.
 - **#579's `check_release_sample_data.py`** still reports baselines that could be lowered. They were left as they are; lowering them is for #579's author.
+
+## #613 (this branch only: `ui/batch-1222-b3-613`)
+
+- **Base:** the pushed `ui/batch-1222-b3` head `6fcdbb980abe7a6852fa700902e038c98d8c2d01`.
+- **Merged:** #613 @ `110f4a935`, merge commit `457aec648`. Another lead reads this merge before it can land.
+- `origin/ui/batch-drafts-1222` merge `ebfd181d7` was read for the PlayerParityBViews resolution and was not cherry-picked.
+
+### Conflicts
+
+| File | With | Resolution |
+|---|---|---|
+| `App/TeamTrailForegroundRecorder.swift` | #592 | #613's agreement check is inside #592's `static var access`: `guard UsageConsentLocationGate.allows else { return .notDetermined }`, then #592's `LocationAccess.make(...)` unchanged. `isAuthorized` stays #592's `access.isGranted`, so the recorder and `TeamTrailModel` (`access: { TeamTrailForegroundRecorder.access }`) both see it. Without the agreement nothing starts, and a running share ends through #592's `endReason` (not granted). `.notDetermined` matches #613's other providers ("not asked" until agreement). #613's `didUpdateLocations` guard auto-merged. |
+| `App/PlayerParityBViews.swift` | #614 | The agreement is asked once. The `policy.granted` guard in `analyticsEventClient`'s `isCurrent` closure appears once (#614's comment), plus #613's outer guard, as in `ebfd181d7`. `test_location_purpose_text.py` counts exactly two and passes. |
+| `App/UsageConsentGateView.swift` | #608 (BASE) | #608 deleted `UsageConsentSignInRequirement` (it is in #608's list). #613 only carried it as unchanged context, so it stays deleted. #613's new `UsageConsentLocationGate`, `UsageConsentLocationWindow` and `UsageConsentLocationSheet` are kept. The launch gate's `refused` handling auto-merged. No code references `UsageConsentSignInRequirement` (only old docs). |
+| `App/MetricKitReporter.swift` | #649 | #649 replaced `flush()` with `upload(_:)`, which `uploadPendingDiagnostics` calls after its own agreement + member + flag checks. #613's guard now sits inside `upload`'s queue block: `guard !self.flushing, UsageConsentEnvironment.policy.granted else { return }`. `UsageConsentEnvironment.policy` is not actor-isolated (it reads UserDefaults), so reading it on the reporter's queue is fine. |
+
+### My fix commits on this branch
+
+1. `4e39d5907` `fix(batch): walk kit's distance path waits for the usage agreement (#613, #628)`. `KitDistance` in `CheinUI/Sources/L20Play/KitNative.swift` was re-added by #628 (BASE) after #613 branched. It creates a `CLLocationManager`, asks for When-In-Use and starts updates without the agreement. #613's `test_every_location_read_waits_for_the_agreement` failed on that file. CheinUI cannot see App's gate, so:
+   - L20Play gets a `@MainActor public enum L20LocationAgreement { static var ensure: @MainActor () async -> Bool = { true } }`. The default is for CheinHost, previews and package tests.
+   - `L20PlayLiveRegistration.register` sets it to `UsageConsentLocationGate.ensure()`.
+   - `KitDistance.start()` awaits it before creating the manager. A refusal leaves the kit as it was (the next tap asks again), and `stop()` cancels a pending start.
+   - **Note:** the test checks for the text `UsageConsentLocationGate.` in the file. In a CheinUI file it can only appear in the doc comment that names what the app sets. The real gate is the hook.
+2. `496437dab` `fix(batch): #613's diagnostics check reads #649's upload(_:) (#613, #649)`. `test_diagnostics_and_analytics_wait_for_the_agreement` split on `private func flush()`, which #649 removed. It now reads `func upload(_ upload: Upload)`. The assertion (`UsageConsentEnvironment.policy.granted` in that body) is unchanged.
+
+### Checks on this branch
+
+| Check | Result |
+|---|---|
+| `generate_project.py` | no change (#613 adds no App/Core source) |
+| `check_test_shards.py` | 910 classes, 0 errors, 0 warnings |
+| native-rules / default-styling with baselines | both `ratchet: PASS` |
+| `check_privacy_manifest.py`, `check_info_plist_usage.py`, `check_release_excludes.py`, `check_release_sample_data.py` | all PASS (`NSLocationWhenInUse` text changed by #613 in `Config/Base.xcconfig` + `InfoPlist.xcstrings`) |
+| `test_release_hygiene_checkers.py` | OK |
+| `test_location_purpose_text.py`, `test_wp11_session_location.py`, `test_o9_location_privacy.py`, `test_owner_games_untouched.py`, `test_city_games_channel.py` | all pass |
+| contract ratchet | ran 6116; 315 failing. That is the 316 of `ui/batch-1222-b3` minus `test_home_city_location_consent…test_card_primes_honestly_with_one_primary_and_a_quiet_not_now`, which #613 fixes. No new failure (after the two fixes; on the bare merge commit there were exactly the two failures they fix). |
+
+- **Parsing:** the 41 changed files parse (`.xcstrings` with no duplicate keys), and `#if` is balanced.
+- **Duplicates:** no new duplicate type or member compared with `ui/batch-1222-b3`. No #608 type in the added lines (`UsageConsentSignInRequirement` stays deleted).
+- **APIs that #613 uses:** `SessionLocationHoldLedger.activePurposes` / `revoke(_ purpose:)`, `CYPermissionSystemPrompt.notePrimed`, `RegionalLaunchConfiguration.market`, `cySheet(isPresented:onDismiss:content:)`, `UsageConsentGateDecision.showAtLaunch(granted:signedIn:refused:)`, and `L15SettingsData.privacyConsentGranted` / `privacyDecline()` (`CheinDataL15SettingsLive`). All exist here.
+- **Consent:** #614 and #649 are still gated as on `ui/batch-1222-b3`. #613 adds the agreement to diagnostics (`upload`), analytics (outer guard) and every location read.
+- **Games:** `proto/games` is untouched.
+
+### Worth a look
+
+- **Fix 1 is a new seam** in L20Play, made by the batch builder: a public static closure on a `@MainActor` enum, set once at registration. The walk kit's distance path can now show the usage agreement on the tap that starts it (and on the automatic fallback right after Motion & Fitness is refused at its prompt, which follows the same tap).
+- **TeamTrail `.notDetermined` without the agreement:** `PlayerGapViews` shows its not-authorized state (`!TeamTrailForegroundRecorder.isAuthorized`) until the person agrees, the same as #613's own `isAuthorized` did.
+- **`App/MetricKitReporter.swift`:** two gates now, `uploadPendingDiagnostics` (main actor) and `upload` (queue). A withdrawal between them keeps the buffer on disk.

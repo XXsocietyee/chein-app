@@ -62773,6 +62773,57 @@
         }
       }
     },
+    "compliance.apple.wrongAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Apple ID doesn't belong to this account. Verify again with the Apple ID you signed up with."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Apple ID 不属于当前账号，请使用注册时的 Apple ID 重新验证。"
+          }
+        }
+      }
+    },
+    "compliance.apple.nonceUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple verification can't start right now. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法开始 Apple 身份验证，请稍后重试。"
+          }
+        }
+      }
+    },
+    "compliance.wechatApp.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat verification didn't go through. Verify again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信身份验证未通过，请重新验证。"
+          }
+        }
+      }
+    },
     "compliance.back": {
       "localizations": {
         "en": {
@@ -104675,13 +104726,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld team on the route"
+                  "value": "%lld teammate on the route"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld teams on the route"
+                  "value": "%lld teammates on the route"
                 }
               }
             }
@@ -104690,7 +104741,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 队在路上"
+            "value": "%lld 位队友在路上"
           }
         }
       }
@@ -212706,7 +212757,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teams"
+            "value": "Teammates"
           }
         },
         "zh-Hans": {
@@ -252314,13 +252365,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on location to share your approximate area with teams in this session."
+            "value": "Turn on location so your teammates can see your approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启定位后才会与同场队伍共享你的大致位置"
+            "value": "开启定位后，队友才能看到你的大致位置"
           }
         }
       }
@@ -252331,13 +252382,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let teams in this session see my approximate area"
+            "value": "Let my teammates see my approximate area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让同场队伍看到我的大致位置"
+            "value": "让队友看到我的大致位置"
           }
         }
       }
@@ -252399,13 +252450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team areas"
+            "value": "Teammates' areas"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同场位置"
+            "value": "队友位置"
           }
         }
       }

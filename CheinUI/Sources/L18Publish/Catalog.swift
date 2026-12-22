@@ -6,6 +6,11 @@ public enum L18Publish {
     /// Contract order. Titles and states are the prototype registrations in proto/pages.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
+            id: "studio2-place",
+            title: "选地点",
+            states: ["normal", "moving", "searching", "empty", "offline", "loading", "error", "signed-out"]
+        ),
+        CheinPageSpec(
             id: "publish-template",
             title: "创建节点玩法",
             states: ["normal", "loading", "error", "empty", "failed", "signed-out"]
@@ -130,6 +135,8 @@ public struct L18PublishScreen: View {
             }
         case "ar-import":
             ARModelImportScreen(state: state)
+        case "studio2-place":
+            Studio2PlaceScreen(state: state, params: params)
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }

@@ -71,25 +71,32 @@ struct L19GameShell: View {
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
     @State private var gaveUp = false
+    /// City Orienteering only: pauses the game while the channel page is open.
+    @ObservedObject private var city = CheinCityShell.shared
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
     }
 
-    /// City Fog keeps the plain fog map. A review nav state wins over whatever the page just posted.
+    /// ui-1 team-panel: the three 城市定向 pages are the owner's theme-world game, which has its own navigation in the
+    /// Dynamic Island. The app draws no 开始导航, turn-by-turn sheet or island over it; it adds only the 队伍 button.
+    private var orientGame: Bool {
+        model.pageID == "play-session" || model.pageID == "orienteering" || model.pageID == "orient-world"
+    }
+
+    /// City Fog keeps the plain fog map; 城市定向 navigates inside the game. A review nav state wins over whatever the
+    /// page just posted (Monopoly).
     private var islandLive: L19NavLive? {
-        if model.pageID == "city-fog" { return nil }
+        if model.pageID == "city-fog" || orientGame { return nil }
         if let reviewPhase {
             return L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase).live(phase: reviewPhase)
         }
         return webLive
     }
 
-    /// zz-games.js pins 开始导航 over the theme-world game, and zzz-1219c-play-menu.js draws a glass 更多 pill that opens
-    /// the in-play tools; both only outside the nav states. Monopoly and City Fog keep their own in-game HUD.
-    private var showsPlayHUD: Bool {
-        (model.pageID == "play-session" || model.pageID == "orienteering" || model.pageID == "orient-world") && reviewPhase == nil
-            && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
+    /// The 队伍 button over 城市定向 (B1 / B2), except under the audit overlay. Monopoly and City Fog keep their own HUD.
+    private var showsTeamPanel: Bool {
+        orientGame && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
     }
 
     private var monopolyNav: String? {
@@ -121,7 +128,49 @@ struct L19GameShell: View {
         """
     }
 
+    /// 城市定向 from the games list or the theme-world home, in a signed-in visit: the channel button may stand over the game.
+    private var hostsChannel: Bool {
+        #if os(iOS)
+        sessionPage != nil && CheinCityShellRules.hosts(model.pageID)
+        #else
+        false
+        #endif
+    }
+
+    /// Room for the navigation bar above a page that draws its own first row there: both maps their first counter, 城市定向 its
+    /// title row with sound, music and the bag. Under the bar that row is dimmed.
+    private var barInset: CGFloat {
+        switch model.pageID {
+        case "city-fog", "monopoly": return CheinHit.minimum + CheinRadius.s
+        default: return CheinCityShellRules.hosts(model.pageID) ? CheinHit.minimum + CheinRadius.s : 0
+        }
+    }
+
     private var frame: some View {
+        game
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cheinGround(.settings)
+            .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
+                                  asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
+            // zzz-1219c-play-menu.js: team-pos / board / station open their sheet on arrival (the 队伍 sheet owns the rest).
+            .task(id: model.state) { model.openPlayMenuState() }
+            // A game that gave up must not keep the next game of the same shell on the "missing" page.
+            .onChange(of: model.pageID) { gaveUp = false }
+            .onChange(of: city.held) { runGame() }
+    }
+
+    /// The game pauses while a page of the app is in front of it (`cheinHoldsCityGame`) and goes on from the same point.
+    private func runGame() {
+        #if canImport(WebKit)
+        if city.held {
+            L19GameKeeper.shared.cover()
+        } else {
+            L19GameKeeper.shared.uncover()
+        }
+        #endif
+    }
+
+    private var game: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
@@ -129,8 +178,7 @@ struct L19GameShell: View {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
                           onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
                           pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
-                    // Both maps draw their first counter under the navigation bar's Close.
-                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
+                    .padding(.top, barInset)
                     .ignoresSafeArea()
                     .cheinFrameMeter(.web)
                     .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
@@ -140,7 +188,7 @@ struct L19GameShell: View {
             #else
             missing
             #endif
-            if let reviewPhase, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
+            if let reviewPhase, !orientGame, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
                 let preset = L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase)
                 L19TurnSheet(phase: reviewPhase, preset: preset, onEnd: endNav, onBegin: beginNav, onResume: resumeNav)
             }
@@ -151,14 +199,13 @@ struct L19GameShell: View {
                 L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
                     .frame(maxWidth: .infinity)
             }
-            if model.pageID == "play-session", reviewPhase == nil, !L19AuditOverlay.applies(model.state) {
-                // zz-team-broadcast.js: the glass 广播 pill (and a pinned broadcast) over the game, outside the nav states.
-                L19PlayMenuOverlay()
-            }
-            if showsPlayHUD {
-                // the reference draws the glass 更多 pill over play-session only; orienteering keeps just 开始导航
-                L19GamePlayHUD(showsTools: model.pageID == "play-session") {
-                    if model.pageID == "orient-world" { model.openWorldTurnNav() } else { resumeNav() }
+            if showsTeamPanel {
+                // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
+                // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
+                if hostsChannel {
+                    L19CityCorner(pageID: model.pageID)
+                } else {
+                    L19TeamPanelOverlay()
                 }
             }
             if sessionPage != nil {
@@ -169,17 +216,12 @@ struct L19GameShell: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.leading, CheinRadius.s)
+                    // 城市定向: below the game's own title row.
+                    .padding(.top, CheinCityShellRules.hosts(model.pageID) ? barInset : 0)
                     .allowsHitTesting(false)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cheinGround(.settings)
-        .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
-                              asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
-        // zzz-1219c-play-menu.js: menu / contact / holding / team-pos / board / station open their sheet on arrival.
-        .task(id: model.state) { model.openPlayMenuState() }
-        // A game that gave up must not keep the next game of the same shell on the "missing" page.
-        .onChange(of: model.pageID) { gaveUp = false }
     }
 
     private func endNav() {
@@ -243,62 +285,6 @@ struct L19GameShell: View {
             )
             .frame(maxHeight: CheinSpace.rowHeight * 5)
             .padding(.bottom, CheinSpace.sectionTop)
-        }
-    }
-}
-
-/// The prototype's controls over the embedded theme-world game (zz-games.js pinStart: 开始导航 at top 108 / right 16,
-/// height 44, primary; zzz-1219c-play-menu.js: glass 更多 pill bottom-leading). Buttons, never swipes (owner).
-private struct L19GamePlayHUD: View {
-    @EnvironmentObject private var model: L19Session
-    @Environment(\.cheinLang) private var lang
-    var showsTools = true
-    let onStartNav: () -> Void
-
-    var body: some View {
-        ZStack {
-            Button {
-                model.pulse(.light)
-                onStartNav()
-            } label: {
-                Text(L19Copy.startNav.text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryFill, in: Capsule())
-            }
-            .buttonStyle(L19Press())
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, 108)
-            .padding(.trailing, CheinSpace.side)
-            .ignoresSafeArea(edges: .top)
-
-            if showsTools {
-            Button {
-                model.sheet = .tools
-                model.pulse()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "ellipsis")
-                        .font(.chein(.footnote, weight: .bold))
-                        .accessibilityHidden(true)
-                    Text(L19Copy.tools.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, 14)
-                .frame(minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(CheinColor.separator, lineWidth: 0.5))
-                .modifier(L19GlassIn())
-            }
-            .buttonStyle(L19Press())
-            .accessibilityLabel(Text(L19Copy.tools.text(lang)))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, CheinSpace.side)
-            .padding(.bottom, CheinRadius.xs)
-            }
         }
     }
 }
@@ -374,6 +360,7 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
         reported = false
         started?.end()
         counter?.loaded()
+        L19GameKeeper.shared.loaded(webView)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

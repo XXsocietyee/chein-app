@@ -163,6 +163,7 @@ import UIKit
     private var active: Bool { !stopped && permitted() && foreground() }
     func sample() async throws -> PersonalLocationShareSample {
         guard active, servicesEnabled(), pending == nil else { throw PersonalLocationShareFailure.providerUnavailable }
+        guard UsageConsentLocationGate.allows else { throw PersonalLocationShareFailure.existingLocationPermissionRequired }
         try Task.checkCancellation()
         let id = UUID()
         return try await withTaskCancellationHandler(operation: {

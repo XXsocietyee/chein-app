@@ -1465,6 +1465,7 @@ struct L20Router: View {
         case "playkit-holder": PlaykitHolderPage()
         case "station-reveal": StationRevealPage()
         case "ar-reveal": ARRevealPage()
+        case "studio2-test": Studio2TestPage()
         default:
             CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
                 .environment(\.cheinLocalBack, codeBack.map { back in { @MainActor @Sendable in back() } })

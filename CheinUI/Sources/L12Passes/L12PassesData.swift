@@ -329,6 +329,10 @@ public protocol L12PassesData: AnyObject {
 enum L12Live {
     @MainActor static var data: L12PassesData? { CheinData.resolve(L12PassesData.self) }
 
+    /// QA-218 OWNER RULE: iOS v1 sells no passes. The live pass detail shows 通行证暂未开放: no price, no 购买 or
+    /// 登录后购买, and no product read, whatever the server answers.
+    static let passesSoldOnIOS = false
+
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
 
     static func product(_ value: L12LiveProduct) -> L12Product {
