@@ -380,6 +380,8 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // QA-273: an expired or ended session also drops the account's blocked-member list, so no page keeps it.
             .onChange(of: session.account == nil) { _, signedOut in
                 if signedOut { open = nil; CheinBlocked.shared.replace([]) }
+                // #791: a notification tap still waiting at sign-out never opens the old account's page for the next person.
+                if signedOut { _ = QuestAppIntentInbox.shared.take() }
             }
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
