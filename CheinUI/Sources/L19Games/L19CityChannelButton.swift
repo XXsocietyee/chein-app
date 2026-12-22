@@ -13,15 +13,13 @@ struct L19CityCorner: View {
     var body: some View {
         if play.available {
             ZStack(alignment: .top) {
-                // One column with the game's own round button (`.sidebtn`: 46 pt, 12 from the right, 96 from the bottom), 10 pt
-                // above it. Bottom left would lie on the pet's text field. Hidden, not removed, while the game's panel is
-                // open: removing it means "the player left" (L19CityVisitMark).
+                // Hidden, not removed, while the game's panel is open: removing it means "the player left" (L19CityVisitMark).
                 L19CityChannelButton(pageID: pageID)
                     .opacity(gameBack.now.panel ? 0 : 1)
                     .allowsHitTesting(!gameBack.now.panel)
                     .accessibilityHidden(gameBack.now.panel)
-                    .padding(.trailing, 12)
-                    .padding(.bottom, 96 + 46 + 10)
+                    .padding(.trailing, L19GameColumn.trailing)
+                    .padding(.bottom, L19GameColumn.bottom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 L19CityInviteNotice(visit: CheinCityShell.Visit(pageID: pageID, lang: lang))
                     // Below the back button and the game's first row.
@@ -66,7 +64,7 @@ struct L19CityChannelButton: View {
             open = true
         } label: {
             // The size of the game's round button under it; the kit's style keeps at least 44 pt.
-            Image(systemName: "bubble.left.and.bubble.right").frame(width: 46, height: 46)
+            Image(systemName: "bubble.left.and.bubble.right").frame(width: L19GameColumn.size, height: L19GameColumn.size)
         }
             .buttonStyle(CheinPaperGlassStyle())
             .overlay(alignment: .topTrailing) { number }

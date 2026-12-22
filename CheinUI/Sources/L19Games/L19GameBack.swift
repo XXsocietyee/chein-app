@@ -18,6 +18,14 @@ struct L19GameChrome: Equatable {
     var panel = false
 }
 
+/// Where the app's one round button stands over City Orienteering: in one column with the game's own round button (`.sidebtn`:
+/// 46 pt, 12 from the right, 96 from the bottom), 10 pt above it. Bottom left lies on the pet's text field.
+enum L19GameColumn {
+    static let size: CGFloat = 46
+    static let trailing: CGFloat = 12
+    static let bottom: CGFloat = 96 + 46 + 10
+}
+
 enum L19GameBack {
     static let channel = "cheinBack"
 

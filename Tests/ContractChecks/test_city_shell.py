@@ -131,10 +131,17 @@ class CityShell(unittest.TestCase):
         self.assertEqual(shell.count('L19GameBackRelay.continued('), 2)
 
     def test_the_channel_button_stands_over_the_games_own(self):
-        corner = body(code(BUTTON), 'struct L19CityCorner: View')
-        for word in ['.padding(.trailing, 12)', '.padding(.bottom, 96 + 46 + 10)', 'alignment: .bottomTrailing', '.opacity(gameBack.now.panel ? 0 : 1)']:
-            self.assertIn(word, corner)
-        self.assertIn('.buttonStyle(CheinPaperGlassStyle())', body(code(BUTTON), 'struct L19CityChannelButton: View'))
+        column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')
+        for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96 + 46 + 10']:
+            self.assertIn(word, column)
+        # the 队伍 button stands in the same place in the same style: only one of the two is on screen
+        team = body(code('CheinUI/Sources/L19Games/L19TeamPanel.swift'), 'struct L19TeamPanelOverlay: View')
+        for place in [body(code(BUTTON), 'struct L19CityCorner: View'), team]:
+            for word in ['L19GameColumn.trailing', '.padding(.bottom, L19GameColumn.bottom)', 'alignment: .bottomTrailing', '.opacity(gameBack.now.panel ? 0 : 1)']:
+                self.assertIn(word, place)
+        for button in [body(code(BUTTON), 'struct L19CityChannelButton: View'), team]:
+            self.assertIn('.buttonStyle(CheinPaperGlassStyle())', button)
+            self.assertIn('.frame(width: L19GameColumn.size, height: L19GameColumn.size)', button)
 
     def test_the_close_rules_survive(self):
         shell = code(SHELL)
