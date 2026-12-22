@@ -261,7 +261,8 @@ extension PlayAdvancedView {
                     PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract,
                         stationQuestion: stationQuestion, stationName: stationName, stationPassText: stationPassText,
                         submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
-                        segment: segment, nodeID: model.state?.nodeID)
+                        segment: segment, nodeID: model.state?.nodeID,
+                        answerSource: PlayKitAnswerSource.resolve(segment: segment, playKit: model.state?.playKit ?? .null))
                         .padding()
                         .nativeGameStageSurface(.qadark) // G8-kits: MP hangman stage skin="qadark"
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }

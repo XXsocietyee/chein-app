@@ -302,6 +302,7 @@ extension PlayKitScreen {
                     Text(fallback).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
                 }
+                if let source = answerSource { PlayKitAnswerSourceLabel(source: source, key: kind.rawValue) }
                 if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
                     nativeTitleText.cyText(.pageTitle)
                         .foregroundStyle(CYDS.Tone.text)
