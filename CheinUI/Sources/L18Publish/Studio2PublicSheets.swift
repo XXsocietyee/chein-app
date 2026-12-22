@@ -360,8 +360,8 @@ struct Studio2PublicSheetView: View {
                     .accessibilityAddTraits(store.region == r.code ? [.isSelected] : [])
                 }
                 if rows.isEmpty {
-                    // The system search-empty view: its wording is the system's.
-                    ContentUnavailableView.search(text: query)
+                    // Same search-empty state as studio2-place (owner, 22 Dec): every empty state is `L18Cuv`.
+                    L18Cuv(icon: "magnifyingglass", title: CheinCopy(zh: "未找到「\(query)」", en: "No results for \"\(query)\""))
                 }
             }
             .padding(.vertical, CheinRadius.xs)
