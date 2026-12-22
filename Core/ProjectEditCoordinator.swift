@@ -289,6 +289,28 @@ public struct ProjectEditContinuation {
             messageKey = "projectEdit.localSaved"; return true
         } catch { messageKey = "projectEdit.localFailed"; return false }
     }
+    /// publish-topic (ui2 1222): a new-topic editor whose create or cloud draft the server acknowledged with a topic id
+    /// starts the next new topic on a fresh draft identity. The acknowledged record stays on disk under its own
+    /// identity; an unknown, pending or unacknowledged send is never released, so this cannot open a second create
+    /// for the same draft. The caller decides that the acknowledged topic is finished (published, in review, or kept
+    /// as a cloud draft the user chose to leave).
+    @discardableResult public func startNextNewTopic() -> Bool {
+        synchronizeSession()
+        guard initial.topicID == nil, state == .acknowledged, !isBusy, !hasUnconfirmedChapterRemoval,
+              let session = capturedSession, session == currentSession(), let pending,
+              pending.serverAcknowledged == true, pending.completedTopicID != nil else { return false }
+        do {
+            let fresh = try ProjectEditDraftIdentity()
+            var blank = ProjectEditDraft(product: initial.draft.product); blank.owner = initial.draft.owner
+            // Moves the active new-draft pointer (save), then drops the blank envelope (the pointer stays).
+            try store.save(blank, session: session, identity: fresh)
+            try store.remove(session: session, identity: fresh)
+            if isolatedDraftIdentity != nil { isolatedDraftIdentity = fresh }
+            generation += 1; identity = fresh; self.pending = nil; restore = .missing; confirmation = nil; issues = []
+            snapshot = initial; state = .idle; messageKey = nil
+            return true
+        } catch { return false }
+    }
     public var canSaveCloudDraft: Bool { snapshot?.scope == .full && (snapshot?.topicID == nil || snapshot?.isServerDraft == true) }
     public var canSubmitServerDraft: Bool { snapshot?.scope == .full && snapshot?.topicID != nil && snapshot?.isServerDraft == true }
     public var savedCloudDraft: Bool { capturedSession == currentSession() && pending?.ownerKey == currentSession()?.ownerKey && pending?.serverRequestCommitted == true && pending?.payload["saveDraft"] == .number(1) }

@@ -242,6 +242,14 @@ extension L18PublishLive {
         // An earlier send whose outcome is unknown keeps the editor locked: never send a second create.
         if coordinator.isLocked { return .unknown }
         guard let baseline = coordinator.snapshot else { return .failed(message: Self.l18Text(coordinator.messageKey)) }
+        let wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: coordinator, session: session)
+        return await l18SubmitWire(wire, coordinator: coordinator)
+    }
+
+    /// The page's draft in the project editor's wire shape, on top of `baseline` (fields the page has no input for
+    /// keep the baseline's values). Shared by 发布主题 and publish-topic's save / send (CheinDataL18TopicSendLive).
+    func l18Wire(_ draft: L18TopicDraft, baseline: ProjectEditSnapshot, coordinator: ProjectEditCoordinator,
+                 session: AppSession) async -> ProjectEditDraft {
         var wire: ProjectEditDraft = baseline.draft
         wire.name = draft.name
         wire.description = draft.about
@@ -287,6 +295,10 @@ extension L18PublishLive {
             tickets.append(ticket)
         }
         wire.tickets = tickets
+        return wire
+    }
+
+    private func l18SubmitWire(_ wire: ProjectEditDraft, coordinator: ProjectEditCoordinator) async -> L18TopicSubmitResult {
         coordinator.prepare(wire)
         if !coordinator.issues.isEmpty {
             var labels: [String] = []

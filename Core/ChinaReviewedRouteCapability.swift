@@ -419,6 +419,8 @@ public enum ChinaReviewedRouteCapability {
         "/api/topic/chapter/supply-terms",
         "/api/topic/host-qrcode",
         "/api/topic/free-explore/visit-config",
+        // publish-topic (ui2 1222): the route's country before its cloud draft is published (TopicPlaceCountry).
+        "/api/template/topic-template/place-country",
         // P2-6 (function audit 11-28): r3 serves publish-status (ApiTopicStateKeyController.java:267) and the
         // edit-request receipts (ApiAppGapsTopicController.java:68-75), so production grants them too.
         "/api/topic/edit-requests/read",

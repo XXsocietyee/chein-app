@@ -1314,7 +1314,7 @@ enum ReviewedPlayerReadRoute {
                 .union(served("GET", [FreeExplorationVisitConfigService.path])), // C-F6 MP-first
             .projectWrite: served("POST", ["api/topic/create", "api/topic/update", "api/topic/v2/create", "api/topic/v2/update",
                                            ProjectEditRequestContract.submitPath, ProjectEditRequestContract.resumePostProcessingPath,
-                                           FreeExplorationVisitConfigService.path]),
+                                           FreeExplorationVisitConfigService.path, TopicPlaceCountry.path]),
             .projectPublicationRead: served("GET", [TopicPublicationPath.check, TopicPublicationPath.status])
         ]
     }

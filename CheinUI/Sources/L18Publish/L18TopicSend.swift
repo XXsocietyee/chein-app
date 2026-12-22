@@ -1,0 +1,284 @@
+import CheinDesign
+import CheinRoute
+import Foundation
+
+// publish-topic (ui2 1222): how the page saves and sends a route. The app's provider (`L18PublishLive`,
+// App/CheinDataL18TopicSendLive.swift) does the work through the project editor's own coordinator; previews,
+// CheinHost and tests resolve no provider (or a test double) and keep the prototype behaviour.
+
+/// Where a saved draft is kept.
+public enum L18TopicDraftPlace: String, Sendable, Equatable, Codable {
+    case device
+    case cloud
+}
+
+/// A saved draft the page can offer when it opens.
+public struct L18TopicSavedDraft: Sendable, Equatable {
+    /// The page's own form (`L18TopicForm.archive`), never holding the real name or the ID number.
+    public var page: Data?
+    /// The same draft in wire shape, for when `page` can't be read back (an older form version).
+    public var draft: L18TopicDraft
+    public var place: L18TopicDraftPlace
+    /// The cloud draft's topic id (nil for a draft kept on this device only).
+    public var topicID: Int?
+
+    public init(page: Data?, draft: L18TopicDraft, place: L18TopicDraftPlace, topicID: Int?) {
+        self.page = page
+        self.draft = draft
+        self.place = place
+        self.topicID = topicID
+    }
+}
+
+public enum L18TopicDraftSaveResult: Sendable, Equatable {
+    /// Saved; `place` is where it is kept now (`.device` when the cloud copy was not confirmed).
+    case saved(L18TopicDraftPlace, topicID: Int?)
+    case signedOut
+    /// Nothing was saved.
+    case failed
+}
+
+/// The publishing steps, in order. A retry continues from the step that did not complete.
+public enum L18TopicStep: String, Sendable, Equatable {
+    case identity
+    case draft
+    case country
+    case publish
+}
+
+/// What the server says after publishing.
+public enum L18TopicOutcome: String, Sendable, Equatable {
+    /// Approved at once and visible to players.
+    case published
+    /// Waiting for review.
+    case inReview
+    /// Accepted but not visible to players (held by the server, or approved and hidden).
+    case held
+}
+
+public enum L18TopicSendResult: Sendable, Equatable {
+    case sent(L18TopicOutcome, topicID: Int)
+    case signedOut
+    /// The editor's own validation stopped it; each line names a field (zh).
+    case invalid(missing: [String])
+    /// Not allowed for this account or build; `message` is the reason when there is one.
+    case blocked(message: String?)
+    /// `step` did not complete; the draft stays and a retry continues from `step`. `topicID` is the cloud draft
+    /// created so far (the page sends it back on the retry, so no second route is created).
+    case failed(step: L18TopicStep, topicID: Int?, network: Bool, message: String?)
+    /// `step` was sent but its answer is unknown. Never shown as failed or as sent.
+    case unconfirmed(step: L18TopicStep, topicID: Int?)
+    /// A priced route needs the publisher's registration first.
+    case identityNeeded
+    /// This route opened view only.
+    case readOnly
+}
+
+/// 发布者实名 status for the signed-in account.
+public enum L18PublisherIdentityStatus: Sendable, Equatable {
+    /// Outside mainland China, or this build has no registration.
+    case notRequired
+    case registered
+    case unregistered
+    /// This account can't register here (no access for its role or build).
+    case unavailable
+    case failed(network: Bool)
+    /// An earlier registration's answer is unknown; no second registration is sent.
+    case unconfirmed
+}
+
+/// The registration form. Never logged, never stored: its descriptions are redacted.
+public struct L18PublisherRegistration: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var name: String
+    public var idNumber: String
+    public var consent: Bool
+
+    public init(name: String, idNumber: String, consent: Bool) {
+        self.name = name
+        self.idNumber = idNumber
+        self.consent = consent
+    }
+
+    public var description: String { "L18PublisherRegistration(redacted)" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(self, children: [:]) }
+}
+
+public enum L18PublisherRegisterResult: Sendable, Equatable {
+    case registered
+    /// The server refused (input or consent).
+    case rejected
+    case failed(network: Bool)
+    /// Sent, answer unknown: no second registration until the status is read again.
+    case unconfirmed
+    case unavailable
+    case signedOut
+}
+
+/// The consent wording, as the app's registration view shows it (a legal text: kept complete).
+public struct L18PublisherConsent: Sendable, Equatable {
+    public var text: CheinCopy
+
+    public init(text: CheinCopy) {
+        self.text = text
+    }
+
+    /// Same words as `consent` in Resources/PublisherIdentityRegistration.xcstrings.
+    public static let standard = L18PublisherConsent(text: CheinCopy(
+        zh: "我单独同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示。",
+        en: "I separately consent to providing my real name and ID number to Chein solely for publisher identity checks, without public display."))
+}
+
+/// An existing route opened in publish-topic (`topicId`): its loaded content in wire shape.
+public struct L18TopicEditSeed: Sendable, Equatable {
+    public var topicID: Int
+    public var draft: L18TopicDraft
+    /// The route is still a cloud draft (publishing it is the draft's first publish).
+    public var isCloudDraft: Bool
+    /// The page can't edit everything in this route without losing content: it opens view only.
+    public var readOnly: Bool
+    /// A saved page form for this route (restored instead of `draft` when present).
+    public var page: Data?
+
+    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, page: Data? = nil) {
+        self.topicID = topicID
+        self.draft = draft
+        self.isCloudDraft = isCloudDraft
+        self.readOnly = readOnly
+        self.page = page
+    }
+}
+
+extension L18PublishData {
+    public var l18AccountKey: String? { nil }
+    public func l18PublisherIdentity() async -> L18PublisherIdentityStatus { .notRequired }
+    public func l18PublisherConsentText() -> L18PublisherConsent { .standard }
+    public func l18RegisterPublisher(_ registration: L18PublisherRegistration) async -> L18PublisherRegisterResult { .unavailable }
+    public func l18TopicNeedsIdentity(_ draft: L18TopicDraft) -> Bool { false }
+    public func l18SavedTopicDraft() async -> L18TopicSavedDraft? { nil }
+    public func l18SaveTopicDraft(_ draft: L18TopicDraft, page: Data, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicDraftSaveResult {
+        .failed
+    }
+    public func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?,
+                             loaded: L18TopicDraft?) async -> L18TopicSendResult {
+        .blocked(message: nil)
+    }
+    public func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed> { .empty }
+}
+
+/// Page-side rules for publish-topic's saving and sending (kept out of the view so they can be tested).
+enum L18TopicSend {
+    /// `publish-topic?topicId=` (or `id=` when the link carries no `clubId`: the club page sends its own id as `id`).
+    static func topicID(_ params: [String: String]) -> Int? {
+        if let id = positive(params["topicId"]) { return id }
+        if params["clubId"] == nil, let id = positive(params["id"]) { return id }
+        return nil
+    }
+
+    private static func positive(_ raw: String?) -> Int? {
+        guard let raw, let value = Int(raw.trimmingCharacters(in: .whitespaces)), value > 0 else { return nil }
+        return value
+    }
+
+    /// The draft's country (`L18TopicDraft.countryCode`, added by the route-content work). Read by name so this
+    /// file builds with and without that field; nil until it exists.
+    static func countryCode(of draft: L18TopicDraft) -> String? {
+        for child in Mirror(reflecting: draft).children where child.label == "countryCode" {
+            if let value = child.value as? String { return value }
+            if let value = child.value as? String? { return value }
+        }
+        return nil
+    }
+
+    /// The words after 保存草稿: they say where the draft is now, never the cloud when only the device has it.
+    static func savedWords(_ place: L18TopicDraftPlace) -> CheinCopy {
+        switch place {
+        case .device: return CheinCopy(zh: "已保存到本机", en: "Saved on this device")
+        case .cloud: return CheinCopy(zh: "已保存到云端", en: "Saved to the cloud")
+        }
+    }
+
+    /// The name-row save chip.
+    static func chipWords(_ place: L18TopicDraftPlace?) -> CheinCopy {
+        switch place {
+        case .cloud: return CheinCopy(zh: "已存云端", en: "Saved to cloud")
+        case .device: return CheinCopy(zh: "已存本机", en: "Saved on this device")
+        case nil: return CheinCopy(zh: "未保存", en: "Not saved")
+        }
+    }
+
+    /// The draft banner after 保存草稿.
+    static func bannerWords(_ place: L18TopicDraftPlace) -> CheinCopy {
+        switch place {
+        case .device: return CheinCopy(zh: "草稿已保存到本机", en: "Draft saved on this device")
+        case .cloud: return CheinCopy(zh: "草稿已保存到云端", en: "Draft saved to the cloud")
+        }
+    }
+
+    static func stepWords(_ step: L18TopicStep) -> CheinCopy {
+        switch step {
+        case .identity: return CheinCopy(zh: "实名登记", en: "Identity registration")
+        case .draft: return CheinCopy(zh: "云端草稿", en: "Cloud draft")
+        case .country: return CheinCopy(zh: "国家或地区", en: "Country or region")
+        case .publish: return CheinCopy(zh: "发布", en: "Publishing")
+        }
+    }
+
+    /// The failed banner's line: which step did not complete.
+    static func failureWords(step: L18TopicStep, network: Bool, message: String?) -> CheinCopy {
+        if network { return CheinCopy(zh: "网络异常", en: "Network error") }
+        let name = stepWords(step)
+        if let message, !message.isEmpty {
+            return CheinCopy(zh: "\(name.zh)未成功：\(message)", en: "\(name.en) didn't complete: \(message)")
+        }
+        return CheinCopy(zh: "\(name.zh)未成功，请重试", en: "\(name.en) didn't complete. Try again.")
+    }
+
+    /// The not-confirmed banner: one title, one line, one action (查看结果). Never "failed", never "sent".
+    static func unconfirmedWords(_ step: L18TopicStep) -> (title: CheinCopy, line: CheinCopy) {
+        let name = stepWords(step)
+        return (CheinCopy(zh: "未确认", en: "Not confirmed"),
+                CheinCopy(zh: "\(name.zh)结果未确认", en: "\(name.en) result not confirmed"))
+    }
+
+    /// The result banner after publishing.
+    static func outcomeWords(_ outcome: L18TopicOutcome) -> (title: CheinCopy, line: CheinCopy, tag: CheinCopy) {
+        switch outcome {
+        case .published:
+            return (CheinCopy(zh: "已发布", en: "Published"),
+                    CheinCopy(zh: "路线已对玩家公开", en: "The route is visible to players"),
+                    CheinCopy(zh: "已发布", en: "Published"))
+        case .inReview:
+            return (CheinCopy(zh: "审核中", en: "In review"),
+                    CheinCopy(zh: "审核通过后对玩家公开", en: "Visible to players once approved"),
+                    CheinCopy(zh: "审核中", en: "In review"))
+        case .held:
+            return (CheinCopy(zh: "未公开", en: "Not public"),
+                    CheinCopy(zh: "路线已提交，暂未对玩家公开", en: "Submitted; not yet visible to players"),
+                    CheinCopy(zh: "未公开", en: "Not public"))
+        }
+    }
+
+    static func identityWords(_ status: L18PublisherIdentityStatus) -> CheinCopy? {
+        switch status {
+        case .registered: return CheinCopy(zh: "已实名登记", en: "Registered")
+        case .unavailable: return CheinCopy(zh: "当前账号无法实名登记", en: "This account can't register")
+        case .failed(let network):
+            return network ? CheinCopy(zh: "网络异常", en: "Network error") : CheinCopy(zh: "实名状态未读取，请重试", en: "Status not read. Try again.")
+        case .unconfirmed: return CheinCopy(zh: "实名登记未确认", en: "Registration not confirmed")
+        case .notRequired, .unregistered: return nil
+        }
+    }
+
+    static func registerWords(_ result: L18PublisherRegisterResult) -> CheinCopy {
+        switch result {
+        case .registered: return CheinCopy(zh: "已实名登记", en: "Registered")
+        case .rejected: return CheinCopy(zh: "实名登记未成功，请重试", en: "Registration didn't complete. Try again.")
+        case .failed(let network):
+            return network ? CheinCopy(zh: "网络异常", en: "Network error") : CheinCopy(zh: "实名登记未成功，请重试", en: "Registration didn't complete. Try again.")
+        case .unconfirmed: return CheinCopy(zh: "实名登记未确认", en: "Registration not confirmed")
+        case .unavailable: return CheinCopy(zh: "当前账号无法实名登记", en: "This account can't register")
+        case .signedOut: return CheinCopy(zh: "请先登录", en: "Sign in first")
+        }
+    }
+}

@@ -1,0 +1,538 @@
+import Foundation
+import CheinRoute
+import L18Publish
+
+/// publish-topic (ui2 1222): how the page's route is saved and sent, through the project editor's own coordinators
+/// (`AppSession.projectEditor(product:)` for a new route, `projectEditor(target:)` for its cloud draft or an existing
+/// route). The coordinator keeps its durable send record, its double-send lock and its unknown-outcome state; nothing
+/// here sends a second create for the same draft.
+///
+/// - 保存草稿: the coordinator's local store first (per account, survives the app closing), then the cloud draft
+///   (`.saveCloudDraft`, `saveDraft = 1`) when the route has a cover and may have one.
+/// - 发布 (new route): the cloud draft, then the country (`TopicPlaceCountry`), then the draft's publish
+///   (`.submitServerDraft`, `saveDraft = 0`). Each step's failure keeps the draft; a retry continues from that step.
+/// - 发布 (existing route): the country, then the change (`.ordinary`, or `.submitServerDraft` for a cloud draft).
+/// - 发布者实名: `PublisherIdentityRegistrationService` (status, then registration with explicit consent). The name and
+///   the ID number are passed through once and never kept, logged or put into a message.
+extension L18PublishLive {
+    /// The page's own form inside a local envelope. Local only: `ProjectEditContract.payload` copies listed keys only.
+    static let l18PageKey = "_l18TopicPage"
+
+    var l18AccountKey: String? {
+        guard let session = l18Session, session.isSignedIn, let account = session.account else { return nil }
+        return "\(account.id):\(session.sessionRevision)"
+    }
+
+    // MARK: 发布者实名
+
+    func l18PublisherIdentity() async -> L18PublisherIdentityStatus {
+        guard let session = l18Session, session.isSignedIn, let publishing = session.publishingSession else { return .unavailable }
+        guard publishing.region == .china else { return .notRequired }
+        guard let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
+        service.activate()
+        defer { service.retire() }
+        guard service.configured else { return .unavailable }
+        do {
+            if try await service.status() { return .registered }
+            return (try? service.pending()) == nil ? .unregistered : .unconfirmed
+        } catch {
+            if (try? service.pending()) != nil { return .unconfirmed }
+            return .failed(network: Self.l18IsNetwork(error))
+        }
+    }
+
+    func l18PublisherConsentText() -> L18PublisherConsent {
+        guard let zh = Self.l18RegistrationText("consent", language: "zh-Hans"),
+              let en = Self.l18RegistrationText("consent", language: "en") else { return .standard }
+        return L18PublisherConsent(text: .init(zh: zh, en: en))
+    }
+
+    func l18RegisterPublisher(_ registration: L18PublisherRegistration) async -> L18PublisherRegisterResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard registration.consent else { return .rejected }
+        guard session.publishingSession?.region == .china, let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
+        service.activate()
+        defer { service.retire() }
+        guard service.configured else { return .unavailable }
+        let year: Int = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let review: PublishingAuxiliaryReview
+        do {
+            review = try service.prepare(name: registration.name, idCard: registration.idNumber, consent: true, currentYear: year)
+        } catch {
+            return (try? service.pending()) == nil ? .rejected : .unconfirmed
+        }
+        switch await service.submit(review) {
+        case .acknowledged:
+            return ((try? await service.status()) ?? false) ? .registered : .unconfirmed
+        case .unknown:
+            return .unconfirmed
+        case .rejected, .unavailable:
+            return .rejected
+        case .notSent:
+            return (try? service.pending()) == nil ? .failed(network: false) : .unconfirmed
+        }
+    }
+
+    func l18TopicNeedsIdentity(_ draft: L18TopicDraft) -> Bool {
+        var wire = ProjectEditDraft()
+        wire.tickets = draft.tickets.map { row in
+            var ticket = ProjectEditTicket()
+            ticket.price = row.price
+            return ticket
+        }
+        return ProjectEditIdentityRule.requiresIdentity(wire)
+    }
+
+    // MARK: drafts
+
+    func l18SavedTopicDraft() async -> L18TopicSavedDraft? {
+        guard let session = l18Session, session.isSignedIn, session.projectEditorIsConfigured else { return nil }
+        var found: [(Date, L18TopicSavedDraft)] = []
+        for product in [ProjectEditProduct.city, .freeExplore] {
+            let editor: ProjectEditCoordinator = await l18Loaded(session.projectEditor(product: product))
+            if let topicID = Self.l18CloudDraftID(editor), let target = await l18Target(session, topicID: topicID),
+               let baseline = target.snapshot, baseline.isServerDraft == true {
+                var saved = L18TopicSavedDraft(page: nil, draft: Self.l18Draft(from: baseline.draft), place: .cloud, topicID: topicID)
+                var when = Date.distantPast
+                if case .ready(let envelope) = target.restore {
+                    saved.page = Self.l18Page(envelope.draft)
+                    when = envelope.savedAt
+                }
+                found.append((when, saved))
+            } else if editor.pending == nil, case .ready(let envelope) = editor.restore, !Self.l18IsBlank(envelope.draft) {
+                // Only a draft nothing was sent for: an acknowledged create's envelope belongs to that topic.
+                found.append((envelope.savedAt, L18TopicSavedDraft(page: Self.l18Page(envelope.draft), draft: Self.l18Draft(from: envelope.draft),
+                                                                  place: .device, topicID: nil)))
+            }
+        }
+        return found.max(by: { $0.0 < $1.0 })?.1
+    }
+
+    func l18SaveTopicDraft(_ draft: L18TopicDraft, page: Data, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicDraftSaveResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard session.projectEditorIsConfigured else { return .failed }
+        if let topicID {
+            guard let target = await l18Target(session, topicID: topicID) else { return .failed }
+            await l18ContinueIfAcknowledged(target)
+            guard let baseline = target.snapshot, !target.isReadOnly, !target.isLocked else { return .failed }
+            var wire: ProjectEditDraft = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session)
+            wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+            guard l18SaveLocal(wire, on: target) else { return .failed }
+            guard await l18SaveCloud(wire, on: target) else { return .saved(.device, topicID: topicID) }
+            await l18ContinueIfAcknowledged(target)
+            if let fresh = target.snapshot {
+                // Keep this device's copy on the fresh revision, so reopening restores it without a conflict.
+                wire.baseRevision = fresh.draft.baseRevision
+                _ = l18SaveLocal(wire, on: target)
+            }
+            return .saved(.cloud, topicID: topicID)
+        }
+        let editor: ProjectEditCoordinator = await l18Loaded(session.projectEditor(product: draft.freeExplore ? .freeExplore : .city))
+        // An earlier cloud save whose answer is unknown: nothing new is written until it is read.
+        guard !editor.isLocked else { return .failed }
+        // topicID nil = the page starts a new route; an earlier acknowledged one stays on the server.
+        if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
+        guard let baseline = editor.snapshot else { return .failed }
+        var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session)
+        wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        guard l18SaveLocal(wire, on: editor) else { return .failed }
+        guard await l18SaveCloud(wire, on: editor), let created = Self.l18CloudDraftID(editor) else { return .saved(.device, topicID: nil) }
+        await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
+        return .saved(.cloud, topicID: created)
+    }
+
+    // MARK: 发布
+
+    func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?,
+                      loaded: L18TopicDraft?) async -> L18TopicSendResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard session.projectEditorIsConfigured else { return .blocked(message: Self.l18Text("projectEdit.unconfigured")) }
+        if l18TopicNeedsIdentity(draft) {
+            switch await l18PublisherIdentity() {
+            case .registered, .notRequired: break
+            case .unregistered: return .identityNeeded
+            case .unconfirmed: return .unconfirmed(step: .identity, topicID: topicID)
+            case .failed(let network): return .failed(step: .identity, topicID: topicID, network: network, message: nil)
+            case .unavailable: return .failed(step: .identity, topicID: topicID, network: false, message: nil)
+            }
+        }
+        if let topicID {
+            return await l18Publish(draft, page: page, countryCode: countryCode, topicID: topicID, loaded: loaded, session: session)
+        }
+        // A new route: 1. the cloud draft.
+        let editor: ProjectEditCoordinator = await l18Loaded(session.projectEditor(product: draft.freeExplore ? .freeExplore : .city))
+        if editor.isLocked, editor.canCheckOutcome { await editor.checkOutcome() }
+        if editor.isLocked { return .unconfirmed(step: .draft, topicID: nil) }
+        if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
+        guard let baseline = editor.snapshot else { return .failed(step: .draft, topicID: nil, network: false, message: Self.l18Text(editor.messageKey)) }
+        var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session)
+        wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        // The draft must be publishable before a cloud draft is created for it (the server refuses one without a cover).
+        let missing: [String] = Self.l18Labels(ProjectEditSubmissionIntent.ordinary.issues(wire, scope: baseline.scope, baseline: baseline))
+        guard missing.isEmpty else { return .invalid(missing: missing) }
+        _ = l18SaveLocal(wire, on: editor)
+        editor.prepare(wire, intent: .saveCloudDraft)
+        if !editor.issues.isEmpty { return .invalid(missing: Self.l18Labels(editor.issues)) }
+        guard let confirmation = editor.confirmation else { return .blocked(message: Self.l18Text(editor.messageKey)) }
+        await editor.confirm(confirmation)
+        guard let created = Self.l18CloudDraftID(editor) else {
+            switch editor.state {
+            case .blocked: return .blocked(message: Self.l18Text(editor.messageKey))
+            case .rejected, .notSent, .simulated:
+                return .failed(step: .draft, topicID: nil, network: false, message: Self.l18Text(editor.messageKey))
+            case .acknowledged, .unknown, .submitting, .reviewing, .loading, .idle:
+                return .unconfirmed(step: .draft, topicID: nil)
+            }
+        }
+        await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
+        // 2. the country and 3. the draft's publish, on the cloud draft.
+        return await l18Publish(draft, page: page, countryCode: countryCode, topicID: created, loaded: nil, session: session)
+    }
+
+    /// The country, then the change (or the cloud draft's publish), on an existing topic.
+    private func l18Publish(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int, loaded: L18TopicDraft?,
+                            session: AppSession) async -> L18TopicSendResult {
+        guard let target = await l18Target(session, topicID: topicID) else {
+            return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text("projectRemote.stale"))
+        }
+        if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
+        if target.isLocked { return .unconfirmed(step: .publish, topicID: topicID) }
+        if target.state == .acknowledged, let pending = target.pending, pending.payload["saveDraft"] != .number(1) {
+            // This route's publish (or change) was already acknowledged: a retry reports it and sends nothing.
+            if loaded == nil { return await l18Sent(target, topicID: topicID) }
+        }
+        await l18ContinueIfAcknowledged(target)
+        guard let baseline = target.snapshot else {
+            return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text(target.messageKey))
+        }
+        if target.isReadOnly { return .readOnly }
+        let isDraft: Bool = baseline.isServerDraft == true
+        if TopicPlaceCountry.shouldSend(countryCode, newRoute: loaded == nil), let code = countryCode {
+            switch await l18SendCountry(code, topicID: topicID, session: session) {
+            case .saved: break
+            case .unauthorized: return .signedOut
+            case .rejected(let message): return .failed(step: .country, topicID: topicID, network: false, message: message)
+            case .unconfirmed: return .failed(step: .country, topicID: topicID, network: false, message: nil)
+            case .network: return .failed(step: .country, topicID: topicID, network: true, message: nil)
+            }
+        }
+        var wire: ProjectEditDraft = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session)
+        wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        target.prepare(wire, intent: isDraft && target.canSubmitServerDraft ? .submitServerDraft : .ordinary)
+        if !target.issues.isEmpty { return .invalid(missing: Self.l18Labels(target.issues)) }
+        guard let confirmation = target.confirmation else { return .blocked(message: Self.l18Text(target.messageKey)) }
+        await target.confirm(confirmation)
+        switch target.state {
+        case .acknowledged:
+            return await l18Sent(target, topicID: topicID)
+        case .blocked:
+            if target.messageKey == "projectEdit.preflightFailed" {
+                return .failed(step: .publish, topicID: topicID, network: false, message: nil)
+            }
+            return .blocked(message: Self.l18Text(target.messageKey))
+        case .rejected, .notSent, .simulated:
+            return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text(target.messageKey))
+        case .unknown, .submitting, .reviewing, .loading, .idle:
+            return .unconfirmed(step: .publish, topicID: topicID)
+        }
+    }
+
+    /// The acknowledged answer as the page's result: published / in review / held, from the server's own facts.
+    private func l18Sent(_ target: ProjectEditCoordinator, topicID: Int) async -> L18TopicSendResult {
+        let bundle: ProjectEditBundleAcknowledgment? = target.pending?.bundleAcknowledgment
+        if bundle?.reviewState == "DRAFT" { return .unconfirmed(step: .publish, topicID: topicID) }
+        if let outcome = Self.l18Outcome(bundle) { return .sent(outcome, topicID: topicID) }
+        if target.supportsPublicationStatus, let status = try? await target.readPublicationStatus(topicID: topicID),
+           let outcome = Self.l18Outcome(status) {
+            return .sent(outcome, topicID: topicID)
+        }
+        return .sent(.inReview, topicID: topicID)
+    }
+
+    // MARK: 编辑
+
+    func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed> {
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: "") }
+        guard session.projectEditorIsConfigured, let target = await l18Target(session, topicID: topicID) else {
+            return .failed(message: Self.l18Text("projectRemote.stale") ?? "")
+        }
+        await l18ContinueIfAcknowledged(target)
+        guard let baseline = target.snapshot else { return .failed(message: Self.l18Text(target.messageKey) ?? "") }
+        let readOnly: Bool = target.isReadOnly || baseline.draft.owner != .personal || !Self.l18Representable(baseline.draft)
+        var seed = L18TopicEditSeed(topicID: topicID, draft: Self.l18Draft(from: baseline.draft),
+                                    isCloudDraft: baseline.isServerDraft == true, readOnly: readOnly)
+        if !readOnly, case .ready(let envelope) = target.restore { seed.page = Self.l18Page(envelope.draft) }
+        return .loaded(seed)
+    }
+}
+
+// MARK: - helpers
+
+extension L18PublishLive {
+    enum L18CountryOutcome: Equatable { case saved, unauthorized, rejected(String?), unconfirmed, network }
+
+    /// Loads a retained editor for the current account (a changed account resets it first).
+    func l18Loaded(_ editor: ProjectEditCoordinator) async -> ProjectEditCoordinator {
+        editor.synchronizeSession()
+        if editor.snapshot == nil, !editor.isBusy { await editor.load() }
+        return editor
+    }
+
+    /// The editor of an existing topic (a cloud draft this page created, or a route opened with its id).
+    func l18Target(_ session: AppSession, topicID: Int) async -> ProjectEditCoordinator? {
+        guard let target = ProjectEditRemoteTarget(topicID: topicID, owner: .personal, readerScope: session.creatorContentReader.scope),
+              let editor = session.projectEditor(target: target) else { return nil }
+        return await l18Loaded(editor)
+    }
+
+    /// An acknowledged earlier change on an existing topic: a fresh read starts the next one.
+    func l18ContinueIfAcknowledged(_ editor: ProjectEditCoordinator) async {
+        guard editor.state == .acknowledged, let capture = editor.acknowledgedContinuation else { return }
+        _ = await editor.continueAcknowledged(capture)
+    }
+
+    /// The cloud draft a new-route editor created: its acknowledged `saveDraft = 1` record.
+    static func l18CloudDraftID(_ editor: ProjectEditCoordinator) -> Int? {
+        guard editor.state == .acknowledged, let pending = editor.pending, pending.serverAcknowledged == true,
+              pending.payload["saveDraft"] == .number(1), let id = pending.completedTopicID, id > 0 else { return nil }
+        return id
+    }
+
+    /// The coordinator's local store, replacing the draft it offered (the user saves over it).
+    func l18SaveLocal(_ wire: ProjectEditDraft, on editor: ProjectEditCoordinator) -> Bool {
+        switch editor.restore {
+        case .missing: break
+        case .ready: _ = editor.restoredDraft()
+        case .revisionConflict, .incompatible, .unavailable, .memberMismatch: editor.discardLocalDraft()
+        }
+        if case .missing = editor.restore {} else { editor.discardLocalDraft() }
+        return editor.saveLocal(wire)
+    }
+
+    /// The cloud draft intent. False when the route can't have one here (no cover, not a draft, not configured) or the
+    /// answer was not an acknowledgment.
+    func l18SaveCloud(_ wire: ProjectEditDraft, on editor: ProjectEditCoordinator) async -> Bool {
+        guard !wire.imgUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, editor.canSaveCloudDraft, editor.canSubmit else { return false }
+        editor.prepare(wire, intent: .saveCloudDraft)
+        guard editor.issues.isEmpty, let confirmation = editor.confirmation else { return false }
+        await editor.confirm(confirmation)
+        return editor.state == .acknowledged
+    }
+
+    /// The page form travels with the cloud draft: its editor's local copy, on the server draft's own revision.
+    func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, session: AppSession) async {
+        guard let target = await l18Target(session, topicID: topicID), let baseline = target.snapshot, !target.isLocked else { return }
+        var wire: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: target, session: session)
+        wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        _ = l18SaveLocal(wire, on: target)
+    }
+
+    /// The page's change on a loaded route. A route the page created (`loaded == nil`) takes the page's draft; an
+    /// existing route keeps every stored value whose page field still equals what the page loaded, so content the page
+    /// can't show (or shows rounded) is never overwritten.
+    func l18Compose(_ draft: L18TopicDraft, loaded: L18TopicDraft?, baseline: ProjectEditSnapshot,
+                    coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft {
+        let fresh: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: coordinator, session: session)
+        guard let loaded else { return fresh }
+        return Self.l18Merge(page: draft, loaded: loaded, baseline: baseline.draft, fresh: fresh)
+    }
+
+    static func l18Merge(page: L18TopicDraft, loaded: L18TopicDraft, baseline: ProjectEditDraft, fresh: ProjectEditDraft) -> ProjectEditDraft {
+        var out = baseline
+        if page.name != loaded.name { out.name = fresh.name }
+        if page.about != loaded.about { out.description = fresh.description }
+        if page.coverURL != loaded.coverURL { out.imgUrl = fresh.imgUrl }
+        if page.galleryURLs != loaded.galleryURLs { out.imgArr = page.galleryURLs.isEmpty ? "" : fresh.imgArr }
+        if page.categoryIDs != loaded.categoryIDs { out.categoryIDs = fresh.categoryIDs }
+        // A changed mode reaches the editor, which refuses it for an existing topic (never silently dropped).
+        if page.freeExplore != loaded.freeExplore { out.product = fresh.product }
+        if page.start != loaded.start { out.startDate = fresh.startDate }
+        if page.end != loaded.end { out.endDate = fresh.endDate }
+        if page.recruitDeadline != loaded.recruitDeadline { out.recruitDeadline = fresh.recruitDeadline }
+        if page.chapters != loaded.chapters {
+            out.chapters = l18MergeChapters(page: page.chapters, loaded: loaded.chapters, baseline: baseline.chapters, fresh: fresh.chapters)
+        }
+        if page.tickets != loaded.tickets {
+            out.tickets = l18MergeTickets(page: page.tickets, loaded: loaded.tickets, baseline: baseline.tickets, fresh: fresh.tickets)
+        }
+        return out
+    }
+
+    static func l18MergeChapters(page: [L18TopicChapter], loaded: [L18TopicChapter], baseline: [ProjectEditChapter],
+                                 fresh: [ProjectEditChapter]) -> [ProjectEditChapter] {
+        var out: [ProjectEditChapter] = []
+        for (index, row) in page.enumerated() {
+            guard index < baseline.count, index < loaded.count else {
+                if index < fresh.count { out.append(fresh[index]) }
+                continue
+            }
+            var chapter = baseline[index]
+            let was = loaded[index]
+            let made: ProjectEditChapter? = index < fresh.count ? fresh[index] : nil
+            if row.title != was.title { chapter.name = made?.name ?? row.title }
+            if row.story != was.story {
+                chapter.description = made?.description ?? row.story
+                if var blocks = chapter.blocks {
+                    let head: Int = blocks.firstIndex(where: { $0.kind == .node }) ?? blocks.count
+                    if let text = blocks[..<head].firstIndex(where: { $0.kind == .text }) {
+                        blocks[text].content = row.story
+                    } else {
+                        blocks.insert(ProjectEditBlock(kind: .text, content: row.story), at: 0)
+                    }
+                    chapter.blocks = blocks
+                }
+            }
+            if row.reward != was.reward { ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter) }
+            if row.stops != was.stops {
+                var nodes: [ProjectEditNode] = []
+                for (stopIndex, stop) in row.stops.enumerated() {
+                    if stopIndex < chapter.nodes.count, stopIndex < was.stops.count {
+                        var node = chapter.nodes[stopIndex]
+                        let before = was.stops[stopIndex]
+                        let built: ProjectEditNode? = made.flatMap { stopIndex < $0.nodes.count ? $0.nodes[stopIndex] : nil }
+                        if stop.name != before.name { node.name = built?.name ?? stop.name }
+                        if stop.address != before.address { node.address = built?.address ?? stop.address }
+                        if stop.about != before.about { node.description = built?.description ?? stop.about }
+                        if stop.minutes != before.minutes { node.nodeTime = built?.nodeTime ?? stop.minutes }
+                        nodes.append(node)
+                    } else if let built = made.flatMap({ stopIndex < $0.nodes.count ? $0.nodes[stopIndex] : nil }) {
+                        nodes.append(built)
+                        if chapter.blocks != nil { chapter.blocks?.append(ProjectEditBlock(kind: .node, nodeID: built.id)) }
+                    }
+                }
+                let kept: Set<String> = Set(nodes.map(\.id))
+                for node in chapter.nodes where !kept.contains(node.id) { chapter.removeNode(id: node.id) }
+                chapter.nodes = nodes
+            }
+            out.append(chapter)
+        }
+        return out
+    }
+
+    static func l18MergeTickets(page: [L18TopicTicket], loaded: [L18TopicTicket], baseline: [ProjectEditTicket],
+                                fresh: [ProjectEditTicket]) -> [ProjectEditTicket] {
+        var out: [ProjectEditTicket] = []
+        for (index, row) in page.enumerated() {
+            guard index < baseline.count, index < loaded.count else {
+                if index < fresh.count { out.append(fresh[index]) }
+                continue
+            }
+            var ticket = baseline[index]
+            let was = loaded[index]
+            let made: ProjectEditTicket? = index < fresh.count ? fresh[index] : nil
+            if row.name != was.name { ticket.name = made?.name ?? row.name }
+            if row.price != was.price { ticket.price = made?.price ?? row.price }
+            if row.stock != was.stock { ticket.totalStock = made?.totalStock ?? row.stock }
+            if row.saleStart != was.saleStart { ticket.saleStartTime = made?.saleStartTime ?? row.saleStart }
+            if row.saleEnd != was.saleEnd { ticket.saleEndTime = made?.saleEndTime ?? row.saleEnd }
+            if row.note != was.note { ticket.description = made?.description ?? row.note }
+            out.append(ticket)
+        }
+        return out
+    }
+
+    /// The page can show every chapter's story: at most one text block before the first stop, and nothing else there.
+    static func l18Representable(_ draft: ProjectEditDraft) -> Bool {
+        for chapter in draft.chapters {
+            guard let blocks = chapter.blocks else { continue }
+            let head = blocks.prefix(while: { $0.kind != .node })
+            if head.contains(where: { $0.kind != .text }) || head.filter({ $0.kind == .text }).count > 1 { return false }
+        }
+        return true
+    }
+
+    /// A stored route in the page's wire shape (the reverse of `l18Wire`).
+    static func l18Draft(from wire: ProjectEditDraft) -> L18TopicDraft {
+        var chapters: [L18TopicChapter] = []
+        for chapter in wire.chapters {
+            var stops: [L18TopicStop] = []
+            for node in chapter.nodes {
+                stops.append(L18TopicStop(name: node.name, address: node.address, about: node.description, minutes: node.nodeTime))
+            }
+            chapters.append(L18TopicChapter(title: chapter.name, story: chapter.story, stops: stops,
+                                            reward: ProjectEditChapterAuthoring.rewardText(in: chapter)))
+        }
+        var tickets: [L18TopicTicket] = []
+        for ticket in wire.tickets {
+            tickets.append(L18TopicTicket(name: ticket.name, price: ticket.price, stock: ticket.totalStock,
+                                          saleStart: ticket.saleStartTime, saleEnd: ticket.saleEndTime, note: ticket.description))
+        }
+        let gallery: [String] = wire.imgArr.split(separator: ",").map(String.init).filter { !$0.isEmpty }
+        return L18TopicDraft(name: wire.name, about: wire.description, categoryIDs: wire.categoryIDs,
+                             coverURL: wire.imgUrl.isEmpty ? nil : wire.imgUrl, freeExplore: wire.product == .freeExplore,
+                             start: wire.startDate, end: wire.endDate, recruitDeadline: wire.recruitDeadline,
+                             chapters: chapters, tickets: tickets, galleryURLs: gallery)
+    }
+
+    static func l18Page(_ wire: ProjectEditDraft) -> Data? {
+        guard let text = wire.preserved[l18PageKey]?.text else { return nil }
+        return Data(base64Encoded: text)
+    }
+
+    /// A blank new-route envelope (only the active-draft pointer's placeholder) is not a draft to offer.
+    static func l18IsBlank(_ wire: ProjectEditDraft) -> Bool {
+        wire.preserved[l18PageKey] == nil && wire.name.isEmpty && wire.description.isEmpty && wire.chapters.isEmpty && wire.tickets.isEmpty
+    }
+
+    static func l18Labels(_ issues: [ProjectEditIssue]) -> [String] {
+        var labels: [String] = []
+        for issue in issues {
+            let label: String = l18Text(issue.key) ?? issue.id
+            if !labels.contains(label) { labels.append(label) }
+        }
+        return labels
+    }
+
+    static func l18Outcome(_ bundle: ProjectEditBundleAcknowledgment?) -> L18TopicOutcome? {
+        guard let bundle else { return nil }
+        if let status = bundle.publicationStatus, let outcome = l18Outcome(status) { return outcome }
+        if bundle.published || bundle.publicVisible == true { return .published }
+        if bundle.reviewPassed == true { return .held }
+        return .inReview
+    }
+
+    /// `TopicPublicationStatus` → the page's words. Visible to players is published (never "in review").
+    static func l18Outcome(_ status: TopicPublicationStatus) -> L18TopicOutcome? {
+        switch TopicPublicationHeadline.of(status) {
+        case .live, .publicAwaitingReview, .listedPublic: return .published
+        case .inReview: return .inReview
+        case .approvedHidden, .rejected, .listedOffline, .ended: return .held
+        case .draft, .unknown: return nil
+        }
+    }
+
+    /// `api/template/topic-template/place-country` through the project editor's write grant (`.projectWrite`).
+    func l18SendCountry(_ code: String, topicID: Int, session: AppSession) async -> L18CountryOutcome {
+        guard let api = session.regionalConfiguration?.apiConfiguration, let context = session.currentRuntimeDependencyContext,
+              let configuration = session.composition.sessionDependencies(context).businessConfiguration, configuration.matches(context),
+              let factory = BusinessRuntimeFactory(configuration: configuration, api: api, transport: session.runtimeHTTPTransport,
+                                                   current: { [weak session] in session?.currentRuntimeDependencyContext }),
+              factory.routes([.projectWrite]).contains(where: { $0.method == "POST" && $0.path == TopicPlaceCountry.path }),
+              let token = session.token,
+              let request = try? TopicPlaceCountry.request(baseURL: api.baseURL, topicID: topicID, code: code, token: token) else {
+            return .rejected(nil)
+        }
+        do {
+            let (data, status) = try await factory.client([.projectWrite]).send(request)
+            switch TopicPlaceCountry.decode(data, status: status) {
+            case .saved: return .saved
+            case .unauthorized: return .unauthorized
+            case .rejected(let message): return .rejected(message)
+            case .unconfirmed: return .unconfirmed
+            }
+        } catch {
+            return Self.l18IsNetwork(error) ? .network : .unconfirmed
+        }
+    }
+
+    static func l18IsNetwork(_ error: Error) -> Bool {
+        error is URLError || (error as NSError).domain == NSURLErrorDomain
+    }
+
+    /// One string of Resources/PublisherIdentityRegistration.xcstrings in `language`, whatever the app's language is.
+    static func l18RegistrationText(_ key: String, language: String) -> String? {
+        guard let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) else { return nil }
+        let text: String = bundle.localizedString(forKey: key, value: nil, table: "PublisherIdentityRegistration")
+        return text == key || text.isEmpty ? nil : text
+    }
+}

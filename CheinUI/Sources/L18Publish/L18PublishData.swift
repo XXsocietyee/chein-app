@@ -67,6 +67,30 @@ public protocol L18PublishData: AnyObject {
     /// 保存修改: `MerchantContentCommand.updateRegistration` on the coordinator `l18MerchantEditSeed` loaded (dates and
     /// availability keep the server's values; the old editor's availability picker is not ported).
     func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult
+
+    // publish-topic saving and sending (types and defaults in L18TopicSend.swift).
+
+    /// Changes when the signed-in account changes (nil when signed out).
+    var l18AccountKey: String? { get }
+    /// `api/publisher/identity/status` for the signed-in account.
+    func l18PublisherIdentity() async -> L18PublisherIdentityStatus
+    /// The consent wording of the app's registration view.
+    func l18PublisherConsentText() -> L18PublisherConsent
+    /// `api/publisher/identity` with name, ID number and the explicit consent. Nothing of it is kept.
+    func l18RegisterPublisher(_ registration: L18PublisherRegistration) async -> L18PublisherRegisterResult
+    /// The route has a price (`ProjectEditIdentityRule.requiresIdentity`).
+    func l18TopicNeedsIdentity(_ draft: L18TopicDraft) -> Bool
+    /// The draft saved for a new route on this account (device or cloud), offered when publish-topic opens.
+    func l18SavedTopicDraft() async -> L18TopicSavedDraft?
+    /// 保存草稿: this device first, then the cloud draft when the route can have one. `topicID` is the route's cloud
+    /// draft or the existing route; `loaded` is the route as the page loaded it (fields equal to it keep the stored
+    /// route's values), nil for a route the page created.
+    func l18SaveTopicDraft(_ draft: L18TopicDraft, page: Data, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicDraftSaveResult
+    /// 发布: the cloud draft, the country, then the draft's publish; an existing route: the country, then the change.
+    /// A send whose answer is unknown is read first and never sent twice.
+    func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicSendResult
+    /// An existing route's edit detail.
+    func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed>
 }
 
 extension L18PublishData {
