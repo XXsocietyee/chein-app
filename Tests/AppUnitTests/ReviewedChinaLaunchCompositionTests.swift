@@ -1006,6 +1006,29 @@ import XCTest
         XCTAssertEqual(recorder.paths.count, before + 1)
     }
 
+    /// r17 L34: the teammate signal and team phrase routes reach the network through the shipped China composition.
+    func testShippedChinaAdmitsTeamSignalRoutes() async throws {
+        let recorder = PlayerWriteRecorder()
+        let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
+            market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
+            makeTransport: { recorder })
+        let player = try playerContext(composition)
+        let transport = composition.transport()
+        transport.current = {
+            .init(epoch: player.session.epoch, accountID: player.session.accountID, role: player.role, token: player.session.token)
+        }
+        let grant = try XCTUnwrap(composition.playerWriteGrant(player))
+        for path in PlayerGapService.teamSignalPaths {
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+            XCTAssertTrue(grant.play.paths.contains(path), path)
+        }
+        let service = PlayerGapService(baseURL: player.baseURL, accountID: player.session.accountID,
+                                       token: { player.session.token }, transport: transport)
+        _ = await service.teamSignalState(activityID: 9); XCTAssertEqual(recorder.paths.last, "api/team/signal/state")
+        _ = await service.teamSignalSend(activityID: 9, toSlot: 2, kind: .help, requestID: "r"); XCTAssertEqual(recorder.paths.last, "api/team/signal/send")
+        _ = await service.teamPhrase(activityID: 9, phraseID: "need-hint", requestID: "r"); XCTAssertEqual(recorder.paths.last, "api/team/signal/phrase")
+    }
+
     /// Parity package P-B: organiser shared-run control, the lead ticket scan, editor alternatives, the circle host,
     /// and the analytics batch reach the network through the shipped China composition. Money stays closed.
     func testShippedChinaAdmitsParityBRoutesAndKeepsMoneyClosed() async throws {

@@ -380,6 +380,8 @@ struct PlayThemeMusicKey: Equatable {
         // One page-level host (the lead section used to own the poll, so it only ran while that row was on screen).
         .task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }
         .modifier(PlayLeadProgressPollingModifier(model: model, context: model.interactionContext))
+        // r17 L34 teammate signals and team phrases: nothing renders outside an activity or without a teammate.
+        .modifier(TeamSignalHostModifier(activityID: { if case .activity(let id) = model.scope { return id }; return nil }()))
     }
 
     private var playExperienceLoads: some View {

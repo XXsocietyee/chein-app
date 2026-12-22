@@ -760,6 +760,8 @@ enum ReviewedPlayerReadRoute {
         "api/city/nodes/merchant/{}", "api/activity/publish_precheck", "api/media/asset/attribution",
         "api/object-card/rename", "api/user/player-code", "api/club/event-ops/host/request",
         "api/club/lead/arrive", "api/club/lead/broadcast", "api/club/post/like-state",
+        // r17 L34 (PlayerGapService.teamSignalPaths): directed teammate signals, mute, report and platform team phrases.
+        "api/team/signal/state", "api/team/signal/send", "api/team/signal/mute", "api/team/signal/report", "api/team/signal/phrase",
         // G1 play runtime (owner-approved, non-money): server-rolled checks, shared team help, run clear,
         // personal gameplay preview/action, the player-side shared preview, and circle record/answer.
         "api/play/check/roll", "api/play/check/reroll", "api/play/check/settle", "api/play/help/shared",
