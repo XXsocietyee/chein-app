@@ -174,7 +174,7 @@ final class L11CheckoutLive: L11CheckoutData {
         // Same rule as the old detail screen (owner 2026-12-01): payment closed and no free ticket means no sign-up button.
         let paidOnly = ReleaseCommerce.hidesPaidSignUp(ticketPrices: detail.tickets.map { $0.price },
                                                        minimumAmount: detail.summary.minimumAmount, paymentOpen: paymentOpen)
-        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "App 内暂不售票", en: "Tickets aren’t sold in the app yet"))
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂未开售", en: "Not on sale"))
         guard signedIn else {
             if stage == .full { return .unavailable(L11LiveCopy(zh: "已满员", en: "Full")) }
             if paidOnly { return notSold }
@@ -189,7 +189,7 @@ final class L11CheckoutLive: L11CheckoutData {
             return .unavailable(L11LiveCopy(zh: "暂时无法报名", en: "Sign-up unavailable"))
         case .signUp:
             // MP scene-play-activity-detail/index.js:400-401: a merchant account cannot register.
-            if merchant { return .unavailable(L11LiveCopy(zh: "商家账号不能报名", en: "Merchant accounts can’t sign up")) }
+            if merchant { return .unavailable(L11LiveCopy(zh: "商家账号不可报名", en: "Unavailable for merchant accounts")) }
             if let block = detail.signUpBlock(now: now) {
                 return .unavailable(block == .noTicketsOpen
                     ? L11LiveCopy(zh: "暂未开放票种", en: "No tickets open yet")
@@ -213,12 +213,12 @@ final class L11CheckoutLive: L11CheckoutData {
         case .signedWaiting, .signed, .roamArrival, .themeSync, .unsupportedTasks, .waitTasks, .roamLight, .explore:
             return .unavailable(copy("已报名", "Signed up"))
         case .registrationSoon: return .unavailable(copy("报名即将开放", "Opens soon"))
-        case .unavailable: return .unavailable(copy("暂不可报名", "Can’t sign up"))
+        case .unavailable: return .unavailable(copy("暂不可报名", "Sign-up unavailable"))
         case .signup: break
         }
         guard signedIn else { return .signIn }
-        if merchant { return .unavailable(copy("商家账号不能报名", "Merchant accounts can’t sign up")) }
-        guard canSignUp else { return .notice(copy("当前账号无法报名官方活动", "This account can’t sign up for official events")) }
+        if merchant { return .unavailable(copy("商家账号不可报名", "Unavailable for merchant accounts")) }
+        guard canSignUp else { return .notice(copy("当前账号不可报名", "Unavailable for this account")) }
         return .signUp
     }
 
@@ -717,7 +717,7 @@ private struct L11OfficialSignupButton: View {
     private var noteText: String? {
         switch model.note {
         case .safety?: return appLocalized("official.safetyNotice.required", locale: locale)
-        case .reread?: return words("活动没能更新，请重试", "Couldn’t update this event. Try again.")
+        case .reread?: return words("活动更新失败，请重试", "Update failed. Try again.")
         case nil: return model.storageFailed ? appLocalized("playerGap.signup.storageError", locale: locale) : nil
         }
     }

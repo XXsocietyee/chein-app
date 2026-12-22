@@ -85,7 +85,7 @@ import L11Checkout
 
     /// Payment is closed in the first release: an event with paid tickets only never offers a sign-up that cannot finish.
     func testPaidEventHasNoSignUpWhilePaymentIsClosed() throws {
-        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "App 内暂不售票", en: "Tickets aren’t sold in the app yet"))
+        let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂未开售", en: "Not on sale"))
         func action(_ json: String, signedIn: Bool, paymentOpen: Bool) throws -> L11LiveAction? {
             let read = L11CheckoutLive.activityRead(try access(json), signedIn: signedIn, merchant: false, now: now, locale: zh, paymentOpen: paymentOpen)
             guard case .loaded(let value) = read else { return nil }
@@ -407,7 +407,7 @@ import L11Checkout
         await model.signUp(refresh: merchant.refresh(model))
         XCTAssertTrue(merchant.wire.paths.isEmpty)
         XCTAssertEqual(L11CheckoutLive.officialAction(merchant.event, signedIn: true, merchant: true, canSignUp: false),
-                       .unavailable(L11LiveCopy(zh: "商家账号不能报名", en: "Merchant accounts can’t sign up")))
+                       .unavailable(L11LiveCopy(zh: "商家账号不可报名", en: "Unavailable for merchant accounts")))
     }
 
     func testAccountWithoutTheServiceGetsASentenceAndNoButton() async throws {
