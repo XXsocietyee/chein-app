@@ -3,7 +3,8 @@
    - 藏起出发和结束的一段: trim both ends by 10–40 % of the walked length (default 10, never less). The trim is done on the
      phone BEFORE upload; a place inside a trimmed end loses its coordinates too (its pin disappears here). The server
      makes the points coarser again.
-   - 谁能看: 任何人 → 分享链接 · 朋友 → 发到朋友圈 · 只有我 → 存成图片 (never creates a link).
+   - 谁能看: 有链接的人 → 分享链接 · 只有我 → 存成图片 (never creates a link). No 朋友 choice: the route takes no
+     audience and the app cannot limit a link to Moments (owner review on #700).
    - 停止分享我的全部足迹: system confirmation first, then `POST api/roam/share/revoke` (empty body, ALL of the member's
      shared walks). A failed revoke is remembered per account; the next share retries it first and makes no new link
      until it worked.
@@ -34,8 +35,7 @@
   const MIN = 10; const MAX = 40;
   const clamp = (v) => Math.max(MIN, Math.min(MAX, Math.round(v)));
   const AUD = [
-    { k: 'anyone', l: '任何人', note: '点开链接的人能看到这段路线、距离和路过的地点。', btn: '分享链接', link: true },
-    { k: 'friends', l: '朋友', note: '只能发到朋友圈，不会出现在广场。', btn: '发到朋友圈', link: true },
+    { k: 'with-link', l: '有链接的人', note: '点开链接的人能看到这段路线、距离和路过的地点。', btn: '分享链接', link: true },
     { k: 'only-me', l: '只有我', note: '不生成链接，只能把图片存到手机。', btn: '存成图片', link: false },
   ];
   const BLOCK = { 'signed-out': '登录后才能分享链接。', 'no-session': '这次漫游没有保存到账号，只能存成图片。', expired: '这次的轨迹已过期，只能存成图片。' };
@@ -43,15 +43,14 @@
   const W = (P.walkShare = P.walkShare || { pending: false });
 
   Object.assign(P.stateNames, {
-    friends: '谁能看 · 朋友', 'only-me': '谁能看 · 只有我', 'no-session': '没有会话 · 只能存图', expired: '轨迹已过期 · 只能存图',
+    'only-me': '谁能看 · 只有我', 'no-session': '没有会话 · 只能存图', expired: '轨迹已过期 · 只能存图',
     'revoke-pending': '上次停止分享没成功 · 先补停', 'revoke-fail': '补停失败 · 不发新链接', 'link-fail': '链接没生成', 'shared-view': '别人点开链接 · 只读',
   });
   Object.assign(window.__EN = window.__EN || {}, {
-    分享这次漫游: 'Share this walk', 藏起出发和结束的一段: 'Hide the start and the end', 任何人: 'Anyone', 朋友: 'Friends', 只有我: 'Only me',
+    分享这次漫游: 'Share this walk', 藏起出发和结束的一段: 'Hide the start and the end', 有链接的人: 'Anyone with the link', 只有我: 'Only me',
     '点开链接的人能看到这段路线、距离和路过的地点。': 'People who open the link see this part of the route, the distance and the places on it.',
-    '只能发到朋友圈，不会出现在广场。': 'Moments only. It never shows on the square.',
     '不生成链接，只能把图片存到手机。': 'No link. You can only save the picture to your phone.',
-    分享链接: 'Share link', 发到朋友圈: 'Post to Moments', 存成图片: 'Save as picture', 停止分享我的全部足迹: 'Stop sharing all my walks',
+    分享链接: 'Share link', 存成图片: 'Save as picture', 停止分享我的全部足迹: 'Stop sharing all my walks',
     '停止分享全部足迹？': 'Stop sharing all walks?', '你发出的所有足迹链接都会失效，别人再点开只会看到「这条足迹已不再公开」。': 'Every walk link you sent stops working. People who open one see "This walk is no longer public".',
     停止分享: 'Stop sharing', 取消: 'Cancel', 关闭: 'Close', 已停止分享全部足迹: 'Stopped sharing all walks',
     '没停成功，下次分享前会再试': "Couldn't stop sharing. It's retried before your next share",
@@ -95,7 +94,7 @@
 .ws-seg{display:flex;margin:14px 16px 0;background:#232326;border-radius:12px;padding:3px;position:relative;font-size:14px;font-weight:600}
 .ws-seg button{flex:1;text-align:center;padding:8px 0;min-height:38px;z-index:1;color:#98989d;cursor:pointer;transition:color .2s;background:none;border:0;font:inherit}
 .ws-seg button.on{color:#000}
-.ws-seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:9px;background:#fff;transition:transform .3s cubic-bezier(.2,.9,.25,1.05)}
+.ws-seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/2);border-radius:9px;background:#fff;transition:transform .3s cubic-bezier(.2,.9,.25,1.05)}
 .ws-nt{font-size:12.5px;color:#98989d;padding:8px 18px 0;line-height:1.45;min-height:26px}
 .ws-nt.err{color:#ff453a}
 .ws-cta{padding:14px 16px 0}
@@ -118,7 +117,7 @@
   const render = (ctx) => {
     const st = ctx.state;
     const block = BLOCK[st];
-    const aud = block ? 2 : st === 'friends' ? 1 : st === 'only-me' ? 2 : 0;
+    const aud = block || st === 'only-me' ? 1 : 0;
     const a = AUD[aud];
     let note = block ? T(block) : T(a.note); let err = false;
     if (st === 'revoke-fail') { note = T('还没停掉旧链接，这次不生成新链接。'); err = true; }
@@ -141,7 +140,7 @@
   const bind = (root, ctx) => {
     const box = root.querySelector('.ws'); if (!box) return;
     const st = ctx.state; const block = BLOCK[st];
-    let v = MIN; let aud = block ? 2 : st === 'friends' ? 1 : st === 'only-me' ? 2 : 0;
+    let v = MIN; let aud = block || st === 'only-me' ? 1 : 0;
     const mp = box.querySelector('.ws-mp'); const ly = mp.querySelector('.ly'); const kept = mp.querySelector('[data-ws-kept]');
     const s = Math.max(0.24, (mp.clientWidth + 24) / 1752); const cx = 872; const cy = 870;
     ly.style.transform = `translate(${mp.clientWidth * 0.5 - cx * s}px,${mp.clientHeight * 0.5 - cy * s}px) scale(${s})`;
@@ -206,7 +205,7 @@
 
   P.page({
     id: ID, title: '分享这次漫游', area: '漫游', route: null, tabbar: false,
-    states: ['normal', 'friends', 'only-me', 'signed-out', 'no-session', 'expired', 'revoke-pending', 'revoke-fail', 'link-fail'],
+    states: ['normal', 'only-me', 'signed-out', 'no-session', 'expired', 'revoke-pending', 'revoke-fail', 'link-fail'],
     present: 'sheet', sheetOpts: { fit: true, title: '' },
     render, bind,
   });
