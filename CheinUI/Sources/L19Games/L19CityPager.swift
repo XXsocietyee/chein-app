@@ -11,9 +11,8 @@ import UIKit
 /// on Story reaches the game; it says when a screen has settled; and the screens it is not showing stay in memory with
 /// their hosting controllers, so the game's web view is made once per visit and never reloaded.
 ///
-/// With `edgeSwipe` Story has a data source too, and two recognizers decide who gets a touch: `L19EdgeHold` keeps a touch
-/// from the edge back from the game until it is clearly a swipe or not, so the game never sees a touch that is taken away
-/// from it; `L19StoryGate` holds the pager's own pan back for every other touch on Story.
+/// With `edgeSwipe` Story has a data source too: a swipe starts on one of the two `L19StoryEdge` strips, which the game
+/// never gets touches from, and `L19StoryGate` holds the pager's own pan back for every other touch on Story.
 struct L19CityPager: UIViewControllerRepresentable {
     @Binding var screen: CheinCityShell.Screen
     let messages: AnyView
@@ -53,7 +52,9 @@ struct L19CityPager: UIViewControllerRepresentable {
     }
 }
 
-/// Holds the pager's pan back while a finger is on Story, until `open()`. Takes nothing away from the game.
+/// Ends the pager's own pan for every touch on Story, unless it began on an edge strip. It decides when the finger goes
+/// down: a gate that only let go when the finger was lifted would hand the pager the whole drag at that moment, and the
+/// screen would jump. Takes nothing away from the game.
 final class L19StoryGate: UIGestureRecognizer {
     var guarding = false
 
@@ -65,74 +66,34 @@ final class L19StoryGate: UIGestureRecognizer {
 
     convenience init() { self.init(target: nil, action: nil) }
 
-    func open() {
-        if state == .possible { state = .failed }
-    }
-
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        if !guarding { state = .failed }
+        guard state == .possible else { return }
+        let free = !guarding || touches.allSatisfy { $0.view is L19StoryEdgeView }
+        state = free ? .failed : .began
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        if numberOfTouches <= touches.count, state == .possible { state = .failed }
+        if numberOfTouches <= touches.count, state == .began || state == .changed { state = .ended }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        if state == .possible { state = .failed }
+        if numberOfTouches <= touches.count, state == .began || state == .changed { state = .cancelled }
     }
+
+    /// Only the pager's pan waits for the gate; the game's own recognizers never do.
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
 
-/// Keeps a touch that begins at the edge of Story back from the game until it is a swipe (the game never hears of it) or
-/// not (the game gets it from its beginning). Every other touch passes at once.
-final class L19EdgeHold: UIGestureRecognizer {
-    var guarding = false
-    weak var gate: L19StoryGate?
-    private var start: CGPoint?
-
-    override init(target: Any?, action: Selector?) {
-        super.init(target: target, action: action)
-        cancelsTouchesInView = true
-        delaysTouchesBegan = true
-        delaysTouchesEnded = false
-    }
-
-    convenience init() { self.init(target: nil, action: nil) }
-
-    override func reset() {
-        super.reset()
-        start = nil
-    }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard guarding, let view, start == nil, touches.count == 1, let touch = touches.first,
-              CheinCityShellRules.startsAtEdge(x: touch.location(in: view).x, width: view.bounds.width) else {
-            state = .failed
-            return
-        }
-        start = touch.location(in: view)
-    }
-
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard state == .possible, let view, let start, let touch = touches.first else { return }
-        let at = touch.location(in: view)
-        switch CheinCityShellRules.edgeTouch(startX: start.x, width: view.bounds.width,
-                                             moved: CGSize(width: at.x - start.x, height: at.y - start.y)) {
-        case .waiting: break
-        case .game: state = .failed
-        case .swipe:
-            state = .began
-            gate?.open()
-        }
-    }
-
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        state = state == .possible ? .failed : .ended
-    }
-
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        state = state == .possible ? .failed : .cancelled
-    }
+/// One side of Story where an edge swipe starts. A plain native view on top of the game: a web view hears of a touch
+/// before any recognizer around it can hold the touch back (measured on a simulator), so the only way the game never sees
+/// a touch that is taken away from it is not to give it the touch at all. The game's own controls begin at 16 pt.
+struct L19StoryEdge: UIViewRepresentable {
+    func makeUIView(context: Context) -> L19StoryEdgeView { L19StoryEdgeView() }
+    func updateUIView(_ view: L19StoryEdgeView, context: Context) {}
 }
+
+final class L19StoryEdgeView: UIView {}
 
 /// The bar over the three screens: the system Close comes from L19RunClose, the system segmented control names the
 /// screens, and the owner lane's channel button ends the bar.
@@ -152,9 +113,13 @@ struct L19CityBar: ViewModifier {
                     ToolbarItem(placement: .topBarTrailing) { channel }
                 }
             }
+            // One row: room for a large title would cover the game's own title row.
+            .navigationBarTitleDisplayMode(.inline)
             // The game draws a clock strip at its very top; the bar stands in front of it, so it may not be see-through.
             .toolbarBackground(CheinColor.settingsGround, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            // That ground is dark whatever the phone is set to, so the control's labels are the light ones.
+            .toolbarColorScheme(.dark, for: .navigationBar)
     }
 }
 
@@ -170,18 +135,14 @@ final class L19CityPagerCoordinator: NSObject, UIPageViewControllerDataSource, U
     private var animated = true
     private var edgeSwipe = false
     private let gate = L19StoryGate()
-    private let hold = L19EdgeHold()
     private var report: (CheinCityShell.Screen) -> Void = { _ in }
     private var select: (CheinCityShell.Screen) -> Void = { _ in }
 
-    /// The pager's pan waits for the gate, and the gate lets go only when the edge touch became a swipe.
+    /// The pager's pan waits for the gate, and on Story the gate lets go only of a touch that began on an edge strip.
     func guardStory() {
         guard let pager, let scroll = pager.view.subviews.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
-        hold.gate = gate
-        hold.delegate = self
         gate.delegate = self
         pager.view.addGestureRecognizer(gate)
-        pager.view.addGestureRecognizer(hold)
         scroll.panGestureRecognizer.require(toFail: gate)
         // Touches reach the game at once, as without the pager around it.
         scroll.delaysContentTouches = false
@@ -271,7 +232,6 @@ final class L19CityPagerCoordinator: NSObject, UIPageViewControllerDataSource, U
         let swipes = CheinCityShellRules.swipes(from: screen, edgeSwipe: edgeSwipe)
         pager?.dataSource = swipes ? self : nil
         gate.guarding = screen == .story && swipes
-        hold.guarding = gate.guarding
     }
 
     private func screen(of controller: UIViewController?) -> CheinCityShell.Screen? {

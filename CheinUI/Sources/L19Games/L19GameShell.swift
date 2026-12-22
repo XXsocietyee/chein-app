@@ -157,7 +157,7 @@ struct L19GameShell: View {
         if let slots {
             let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, story: story, show: { screen = $0 })
             L19CityPager(
-                screen: $screen, messages: slots.messages(visit), story: AnyView(game), pet: slots.pet(visit),
+                screen: $screen, messages: slots.messages(visit), story: AnyView(game.overlay { storyEdges }), pet: slots.pet(visit),
                 animated: !reduceMotion, edgeSwipe: city.storyEdgeSwipe, onSettled: settled
             )
             .ignoresSafeArea()
@@ -170,6 +170,20 @@ struct L19GameShell: View {
         game
         #endif
     }
+
+    #if os(iOS)
+    /// Where an edge swipe starts (when allowed), below the bar; the game gets no touches there.
+    @ViewBuilder private var storyEdges: some View {
+        if city.storyEdgeSwipe {
+            HStack(spacing: 0) {
+                L19StoryEdge().frame(width: CheinCityShellRules.edge)
+                Spacer(minLength: 0)
+                L19StoryEdge().frame(width: CheinCityShellRules.edge)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+    #endif
 
     /// The game pauses behind the messages and pet screens and goes on when its own screen is back.
     private func settled(on screen: CheinCityShell.Screen) {

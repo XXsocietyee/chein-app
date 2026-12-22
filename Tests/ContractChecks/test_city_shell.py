@@ -47,18 +47,22 @@ class CityShell(unittest.TestCase):
         allow = body(code(PAGER), 'private func allowSwipes(')
         self.assertIn('pager?.dataSource = swipes ? self : nil', allow)
         self.assertIn('screen != .story || edgeSwipe', body(code(ROUTE), 'public static func swipes('))
-        self.assertIn('@Published public var storyEdgeSwipe = false', code(ROUTE))
+        self.assertIn('@Published public var storyEdgeSwipe = true', code(ROUTE))
 
     def test_an_edge_swipe_never_takes_a_touch_away_from_the_game(self):
+        # a web view hears of a touch before a recognizer around it can hold it back, so the strips lie over the game
+        shell = code(SHELL)
+        self.assertIn('AnyView(game.overlay { storyEdges })', shell)
+        self.assertIn('if city.storyEdgeSwipe {', body(shell, 'private var storyEdges'))
+        self.assertIn('public static let edge: CGFloat = 16', code(ROUTE))
         pager = code(PAGER)
-        hold = body(pager, 'final class L19EdgeHold')
-        # held back from the start, so the page never sees a touch that is cancelled later
-        self.assertIn('delaysTouchesBegan = true', hold)
-        # the pager moves only once the hold has decided it is a swipe
         self.assertIn('scroll.panGestureRecognizer.require(toFail: gate)', pager)
-        self.assertEqual(pager.count('gate?.open()'), 1)
-        self.assertLess(hold.index('case .swipe:'), hold.index('gate?.open()'))
-        self.assertNotIn('DragGesture', pager)
+        gate = body(pager, 'final class L19StoryGate')
+        self.assertIn('let free = !guarding || touches.allSatisfy { $0.view is L19StoryEdgeView }', gate)
+        # decided at finger-down: a gate that fails when the finger lifts hands the pager the whole drag, and the screen jumps
+        self.assertIn('state = free ? .failed : .began', gate)
+        self.assertEqual(gate.count('.failed'), 1)
+        self.assertNotIn('delaysTouchesBegan', pager)
 
     def test_the_game_pauses_once_another_screen_has_settled(self):
         settled = body(code(SHELL), 'private func settled(')

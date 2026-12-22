@@ -106,13 +106,16 @@ Waits for #614 (usage records only with consent). Do not add any counting before
   Story is the owner's page, unchanged. The two side screens and the channel button come from the lane that draws them:
   `CheinCityShell.shared.fill(messages:pet:channel:)`, once at launch. Until then the game opens as a single screen.
 - `L19CityPager` is the system page view controller. A visit starts on Story. The segmented control in the bar always works;
-  Messages and Pet can also be swiped. No swipe starts on Story: the game drags maps, dice, pictures and the pet, and only some
-  of its pieces recover from a cancelled touch.
+  Messages and Pet can be swiped anywhere, Story from the left and right edge. No swipe starts in the middle of Story: a
+  sideways drag there turns the game's own pages, and its maps, dice, pictures and pet are dragged too.
 - The game pauses when another screen has settled (the G3 pause) and goes on when Story is back. The phone may dim meanwhile.
   Closing from any screen keeps the game paused. A page that finishes loading behind another screen is paused as well.
-- An edge swipe off Story exists behind `CheinCityShell.shared.storyEdgeSwipe` (off). A touch from the outer 20 pt is held back
-  from the game until it is a sideways move inward (then the screen changes and the game never hears of it) or anything else
-  (then the game gets it from its beginning).
+- The edge swipe (`CheinCityShell.shared.storyEdgeSwipe`, on) starts on two clear native strips, 16 pt wide, over the game's
+  empty side margins. The game gets no touches there, so none is ever taken away from it. Holding the touch back with a gesture
+  recognizer does not work: a web view hears of a touch first.
+- Tried on a simulator, 12-22, with a small test app around the unchanged page: both edges, over the chapter, the map, the d20 and
+  the cat; middle drags on each; swipes back; the text field. No touch stayed open, no screen jumped, the page was not reloaded.
+  Not tried: a real iPhone, sound, the whole app.
 - `Visit.story` tells the side screens where the player is: theme, chapter, stops done, next stop, the character and its lines.
   It is read from the page when the screen changes, and never holds answers, clues or later chapters. Nothing is stored.
 - The game starts below the bar, like Monopoly and Mist, so its own title row stays visible. The keyboard never resizes it.
