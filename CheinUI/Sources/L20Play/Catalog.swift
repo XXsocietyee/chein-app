@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import L19Games
 import SwiftUI
 
 public enum L20Play {
@@ -33,8 +34,11 @@ public enum L20Play {
 
     /// L20 has prototype shop indexes, not authenticated activity, team or order IDs.
     /// `live`: the app registered `L20PlayData`, so play-circle and poi-challenge render natively with real data.
-    static func entry(for pageID: String, hosted: Bool, live: Bool = false) -> String? {
+    /// `fixture` (QA-290, Debug `--fixture-world` only): every L20 page id renders its own native view; ids this lane
+    /// does not own (roam-history, participation-list) keep going to the host.
+    static func entry(for pageID: String, hosted: Bool, live: Bool = false, fixture: Bool = L19FixtureWorld.opensPages) -> String? {
         guard hosted else { return nil }
+        if L19FixtureWorld.opensNative(hosted: hosted, fixture: fixture), ownPages.contains(pageID) { return nil }
         if live, pageID == "play-circle" || pageID == "poi-challenge" { return nil }
         switch pageID {
         case "play-arrive", "play-scan", "play-proof", "play-merchant": return "participation-list"
@@ -62,10 +66,14 @@ public enum L20Play {
     /// the scan-entry scanner and `/api/play/checkin`).
     static let previewOnly: Set<String> = ["play-kit", "play-sensor", "play-arrive", "play-proof"]
 
+    /// This lane's page ids.
+    static let ownPages: Set<String> = Set(pages.map(\.id))
+
     /// play-scan without the live scanner and checkin can only pretend to read a code.
+    /// `hosted` + `fixture` (QA-290, Debug `--fixture-world` only): the preview-only pages render natively.
     @MainActor
-    static func showsUnavailable(_ pageID: String) -> Bool {
-        guard !CheinData.samplesAllowed else { return false }
+    static func showsUnavailable(_ pageID: String, hosted: Bool = false, fixture: Bool = L19FixtureWorld.opensPages) -> Bool {
+        guard !CheinData.samplesAllowed, !L19FixtureWorld.opensNative(hosted: hosted, fixture: fixture) else { return false }
         return previewOnly.contains(pageID) || (pageID == "play-scan" && CheinData.resolve(L20PlayData.self) == nil)
     }
 
@@ -73,8 +81,9 @@ public enum L20Play {
         hosted && state == "done" && !completed ? "list" : state
     }
 
-    static func needsStation(_ kit: String, hosted: Bool) -> Bool {
-        hosted && (kit == "scan" || kit == "photo")
+    /// `fixture` (QA-290, Debug `--fixture-world` only): the scan and photo kits run as local practice.
+    static func needsStation(_ kit: String, hosted: Bool, fixture: Bool = L19FixtureWorld.opensPages) -> Bool {
+        hosted && !L19FixtureWorld.opensNative(hosted: hosted, fixture: fixture) && (kit == "scan" || kit == "photo")
     }
 }
 

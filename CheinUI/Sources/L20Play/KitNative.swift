@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import L19Games
 import SwiftUI
 #if os(iOS)
 import CoreLocation
@@ -17,6 +18,9 @@ import VisionKit
 enum KitSensors {
     /// Prototype fixtures stand in for the device (CheinHost, previews, Debug without a live session).
     static var fixture: Bool { CheinData.samplesAllowed }
+    /// The scripted photo / scan stand-in when the device has no camera or scanner: the CheinHost fixture, and
+    /// (QA-290, Debug only) the app under `--fixture-world`. Real sensors still win wherever they exist.
+    static var scriptedFallback: Bool { fixture || L19FixtureWorld.opensPages }
 
     static var cameraAvailable: Bool {
         #if os(iOS)

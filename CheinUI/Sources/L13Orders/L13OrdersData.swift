@@ -107,6 +107,8 @@ public protocol L13CouponCodeSession: AnyObject {
 @MainActor
 public protocol L13OrdersData: AnyObject {
     var access: L13Access { get }
+    /// Who may read 票夹 only (`l13LoadTickets`); defaults to `access`. Orders, coupons and writes always use `access`.
+    var ticketAccess: L13Access { get }
     /// `POST api/registration/list` (all pages), newest first.
     func orders() async -> CheinLoad<[L13Order]>
     /// `api/registration/info` for one order (deep links, refresh after a write).
@@ -129,6 +131,8 @@ public protocol L13OrdersData: AnyObject {
 
 public extension L13OrdersData {
     func couponCode(id: String) -> L13CouponCodeSession? { nil }
+    /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
+    var ticketAccess: L13Access { access }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.
@@ -190,7 +194,7 @@ extension L13Session {
     }
 
     func l13LoadTickets(_ data: L13OrdersData) async -> String {
-        if data.access == .signedOut { return "signed-out" }
+        if data.ticketAccess == .signedOut { return "signed-out" }
         switch await data.tickets() {
         case .loaded(let rows):
             liveTickets = rows
