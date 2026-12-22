@@ -45,7 +45,10 @@ struct U3TopicRecordsRecordView: View {
     @State private var titleShown = false
     @State private var failTick = 0
     @Environment(\.cheinMe) private var me
+    @Environment(\.cheinSendToChat) private var sendToChat
     private let theme: U3TopicRecordsTheme
+    /// The run is still being played (a routed link with `unfinished=1`): no 本局战报.
+    private let unfinished: Bool
     /// The ending's name from the list row, shown while the card loads.
     private let titleHint: String?
     /// The run ended without success: 本局结束 when the card has no title.
@@ -53,9 +56,10 @@ struct U3TopicRecordsRecordView: View {
     /// The server confirmed a replay (the list reads its runs again when it is back on screen).
     private let onReplay: (() -> Void)?
 
-    init(theme: U3TopicRecordsTheme, sessionID: Int, titleHint: String?, ended: Bool = false, state: String,
-         session: Binding<L17Session>, onReplay: (() -> Void)? = nil) {
+    init(theme: U3TopicRecordsTheme, sessionID: Int, titleHint: String?, ended: Bool = false, unfinished: Bool = false,
+         state: String, session: Binding<L17Session>, onReplay: (() -> Void)? = nil) {
         _session = session
+        self.unfinished = unfinished
         self.theme = theme
         self.titleHint = titleHint
         self.ended = ended
@@ -72,7 +76,7 @@ struct U3TopicRecordsRecordView: View {
         #endif
         let title = params["title"].flatMap { $0.isEmpty ? nil : $0 }
         self.init(theme: U3TopicRecordsTheme(params: params), sessionID: sessionID, titleHint: title,
-                  ended: params["ended"] == "1", state: session.wrappedValue.pageState, session: session)
+                  ended: params["ended"] == "1", unfinished: params["unfinished"] == "1", state: session.wrappedValue.pageState, session: session)
     }
 
     private var endingTitle: String {
@@ -181,6 +185,14 @@ struct U3TopicRecordsRecordView: View {
 
     @ViewBuilder
     private func loaded(_ card: U3TopicRecordsCard) -> some View {
+        if let report = reportParams {
+            CheinPaperRow(text(L17Copy("本局战报", "Run report")), minHeight: CheinHit.minimum + 12,
+                          action: { routed = U3TopicRecordsRoute(page: "journey-report", params: report) }) {
+                CheinPaperLeadIcon("chart.bar.doc.horizontal", size: 30, radius: 8)
+            }
+            .padding(.horizontal, CheinSpace.side - 16)
+            .padding(.top, 18)
+        }
         if !card.shownValues.isEmpty {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs, alignment: .leading),
                                      count: typeSize.isAccessibilitySize ? 1 : 3),
@@ -309,11 +321,27 @@ struct U3TopicRecordsRecordView: View {
         }
     }
 
+    /// 本局战报: a finished run with ids, and only when `journey-report` can be opened.
+    private var reportParams: [String: String]? {
+        guard CheinRoute.canOpen("journey-report") else { return nil }
+        return U3TopicConnect.reportParams(topicID: theme.serverID, runID: store.sessionID, unfinished: unfinished)
+    }
+
+    /// 发给朋友 for a live theme (the app root shows the sheet); nothing on screen to close first.
+    private var sendRequest: CheinSendToChatRequest? {
+        guard sendToChat != nil, case .live = store.source else { return nil }
+        return U3TopicConnect.themeRequest(serverID: theme.serverID, title: theme.title.text(lang), picture: theme.picture)
+    }
+
     /// Hidden until `send-to-chat` can be opened, so the button never ends on an empty page.
-    private var canShare: Bool { CheinData.samplesAllowed || CheinRoute.canOpen("send-to-chat") }
+    private var canShare: Bool { sendRequest != nil || CheinData.samplesAllowed || CheinRoute.canOpen("send-to-chat") }
 
     /// send-to-chat with the theme only (kind theme, id, title, picture), never the ending.
     private func share() {
+        if let request = sendRequest {
+            sendToChat?(request)
+            return
+        }
         var params = ["kind": "theme", "id": String(theme.serverID), "title": theme.title.text(lang)]
         if let picture = theme.picture { params["picture"] = picture }
         routed = U3TopicRecordsRoute(page: "send-to-chat", params: params)
