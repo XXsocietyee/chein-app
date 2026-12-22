@@ -98,7 +98,11 @@ private func story(clean: Bool = false) -> Studio2Draft {
     #expect(report.passages.map(\.points) == [90, 100, 0])
     #expect(report.passages[2].hadPuzzle == false)
     // The route starts at chapter 1's place: the simulated start is not part of it.
-    #expect(report.routeMetres == report.passages[1].legMetres + report.passages[2].legMetres)
+    #expect(report.routeMetres == report.passages[1].walkMetres + report.passages[2].walkMetres)
+    // The countdown stays on the straight line; the route follows the street grid and is never shorter.
+    #expect(report.passages[1].legMetres == story().chapters[0].place!.metres(to: story().chapters[1].place!))
+    #expect(report.passages[1].walkMetres == story().chapters[0].place!.walkMetres(to: story().chapters[1].place!))
+    #expect(report.passages[1].walkMetres >= report.passages[1].legMetres)
     #expect(report.routeMetres > 0)
     // No story leg left out: the one studio2 route length.
     #expect(report.routeMetres == Studio2Place.routeMetres(story().chapters.prefix(3).compactMap(\.place)))
@@ -197,7 +201,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     let report = run.report
     #expect(report.passages.map(\.chapterID) == ["c2", "c1"])
     #expect(report.passages.map(\.fromSimulatedStart) == [false, true])
-    #expect(report.routeMetres == draft.chapters[0].place!.metres(to: draft.chapters[1].place!))
+    #expect(report.routeMetres == draft.chapters[0].place!.walkMetres(to: draft.chapters[1].place!))
 }
 
 @Test func forksGoWhereTheChoiceSays() {

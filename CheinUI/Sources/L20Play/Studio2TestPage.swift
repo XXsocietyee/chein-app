@@ -44,6 +44,7 @@ enum Studio2TestCopy {
     static let photo = CheinCopy(zh: "图片", en: "Picture")
     static let playAgain = CheinCopy(zh: "再玩一遍", en: "Play again")
     static let backToEdit = CheinCopy(zh: "回到编辑", en: "Back to editing")
+    static let publish = CheinCopy(zh: "去发布", en: "Publish")
     static let toFix = CheinCopy(zh: "要补的", en: "To fix")
     static let passed = CheinCopy(zh: "走通的", en: "Played through")
     static let fix = CheinCopy(zh: "去补", en: "Fix")

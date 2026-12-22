@@ -190,7 +190,12 @@ struct Studio2TestReportView: View {
         PButton(Studio2TestCopy.playAgain.zh, en: Studio2TestCopy.playAgain.en, kind: .secondary, haptic: .light) {
             withAnimation(CheinMotion.push) { engine.restart() }
         }
-        PButton(Studio2TestCopy.backToEdit.zh, en: Studio2TestCopy.backToEdit.en) { session.back() }
+        if engine.report.problems.isEmpty {
+            // Every chapter works: on to 发布主题.
+            PButton(Studio2TestCopy.publish.zh, en: Studio2TestCopy.publish.en) { session.open("publish-topic") }
+        } else {
+            PButton(Studio2TestCopy.backToEdit.zh, en: Studio2TestCopy.backToEdit.en) { session.back() }
+        }
     }
 
     @ViewBuilder private func stats(_ report: Studio2TestReport, spread: Bool) -> some View {

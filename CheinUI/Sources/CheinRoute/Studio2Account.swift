@@ -24,7 +24,7 @@ public final class Studio2Account {
 }
 
 extension Studio2Place {
-    /// Great-circle metres between two points in the same coordinate system.
+    /// Straight-line (great-circle) metres between two points in the same coordinate system: for "have I arrived" and "how far is the next stop".
     public static func metres(latitude lat1: Double, longitude lon1: Double, toLatitude lat2: Double, longitude lon2: Double) -> Double {
         let rad = Double.pi / 180
         let dLat = (lat2 - lat1) * rad
@@ -37,8 +37,15 @@ extension Studio2Place {
         Self.metres(latitude: latitude, longitude: longitude, toLatitude: other.latitude, longitude: other.longitude)
     }
 
-    /// The length of a walk through the places in this order. The only route length in studio2.
+    /// One leg of a walk along a street grid: north-south plus east-west. A straight line would promise too short a walk.
+    public func walkMetres(to other: Studio2Place) -> Double {
+        let corner = (latitude: other.latitude, longitude: longitude)
+        return Self.metres(latitude: latitude, longitude: longitude, toLatitude: corner.latitude, longitude: corner.longitude)
+            + Self.metres(latitude: corner.latitude, longitude: corner.longitude, toLatitude: other.latitude, longitude: other.longitude)
+    }
+
+    /// The length of a walk through the places in this order, as "步行约". The only route length in studio2.
     public static func routeMetres(_ places: [Studio2Place]) -> Double {
-        zip(places, places.dropFirst()).reduce(0) { $0 + $1.0.metres(to: $1.1) }
+        zip(places, places.dropFirst()).reduce(0) { $0 + $1.0.walkMetres(to: $1.1) }
     }
 }
