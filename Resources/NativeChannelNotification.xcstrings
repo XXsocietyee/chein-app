@@ -854,13 +854,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前服务端回落"
+            "value": "默认设置"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current server fallback"
+            "value": "Default setting"
           }
         }
       }
@@ -934,13 +934,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里只列服务端返回且当前仍有权访问的覆盖；不会把空列表解释为所有频道都已开启。"
+            "value": "这里只列出你仍可访问的频道单独设置；列表为空不代表所有频道都已开启。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only overrides returned by the server and still accessible are listed. An empty list does not mean all channels are enabled."
+            "value": "Only channel-specific settings you can still access are listed. An empty list doesn’t mean every channel is on."
           }
         }
       }
@@ -1590,13 +1590,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "静音不会退出频道或改变成员权限。部分必须送达的业务提醒遵循服务端规则。"
+            "value": "静音不会退出频道或改变成员权限。部分必要的业务提醒仍会送达。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muting does not leave a channel or change membership permissions. Some mandatory business alerts follow server rules."
+            "value": "Muting doesn’t leave the channel or change membership permissions. Some required business alerts are still delivered."
           }
         }
       }

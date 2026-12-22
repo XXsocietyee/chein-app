@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original content hash"
+            "value": "Previous content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原内容哈希"
+            "value": "原内容校验码"
           }
         }
       }
@@ -134,13 +134,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original terms hash"
+            "value": "Previous terms checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原条款哈希"
+            "value": "原条款校验码"
           }
         }
       }
@@ -150,13 +150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your original license, private draft and running activity stay unchanged. Upgrading creates a separate private draft under a separately authorized exact version; it does not publish or migrate activity."
+            "value": "Your original license, private draft and running activities stay unchanged. Upgrading creates a separate private draft for the selected version under its own license. It doesn’t publish or move activities."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原许可证、原私有草稿与进行中的活动保持不变。升级仅按另行授权的准确版本创建独立私有草稿，不发布，也不迁移活动。"
+            "value": "原授权、原私有草稿和进行中的活动保持不变。升级会按另行授权的所选版本另建一份私有草稿，不会发布，也不会迁移活动。"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Newer package version, verified by the server"
+            "value": "Newer version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端确认的更高软件包版本"
+            "value": "更新的版本"
           }
         }
       }
@@ -310,13 +310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected content hash"
+            "value": "Selected content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选内容哈希"
+            "value": "所选内容校验码"
           }
         }
       }
@@ -326,13 +326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected terms hash"
+            "value": "Selected terms checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选条款哈希"
+            "value": "所选条款校验码"
           }
         }
       }

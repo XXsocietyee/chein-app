@@ -7,13 +7,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权时长须为1至300秒的整数，不接受前导零或空白。"
+            "value": "授权时长须为 1 至 300 秒的整数，不能有前导零或空格。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authority duration must be an integer from 1 to 300 seconds, without leading zeros or whitespace."
+            "value": "Authorization duration must be a whole number from 1 to 300 seconds, with no leading zeros or spaces."
           }
         }
       }
@@ -215,13 +215,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原草稿、配置版本或整体大小未通过原保存检查，请核对；未写入修改。"
+            "value": "草稿、设置版本或总大小未通过保存检查，请核对；修改未保存。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original draft, configuration version or total size failed the original save check. Review it; no changes were written."
+            "value": "The draft, settings version or total size failed the save check. Review it; no changes were saved."
           }
         }
       }

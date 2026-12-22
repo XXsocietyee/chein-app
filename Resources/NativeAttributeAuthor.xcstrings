@@ -160,13 +160,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取权威结果"
+            "value": "查看结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read authoritative result"
+            "value": "Check result"
           }
         }
       }
@@ -381,13 +381,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本地修改和结果未知的请求会保留。再次打开时先核对原项目来源。"
+            "value": "本地修改和待确认的请求会保留。再次打开时会先核对项目。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local edits and requests with unknown outcomes are retained. Reopening verifies the original project source."
+            "value": "Local edits and requests not confirmed yet are kept. The project is checked again when you reopen."
           }
         }
       }
@@ -1078,13 +1078,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发现已保留本地稿，但身份或来源版本已变化。请核对后恢复。"
+            "value": "发现保留的本地草稿，但项目或版本已变化。请核对后恢复。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A local draft exists, but its identity or source changed. Verify before restoring."
+            "value": "A local draft was found, but the project or its version changed. Check before restoring."
           }
         }
       }
@@ -1146,13 +1146,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取当前内容；它不能证明此前未知请求已结束。本地稿继续保留。"
+            "value": "已加载当前内容，但不能据此确认此前的请求已完成。本地草稿继续保留。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current content was read. It cannot settle the earlier unknown request. Local edits remain retained."
+            "value": "Current content loaded. It doesn’t confirm the earlier request finished. Your local draft is kept."
           }
         }
       }
@@ -1214,13 +1214,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对来源并恢复本地稿"
+            "value": "核对并恢复本地稿"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify source and restore local draft"
+            "value": "Check and restore local draft"
           }
         }
       }
@@ -1877,13 +1877,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "范围、显示、排序、持久范围和事件规则目前仅保存在本地稿。当前项目接口尚不能保存这些扩展配置。"
+            "value": "范围、显示、排序、保留范围和事件规则目前只保存在本地草稿，暂不支持保存到项目。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ranges, presentation, ordering, persistence and event rules currently remain in the local draft. The current project API cannot save these extensions."
+            "value": "Ranges, display, order, how long values are kept and event rules stay in the local draft for now. Saving them to the project isn’t supported yet."
           }
         }
       }
@@ -1894,13 +1894,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前注册接口不能保存扩展属性配置。内容已保留在本地稿；未向服务器提交。"
+            "value": "暂不支持保存扩展属性设置。内容已保留在本地草稿，未提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current registration API cannot save extended attribute configuration. It remains in the local draft and was not submitted."
+            "value": "Extended attribute settings can’t be saved yet. They’re kept in the local draft and weren’t submitted."
           }
         }
       }
@@ -1979,13 +1979,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取原项目模组预检查"
+            "value": "查看模组检查结果"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original module preflight"
+            "value": "View module check"
           }
         }
       }
@@ -2200,13 +2200,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次同时编辑了原注册键和完整属性；当前合同不能把它们作为一笔保存。已保留全部本地稿，不会自动拆成多笔请求。"
+            "value": "这次同时修改了旧的属性登记和完整属性，不能一次保存。所有本地修改已保留，不会自动拆分提交。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This edit mixes legacy registrations and full definitions. The contract cannot save them atomically. All local edits remain retained; no split requests are sent."
+            "value": "This edit mixes older attribute registrations and full attributes, which can’t be saved together. All local edits are kept and won’t be split into separate submissions."
           }
         }
       }

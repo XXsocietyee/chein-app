@@ -330,13 +330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The earlier action may have reached the service. Checking progress only reads the record and does not resend it."
+            "value": "Your earlier action may already have gone through. Checking progress only reads the record and doesn’t send it again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此前操作可能已到达服务端。核对进度只读取记录，不会重新提交。"
+            "value": "此前的操作可能已提交。核对进度只查看记录，不会重新提交。"
           }
         }
       }

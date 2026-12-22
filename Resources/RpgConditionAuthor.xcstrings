@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set the values explicitly according to the original contract. Nothing has been written back."
+            "value": "Set each value explicitly. Nothing has been saved yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请按原合同明确配置；未写回。"
+            "value": "请明确设置各项；尚未保存。"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original save flow saved the complete local draft. Nothing has been saved to the server or published."
+            "value": "The full local draft is saved. It hasn’t been saved to the platform or published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原保存器已保存完整本地草稿，尚未保存服务器或发布。"
+            "value": "完整本地草稿已保存，尚未保存到平台或发布。"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original project or configuration changed. Nothing was overwritten."
+            "value": "The project or settings changed. Nothing was overwritten."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原项目或配置已变化，未覆盖。"
+            "value": "项目或设置已变化，未覆盖。"
           }
         }
       }
@@ -246,13 +246,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Writes only the original schema2 condition switch and capacity 5. Continue through the original project save, request recovery and publication. Template condition-effect editing is not connected. This page does not change player conditions or reset existing runs."
+            "value": "Writes only the condition switch and capacity 5. You still need to save the project, confirm the result and publish. Template condition effects can’t be edited yet. This page doesn’t change player conditions or reset games already started."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只写入原 schema2 的状态启用值与正式容量5，仍需原项目保存、请求恢复和发布。模板状态效果编辑尚未接入；本页不改变玩家状态或重置旧局。"
+            "value": "只写入状态开关和容量 5，仍需保存项目、确认结果并发布。模板状态效果暂不支持编辑；本页不改变玩家状态，也不重置已开始的游戏。"
           }
         }
       }
