@@ -745,6 +745,15 @@ extension PassDetailBinding {
     @State private var route: MPParityRoute?
 
     var body: some View {
+        if MPCommerceGate.passesSoldOnIOS {
+            detail
+        } else {
+            // QA-218: iOS v1 sells no passes — no price, no 购买 / 登录后购买, and no product read.
+            PassesNotOpenView(title: "mp.pass.title")
+        }
+    }
+
+    private var detail: some View {
         PassDetailView(state: binding.state, onRetry: { binding.load() }, onSetForGift: { binding.setForGift($0) },
                        onOpenCheckout: onOpenCheckout ?? openActivitySignup,
                        onResultDone: { gift in

@@ -16,6 +16,11 @@ import SwiftUI
         // Nothing asked the server for plans or products.
         XCTAssertEqual(membership.loads, 0)
         XCTAssertEqual(market.loads, 0)
+        // The pass detail page too (review follow-up): no price, no 购买 / 登录后购买, no product read.
+        let detail = QA218DetailBinding()
+        let detailBody = String(describing: PassDetailHost(binding: detail).body)
+        XCTAssertTrue(detailBody.contains("falseContent") && detailBody.contains("PassesNotOpenView"), detailBody)
+        XCTAssertEqual(detail.loads, 0)
     }
 }
 
@@ -31,4 +36,12 @@ import SwiftUI
     var state = PassMarketState()
     var loads = 0
     func load(quiet: Bool) { loads += 1 }
+}
+
+@MainActor @Observable private final class QA218DetailBinding: PassDetailBinding {
+    var state = PassDetailState()
+    var loads = 0
+    func load() { loads += 1 }
+    func setForGift(_ forGift: Bool) {}
+    func dismissResult() {}
 }
