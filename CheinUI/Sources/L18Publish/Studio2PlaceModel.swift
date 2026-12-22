@@ -492,18 +492,11 @@ final class Studio2PlaceModel: NSObject, ObservableObject {
         saving = true
         defer { saving = false }
         if let running = lookupTask, !centreLookedUp {
-            let wait = Self.saveLookupWait
-            let answered = await withTaskGroup(of: Bool.self) { group in
-                group.addTask { await running.value; return true }
-                group.addTask { try? await Task.sleep(nanoseconds: wait); return false }
-                let first = await group.next() ?? false
-                group.cancelAll()
-                return first
+            _ = await Studio2PlaceLookupWait.wait(for: running, limit: Self.saveLookupWait) { [weak self] in
+                self?.geocoder.cancelGeocode()
             }
-            if !answered {
+            if !centreLookedUp {
                 // A weak network: save the point with the typed name, or none, rather than wait on.
-                running.cancel()
-                geocoder.cancelGeocode()
                 if !nameTyped { name = "" }
                 address = ""
                 lookup = name.isEmpty ? .unnamed : .known
@@ -591,3 +584,28 @@ extension Studio2PlaceModel: CLLocationManagerDelegate {
     }
 }
 #endif
+
+/// Waits for a running lookup, but at most `limit`: a timer cancels the lookup when the limit passes, so the wait
+/// really ends then (a task group would wait for its child that awaits the lookup).
+@MainActor
+enum Studio2PlaceLookupWait {
+    @MainActor
+    private final class Flag {
+        var timedOut = false
+    }
+
+    /// True when the lookup ended by itself; false when the limit cancelled it.
+    static func wait(for running: Task<Void, Never>, limit: UInt64, onTimeout: @escaping @MainActor () -> Void) async -> Bool {
+        let flag = Flag()
+        let timer = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: limit)
+            guard !Task.isCancelled else { return }
+            flag.timedOut = true
+            running.cancel()
+            onTimeout()
+        }
+        await running.value
+        timer.cancel()
+        return !flag.timedOut
+    }
+}

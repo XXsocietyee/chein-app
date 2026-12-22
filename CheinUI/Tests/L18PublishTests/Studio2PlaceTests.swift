@@ -223,3 +223,31 @@ private func studio2PlaceAt(_ lat: Double, _ lng: Double) -> CLLocationCoordinat
 @MainActor @Test func studio2PlaceSaveWaitsAtMostFiveSecondsForALookup() {
     #expect(Studio2PlaceModel.saveLookupWait == 5_000_000_000)
 }
+
+@MainActor
+private final class Studio2PlaceTimeoutBox {
+    var fired = false
+}
+
+@MainActor @Test func studio2PlaceLookupWaitEndsAtTheLimitWithASlowLookup() async {
+    // A lookup that would take 4 s (it stops when cancelled, as the geocoder lookup does) and a 0.2 s limit.
+    let slow = Task { _ = try? await Task.sleep(nanoseconds: 4_000_000_000) }
+    let box = Studio2PlaceTimeoutBox()
+    let start = ContinuousClock.now
+    let answered = await Studio2PlaceLookupWait.wait(for: slow, limit: 200_000_000) { box.fired = true }
+    let elapsed = ContinuousClock.now - start
+    #expect(!answered)
+    #expect(box.fired)
+    #expect(slow.isCancelled)
+    #expect(elapsed < .seconds(2))
+}
+
+@MainActor @Test func studio2PlaceLookupWaitReturnsWhenTheLookupAnswersFirst() async {
+    let quick = Task { _ = try? await Task.sleep(nanoseconds: 50_000_000) }
+    let box = Studio2PlaceTimeoutBox()
+    let start = ContinuousClock.now
+    let answered = await Studio2PlaceLookupWait.wait(for: quick, limit: 3_000_000_000) { box.fired = true }
+    #expect(answered)
+    #expect(!box.fired)
+    #expect(ContinuousClock.now - start < .seconds(2))
+}
