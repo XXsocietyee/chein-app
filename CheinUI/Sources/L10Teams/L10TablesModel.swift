@@ -260,6 +260,11 @@ struct L10TablesGate: Equatable {
     }
 
     mutating func end() { sending = nil }
+
+    /// Opens the gate only for the request that closed it (a reset may have started a new one meanwhile).
+    mutating func end(_ teamID: Int) {
+        if sending == teamID { sending = nil }
+    }
 }
 
 /// Answers that started before the last write are dropped: a slow read never puts an old state back.

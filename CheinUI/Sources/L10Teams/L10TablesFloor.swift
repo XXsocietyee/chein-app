@@ -296,19 +296,19 @@ struct L10TablesFloor: View {
         fresh.wrote()
         let stamp = fresh.stamp
         Task { @MainActor in
+            // The gate stays closed until the seat is decided (settle has read /nearby and /my): no second request.
+            defer { gate.end(team.id) }
             let result = await live.applyToNearbyTeam(id: team.id)
-            guard fresh.isCurrent(stamp) else { return gate.end() }
+            guard fresh.isCurrent(stamp) else { return }
             // Refused: if the nearby list now shows the table full, someone took the last seat meanwhile.
             if case .rejected = result, case .loaded(let rows) = await live.nearbyTeams(),
                L10TablesAnswer.nowFull(teamID: team.id, rows: rows) {
-                gate.end()
                 failed.remove(team.id)
                 filled.insert(team.id)
                 session.feel(.warning)
                 await onReload?()
                 return
             }
-            gate.end()
             await settle(L10TablesAnswer.afterApply(result), for: team)
         }
     }
@@ -317,8 +317,8 @@ struct L10TablesFloor: View {
         guard gate.beginWithdraw(team.id, mine: mine) else { return }
         guard !sample, let live else {
             Task { @MainActor in
+                defer { gate.end(team.id) }
                 try? await Task.sleep(nanoseconds: 600_000_000)
-                gate.end()
                 take(.cleared, for: team)
             }
             return
@@ -326,8 +326,8 @@ struct L10TablesFloor: View {
         fresh.wrote()
         let stamp = fresh.stamp
         Task { @MainActor in
+            defer { gate.end(team.id) }
             let result = await live.withdrawApplication(teamID: team.id)
-            gate.end()
             guard fresh.isCurrent(stamp) else { return }
             await settle(L10TablesAnswer.afterWithdraw(result), for: team)
         }
@@ -538,13 +538,14 @@ struct L10TablesFloor: View {
     private func sampleJoin(_ team: L10TablesTeam) {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
-            gate.end()
             if L10TablesSample.takenMeanwhile(team.id) {
                 filled.insert(team.id)
                 session.feel(.warning)
+                gate.end(team.id)
                 return
             }
             take(.asking, for: team)
+            gate.end(team.id)
             try? await Task.sleep(nanoseconds: 2_600_000_000)
             guard mine[team.id] == .asking else { return }
             if L10TablesSample.refuses(team.id) {

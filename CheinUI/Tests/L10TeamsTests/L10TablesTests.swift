@@ -279,3 +279,23 @@ private func nearby(_ id: Int, joined: Int?, max: Int?) -> L10NearbyTeamData {
     #expect(L10TablesName.clean(" 夜跑\n队 ") == "夜跑队")
     #expect(L10TablesWords.failed.zh == "未成功，请重试")
 }
+
+// MARK: review #798 follow-up: the gate stays closed until the answer is settled
+
+@Test func aSecondTapIsRefusedWhileTheFirstAnswerIsSettled() {
+    var gate = L10TablesGate()
+    let first = gate.begin(team(1), mine: [:])
+    // the write answered; settle is still reading /nearby and /my: the gate is not opened yet
+    let secondJoin = gate.begin(team(1), mine: [:])
+    let otherTable = gate.begin(team(2), mine: [:])
+    let withdraw = gate.beginWithdraw(1, mine: [1: .asking])
+    #expect(first == true)
+    #expect(secondJoin == false)
+    #expect(otherTable == false)
+    #expect(withdraw == false)
+    // only the request that closed the gate opens it
+    gate.end(2)
+    #expect(gate.sending == 1)
+    gate.end(1)
+    #expect(gate.sending == nil)
+}
