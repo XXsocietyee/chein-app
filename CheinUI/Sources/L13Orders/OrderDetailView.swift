@@ -345,7 +345,8 @@ struct L13OrderDetailView: View {
         switch status {
         case .pendingPayment:
             if isPaying { return L13Copy.payConfirmingLine }
-            return CheinCopy(zh: "请在小程序内完成支付", en: "Pay in the mini-program")
+            // The status itself already says 待支付.
+            return nil
         case .notStarted:
             if order.free { return CheinCopy(zh: "免费报名 · 开场前可取消", en: "Free · cancel before the start") }
             if session.data == nil { return CheinCopy(zh: "可申请退款至 12月11日 19:30", en: "Refundable until Dec 11, 19:30") }
@@ -808,7 +809,7 @@ struct L13OrderDetailView: View {
         switch status {
         case .pendingPayment:
             steps.append(isPaying
-                ? L13TimelineStep(id: "wait", title: L13Copy.payConfirming, time: nil, phase: .current, sub: L13Copy.payInMiniProgram)
+                ? L13TimelineStep(id: "wait", title: L13Copy.payConfirming, time: nil, phase: .current)
                 : L13TimelineStep(id: "wait", title: L13Copy.waitingPay, time: nil, phase: .current))
         case .cancelled:
             steps.append(L13TimelineStep(id: "cancelled", title: L13Copy.orderCancelled, time: nil, phase: .done))
@@ -838,7 +839,7 @@ struct L13OrderDetailView: View {
             if status == .cancelled {
                 steps.append(L13TimelineStep(id: "closed", title: L13Copy.stepClosed, time: L13Fixtures.createdOf(order, plus: 15), phase: .done))
             } else {
-                steps.append(L13TimelineStep(id: "wait", title: isPaying ? L13Copy.payConfirming : L13Copy.waitingPay, time: nil, phase: .current, sub: L13Copy.payInMiniProgram))
+                steps.append(L13TimelineStep(id: "wait", title: isPaying ? L13Copy.payConfirming : L13Copy.waitingPay, time: nil, phase: .current))
             }
             return steps
         }

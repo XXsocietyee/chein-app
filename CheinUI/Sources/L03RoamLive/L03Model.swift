@@ -392,7 +392,7 @@ enum L03Text {
     static let cameraOn = CheinCopy(zh: "相机已开启", en: "Camera is on")
     static let safety1 = CheinCopy(zh: "· 过马路时先抬头，地图会继续记录。", en: "· Look up first when crossing the street. The map keeps recording.")
     static let safety2 = CheinCopy(zh: "· 天黑后尽量走主路，据点营业时间以现场为准。", en: "· After dark, stick to main roads; venue hours are subject to on-site notice.")
-    static let safety3 = CheinCopy(zh: "· 遇到紧急情况请拨打 110。", en: "· In an emergency, call 110.")
+    static let safety3 = CheinCopy(zh: "· 遇到紧急情况请拨打当地报警电话，中国内地是 110。", en: "· In an emergency, call the local number: 110 in mainland China, 911 in the US.")
     static let gotIt = CheinCopy(zh: "知道了", en: "Got it")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let locationBlocks = CheinCopy(zh: "定位未开启，打开后才能开始漫游", en: "Location is off. Turn it on to start roaming.")
