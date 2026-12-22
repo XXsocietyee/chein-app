@@ -295,9 +295,56 @@ extension L17TopicsLive {
     }
 }
 
+/// Native v4 (owner review 12-19): topic-detail 开局前准备, as the mini-program pages/topic/index:
+/// `_loadPrep` → GET /api/play/setup {topicId} (`PlayTopicSetup.read`), `startPrepPlay` → POST /api/orient/safety/check.
+@MainActor
+final class L17TopicPrepLive: L17TopicPrepData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    func l17PrepSetup(topicID: Int) async -> L17LivePrepSetup {
+        guard let session, topicID > 0, session.account != nil, let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let api = session.regionalConfiguration?.apiConfiguration,
+              let client = try? PlayRuntimeClient(configuration: api, transport: session.runtimeHTTPTransport, token: token) else {
+            return .failed
+        }
+        switch await PlayTopicSetup.read(client: client, topicID: topicID) {
+        case .hidden: return .hidden
+        case .failed: return .failed
+        case .loaded(let setup): return .loaded(items: setup.items.map(\.text), windowText: setup.windowText, closed: setup.closed)
+        }
+    }
+
+    func l17SafetyCheck(topicID: Int) async -> L17LiveSafety {
+        guard let session else { return .failed }
+        guard session.account != nil, let token = session.token else { return .signedOut }
+        guard let api = session.regionalConfiguration?.apiConfiguration,
+              let scope = try? OrientSessionScope(topicID: topicID, productType: 1) else { return .failed }
+        let service = OrientSessionService(configuration: api, transport: session.runtimeHTTPTransport, contract: .currentC6)
+        do {
+            let result = try await service.safety(scope: scope, token: token)
+            return result.allowed ? .allowed : .refused
+        } catch let failure as OrientSessionFailure {
+            // MP `skip`: the pre-check is off or the topic is not orienteering — start; the server checks again at start.
+            if ["ORIENT_DISABLED", "ORIENT_NOT_ORIENTEERING"].contains(failure.errorCode ?? "") { return .allowed }
+            return failure.isUnauthorized ? .signedOut : .failed
+        } catch APIError.unauthorized {
+            return .signedOut
+        } catch {
+            return .failed
+        }
+    }
+}
+
 @MainActor enum L17TopicsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+        if CheinFeature.v4Review1219 {
+            CheinData.register(L17TopicPrepData.self, L17TopicPrepLive(session: session))
+        }
     }
 }
 

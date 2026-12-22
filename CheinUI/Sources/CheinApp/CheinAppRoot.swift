@@ -78,7 +78,13 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
         case .clubOffice: AnyView(L09ClubOffice.screen(id: id, state: state))
-        case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
+        case .teams:
+            // v4 (owner review 12-19): topic-detail 「查看本场全部队伍 ›」 opens my-teams on 本场招募 for its owner.
+            AnyView(L10TeamsRoot(
+                pageID: id, state: state,
+                params: CheinFeature.v4Review1219 && id == "my-teams"
+                    ? params.filter { ["tab", "ownerType", "ownerId", "scope"].contains($0.key) } : [:]
+            ))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
         case .orders:
