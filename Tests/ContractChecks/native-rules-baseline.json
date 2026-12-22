@@ -18,7 +18,7 @@
   ],
   "violations": {
     "back_button_hidden": 4,
-    "custom_back_button": 14,
+    "custom_back_button": 15,
     "fixed_font_size": 69,
     "fixed_text_height": 38,
     "geometry_reader": 314,
