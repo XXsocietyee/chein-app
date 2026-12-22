@@ -147,6 +147,18 @@ struct L21StudioBody: Equatable, Sendable {
         )
     }
 
+    /// Everything the review sees (not the request id, item id or version): two bodies with the same fingerprint
+    /// make the same draft.
+    var fingerprint: String {
+        let parts: [String] = [
+            name, story, rarity,
+            windowStart.map { String($0.timeIntervalSince1970) } ?? "-", windowEnd.map { String($0.timeIntervalSince1970) } ?? "-",
+            fromMinute.map(String.init) ?? "-", toMinute.map(String.init) ?? "-", hiddenHint ?? "-",
+            modelAssetID.map(String.init) ?? "-", thumbnailAssetID.map(String.init) ?? "-"
+        ]
+        return parts.joined(separator: "\u{1F}")
+    }
+
     /// ISO-8601 with an offset, as the server requires.
     static func iso(_ date: Date) -> String {
         let f = ISO8601DateFormatter()
@@ -156,6 +168,17 @@ struct L21StudioBody: Equatable, Sendable {
 }
 
 extension L21StudioDraft {
+    /// Remembers what goes out first with the pending request id (a repeat of the attempt keeps the first one).
+    mutating func noteSent(_ body: L21StudioBody) {
+        if pendingFingerprint == nil { pendingFingerprint = body.fingerprint }
+    }
+
+    /// A repeated request id answers with the draft first sent; if the text changed since, it needs an update before submit.
+    func needsUpdate(after body: L21StudioBody) -> Bool {
+        guard let first = pendingFingerprint else { return false }
+        return first != body.fingerprint
+    }
+
     /// What has to be made again after the review said no to a file.
     enum Redo: Hashable, Sendable { case model, picture }
 

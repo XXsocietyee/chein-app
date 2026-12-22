@@ -386,6 +386,8 @@ struct L21StudioDraft: Codable, Equatable, Sendable {
     var thumbnailAssetID: Int?
     /// The request id of the create attempt in progress, kept until the create lands or is refused.
     var pendingRequestID: String?
+    /// What was first sent with `pendingRequestID`: a repeat answers with that draft, not with later typing.
+    var pendingFingerprint: String?
 
     init(today: L21StudioDay) {
         when = .starting(today: today)
@@ -403,10 +405,11 @@ struct L21StudioDraft: Codable, Equatable, Sendable {
         self.itemID = itemID
         self.version = version
         pendingRequestID = nil
+        pendingFingerprint = nil
     }
 
     mutating func ended(_ failure: L21StudioFailure) {
-        if failure.refusedForGood { pendingRequestID = nil }
+        if failure.refusedForGood { pendingRequestID = nil; pendingFingerprint = nil }
     }
 
     enum Missing: Equatable, Sendable {

@@ -154,14 +154,37 @@ import Foundation
         if draft.itemID == nil { _ = draft.beginAttempt() }
         save()
         guard let body = L21StudioBody.make(draft, shop: shop, now: now()) else { return }
-        let written = draft.itemID == nil ? await source.create(body) : await source.update(body)
-        switch written {
-        case .failed(let f):
-            draft.ended(f)
-            return fail(f)
-        case .done(let item):
-            draft.landed(itemID: item.id, version: item.version)
-            self.item = item
+        if draft.itemID == nil {
+            draft.noteSent(body)
+            save()
+            switch await source.create(body) {
+            case .failed(let f):
+                draft.ended(f)
+                return fail(f)
+            case .done(let item):
+                // The same request id after a lost answer returns the draft first sent: bring it up to date.
+                let stale = draft.needsUpdate(after: body)
+                draft.landed(itemID: item.id, version: item.version)
+                self.item = item
+                save()
+                if stale {
+                    guard let current = L21StudioBody.make(draft, shop: shop, now: now()) else { return }
+                    switch await source.update(current) {
+                    case .failed(let f): return fail(f)
+                    case .done(let updated):
+                        draft.version = updated.version
+                        self.item = updated
+                    }
+                }
+            }
+        } else {
+            switch await source.update(body) {
+            case .failed(let f):
+                return fail(f)
+            case .done(let item):
+                draft.version = item.version
+                self.item = item
+            }
         }
         // 3 · submit
         guard let id = draft.itemID, let version = draft.version else { return }

@@ -445,3 +445,53 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     #expect(!FileManager.default.fileExists(atPath: oldURL.path))
     #expect(FileManager.default.fileExists(atPath: newURL.path))
 }
+
+// MARK: review 788 · 4 · an old answer cannot win
+
+@Test func aRepeatedRequestAfterAnEditNeedsAnUpdate() {
+    let now = date("2026-12-22T04:00:00Z")
+    var draft = filledDraft()
+    draft.modelAssetID = 100
+    draft.thumbnailAssetID = 101
+    _ = draft.beginAttempt()
+    let first = L21StudioBody.make(draft, shop: shop, now: now)!
+    draft.noteSent(first)
+    // The answer is lost; the shop changes a sentence; the attempt goes again with the same id.
+    draft.ended(.offline)
+    draft.story = "老板从苏州河边的旧货摊淘来。"
+    #expect(draft.beginAttempt() == first.requestID)
+    let second = L21StudioBody.make(draft, shop: shop, now: now)!
+    draft.noteSent(second)
+    #expect(second.requestID == first.requestID)
+    #expect(draft.needsUpdate(after: second))
+    // Unchanged text: the first draft is the right one.
+    #expect(!draft.needsUpdate(after: first))
+    draft.landed(itemID: 42, version: 0)
+    #expect(draft.pendingFingerprint == nil)
+}
+
+#if DEBUG
+@MainActor @Test func theSubmittedTextIsTheLatestAfterALostAnswer() async {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-stale-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let sample = L21StudioSample()
+    let flow = L21StudioFlow(initial: "details", source: sample, store: L21StudioDraftStore(directory: folder), canScan: false,
+                             builder: L21StudioBuilder(), now: { date("2026-12-22T04:00:00Z") })
+    await flow.load(routeByServer: false)
+    var draft = filledDraft()
+    draft.model = nil
+    draft.modelAssetID = 100
+    draft.thumbnailAssetID = 101
+    // The first attempt reached the server, but its answer never came back.
+    _ = draft.beginAttempt()
+    let first = L21StudioBody.make(draft, shop: L21StudioSample.shop, now: date("2026-12-22T04:00:00Z"))!
+    draft.noteSent(first)
+    _ = await sample.create(first)
+    draft.ended(.offline)
+    draft.story = "老板从苏州河边的旧货摊淘来。"
+    flow.draft = draft
+    await flow.send { nil }
+    #expect(sample.items.first?.story == "老板从苏州河边的旧货摊淘来。")
+    #expect(sample.items.first?.status == .review)
+}
+#endif
