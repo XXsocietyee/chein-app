@@ -107,7 +107,7 @@
   function show(s) {
     const c = s.all.find((x) => x.id === s.showId) || s.all[0], l = s.links[c.id], st = linkState(l, s.now);
     const h5 = st === 'open' ? '已通关' : st === 'revoked' ? '链接已撤回' : st === 'expired' ? '链接已过期' : '暂无链接';
-    const lk = st === 'open' ? `${hoursLeft(l, s.now)} 小时后失效` : st === 'revoked' ? '已分享的链接将失效' : st === 'expired' ? '' : '';
+    const lk = st === 'open' ? `${hoursLeft(l, s.now)} 小时后失效` : st === 'revoked' ? '已分享的链接已失效' : st === 'expired' ? '' : '';
     const open = st === 'open';
     // 12-22 review: the button opens the system share sheet (Copy is in it), so it says 发送链接 (12-22 copy rule), not 拷贝链接
     const btns = open ? (l.token ? `<button type="button" class="qc-wb" data-sheet="share" data-qc-send>${ic('share')}<span>发送链接</span></button>`
