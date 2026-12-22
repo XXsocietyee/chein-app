@@ -2902,9 +2902,13 @@ struct ClubEditPage: View {
             if live == nil && state == "f-focused" {
                 let ticket = token
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(350))
-                    guard ticket == token else { return }
-                    nameFocused = true
+                    // Parity club-edit@f-focused showed no keyboard: a single 350 ms request could land before the
+                    // pushed page finished settling. Ask again once the transition is over.
+                    for delay in [350, 550] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        guard ticket == token else { return }
+                        nameFocused = true
+                    }
                 }
             }
         }

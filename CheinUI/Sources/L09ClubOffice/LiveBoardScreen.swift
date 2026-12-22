@@ -625,14 +625,9 @@ struct L09LiveBoardTeamDetail: View {
         }
     }
 
-    /// `.tsb-hero`: the dark route map with the 实时 chip (fixture only; the live projection carries no positions).
+    /// `.tsb-hero`: the system map with the team's route and faces (fixture only; the live projection carries no positions).
     private var mapHero: some View {
-        CheinPicture("gameplay/map-9914601-dark.jpg")
-            .frame(maxWidth: .infinity)
-            .frame(height: 360)
-            .clipped()
-            .accessibilityElement()
-            .accessibilityLabel(Text(CheinCopy(zh: "队伍位置", en: "Team positions").text(lang)))
+        L09LiveBoardMapHero(done: team.done, faces: detail?.members.map(\.face) ?? [])
     }
 
     /// `.tsb-group`: one row per member — face, name (+ 队长), minutes since the last position · near the stop.

@@ -515,7 +515,7 @@ struct L09DirShopCard: View {
 // MARK: - 邀请商家 form (forms-1219g `club-director`: f-empty · f-focused · f-filled · f-error · f-loading)
 
 struct L09DirInviteForm: View {
-    /// f-empty · f-focused · f-filled · f-error · f-loading, or `merchant-confirm` (f-filled with the confirm card up).
+    /// f-empty · f-focused · f-filled · f-error · f-loading, or `merchant-confirm` (the filled form, as its reference).
     let initial: String
     var presetShop: L09DirShop?
     /// The director's own page (CheinHost f-states): back + help in the bar. Pushed in the invite sheet: system back.
@@ -564,7 +564,8 @@ struct L09DirInviteForm: View {
         _message = State(initialValue: sampleMessage)
         _forcedError = State(initialValue: initial == "f-error")
         _loading = State(initialValue: initial == "f-loading")
-        _confirming = State(initialValue: initial == "merchant-confirm")
+        // Reference club-director@merchant-confirm is the filled form itself; the confirm card opens only on 发送邀请.
+        _confirming = State(initialValue: false)
     }
 
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
