@@ -201,7 +201,7 @@ private struct L21CabinetPage: View {
         }
     }
 
-    private var swap: AnyTransition {
+    private var swapTransition: AnyTransition {
         reduceMotion
             ? .opacity
             : .asymmetric(insertion: .opacity.combined(with: .offset(y: 18)).combined(with: .scale(scale: 0.96, anchor: .bottom)),
@@ -225,7 +225,7 @@ private struct L21CabinetPage: View {
                 }
             }
             .id(entry.id)
-            .transition(swap)
+            .transition(swapTransition)
         } else {
             Color.clear.accessibilityHidden(true)
         }
