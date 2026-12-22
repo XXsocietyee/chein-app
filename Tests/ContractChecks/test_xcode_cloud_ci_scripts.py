@@ -176,9 +176,12 @@ class XcodeCloudCiScriptsTests(unittest.TestCase):
                 results.append((script, done))
         return results
 
-    def archive(self, checkout, value):
+    def archive(self, checkout, value, games=True):
         app = checkout.base / 'Questify.xcarchive/Products/Applications/Questify.app'
-        app.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(app, ignore_errors=True)
+        app.mkdir(parents=True)
+        if games:
+            (app / 'games').mkdir()
         (app / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'x', 'QuestifyCityGamesPreview': value}, fmt=plistlib.FMT_BINARY))
         return checkout.base / 'Questify.xcarchive'
 
@@ -257,10 +260,13 @@ class XcodeCloudCiScriptsTests(unittest.TestCase):
     def test_testflight_internal_stops_when_the_archive_misses_the_channel(self):
         checkout = self.checkout()
         checkout.run('ci_post_clone.sh', 'TestFlight internal')
-        for value, code in (('NO', 1), ('YES', 0)):
-            done = checkout.run('ci_post_xcodebuild.sh', 'TestFlight internal', CI_XCODEBUILD_ACTION='archive',
-                                CI_XCODEBUILD_EXIT_CODE=0, CI_ARCHIVE_PATH=self.archive(checkout, value))
-            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        for value, games, code, message in (('NO', True, 1, 'QuestifyCityGamesPreview'), ('YES', False, 1, 'no games folder'),
+                                            ('YES', True, 0, '')):
+            with self.subTest(value=value, games=games):
+                done = checkout.run('ci_post_xcodebuild.sh', 'TestFlight internal', CI_XCODEBUILD_ACTION='archive',
+                                    CI_XCODEBUILD_EXIT_CODE=0, CI_ARCHIVE_PATH=self.archive(checkout, value, games))
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertIn(message, done.stderr)
 
     # --- what runs where ------------------------------------------------------------------------------------------
 
