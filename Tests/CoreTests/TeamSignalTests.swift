@@ -91,4 +91,13 @@ import XCTest
         model.markSeen()
         XCTAssertNil(model.fresh)
     }
+
+    func testLonePlayerStopsPollingButAFailedReadDoesNot() async {
+        let stub = Stub(); let model = make(stub)
+        await model.refresh(); XCTAssertFalse(model.alone, "offline is not alone")
+        stub.reply = #"{"code":200,"data":{"available":false}}"#
+        await model.refresh(); XCTAssertTrue(model.alone)
+        stub.reply = #"{"code":200,"data":"# + Self.team + "}"
+        await model.refresh(); XCTAssertFalse(model.alone)
+    }
 }

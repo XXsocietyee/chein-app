@@ -64,12 +64,12 @@ import XCTest
         XCTAssertFalse(try XCTUnwrap(TeamSocialState(try wire(#"{"available":false}"#))).available)
         let imposter = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":false,"memberCount":3,"sync":{"paused":true,"leaderName":"甲","leaderNodeId":102,"leaderNodeName":"钟楼"},"imposter":{"eligible":true,"on":true,"managed":false,"role":"IMPOSTER","goal":"坚持到终点都不被指认","revealed":false},"recap":[]}"#)))
         XCTAssertEqual(imposter.imposterRole, .imposter); XCTAssertEqual(imposter.imposterGoal, "坚持到终点都不被指认")
-        XCTAssertTrue(imposter.blocksMember)
+        XCTAssertTrue(imposter.coversMember(playOn: nil))
         XCTAssertEqual(imposter.follow(currentNodeID: 101), 102); XCTAssertNil(imposter.follow(currentNodeID: 102))
         XCTAssertFalse(imposter.canToggleImposter)
         let leader = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"memberCount":3,"sync":{"paused":true,"leaderNodeId":102},"imposter":{"eligible":true,"on":true,"managed":false,"role":"CREW","revealed":false}}"#)))
         XCTAssertNil(leader.imposterGoal, "crew never receives the goal")
-        XCTAssertFalse(leader.blocksMember, "the leader keeps playing to resume")
+        XCTAssertFalse(leader.coversMember(playOn: nil), "the leader keeps playing to resume")
         XCTAssertNil(leader.follow(currentNodeID: 101))
         XCTAssertTrue(leader.canToggleImposter); XCTAssertTrue(leader.canOpenImposterVote)
         let managed = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"isLeader":true,"sync":{},"imposter":{"eligible":true,"on":true,"managed":true},"vote":{"id":"v1","kind":"IMPOSTER","closed":false,"options":[{"id":"s0","label":"甲"}],"voted":1,"total":3}}"#)))
@@ -115,5 +115,47 @@ import XCTest
         let beat = try await service.teamBeat(scope: .activity(5), topicID: 12, nodeID: 34, token: "fixture-token")
         XCTAssertNil(beat.role); XCTAssertEqual(beat.rendezvous?.arrived, 1)
         XCTAssertEqual(stub.lastQuery, ["activityId": "5", "topicId": "12", "nodeId": "34", "social": "1"])
+    }
+
+    // MARK: r17 R3B pause contract
+
+    private func paused(_ id: String, timed: Bool = false, leader: Bool = false) -> String {
+        #"{"available":true,"isLeader":\#(leader),"sync":{"paused":true,"pauseId":"\#(id)","stationTimed":\#(timed),"leaderName":"甲"},"imposter":{}}"#
+    }
+
+    func testPauseCoverSkipsTimedStationsAndThePauseThisMemberPlaysThrough() throws {
+        let first = try XCTUnwrap(TeamSocialState(try wire(paused("p1"))))
+        XCTAssertTrue(first.coversMember(playOn: nil)); XCTAssertFalse(first.coversMember(playOn: "p1"))
+        XCTAssertTrue(try XCTUnwrap(TeamSocialState(try wire(paused("p2")))).coversMember(playOn: "p1"), "a new pause covers again")
+        XCTAssertFalse(try XCTUnwrap(TeamSocialState(try wire(paused("p1", timed: true)))).coversMember(playOn: nil))
+        XCTAssertFalse(try XCTUnwrap(TeamSocialState(try wire(paused("p1", leader: true)))).coversMember(playOn: nil))
+        let older = try XCTUnwrap(TeamSocialState(try wire(#"{"available":true,"sync":{"paused":true},"imposter":{}}"#)))
+        XCTAssertFalse(older.coversMember(playOn: older.pauseID), "继续 works without a server pause id")
+    }
+
+    func testPlayOnStaysOnThisPhoneAndSurvivesReentry() async throws {
+        let suite = "r17-r3b-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
+        let stub = Stub(); stub.replies = ["/state": (#"{"code":200,"data":\#(paused("p1"))}"#, 200)]
+        let model = TeamSocialCoordinator(service: make(stub), activityID: 9, defaults: defaults)
+        await model.refresh(); XCTAssertTrue(model.showsPauseCover)
+        model.playOnHere()
+        XCTAssertFalse(model.showsPauseCover); XCTAssertTrue(model.state.paused, "the team stays paused for the others")
+        await model.refresh(); XCTAssertFalse(model.showsPauseCover)
+        XCTAssertTrue(stub.requests.allSatisfy { $0.httpMethod == "GET" }, "nothing is written")
+        let reentered = TeamSocialCoordinator(service: make(stub), activityID: 9, defaults: defaults)
+        await reentered.refresh(); XCTAssertFalse(reentered.showsPauseCover)
+        stub.replies["/state"] = (#"{"code":200,"data":\#(paused("p2"))}"#, 200)
+        await reentered.refresh(); XCTAssertTrue(reentered.showsPauseCover)
+    }
+
+    func testLonePlayerStopsPollingButAFailedReadDoesNot() async throws {
+        let stub = Stub()
+        let model = TeamSocialCoordinator(service: make(stub), activityID: 9)
+        await model.refresh(); XCTAssertFalse(model.alone, "offline is not alone")
+        stub.replies["/state"] = (#"{"code":200,"data":{"available":false}}"#, 200)
+        await model.refresh(); XCTAssertTrue(model.alone)
+        stub.replies["/state"] = (#"{"code":200,"data":\#(paused("p1"))}"#, 200)
+        await model.refresh(); XCTAssertFalse(model.alone)
     }
 }

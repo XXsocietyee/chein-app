@@ -23,6 +23,8 @@ extension EnvironmentValues {
     @Environment(\.teamSignalChip) private var signalChip
     @State private var model: TeamSocialCoordinator?
     @State private var panel = false
+    /// Bumped when a stop opens after polling stopped for a lone player.
+    @State private var round = 0
 
     private var live: TeamSocialCoordinator? { model?.state.available == true ? model : nil }
 
@@ -68,45 +70,51 @@ extension EnvironmentValues {
                 if let model {
                     // Self-check: a sheet blocks the pause cover below it, so a member with the panel open sees the pause here.
                     TeamSocialPanel(model: model, nodeID: nodeID, onFollow: { id in panel = false; onFollow(id) })
-                        .overlay { if model.state.blocksMember { TeamSocialPauseCover(state: model.state) } }
+                        .overlay { if model.showsPauseCover { TeamSocialPauseCover(model: model) } }
                 }
             }
-            .fullScreenCover(isPresented: Binding(get: { model?.state.blocksMember == true }, set: { _ in })) {
-                if let model { TeamSocialPauseCover(state: model.state) }
+            .fullScreenCover(isPresented: Binding(get: { model?.showsPauseCover == true }, set: { _ in })) {
+                if let model { TeamSocialPauseCover(model: model) }
             }
-            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)") {
+            .task(id: "\(activityID ?? 0)|\(scenePhase == .active)|\(round)") {
                 guard let activityID, activityID > 0, let service, scenePhase == .active else { return }
                 let coordinator = model?.activityID == activityID ? model! : TeamSocialCoordinator(service: service, activityID: activityID)
                 model = coordinator
                 while !Task.isCancelled {
                     await coordinator.refresh()
+                    if coordinator.alone { return }
                     await coordinator.reportLeaderNode(nodeID)
                     try? await Task.sleep(nanoseconds: PlayerGapService.teamSocialPollSeconds * 1_000_000_000)
                 }
             }
-            .onChange(of: nodeID) { _, id in Task { await model?.reportLeaderNode(id) } }
+            .onChange(of: nodeID) { _, id in
+                if id != nil, model?.alone == true { round += 1 } else { Task { await model?.reportLeaderNode(id) } }
+            }
     }
 }
 
-/// Members wait here while the leader pauses; it closes by itself when the leader resumes.
+/// Shown while the leader pauses. It closes when the leader resumes, when the server ends the pause after 10 minutes,
+/// or when this member taps 继续 to go on alone.
 @MainActor struct TeamSocialPauseCover: View {
-    let state: TeamSocialState
+    let model: TeamSocialCoordinator
     var body: some View {
         VStack(spacing: CYSpacing.lg) {
             Image(systemName: "pause.circle").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
             Group {
-                if let name = state.leaderName { Text("teamSocial.paused \(name)") } else { Text("teamSocial.pausedNoName") }
+                if let name = model.state.leaderName { Text("teamSocial.paused \(name)") } else { Text("teamSocial.pausedNoName") }
             }
             .font(.title3.weight(.semibold))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("teamSocial.pausedCover")
+            Button("teamSocial.playOn") { model.playOnHere() }
+                .buttonStyle(CYPillButtonStyle(style: .primary))
+                .accessibilityIdentifier("teamSocial.playOn")
         }
         .padding(CYSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         .interactiveDismissDisabled()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("teamSocial.pausedCover")
     }
 }
 

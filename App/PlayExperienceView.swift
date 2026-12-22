@@ -385,7 +385,7 @@ struct PlayThemeMusicKey: Equatable {
         .task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }
         .modifier(PlayLeadProgressPollingModifier(model: model, context: model.interactionContext))
         // r17 L34 teammate signals and team phrases: nothing renders outside an activity or without a teammate.
-        .modifier(TeamSignalHostModifier(activityID: { if case .activity(let id) = model.scope { return id }; return nil }()))
+        .modifier(TeamSignalHostModifier(activityID: { if case .activity(let id) = model.scope { return id }; return nil }(), nodeID: selectedNode))
     }
 
     private var playExperienceLoads: some View {
