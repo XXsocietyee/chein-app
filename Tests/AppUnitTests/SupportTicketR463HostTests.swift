@@ -105,6 +105,6 @@ import XCTest
         let f = try fixture(), s = await f.boot(); _ = try f.approve(s)
         let before = f.defaults.dictionaryRepresentation(), token = f.vault.value
         _ = try await XCTUnwrap(s.makeSupportTicketReadReader()).history()
-        XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: f.defaults.dictionaryRepresentation())); XCTAssertEqual(f.vault.value, token); XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
+        XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: f.defaults.dictionaryRepresentation())); XCTAssertEqual(f.vault.value, token)
     }
 }

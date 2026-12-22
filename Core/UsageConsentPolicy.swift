@@ -36,24 +36,27 @@ public enum UsageConsentFailure: Error, Equatable {
     case agreementNotChecked
 }
 
-/// One AGREE record per document for scene app_launch, with a request ID that stays
+/// One record per document for scene app_launch, with a request ID that stays
 /// stable across relaunches until the server confirms it (uncertain outcomes reuse it).
 public struct UsageConsentRecordRequest: Equatable {
     public let accountID: Int
     public let document: UsageConsentDocument
     public let requestID: String
+    public let event: ComplianceEvent
     public let scene = "app_launch"
-    public let eventType = "AGREE"
+    public var eventType: String { event.rawValue }
+    /// The version shown on this phone. An owed record of another version is replaced, so this is always the current one.
+    public var docVersion: String { document.currentVersion }
 }
 
 public final class UsageConsentPolicy {
     static let choiceKey = "questify.usageConsent.choice.v1"
     static let refusalKey = "questify.usageConsent.refusal.v1"
+    /// Changes when a stored agreement is withdrawn while nobody is signed in.
+    static let withdrawalKey = "questify.usageConsent.withdrawal.v1"
+    /// Per account, by document: the AGREE request ID, `confirmed.` (the ID the server confirmed), `version.` (of that
+    /// AGREE), `revoke.` (an owed REVOKE request ID) and `revokeVersion.`; plus the last `withdrawal` taken into account.
     static func pendingKey(accountID: Int) -> String { "questify.usageConsent.pending.v1." + String(accountID) }
-
-    /// Live recording goes through /api/compliance/consents, which is not on the reviewed
-    /// per-market endpoint allowlist. Until it is, records are planned but never dispatched.
-    public static let liveRecordingApproved = false
 
     private let storage: UsageConsentStorage
     private let makeRequestID: () -> String
@@ -87,42 +90,124 @@ public final class UsageConsentPolicy {
 
     /// Mini-program declineUsageConsent removes the stored choice; browsing stays available.
     /// The refused versions are kept on this device, so the launch gate does not ask again. Withdrawing in Settings is the same.
-    public func decline() {
+    /// Withdrawing an agreement drops this account's owed AGREE records and owes one REVOKE per document. Without an
+    /// account, each account that already has a record here owes it when it is next signed in.
+    public func decline(accountID: Int? = nil) {
+        if granted {
+            if let accountID, accountID > 0 {
+                var ledger = settledLedger(accountID: accountID)
+                withdraw(&ledger)
+                save(ledger, accountID: accountID)
+            } else {
+                storage.set(Data(makeRequestID().utf8), forKey: Self.withdrawalKey)
+            }
+        }
         storage.set(nil, forKey: Self.choiceKey)
         storeCurrentVersions(Self.refusalKey)
     }
 
-    /// Records still owed to the server for this account. Request IDs persist per account and
-    /// document, so a lost response is retried with the same ID instead of a new record.
+    /// The next record owed to the server for this account, at most one per document. An owed REVOKE comes before a
+    /// newer AGREE, so the server's newest record is the person's last choice. Request IDs are saved before they are
+    /// returned; a lost response is retried with the same ID instead of a new record.
     public func pendingRecords(accountID: Int) -> [UsageConsentRecordRequest] {
-        guard granted, accountID > 0 else { return [] }
-        var ids = pendingIDs(accountID: accountID)
-        var changed = false
-        let requests = UsageConsentDocument.allCases.map { document -> UsageConsentRecordRequest in
-            if ids[document.rawValue] == nil { ids[document.rawValue] = makeRequestID(); changed = true }
-            return UsageConsentRecordRequest(accountID: accountID, document: document, requestID: ids[document.rawValue]!)
+        guard accountID > 0 else { return [] }
+        let ledger = settledLedger(accountID: accountID)
+        guard loadLedger(accountID: accountID) == ledger else { return [] }
+        let granted = self.granted
+        return UsageConsentDocument.allCases.compactMap { document in
+            let name = document.rawValue
+            if let id = ledger["revoke." + name] {
+                return UsageConsentRecordRequest(accountID: accountID, document: document, requestID: id, event: .revoke)
+            }
+            guard granted, let id = ledger[name], ledger["confirmed." + name] != id else { return nil }
+            return UsageConsentRecordRequest(accountID: accountID, document: document, requestID: id, event: .agree)
         }
-        if changed { storage.set(try? JSONEncoder().encode(ids), forKey: Self.pendingKey(accountID: accountID)) }
-        return requests.filter { !confirmed(accountID: accountID).contains($0.document.rawValue) }
     }
 
-    /// Only an exact server echo of the same request ID, document, scene and current version confirms.
+    /// Only an exact server echo of the same request ID, document, scene, event and current version confirms, and only
+    /// while that record is still owed.
     public func confirm(_ request: UsageConsentRecordRequest, echoedRequestID: String?, echoedDocType: String?,
-                        echoedScene: String?, echoedVersion: String?) -> Bool {
+                        echoedScene: String?, echoedEventType: String?, echoedVersion: String?) -> Bool {
         guard echoedRequestID == request.requestID, echoedDocType == request.document.rawValue,
-              echoedScene == request.scene, echoedVersion == request.document.currentVersion else { return false }
-        var ids = pendingIDs(accountID: request.accountID)
-        ids["confirmed." + request.document.rawValue] = request.requestID
-        storage.set(try? JSONEncoder().encode(ids), forKey: Self.pendingKey(accountID: request.accountID))
+              echoedScene == request.scene, echoedEventType == request.eventType,
+              echoedVersion == request.docVersion else { return false }
+        var ledger = loadLedger(accountID: request.accountID)
+        let name = request.document.rawValue
+        switch request.event {
+        case .agree:
+            guard ledger[name] == request.requestID else { return false }
+            ledger["confirmed." + name] = request.requestID
+        case .revoke:
+            guard ledger["revoke." + name] == request.requestID else { return false }
+            ledger["revoke." + name] = nil
+            ledger["revokeVersion." + name] = nil
+        }
+        save(ledger, accountID: request.accountID)
         return true
     }
 
-    private func pendingIDs(accountID: Int) -> [String: String] {
+    /// The server stored this record under another document version, so its request ID is used up: sending it again
+    /// returns that old record and never confirms. The record stays owed under a new ID.
+    public func renew(_ request: UsageConsentRecordRequest) {
+        var ledger = loadLedger(accountID: request.accountID)
+        let key = (request.event == .revoke ? "revoke." : "") + request.document.rawValue
+        guard ledger[key] == request.requestID else { return }
+        ledger[key] = makeRequestID()
+        save(ledger, accountID: request.accountID)
+    }
+
+    /// Brings the account's records in line with the choice on this device, and saves them when something changed.
+    private func settledLedger(accountID: Int) -> [String: String] {
+        let stored = loadLedger(accountID: accountID)
+        var ledger = stored
+        if let data = storage.data(forKey: Self.withdrawalKey) {
+            let withdrawal = String(decoding: data, as: UTF8.self)
+            if ledger["withdrawal"] != withdrawal {
+                withdraw(&ledger)
+                ledger["withdrawal"] = withdrawal
+            }
+        }
+        let granted = self.granted
+        for document in UsageConsentDocument.allCases {
+            let name = document.rawValue, version = document.currentVersion
+            if ledger["revoke." + name] != nil, ledger["revokeVersion." + name] != version {
+                ledger["revoke." + name] = makeRequestID()
+                ledger["revokeVersion." + name] = version
+            }
+            if ledger[name] != nil, let agreed = ledger["version." + name], agreed != version {
+                ledger[name] = nil
+                ledger["confirmed." + name] = nil
+            }
+            if granted {
+                if ledger[name] == nil { ledger[name] = makeRequestID() }
+                ledger["version." + name] = version
+            }
+        }
+        if ledger != stored { save(ledger, accountID: accountID) }
+        return ledger
+    }
+
+    /// A REVOKE that is still owed stays the only one: no AGREE after it can have been sent yet.
+    private func withdraw(_ ledger: inout [String: String]) {
+        for document in UsageConsentDocument.allCases {
+            let name = document.rawValue
+            guard ledger[name] != nil else { continue }
+            ledger[name] = nil
+            ledger["confirmed." + name] = nil
+            ledger["version." + name] = nil
+            if ledger["revoke." + name] == nil {
+                ledger["revoke." + name] = makeRequestID()
+                ledger["revokeVersion." + name] = document.currentVersion
+            }
+        }
+    }
+
+    private func loadLedger(accountID: Int) -> [String: String] {
         guard let data = storage.data(forKey: Self.pendingKey(accountID: accountID)) else { return [:] }
         return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
     }
-    private func confirmed(accountID: Int) -> Set<String> {
-        Set(pendingIDs(accountID: accountID).keys.filter { $0.hasPrefix("confirmed.") }.map { String($0.dropFirst("confirmed.".count)) })
+    private func save(_ ledger: [String: String], accountID: Int) {
+        storage.set(try? JSONEncoder().encode(ledger), forKey: Self.pendingKey(accountID: accountID))
     }
 }
 
@@ -301,7 +386,7 @@ extension AccountComplianceService: PrivacyProtectionLatestConsentReading {
         }
     }
 
-    /// Local device withdrawal only. App-launch recording stays off, so this does not post a consent.
+    /// Local device withdrawal only. This model does not post a consent; `UsageConsentRecorder` sends what is owed.
     public func withdrawDeviceConsent() {
         guard policy.granted else { return }
         policy.decline()

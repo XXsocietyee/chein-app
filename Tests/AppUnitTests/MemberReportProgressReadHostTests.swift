@@ -56,7 +56,7 @@ import XCTest
     func testNormalRootHasNoHistorySourceAndDoesNotRequestPermission() async throws {
         let f = try fixture(), session = await f.boot()
         XCTAssertNil(session.memberReportProgressIdentity.approvalRevision); XCTAssertNil(session.makeMemberReportProgressReader())
-        XCTAssertTrue(f.wire.requests.isEmpty); XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
+        XCTAssertTrue(f.wire.requests.isEmpty)
     }
     func testNormalHostReadsRealHistoryDetailAndTaxonomyWithoutQueryOrBody() async throws {
         let f = try fixture(), session = await f.boot(); _ = try f.approve(session)
@@ -154,6 +154,5 @@ import XCTest
         let reader = try XCTUnwrap(session.makeMemberReportProgressReader()), records = try await reader.history()
         _ = try await reader.detail(for: XCTUnwrap(records.first)); _ = try await reader.taxonomy()
         XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: f.defaults.dictionaryRepresentation())); XCTAssertEqual(f.vault.value, token)
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
     }
 }

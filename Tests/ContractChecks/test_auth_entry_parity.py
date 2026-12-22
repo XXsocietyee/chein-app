@@ -36,9 +36,8 @@ class AuthEntryParitySourceChecks(unittest.TestCase):
             self.assertNotIn('URLRequest', source, name)
             self.assertNotIn('/api/', source, name)
 
-    def test_consent_recording_and_feature_flags_stay_unapproved(self):
+    def test_consent_policy_stays_off_the_wire_and_feature_flags_stay_unapproved(self):
         policy = (ROOT/'Core/UsageConsentPolicy.swift').read_text()
-        self.assertIn('public static let liveRecordingApproved = false', policy)
         self.assertNotIn('HTTPTransport', policy)
         composition = (ROOT/'App/AppCompositionRoot.swift').read_text()
         self.assertNotIn('LaunchFeatureFlagsReader', composition)

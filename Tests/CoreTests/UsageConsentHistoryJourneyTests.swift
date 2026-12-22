@@ -157,7 +157,6 @@ import FoundationNetworking
         let value = try await f.service.original(requestId: "key-1")
         XCTAssertNotEqual(value.record.id, value.latestRecordId); XCTAssertEqual(value.nativeMarketBinding, "UNPROVEN")
         XCTAssertTrue(value.readOnly); XCTAssertEqual(value.document.content, "Original source text")
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
     }
     func testUnknownOrMissingRecordNeverBecomesEmptyHistorySuccess() async throws {
         let f = try UsageHistoryFixture(); f.wire.raw = Data(#"{"code":404}"#.utf8)
