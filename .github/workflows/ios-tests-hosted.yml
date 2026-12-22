@@ -5,6 +5,8 @@ name: iOS tests (GitHub-hosted)
 #   cheinui  - CheinUI package tests (iOS Simulator)
 #   core     - QuestifyCoreTests via `swift test` (pure domain, macOS host)
 #   appunit  - QuestifyAppUnitTests in 4 shard schemes (iOS Simulator)
+#   core-linux - QuestifyCoreTests on Linux (early signal; only when named in `suites`,
+#                never part of the default). Shims: Tests/LinuxShims/README.md.
 # Every job runs Debug with CODE_SIGNING_ALLOWED=NO and uploads its log and
 # xcresult. Triage lives in docs/questify-2026/TEST-TRIAGE.md. The self-hosted
 # ios-ci.yml is separate.
@@ -16,7 +18,7 @@ on:
         required: false
         default: macos-26
       suites:
-        description: 'Suites to run, comma separated (cheinui,core,appunit); empty = all'
+        description: 'Suites to run, comma separated (cheinui,core,appunit,core-linux); empty = all Mac suites'
         required: false
         default: ''
       shards:
@@ -28,13 +30,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # A run that asks for core-linux alone has its own group, so it never cancels a Mac run that waits.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}${{ inputs.suites == 'core-linux' && '-linux' || '' }}
   cancel-in-progress: true
 env:
   MIN_XCODE_MAJOR: '26'
 
 jobs:
   gate:
+    # core-linux alone needs no macOS runner, so it does not ask the gate.
+    if: inputs.suites != 'core-linux'
     uses: ./.github/workflows/mac-gate.yml
     permissions:
       contents: read
@@ -176,6 +181,75 @@ jobs:
           path: |
             results/${{ env.SCHEME }}.xml
             logs/${{ env.SCHEME }}.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  core-linux:
+    # Early signal beside `core`: same tests, Linux runner, shims from Tests/LinuxShims.
+    # Independent of gate/plan; runs only when `suites` names it.
+    if: github.event_name == 'workflow_dispatch' && (contains(format(',{0},', inputs.suites), ',core-linux,') || contains(format(',{0},', inputs.suites), ', core-linux,'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    container:
+      image: swift:6.3.3-noble@sha256:d537278870c89bf370127584b7953f11885b9255b64970e681f7473a7cebfbc6
+    env:
+      SCHEME: QuestifyCoreTests-Linux
+      SWIFT_IMAGE: swift-6.3.3-noble
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          apt-get update -qq && apt-get install -y -qq python3 zlib1g-dev >/dev/null
+          swift --version
+          nproc; free -g
+      - name: Restore .build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .build
+          key: core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-${{ hashFiles('Package.swift') }}-
+            core-linux-build-${{ runner.arch }}-${{ env.SWIFT_IMAGE }}-
+      - name: swift build (Debug)
+        id: build
+        run: |
+          set +e
+          mkdir -p results logs
+          start=$(date +%s)
+          swift build --package-path . -c debug --build-tests 2>&1 | tee "logs/$SCHEME-build.log" | grep --line-buffered -E '(error:|Compiling QuestifyCore|Build complete)'
+          status=${PIPESTATUS[0]}
+          echo "build seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          tail -n 40 "logs/$SCHEME-build.log"
+          exit "$status"
+      - name: swift test (Debug)
+        run: |
+          set +e
+          start=$(date +%s)
+          swift test --package-path . -c debug --skip-build --parallel \
+            --xunit-output "results/$SCHEME.xml" \
+            2>&1 | tee "logs/$SCHEME.log" | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|failed \(|Executed [0-9]+ tests)'
+          echo "test seconds: $(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          tail -n 40 "logs/$SCHEME.log"
+          # Green when nothing outside Tests/LinuxShims/linux-known-failures.txt fails.
+          python3 Tests/LinuxShims/check_known_failures.py "results/$SCHEME.xml" "logs/$SCHEME.log" Tests/LinuxShims/linux-known-failures.txt
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "logs/$SCHEME.log" ] || cp "logs/$SCHEME-build.log" "logs/$SCHEME.log" 2>/dev/null || true
+          python3 tools/ci/xcresult_summary.py "$SCHEME" "results/$SCHEME.xml" "logs/$SCHEME.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: results-${{ env.SCHEME }}
+          path: |
+            results/${{ env.SCHEME }}.xml
+            logs/${{ env.SCHEME }}.log
+            logs/${{ env.SCHEME }}-build.log
           retention-days: 14
           if-no-files-found: ignore
 

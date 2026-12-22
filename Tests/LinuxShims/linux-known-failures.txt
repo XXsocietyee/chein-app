@@ -1,0 +1,4 @@
+# Tests that fail on Linux only. One per line: Class.testName  # reason
+# A test goes here only after its failure was traced to a Linux platform difference
+# (URLSession, Foundation formatting, locale or time zone data, file system), never for a
+# fault in Core or in the test. The core-linux job warns when a listed test passes again.
