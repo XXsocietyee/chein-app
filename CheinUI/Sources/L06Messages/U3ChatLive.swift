@@ -222,6 +222,56 @@ public struct U3ChatLivePoll: Sendable, Equatable {
     }
 }
 
+/// A place picked on the engine's map (WGS84; the engine coarsens it before sending).
+public struct U3ChatLivePlace: Sendable, Equatable {
+    public let name: String
+    public let address: String
+    public let latitude: Double
+    public let longitude: Double
+
+    public init(name: String, address: String, latitude: Double, longitude: Double) {
+        self.name = name
+        self.address = address
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// A theme picked in the engine's route picker.
+public struct U3ChatLiveRoute: Sendable, Equatable {
+    public let topicID: Int
+    public let title: String
+
+    public init(topicID: Int, title: String) {
+        self.topicID = topicID
+        self.title = title
+    }
+}
+
+/// Something other than text to send. A picture is the one the engine's picker returned (its bytes are only the
+/// preview on this device; the engine uploads what it holds).
+public enum U3ChatLiveAttachment: Sendable, Equatable {
+    case picture(Data)
+    case place(U3ChatLivePlace)
+    case route(U3ChatLiveRoute)
+}
+
+/// What ＋ can send in this chat. A team's chat never offers places or routes.
+public struct U3ChatLiveAttach: Sendable, Equatable {
+    public var picture: Bool
+    public var place: Bool
+    public var route: Bool
+
+    public init(picture: Bool, place: Bool, route: Bool) {
+        self.picture = picture
+        self.place = place
+        self.route = route
+    }
+
+    public static let none = U3ChatLiveAttach(picture: false, place: false, route: false)
+    var any: Bool { picture || place || route }
+}
+
 // MARK: - Provider
 
 @MainActor
@@ -260,6 +310,20 @@ public protocol U3ChatLiveData: AnyObject {
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
+
+    /// What ＋ can send here (the engine's grants). `kind == .team` never offers a place or a route.
+    func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach
+    /// Opens the engine's own photo picker. The picked bytes (for the preview), or nil when cancelled or refused.
+    func pickPicture(conversationID: Int) async -> Data?
+    /// The engine's map picker as a page; `done(nil)` when closed without a place. nil when not offered.
+    func placePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLivePlace?) -> Void) -> AnyView?
+    /// The engine's route picker as a page; `done(nil)` when closed without a theme. nil when not offered.
+    func routePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLiveRoute?) -> Void) -> AnyView?
+    /// Sends a picture (the one just picked), a place or a route through the engine.
+    func send(_ attachment: U3ChatLiveAttachment, conversationID: Int) async -> U3ChatLiveSend
+    /// The engine's own retry for an attachment: it checks the receipt first and sends the same request again only
+    /// when the server did not get it.
+    func retryAttachment(clientID: String, conversationID: Int) async -> U3ChatLiveSend
 }
 
 @MainActor
@@ -286,6 +350,9 @@ public enum U3ChatLive {
     }
 
     static func picturePath(conversationID: Int, messageID: Int) -> String { "\(picturePrefix)\(conversationID):\(messageID)" }
+
+    static let localPicturePrefix = "live-local-picture:"
+    static func localPicturePath(_ localID: String) -> String { localPicturePrefix + localID }
 
     static func pictureIDs(_ path: String) -> (conversation: Int, message: Int)? {
         guard path.hasPrefix(picturePrefix) else { return nil }
@@ -338,7 +405,11 @@ enum U3ChatLiveNames {
     static func clear() {
         table = [:]
         pictures = [:]
+        localPictures = [:]
     }
+
+    /// Pictures written on this device and not answered yet, by local id (the preview while sending).
+    nonisolated(unsafe) static var localPictures: [String: Data] = [:]
 }
 
 /// Opens a live conversation once its kind is known (a group opens the group chat).
@@ -378,6 +449,18 @@ struct U3ChatLivePhoto: View {
     var body: some View {
         if path == U3ChatLive.noCover {
             CheinColor.raised.accessibilityHidden(true)
+        } else if path.hasPrefix(U3ChatLive.localPicturePrefix) {
+            // A picture written here and not answered yet: the picked bytes.
+            ZStack {
+                CheinColor.raised
+                #if canImport(UIKit)
+                if let bytes = U3ChatLiveNames.localPictures[String(path.dropFirst(U3ChatLive.localPicturePrefix.count))],
+                   let picked = UIImage(data: bytes) {
+                    Color.clear.overlay { Image(uiImage: picked).resizable().aspectRatio(contentMode: mode) }.clipped()
+                }
+                #endif
+            }
+            .accessibilityHidden(true)
         } else if let ids = U3ChatLive.pictureIDs(path) {
             ZStack {
                 CheinColor.raised
@@ -406,6 +489,53 @@ struct U3ChatLivePhoto: View {
     }
 }
 
+/// The engine pickers a live chat opens from ＋.
+enum U3ChatLivePicker: String, Identifiable {
+    case picture, place, route
+    var id: String { rawValue }
+}
+
+/// One picture of the chat for the viewer: the bubble id and its picture path.
+struct U3ChatLivePictureRef: Identifiable, Equatable {
+    let id: String
+    let path: String
+}
+
+/// Full-screen pictures of a live chat: swipe between them, close in the bar. The lane's own viewer draws bundled
+/// pictures only, so a live chat uses this one.
+struct U3ChatLiveViewer: View {
+    @Environment(\.cheinLang) private var lang
+    let paths: [U3ChatLivePictureRef]
+    @State var current: String
+    let close: () -> Void
+
+    var body: some View {
+        CheinNavigationRoot {
+            TabView(selection: $current) {
+                ForEach(paths) { item in
+                    U3ChatLivePhoto(path: item.path, mode: .fit)
+                        .tag(item.id)
+                        .accessibilityLabel(lang == .en ? "Photo" : "图片")
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: paths.count > 1 ? .automatic : .never))
+            .background(CheinColor.ground.ignoresSafeArea())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(lang == .en ? "Close" : "关闭", action: close)
+                }
+            }
+        }
+    }
+
+    private var title: String {
+        guard let index = paths.firstIndex(where: { $0.id == current }), paths.count > 1 else { return "" }
+        return "\(index + 1) / \(paths.count)"
+    }
+}
+
 // MARK: - Store
 
 /// One live conversation for the u3 chat. It keeps the server's messages and this device's unsent ones, and writes
@@ -423,6 +553,8 @@ final class U3ChatLiveStore: ObservableObject {
         let text: String
         var state: SendState
         let at: Date
+        /// nil: a text message.
+        var attachment: U3ChatLiveAttachment? = nil
     }
 
     let conversationID: Int
@@ -437,6 +569,8 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var loadingOlder = false
     @Published private(set) var olderFailed = false
     @Published private(set) var allowed = U3ChatLiveAllowed.none
+    /// What ＋ can send (pictures, places, routes); polls are `allowed.poll`.
+    @Published private(set) var attach = U3ChatLiveAttach.none
     @Published private(set) var polls: [Int: U3ChatLivePoll] = [:]
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
@@ -536,6 +670,10 @@ final class U3ChatLiveStore: ObservableObject {
         if let row { conversation = row }
         if let value = conversation?.muted { muted = value }
         allowed = data.allowed(conversationID: conversationID, kind: kind)
+        var offers = allowed.send ? data.attach(conversationID: conversationID, kind: kind) : .none
+        // A team's chat sits beside the game: nothing about places or routes goes out from here.
+        if kind == .team { offers.place = false; offers.route = false }
+        attach = offers
         let read = await data.latest(conversationID: conversationID, fresh: true)
         guard current() else { return }
         switch read {
@@ -701,6 +839,7 @@ final class U3ChatLiveStore: ObservableObject {
         rereads = 0
         owedRead = nil
         allowed = .none
+        attach = .none
         U3ChatLiveNames.clear()
         push()
     }
@@ -726,6 +865,36 @@ final class U3ChatLiveStore: ObservableObject {
         return answer.result
     }
 
+    /// The engine's photo picker, then the picture is sent like a message: sending at once, sent with the answer.
+    @discardableResult
+    func sendPicture() async -> U3ChatLiveSendResult? {
+        guard let data, attach.picture, phase == .ready, !ended, current() else { return nil }
+        guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
+        guard let bytes = await data.pickPicture(conversationID: conversationID), current() else { return nil }
+        return await sendAttachment(.picture(bytes))
+    }
+
+    /// A picture, place or route. The same rules as text: one open message, sending until the server answered.
+    @discardableResult
+    func sendAttachment(_ attachment: U3ChatLiveAttachment) async -> U3ChatLiveSendResult? {
+        guard let data, phase == .ready, allowed.send, !ended, current() else { return nil }
+        switch attachment {
+        case .picture: guard attach.picture else { return nil }
+        case .place: guard attach.place, kind != .team else { return nil }
+        case .route: guard attach.route, kind != .team else { return nil }
+        }
+        guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
+        serial += 1
+        let localID = "live-local-\(serial)"
+        if case .picture(let bytes) = attachment { U3ChatLiveNames.localPictures[localID] = bytes }
+        pending.append(Pending(localID: localID, clientID: nil, text: "", state: .sending, at: now(), attachment: attachment))
+        push()
+        let answer = await withTimeout(localID) { await data.send(attachment, conversationID: self.conversationID) }
+        guard current() else { return nil }
+        settle(localID, clientID: answer.clientID, result: answer.result)
+        return answer.result
+    }
+
     /// A not confirmed or failed message, sent again with the same client message id (the engine checks first).
     func retry(_ localID: String) async {
         guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return }
@@ -735,7 +904,14 @@ final class U3ChatLiveStore: ObservableObject {
         pending[index].state = .sending
         push()
         let answer: U3ChatLiveSend
-        if let clientID = row.clientID {
+        if let attachment = row.attachment {
+            if let clientID = row.clientID {
+                answer = await withTimeout(localID) { await data.retryAttachment(clientID: clientID, conversationID: self.conversationID) }
+            } else {
+                // Nothing left the device the first time.
+                answer = await withTimeout(localID) { await data.send(attachment, conversationID: self.conversationID) }
+            }
+        } else if let clientID = row.clientID {
             answer = await withTimeout(localID) { await data.retry(clientID: clientID, text: row.text, conversationID: self.conversationID) }
         } else {
             // Nothing left the device the first time: this is the first real send.
@@ -749,6 +925,7 @@ final class U3ChatLiveStore: ObservableObject {
     func discard(_ localID: String) {
         guard let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state == .failed else { return }
         pending.remove(at: index)
+        U3ChatLiveNames.localPictures[localID] = nil
         push()
     }
 
@@ -777,6 +954,7 @@ final class U3ChatLiveStore: ObservableObject {
         switch result {
         case .sent(let message):
             pending.remove(at: index)
+            U3ChatLiveNames.localPictures[localID] = nil
             insertSent(message)
         case .notConfirmed:
             pending[index].state = .notConfirmed
@@ -792,6 +970,7 @@ final class U3ChatLiveStore: ObservableObject {
             } else {
                 // A new message that never started; the page puts the text back into the field.
                 pending.remove(at: index)
+                U3ChatLiveNames.localPictures[localID] = nil
             }
         }
         push()
@@ -970,6 +1149,22 @@ final class U3ChatLiveStore: ObservableObject {
         for row in pending {
             let copy = CheinCopy(zh: row.text, en: row.text)
             var bubble = L06Bubble(id: row.localID, author: "me", kind: .text, text: copy)
+            switch row.attachment {
+            case .picture?:
+                bubble.kind = .image
+                bubble.text = CheinCopy(zh: "图片", en: "Photo")
+                bubble.src = U3ChatLive.localPicturePath(row.localID)
+            case .place(let place)?:
+                bubble.kind = .location
+                bubble.text = CheinCopy(zh: place.name, en: place.name)
+                bubble.detail = place.address.isEmpty ? nil : CheinCopy(zh: place.address, en: place.address)
+            case .route(let route)?:
+                bubble.kind = .route
+                bubble.text = route.title.isEmpty ? CheinCopy(zh: "路线", en: "Route") : CheinCopy(zh: route.title, en: route.title)
+                bubble.topicID = String(route.topicID)
+            case nil:
+                break
+            }
             bubble.sending = row.state == .sending
             bubble.failed = row.state != .sending
             if last.map({ row.at.timeIntervalSince($0) > 300 }) ?? true { bubble.time = Self.timeLabel(row.at, now: now()) }
@@ -985,6 +1180,14 @@ final class U3ChatLiveStore: ObservableObject {
         for message in messages { if let at = message.sentAt { out[U3ChatLive.bubbleID(message.id)] = Self.clock(at) } }
         for row in pending { out[row.localID] = Self.clock(row.at) }
         return out
+    }
+
+    /// The chat's pictures in order (server and local), for the full-screen viewer.
+    var picturePaths: [U3ChatLivePictureRef] {
+        bubbles().compactMap { bubble in
+            guard bubble.kind == .image, let src = bubble.src else { return nil }
+            return U3ChatLivePictureRef(id: bubble.id, path: src)
+        }
     }
 
     /// Local ids of messages whose answer is not confirmed (they draw a check-again mark, not a failure).

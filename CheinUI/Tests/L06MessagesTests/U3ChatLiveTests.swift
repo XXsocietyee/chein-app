@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import CheinDesign
 @testable import L06Messages
@@ -82,6 +83,24 @@ private final class FakeChatData: U3ChatLiveData {
     func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .failed }
     func picture(messageID: Int, conversationID: Int) async -> Data? { nil }
+
+    var offers = U3ChatLiveAttach(picture: true, place: true, route: true)
+    var picked: Data? = Data([1, 2, 3])
+    var attachmentAnswers: [U3ChatLiveSend] = []
+    private(set) var sentAttachments: [U3ChatLiveAttachment] = []
+    private(set) var retriedAttachments: [String] = []
+    func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach { offers }
+    func pickPicture(conversationID: Int) async -> Data? { picked }
+    func placePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLivePlace?) -> Void) -> AnyView? { nil }
+    func routePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLiveRoute?) -> Void) -> AnyView? { nil }
+    func send(_ attachment: U3ChatLiveAttachment, conversationID: Int) async -> U3ChatLiveSend {
+        sentAttachments.append(attachment)
+        return attachmentAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .failed) : attachmentAnswers.removeFirst()
+    }
+    func retryAttachment(clientID: String, conversationID: Int) async -> U3ChatLiveSend {
+        retriedAttachments.append(clientID)
+        return attachmentAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .notConfirmed) : attachmentAnswers.removeFirst()
+    }
 }
 
 private let peer = U3ChatLiveSender(id: 42, name: "阿柚", isMe: false)
@@ -593,4 +612,69 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     store.setVisible(true)
     try await Task.sleep(for: .milliseconds(50))
     #expect(data.markedRead == 1)
+}
+
+// MARK: - Step B: pictures, places and routes
+
+@MainActor
+@Test func aPictureShowsAtOnceAndCountsOnlyWithTheAnswer() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    let sent = U3ChatLiveMessage(id: 40, sender: me, body: .picture, sentAt: nil)
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "p1", result: .notConfirmed), U3ChatLiveSend(clientID: nil, result: .sent(sent))]
+    let (store, box) = await openStore(data)
+    #expect(await store.sendPicture() == .notConfirmed)
+    let local = store.pending[0].localID
+    #expect(box.messages.last?.kind == .image)
+    #expect(box.messages.last?.src == U3ChatLive.localPicturePath(local))
+    #expect(U3ChatLiveNames.localPictures[local] == Data([1, 2, 3]))
+    // Check again goes through the engine's own retry with the same client id.
+    await store.retry(local)
+    #expect(data.retriedAttachments == ["p1"])
+    #expect(store.pending.isEmpty)
+    #expect(U3ChatLiveNames.localPictures[local] == nil)
+    #expect(box.messages.map(\.id) == ["live-40"])
+    #expect(store.picturePaths.map(\.path) == ["live-picture:7:40"])
+}
+
+@MainActor
+@Test func aCancelledPickerSendsNothing() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.picked = nil
+    let (store, _) = await openStore(data)
+    #expect(await store.sendPicture() == nil)
+    #expect(data.sentAttachments.isEmpty)
+    #expect(store.pending.isEmpty)
+}
+
+@MainActor
+@Test func aTeamChatNeverSendsPlacesOrRoutes() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .team, title: "2 队", peerID: nil, muted: false)
+    data.latestPages = [page([])]
+    let (store, _) = await openStore(data, kind: .team)
+    #expect(store.attach.place == false)
+    #expect(store.attach.route == false)
+    #expect(await store.sendAttachment(.place(U3ChatLivePlace(name: "老码头", address: "", latitude: 31.2, longitude: 121.5))) == nil)
+    #expect(await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 3, title: "线索"))) == nil)
+    #expect(data.sentAttachments.isEmpty)
+}
+
+@MainActor
+@Test func aRouteFollowsTheSameSendRules() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "r1", result: .failed)]
+    let (store, box) = await openStore(data)
+    #expect(await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 12, title: "老城"))) == .failed)
+    #expect(box.messages.last?.kind == .route)
+    #expect(box.messages.last?.topicID == "12")
+    #expect(box.messages.last?.failed == true)
+    // Without send permission nothing is offered at all.
+    let quiet = FakeChatData()
+    quiet.permissions = .none
+    quiet.latestPages = [page([])]
+    let (closed, _) = await openStore(quiet)
+    #expect(closed.attach == .none)
 }

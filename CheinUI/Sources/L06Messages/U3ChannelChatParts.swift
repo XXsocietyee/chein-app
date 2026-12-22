@@ -744,6 +744,8 @@ struct U3ChannelChatSheetBody: View {
     var searchable: [U3ChannelChatSearchRow] = []
     let close: () -> Void
     let choose: (Choice) -> Void
+    /// The ＋ tiles to show; nil = all (samples). A live chat passes what the engine can send here.
+    var offers: Set<U3ChannelChatSheet>? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
@@ -792,8 +794,9 @@ struct U3ChannelChatSheetBody: View {
         switch which {
         case .send:
             let tiles: [(U3ChannelChatSheet, String, String)] = [(.photos, "photo", t("图片", "Photo")), (.places, "mappin.and.ellipse", t("位置", "Location")), (.routes, "point.topleft.down.to.point.bottomright.curvepath", t("路线", "Route"))] + (isGroup ? [(.poll, "chart.bar", t("投票", "Poll"))] : [])
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: tiles.count), spacing: 10) {
-                ForEach(tiles, id: \.0) { tile in
+            let shown = tiles.filter { offers?.contains($0.0) ?? true }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: max(1, shown.count)), spacing: 10) {
+                ForEach(shown, id: \.0) { tile in
                     Button { choose(.open(tile.0)) } label: {
                         VStack(spacing: 8) {
                             Image(systemName: tile.1).font(.chein(.title2))

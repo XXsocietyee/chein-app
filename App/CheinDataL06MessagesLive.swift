@@ -397,6 +397,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             var history = (fresh ? nil : histories[id]) ?? MessagingHistory(conversationID: id)
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
+            settleSentPicture(conversationID: id, page: page)
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
         } catch {
@@ -666,6 +667,179 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let captured = sessionKey
         guard let bytes = try? await session.socialMessageMediaReader.image(media, expectedIdentity: identity), still(captured) else { return nil }
         return bytes
+    }
+
+    // MARK: Pictures, places and routes (IMImageUploadCoordinator, IMExpandedCoordinator `.send`, `reviewRoute`)
+
+    func attach(conversationID id: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach {
+        sync()
+        guard id > 0, kind != .system, let session, session.account != nil,
+              let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return .none }
+        let picture = owner.writer.canSendOrdinaryImage && session.imImageUploadCoordinator(for: id)?.isConfigured == true
+        // A team's chat never sends places or routes (the game's clues and places stay in the game).
+        let place = kind != .team && owner.writer.canSendStaticLocation
+        let route = kind != .team && owner.writer.canSendRoute
+        return U3ChatLiveAttach(picture: picture, place: place, route: route)
+    }
+
+    func pickPicture(conversationID id: Int) async -> Data? {
+        sync()
+        guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return nil }
+        let captured = sessionKey
+        upload.clear()
+        // The engine's picker, presented by the app's retained picker host; tapping 图片 is the selection consent.
+        await upload.selectAfterConsent()
+        guard still(captured), case .selected(let selection) = upload.visibleState else { return nil }
+        return selection.bytes
+    }
+
+    func placePicker(conversationID id: Int, done: @escaping @MainActor (U3ChatLivePlace?) -> Void) -> AnyView? {
+        sync()
+        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent,
+              owner.writer.canSendStaticLocation else { return nil }
+        let captured = sessionKey
+        // The map picker (IMStaticPlaceMapPicker) is private to IMExpandedViews.swift, so the place goes out through
+        // the engine's own location page, with its own review, sending and check-again states. The chat re-reads
+        // when this page closes.
+        return AnyView(NavigationStack {
+            IMStaticLocationComposeView(owner: owner, current: { [weak self] in self?.still(captured) ?? false })
+        })
+    }
+
+    func routePicker(conversationID id: Int, done: @escaping @MainActor (U3ChatLiveRoute?) -> Void) -> AnyView? {
+        sync()
+        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.canSendRoute else { return nil }
+        return AnyView(CYIMRoutePickerSheet(reader: session.topicReader) { topic in
+            done(U3ChatLiveRoute(topicID: topic.id, title: topic.name))
+        })
+    }
+
+    func send(_ attachment: U3ChatLiveAttachment, conversationID id: Int) async -> U3ChatLiveSend {
+        sync()
+        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured,
+              histories[id] != nil else { return U3ChatLiveSend(clientID: nil, result: .failed) }
+        if Self.isOpen(owner.visibleState) { return U3ChatLiveSend(clientID: nil, result: .busy) }
+        let captured = sessionKey
+        var clientID: String?
+        switch attachment {
+        case .picture:
+            guard let upload = session.imImageUploadCoordinator(for: id), case .selected = upload.visibleState else {
+                return U3ChatLiveSend(clientID: nil, result: .failed)
+            }
+            await upload.uploadAfterConsent()
+            // Upload failed or unknown: no message was sent, so it is a failure, never "sent".
+            guard still(captured), case .uploaded(let url) = upload.visibleState else { return U3ChatLiveSend(clientID: nil, result: .failed) }
+            let reviewed = upload.applyLocally(url) { picked in
+                guard let intent = try? upload.outgoingIntent(picked), owner.review(.send(intent)) else { return false }
+                clientID = intent.clientMessageID
+                return true
+            }
+            guard reviewed else { return U3ChatLiveSend(clientID: nil, result: .failed) }
+        case .place(let place):
+            guard owner.writer.canSendStaticLocation,
+                  let value = try? IMStaticLocation(name: place.name, address: place.address, latitude: place.latitude,
+                                                    longitude: place.longitude, datum: "WGS84"),
+                  let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .staticLocation(value)),
+                  owner.review(.send(intent)) else { return U3ChatLiveSend(clientID: nil, result: .failed) }
+            clientID = intent.clientMessageID
+        case .route(let route):
+            // As MessagingHistoryView.sendPickedRoute: the reviewed share source when the engine reads it, else the plain card.
+            if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {
+                await owner.reviewRoute(topicID: route.topicID)
+            } else if let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .route(topicID: route.topicID)) {
+                _ = owner.review(.send(intent))
+            }
+            guard still(captured), case .reviewing(.send(let intent)) = owner.visibleState else {
+                return U3ChatLiveSend(clientID: nil, result: .failed)
+            }
+            clientID = intent.clientMessageID
+        }
+        await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
+        return finish(owner, clientID: clientID)
+    }
+
+    func retryAttachment(clientID: String, conversationID id: Int) async -> U3ChatLiveSend {
+        sync()
+        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else {
+            return U3ChatLiveSend(clientID: clientID, result: .failed)
+        }
+        let intent: IMOutgoingIntent
+        let unknown: Bool
+        switch owner.visibleState {
+        case .outcomeUnknown(.send(let value)): intent = value; unknown = true
+        case .rejected(.send(let value)): intent = value; unknown = false
+        case .acknowledged(.sent(let message)):
+            return U3ChatLiveSend(clientID: clientID, result: .sent(Self.message(message, accountID: accountID)))
+        case .submitting:
+            return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
+        default:
+            return U3ChatLiveSend(clientID: clientID, result: .failed)
+        }
+        guard intent.clientMessageID == clientID else { return U3ChatLiveSend(clientID: clientID, result: .failed) }
+        let captured = sessionKey
+        let authorized: () -> Bool = { [weak self] in self?.still(captured) ?? false }
+        // The receipt is read before anything is sent again; an unknown outcome with no way to check stays not confirmed.
+        switch intent.payload {
+        case .image:
+            if owner.canRetryOrdinaryImage {
+                await owner.retryOrdinaryImageConfirmed(clientMessageID: clientID, stillAuthorized: authorized)
+            } else if owner.canRecoverOrdinaryImage {
+                _ = await owner.recoverOrdinaryImage(stillAuthorized: authorized)
+            } else {
+                await owner.retryUnchanged()
+            }
+        case .staticLocation:
+            if unknown {
+                guard owner.canRecoverStaticLocation else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
+                await owner.recoverStaticLocation()
+            } else {
+                await owner.retryUnchanged()
+            }
+        case .route:
+            if unknown, owner.canRecoverRoute { await owner.recoverRoute() } else { await owner.retryUnchanged() }
+        default:
+            return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
+        }
+        guard still(captured) else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
+        return finish(owner, clientID: clientID)
+    }
+
+    /// The engine's answer as a send result. A sent route or place frees the owner for the next one at once; a sent
+    /// picture waits for the next history read (`settleSentPicture`), as the engine asks.
+    private func finish(_ owner: IMExpandedCoordinator, clientID: String?) -> U3ChatLiveSend {
+        switch owner.visibleState {
+        case .acknowledged(.sent(let message)):
+            if message.card?.kind == .route { owner.finishRouteResult() }
+            owner.finishStaticLocationResult()
+            return U3ChatLiveSend(clientID: clientID, result: .sent(Self.message(message, accountID: accountID)))
+        case .rejected: return U3ChatLiveSend(clientID: clientID, result: .failed)
+        case .closed: return U3ChatLiveSend(clientID: clientID, result: .closed)
+        default:
+            // Submitting, unknown or anything else: no answer means not confirmed.
+            return U3ChatLiveSend(clientID: clientID, result: .notConfirmed)
+        }
+    }
+
+    private static func isOpen(_ state: IMReviewState) -> Bool {
+        switch state {
+        case .submitting, .outcomeUnknown(.send): return true
+        default: return false
+        }
+    }
+
+    /// A sent picture is settled only against a history read of its own (`finishOrdinaryImage`).
+    private func settleSentPicture(conversationID id: Int, page: MessagingPage) {
+        guard let owner = session?.imExpandedCoordinator(for: id), owner.isCurrent,
+              case .acknowledged(.sent(let receipt)) = owner.visibleState, receipt.type == 2,
+              let visible = page.messages.first(where: { $0.id == receipt.id }),
+              let intent = try? owner.retainedOrdinaryImage() else { return }
+        // The upload owner settles its own journal when it holds the read-back; otherwise the send owner is settled.
+        if let upload = session?.imImageUploadCoordinator(for: id), upload.canFinish {
+            upload.finishVisible()
+        } else {
+            try? owner.finishOrdinaryImage(intent, visible: visible)
+        }
     }
 
     // MARK: Mapping
