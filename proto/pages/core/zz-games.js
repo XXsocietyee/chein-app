@@ -15,47 +15,11 @@
       bind: () => { if (P.play && P.play.start && !P.play.active) P.play.start(g.mode, { title: g.title, chapter: g.sub, progress: 0.1 }); } };
     if (P.pages[id]) Object.assign(P.pages[id], base, extra || {}); else P.page(Object.assign(base, extra || {}));
   }
-  function isNav(st) { return st === 'nav' || (st && String(st).indexOf('nav-') === 0); }
-  // The finished game stays the default screen. Nav states keep the stand-in turn-by-turn map.
-  function pinStart(root, tn) {
-    if (!root || root.querySelector('[data-gp="tn-open"]')) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn primary';
-    b.dataset.gp = 'tn-open';
-    b.dataset.tn = tn;
-    b.textContent = '开始导航';
-    b.style.cssText = 'position:absolute;top:108px;right:16px;z-index:6;height:44px;width:auto;padding:0 16px;border-radius:22px';
-    (root.querySelector('.gm-wrap') || root).appendChild(b);
-  }
-  function withEntry(id, tn) {
-    const d = P.pages[id];
-    if (!d) return;
-    const bind0 = d.bind;
-    d.bind = (root, ctx) => { if (bind0) bind0(root, ctx); pinStart(root, tn); };
-  }
-  function withNav(id, key, extra, tn) {
-    const prev = P.pages[id];
-    const saved = prev ? { states: (prev.states || []).slice() } : null;
-    def(id, key, extra);
-    const d = P.pages[id];
-    if (!saved || !d) return;
-    const iframeRender = d.render, iframeBind = d.bind;
-    const navKey = tn === 'orient' ? 'orient' : (tn || 'story');
-    d.states = ['normal'].concat(saved.states.filter(isNav));
-    d.render = (ctx) => {
-      const html = iframeRender(ctx);
-      if (!(ctx && isNav(ctx.state) && P.gp && P.gp.turnNav)) return html;
-      P.gp.turnNav.key = navKey;
-      return html + P.gp.turnNav.view(navKey, ctx.state);
-    };
-    d.bind = (root, ctx) => {
-      if (iframeBind) iframeBind(root, ctx);
-      if (ctx && isNav(ctx.state) && P.gp && P.gp.turnNav) P.gp.turnNav.mount(root, navKey, ctx.state);
-      else pinStart(root, tn);
-    };
-    d.nav = () => false;
-  }
+  // ui-1 team-panel (12-22): the theme-world game already has theme choice, navigation in the Dynamic Island, pause,
+  // chapters, journal and vouchers. The app no longer pins 开始导航 over it and no longer draws its own turn-by-turn
+  // (nav states) on play-session / orienteering; the game's own navigation publishes to the island (P.island) as before.
+  // Monopoly keeps its nav states (withMonoNav). The app adds one 队伍 button instead (gameplay/zzzz-team-panel-ui1.js).
+  const ORIENT_PAGES = { 'play-session': 1, orienteering: 1 };
   function withMonoNav() {
     const d = P.pages.monopoly;
     if (!d) return;
@@ -78,10 +42,19 @@
     withMonoNav();
     def('city-fog', 'mist', { title: '城市迷雾' });
     def('orient-world', 'orient');
-    withEntry('orient-world', 'story');
-    // owner 12-12: the play screen IS the finished theme-world game, except the nav states (2026-12-17)
-    withNav('play-session', 'orient', { title: '城市定向' }, 'story');
-    withNav('orienteering', 'orient', { title: '城市定向' }, 'orient');
+    // owner 12-12: the play screen IS the finished theme-world game
+    def('play-session', 'orient', { title: '城市定向' });
+    def('orienteering', 'orient', { title: '城市定向' });
+    // 继续游戏 opens the game itself, never the retired nav states
+    if (P.play && P.play.openActive && !P.play._ui1) {
+      const open0 = P.play.openActive;
+      P.play._ui1 = true;
+      P.play.openActive = function () {
+        const a = P.play.active;
+        if (a && ORIENT_PAGES[a.page]) { P.nav.push(a.page, a.params || {}, 'normal'); return; }
+        return open0.apply(this, arguments);
+      };
+    }
     return start.apply(this, arguments);
   };
   // routes into the games

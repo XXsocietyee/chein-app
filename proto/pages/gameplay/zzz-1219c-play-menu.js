@@ -100,6 +100,10 @@
     const getBase = desc.get ? () => desc.get.call(ps) : () => base;
     Object.defineProperty(ps, 'states', { configurable: true, enumerable: true, get: () => (getBase() || ['normal']).filter((x) => EXTRA.indexOf(x) < 0).concat(EXTRA), set: (v) => { if (desc.set) desc.set.call(ps, v); else base = v; } });
   }
+  // the 队伍 sheet opens these from any of the three game pages (orienteering has no page sheets of its own)
+  P.sheets = P.sheets || {};
+  P.sheets.teamPos = P.sheets.teamPos || teamPos;
+  P.sheets.board = P.sheets.board || board;
   GP.on && GP.on('station', (el) => { PM.station = el.dataset.id; P.openSheet('station'); });
 
   /* glass 「更多」 pill over the embedded game */
@@ -108,16 +112,16 @@
     const top = document.querySelector('#stack > .screen:last-child');
     if (!top || !/^(play-session|orient-world)$/.test(top.dataset.page || '')) return;
     if (top.dataset.page === 'orient-world') { const ow = P.pages['orient-world']; if (ow && ps && !ow._pm) { ow.sheets = Object.assign({}, ps.sheets, ow.sheets || {}); ow._pm = 1; } }
-    const wrap = top.querySelector('.gm-wrap'); if (!wrap || wrap.querySelector('.pm-fab')) return;
+    // ui-1 team-panel (12-22): no 更多 pill any more — its rows repeated what the game already has. 队伍位置, 同行者榜 and
+    // 联系主办 / 联系商家 moved into the 队伍 sheet (gameplay/zzzz-team-panel-ui1.js), which also owns menu, menu-free,
+    // contact and holding. The states below still open their own sheet on arrival.
+    const wrap = top.querySelector('.gm-wrap'); if (!wrap || wrap.dataset.pmOpened === hashState()) return;
+    wrap.dataset.pmOpened = hashState();
     const st = top.dataset.page === 'play-session' ? hashState() : 'normal';
-    if (/^nav/.test(st)) return;
-    wrap.insertAdjacentHTML('beforeend', `<button type="button" class="glass-btn pm-fab" data-sheet="tools" aria-label="${esc(L('更多 · 游玩工具', 'More · play tools'))}">${I('ellipsis', 18)}<span>${L('更多', 'More')}</span></button>`);
-    const open = { menu: 'tools', 'menu-free': 'tools', contact: 'tools', holding: 'tools', 'team-pos': 'teamPos', board: 'board', 'board-empty': 'board', station: 'station' }[st];
+    const open = { 'team-pos': 'teamPos', board: 'board', 'board-empty': 'board', station: 'station' }[st];
     if (open) setTimeout(() => {
       if (!top.isConnected || sheetEl().classList.contains('on')) return;
       P.openSheet(open);
-      if (st === 'contact') setTimeout(() => PM.call('club'), 350);
-      if (st === 'holding') { const r = sheetEl().querySelector('[data-pm-hold]'); if (r) { r.outerHTML = PM.holdRow(true); const b = sheetEl().querySelector('[data-pm-hold] .pm-holdbar'); if (b) b.style.cssText = 'transition:none;transform:scaleX(.55)'; } }
     }, 300);
   }
   const stackEl = document.getElementById('stack');

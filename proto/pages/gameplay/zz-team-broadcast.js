@@ -69,21 +69,10 @@
     let base = ps.states;
     Object.defineProperty(ps, 'states', { configurable: true, enumerable: true, get: () => (base || ['normal']).filter((x) => EXTRA.indexOf(x) < 0).concat(EXTRA), set: (v) => { base = v; } });
   }
-  const hashState = () => (location.hash.match(/[?&]state=([\w-]+)/) || [])[1] || 'normal';
-  function decorate() {
-    const top = document.querySelector('#stack > .screen:last-child');
-    if (!top || !/^(play-session|orient-world)$/.test(top.dataset.page || '')) return;
-    const wrap = top.querySelector('.gm-wrap'); if (!wrap || wrap.querySelector('.tbc-fab')) return;
-    const st = top.dataset.page === 'play-session' ? hashState() : 'normal';
-    if (/^nav/.test(st)) return;
-    const off = st === 'broadcast-off' || P.teamBcAllowed === false; // the director's 更多 → 现场 → 允许队员广播
-    wrap.insertAdjacentHTML('beforeend', `<button type="button" class="glass-btn tbc-fab${off ? ' off' : ''}" data-sheet="${off ? 'teamBcOff' : 'teamBc'}" aria-label="${esc(off ? L('队伍广播（导演已关掉）', 'Team broadcast (turned off by the director)') : L('队伍广播', 'Team broadcast'))}">${I('bubble', 17)}<span>${L('广播', 'Broadcast')}</span></button>`);
-    if (st === 'team-broadcast') wrap.insertAdjacentHTML('beforeend', `<div class="tbc-pin">${GP.teamBcBanner()}</div>`);
-    if (st === 'broadcast') setTimeout(() => { if (top.isConnected && !sheetEl().classList.contains('on')) P.openSheet('teamBc'); }, 300);
-  }
-  const stackEl = document.getElementById('stack');
-  if (stackEl) new MutationObserver(() => setTimeout(decorate, 30)).observe(stackEl, { childList: true });
-  window.addEventListener('hashchange', () => setTimeout(decorate, 60));
+  /* ui-1 team-panel (12-22): the glass 广播 pill and the pinned banner are gone. Broadcasting now lives in the one
+     队伍 sheet (gameplay/zzzz-team-panel-ui1.js), which reuses these rules and this state; a received message shows
+     for 6 s above the 队伍 button instead of staying pinned. */
+  GP.teamBc = { BC, MAX, LIMIT, TO, QUICK, allLocked, L };
 
   const sheetEl = () => document.getElementById('sheet');
   const paint = () => { const sh = sheetEl(); const box = sh && sh.querySelector('[data-tbc]'); if (!box) return; const tmp = document.createElement('div'); tmp.innerHTML = BC.sent ? sentView() : compose(); const next = tmp.firstElementChild; const d0 = sh.querySelector(':scope > .dock-legal'); box.replaceWith(next); const d1 = next.querySelector('.dock-legal'); if (d1 && d0) d0.replaceWith(d1); else if (d1 && sh.classList.contains('tall')) { d1.classList.add('tall-dock'); sh.appendChild(d1); } };
