@@ -14,9 +14,9 @@ final class NativeRpgEnvironmentAuthorPresentationTests: XCTestCase {
     }
     func testUnsupportedCapabilitiesRemainExplicit() {
         let boundary = en.text("rpgEnvironment.copy.014")
-        // B: the English layout pass contracted "are not" to "aren't" (90663aed1, kept by 089b71d84); still explicitly unconnected.
-        XCTAssertTrue(boundary.contains("aren't connected"))
-        XCTAssertTrue(boundary.contains("neither live observations nor location authorization"))
+        // Third plain-words pass: still says plainly that template editing is unavailable.
+        XCTAssertTrue(boundary.contains("can’t be edited yet"))
+        XCTAssertTrue(boundary.contains("neither live observations nor location access"))
         XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("remain unknown without a source"))
         XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Do not enter player coordinates or credentials"))
     }

@@ -54,7 +54,7 @@ class WorkshopOwnedLibraryContracts(unittest.TestCase):
             for item in entry['localizations'].values():self.assertEqual(item['stringUnit']['state'],'translated');self.assertTrue(item['stringUnit']['value'])
         keys=set(re.findall(r'workshopText\("([A-Za-z.]+)"\)',s))|set(re.findall(r'key: "([A-Za-z.]+)"',s))
         self.assertLessEqual({'workshopOwned.'+k for k in keys if not k.endswith('.')},set(catalog['strings']))
-        self.assertIn('without subscription renewal',catalog['strings']['workshopOwned.purchasesUnavailable']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('don’t expire with a subscription',catalog['strings']['workshopOwned.purchasesUnavailable']['localizations']['en']['stringUnit']['value'])
     def test_real_service_browser_regressions_are_authored(self):
         s=self.source('Tests/CoreTests/WorkshopOwnedFlowTests.swift')
         self.assertIn('let service = WorkshopOwnedService(',s);self.assertIn('let browser = WorkshopOwnedBrowser(reader: service, lease: lease)',s)

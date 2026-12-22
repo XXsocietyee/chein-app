@@ -19,8 +19,8 @@ final class NativeRpgConditionAuthorPresentationTests: XCTestCase {
         XCTAssertTrue(duration.contains("focus 1"))
         XCTAssertTrue(duration.contains("fear/excitement 2"))
         XCTAssertTrue(duration.contains("not on GET or re-entry"))
-        XCTAssertTrue(en.text("rpgCondition.copy.015").contains("condition-effect editing is not connected"))
-        XCTAssertTrue(en.text("rpgCondition.copy.015").contains("does not change player conditions or reset existing runs"))
+        XCTAssertTrue(en.text("rpgCondition.copy.015").contains("Template condition effects can’t be edited yet"))
+        XCTAssertTrue(en.text("rpgCondition.copy.015").contains("doesn’t change player conditions or reset games already started"))
     }
     func testBothOriginalSwitchStatesKeepExactReviewBytes() throws {
         for enabled in [false, true] {
