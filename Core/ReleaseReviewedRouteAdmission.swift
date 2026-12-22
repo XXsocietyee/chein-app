@@ -122,8 +122,8 @@ public enum ReleaseReviewedRouteAdmission {
         "GET /api/v1/community/me/enforcements",
         "GET /api/v1/community/notifications",
         "GET /api/v1/community/notification-preferences",
-    ] + SquareFeedMode.allCases.map { "GET /api/v1/community/feeds/" + $0.rawValue }
-      + ["ACTIVITY", "TOPIC", "ROUTE", "CLUB", "POI", "MEMBER"].map { "GET /api/v1/community/reference-options/" + $0 }
+    ] + SquareFeedMode.allCases.map { (mode: SquareFeedMode) -> String in "GET /api/v1/community/feeds/" + mode.rawValue }
+      + ["ACTIVITY", "TOPIC", "ROUTE", "CLUB", "POI", "MEMBER"].map { (type: String) -> String in "GET /api/v1/community/reference-options/" + type }
 
     public static let signedInRoutes: Set<String> = Set((signedInRawRoutes + communityReadRawRoutes).compactMap(ReleaseReviewedRouteAdmission.key))
     static let communityReads: Set<String> = Set(communityReadRawRoutes.compactMap(ReleaseReviewedRouteAdmission.key))
