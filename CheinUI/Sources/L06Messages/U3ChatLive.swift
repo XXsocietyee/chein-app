@@ -973,7 +973,8 @@ final class U3ChatLiveStore: ObservableObject {
         settle(localID, clientID: answer.clientID, result: answer.result, before: row.state)
     }
 
-    /// Only a failed message can be taken off the screen; a not confirmed one may still arrive.
+    /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is
+    /// not retried: see `needsChoosingAgain`.)
     func discard(_ localID: String) {
         guard let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state == .failed else { return }
         pending.remove(at: index)
@@ -982,6 +983,23 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
+
+    /// A failed picture that never became a request (the upload failed): it can only be chosen again or deleted.
+    func needsChoosingAgain(_ localID: String) -> Bool {
+        guard let row = pending.first(where: { $0.localID == localID }), row.state == .failed, row.clientID == nil,
+              case .picture? = row.attachment else { return false }
+        return true
+    }
+
+    /// 重新选一张: the engine's picker again; a new pick replaces the failed row, a cancelled one keeps it.
+    @discardableResult
+    func chooseAgain(_ localID: String) async -> U3ChatLiveSendResult? {
+        guard needsChoosingAgain(localID), let data, attach.picture, phase == .ready, !ended, current() else { return nil }
+        guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
+        guard let bytes = await data.pickPicture(conversationID: conversationID), current() else { return nil }
+        discard(localID)
+        return await sendAttachment(.picture(bytes))
+    }
 
     private func withTimeout<Value>(_ localID: String, _ work: @escaping @MainActor () async -> Value) async -> Value {
         inFlight.insert(localID)

@@ -149,12 +149,23 @@ struct U3ChannelChatView: View {
                 isPresented: Binding(get: { failedID != nil }, set: { if !$0 { failedID = nil } }),
                 titleVisibility: .visible
             ) {
-                Button(session.text(failedUnconfirmed ? CheinCopy(zh: "再查一次", en: "Check again") : CheinCopy(zh: "重新发送", en: "Send again"))) {
-                    guard let failedID else { return }
-                    if live.isOn {
-                        Task { @MainActor in await live.retry(failedID) }
-                    } else {
-                        model.resend(failedID, session: session)
+                if failedChoosesAgain {
+                    // The upload failed: the engine uploads only what its own picker returned, so the way on is a new pick.
+                    Button(session.text(CheinCopy(zh: "重新选一张", en: "Choose again"))) {
+                        guard let failedID else { return }
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(350))
+                            reportLiveSend(await live.chooseAgain(failedID))
+                        }
+                    }
+                } else {
+                    Button(session.text(failedUnconfirmed ? CheinCopy(zh: "再查一次", en: "Check again") : CheinCopy(zh: "重新发送", en: "Send again"))) {
+                        guard let failedID else { return }
+                        if live.isOn {
+                            Task { @MainActor in await live.retry(failedID) }
+                        } else {
+                            model.resend(failedID, session: session)
+                        }
                     }
                 }
                 // A message that may still arrive stays on screen until it is checked.
@@ -1110,6 +1121,12 @@ struct U3ChannelChatView: View {
     var failedUnconfirmed: Bool {
         guard let failedID, live.isOn else { return false }
         return live.sendState(failedID) == .notConfirmed
+    }
+
+    /// A live picture whose upload failed: choose again or delete, no retry that cannot work.
+    var failedChoosesAgain: Bool {
+        guard let failedID, live.isOn else { return false }
+        return live.needsChoosingAgain(failedID)
     }
 
     var failedTitle: CheinCopy {

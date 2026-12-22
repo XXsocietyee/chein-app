@@ -741,3 +741,29 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .refused(clientID: "A")) == .resendRefused)
     #expect(U3ChatLiveRetryDecision.step(asked: "A", held: .nothing) == .notHeld)
 }
+
+@MainActor
+@Test func aPictureWhoseUploadFailedIsChosenAgainNotRetried() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    let sent = U3ChatLiveMessage(id: 41, sender: me, body: .picture, sentAt: nil)
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: nil, result: .failed), U3ChatLiveSend(clientID: "p2", result: .sent(sent))]
+    let (store, box) = await openStore(data)
+    #expect(await store.sendPicture() == .failed)
+    let failed = store.pending[0].localID
+    #expect(store.needsChoosingAgain(failed))
+    // A cancelled picker keeps the failed row.
+    data.picked = nil
+    #expect(await store.chooseAgain(failed) == nil)
+    #expect(store.pending.map(\.localID) == [failed])
+    // A new pick replaces it and goes out.
+    data.picked = Data([9])
+    #expect(await store.chooseAgain(failed) == .sent(sent))
+    #expect(store.pending.isEmpty)
+    #expect(box.messages.map(\.id) == ["live-41"])
+    #expect(data.retriedAttachments.isEmpty)
+    // A failed route is retried as usual, never chosen again.
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "r9", result: .failed)]
+    _ = await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 3, title: "x")))
+    #expect(store.needsChoosingAgain(store.pending[0].localID) == false)
+}
