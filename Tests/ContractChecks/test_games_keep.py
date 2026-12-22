@@ -72,7 +72,8 @@ class GamesKeep(unittest.TestCase):
 
     def test_parked_relay_reaches_nothing(self):
         block = body(self.keeper, 'func park(')
-        for mute in ['relay.play = { _ in }', 'relay.nav = { _ in }', 'relay.failed = {}', 'relay.giveUp = {}']:
+        for mute in ['relay.play = { _ in }', 'relay.nav = { _ in }', 'relay.failed = {}', 'relay.giveUp = {}',
+                     'relay.counter?.paused()']:
             self.assertIn(mute, block)
         self.assertIn('L19GamePause.pauseCall', block)
         self.assertIn('setAllMediaPlaybackSuspended(true', block)
