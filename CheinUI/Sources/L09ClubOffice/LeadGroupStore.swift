@@ -36,6 +36,9 @@ import SwiftUI
     private let source: LeadGroupSource?
     private var flushing = false
     private var reading = false
+    /// The id of a stop / resume not yet confirmed: a retry sends the same message.
+    private var stopID: String?
+    private var resumeID: String?
     /// A reload was asked for while changes were on their way.
     private var readAfterFlush = false
 
@@ -230,27 +233,42 @@ import SwiftUI
 
     // MARK: stop first
 
+    /// 原地等我. 再发一次 sends the same message (same id) until the server confirms it, so a first try that arrived but
+    /// whose answer was lost is not delivered twice.
     func sendStop() async {
+        guard stop != .sending else { return }
         guard let source, let id = eventID ?? (isSample ? 1 : nil) else { stop = .failed; return }
         stop = .sending
-        let item = LeadGroupEnvelope(id: UUID().uuidString, seq: 0, change: .stop)
-        switch await source.leadGroupSend(eventID: id, item) {
+        let messageID = stopID ?? UUID().uuidString
+        stopID = messageID
+        switch await source.leadGroupSend(eventID: id, LeadGroupEnvelope(id: messageID, seq: 0, change: .stop)) {
         case .sent(let recipients):
+            stopID = nil
             stop = .stopped(at: Self.clock(fixedNow), recipients: recipients)
-        case .offline, .refused:
+        case .offline:
+            stop = .failed
+        case .refused:
+            stopID = nil
             stop = .failed
         }
     }
 
-    /// 继续走: ends the stop. Returns whether it went out.
+    /// 继续走: ends the stop. Returns whether it went out. A retry keeps the same id, like the stop.
     func resume() async -> Bool {
         guard let source, let id = eventID ?? (isSample ? 1 : nil) else { return false }
-        let item = LeadGroupEnvelope(id: UUID().uuidString, seq: 0, change: .resume)
-        if case .sent = await source.leadGroupSend(eventID: id, item) {
+        let messageID = resumeID ?? UUID().uuidString
+        resumeID = messageID
+        switch await source.leadGroupSend(eventID: id, LeadGroupEnvelope(id: messageID, seq: 0, change: .resume)) {
+        case .sent:
+            resumeID = nil
             stop = .ready
             return true
+        case .offline:
+            return false
+        case .refused:
+            resumeID = nil
+            return false
         }
-        return false
     }
 
     /// 原地等我 is on: the group is waiting for the leader.

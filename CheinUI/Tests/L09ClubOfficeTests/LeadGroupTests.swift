@@ -217,6 +217,8 @@ private let people = [
     var holds = true
     /// Ids the server refuses.
     var refuse: Set<String> = []
+    /// The next N sends find no network.
+    var offlineSends = 0
 
     func leadGroupEvening(eventID: Int) async -> CheinLoad<LeadGroupEvening> {
         reads += 1
@@ -230,6 +232,7 @@ private let people = [
         sending += 1
         if holds { await withCheckedContinuation { gates.append($0) } }
         if refuse.contains(item.id) { sending -= 1; return .refused }
+        if offlineSends > 0 { offlineSends -= 1; sending -= 1; sentIDs.append("offline:" + item.id); return .offline }
         if case .mark(_, let id, let isHere) = item.change {
             if isHere { serverHere.insert(id) } else { serverHere.remove(id) }
         }
@@ -327,4 +330,24 @@ private let people = [
     #expect(store.outbox.isEmpty)
     #expect(source.sentIDs.count == ids.count + 2)
     #expect(source.reads == before + 1)
+}
+
+@Test @MainActor func leadGroupSendAgainIsTheSameMessage() async {
+    let source = LeadGroupSlowSource()
+    source.holds = false
+    let store = LeadGroupStore(source: source, eventID: 7, fixedNow: 0)
+    await store.load()
+    source.offlineSends = 1
+    await store.sendStop()
+    #expect(store.stop == .failed)
+    await store.sendStop()          // 再发一次
+    #expect(store.isStopped)
+    #expect(source.sentIDs.count == 2)
+    let first = source.sentIDs[0].replacingOccurrences(of: "offline:", with: "")
+    #expect(source.sentIDs[1] == first)
+
+    // A new stop after 继续走 is a new message.
+    #expect(await store.resume())
+    await store.sendStop()
+    #expect(source.sentIDs.last != first)
 }
