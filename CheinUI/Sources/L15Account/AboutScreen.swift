@@ -23,6 +23,8 @@ struct AboutScreen: View {
     /// G3: the paused city game (its row says 继续) and the game tapped while another one is paused.
     @ObservedObject private var pausedGame = CheinPausedGame.shared
     @State private var openingGame: String?
+    /// G6: 报告游戏问题 under the TestFlight games.
+    @State private var reportingGame = false
 
     init(state: String) {
         self.state = state
@@ -191,6 +193,10 @@ struct AboutScreen: View {
                 AccountRow(title: Self.gameTitle(page), value: Self.gameValue(continues: CheinGamePause.continues(page, paused: pausedGame.pageID)), systemImage: Self.gameSymbol(page), action: {
                     openingGame = page
                 })
+            }
+            if let report = CheinGameReportEntry.sheet {
+                AccountRow(title: C("报告游戏问题", "Report a game problem"), systemImage: "exclamationmark.bubble.fill", action: { reportingGame = true })
+                    .sheet(isPresented: $reportingGame) { report(nil, hub.lang) }
             }
         }
         .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: hub.lang) { hub.go(CheinLink.to($0)) })
