@@ -338,6 +338,29 @@ enum U3ChatPhotosMosaic {
         return 2 * cell + gap + CGFloat(rows) * (gap + cell)
     }
 
+    /// Pictures per block. A day is laid out block by block (the first with the 2 × 2 picture, the rest as rows),
+    /// so a lazy stack only builds and loads the blocks on screen.
+    static let blockSize = 12
+
+    static func blocks<Element>(_ elements: [Element], size: Int = blockSize) -> [[Element]] {
+        let size = max(1, size)
+        return stride(from: 0, to: elements.count, by: size).map { Array(elements[$0..<min($0 + size, elements.count)]) }
+    }
+
+    /// A later block: plain rows of three.
+    static func rowFrames(width: CGFloat, count: Int, gap: CGFloat = gap) -> [CGRect] {
+        let cell = cell(width: width, gap: gap)
+        return (0..<max(0, count)).map { index in
+            CGRect(x: CGFloat(index % 3) * (cell + gap), y: CGFloat(index / 3) * (cell + gap), width: cell, height: cell)
+        }
+    }
+
+    static func rowsHeight(width: CGFloat, count: Int, gap: CGFloat = gap) -> CGFloat {
+        guard count > 0 else { return 0 }
+        let rows = (count + 2) / 3
+        return CGFloat(rows) * cell(width: width, gap: gap) + CGFloat(rows - 1) * gap
+    }
+
     /// Frames for `count` pictures in order (newest first) inside a block `width` wide.
     static func frames(width: CGFloat, count: Int, side: U3ChatPhotosSide, gap: CGFloat = gap) -> [CGRect] {
         guard count > 0 else { return [] }

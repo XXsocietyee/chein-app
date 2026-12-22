@@ -21,6 +21,9 @@ final class U3ChatPhotosStore: ObservableObject {
     @Published private(set) var loadingMore = false
     @Published private(set) var moreFailed = false
     @Published private(set) var offline: Bool
+    /// The last read brought no new picture although older messages exist (a long run of text): the footer offers
+    /// 继续找更早的照片 instead of reading the whole history unasked.
+    @Published private(set) var stalled = false
 
     private let source: (any U3ChatPhotosSource)?
     /// Previews of the loading state stay on the grey tiles.
@@ -49,13 +52,18 @@ final class U3ChatPhotosStore: ObservableObject {
         await load(source, first: true)
     }
 
+    /// Reads this many pages in a row looking for a new picture before it stops and asks.
+    static let readOnLimit = 3
+
+    /// Scrolling near the end. Not while offline or stalled: then the footer's button asks.
     func loadMoreIfNeeded(at id: String) {
-        guard pager.shouldPrefetch(at: id) else { return }
+        guard pager.shouldPrefetch(at: id), !offline, !stalled, !moreFailed else { return }
         Task { await loadMore() }
     }
 
+    /// Next page; also the footer's 重试 / 继续找更早的照片, so it runs while offline or stalled.
     func loadMore() async {
-        guard pager.canLoadMore, !loadingMore, !offline, let source else { return }
+        guard pager.canLoadMore, !loadingMore, let source else { return }
         await load(source, first: false)
     }
 
@@ -71,16 +79,18 @@ final class U3ChatPhotosStore: ObservableObject {
         }
         defer { loadingMore = false }
         do {
-            var page = try await source.page(before: first ? nil : pager.cursor, limit: U3ChatPhotosPager.pageSize)
-            pager.apply(page)
-            // A page can hold only hidden pictures (under review, removed, blocked): read on until one shows.
-            var extra = 0
-            while first && pager.items.isEmpty && pager.canLoadMore && extra < 3 {
-                page = try await source.page(before: pager.cursor, limit: U3ChatPhotosPager.pageSize)
+            // A read can bring no new tile (only text, or only hidden pictures), and then no tile appears to ask for
+            // the next one: read on, up to a limit, then let the person ask (继续找更早的照片).
+            let before = pager.items.count
+            var reads = 0
+            repeat {
+                let page = try await source.page(before: pager.started ? pager.cursor : nil, limit: U3ChatPhotosPager.pageSize)
                 pager.apply(page)
-                extra += 1
-            }
-            if first { phase = pager.items.isEmpty ? .empty : .loaded }
+                reads += 1
+            } while pager.items.count == before && pager.canLoadMore && reads < Self.readOnLimit
+            if !first { offline = false }
+            stalled = pager.items.count == before && pager.canLoadMore
+            if first { phase = pager.items.isEmpty && !pager.canLoadMore ? .empty : .loaded }
         } catch {
             let lost = Self.isOffline(error)
             if first && pager.items.isEmpty {
@@ -98,8 +108,10 @@ final class U3ChatPhotosStore: ObservableObject {
     }
 
     /// The page's data: the app's provider, or (DEBUG, no live session) the drawing's samples per review state.
-    static func make(state: String, conversationID: String) -> U3ChatPhotosStore {
+    static func make(state: String, conversationID: String?) -> U3ChatPhotosStore {
         if let data = CheinData.resolve((any U3ChatPhotosData).self) {
+            // A link without a conversation shows the unavailable state, never another chat's pictures.
+            guard let conversationID else { return U3ChatPhotosStore(source: nil, blocked: []) }
             return U3ChatPhotosStore(source: data.photosSource(conversationID: conversationID), blocked: data.blockedSenderIDs())
         }
         #if DEBUG
@@ -119,7 +131,13 @@ final class U3ChatPhotosStore: ObservableObject {
                 return U3ChatPhotosStore(source: U3ChatPhotosSamples.mediaSource(), blocked: blocked, phase: .failed)
             case "offline":
                 // The first page is already on the phone; nothing older loads until the network is back.
-                return U3ChatPhotosStore(source: U3ChatPhotosSamples.mediaSource(), blocked: blocked, offline: true)
+                // The first page is on the phone; reading older ones fails until 重试 finds the network again.
+                let samples = U3ChatPhotosSamples.mediaSource()
+                let source = U3ChatPhotosMediaSource { before, limit in
+                    if before != nil { throw URLError(.notConnectedToInternet) }
+                    return try await samples.page(before: nil, limit: min(limit, 20))
+                }
+                return U3ChatPhotosStore(source: source, blocked: blocked, offline: true)
             default:
                 return U3ChatPhotosStore(source: U3ChatPhotosSamples.mediaSource(), blocked: blocked)
             }
@@ -157,6 +175,8 @@ struct U3ChatPhotosView: View {
     @StateObject private var store: U3ChatPhotosStore
     @State private var viewing: U3ChatPhotosOpen?
     @State private var openedFromRoute = false
+    /// What to do on the page once the viewer has closed (cover `onDismiss`).
+    @State private var afterClose: (@MainActor () -> Void)?
     @Namespace private var zoom
 
     init(route: L06Route) {
@@ -164,11 +184,11 @@ struct U3ChatPhotosView: View {
         _store = StateObject(wrappedValue: U3ChatPhotosStore.make(state: route.state, conversationID: Self.conversationID(route)))
     }
 
-    static func conversationID(_ route: L06Route) -> String {
-        route.params["conversation"] ?? route.params["channel"] ?? route.params["id"] ?? "c1"
+    static func conversationID(_ route: L06Route) -> String? {
+        route.params["conversation"] ?? route.params["channel"] ?? route.params["id"]
     }
 
-    private var conversationID: String { Self.conversationID(route) }
+    private var conversationID: String { Self.conversationID(route) ?? "" }
 
     var body: some View {
         L06Page(title: CheinCopy(zh: "照片", en: "Photos")) {
@@ -179,7 +199,11 @@ struct U3ChatPhotosView: View {
             await store.start()
             openFromRoute()
         }
-        .cheinCover(item: $viewing) { open in
+        .cheinCover(item: $viewing, onDismiss: {
+            let run = afterClose
+            afterClose = nil
+            run?()
+        }) { open in
             U3ChatPhotosViewer(
                 store: store,
                 open: open,
@@ -187,7 +211,6 @@ struct U3ChatPhotosView: View {
                 actions: U3ChatPhotosViewerActions(
                     send: { item in leaveViewer { send(item) } },
                     showInChat: { item in leaveViewer { showInChat(item) } },
-                    report: { _ in leaveViewer { session.report(CheinCopy(zh: "照片", en: "photo")) } },
                     recall: { item in
                         store.remove(item.id)
                         session.toast("已撤回", "Unsent", haptic: .success)
@@ -242,10 +265,14 @@ struct U3ChatPhotosView: View {
                 }
                 ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                     dayHeader(day)
-                    U3ChatPhotosMosaicLayout(side: U3ChatPhotosSide(dayIndex: index)) {
-                        ForEach(day.items) { item in
-                            tile(item)
+                    // Blocks of 12 so a day of 300 pictures does not lay out (and load) all of them at once.
+                    ForEach(Array(U3ChatPhotosMosaic.blocks(day.items).enumerated()), id: \.element.first?.id) { block, items in
+                        U3ChatPhotosMosaicLayout(kind: block == 0 ? .mosaic(U3ChatPhotosSide(dayIndex: index)) : .rows) {
+                            ForEach(items) { item in
+                                tile(item)
+                            }
                         }
+                        .padding(.top, block == 0 ? 0 : U3ChatPhotosMosaic.gap)
                     }
                 }
                 footer
@@ -302,17 +329,25 @@ struct U3ChatPhotosView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, CheinSpace.side)
                 .accessibilityLabel(session.text(CheinCopy(zh: "正在加载", en: "Loading")))
-        } else if store.moreFailed && !store.offline {
-            Button {
-                Task { await store.loadMore() }
-            } label: {
-                Text(session.text(CheinCopy(zh: "更早的照片没加载出来 · 重试", en: "Older photos didn't load · Try again")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            }
-            .buttonStyle(.cheinRow)
+        } else if store.offline || store.moreFailed {
+            footerButton(store.offline
+                ? CheinCopy(zh: "没有网络连接 · 重试", en: "No internet connection · Try again")
+                : CheinCopy(zh: "更早的照片没加载出来 · 重试", en: "Older photos didn't load · Try again"))
+        } else if store.stalled {
+            footerButton(CheinCopy(zh: "继续找更早的照片", en: "Look for older photos"))
         }
+    }
+
+    private func footerButton(_ title: CheinCopy) -> some View {
+        Button {
+            Task { await store.loadMore() }
+        } label: {
+            Text(session.text(title))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(.cheinRow)
     }
 
     // MARK: Actions
@@ -334,13 +369,10 @@ struct U3ChatPhotosView: View {
         }
     }
 
-    /// Close the viewer first (it is a full-screen cover), then act on the page underneath.
+    /// Close the viewer first (it is a full-screen cover), then act on the page underneath once it has gone.
     private func leaveViewer(_ then: @escaping @MainActor () -> Void) {
+        afterClose = then
         viewing = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            then()
-        }
     }
 
     /// 发给朋友: send-to-chat sends the picture again (not a link).
@@ -379,7 +411,8 @@ struct U3ChatPhotosThumb: View {
         case .asset(let path):
             CheinPicture(path, mode: mode)
         case .remote(let url, let thumbnail):
-            AsyncImage(url: full ? url : (thumbnail ?? url)) { phase in
+            // Shared pipeline: downsampled to the drawn size, decoded off the main thread.
+            CheinAsyncImage(url: full ? url : (thumbnail ?? url)) { phase in
                 if let image = phase.image {
                     Color.clear
                         .overlay { image.resizable().aspectRatio(contentMode: mode) }
@@ -393,17 +426,30 @@ struct U3ChatPhotosThumb: View {
     }
 }
 
-/// Places a day's tiles as the drawing does (`U3ChatPhotosMosaic`). A Layout, not geometry reading (R6).
+/// Places a block of tiles as the drawing does (`U3ChatPhotosMosaic`): the day's first block with the 2 × 2 picture,
+/// later blocks as rows of three. A Layout, not geometry reading (R6).
 struct U3ChatPhotosMosaicLayout: Layout {
-    let side: U3ChatPhotosSide
+    enum Kind {
+        case mosaic(U3ChatPhotosSide)
+        case rows
+    }
+
+    let kind: Kind
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width
-        return CGSize(width: width, height: U3ChatPhotosMosaic.height(width: width, count: subviews.count))
+        switch kind {
+        case .mosaic: return CGSize(width: width, height: U3ChatPhotosMosaic.height(width: width, count: subviews.count))
+        case .rows: return CGSize(width: width, height: U3ChatPhotosMosaic.rowsHeight(width: width, count: subviews.count))
+        }
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = U3ChatPhotosMosaic.frames(width: bounds.width, count: subviews.count, side: side)
+        let frames: [CGRect]
+        switch kind {
+        case .mosaic(let side): frames = U3ChatPhotosMosaic.frames(width: bounds.width, count: subviews.count, side: side)
+        case .rows: frames = U3ChatPhotosMosaic.rowFrames(width: bounds.width, count: subviews.count)
+        }
         for (index, subview) in subviews.enumerated() where index < frames.count {
             let frame = frames[index]
             subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
@@ -426,7 +472,7 @@ struct U3ChatPhotosSkeleton: View {
                         .padding(.horizontal, U3ChatPhotosMetrics.inset)
                         .padding(.top, U3ChatPhotosMetrics.dayTop)
                         .padding(.bottom, CheinRadius.xs)
-                    U3ChatPhotosMosaicLayout(side: U3ChatPhotosSide(dayIndex: block)) {
+                    U3ChatPhotosMosaicLayout(kind: .mosaic(U3ChatPhotosSide(dayIndex: block))) {
                         ForEach(0..<6, id: \.self) { _ in
                             Rectangle().fill(CheinColor.surface)
                         }
