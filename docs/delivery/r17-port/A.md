@@ -59,7 +59,7 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **Nothin
 ## Local checks
 
 - `check_test_shards.py`: 0 errors. `check_scaffold.py`: only the known `team.network` and `team.stale`.
-- Contract checks, base against branch: running, result to follow.
+- Contract checks (`tools/contract_ratchet.py`): 318 failing on the base, 319 here. The one new failure is `test_the_copy_matches_a_backend_checkout_when_there_is_one`, run against a chengyin `master` checkout (see the contract notes); it passes against `b6a9e3999`.
 - `check_missing_string_keys.py` and `check_catalog_coverage.py` did not finish in 45 s, on the base either: no result.
 
 ## Known gaps
