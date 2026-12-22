@@ -65,13 +65,14 @@ struct SettingsScreen: View {
                     AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"), top: 28, bottom: 10)
                     AccountGroup(rise: 1) {
                         AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: CheinPaper.discBlue, action: { openPrivacySheet(failed: phase == "privacy-error") })
-                        if showsEntry(entries.devices, L15SettingsEntries.devicesPage) {
-                            AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
-                                .accessibilityIdentifier("settings.signedInDevices")
-                        }
+                        // Order decided by the review lead: 隐私与定位, 登录密码, 登录的设备.
                         if let loginPassword, showsAccountEntry {
                             AccountRow(title: LoginPasswordCopy.title, value: loginPassword.isSet ? LoginPasswordCopy.set : LoginPasswordCopy.notSet, systemImage: "key.fill", tint: .gray, action: { hub.go(L15LoginPassword.page) })
                                 .accessibilityIdentifier("settings.loginPassword")
+                        }
+                        if showsEntry(entries.devices, L15SettingsEntries.devicesPage) {
+                            AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
+                                .accessibilityIdentifier("settings.signedInDevices")
                         }
                         // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
                         if L15SettingsSource.data == nil {
