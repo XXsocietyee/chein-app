@@ -4,7 +4,7 @@
 
 - **Frames:** 11, on screens that already exist.
 - **New full pages:** 0. **New sheets or alert styles:** 0.
-- **Owner decisions:** 4, in section 6.
+- **Owner decisions:** 4, all answered on 12-22 (section 6). The storyboard as a whole still needs the owner's approval.
 
 Path prefixes: `MP:` = `chengyinhub-xcx/` in the `chengyin` repo (master). `APP:` = this repo (`ui/preview-1220`).
 "Server" = `chengyin` pull request #455 (branch `feature/account-link-1222`, off by default, not merged). The owner chose it on 12-22 over the version in `fix/sales-batch-1222`, which has since been removed there. Its rules are in `docs/api/account-link.md` on that branch.
@@ -93,7 +93,7 @@ flowchart LR
   - 138\*\*\*\*8001 的账号里也有票或印章。先付款，合并交给客服，两边都会保留。 / The account for 138\*\*\*\*8001 also has tickets or stamps. Pay now; support will join them. Both are kept.
   - 继续支付 / Continue to pay · 联系客服 / Contact support · 取消 / Cancel
 - **Main action:** 继续支付 / Continue to pay. From the profile it is 知道了 / Got it, with no Cancel.
-- **First build:** 知道了 and 联系客服 only, in both places. 继续支付 waits for owner decision 4 and a server change.
+- **First build:** 知道了 and 联系客服 only, in both places. The owner said yes to 继续支付 (decision 4); it waits for the server change in `chengyin`, branch `feature/account-link-support-1222`.
 - **Leads to:** frame 3. 联系客服 is a WeChat step (support chat); coming back returns to the same checkout.
 - **Afterwards:** once they contact support, the profile phone row reads 合并处理中 / Joining accounts until it is done. If they only pay, the row stays 未绑定 / Not linked; tapping it brings them back to this choice.
 
@@ -227,10 +227,10 @@ flowchart LR
 **New:** none, so no justification or fallback version is needed.
 
 ### What the server still needs before every frame is true
-1. When both hold content, let this order use the verified number as its contact (decision 4).
+1. When both hold content, let this order use the verified number as its contact (decision 4, approved; being built on `feature/account-link-support-1222`).
 2. Report "too many tries" separately from "wrong code". Today both give the same message. After 5 misses, even a freshly sent, correct code is refused until the 5 minutes pass (`chengyinhub-framework/src/main/java/com/chengyinhub/framework/web/service/SmsVerificationService.java`), which is why frame 8 turns Resend off.
 3. Decide which records count as content. #455 counts almost any record on purpose, so a saved participant or an unpaid order sends someone to support. That is safe, but it means more support cases.
-4. Open a support case when 联系客服 is tapped, so nobody has to explain it twice. There is no tool to move tickets or stamps between two accounts; support needs one.
+4. Open a support case when 联系客服 is tapped, so nobody has to explain it twice. There is no tool to move tickets or stamps between two accounts yet; its server side is being built on the same branch, and the feature stays off until it exists.
 
 ---
 
@@ -248,24 +248,26 @@ flowchart LR
 
 ---
 
-## 6. Owner decisions
+## 6. Owner decisions (answered 12-22)
+
+The owner accepted all four recommendations. Decision 1 is the normal case; support may choose the other account when there is a reason.
 
 **1. Both accounts hold content: which one wins?**
-- **Recommend:** the account that already has the phone number. Tickets, stamps and clubs from the other move into it.
-- **Consequence:** one rule, easy to explain. The person may see their older name and photo afterwards. Support needs the moving tool (section 4, server item 5).
+- **Decided:** the account that already has the phone number. Tickets, stamps and clubs from the other move into it.
+- **Consequence:** one rule, easy to explain. The person may see their older name and photo afterwards. Support needs the moving tool (section 4, server item 4).
 - **Otherwise:** keeping the account in use now feels smoother today, but the phone number has to move too, and phone sign-in changes meaning.
 
 **2. Both hold content: does support decide, or the person?**
-- **Recommend:** support, for version one. The person only asks.
+- **Decided:** support, for version one. The person only asks.
 - **Consequence:** safer when a number was reassigned to someone new, and no new screens. It takes staff time, and the person waits. Give support a reply time before launch.
 - **Otherwise:** self-service is faster, but needs at least one new screen, and a wrong merge is hard to undo.
 
 **3. When do we ask for a phone?**
-- **Recommend:** only at payment. The profile row is there for anyone who wants it earlier.
+- **Decided:** only at payment. The profile row is there for anyone who wants it earlier.
 - **Consequence:** no extra prompts. Some people will keep two accounts until they first pay.
 - **Otherwise:** asking after the first stamp catches duplicates sooner, but interrupts play and asks for personal data before it is needed.
 
 **4. Can someone pay while support is still joining the accounts?**
-- **Recommend:** yes. The order goes to the account in use, with the verified number as contact.
+- **Decided:** yes. The order goes to the account in use, with the verified number as contact.
 - **Consequence:** the sale isn't lost, and support has one more ticket to move.
 - **Otherwise:** blocking payment is simpler for support, but it is the dead end people hit today.
