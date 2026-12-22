@@ -34,7 +34,7 @@ import XCTest
         var suspended: CheckedContinuation<(Data,Int),Never>?
         init() throws { response = (try WorkshopPaidTextFixture.envelope(),200) }
         func send(_ request: URLRequest) async throws -> (Data,Int) { requests.append(request); if delay { delay = false; return await withCheckedContinuation { suspended = $0 } }; return response }
-        func wait() async { for _ in 0..<1000 { if suspended != nil { return }; await Task.yield() }; XCTFail("Expected suspended real service transport") }
+        func wait() async { await waitUntil("the real service transport to suspend") { suspended != nil } }
         func resume(_ value: (Data,Int)) { let old = suspended; suspended = nil; old?.resume(returning:value) }
     }
     @MainActor private final class Harness {
