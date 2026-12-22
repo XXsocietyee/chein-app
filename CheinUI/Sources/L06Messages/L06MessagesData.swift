@@ -20,8 +20,15 @@ public struct L06LiveConversation: Sendable, Identifiable {
     /// A first message from someone the player has no relationship with (owner decision #33 / #46: one text-only
     /// request until accepted). Listed under 消息请求, not in the inbox.
     public let isRequest: Bool
+    /// The counterparty's picture, only an address `IMRemoteAvatar.url` accepts; nil draws the letter.
+    public let avatar: URL?
+    /// Core's menu offers 移除 (hide from my list) for this chat and the server path is issued. False hides the swipe.
+    public let canRemove: Bool
 
-    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool, isRequest: Bool = false) {
+    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool, isRequest: Bool = false,
+                avatar: URL? = nil, canRemove: Bool = true) {
+        self.avatar = avatar
+        self.canRemove = canRemove
         self.id = id
         self.kind = kind
         self.title = title

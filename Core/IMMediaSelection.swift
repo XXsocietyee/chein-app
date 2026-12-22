@@ -248,6 +248,22 @@ public enum IMUploadState: Equatable { case idle, selecting, selected(IMMediaSel
             consumptionClosed = true; generation &+= 1; picker.cancel(); readback = .closed
         }
     }
+    /// The upload side of `IMExpandedCoordinator.discardRefusedSend`: the send owner lets go of the refused (or not
+    /// found) picture first, then this owner settles its own reservation for the same client id. Never uploads or sends.
+    @discardableResult public func discardRefused(clientMessageID: String) -> Bool {
+        guard isCurrent, !reading, let expanded else { return false }
+        if let pending { guard pending.clientMessageID == clientMessageID else { return false } }
+        guard expanded.discardRefusedSend(clientMessageID: clientMessageID) else { return false }
+        do {
+            if let pending, let originalJournal {
+                guard let operation = originalJournal.beginOperation() else { return false }
+                defer { originalJournal.endOperation(operation) }
+                try originalJournal.settle(pending, current: scope)
+            }
+        } catch { fail(error); onChange?(); return false }
+        pending = nil; visibleMessage = nil; state = .idle; readback = .unchecked; onChange?()
+        return true
+    }
     public func retireConsumption() {
         consumptionClosed = true; generation &+= 1; picker.cancel()
         visibleMessage = nil; state = .outcomeUnknown; readback = .closed; onChange?()
