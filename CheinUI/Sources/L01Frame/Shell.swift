@@ -17,6 +17,11 @@ struct L01ShellBody: View {
     @Environment(\.l01Account) private var account
     @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
+    /// QA-349: true while an edge drag is under way; it resets on its own when SwiftUI drops the drag without `onEnded`
+    /// (the gesture's mask changed mid-drag, a system alert), so a cancelled drag never leaves the page off screen.
+    @GestureState private var edgeDragging = false
+    /// A finished swipe is animating the page off; its own delayed pop puts `backX` back.
+    @State private var swipeFinishing = false
     @State private var innerNavigation = false
     /// A chat pushed inside a root's own stack (im-list → chat, club → 群聊): the dock steps aside like it does
     /// for shell pushes, so the composer docks to the bottom / keyboard instead of sitting under it (QA-168).
@@ -121,7 +126,18 @@ struct L01ShellBody: View {
 
     /// A pushed page that keeps the bar (R2) hides it again once it goes deeper in its own stack: those inner
     /// pages are not on `L01Session.pagesKeepingDock`.
-    private var hidesDock: Bool { session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
+    /// QA-349: a hosted frame (a frame page inside a lane's stack) never shows a dock of its own.
+    private var hidesDock: Bool { session.hosted || session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
+
+    /// QA-349: the page under the top one. A hosted frame's first page has none: it leaves the page around it, and
+    /// the root under it (a second Home) is never shown.
+    private var showsUnderPage: Bool {
+        guard !session.stack.isEmpty else { return false }
+        return !(session.hosted && session.stack.count == 1 && !session.hostsRoot)
+    }
+
+    /// QA-349: a hosted frame has no edge swipe of its own: the stack around it owns the swipe (one swipe, one pop).
+    private var edgeSwipeOff: Bool { session.hosted || session.stack.isEmpty || innerNavigation }
 
     private var underID: String {
         if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
@@ -132,7 +148,7 @@ struct L01ShellBody: View {
         GeometryReader { geo in
             let travel = min(1, max(0, backX) / max(geo.size.width, 1))
             ZStack {
-                if !session.stack.isEmpty {
+                if showsUnderPage {
                     page(underID)
                         .scaleEffect(session.cardOrigin ? 0.94 + 0.06 * travel : 1)
                         .offset(x: session.cardOrigin ? 0 : -geo.size.width * 0.3 * (1 - travel))
@@ -163,8 +179,16 @@ struct L01ShellBody: View {
             }
             // Edge swipe-back runs alongside the page's own controls. The old 44 pt hit strip over
             // the leading edge swallowed every tap on the back buttons that sit there.
-            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty || innerNavigation ? .subviews : .all)
+            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: edgeSwipeOff ? .subviews : .all)
             .simultaneousGesture(TapGesture().onEnded { session.menuExpanded = false }, including: session.menuExpanded ? .all : .subviews)
+            .onChange(of: edgeDragging) { _, dragging in
+                guard !dragging else { return }
+                // `onEnded` of the same drag runs in this turn when the drag really ended; only a dropped drag is left.
+                DispatchQueue.main.async {
+                    guard !swipeFinishing, backX != 0 else { return }
+                    withAnimation(CheinMotion.swipeBackCancel) { backX = 0 }
+                }
+            }
         }
     }
 
@@ -175,6 +199,7 @@ struct L01ShellBody: View {
 
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinSpace.side)
+            .updating($edgeDragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
                 // Only drags that start at the screen edge, and only over a pushed page.
                 guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
@@ -186,10 +211,12 @@ struct L01ShellBody: View {
                 let projected = backX + value.velocity.width * 0.2
                 if L01BackSwipe.accepts(value.translation), projected > width * 0.5 {
                     let origin = session.stack
+                    swipeFinishing = true
                     withAnimation(CheinMotion.swipeBackFinish) { backX = width }
                     DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
                         if !innerNavigation && session.stack == origin { session.back() }
                         backX = 0
+                        swipeFinishing = false
                     }
                 } else {
                     withAnimation(CheinMotion.swipeBackCancel) { backX = 0 }

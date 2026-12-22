@@ -52,21 +52,32 @@ public extension EnvironmentValues {
 
 public struct L01FrameShell: View {
     @Environment(\.cheinLoginHost) private var loginHost
+    @Environment(\.cheinLanePop) private var lanePop
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @StateObject private var session: L01Session
     private let bootPage: String
     private let bootState: String
+    private let hosted: Bool
 
-    public init(page: String = "home", state: String = "normal") {
+    /// `hosted`: QA-349, only for the route resolver (`CheinLane.frame`). The frame page is a page of the lane stack
+    /// around it: no dock, no edge swipe of its own, and leaving its first page pops that page. The app's own shell
+    /// passes nothing and keeps the dock, the root tabs and its edge swipe.
+    public init(page: String = "home", state: String = "normal", hosted: Bool = false) {
         bootPage = page
         bootState = state
-        _session = StateObject(wrappedValue: L01FrameShell.l01Preboot(page: page, state: state))
+        self.hosted = hosted
+        _session = StateObject(wrappedValue: L01FrameShell.l01Preboot(page: page, state: state, hosted: hosted))
     }
 
     /// A deep-linked page is on screen from the first frame: the stack is set before the shell
     /// renders, so home no longer flashes (and pushes in) underneath a booted page. `boot` still
     /// runs on appear for the page's own side effects (sheets, toggles), which need a live view.
-    private static func l01Preboot(page: String, state: String) -> L01Session {
+    private static func l01Preboot(page: String, state: String, hosted: Bool) -> L01Session {
         let session = L01Session()
+        session.hosted = hosted
+        session.hostsRoot = hosted && L01Frame.rootIDs.contains(page)
         session.states[page] = state
         if L01Frame.rootIDs.contains(page) {
             session.rootID = page
@@ -78,10 +89,29 @@ public struct L01FrameShell: View {
     }
 
     public var body: some View {
+        let _ = installHostedLeave()
         L01ShellBody()
             .environmentObject(session)
             .onAppear { session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview) }
             .modifier(L01OpenIntake(session: session))
+    }
+
+    /// The pop of the page around a hosted frame: the hosting lane's pop, the presented page itself (the push or sheet
+    /// that shows this frame page), the lane's local back, then the exit of the frame below (never this frame's own).
+    private func installHostedLeave() {
+        guard hosted else { return }
+        let lanePop = lanePop, localBack = localBack, dismiss = dismiss, isPresented = isPresented
+        session.hostedLeave = { [weak session] in
+            if let lanePop {
+                lanePop()
+            } else if isPresented {
+                dismiss()
+            } else if let localBack {
+                localBack()
+            } else if let session {
+                CheinRoute.exitRoute(skipping: session)
+            }
+        }
     }
 }
 

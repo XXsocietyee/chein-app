@@ -10,24 +10,101 @@ public enum CheinRoute {
     /// True when some lane owns `id` (set by the app together with `resolver`).
     nonisolated(unsafe) public static var owns: ((String) -> Bool)?
 
-    /// Set by the frame while it has pushed pages: pops the outer page. A lane whose own stack is
+    /// Set by a frame while it has pushed pages: pops the outer page. A lane whose own stack is
     /// already at its root calls `exitRoute()` from its back action, so the back button on a page
     /// opened from another lane returns to that lane instead of doing nothing.
-    nonisolated(unsafe) public static var exit: (() -> Void)? {
-        didSet { exitRevision &+= 1 }
+    ///
+    /// QA-349: one exit per owner, newest last. A frame page shown inside a lane (登录 over a post) registers its own
+    /// exit above the app frame's; when it is gone, the app frame's exit is in force again. Owners are held weakly,
+    /// so an owner that is gone never counts. An owner that updates its exit keeps its place.
+    private struct ExitEntry {
+        weak var owner: AnyObject?
+        let id: ObjectIdentifier
+        let token: UInt64
+        let action: () -> Void
     }
-    /// A delayed action must not pop a replacement frame.
-    nonisolated(unsafe) public private(set) static var exitRevision: UInt64 = 0
-    nonisolated public static var hasExit: Bool { exit != nil }
+    nonisolated(unsafe) private static var exits: [ExitEntry] = []
+    nonisolated(unsafe) private static var nextToken: UInt64 = 0
+    nonisolated(unsafe) private static var revision: UInt64 = 0
+    /// Token of the exit in force when `revision` was last bumped.
+    nonisolated(unsafe) private static var inForce: UInt64?
+
+    /// Registers (or replaces) `owner`'s exit. A new owner goes on top; an owner already listed keeps its place.
+    nonisolated public static func setExit(_ exit: @escaping () -> Void, for owner: AnyObject) {
+        nextToken &+= 1
+        let entry = ExitEntry(owner: owner, id: ObjectIdentifier(owner), token: nextToken, action: exit)
+        prune()
+        if let index = exits.firstIndex(where: { $0.owner === owner }) {
+            exits[index] = entry
+        } else {
+            exits.append(entry)
+        }
+        noteChange()
+    }
+
+    /// Drops `owner`'s exit. Safe from `deinit` (matched by identity, not by the weak reference).
+    nonisolated public static func removeExit(for owner: AnyObject) {
+        let id = ObjectIdentifier(owner)
+        exits.removeAll { $0.id == id || $0.owner == nil }
+        noteChange()
+    }
+
+    /// The exit in force: the newest whose owner still lives.
+    nonisolated public static var exit: (() -> Void)? { current?.action }
+
+    /// A delayed action must not pop a replacement frame: changes whenever the exit in force changes.
+    nonisolated public static var exitRevision: UInt64 {
+        prune()
+        return revision
+    }
+
+    nonisolated public static var hasExit: Bool { current != nil }
+
     @discardableResult
     nonisolated public static func exitRoute() -> Bool {
-        guard let exit else { return false }
+        guard let entry = current else { return false }
         let revision = exitRevision
         DispatchQueue.main.async {
-            guard revision == exitRevision else { return }
-            exit()
+            guard revision == exitRevision, current?.token == entry.token else { return }
+            entry.action()
         }
         return true
+    }
+
+    /// The exit of the frame below `owner`: the newest live exit that `owner` did not register (a frame page shown
+    /// inside a lane leaves the page around it this way when nothing closer can pop it).
+    @discardableResult
+    nonisolated public static func exitRoute(skipping owner: AnyObject) -> Bool {
+        guard let entry = newest(skipping: owner) else { return false }
+        DispatchQueue.main.async {
+            guard newest(skipping: owner)?.token == entry.token else { return }
+            entry.action()
+        }
+        return true
+    }
+
+    nonisolated private static var current: ExitEntry? {
+        prune()
+        return exits.last
+    }
+
+    nonisolated private static func newest(skipping owner: AnyObject) -> ExitEntry? {
+        prune()
+        return exits.last { $0.owner !== owner }
+    }
+
+    /// Forgets exits whose owner is gone.
+    nonisolated private static func prune() {
+        guard exits.contains(where: { $0.owner == nil }) else { return }
+        exits.removeAll { $0.owner == nil }
+        noteChange()
+    }
+
+    nonisolated private static func noteChange() {
+        let top = exits.last?.token
+        guard top != inForce else { return }
+        inForce = top
+        revision &+= 1
     }
 
     /// `member-profile` is the app's own page (`CheinSessionPage.memberProfilePath`), open from every lane.
