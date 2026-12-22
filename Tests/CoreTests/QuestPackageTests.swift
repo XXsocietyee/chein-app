@@ -102,6 +102,44 @@ final class QuestPackageTests: XCTestCase {
         XCTAssertThrowsError(try withVisit())
     }
 
+    // The app projects a visit only when its revision and expiry are positive integers (Visit.coherent,
+    // StudioChannelState.site). The signed shape check must refuse anything the app would decode or hide.
+    func testStudioSitePublicVisitNumbersArePositiveIntegers() throws {
+        let room = UUID(), release = UUID(), task = "game.studiofieldsite@1"
+        let source = Data(release.uuidString.lowercased().utf8)
+        let binding: [String: Any] = ["path":"release.txt", "size":source.count, "tier":"base", "required":true,
+            "sha256":SHA256.hash(data: source).map { String(format: "%02x", $0) }.joined()]
+        func verify(_ visit: [String: Any]) throws {
+            let station: [String: Any] = ["nodeId":3, "task":task, "before":"观察", "after":"继续",
+                "trigger":["triggerMode":"manual", "nonSequential":false] as [String: Any]]
+            let root: [String: Any] = ["topicId":23, "contentVersion":"s4", "style":"PAPER",
+                "chapters":[["id":1, "stations":[station]] as [String: Any]], "siteClue":"拱廊\n看牌", "visit":visit]
+            theme = try JSONSerialization.data(withJSONObject: root)
+            let pack = try envelope(manifest(["id":"studio." + room.uuidString.lowercased(), "semver":"1.0.3",
+                "signer":"studio.test.v1", "capabilities":["theme.runtime@1", task], "assets":[asset(), binding]]))
+            _ = try QuestRuntime.studioStation(envelope: pack, theme: theme, pin: key.publicKey.rawRepresentation,
+                appVersion: "2.0", room: room, release: release, revision: 3, scene: 3, task: task)
+        }
+        let base: [String: Any] = ["landmark":"拱廊", "address":"广场", "observation":"看牌", "alternative":"读图"]
+        func with(_ extra: [String: Any]) -> [String: Any] { base.merging(extra) { _, new in new } }
+        try verify(with(["revision":1]))
+        try verify(with(["revision":20]))
+        for bad: Any in [0, -1, 1.5, 1e20, "1", true] {
+            XCTAssertThrowsError(try verify(with(["revision":bad])), "revision \(bad)")
+        }
+        try verify(with(["revision":2, "openUntil":1_900_000_000_000]))
+        for bad: Any in [0, -1_900_000_000_000, 1.5, 1e30, "1900000000000"] {
+            XCTAssertThrowsError(try verify(with(["revision":2, "openUntil":bad])), "openUntil \(bad)")
+        }
+        let survey: [String: Any] = ["revision":2, "safetyNotice":"远离车道", "indoorAlternative":"在室内读档"]
+        try verify(with(survey.merging(["verifiedUntil":1_900_000_000_000]) { _, new in new }))
+        for bad: Any in [0, -1, 2.5, 1e30] {
+            XCTAssertThrowsError(try verify(with(survey.merging(["verifiedUntil":bad]) { _, new in new })),
+                                 "verifiedUntil \(bad)")
+        }
+        XCTAssertThrowsError(try verify(with(survey.merging(["verifiedUntil":1, "safetyNotice":""]) { _, new in new })))
+    }
+
     func testSignatureBindsExactBytesAndUsesExternalTrust() throws {
         let bytes = try manifest(), wire = try envelope(bytes)
         let pack = try verify(wire)

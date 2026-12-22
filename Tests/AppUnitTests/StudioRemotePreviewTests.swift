@@ -930,6 +930,30 @@ extension StudioRemotePreviewTests {
         await expectRejection(unsigned, pin: nil)
     }
 
+    // A signed visit the channel could never show (zero revision or expiry) must fail the signed check,
+    // not reach the field as a silently hidden site.
+    func testSignedVisitWithZeroRevisionOrExpiryIsRejectedBeforeProjection() async throws {
+        let fixture = StudioSignedStationFixture()
+        let zeroHours = StudioChannelState.Visit(landmark: "钟楼", address: "广场", observation: "看牌",
+            alternative: "读档", revision: 1, openUntil: 0)
+        XCTAssertFalse(zeroHours.coherent)
+        await expectRejection(try fixture.state(field: "site", visit: zeroHours), pin: fixture.pin)
+        let zeroRevision = StudioChannelState.Visit(landmark: "钟楼", address: "广场", observation: "看牌",
+            alternative: "读档", revision: 0)
+        await expectRejection(try fixture.state(field: "site", visit: zeroRevision), pin: fixture.pin)
+        let zeroSurvey = StudioChannelState.Visit(landmark: "钟楼", address: "广场", observation: "看牌",
+            alternative: "读档", revision: 2, safetyNotice: "远离车道", indoorAlternative: "在室内读档",
+            verifiedUntil: 0)
+        XCTAssertFalse(zeroSurvey.coherent)
+        await expectRejection(try fixture.state(field: "site", visit: zeroSurvey), pin: fixture.pin)
+        // The same fields with positive numbers still verify and project the signed landmark.
+        let valid = StudioChannelState.Visit(landmark: "钟楼", address: "广场", observation: "看牌",
+            alternative: "读档", revision: 1, openUntil: 1_900_000_000_000)
+        let room = try fixture.state(field: "site", visit: valid)
+        try await room.checkStation(pin: fixture.pin, version: "1.0")
+        XCTAssertEqual(room.site?.landmark, "钟楼")
+    }
+
     @MainActor
     func testClipRequiresPublicSignedRoomAndIsBoundToTheSession() async throws {
         let fixture = StudioSignedStationFixture()
