@@ -37,14 +37,21 @@
     if (E.segs(days[i]).some(([a, z]) => t >= a && t < z)) return true;
     return E.segs(days[(i + 6) % 7]).some(([a, z]) => t >= a - 1440 && t < z - 1440); // the night before ran past midnight
   };
-  E.closedDays = (days, t) => [0, 1, 2, 3, 4, 5, 6].filter((i) => !E.isOpen(days, i, t));
+  /* only the weekdays the author filled in are open or closed; the others are unknown (filled: indices, default all) */
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  E.closedDays = (days, t, filled) => (filled || ALL).slice().sort().filter((i) => !E.isOpen(days, i, t));
+  E.openDays = (days, t, filled) => (filled || ALL).slice().sort().filter((i) => E.isOpen(days, i, t));
   const W = ['一', '二', '三', '四', '五', '六', '日'];
-  E.hoursTitle = (days, t) => {
-    const no = E.closedDays(days, t);
-    if (no.length === 7) return '哪天都没开门';
-    if (!no.length) return '每天都开门';
-    if (no.length > 3) return '只有周' + W.filter((_, i) => !no.includes(i)).join('、') + '开门';
-    return '周' + no.map((i) => W[i]).join('、') + '没开门';
+  E.hoursTitle = (days, t, filled) => {
+    const known = filled || ALL;
+    if (!known.length) return '还没填几点开门';
+    const no = E.closedDays(days, t, known), yes = E.openDays(days, t, known), all = known.length === 7;
+    const list = (a) => a.map((i) => W[i]).join('、');
+    if (!yes.length && all) return '哪天都没开门';
+    if (!no.length && all) return '每天都开门';
+    if (!no.length) return '周' + list(yes) + '开门';
+    if (no.length > 3 && all && yes.length) return '只有周' + list(yes) + '开门';
+    return '周' + list(no) + '没开门';
   };
   E.clock = (m) => (m >= 1440 ? '次日 ' : '') + Math.floor((m % 1440) / 60) + ':' + pad(m % 60);
   E.missing = (chs, recs, now) => chs.filter((c) => c.place && E.status(c, recs[c.id], now) !== 'ok').length;
@@ -70,7 +77,8 @@
     ] };
   }
   const rec = (ch, daysAgo, extra) => Object.assign({ chapterID: ch.id, placeKey: E.placeKey(ch.place), at: Date.now() - daysAgo * DAY, photo: PHOTO[ch.id], answers: { crowd: true, sign: true, wheel: false } }, extra || {});
-  const defaultHours = () => ({ days: [H(10, 22), H(10, 22), H(10, 22), H(10, 22), H(10, 22), H(10, 22), H(10, 22)], arrive: 15 * 60 + 20, rain: '', stand: '', wheel: '' });
+  /* nothing entered yet: every weekday unknown, never 每天都开门 */
+  const defaultHours = () => ({ days: [null, null, null, null, null, null, null], filled: [], arrive: 15 * 60 + 20, rain: '', stand: '', wheel: '' });
 
   /* page model, reseeded when the review panel picks a state */
   let M = null;
@@ -84,7 +92,7 @@
       else if (state === 'site-expired') { m.recs.c3 = rec(c3, VALID_DAYS + 4); m.recs.c4 = rec(c4, 2); }
       else m.recs.c3 = rec(c3, VALID_DAYS + 4);
       d.chapters.forEach((c) => { m.hours[c.id] = defaultHours(); });
-      m.hours.c3 = { days: [null, H(10, 21), H(10, 21), H(10, 21), H(10, 21), H(9, 22), H(9, 18)], arrive: 15 * 60 + 20, rain: '二楼走廊', stand: '门口右手边', wheel: '有一级台阶' };
+      m.hours.c3 = { days: [null, H(10, 21), H(10, 21), H(10, 21), H(10, 21), H(9, 22), H(9, 18)], filled: [0, 1, 2, 3, 4, 5, 6], arrive: 15 * 60 + 20, rain: '二楼走廊', stand: '门口右手边', wheel: '有一级台阶' };
       if (state === 'site-closed') m.hours.c3.arrive = 22 * 60 + 40;
       if (state === 'site-hours' || state === 'site-closed') openHours(m, 2, 'list');
       const camAt = { 'site-door': 0, 'site-denied': 0, 'site-ask': 1, 'site-q1': 2, 'site-q2': 3, 'site-q3': 4, 'site-gone': 1, 'site-done': 5 }[state];
@@ -132,6 +140,10 @@
   function saveCam(m) {
     const c = m.cam, ch = m.draft.chapters[c.i];
     m.recs[ch.id] = { chapterID: ch.id, placeKey: E.placeKey(ch.place), at: Date.now(), photo: c.photo, answers: Object.assign({}, c.ans) };
+    /* 轮椅进得去吗？ fills an empty 轮椅 row; the author can change it */
+    const h = m.hours[ch.id] || defaultHours();
+    if (!h.wheel && c.ans.wheel !== undefined) h.wheel = c.ans.wheel ? '能进' : '台阶多，进不去';
+    m.hours[ch.id] = h;
     m.flash = ch.id;
   }
   const md = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日`; };
@@ -225,7 +237,13 @@ ${R} .shut{width:76px;height:76px;border-radius:50%;background:#fff;border:0;box
 ${R} .wb{height:54px;border-radius:27px;background:#fff;color:#000;font-weight:600;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;width:100%;cursor:pointer}
 ${R} .wb.g{background:#2c2c2e;color:#fff}
 ${R} label.wb{position:relative}
-${R} label.wb input{position:absolute;width:1px;height:1px;opacity:0}
+${R} label.wb input,${R} label.tb input{position:absolute;width:1px;height:1px;opacity:0}
+${R} label.tb{display:flex;align-items:center;justify-content:center;position:relative}
+${R} label.tb:focus-within{outline:2px solid #fff;outline-offset:2px;border-radius:12px}
+${R} .spin{display:flex;flex-direction:column;align-items:center;gap:14px;color:#a1a1a6;font-size:15px;padding:24px 0 60px}
+${R} .spin i{width:30px;height:30px;border-radius:50%;border:3px solid #3a3a3c;border-top-color:#fff;animation:studio2-site-rot .8s linear infinite}
+@keyframes studio2-site-rot{to{transform:rotate(360deg)}}
+${R} .hrs .d.un i{background:#f1f2f2}
 ${R} label.wb:focus-within{outline:2px solid #fff;outline-offset:2px}
 ${R} .yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 ${R}.studio2-site-dk .tb{color:#a1a1a6;margin-top:8px}
@@ -312,9 +330,10 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
   /* opening hours plot */
   const A0 = 8 * 60;
   const axis = (days) => { const z = Math.max(23 * 60, ...days.filter(Boolean).map((d) => d.c)); return [A0, Math.min(z, 30 * 60)]; };
-  function bars(days, A, Z) {
+  function bars(days, A, Z, filled) {
     const px = (v) => ((Math.max(A, Math.min(Z, v)) - A) / (Z - A)) * 188;
     return days.map((d, i) => {
+      if (!filled.includes(i)) return '<div class="d un"><i style="top:0;height:188px"></i></div>'; // not filled in: light, empty
       const prev = E.segs(days[(i + 6) % 7]).map(([a, z]) => [a - 1440, z - 1440]).filter(([, z]) => z > A);
       const segs = E.segs(d).concat(prev).filter(([a, z]) => z > A && a < Z);
       const inner = segs.length ? segs.map(([a, z]) => `<i style="top:${px(a)}px;height:${Math.max(4, px(z) - px(a))}px"></i>`).join('') : '<i style="top:0;height:188px"></i>';
@@ -326,9 +345,9 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
     const hv = m.hv, ch = m.draft.chapters[hv.i], h = hv.h;
     const [A, Z] = axis(h.days);
     return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top(true)}
-      <div class="H" aria-live="polite">${E.hoursTitle(h.days, h.arrive)}</div><div class="S">第 ${hv.i + 1} 章 · ${esc(ch.title)}</div>
-      <div class="hrs"><div class="plot">${bars(h.days, A, Z)}<button class="ln" role="slider" aria-label="走到这里的时间" aria-valuemin="${A}" aria-valuemax="${Z}"><span></span></button></div>
-      <div class="dn">${W.map((w, i) => `<button data-day="${i}" aria-label="周${w}，${dayText(h.days[i])}，改营业时间">${w}</button>`).join('')}</div></div>
+      <div class="H" aria-live="polite">${E.hoursTitle(h.days, h.arrive, h.filled)}</div><div class="S">第 ${hv.i + 1} 章 · ${esc(ch.title)}</div>
+      <div class="hrs"><div class="plot">${bars(h.days, A, Z, h.filled)}<button class="ln" role="slider" aria-label="走到这里的时间" aria-valuemin="${A}" aria-valuemax="${Z}"><span></span></button></div>
+      <div class="dn">${W.map((w, i) => `<button data-day="${i}" aria-label="周${w}，${h.filled.includes(i) ? dayText(h.days[i]) : '未填'}，改营业时间">${w}</button>`).join('')}</div></div>
       <div class="lst">
         <button class="r" data-row="rain">${ic('umb')}没开门时去<em class="${h.rain ? '' : 'e'}">${h.rain ? esc(h.rain) : '可不填'}</em></button>
         <button class="r" data-row="stand">${ic('foot')}站在哪<em class="${h.stand ? '' : 'e'}">${h.stand ? esc(h.stand) : '未填'}</em></button>
@@ -343,10 +362,14 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
     const c = m.cam, ch = m.draft.chapters[c.i], n = c.steps.length;
     const done = c.k > n, img = c.photo || PHOTO[ch.id] || 'assets/city-camera.jpg';
     let pn;
-    if (c.k === 0 && c.denied) {
-      pn = `<h4>相机没打开</h4><p>到 设置 › 隐私与安全性 › 相机 里打开城印</p><label class="wb">${ic('img')}从相册选一张<input type="file" accept="image/*" data-a="lib"></label>`;
+    const bad = c.bad ? '<p role="alert">这张照片打不开</p>' : '';
+    if (c.k === 0 && c.busy) {
+      pn = '<div class="spin" role="status"><i></i>正在处理照片</div>';
+    } else if (c.k === 0 && c.denied) {
+      pn = `<h4>相机没打开</h4><p>到 设置 › 隐私与安全性 › 相机 里打开城印</p>${bad}<label class="wb">${ic('img')}从相册选一张<input type="file" accept="image/*" data-a="lib"></label>`;
     } else if (c.k === 0) {
-      pn = '<h4>拍下整个门口</h4><button class="shut" data-a="shoot" aria-label="拍照"></button>';
+      /* 拍照 stays the main button; the library is the second way */
+      pn = `<h4>拍下整个门口</h4>${bad}<button class="shut" data-a="shoot" aria-label="拍照"></button><label class="tb">从相册选一张<input type="file" accept="image/*" data-a="lib"></label>`;
     } else if (c.gone) {
       pn = `<h4>换一个现场问题</h4><p>答案看不到了，这一处不算看过</p><button class="wb" data-a="editch">去改第 ${c.i + 1} 章</button><button class="tb" data-a="list">先回去</button>`;
     } else if (!done) {
@@ -413,11 +436,11 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
           h.arrive = Math.max(A + 20, Math.min(Z - 20, Math.round(v / 10) * 10));
           ln.style.top = px(h.arrive) + 'px';
           ln.querySelector('span').textContent = E.clock(h.arrive) + ' 走到';
-          ln.setAttribute('aria-valuenow', h.arrive); ln.setAttribute('aria-valuetext', E.clock(h.arrive) + '，' + E.hoursTitle(h.days, h.arrive));
-          const no = E.closedDays(h.days, h.arrive);
-          host.querySelectorAll('.plot .d').forEach((d, i) => d.classList.toggle('in', !no.includes(i)));
-          host.querySelectorAll('.dn button').forEach((b, i) => b.classList.toggle('o', !no.includes(i)));
-          const t = E.hoursTitle(h.days, h.arrive), H1 = host.querySelector('.H');
+          ln.setAttribute('aria-valuenow', h.arrive); ln.setAttribute('aria-valuetext', E.clock(h.arrive) + '，' + E.hoursTitle(h.days, h.arrive, h.filled));
+          const yes = E.openDays(h.days, h.arrive, h.filled);
+          host.querySelectorAll('.plot .d').forEach((d, i) => d.classList.toggle('in', yes.includes(i)));
+          host.querySelectorAll('.dn button').forEach((b, i) => b.classList.toggle('o', yes.includes(i)));
+          const t = E.hoursTitle(h.days, h.arrive, h.filled), H1 = host.querySelector('.H');
           if (H1.textContent !== t) H1.textContent = t;
         };
         let y0 = null, v0 = 0;
@@ -433,8 +456,9 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
       const T30 = (from, to) => { const o = []; for (let v = from; v <= to; v += 30) o.push(v); return o; };
       const sel = (name, v, opts, label) => `<select data-f="${name}" aria-label="${label}">${opts.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${E.clock(x)}</option>`).join('')}</select>`;
       function daySheet(i) {
-        const d = m.hv.h.days[i] || { o: 600, c: 1320, b: null }, on = !!m.hv.h.days[i];
-        m.sheet = { kind: 'day', i, d: JSON.parse(JSON.stringify(d)), on };
+        const h = m.hv.h, known = h.filled.includes(i);
+        const d = h.days[i] || { o: 600, c: 1320, b: null }, on = !known || !!h.days[i]; // a day not filled in starts open 10–22 to adjust
+        m.sheet = { kind: 'day', i, d: JSON.parse(JSON.stringify(d)), on, offerSame: !h.filled.length, same: false };
         drawSheet();
       }
       function drawSheet() {
@@ -444,6 +468,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
           const d = s.d;
           body = `<div class="hx"><b>周${W[s.i]}</b><button class="rb" data-a="shclose" aria-label="关闭">${ic('x')}</button></div>
             <div class="tr"><span>开门</span><button class="sw" role="switch" aria-checked="${s.on}" data-f="on" aria-label="周${W[s.i]}开门"></button></div>
+            ${s.offerSame ? `<div class="tr"><span>每天都一样</span><button class="sw" role="switch" aria-checked="${s.same}" data-f="same" aria-label="每天都一样"></button></div>` : ''}
             ${s.on ? `<div class="tr"><span>时间</span>${sel('o', d.o, T30(0, 1410), '开门时间')}<span style="flex:0">到</span>${sel('c', d.c, T30(d.o + 30, 1800), '关门时间')}</div>
             <div class="tr"><span>中间休息</span><button class="sw" role="switch" aria-checked="${!!d.b}" data-f="br" aria-label="中间休息"></button></div>
             ${d.b ? `<div class="tr"><span>休息</span>${sel('b0', d.b[0], T30(d.o + 30, d.c - 60), '休息开始')}<span style="flex:0">到</span>${sel('b1', d.b[1], T30(d.b[0] + 30, d.c - 30), '休息结束')}</div>` : ''}` : ''}
@@ -469,7 +494,8 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
       host.addEventListener('change', (e) => {
         const f = e.target.dataset && e.target.dataset.f, s = m.sheet;
         if (e.target.dataset.a === 'lib' && e.target.files && e.target.files[0]) {
-          cleanPhoto(e.target.files[0], (url) => { if (!url) { P.toast('这张照片打不开'); return; } m.cam.photo = url; m.cam.k = 1; m.cam.denied = false; paint('[data-ans="1"]'); });
+          const file = e.target.files[0]; m.cam.busy = true; m.cam.bad = false; paint();
+          cleanPhoto(file, (url) => { if (!host.isConnected || !m.cam) return; m.cam.busy = false; if (!url) { m.cam.bad = true; paint(m.cam.denied ? 'label.wb' : '.shut'); return; } m.cam.photo = url; m.cam.k = 1; m.cam.denied = false; paint('[data-ans="1"]'); });
           return;
         }
         if (!s || s.kind !== 'day' || !f) return;
@@ -486,6 +512,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
         if (sw && m.sheet && m.sheet.kind === 'day') {
           const s = m.sheet;
           if (sw.dataset.f === 'on') s.on = !s.on;
+          else if (sw.dataset.f === 'same') s.same = !s.same;
           else if (sw.dataset.f === 'br') s.d.b = s.d.b ? null : (s.d.c - s.d.o >= 180 ? [s.d.o + 120, Math.min(s.d.c - 30, s.d.o + 180)] : null);
           if (sw.dataset.f === 'br' && !s.d.b && s.d.c - s.d.o < 180 && sw.getAttribute('aria-checked') === 'false') P.toast('开门时间太短，放不下休息');
           drawSheet(); const el = host.querySelector(`.shx [data-f="${sw.dataset.f}"]`); if (el) el.focus(); hap('selection'); return;
@@ -525,7 +552,12 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
         if (a === 'csave') { saveCam(m); hap('success'); const i = m.cam.i; m.cam = null; openHours(m, i, 'cam'); paint('.ln'); return; }
         if (a === 'hsave') { const ch = m.draft.chapters[m.hv.i]; m.hours[ch.id] = m.hv.h; m.view = 'list'; m.hv = null; paint(`[data-door]`); return; }
         if (a === 'shclose') { closeSheet(); return; }
-        if (a === 'dayok') { const s = m.sheet; m.hv.h.days[s.i] = s.on ? s.d : null; closeSheet(); repaintHours(`[data-day="${s.i}"]`); return; }
+        if (a === 'dayok') {
+          const s = m.sheet, h = m.hv.h, day = s.on ? s.d : null;
+          if (s.offerSame && s.same) { h.days = ALL.map(() => (day ? JSON.parse(JSON.stringify(day)) : null)); h.filled = ALL.slice(); }
+          else { h.days[s.i] = day; if (!h.filled.includes(s.i)) h.filled.push(s.i); }
+          closeSheet(); repaintHours(`[data-day="${s.i}"]`); return;
+        }
         if (a === 'txtok') { const inp = host.querySelector('.shx input'); m.hv.h[m.sheet.kind] = inp.value.trim(); const k = m.sheet.kind; closeSheet(); repaintHours(`[data-row="${k}"]`); return; }
       });
       host.addEventListener('keydown', (e) => {
