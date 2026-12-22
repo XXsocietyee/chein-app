@@ -265,6 +265,12 @@ public enum L19CityPlayFailure: Error, Equatable, Sendable {
 
 public typealias L19CityResult<Value> = Result<Value, L19CityPlayFailure>
 
+/// The switch `playTogether` as one read saw it. `unknown`: the read itself failed (no network, no answer), which is not
+/// the same as off: the channel reads it again when the game opens and once more 30 s later.
+public enum L19CitySwitch: Equatable, Sendable {
+    case on, off, unknown
+}
+
 /// The server routes of the channel, one async function per route. The app registers the live version
 /// (`App/CheinDataL19CityPlayLive.swift`) with `CheinData.register((any L19CityPlayData).self, …)`; DEBUG builds without it
 /// use `L19CityPlaySample`. Only `L19CityPlay` calls these.
@@ -272,6 +278,8 @@ public typealias L19CityResult<Value> = Result<Value, L19CityPlayFailure>
 public protocol L19CityPlayData: AnyObject {
     /// `GET /api/config/features` → `playTogether`. Off, missing or failed is false.
     func l19PlayTogetherOn() async -> Bool
+    /// The same read, telling a real off from a read that failed. Clients that cannot tell keep the default (on / off).
+    func l19PlayTogether() async -> L19CitySwitch
     /// The app's current city code, nil when there is none.
     func l19CityCode() -> String?
 
@@ -305,6 +313,12 @@ public protocol L19CityPlayData: AnyObject {
     func l19PersonBlock(personRef: String, scope: L19CityScope) async -> L19CityResult<Bool>
     /// `POST /api/play/people/{personRef}/report {scope, reason, note?}`; `reason` is a `CheinReportReason` code.
     func l19PersonReport(personRef: String, scope: L19CityScope, reason: String, note: String?) async -> L19CityResult<Bool>
+}
+
+public extension L19CityPlayData {
+    func l19PlayTogether() async -> L19CitySwitch {
+        await l19PlayTogetherOn() ? .on : .off
+    }
 }
 
 // MARK: - Request bodies
