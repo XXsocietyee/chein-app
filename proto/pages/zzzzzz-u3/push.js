@@ -150,7 +150,7 @@
       if (c) { e.stopPropagation(); if (held) { held = false; return; } go(c.dataset.u3pKind); return; }
       if (t.closest('[data-u3p-go]')) { e.stopPropagation(); go('start'); return; }
       if (t.closest('[data-u3p-collapse]')) { e.stopPropagation(); P.nav.setState('lock-open'); return; }
-      if (t.closest('[data-u3p-navto]')) { e.stopPropagation(); P.toast('在地图中打开老码头'); return; }
+      if (t.closest('[data-u3p-navto]')) { e.stopPropagation(); P.toast('在地图中打开外滩观景台'); return; }
       if (t.closest('[data-u3p-ticket]')) { e.stopPropagation(); P.run({ push: 'ticket-wallet' }); return; }
       if (t.closest('[data-u3p-torch]')) { e.stopPropagation(); P.toast('手电筒已打开'); return; }
       if (t.closest('[data-u3p-cam]')) { e.stopPropagation(); P.toast('打开相机'); return; }
@@ -190,15 +190,15 @@
     开始前叫你一声: "We'll ping you before it starts", '还有退款、报名和新消息。': 'Plus refunds, sign-ups and new messages.', 打开通知: 'Turn on notifications', 以后再说: 'Not now',
     '“城瘾”想给你发送通知': '“Chein” Would Like to Send You Notifications', '通知可能包括提醒、声音和图标标记。这些可在“设置”中配置。': 'Notifications may include alerts, sounds and icon badges. These can be configured in Settings.',
     不允许: "Don't Allow", 允许: 'Allow', 已打开通知: 'Notifications on', '系统已经回答过，不再询问': 'The system already answered; we never ask again',
-    活动即将开始: 'Starting soon', '外滩夜行 即将开始，请准时到场': 'Bund Night Walk is about to start. Please be on time', 老码头: 'Old Wharf', 现在: 'now', 阿柚发来一条消息: 'Ayou sent you a message', 欧阳千山暮雪发来一条消息: 'Ouyang Qianshan Muxue sent you a message',
+    外滩夜行: 'Bund Night Walk', '今天 19:30 开始 · 外滩观景台': 'Starts today at 19:30 · Bund viewing deck', 外滩观景台: 'Bund viewing deck', 现在: 'now', 阿柚发来一条消息: 'Ayou sent you a message', 欧阳千山暮雪发来一条消息: 'Ouyang Qianshan Muxue sent you a message',
     退款已处理: 'Refund processed', '退款 ¥48.00 已退回，到账时间以支付渠道通知为准。': '¥48.00 was returned. Your payment provider decides when it arrives.', 报名成功: 'You’re signed up', '外滩夜行 报名成功': 'You’re in: Bund Night Walk',
     候补名额通知: 'A place opened up', '你已获得活动候补名额，请在候补截止时间前完成报名。': 'You have a place from the waiting list. Sign up before it expires.',
-    '苏州河胶片计划 · 冬至夜跑与老厂房摄影特别场 即将开始，请准时到场': 'Suzhou Creek Film Project · Winter Solstice Night Run & Old Factory Photo Special is about to start. Please be on time',
+    '苏州河胶片计划 · 冬至夜跑与老厂房摄影特别场': 'Suzhou Creek Film Project · Winter Solstice Night Run & Old Factory Photo Special',
     '苏州河胶片计划 · 冬至夜跑与老厂房摄影特别场 报名成功': 'You’re in: Suzhou Creek Film Project · Winter Solstice Night Run & Old Factory Photo Special',
-    导航过去: 'Directions', 打开票: 'Open ticket', 在地图中打开老码头: 'Opening Old Wharf in Maps', 手电筒: 'Flashlight', 手电筒已打开: 'Flashlight on', 相机: 'Camera', 打开相机: 'Opening Camera',
+    导航过去: 'Directions', 打开票: 'Open ticket', 在地图中打开外滩观景台: 'Opening Bund viewing deck in Maps', 手电筒: 'Flashlight', 手电筒已打开: 'Flashlight on', 相机: 'Camera', 打开相机: 'Opening Camera',
     通知: 'Notifications', 通知询问: 'Notification ask', 锁定屏幕: 'Lock screen', '已退出登录，通知和角标已清除': 'Signed out: notifications and badge cleared',
     '4 条通知，点按展开': '4 notifications, tap to expand', '5 条通知，点按展开': '5 notifications, tap to expand', 操作: 'Actions', 关闭: 'Close',
-    '通知示例：活动即将开始，外滩夜行 即将开始，请准时到场，现在': 'Sample notification: Starting soon, Bund Night Walk is about to start. Please be on time, now',
+    '通知示例：外滩夜行，今天 19:30 开始 · 外滩观景台，现在': 'Sample notification: Bund Night Walk, starts today at 19:30, Bund viewing deck, now',
   }).forEach(([k, v]) => { if (!EN[k]) EN[k] = v; });
 
   /* ---------------- CSS (scoped; shared rules taken from u3b/_kit.html) ---------------- */
