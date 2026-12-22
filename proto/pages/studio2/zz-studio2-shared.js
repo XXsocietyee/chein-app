@@ -42,8 +42,32 @@
   };
   W.km = (places) => (W.storyMetres(places) / 1000).toFixed(1);
 
+  /* The ways through a story, the engine's rule: a fork has exactly two ways, both go forward, each has at least one
+     chapter of its own, and they meet again before the next fork. chapters: [{id, fork: {to:[id, id], meet: id|''} | null}].
+     side[i] = {fork, way: 0|1} for a chapter that only one way passes, else null. next(i) = the chapters after i. */
+  P.s2ways = (chs) => {
+    const at = (id) => chs.findIndex((c) => c.id === id);
+    const side = chs.map(() => null); const jump = {};
+    chs.forEach((c, i) => {
+      if (!c.fork) return;
+      const [a, b] = c.fork.to.map(at);
+      if (a <= i || b <= i || a === b) return;
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      let m = c.fork.meet ? at(c.fork.meet) : -1; if (m <= hi) m = chs.length;
+      for (let j = lo; j < m; j++) side[j] = { fork: i, way: (j < hi) === (lo === a) ? 0 : 1 };
+      jump[hi - 1] = m;
+    });
+    const next = (i) => {
+      const f = chs[i] && chs[i].fork;
+      if (f) return f.to.map(at).filter((j) => j > i);
+      const n = i in jump ? jump[i] : i + 1;
+      return n < chs.length ? [n] : [];
+    };
+    return { side, next };
+  };
+
   /* 我的 → 我的项目 → 故事编辑器 → 选地点 · 试玩 → 发布主题 */
   Object.assign(P.parents, { 'studio2-editor': 'my-projects', 'studio2-place': 'studio2-editor' });
   // the old kit also named 'map' for every page (漫游 uses it), so the name stays
-  Object.assign(P.stateNames, { writing: '写作中', insert: '插入菜单', format: '格式栏', flow: '故事流', searching: '搜索地点', moving: '拖动地图', map: '地图' });
+  Object.assign(P.stateNames, { writing: '写作中', insert: '插入菜单', format: '格式栏', flow: '故事流', searching: '搜索地点', moving: '拖动地图', map: '地图', site: '现场问题', duo: '两人谜题', echo: '记得选择' });
 })(window.Proto);
