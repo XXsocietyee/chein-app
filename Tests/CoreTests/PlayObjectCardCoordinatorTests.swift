@@ -35,7 +35,7 @@ import XCTest
         let model = try make(transport, current: { owner }); await model.start()
         transport.pauseResponse = true
         let task = Task { await self.submit(model) }
-        for _ in 0..<1000 { if transport.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("transport.isAwaitingResponse") { transport.isAwaitingResponse }
         XCTAssertTrue(transport.isAwaitingResponse)
         model.clearObjectCardReceipt(); transport.resumeResponse(); await task.value
         XCTAssertNil(model.objectCardReceipt)
@@ -47,7 +47,7 @@ import XCTest
         let model = try make(transport, current: { current }); await model.start()
         transport.pauseResponse = true
         let task = Task { await self.submit(model) }
-        for _ in 0..<1000 { if transport.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("transport.isAwaitingResponse") { transport.isAwaitingResponse }
         XCTAssertTrue(transport.isAwaitingResponse)
         current = try .init(accountID: 9001, epoch: 2, namespace: "synthetic", token: "synthetic-new")
         transport.resumeResponse(); await task.value

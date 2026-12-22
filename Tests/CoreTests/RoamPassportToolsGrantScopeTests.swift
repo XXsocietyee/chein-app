@@ -117,9 +117,9 @@ import FoundationNetworking
         XCTAssertFalse(model.isLive); XCTAssertNil(model.page); XCTAssertEqual(model.error as? APIError, .notConfigured)
         XCTAssertTrue(r.wire.requests.isEmpty)
     }
-    private func waitFor(_ ready: () -> Bool) async throws {
-        for _ in 0..<200 { if ready() { return }; await Task.yield() }
-        XCTFail("Memory read never entered"); throw APIError.notConfigured
+    private func waitFor(_ ready: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let reached = await waitUntil("the memory read to reach the expected state", file: file, line: line) { ready() }
+        guard reached else { throw APIError.notConfigured }
     }
 }
 

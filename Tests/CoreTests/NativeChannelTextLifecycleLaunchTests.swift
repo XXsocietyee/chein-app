@@ -35,12 +35,8 @@ import XCTest
         ]))
     }
     private func awaitCount(_ count: Int, _ value: () -> Int) async throws {
-        for _ in 0..<10_000 {
-            if value() == count { return }
-            await Task.yield()
-        }
-        XCTFail("The expected suspended operation did not start")
-        throw APIError.notConfigured
+        let reached = await waitUntil("\(count) suspended operations") { value() == count }
+        guard reached else { throw APIError.notConfigured }
     }
     private func pending(_ rig: Rig) async throws -> MessageTextIntent {
         rig.access.sendError = URLError(.timedOut)

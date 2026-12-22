@@ -105,7 +105,7 @@ import FoundationNetworking
                 let directory = NativeFriendDirectoryFlow(service: service)
                 let detail = NativeFriendDirectoryDetailFlow(peerID: 9, service: service)
                 let pending = Task { if detailRoute { await detail.load() } else { await directory.load() } }
-                for _ in 0..<100 where wire.held == nil { await Task.yield() }
+                await waitUntil("wire.held is set") { wire.held != nil }
                 XCTAssertNotNil(wire.held)
                 if detailRoute { detail.invalidate() } else { directory.invalidate() }
                 wire.held?.resume(returning: (Data(#"{"code":401}"#.utf8), status)); await pending.value
@@ -121,7 +121,7 @@ import FoundationNetworking
             let service = try NativeFriendDirectoryService(context: c, approval: a, currentApproval: { a }, transport: wire,
                 current: { current }, onUnauthorized: { _ in expired = true })
             let pending = Task { try? await service.detail(peerID: 9) }
-            for _ in 0..<100 where wire.held == nil { await Task.yield() }
+            await waitUntil("wire.held is set") { wire.held != nil }
             if replace { current = try context(account: 3, epoch: 2) }
             wire.held?.resume(returning: (Data(#"{"code":401}"#.utf8), 200)); _ = await pending.value
             XCTAssertEqual(expired, !replace); XCTAssertFalse(service.isCurrent)

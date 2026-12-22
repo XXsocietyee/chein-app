@@ -44,7 +44,7 @@ import XCTest
         RoamMonthlyRecapCoordinator(reader: reader, now: { self.now })
     }
     private func waitFor(_ count: Int, reader: MonthlyRecapFlowReader) async {
-        for _ in 0..<100 where reader.queries.count < count { await Task.yield() }
+        await waitUntil("reader.queries.count reaches \(count)") { reader.queries.count >= count }
         XCTAssertEqual(reader.queries.count, count)
     }
 

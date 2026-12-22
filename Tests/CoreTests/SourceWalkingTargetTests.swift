@@ -37,7 +37,7 @@ import FoundationNetworking
         let planner = AuthorizedWalkingPreviewPlanner(reference: reference, targets: targets, planner: provider, current: { true })
         let request = previewRequest(targets)
         let task = Task { try await planner.preview(request) }
-        for _ in 0..<100 { if targets.pending != nil { break }; await Task.yield() }
+        await waitUntil("targets.pending is set") { targets.pending != nil }
         let pending = try XCTUnwrap(targets.pending)
         planner.cancel(); pending.resume(returning: targets.value)
         do { _ = try await task.value; XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
@@ -57,7 +57,7 @@ import FoundationNetworking
             let planner = AuthorizedWalkingPreviewPlanner(reference: reference, targets: targets, planner: provider, current: { current })
             let request = previewRequest(targets)
             let task = Task { try await planner.preview(request) }
-            for _ in 0..<100 { if provider.pending != nil { break }; await Task.yield() }
+            await waitUntil("provider.pending is set") { provider.pending != nil }
             let pending = try XCTUnwrap(provider.pending)
             if cancel { planner.cancel() } else { current = false }
             pending.resume(returning: try provider.route(request))
@@ -77,7 +77,7 @@ import FoundationNetworking
         let planner = AuthorizedWalkingPreviewPlanner(reference: reference, targets: targets, planner: provider, current: { true }, now: { now })
         let request = previewRequest(targets)
         let task = Task { try await planner.preview(request) }
-        for _ in 0..<100 { if provider.pending != nil { break }; await Task.yield() }
+        await waitUntil("provider.pending is set") { provider.pending != nil }
         let pending = try XCTUnwrap(provider.pending)
         now = targets.value.expiresAt
         pending.resume(returning: try provider.route(request))

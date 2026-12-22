@@ -154,10 +154,7 @@ final class IMChatSessionPageTests: XCTestCase {
         let reader = PauseReader()
         let coordinator = IMChatSessionCoordinator(conversationID: 901, reader: reader)
         let task = Task { await coordinator.reload() }
-        for _ in 0..<50 {
-            if reader.continuation != nil { break }
-            await Task.yield()
-        }
+        await waitUntil("reader.continuation is set") { reader.continuation != nil }
         let continuation = try XCTUnwrap(reader.continuation)
         reader.identity = MessagingReadIdentity(accountID: 8, epoch: 2)
         continuation.resume(returning: try readyPage())

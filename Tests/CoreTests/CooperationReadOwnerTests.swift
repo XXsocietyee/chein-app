@@ -46,7 +46,7 @@ import XCTest
         let task = Task { await model.load(presentation: old, currentOwner: { current }) {
             await withCheckedContinuation { pending = $0 }
         } }
-        for _ in 0..<2000 { if pending != nil { break }; await Task.yield() }
+        await waitUntil("pending is set") { pending != nil }
         let continuation = try XCTUnwrap(pending)
         current = owner(reader, "inbox.sent")
         let next = try XCTUnwrap(model.beginPresentation(owner: current))

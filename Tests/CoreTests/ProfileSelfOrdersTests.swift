@@ -34,7 +34,7 @@ import XCTest
     private func reader() throws -> ProfileSelfOrdersScopedReader {
         .init(context:try XCTUnwrap(context()),social:social,orders:orders,isCurrent:{ self.current })
     }
-    private func waitPending() async { for _ in 0..<100 where orders.pending == nil { await Task.yield() };XCTAssertNotNil(orders.pending) }
+    private func waitPending() async { await waitUntil("orders.pending is set") { orders.pending != nil };XCTAssertNotNil(orders.pending) }
     func testPreviewKeepsExactlyFirstEightWithoutSorting() throws {
         let rows=try (1...10).reversed().map { try row($0) }
         XCTAssertEqual(ProfileSelfOrdersPreview(rows:rows).rows.map(\.id),[10,9,8,7,6,5,4,3])

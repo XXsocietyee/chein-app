@@ -89,7 +89,7 @@ import FoundationNetworking
         writer.holdUpload = true
         await upload.selectAfterConsent()
         let running = Task { @MainActor in await upload.uploadAfterConsent() }
-        for _ in 0..<50 where upload.visibleState != .uploading { await Task.yield() }
+        await waitUntil("upload.visibleState == .uploading") { upload.visibleState == .uploading }
         XCTAssertEqual(upload.visibleState, .uploading)
         XCTAssertFalse(upload.abandonFailedUpload())
         writer.releaseUpload()

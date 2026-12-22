@@ -79,8 +79,7 @@ final class NPCQuickQuestionTests: XCTestCase {
         }
         func release() { let pending = waiting; waiting = nil; pending?.resume() }
         func waitUntilHeld() async {
-            for _ in 0..<1_000 { if waiting != nil { return }; await Task.yield() }
-            XCTFail("Expected the controlled request to wait")
+            await waitUntil("the controlled request to be suspended") { waiting != nil }
         }
     }
     private func scope() -> MerchantNPCScope {

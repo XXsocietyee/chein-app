@@ -294,7 +294,7 @@ private actor AftercareProgressTransport: HTTPTransport {
         }
     }
     private func wait(_ reader: Reader, count: Int) async throws {
-        for _ in 0..<1_000 where reader.pending.count < count { await Task.yield() }
+        await waitUntil("reader.pending.count reaches \(count)") { reader.pending.count >= count }
         guard reader.pending.count == count else { throw MerchantBusinessFailure.stale }
     }
     func testDismissedDetailCannotBeRestoredByLateResponse() async throws {

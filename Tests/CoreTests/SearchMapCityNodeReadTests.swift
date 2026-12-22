@@ -53,7 +53,7 @@ private actor EditorCityNodeTransport: HTTPTransport {
             var context = try SearchMapContext(accountID: 7, epoch: 1, token: "synthetic-token", manualMapApprovalRevision: UUID())
             let reader = SearchMapSessionReader(service: try service(t), currentContext: { context }, manualAreaSelection: ManualMapAreaSelection())
             let q = try query(), task = Task { try await reader.cityNodes(q) }
-            for _ in 0..<100 { let pending = await t.pending; if pending { break }; await Task.yield() }
+            await waitUntil("the city node request to be suspended") { await t.pending }
             if change == "area" { reader.selectManualArea(try .manual(latitude: "32", longitude: "122")) }
             else { context = try .init(accountID: change == "owner" ? 8 : 7, epoch: 2, token: "synthetic-token", manualMapApprovalRevision: change == "approval" ? nil : UUID()) }
             await t.finish(); do { _ = try await task.value; XCTFail("stale response") } catch { XCTAssertTrue(error is CancellationError) }
