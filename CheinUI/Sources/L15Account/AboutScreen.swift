@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -104,6 +105,7 @@ struct AboutScreen: View {
                         })
                     }
                 }
+                if CheinCityGames.previewBuild { cityGames }
                 VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                     Text(hub.text(C("素材署名", "Asset credits")))
                         .font(.chein(.subhead, weight: .semibold))
@@ -176,6 +178,34 @@ struct AboutScreen: View {
         .modifier(LaneChrome())
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    /// TestFlight builds only (owner 12-22): the way into the three local games until the play pages link to them.
+    @ViewBuilder private var cityGames: some View {
+        AccountSectionTitle(title: C("城市游戏 · 仅测试版", "City games · TestFlight only"))
+        AccountGroup(rise: 2) {
+            ForEach(CheinCityGames.pages, id: \.self) { page in
+                AccountRow(title: Self.gameTitle(page), value: C("本地试玩", "Local game"), systemImage: Self.gameSymbol(page), action: {
+                    hub.go(CheinLink.to(page))
+                })
+            }
+        }
+    }
+
+    private static func gameTitle(_ page: String) -> CheinCopy {
+        switch page {
+        case "monopoly": C("城市大富翁", "City Monopoly")
+        case "city-fog": C("城市迷雾", "City Mist")
+        default: C("城市定向", "City Orienteering")
+        }
+    }
+
+    private static func gameSymbol(_ page: String) -> String {
+        switch page {
+        case "monopoly": "building.2.fill"
+        case "city-fog": "cloud.fog.fill"
+        default: "flag.fill"
+        }
     }
 
     private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {
