@@ -6,9 +6,9 @@ import CheinDesign
 // The white 42 pt button under the search field, and the modifier that hangs it on L02SearchMap (one line, see the PR).
 
 enum U3SearchAreaCopy {
-    static let title = CheinCopy(zh: "搜索此区域", en: "Search this area")
-    static let ready = CheinCopy(zh: "可搜索此区域", en: "Search this area")
-    static let nothing = CheinCopy(zh: "此区域暂无结果", en: "No results here")
+    static let title = CheinCopy(zh: "搜这一片", en: "Search this area")
+    static let ready = CheinCopy(zh: "可以搜这一片", en: "You can search this area")
+    static let nothing = CheinCopy(zh: "这一片还没有", en: "Nothing here yet")
 }
 
 enum U3SearchAreaCapability {
