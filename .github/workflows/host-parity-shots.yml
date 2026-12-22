@@ -48,6 +48,10 @@ on:
         type: choice
         options: [macos-26, macos-26-intel]
         default: macos-26
+      wait:
+        description: 'Least number of seconds before each picture (0 = the usual 3 or 9). 12 is for pages that draw late'
+        required: false
+        default: '0'
 permissions:
   contents: write
 concurrency:
@@ -173,6 +177,8 @@ jobs:
         run: |
           grep -oE "(CheinUI|CheinHost)/[^ ]*: error: .*" host.log | sort -u | head -200 || true
       - name: Shoot pages
+        env:
+          INPUT_WAIT: ${{ github.event.inputs.wait || '0' }}
         run: |
           udid=${{ steps.sim.outputs.udid }}
           langarg=""; [ "${{ github.event.inputs.lang }}" = "en" ] && langarg="--en"
@@ -202,10 +208,13 @@ jobs:
             sleep $(($2 * slow))
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
           }
+          least=0; [[ "$INPUT_WAIT" =~ ^[0-9]{1,2}$ ]] && least=$((10#$INPUT_WAIT))
           for spec in ${{ steps.pick.outputs.ids }}; do
-            # The embedded games (play-session / orienteering / monopoly / city-fog) load a 1.5 MB page + assets in a WKWebView,
-            # and their review sheets present after it: give them longer before the shot.
-            case "${spec%%[@~]*}" in play-session|orienteering|monopoly|city-fog) shoot "$spec" 9 ;; *) shoot "$spec" 3 ;; esac
+            # The embedded games (play-session / orienteering / orient-world / monopoly / city-fog) load a 1.5 MB page + assets
+            # in a WKWebView, and their review sheets present after it: give them longer before the shot.
+            case "${spec%%[@~]*}" in play-session|orienteering|orient-world|monopoly|city-fog) secs=9 ;; *) secs=3 ;; esac
+            [ "$least" -gt "$secs" ] && secs=$least
+            shoot "$spec" "$secs"
           done
           # A page that draws late looks like a blank one: open the missing and blank ones once more and wait 12 s.
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow || true
