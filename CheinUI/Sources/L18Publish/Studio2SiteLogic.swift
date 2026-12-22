@@ -1,0 +1,308 @@
+import CheinRoute
+import CoreGraphics
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+// studio2-site · 去现场看过: the rules, ported from `P.s2site` in proto/pages/studio2/zz-studio2-site.js.
+// Pure values and functions only: no UI, no files, no clock of its own.
+
+/// One weekday's opening hours in minutes after that day's midnight. `close` may pass 24:00 (1440) when the place
+/// stays open past midnight; a break, when there is one, lies inside open…close.
+struct Studio2SiteDay: Codable, Equatable, Sendable {
+    var open: Int
+    var close: Int
+    var breakStart: Int?
+    var breakEnd: Int?
+
+    /// The latest closing time the page offers: 次日 6:00.
+    static let latestClose = 30 * 60
+
+    init(open: Int, close: Int, breakStart: Int? = nil, breakEnd: Int? = nil) {
+        self.open = open
+        self.close = close
+        self.breakStart = breakStart
+        self.breakEnd = breakEnd
+    }
+
+    var hasBreak: Bool { breakStart != nil && breakEnd != nil }
+
+    /// The open stretches of this day; a broken or reversed break is ignored rather than trusted.
+    var segments: [ClosedRange<Int>] {
+        guard close > open else { return [] }
+        if let start = breakStart, let end = breakEnd, open < start, start < end, end < close {
+            return [open...(start - 1), end...(close - 1)]
+        }
+        return [open...(close - 1)]
+    }
+}
+
+enum Studio2SiteWheelchair: String, Codable, CaseIterable, Sendable {
+    case level, oneStep, steps, unknown
+
+    func label(english: Bool) -> String {
+        switch self {
+        case .level: english ? "Step-free" : "能进"
+        case .oneStep: english ? "One step" : "有一级台阶"
+        case .steps: english ? "Steps, no way in" : "台阶多，进不去"
+        case .unknown: english ? "Not sure" : "不知道"
+        }
+    }
+}
+
+/// The opening hours page of one place. `days` is Monday first and always seven long; nil = closed all day.
+struct Studio2SiteHours: Codable, Equatable, Sendable {
+    var days: [Studio2SiteDay?]
+    /// When the player arrives, in minutes after midnight (may pass 1440 = after midnight of that night).
+    var arrive: Int
+    /// 没开门时去: optional.
+    var rainPlace: String
+    var standAt: String
+    var wheelchair: Studio2SiteWheelchair?
+
+    static let fresh = Studio2SiteHours(
+        days: Array(repeating: Studio2SiteDay(open: 10 * 60, close: 22 * 60), count: 7),
+        arrive: 15 * 60 + 20, rainPlace: "", standAt: "", wheelchair: nil)
+
+    /// Seven days, whatever was stored.
+    var week: [Studio2SiteDay?] {
+        Array((days + Array(repeating: nil, count: 7)).prefix(7))
+    }
+}
+
+/// The questions at the door, in the order they are asked.
+enum Studio2SiteQuestion: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
+    /// Only for a chapter with a 现场问题: is what the question asks about still there?
+    case answerVisible
+    case crowd
+    case sign
+    case wheelchair
+
+    func text(english: Bool) -> (ask: String, yes: String, no: String, short: String) {
+        switch self {
+        case .answerVisible:
+            english ? ("Can you still see the answer?", "Yes", "No longer", "On-site question")
+                : ("答案还看得到吗？", "看得到", "看不到了", "现场问题")
+        case .crowd:
+            english ? ("Is there room for four at the door?", "Yes", "No", "Room to stand")
+                : ("门口站得下四个人吗？", "站得下", "站不下", "站人")
+        case .sign:
+            english ? ("Are opening hours on the door?", "Yes", "No", "Hours on the door")
+                : ("门上写了开门时间吗？", "写了", "没写", "开门时间")
+        case .wheelchair:
+            english ? ("Can a wheelchair get in?", "Yes", "No", "Wheelchair")
+                : ("轮椅进得去吗？", "进得去", "进不去", "轮椅")
+        }
+    }
+}
+
+/// One visit to one place of one chapter, kept on this phone only.
+struct Studio2SiteCheck: Codable, Equatable, Sendable {
+    var chapterID: String
+    /// The place as it was when checked (`Studio2SiteLogic.placeKey`). A different place voids the check.
+    var placeKey: String
+    var checkedAt: Date
+    /// File name of the cleaned photo inside the draft's own folder.
+    var photoFile: String?
+    var answers: [Studio2SiteQuestion: Bool]
+    /// 答案看不到了: the place does not count as checked until the chapter gets another question.
+    var answerGone: Bool
+
+    init(chapterID: String, placeKey: String, checkedAt: Date, photoFile: String?, answers: [Studio2SiteQuestion: Bool], answerGone: Bool = false) {
+        self.chapterID = chapterID
+        self.placeKey = placeKey
+        self.checkedAt = checkedAt
+        self.photoFile = photoFile
+        self.answers = answers
+        self.answerGone = answerGone
+    }
+}
+
+/// A chapter that has a place, with its 1-based number in the story.
+struct Studio2SiteDoor: Identifiable, Equatable {
+    let number: Int
+    let chapter: Studio2Chapter
+    var id: String { chapter.id }
+}
+
+/// What one door shows.
+enum Studio2SiteStatus: Equatable, Sendable {
+    /// Colour photo: checked, valid until the date.
+    case checked(until: Date)
+    /// Black and white: the photo is older than 30 days.
+    case expired
+    /// Grey: the 现场问题's answer can no longer be seen.
+    case answerGone
+    /// Empty frame: never visited, or the place changed since.
+    case never
+
+    var counts: Bool {
+        if case .checked = self { return true }
+        return false
+    }
+}
+
+enum Studio2SiteLogic {
+    static let validDays = 30
+
+    /// A place as a key: name and coordinates (to about a metre). Radius and address do not move the door.
+    static func placeKey(_ place: Studio2Place) -> String {
+        [place.name, String(format: "%.5f", place.latitude), String(format: "%.5f", place.longitude)].joined(separator: "|")
+    }
+
+    /// 30 calendar days later at the same wall-clock time: a daylight-saving change in between moves nothing.
+    static func expiry(of checkedAt: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: validDays, to: checkedAt) ?? checkedAt.addingTimeInterval(Double(validDays) * 86_400)
+    }
+
+    static func status(of chapter: Studio2Chapter, check: Studio2SiteCheck?, now: Date, calendar: Calendar = .current) -> Studio2SiteStatus {
+        guard let place = chapter.place, let check, check.chapterID == chapter.id, check.placeKey == placeKey(place) else {
+            return .never
+        }
+        if check.answerGone { return .answerGone }
+        let until = expiry(of: check.checkedAt, calendar: calendar)
+        return now < until ? .checked(until: until) : .expired
+    }
+
+    /// A chapter with a place and a question the player answers there.
+    static func hasSiteQuestion(_ chapter: Studio2Chapter) -> Bool {
+        guard chapter.place != nil else { return false }
+        return chapter.blocks.contains { block in
+            if case .puzzle(let puzzle) = block {
+                return !puzzle.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            return false
+        }
+    }
+
+    static func questions(for chapter: Studio2Chapter) -> [Studio2SiteQuestion] {
+        (hasSiteQuestion(chapter) ? [.answerVisible] : []) + [.crowd, .sign, .wheelchair]
+    }
+
+    /// The chapters that have a place, with their 1-based numbers in the story.
+    static func doors(_ draft: Studio2Draft) -> [Studio2SiteDoor] {
+        draft.chapters.enumerated().compactMap { index, chapter in
+            chapter.place == nil ? nil : Studio2SiteDoor(number: index + 1, chapter: chapter)
+        }
+    }
+
+    /// 1月21日前 / Jan 21.
+    static func untilText(_ date: Date, english: Bool, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        let month = parts.month ?? 1, day = parts.day ?? 1
+        guard english else { return "\(month)月\(day)日前" }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(names[max(0, min(11, month - 1))]) \(day)"
+    }
+
+    static func missing(_ draft: Studio2Draft, checks: [String: Studio2SiteCheck], now: Date, calendar: Calendar = .current) -> Int {
+        doors(draft).filter { !status(of: $0.chapter, check: checks[$0.chapter.id], now: now, calendar: calendar).counts }.count
+    }
+
+    // MARK: opening hours
+
+    /// Open at `minute` on weekday `index` (0 = Monday)? The night before counts when it ran past midnight.
+    static func isOpen(_ days: [Studio2SiteDay?], weekday index: Int, at minute: Int) -> Bool {
+        let week = Array((days + Array(repeating: nil, count: 7)).prefix(7))
+        if let day = week[index], day.segments.contains(where: { $0.contains(minute) }) { return true }
+        if let night = week[(index + 6) % 7], night.segments.contains(where: { $0.contains(minute + 1440) }) { return true }
+        return false
+    }
+
+    /// The weekdays (0 = Monday) that are closed when the player arrives.
+    static func closedDays(_ days: [Studio2SiteDay?], at minute: Int) -> [Int] {
+        (0..<7).filter { !isOpen(days, weekday: $0, at: minute) }
+    }
+
+    static let weekdayZH = ["一", "二", "三", "四", "五", "六", "日"]
+    static let weekdayEN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    /// 周一没开门 / 只有周六开门 / 哪天都没开门 / 每天都开门.
+    static func hoursTitle(_ days: [Studio2SiteDay?], at minute: Int, english: Bool = false) -> String {
+        let closed = closedDays(days, at: minute)
+        let open = (0..<7).filter { !closed.contains($0) }
+        if closed.count == 7 { return english ? "Closed every day" : "哪天都没开门" }
+        if closed.isEmpty { return english ? "Open every day" : "每天都开门" }
+        if closed.count > 3 {
+            return english ? "Only open " + open.map { weekdayEN[$0] }.joined(separator: ", ")
+                : "只有周" + open.map { weekdayZH[$0] }.joined(separator: "、") + "开门"
+        }
+        return english ? "Closed " + closed.map { weekdayEN[$0] }.joined(separator: ", ")
+            : "周" + closed.map { weekdayZH[$0] }.joined(separator: "、") + "没开门"
+    }
+
+    /// 15:20, or 次日 1:00 past midnight.
+    static func clock(_ minute: Int, english: Bool = false) -> String {
+        let m = ((minute % 1440) + 1440) % 1440
+        let text = "\(m / 60):" + String(format: "%02d", m % 60)
+        guard minute >= 1440 else { return text }
+        return english ? text + " (next day)" : "次日 " + text
+    }
+
+    /// The range the arrival line may move in: 8:00 to the latest closing time shown (at least 23:00).
+    static func axis(_ days: [Studio2SiteDay?]) -> ClosedRange<Int> {
+        let latest = days.compactMap { $0?.close }.max() ?? 0
+        return (8 * 60)...min(max(23 * 60, latest), Studio2SiteDay.latestClose)
+    }
+
+    /// The arrival time on a 10-minute step, kept 20 minutes inside the axis like the HTML line.
+    static func snappedArrival(_ minute: Int, axis: ClosedRange<Int>) -> Int {
+        let step = Int((Double(minute) / 10).rounded()) * 10
+        return min(max(step, axis.lowerBound + 20), axis.upperBound - 20)
+    }
+
+    /// Short and plain for VoiceOver and the weekday buttons: 10:00 到 22:00，14:00 到 17:00 休息 / 不开门.
+    static func dayText(_ day: Studio2SiteDay?, english: Bool = false) -> String {
+        guard let day else { return english ? "Closed" : "不开门" }
+        var text = english ? "\(clock(day.open, english: true)) to \(clock(day.close, english: true))"
+            : "\(clock(day.open)) 到 \(clock(day.close))"
+        if day.hasBreak, let start = day.breakStart, let end = day.breakEnd {
+            text += english ? ", break \(clock(start, english: true)) to \(clock(end, english: true))"
+                : "，\(clock(start)) 到 \(clock(end)) 休息"
+        }
+        return text
+    }
+}
+
+/// The photo at the door: drawn again into a fresh bitmap, so no EXIF, GPS, maker or device data survives,
+/// then written as a plain JPEG. Same approach as `OnbStampRender` (L01Frame), which this module cannot import.
+enum Studio2SitePhoto {
+    /// Longest edge kept on the phone.
+    static let maxEdge = 1600
+
+    /// Decodes any image the camera or Photos hands over (EXIF orientation applied), then cleans it.
+    static func clean(data: Data, maxEdge: Int = Studio2SitePhoto.maxEdge) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxEdge,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return clean(image, maxEdge: maxEdge)
+    }
+
+    /// Redraws `image` (already upright) at most `maxEdge` pixels long and encodes it without a metadata dictionary.
+    static func clean(_ image: CGImage, maxEdge: Int = Studio2SitePhoto.maxEdge) -> Data? {
+        let longest = max(image.width, image.height)
+        guard longest > 0 else { return nil }
+        let scale = min(1, Double(maxEdge) / Double(longest))
+        let width = max(1, Int((Double(image.width) * scale).rounded()))
+        let height = max(1, Int((Double(image.height) * scale).rounded()))
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let fresh = context.makeImage() else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.86]
+        CGImageDestinationAddImage(destination, fresh, options as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
+}
