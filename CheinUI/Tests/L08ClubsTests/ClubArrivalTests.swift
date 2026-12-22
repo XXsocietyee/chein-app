@@ -153,7 +153,7 @@ private func sh(_ text: String) -> Date {
 
 @Test func countNeverChangesBeforeTheAnswer() {
     var rsvp = ClubArrivalRSVP(going: 12, mine: false)
-    #expect(rsvp.ask())
+    #expect(rsvp.ask() == true)
     #expect(rsvp.going == 12)
     #expect(rsvp.mine == false)
     #expect(rsvp.waiting)
@@ -162,7 +162,7 @@ private func sh(_ text: String) -> Date {
     #expect(rsvp.going == 12)
     #expect(rsvp.mine == false)
     #expect(rsvp.waiting == false)
-    #expect(rsvp.ask())
+    #expect(rsvp.ask() == true)
     rsvp.apply(.accepted(going: 13, mine: true, queued: false))
     #expect(rsvp.going == 13)
     #expect(rsvp.mine)
