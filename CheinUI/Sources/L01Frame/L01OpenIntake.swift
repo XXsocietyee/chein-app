@@ -15,9 +15,17 @@ struct L01OpenIntake: ViewModifier {
                 // 登录 page) used to replay the stale cold-launch 活动详情 over 登录 on every tap.
                 guard outerFrame == nil, let request, request.consume() else { return }
                 session.closeSheets()
+                // sys-shortcuts (review of #780): the page already on screen stays; the same page deeper is gone back to.
+                let placement = L01OpenPlacement.decide(stack: session.stack, rootID: session.rootID, params: session.params,
+                                                        page: request.page, requested: request.params)
+                if placement == .stay { return }
                 // QA-290: a DEBUG `--open-page id?state=…` / `chein://page/id?state=…` opens the page in that state.
                 if let state = request.params["state"], !state.isEmpty { session.setState(request.page, state) }
-                session.open(request.page, params: request.params)
+                if case .back(let index) = placement {
+                    while session.stack.count > index + 1 { session.back() }
+                } else {
+                    session.open(request.page, params: request.params)
+                }
             }
             // The outermost shell owns frame pages for every lane inside it; a nested shell keeps the outer one.
             .environment(\.cheinFrameOpen, outerFrame ?? frameOpen)
@@ -29,5 +37,30 @@ struct L01OpenIntake: ViewModifier {
             session.closeSheets()
             session.open(id)
         }
+    }
+}
+
+/// sys-shortcuts (review of #780): where an open request from outside the shell (Siri, a control, a link) lands.
+/// `L01Session.open` always appends, so a request for the page already on screen (我的队伍 while the game runs)
+/// put a second copy on top. Pure, so each case is tested without a session.
+enum L01OpenPlacement: Equatable {
+    /// The page is on top with every requested param: the app coming forward is enough.
+    case stay
+    /// The same page with the same params is deeper in the stack: go back to that index.
+    case back(to: Int)
+    /// Anything else: open as before.
+    case open
+
+    /// `params` is the shell's per-page map (`L01Session.params`, the last push of each page id).
+    static func decide(stack: [String], rootID: String, params: [String: [String: String]],
+                       page: String, requested: [String: String]) -> L01OpenPlacement {
+        func matches(_ id: String) -> Bool {
+            guard id == page else { return false }
+            let current = params[id] ?? [:]
+            return requested.allSatisfy { current[$0.key] == $0.value }
+        }
+        if matches(stack.last ?? rootID) { return .stay }
+        if let index = stack.dropLast().lastIndex(where: matches) { return .back(to: index) }
+        return .open
     }
 }
