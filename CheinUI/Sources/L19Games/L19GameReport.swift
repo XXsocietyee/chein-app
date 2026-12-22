@@ -298,6 +298,8 @@ enum L19ReportCopy {
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let whichGame = CheinCopy(zh: "哪个游戏", en: "Which game")
     static let whatWrong = CheinCopy(zh: "出了什么问题", en: "What went wrong")
+    static let noteLabel = CheinCopy(zh: "说明（选填）", en: "Note (optional)")
+    static let noteLabelRequired = CheinCopy(zh: "说明（必填）", en: "Note (required)")
     static let notePlaceholder = CheinCopy(zh: "说说发生了什么（选填）", en: "Tell us what happened (optional)")
     static let notePlaceholderRequired = CheinCopy(zh: "说说发生了什么", en: "Tell us what happened")
     static let noteCaption = CheinCopy(zh: "选填，最多 500 字", en: "Optional, up to 500 characters")
@@ -364,7 +366,8 @@ struct L19GameReportSheet: View {
                 }
             }
         }
-        .presentationDetents([.fraction(0.7), .large])
+        // A form with a text field opens full height (NATIVE-RULES §3.3 compose sheets; prototype rule owner 12-12).
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
         .interactiveDismissDisabled(sending)
@@ -403,6 +406,10 @@ struct L19GameReportSheet: View {
                         .accessibilityIdentifier("games.report.reason.\(reason.rawValue)")
                     }
                 }
+                Text(t(L19GameReport.noteRequired(draft.reason) ? L19ReportCopy.noteLabelRequired : L19ReportCopy.noteLabel))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .padding(.bottom, -CheinRadius.s)
                 field(text: $draft.note,
                       placeholder: L19GameReport.noteRequired(draft.reason) ? L19ReportCopy.notePlaceholderRequired : L19ReportCopy.notePlaceholder,
                       caption: noteCaption, captionIsError: noteIsError, lines: 4, identifier: "games.report.note")
