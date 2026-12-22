@@ -54,7 +54,7 @@ The simulator app is signed **ad hoc** (`CODE_SIGN_IDENTITY=-`, team from `Confi
 | Actions | one: **+ Archive** → Platform **iOS**, Scheme **Questify** (its Archive configuration is **Release**), *Deployment Preparation* **TestFlight (Internal Testing Only)**. |
 | Post-Actions | **+ TestFlight Internal Testing** → group *Internal Testers*. |
 
-Signing stays on: Xcode Cloud signs with its cloud-managed certificate. The archive matches `RELEASE_CHANNEL=testflight ./scripts/release/archive.sh`: `ci_post_clone.sh` adds `QUESTIFY_CITY_GAMES_PREVIEW = YES` to the temporary checkout's `Config/Release.xcconfig` (the committed file keeps `NO`), and *Internal Testing Only* is the `testFlightInternalTestingOnly` export flag. `ci_post_xcodebuild.sh` stops the run if the archived app does not carry `QuestifyCityGamesPreview = YES`. Run *Release tests* (or the GitHub checks) first: this workflow does not repeat them.
+Signing stays on: Xcode Cloud signs with its cloud-managed certificate. The archive matches `RELEASE_CHANNEL=testflight ./scripts/release/archive.sh`: `ci_post_clone.sh` adds `QUESTIFY_CITY_GAMES_PREVIEW = YES` to the temporary checkout's `Config/Release.xcconfig` (the committed file keeps `NO`), and *Internal Testing Only* is the `testFlightInternalTestingOnly` export flag. `ci_post_xcodebuild.sh` stops the run if the archived app does not carry `QuestifyCityGamesPreview = YES` or has no `games` folder (the same two checks as `archive.sh`). Run *Release tests* (or the GitHub checks) first: this workflow does not repeat them.
 
 ## What each script does
 
@@ -62,7 +62,7 @@ Signing stays on: Xcode Cloud signs with its cloud-managed certificate. The arch
 | --- | --- | --- | --- |
 | `ci_post_clone.sh` | runs `tools/generate_project.py` (warns when the committed project differed), writes `ci-simulator-arch.xcconfig`, ad-hoc signing in files | generate, arch xcconfig, `CODE_SIGNING_ALLOWED=NO` in every project and xcconfig (`tools/xcode_cloud_prepare.py`) | generate, build-number check, `tools/check_release_config.py`, testflight channel; signing untouched |
 | `ci_pre_xcodebuild.sh` | nothing | once, before Shard01's build-for-testing: contract ratchet + shard check (warnings only) | nothing |
-| `ci_post_xcodebuild.sh` | after a failed build only: unique `file:line: error: text` lines at the end of the log, from `CI_RESULT_BUNDLE_PATH` via `xcresulttool`; never changes the result | the same, and once, after Shard01's build-for-testing: `swift test` (QuestifyCoreTests, result printed, not enforced) | the same, and after the archive: check `QuestifyCityGamesPreview = YES` |
+| `ci_post_xcodebuild.sh` | after a failed build only: unique `file:line: error: text` lines at the end of the log, from `CI_RESULT_BUNDLE_PATH` via `xcresulttool`; never changes the result | the same, and once, after Shard01's build-for-testing: `swift test` (QuestifyCoreTests, result printed, not enforced) | the same, and after the archive: check `QuestifyCityGamesPreview = YES` and the `games` folder |
 
 Every script runs under `/bin/sh`, never runs git, reads no secret, and is safe to run twice. Exported variables do not reach Xcode Cloud's later `xcodebuild`, so every setting is written into files of the temporary checkout. Do not run them on your own checkout. `Tests/ContractChecks/test_xcode_cloud_ci_scripts.py` runs them for each workflow name with fake `CI_` variables and stub tools.
 

@@ -7,7 +7,7 @@
 #   'Release tests': once per run, after a successful build-for-testing of QuestifyAppUnitTests-Shard01 (the
 #     source is still there), the Core tests (swift test, QuestifyCoreTests). Their result is printed, not enforced.
 #   'TestFlight internal': after a successful archive, stop if the archived app does not carry
-#     QuestifyCityGamesPreview = YES, as scripts/release/archive.sh does for RELEASE_CHANNEL=testflight.
+#     QuestifyCityGamesPreview = YES and the games folder, as scripts/release/archive.sh does for RELEASE_CHANNEL=testflight.
 # Nothing here runs git or reads a secret. Safe to run twice.
 set +e
 status="${CI_XCODEBUILD_EXIT_CODE:-0}"
@@ -39,17 +39,27 @@ case "${CI_WORKFLOW:-}" in
       echo "error: ci_post_xcodebuild.sh: CI_ARCHIVE_PATH '${CI_ARCHIVE_PATH:-}' is not a directory; cannot check the TestFlight channel." >&2
       exit 1
     fi
-    value=$(python3 - "${CI_ARCHIVE_PATH}" <<'PY'
+    # Prints "<QuestifyCityGamesPreview> <YES|NO: games folder in the app>".
+    found=$(python3 - "${CI_ARCHIVE_PATH}" <<'PY'
 import pathlib, plistlib, sys
 apps = sorted(pathlib.Path(sys.argv[1], 'Products', 'Applications').glob('*.app/Info.plist'))
-print(plistlib.loads(apps[0].read_bytes()).get('QuestifyCityGamesPreview', '') if apps else '')
+value = plistlib.loads(apps[0].read_bytes()).get('QuestifyCityGamesPreview', '') if apps else ''
+games = 'YES' if apps and (apps[0].parent / 'games').is_dir() else 'NO'
+print(f'{value or "-"} {games}')
 PY
 )
+    value=${found% *}
+    games=${found#* }
     if [ "${value}" != "YES" ]; then
       echo "error: ci_post_xcodebuild.sh: archived app has QuestifyCityGamesPreview='${value}', expected 'YES' for the TestFlight channel. Not distributing." >&2
       exit 1
     fi
-    echo "Archived app has QuestifyCityGamesPreview=YES (RELEASE_CHANNEL=testflight)."
+    # As scripts/release/archive.sh: the game files go with the switch.
+    if [ "${games}" != "YES" ]; then
+      echo "error: ci_post_xcodebuild.sh: archived app has no games folder, but the TestFlight channel turns the city games on. Not distributing." >&2
+      exit 1
+    fi
+    echo "Archived app has QuestifyCityGamesPreview=YES and the games folder (RELEASE_CHANNEL=testflight)."
     ;;
 esac
 exit 0

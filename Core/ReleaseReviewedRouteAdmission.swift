@@ -108,9 +108,9 @@ public enum ReleaseReviewedRouteAdmission {
     ]
 
     /// Community reads (ApiCommunityPostController, all `@GetMapping` under `/api/v1/community`). Server runtime flags:
-    /// sys_config feature.flag.communityPostRead and feature.flag.communityPostPilotMembers. In Release these need the
-    /// signed-in member's own token; the guest variant (no Authorization) stays on the TEST host only (owner decision #15
-    /// names the TEST host). `{mode}` and `{type}` are spelled out from the app's own closed lists, never a wildcard.
+    /// sys_config feature.flag.communityPostRead and feature.flag.communityPostPilotMembers. With a token these need the
+    /// signed-in member's own token; a guest (no Authorization) reads only `guestCommunityReadRawRoutes` in Release, and
+    /// any other community read only on the TEST host. `{mode}` and `{type}` come from the app's own closed lists.
     public static let communityReadRawRoutes: [String] = [
         "GET /api/v1/community/capabilities",
         "GET /api/v1/community/guidelines/active",
@@ -125,6 +125,32 @@ public enum ReleaseReviewedRouteAdmission {
         "GET /api/v1/community/notification-preferences",
     ] + SquareFeedMode.allCases.map { (mode: SquareFeedMode) -> String in "GET /api/v1/community/feeds/" + mode.rawValue }
       + ["ACTIVITY", "TOPIC", "ROUTE", "CLUB", "POI", "MEMBER"].map { (type: String) -> String in "GET /api/v1/community/reference-options/" + type }
+
+    /// Coordinator decision 2026-12-22 (for the owner, #823): guests read the community in Release too, exactly the five
+    /// reads chengyin master marks `@Anonymous` in ApiCommunityPostController (capabilities, guidelines/active,
+    /// posts/{id}, posts/{id}/comments, feeds/{mode} with the `SquareFeedMode` modes). No Authorization header, no body,
+    /// same scheme, host, port and base path. The other community reads and every write keep the member's own token.
+    public static let guestCommunityReadRawRoutes: [String] = [
+        "GET /api/v1/community/capabilities",
+        "GET /api/v1/community/guidelines/active",
+        "GET /api/v1/community/posts/{}",
+        "GET /api/v1/community/posts/{}/comments",
+    ] + SquareFeedMode.allCases.map { (mode: SquareFeedMode) -> String in "GET /api/v1/community/feeds/" + mode.rawValue }
+    static let guestCommunityReads: Set<String> = Set(guestCommunityReadRawRoutes.compactMap(ReleaseReviewedRouteAdmission.key))
+
+    /// A guest community read as the app sends it: GET, no Authorization header at all, no body, below the API base.
+    public static func admitsGuestCommunityRead(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard let url = request.url, url.fragment == nil, url.user == nil, url.password == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              (request.httpMethod ?? "GET").uppercased() == "GET",
+              request.value(forHTTPHeaderField: "Authorization") == nil,
+              request.httpBody?.isEmpty ?? true, request.httpBodyStream == nil else { return false }
+        let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
+        guard url.path.hasPrefix(base + "/") else { return false }
+        let relative = String(url.path.dropFirst(base.count + 1))
+        guard !relative.isEmpty, !relative.contains(".."), !relative.contains("//") else { return false }
+        return guestCommunityReads.contains("GET " + ChinaReviewedRouteCapability.normalized(relative))
+    }
 
     public static let signedInRoutes: Set<String> = Set((signedInRawRoutes + communityReadRawRoutes).compactMap(ReleaseReviewedRouteAdmission.key))
     static let communityReads: Set<String> = Set(communityReadRawRoutes.compactMap(ReleaseReviewedRouteAdmission.key))

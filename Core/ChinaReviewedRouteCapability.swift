@@ -937,6 +937,9 @@ public enum ChinaReviewedRouteCapability {
         // Release route review 12-22: the same signed-in check for the routes chengyin master serves, on in Release.
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
+        // Coordinator 2026-12-22 (#823): the five `@Anonymous` community reads for a guest, without Authorization.
+        if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+           ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(request, baseURL: base) { return }
         guard admitsChinaProductionCall(url) else { throw APIError.notConfigured }
     }
 

@@ -91,10 +91,17 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
         defer { TestHostOnlyRouteAdmission.testHostActive = false }
         var request = URLRequest(url: try XCTUnwrap(URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20")))
         request.httpMethod = "GET"
+        // Coordinator 2026-12-22 (#823): the guest feed is one of the five `@Anonymous` reads Release admits too.
         TestHostOnlyRouteAdmission.testHostActive = false
-        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        var own = request
+        own.url = URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/me/posts")
+        if !ChinaReviewedRouteCapability.admitsChinaProductionCall(try XCTUnwrap(own.url)) {
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(own))
+        }
         TestHostOnlyRouteAdmission.testHostActive = true
         XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(own))
         var write = request
         write.httpMethod = "POST"
         write.httpBody = Data("{}".utf8)
