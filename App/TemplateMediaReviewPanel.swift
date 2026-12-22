@@ -102,10 +102,10 @@ import SwiftUI
                             controller.selectImage(value.review)
                         }.disabled(!value.canSelectImage).accessibilityIdentifier("templateMedia.selectImage")
                         if !value.canSelectImage && value.state != .pending {
-                            Text(String(localized: LocalizedStringResource("templateMedia.imageUnavailable", defaultValue: "Native image selection is unavailable in this build.", locale: locale)))
+                            Text(String(localized: LocalizedStringResource("templateMedia.imageUnavailable", defaultValue: "Image selection isn't available in this version.", locale: locale)))
                         }
                     } else {
-                        Text(String(localized: LocalizedStringResource("templateMedia.audioUnavailable", defaultValue: "Native audio document selection is unavailable here. Inspection is not playable audio or an attachment.", locale: locale)))
+                        Text(String(localized: LocalizedStringResource("templateMedia.audioUnavailable", defaultValue: "Audio file selection isn't available here. The check result isn't playable audio or an attachment.", locale: locale)))
                     }
                     if let draft = value.creatorCrop {
                         CreatorCropExportView(draft: draft, confirm: { id, results in
