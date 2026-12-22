@@ -1332,6 +1332,7 @@ final class AppSession: ObservableObject {
             })
         playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator); coordinator.nodesOfflineCache = PlayNodesFileCache.shared
         registerPlayContinuationScope(scope)
+        coordinator.answerFix = { await PlayAnswerFix.current() }
         return coordinator
     }
     private lazy var cityOriginalJournal = CityOrientationTaskJournal(
