@@ -41,7 +41,8 @@ enum L13TicketPaint {
         }
     }
 
-    static let refreshLink = CheinColor.accent
+    // U3 12-22: refresh and links are white / grey; only 可使用 stays green.
+    static let refreshLink = CheinColor.textPrimary
     static let launchFill = CheinColor.primaryFill
 }
 
@@ -122,13 +123,15 @@ struct L13ResultRing: View {
 }
 
 struct L13ScanBand: View {
+    /// Coupon codes keep the green band; 入场码 passes a grey token (only 可使用 is green there).
+    var tint: Color = CheinColor.success
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var down = false
 
     var body: some View {
         GeometryReader { geo in
             LinearGradient(
-                colors: [.clear, CheinColor.success, .clear],
+                colors: [.clear, tint, .clear],
                 startPoint: .leading,
                 endPoint: .trailing
             )
@@ -1397,12 +1400,12 @@ private struct L13TicketFace: View {
     }
 }
 
-/// `.tb2-link`: accent 15/500 text link with an optional leading symbol.
+/// `.tb2-link`: 15/500 text link with an optional leading symbol, in the page's ink (not accent).
 private struct L13PaperLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.chein(.subhead, weight: .medium))
-            .foregroundStyle(CheinPaper.accent)
+            .foregroundStyle(CheinPaper.ink)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
@@ -1683,7 +1686,7 @@ struct L13TicketDetailView: View {
                     }
                     .padding(12)
                     .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
-                    .overlay { if live != "offline" { L13ScanBand() } }
+                    .overlay { if live != "offline" { L13ScanBand(tint: CheinPaper.ink3) } }
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "入场码，轻点刷新", en: "Entry code, tap to refresh").text(lang)))
@@ -1726,7 +1729,8 @@ struct L13TicketDetailView: View {
                 } else if live == "error" {
                     Text(L13Copy.codeMissing.text(lang))
                 } else {
-                    Text(CheinCopy(zh: "\(left) 秒后自动刷新", en: "Refreshes in \(left) s").text(lang))
+                    let seconds = Self.paddedSeconds(left, total: total)
+                    Text(CheinCopy(zh: "\(seconds) 秒后自动刷新", en: "Refreshes in \(seconds) s").text(lang))
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                 }
@@ -1740,7 +1744,7 @@ struct L13TicketDetailView: View {
                     .frame(width: 120, height: 4)
                     .overlay(alignment: .leading) {
                         Capsule()
-                            .fill(CheinPaper.accent)
+                            .fill(CheinPaper.ink2)
                             .frame(width: 120 * CGFloat(max(0, min(left, total))) / CGFloat(max(total, 1)), height: 4)
                             .animation(.linear(duration: 1), value: left)
                     }
@@ -1748,6 +1752,14 @@ struct L13TicketDetailView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The countdown's seconds padded with figure spaces to the width of `total`, so 10 → 9 does not move the line
+    /// (with monospaced digits a figure space is one digit wide).
+    static func paddedSeconds(_ left: Int, total: Int) -> String {
+        let value = String(max(0, left))
+        let width = String(max(total, left, 0)).count
+        return String(repeating: "\u{2007}", count: max(0, width - value.count)) + value
     }
 
     /// `R.list([{ icon: 'doc', title: 订单, sub: order no }])` — long-press copies the number.
@@ -1779,7 +1791,7 @@ struct L13TicketDetailView: View {
     private var used: some View {
         ScrollView {
             VStack(spacing: CheinRadius.xs) {
-                L13ResultRing(symbol: "checkmark", tint: CheinColor.success, fill: CheinColor.success.opacity(0.18))
+                L13ResultRing(symbol: "checkmark", tint: CheinColor.textPrimary, fill: CheinColor.surface)
                 L13Text(copy: L13Copy.redeemed, style: .title2, weight: .bold, alignment: .center)
                 L13Text(
                     // Live: the ticket read has no entry time or gate.
