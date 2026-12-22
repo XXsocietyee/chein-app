@@ -29,14 +29,16 @@ Not proven, only likely: four classes fail with the same UIKit `InvalidTransitio
 `notConfigured`. That pattern fits the runner (first all-Intel run, x86 simulator) or launch-line state, not r17. A run of the
 same shard on the launch line itself (b19) would settle it; its runs so far stopped at core-linux, so they give no appunit answer.
 
-## Round 4 appunit 02 (14 of 2060) and 03 (22 of 2101)
+## Round 4 appunit 01 (1431 passed, 1 failed, then hung), 02 (14 of 2060) and 03 (22 of 2101)
 
-Logs `/tmp/claude-501/au02.log`, `/tmp/claude-501/au03.log`. Same two patterns as shard 04; none of these test files changed in r17.
+Logs `/tmp/claude-501/au02.log`, `/tmp/claude-501/au03.log`; shard 01 in `/tmp/claude-501/au01art/logs`. Same two patterns as shard 04; none of these test files changed in r17.
 
 | Pattern | Classes | Verdict |
 |---|---|---|
 | A. favourites reader `notConfigured` | ProfileSettingsFavorites 10, ProfileFavoriteTopicRead 1 (02); ProfileFavoriteDetail 16 (03); ProfileFavoritesRead 6 (04) | **OLD, cause confirmed** (below) |
 | B. screen did not settle / `InvalidTransition` | RoamHomeResumeEntryRecovery 1, RoamPlaceDetailReadLifetime 2 (02); PlayBranchHistoryFixtureHandshake 2, RoamAnniversaryHistoryRecovery 2 (03) | **OLD**, not proven; same as the four shard 04 classes, most likely the Intel x86 simulator |
+| A (shard 01) | ProfileFavoriteRemovalCompositionTests 1 (`testSettingsReturnCanRecoverAppliedRemovalMissingFromFreshCollection`) | **OLD**, favourites group, same cause as A |
+| Runner hang (shard 01) | At 21:12:19 the simulator's display and input services died (`MTLCommandBufferErrorDomain`, `IOHIDEventSystemServer died`) during `RoamNearbyOwnedStateRecoveryTests.testActualNearbyMapStillLoadsWhilePrivateSourceFails`; the job sat until the 3 h limit and the tests after it never ran | **runner**, not a test result. b23's workflow (Intel input, 175 min limits, `-test-timeouts-enabled YES`) turns such a hang into one failed test; the end run uses it as is |
 | Release audit | ReleasePlayerServiceAuditTests 2: `signupDocument` non-nil | **OLD**: launch line `2fdb7f3a1` (QA-059). Tests build with Base.xcconfig; Release.xcconfig leaves `QUESTIFY_SIGNUP_NOTICE_URL` empty, so the store build has nil. The launch-line owner decides; the test is not touched |
 
 **A, the mechanism.** Since launch line `6e3389c38` (QA-119, 12-20) the saved-post list reads
@@ -55,3 +57,7 @@ Without a local AppUnit run that cannot be checked, so the change waits for a de
 `playerWritesEnabled: true` in the harness and let the next CI run show whether that test still holds, or (2) the
 launch-line session adds a community-read approval for the bookmarks route to the favourites grant. No assertion
 was changed.
+
+**A, follow-up.** Harness fix made in `268d2e1ef` (owner 12-22, option 1 per test): `ProfileFavoritesHarness(playerWrites: Bool = true)`;
+tests that assert a refused or unsent request and need no loaded bookmark pass false. Two tests need both and stay on the default
+pending the owner (see that commit).
