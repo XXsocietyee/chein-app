@@ -124,6 +124,15 @@ struct U3CrewDiaryConsent: View {
     @ViewBuilder private var footer: some View {
         VStack(spacing: 4) {
             if mode == .first {
+                // Same sentence as L05FootprintConsent: location history needs its own consent in China (PIPL).
+                if lang == .zh {
+                    Text("依据《个人信息保护法》，行踪轨迹属于敏感个人信息，这里需要你单独同意。")
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 8)
+                }
                 CheinCapsuleButton(t("开始分享", "Start sharing")) {
                     sharing = draft
                     notice(CheinCopy(zh: "已开始分享", en: "Sharing on"))
