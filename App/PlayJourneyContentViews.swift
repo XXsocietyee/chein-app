@@ -7,7 +7,7 @@ import SwiftUI
     var body: some View {
         Group {
             JourneyRoleViewSection(model: model.roleContent)
-            if model.visible, let problem = model.problem {
+            if model.visible, !model.waitingForTeam, let problem = model.problem {
                 Section {
                     VStack(alignment: .leading, spacing: CYSpacing.md) {
                         HStack(spacing: CYSpacing.sm) {

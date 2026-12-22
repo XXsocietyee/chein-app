@@ -158,6 +158,10 @@ import MapKit
                 actionRead: routeActionRead ?? heldRouteActionRead)
                 .cyPushedChrome(domain: screenDomain)
         }
+        // r17 L15 team social layer: leader pause cover, follow the leader, the team panel and 全队投票 for the
+        // accusation kit. Nothing renders outside an activity or when the server says this player has no team.
+        .modifier(TeamSocialHostModifier(activityID: { if case .activity(let id) = model.scope { return id }; return nil }(),
+                                         nodeID: selectedNode, onFollow: { selectedNode = $0 }))
     }
     private var presentationLayer: some View {
         navigationLayer

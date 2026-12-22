@@ -669,6 +669,9 @@ enum ReviewedPlayerReadRoute {
         "api/city/nodes/merchant/{}", "api/activity/publish_precheck", "api/media/asset/attribution",
         "api/object-card/rename", "api/user/player-code", "api/club/event-ops/host/request",
         "api/club/lead/arrive", "api/club/lead/broadcast", "api/club/post/like-state",
+        // r17 L15 team social layer (PlayerGapService.teamSocialPaths): pause / follow, team vote, imposter, director takeover.
+        "api/team/social/state", "api/team/social/sync", "api/team/social/imposter", "api/team/social/vote/open",
+        "api/team/social/vote/cast", "api/team/social/vote/close", "api/team/social/director",
         // G1 play runtime (owner-approved, non-money): server-rolled checks, shared team help, run clear,
         // personal gameplay preview/action, the player-side shared preview, and circle record/answer.
         "api/play/check/roll", "api/play/check/reroll", "api/play/check/settle", "api/play/help/shared",
