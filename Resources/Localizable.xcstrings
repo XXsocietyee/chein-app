@@ -15231,7 +15231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review content check code"
+            "value": "Review content checksum"
           }
         },
         "zh-Hans": {
@@ -15339,7 +15339,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实当前已审核快照。审核可能仍在等待、已变更，或内容暂不支持、服务不可用。本次查询未创建或重试发布版本；已保存的请求继续保留。"
+            "value": "无法确认已审核的版本。审核可能仍在进行、内容可能已变更或服务暂不可用。没有发布任何内容，已保存的请求会保留。"
           }
         }
       }
@@ -15537,7 +15537,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -15809,7 +15809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answers and private guide text stay private. The check codes cover all content, including fields not shown in this summary."
+            "value": "Answers and private guide text stay private. The checksums cover all content, including fields not shown in this summary."
           }
         },
         "zh-Hans": {
@@ -15877,7 +15877,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template check code"
+            "value": "Template checksum"
           }
         },
         "zh-Hans": {
@@ -21668,7 +21668,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已发送请求但未取得确切结果（%@）。请勿重复发送，只能按完整目标回读核实。"
+            "value": "邀请已发送，但暂未确认结果（%@）。请勿重复发送，请查看状态。"
           }
         }
       }
@@ -21736,7 +21736,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "补位邀请已回读确认（状态 PENDING，申请 %lld）。"
+            "value": "补位邀请已发送，等待对方回应（申请 %lld）。"
           }
         }
       }
@@ -21984,13 +21984,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Illustrations are awaiting media access"
+            "value": "Illustrations aren't available yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "插图媒体服务尚未接通"
+            "value": "插图暂不可用"
           }
         }
       }
@@ -23164,13 +23164,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen"
+            "value": "Locked"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已冻结"
+            "value": "已锁定"
           }
         }
       }
@@ -23737,7 +23737,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "地图快照已过期"
+            "value": "地图已过期"
           }
         }
       }
@@ -34137,13 +34137,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline club sample • no backend connection"
+            "value": "Club sample • offline"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "离线俱乐部示例 · 未连接后端"
+            "value": "俱乐部示例 · 离线"
           }
         }
       }
@@ -34664,13 +34664,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit evidence hash"
+            "value": "Submit evidence checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交证据哈希"
+            "value": "提交证据校验码"
           }
         }
       }
@@ -38331,13 +38331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "64-character SHA-256 evidence hash"
+            "value": "Evidence checksum (64-character SHA-256)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "64位SHA-256证据哈希"
+            "value": "证据校验码（64 位 SHA-256）"
           }
         }
       }
@@ -56735,13 +56735,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume online authority"
+            "value": "Resume online judging"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复在线权威"
+            "value": "恢复线上判定"
           }
         }
       }
@@ -56758,7 +56758,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "迁移到批准备用站"
+            "value": "改用批准的备用站"
           }
         }
       }
@@ -75505,7 +75505,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms frozen"
+            "value": "Terms locked"
           }
         },
         "zh-Hans": {
@@ -76789,13 +76789,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · frozen on accept"
+            "value": "%@ · locked once accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 接受后冻结"
+            "value": "%@ · 接受后锁定"
           }
         }
       }
@@ -76806,13 +76806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen on accept"
+            "value": "Locked once accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接受后冻结"
+            "value": "接受后锁定"
           }
         }
       }
@@ -76840,13 +76840,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each invitation names one station. It is frozen once the merchant accepts and cannot be reused across orders."
+            "value": "Each invitation names one station. It is locked once the merchant accepts and can't be reused across orders."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每条邀约明确选择一个据点；商家接受后冻结，订单间不能重复使用。"
+            "value": "每条邀约明确选择一个据点；商家接受后锁定，订单间不能重复使用。"
           }
         }
       }
@@ -89325,13 +89325,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Client-observed events (not final)"
+            "value": "Recorded in the app (not final)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "客户端观测，非最终结果"
+            "value": "应用内记录，非最终结果"
           }
         }
       }
@@ -89728,13 +89728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Re-registration · analytics"
+            "value": "Completions and repeat registrations"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复报 · 分析适配入口"
+            "value": "完局与复报"
           }
         }
       }
@@ -109054,13 +109054,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HTML and JavaScript only. No native code is downloaded. Bridge %1$@ allows only %2$@. Monetization is NONE. A submission still pending is escalated after the server review window (default 3 days, reason REVIEW_TIMEOUT). A game that leaves the approved catalog is removed from this device on the next launch. A report stays open until the server marks it resolved."
+            "value" : "HTML and JavaScript only; no other program code is downloaded. Bridge %1$@ allows only %2$@. Charging isn't supported. A submission still pending after the review period (3 days by default) is escalated. A game removed from the approved catalog is deleted from this device on the next launch. A report stays open until it's marked resolved."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅 HTML / JavaScript，不下载原生代码。桥接 %1$@ 只开放 %2$@。收费为 NONE。仍在待审核的提交会在服务器审核窗口后升级（默认 3 天，原因 REVIEW_TIMEOUT）。已从已通过目录下架的游戏会在下次启动时从本机删除。举报保持未处理，直到服务器标为已解决。"
+            "value" : "仅支持 HTML / JavaScript，不下载其他程序代码。桥接 %1$@ 只开放 %2$@。不支持收费。超过审核期限（默认 3 天）仍待审核的提交会转交处理。从已通过目录下架的游戏会在下次启动时从本机删除。举报在标记为已解决前保持未处理。"
           }
         }
       }
@@ -112592,7 +112592,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen"
+            "value": "On hold"
           }
         },
         "zh-Hans": {
@@ -117138,13 +117138,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answers supplied by the client are not accepted."
+            "value": "Answers sent from the page aren't accepted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不接受客户端提供的答案。"
+            "value": "不接受页面提交的答案。"
           }
         }
       }
@@ -117240,13 +117240,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The content hash does not match."
+            "value": "The content checksum doesn't match."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内容哈希不一致。"
+            "value": "内容校验码不一致。"
           }
         }
       }
@@ -117416,7 +117416,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "进度已保存在本设备，不作为权威结果。"
+            "value": "进度已保存在本设备，暂不计入结果。"
           }
         }
       }
@@ -117444,13 +117444,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reject client-supplied answers"
+            "value": "Reject page answers"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拒绝客户端提供的答案"
+            "value": "拒绝页面答案"
           }
         }
       }
@@ -130793,13 +130793,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed this check-in"
+            "value": "This check-in is confirmed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端已确认本次打卡"
+            "value": "本次打卡已确认"
           }
         }
       }
@@ -133629,13 +133629,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence recorded by the server. Image preview is unavailable on this screen."
+            "value": "Evidence recorded. Image preview isn't available on this screen."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端已记录凭证；此页面暂不支持图片预览。"
+            "value": "凭证已记录；此页面暂不支持图片预览。"
           }
         }
       }
@@ -134870,13 +134870,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request outcome is unknown. Do not repeat it; it may have used provider quota. Your draft was not changed."
+            "value": "The result isn't confirmed yet. Don't submit again; it may have used service quota. Your draft wasn't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求结果未知，请勿重复提交，可能已消耗服务额度。草稿未被修改。"
+            "value": "结果待确认，请勿重复提交，可能已消耗服务额度。草稿未被修改。"
           }
         }
       }
@@ -138426,7 +138426,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This form is local until a frozen review is explicitly confirmed."
+            "value": "This form stays on this page and isn't submitted until you confirm the preview."
           }
         },
         "zh-Hans": {
@@ -144433,13 +144433,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phone supplied by server"
+            "value": "Phone provided by the platform"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端提供的电话"
+            "value": "平台提供的电话"
           }
         }
       }
@@ -150261,13 +150261,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen action review"
+            "value": "Locked action preview"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结操作预览"
+            "value": "已锁定的操作预览"
           }
         }
       }
@@ -161318,13 +161318,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Example placeholder image"
+            "value": "Example image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "示例占位图"
+            "value": "示例图片"
           }
         }
       }
@@ -162407,13 +162407,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request customer exports under the server’s access and audit rules."
+            "value": "Request customer exports under the platform's access and audit rules."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按照服务端权限和审计规则申请导出客户记录。"
+            "value": "按照平台权限和审计规则申请导出客户记录。"
           }
         }
       }
@@ -162503,13 +162503,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read sensitive customer fields allowed by the server. Contact access may require separate consent and checks."
+            "value": "Read sensitive customer fields you're allowed to see. Contact details may need separate consent and checks."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取服务端允许查看的客户敏感字段。获取联系方式可能还需单独同意和校验。"
+            "value": "读取你有权查看的客户敏感字段。获取联系方式可能还需单独同意和校验。"
           }
         }
       }
@@ -162631,13 +162631,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manage staff invitations and roles when the server also confirms team-management access."
+            "value": "Manage staff invitations and roles when you also have team-management access."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在服务端同时确认团队管理资格时，管理员工邀请和岗位。"
+            "value": "具备团队管理资格时，可管理员工邀请和岗位。"
           }
         }
       }
@@ -172605,13 +172605,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld templates loaded; server total unavailable"
+            "value": "%1$lld templates loaded; total unknown"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已加载 %1$lld 个玩法，服务端总数未知"
+            "value": "已加载 %1$lld 个玩法，总数未知"
           }
         }
       }
@@ -182374,13 +182374,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording unavailable. Server availability and an approved capture provider are required."
+            "value": "Recording isn't available right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "录音不可用，需确认服务器可用性并接入获准的录音服务。"
+            "value": "录音暂不可用"
           }
         }
       }
@@ -187550,7 +187550,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "组合授权或其原审核凭证变化（详见前后冻结条款）"
+            "value": "组合授权或其审核记录有变化（请对照前后条款）"
           }
         }
       }
@@ -187748,13 +187748,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comparison hash"
+            "value": "Comparison checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "比较 hash"
+            "value": "对照校验码"
           }
         }
       }
@@ -187765,7 +187765,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The full terms comparison isn't available: an older response or saved record has no details. That doesn't mean the rights are the same or unlimited, so a new upgrade can't be confirmed from it. An existing request can still be viewed read-only."
+            "value": "The full terms comparison isn't available: an older response or saved record has no details. That doesn't mean the rights are the same or unlimited, so a new upgrade can't be confirmed from it. An existing request can still be viewed."
           }
         },
         "zh-Hans": {
@@ -187782,13 +187782,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content hash"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内容 hash"
+            "value": "内容校验码"
           }
         }
       }
@@ -187816,13 +187816,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Draft hash"
+            "value": "Draft checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原稿 hash"
+            "value": "草稿校验码"
           }
         }
       }
@@ -187867,13 +187867,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This hash only links to the original frozen version. It isn't an approval signature or a license to use."
+            "value": "This checksum only matches the version at purchase. It isn't an approval signature or a license to use."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "hash 仅关联原冻结版本，不是客户端核准签名或当前使用许可。"
+            "value": "校验码只对应购买时的版本，不是审核签名，也不是使用许可。"
           }
         }
       }
@@ -187890,7 +187890,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结安装限额（非当前剩余额度）"
+            "value": "购买时的安装限额（非当前剩余额度）"
           }
         }
       }
@@ -187907,7 +187907,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该份冻结条款未包含组合授权；不默认授予主体/地点、翻译、改编、remix 或嵌入式再分发权。"
+            "value": "这份条款未包含组合授权；不默认授予主体/地点、翻译、改编、remix 或嵌入式再分发权。"
           }
         }
       }
@@ -187935,13 +187935,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowed within the frozen scope only"
+            "value": "Allowed only within the scope at purchase"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅冻结范围内允许"
+            "value": "仅在购买时的范围内允许"
           }
         }
       }
@@ -188003,13 +188003,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Licensed release"
+            "value": "Licensed version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权 release"
+            "value": "授权版本"
           }
         }
       }
@@ -188037,13 +188037,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Licensed content hash"
+            "value": "Licensed content checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权内容 hash"
+            "value": "授权内容校验码"
           }
         }
       }
@@ -188054,13 +188054,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combination license hash"
+            "value": "Combination license checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "组合授权 hash"
+            "value": "组合授权校验码"
           }
         }
       }
@@ -188173,13 +188173,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source hash"
+            "value": "Source checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来源 hash"
+            "value": "来源校验码"
           }
         }
       }
@@ -188207,13 +188207,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms you bought (frozen)"
+            "value": "Terms you bought"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原已购冻结条款"
+            "value": "已购买的条款"
           }
         }
       }
@@ -188241,13 +188241,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New version terms you own (frozen)"
+            "value": "New version terms you own"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目标已购冻结条款"
+            "value": "新版本已购条款"
           }
         }
       }
@@ -188258,13 +188258,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms hash"
+            "value": "Terms checksum"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "条款 hash"
+            "value": "条款校验码"
           }
         }
       }
@@ -194250,13 +194250,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld run lacks a frozen location and isn't counted"
+                  "value": "%lld run has no recorded location and isn't counted"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld runs lack a frozen location and aren't counted"
+                  "value": "%lld runs have no recorded location and aren't counted"
                 }
               }
             }
@@ -194265,7 +194265,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 局缺少冻结地理，未计入"
+            "value": "%lld 局缺少地点记录，未计入"
           }
         }
       }
@@ -199641,13 +199641,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account read-only"
+            "value": "View-only account"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账号只读"
+            "value": "账号仅可浏览"
           }
         }
       }
@@ -208056,13 +208056,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original personal node or check outcome only. Executes the frozen CUSTOM rules in this action; no event payload, external recipient or timer. Shared owners are not supported."
+            "value": "Only your own node or check outcome. Runs the set custom attribute rules in the same action; no extra data, outside recipient or timer. Shared owners aren't supported."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅限原个人节点或检定结果，在同一动作内执行冻结的 CUSTOM 属性规则。无载荷、外部收件人或定时触发；暂不支持共享主体。"
+            "value": "仅限本人节点或检定结果，在同一动作内执行已确定的自定义属性规则。不支持附加数据、外部收件人或定时触发，暂不支持共享对象。"
           }
         }
       }
@@ -208392,13 +208392,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original syntax is preserved for review. Editing requires a compatible author contract."
+            "value": "The original rules are kept for viewing. Editing isn't supported yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留原语法供查看；编辑需要兼容的作者合同。"
+            "value": "保留原写法供查看，暂不支持编辑。"
           }
         }
       }
@@ -209320,13 +209320,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a persistent Apple App Attest key for this account and app, then obtain a challenge from the activity service and prepare an Apple attestation. You will review before sending the attestation to the service."
+            "value": "Create a lasting Apple App Attest key for this account and app, then get a challenge from the event service and prepare an Apple attestation. You'll review it again before it's sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为此账户与应用创建持久的 Apple App Attest 密钥，然后从活动服务获取挑战并准备 Apple 证明。向活动服务发送证明前会再次供你审核。"
+            "value": "为此账户和应用创建长期有效的 Apple App Attest 密钥，然后向活动服务获取验证请求并准备 Apple 证明。发送证明前会再请你确认。"
           }
         }
       }
@@ -210467,13 +210467,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service returned incompatible native data."
+            "value": "The service returned data we couldn't read."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务返回了不兼容的原生数据。"
+            "value": "返回的数据无法识别。"
           }
         }
       }
@@ -236550,7 +236550,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请查看服务端最新退款规则及截止时间。"
+            "value": "请查看最新退款规则及截止时间。"
           }
         }
       }
@@ -237162,7 +237162,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端显示支付未完成或订单已关闭"
+            "value": "支付未完成或订单已关闭"
           }
         }
       }
@@ -237179,7 +237179,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端显示支付已完成"
+            "value": "支付已完成"
           }
         }
       }
@@ -238075,7 +238075,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端显示退款已完成"
+            "value": "退款已完成"
           }
         }
       }
@@ -238307,13 +238307,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample server response reports redemption"
+            "value": "Sample result: redeemed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "示例服务端回执显示已核销"
+            "value": "示例结果：已核销"
           }
         }
       }
@@ -242226,7 +242226,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payload editing unavailable"
+            "value": "Draft editing isn't available"
           }
         },
         "zh-Hans": {
@@ -243895,13 +243895,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authority %lld"
+            "value": "Version %lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "权威 %lld"
+            "value": "第 %lld 版"
           }
         }
       }
@@ -246869,7 +246869,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务有高级玩法前置要求，需先接入对应的权威会话流程才能提交。"
+            "value": "此任务需要暂不支持的高级玩法，暂时无法提交答案。"
           }
         }
       }
@@ -246965,13 +246965,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This question includes media that this native module can't present yet. Submission is unavailable until the complete question can be shown."
+            "value": "This question includes media that can't be shown yet. You can submit once the full question can be shown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此题含有原生模块暂不支持展示的媒体，完整题目可展示后才能提交。"
+            "value": "此题含有暂不支持显示的媒体，完整显示后才能提交。"
           }
         }
       }
@@ -277223,13 +277223,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The reference image needs an accepted physical-width calibration before native tracking can start"
+            "value": "Add the reference image's real width before tracking can start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原生图像追踪开始前，需要提供并验收识别图的实际宽度"
+            "value": "开始图像追踪前，需要提供识别图的实际宽度"
           }
         }
       }
@@ -277297,7 +277297,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先由服务端验证扫码结果"
+            "value": "请先完成扫码验证"
           }
         }
       }
@@ -289094,7 +289094,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待服务端回读"
+            "value": "正在确认结果…"
           }
         }
       }
@@ -289592,7 +289592,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端已拒绝"
+            "value": "未通过"
           }
         }
       }
@@ -289602,13 +289602,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can try again"
+            "value": "You can submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可重试原请求"
+            "value": "可重新提交"
           }
         }
       }
@@ -310543,13 +310543,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The final check or durable intent save failed. No new submission was started."
+            "value": "The final check or saving the submission failed. No new submission was started."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最终检查或提交凭据保存失败，没有发起新提交。"
+            "value": "最终检查或提交信息保存失败，没有发起新提交。"
           }
         }
       }
@@ -317561,7 +317561,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publisher authority is unavailable. Refresh the source details."
+            "value": "Couldn't confirm the publisher's access. Refresh the details."
           }
         },
         "zh-Hans": {
@@ -330038,13 +330038,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask to freeze"
+            "value": "Lock for review"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请冻结"
+            "value": "锁定审核内容"
           }
         }
       }
@@ -331041,13 +331041,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Validity window elapsed; the award record may await server processing"
+            "value": "The validity period has ended; the reward may still be processing"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有效期已结束，奖励账状态可能仍待服务端处理"
+            "value": "有效期已结束，奖励状态可能仍在处理中"
           }
         }
       }
@@ -359220,7 +359220,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未返回原问题的识别文字，不能将占位说明当作问题更正或重新生成。可以手动输入新的问题。"
+            "value": "未返回原问题的识别文字，无法修改或重新提问。可以手动输入新的问题。"
           }
         }
       }
@@ -381157,13 +381157,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check incomplete: this configuration exceeds the local size, depth, preview or work budget. The original text is retained; it has not been declared invalid by the server."
+            "value": "Check incomplete: this configuration exceeds the size, depth, preview or calculation limit. The original text is kept; this doesn't mean it's invalid."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查未完成：配置超过本地大小、深度、预览或运算预算。原文已保留，这不表示服务端判定其无效。"
+            "value": "检查未完成：配置超出大小、层级、预览或计算上限。原文已保留，这不表示配置无效。"
           }
         }
       }
@@ -381173,13 +381173,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More than 4096 ordinary combinations: split the questionnaire as required by the server contract."
+            "value": "More than 4096 ordinary combinations. Split the questionnaire."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "普通选项组合超过 4096，请按服务端规则拆分题组。"
+            "value": "普通选项组合超过 4096 个，请拆分题组。"
           }
         }
       }
@@ -388338,13 +388338,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Native audio document selection is unavailable here. Inspection is not playable audio or an attachment."
+            "value": "Audio file selection isn't available here. The check result isn't playable audio or an attachment."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此处暂不可使用原生音频文件选择。检查结果不是可播放音频，也不是已添加附件。"
+            "value": "此处暂不支持选择音频文件。检查结果不是可播放的音频，也不是已添加的附件。"
           }
         }
       }
@@ -388450,13 +388450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Native image selection is unavailable in this build."
+            "value": "Image selection isn't available in this version."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此版本暂不可使用原生图片选择。"
+            "value": "此版本暂不支持选择图片。"
           }
         }
       }
@@ -396843,7 +396843,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redemption codes aren't available in this native version yet"
+            "value": "Entry codes aren't available in the app yet"
           }
         },
         "zh-Hans": {
@@ -400986,7 +400986,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image check code"
+            "value": "Image checksum"
           }
         },
         "zh-Hans": {
@@ -401162,7 +401162,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -401663,7 +401663,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content check code"
+            "value": "Content checksum"
           }
         },
         "zh-Hans": {
@@ -401850,7 +401850,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gameplay check code"
+            "value": "Gameplay checksum"
           }
         },
         "zh-Hans": {
@@ -407419,13 +407419,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This pass or voucher is unavailable. Check the latest server record."
+            "value": "This pass or voucher is unavailable. Check the latest record."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此票或据点码暂不可用，请查看最新服务端记录。"
+            "value": "此票或据点码暂不可用，请查看最新记录。"
           }
         }
       }
@@ -412187,13 +412187,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grant hash: %@"
+            "value": "Grant checksum: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权摘要：%@"
+            "value": "授权校验码：%@"
           }
         }
       }
@@ -412221,13 +412221,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is only the contract scope frozen at purchase. It doesn't include reselling or downloading the original assets, future major versions, extra installs or venue consent. Anything not listed isn't granted; revocations and safety checks still apply."
+            "value": "This is only the license scope set at purchase. It doesn't include reselling or downloading the original assets, future major versions, extra installs or venue consent. Anything not listed isn't granted; revocations and safety checks still apply."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以上只是购买时冻结的合同范围，不包括原始素材转售或下载、未来大版本、额外安装次数或场地同意。未列出的不授权；撤权和安全检查仍会进行。"
+            "value": "以上只是购买时确定的授权范围，不包括原始素材转售或下载、未来大版本、额外安装次数或场地同意。未列出的不授权；撤权和安全检查仍会进行。"
           }
         }
       }
@@ -412255,13 +412255,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contract: %@"
+            "value": "License type: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合同：%@"
+            "value": "授权类型：%@"
           }
         }
       }
@@ -412391,13 +412391,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adaptation: allowed within the contract"
+            "value": "Adaptation: allowed within the license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改编：合同范围内允许"
+            "value": "改编：授权范围内允许"
           }
         }
       }
@@ -412425,13 +412425,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Commercial use: allowed within the contract"
+            "value": "Commercial use: allowed within the license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "商业使用：合同范围内允许"
+            "value": "商业使用：授权范围内允许"
           }
         }
       }
@@ -412459,13 +412459,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embedding in approved combinations: allowed within the contract"
+            "value": "Embedding in approved combinations: allowed within the license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在已批准组合中嵌入分发：合同范围内允许"
+            "value": "在已批准组合中嵌入分发：授权范围内允许"
           }
         }
       }
@@ -412493,13 +412493,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remix: allowed within the contract"
+            "value": "Remix: allowed within the license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remix：合同范围内允许"
+            "value": "Remix：授权范围内允许"
           }
         }
       }
@@ -412527,13 +412527,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Translation: allowed within the contract"
+            "value": "Translation: allowed within the license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "翻译：合同范围内允许"
+            "value": "翻译：授权范围内允许"
           }
         }
       }
@@ -413598,13 +413598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Immutable review · withdraw explicitly once"
+            "value": "Review before withdrawing"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不可变核对 · 明确退出一次"
+            "value": "退出前核对"
           }
         }
       }
@@ -414312,13 +414312,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses the original project's save / same-request recovery / freeze after publishing. Existing games do not get retroactive start, arrival or clue grants; TEAM, non-current-node and photographic-memory rules are still not opened by this."
+            "value": "Takes effect through the project's save, recovery and publish, and is locked after publishing. Games already started get no extra start, arrival or clue; team, non-current-node and photographic-memory rules don't open because of this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用原项目保存／同请求恢复／发布后冻结。不会给既有局补开始、到达或线索；TEAM、非当前节点、过目不忘规则仍不因此开放。"
+            "value": "通过项目的保存、恢复和发布生效，发布后锁定。已开始的局不会补发开始、到达或线索；队伍、非当前节点和过目不忘规则不会因此开放。"
           }
         }
       }
@@ -414584,13 +414584,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original saver first confirms the full local draft saved successfully, then this copy closes; on a local failure your edits are kept. You must still use the page's original cloud save/publish, and the server validates and freezes against this version's character and attribute definitions."
+            "value": "The full local draft is saved first, then this copy closes; if the local save fails, your edits are kept. You still need to save to the cloud or publish from the page, and the platform checks and locks it against this version's character and attribute definitions."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先由原保存器确认完整本地草稿保存成功，再关闭此副本；本地失败保留编辑。仍须使用页面原云保存／发布，服务器按本版本角色与属性定义校验并冻结。"
+            "value": "先确认本地草稿已完整保存，再关闭此副本；本地保存失败时保留编辑。仍须在页面上保存到云端或发布，平台会按此版本的角色与属性定义检查并锁定。"
           }
         }
       }
@@ -414924,13 +414924,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeze reason and original impact, review withdrawal"
+            "value": "Confirm reason and review"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结原因及原影响，核对退出"
+            "value": "确认原因并核对"
           }
         }
       }
@@ -414941,13 +414941,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original offer/impact changed after the frozen review; this request did not call the original withdrawal writer."
+            "value": "The offer or its impact changed after the review. This withdrawal wasn't submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结核对后的原供给/影响已变化，此请求未调用原退出 writer。"
+            "value": "核对后供给或影响已变化，本次退出未提交。"
           }
         }
       }
@@ -415791,13 +415791,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The reason does not meet the original length/content consistency rules; text that differs from the frozen reason after sanitizing is also rejected and never silently altered or truncated. This request did not call the original withdrawal writer."
+            "value": "The reason doesn't meet the length or content rules. Text that differs from the confirmed reason after cleanup is also rejected, never changed or cut silently. This withdrawal wasn't submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原因不满足原长度/内容一致性；防护处理后的文本与冻结原因不一致也会拒绝，不静默修改或截断。此请求未调用原退出 writer。"
+            "value": "原因不符合长度或内容要求；处理后的文字与已确认的原因不一致也会被拒绝，不会自动修改或截断。本次退出未提交。"
           }
         }
       }
@@ -416709,13 +416709,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original project, session or draft changed; close and reopen. The old copy cannot be written back."
+            "value": "The project, session or draft changed. Close and reopen it; the old copy can't be saved back."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原项目、会话或草稿已变化，须关闭重开；旧副本不能写回。"
+            "value": "项目、会话或草稿已变化，请关闭后重新打开；旧副本无法保存回去。"
           }
         }
       }
@@ -416726,13 +416726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original project changed; please read it again. Other edits will not be overwritten."
+            "value": "The project changed. Reload it; other edits won't be overwritten."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原项目已变化，请重新读取；不会覆盖其他编辑。"
+            "value": "项目已变化，请重新加载；不会覆盖其他编辑。"
           }
         }
       }
@@ -417803,7 +417803,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "城市地图快照"
+            "value": "城市地图"
           }
         }
       }
@@ -419361,13 +419361,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current draft can't be edited right now. Return to the original editor to handle sign-in, permissions or the original save result, then try again."
+            "value": "The current draft can't be edited right now. Return to the editor to handle sign-in, permissions or the save result, then try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前草稿暂不可编辑。请返回原编辑器处理登录、权限或原保存结果后重试。"
+            "value": "当前草稿暂不可编辑。请返回编辑器处理登录、权限或保存结果后重试。"
           }
         }
       }
@@ -421452,13 +421452,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loaded project baseline: %lld recoveries"
+            "value": "Loaded project: %lld recovery methods"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次原项目读取基线：%lld种恢复"
+            "value": "本次加载的项目：%lld 种恢复方式"
           }
         }
       }
@@ -426389,13 +426389,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Then use the original project's save, same-request result recovery and publish. After saving, the reloaded original project shows the read baseline; new shared games offer recovery methods per the published snapshot, and old games and saved actions are not retroactively changed."
+            "value": "Then save, recover and publish through the project. After saving, reloading shows the saved settings; new shared games offer recovery methods from the published version, and games already started and saved actions aren't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "随后使用原项目保存、同请求结果恢复及发布。保存后的原项目重载显示读取基线；新共享局按发布快照提供恢复方式，旧局和已保存动作不被追改。"
+            "value": "之后通过项目的保存、恢复和发布生效。保存后重新加载会显示已保存的设置；新的共享局按发布时的版本提供恢复方式，已开始的局和已保存的动作不会被更改。"
           }
         }
       }
@@ -427868,13 +427868,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample round (local stand-in)"
+            "value": "Sample round (this device only)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "示例试玩（本地占位）"
+            "value": "示例试玩（仅本机）"
           }
         }
       }

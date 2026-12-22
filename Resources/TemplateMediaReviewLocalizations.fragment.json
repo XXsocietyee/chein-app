@@ -214,13 +214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Native image selection is unavailable in this build."
+            "value": "Image selection isn't available in this version."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此版本暂不可使用原生图片选择。"
+            "value": "此版本暂不支持选择图片。"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Native audio document selection is unavailable here. Inspection is not playable audio or an attachment."
+            "value": "Audio file selection isn't available here. The check result isn't playable audio or an attachment."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此处暂不可使用原生音频文件选择。检查结果不是可播放音频，也不是已添加附件。"
+            "value": "此处暂不支持选择音频文件。检查结果不是可播放的音频，也不是已添加的附件。"
           }
         }
       }
