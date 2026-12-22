@@ -9,8 +9,21 @@ import CheinRoute
 enum U3ChatPhotosCapability {
     /// 撤回 in the viewer's ⋯ menu — needs `api/im/recall` (draft server PR `im-dm-gate-group-extras`).
     static var recall: Bool { CheinData.samplesAllowed }
-    /// 发给朋友: hidden until `send-to-chat` can be opened, so the button never ends on an empty page.
-    static var sendToChat: Bool { CheinData.samplesAllowed || CheinRoute.canOpen("send-to-chat") }
+    /// 发给朋友: the lane's own send sheet (`.u3SendToChat(item:)`, 12-22 connect). It always has the phone's share
+    /// targets; people appear once the app registers `U3SendToChatData`.
+    static var sendToChat: Bool { true }
+
+    /// The send sheet's item for one picture: kind photo, the server's media id, the picture itself (no link).
+    /// Nil when the picture is not https or bundled (nothing that cannot be shown leaves the phone).
+    static func sendItem(_ item: U3ChatPhotosItem, title: String) -> U3SendToChatItem? {
+        let picture: U3SendToChatPicture?
+        switch item.picture {
+        case .asset(let path): picture = U3SendToChatPicture.parse(path)
+        case .remote(let url, _): picture = U3SendToChatPicture.parse(url.absoluteString)
+        }
+        guard let picture, !item.id.isEmpty else { return nil }
+        return U3SendToChatItem(kind: .photo, id: item.id, title: title, picture: picture, link: nil)
+    }
 }
 
 /// Where a picture comes from: a bundled prototype picture (previews, CheinHost, tests) or the server.

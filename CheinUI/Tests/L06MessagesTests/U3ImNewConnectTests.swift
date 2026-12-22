@@ -47,3 +47,24 @@ private let person = U3ImNewPerson(id: "31", name: CheinCopy(zh: "阿柚", en: "
     actions.openChat(person)
     #expect(session.stack.map(\.pageID) == ["im-list", "im-chat"])
 }
+
+// 照片 → 发给朋友: kind photo, the media id, the picture itself, no link.
+
+@Test func photoSendItemCarriesThePicture() throws {
+    let url = try #require(URL(string: "https://example.invalid/p/1.jpg"))
+    let photo = U3ChatPhotosItem(id: "m-9", messageID: "msg-3", senderID: "s", senderName: "阿柚", isMine: false,
+                                 picture: .remote(url: url, thumbnail: nil), sentAt: Date(timeIntervalSince1970: 0))
+    let item = try #require(U3ChatPhotosCapability.sendItem(photo, title: "照片"))
+    #expect(item.kind == .photo)
+    #expect(item.id == "m-9")
+    #expect(item.title == "照片")
+    #expect(item.picture == .remote(url))
+    #expect(item.link == nil)
+}
+
+@Test func photoSendItemNilForPlainHTTP() throws {
+    let url = try #require(URL(string: "http://example.invalid/p/1.jpg"))
+    let photo = U3ChatPhotosItem(id: "m-9", messageID: "msg-3", senderID: "s", senderName: "阿柚", isMine: false,
+                                 picture: .remote(url: url, thumbnail: nil), sentAt: Date(timeIntervalSince1970: 0))
+    #expect(U3ChatPhotosCapability.sendItem(photo, title: "照片") == nil)
+}
