@@ -35,6 +35,7 @@ struct L21MerchantHomePage: View {
         .background(palette.ground.ignoresSafeArea())
         .navigationTitle("")
         .l21LargeTitle(false)
+        .toolbar { ToolbarItem(placement: .navigation) { L21RootBackButton() } }
         .cheinMerchantSide()
         .cheinSheet(isPresented: $statsOpen) {
             L21MerchantStatsSheet { action in
