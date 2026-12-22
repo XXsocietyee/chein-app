@@ -54,7 +54,6 @@ test_accessibility_hardening_wave.FPA3ClubChannelMessaging.test_jump_pill_uses_t
 test_accessibility_hardening_wave.FPA3ClubChannelMessaging.test_reduce_motion_gates_animations  # cheinui-only: stale source pin after the Questify screen retirement
 test_accessibility_hardening_wave.FPA4ActivityDetail.test_sheets_have_detent_and_indicator_and_labelled_close  # cheinui-only: stale source pin after the Questify screen retirement
 test_accessibility_hardening_wave.FPA5WalletAndGrowth.test_no_fixed_system_size_fonts  # cheinui-only: stale source pin after the Questify screen retirement
-test_accessibility_hardening_wave.FPA6SeriesDateRemoval.test_remove_requires_confirmation_and_row_label  # cheinui-only: stale source pin after the Questify screen retirement
 test_account_marketing_entry_integration.AccountMarketingEntryIntegrationChecks.test_fixture_root_never_constructs_production_session  # cheinui-only: stale source pin after the Questify screen retirement
 test_activity_design_structure.ActivityDesignStructureTests.test_detail_sections_prioritize_real_summary_then_description_map_tickets  # cheinui-only: stale source pin after the Questify screen retirement
 test_activity_design_structure.ActivityDesignStructureTests.test_primary_action_preserves_allowed_detail_and_registration_gate  # cheinui-only: stale source pin after the Questify screen retirement
@@ -65,7 +64,6 @@ test_activity_registration_parity_w2_06.RegistrationCheckoutParityTests.test_fre
 test_activity_reviews.ActivityReviewChecks.test_reviews_are_read_from_allowed_detail_and_mounted_after_tickets  # cheinui-only: stale source pin after the Questify screen retirement
 test_auth_entry_parity.AuthEntryParitySourceChecks.test_sign_in_channels_require_current_agreement  # cheinui-only: stale source pin after the Questify screen retirement
 test_branch_history_fixture_lifetime.BranchHistoryFixtureLifetimeTests.test_hosted_reconstruction_removal_reentry_and_reads_are_authored  # cheinui-only: stale source pin after the Questify screen retirement
-test_c02_world_party_character.C02WorldPartyCharacterContracts.test_sha256_manifest_covers_exclusive_sources  # cheinui-only: stale source pin after the Questify screen retirement
 test_cb50_error_catalog.CB50ErrorCatalogTests.test_catalog_is_bilingual_and_app_has_no_localized_string_literal  # cheinui-only: stale source pin after the Questify screen retirement
 test_chapter_audio_current_selection.ChapterAudioCurrentSelectionTests.test_source_content_and_original_disabled_host_are_preserved  # cheinui-only: stale source pin after the Questify screen retirement
 test_club_application_message.ClubApplicationMessageContracts.test_bounds_apply_at_all_boundaries  # cheinui-only: stale source pin after the Questify screen retirement
@@ -95,7 +93,6 @@ test_e2e_20261113_r12_r13.E2E20261113R12R13.test_post_review_unavailable_note_fo
 test_entity_card_reference.EntityCardReferenceTests.test_club_and_topic_use_shared_entity_component  # cheinui-only: stale source pin after the Questify screen retirement
 test_entity_card_reference.EntityCardReferenceTests.test_full_bleed_gradient_has_no_outline_or_reference_asset  # cheinui-only: stale source pin after the Questify screen retirement
 test_g2_pages_player.G2PagesPlayerParity.test_member_order_invoice_points_routes  # cheinui-only: stale source pin after the Questify screen retirement
-test_g4_closeout_cl01_cl02.G4CloseoutCL01CL02Tests.test_matrix_rows_are_done_and_cite_their_test_at_the_current_line [OWN-EXT-07]  # cheinui-only: stale source pin after the Questify screen retirement
 test_g4_known_gaps.G4KnownGapsTests.test_kg09_ticket_rows_explain_cancelled_expired_unknown  # cheinui-only: stale source pin after the Questify screen retirement
 test_g8_pages_activity.G8PagesActivityParity.test_official_list_rules  # cheinui-only: stale source pin after the Questify screen retirement
 test_g8_pages_club.G8PagesClubParity.test_detail_header_and_overview_follow_mp  # cheinui-only: stale source pin after the Questify screen retirement
@@ -110,7 +107,6 @@ test_global_search_category_recovery.GlobalSearchCategoryRecoveryContracts.test_
 test_group_polls.GroupPollContracts.test_fixture_has_no_transport_and_excludes_production_session  # cheinui-only: stale source pin after the Questify screen retirement
 test_growth_normal_entry.GrowthNormalEntrySourceChecks.test_existing_score_semantics_are_preserved_and_hold_is_separate  # cheinui-only: stale source pin after the Questify screen retirement
 test_growth_source_contract.GrowthSourceChecks.test_route_allowlist_matches_audited_flutter_reads  # cheinui-only: stale source pin after the Questify screen retirement
-test_home_city_location_consent.HomeCityLocationConsentWiring.test_card_primes_honestly_with_one_primary_and_a_quiet_not_now  # cheinui-only: stale source pin after the Questify screen retirement
 test_home_city_location_consent.HomeCityLocationConsentWiring.test_row_17_wires_the_existing_card_without_a_second_search_or_a_new_order  # cheinui-only: stale source pin after the Questify screen retirement
 test_i03_notification_blacklist_closeout.I03NotificationBlacklistCloseoutTests.testSettingsIncludesIndependentOSAndExistingServiceEntries  # cheinui-only: stale source pin after the Questify screen retirement
 test_im_conversation_read_all.IMConversationReadAllContractTests.test_loaded_snapshot_is_frozen_before_explicit_confirmation  # cheinui-only: stale source pin after the Questify screen retirement
@@ -121,8 +117,6 @@ test_journey_narrative_workflows.JourneyNarrativeNativeContracts.test_new_displa
 test_k12_merchant_entry_points.K12MerchantEntryPoints.test_every_player_merchant_entry_is_gated  # cheinui-only: stale source pin after the Questify screen retirement
 test_k40_ada_behaviour.K40AdaBehaviour.test_new_haptics_use_a_named_transition  # cheinui-only: stale source pin after the Questify screen retirement
 test_k40_ada_behaviour.K40AdaBehaviour.test_p39_celebrations_haptic_once_and_burst_respects_reduce_motion  # cheinui-only: stale source pin after the Questify screen retirement
-test_k40_ai_npc_guide_creation.K40AIContracts.test_ai_row_stays_first_in_the_player_create_menu  # cheinui-only: stale source pin after the Questify screen retirement
-test_k40_publish_create.K40PublishCreateTests.test_square_use_template_falls_back_to_the_editor  # cheinui-only: stale source pin after the Questify screen retirement
 test_k50_r04_release_crashes.K50R04ReleaseCrashes.test_every_release_reachable_site_has_a_proof  # cheinui-only: stale source pin after the Questify screen retirement
 test_k50_r05_cold_start.K50R05ColdStartTests.test_deferred_symbols_are_off_app_init  # cheinui-only: stale source pin after the Questify screen retirement
 test_merchant_ai_commerce_contracts.MerchantAICommerceContractChecks.test_fixture_is_debug_only_and_catalog_is_complete  # cheinui-only: stale source pin after the Questify screen retirement
@@ -225,8 +219,6 @@ test_remaining_native_clients.RemainingNativeClients.test_wechat_shared_commit_p
 test_roam_anniversary_navigation.RoamAnniversaryNavigationContracts.test_both_production_entries_forward_a_destination  # cheinui-only: stale source pin after the Questify screen retirement
 test_roam_anniversary_navigation.RoamAnniversaryNavigationContracts.test_no_play_start_or_new_api_or_permission  # cheinui-only: stale source pin after the Questify screen retirement
 test_roam_anniversary_navigation.RoamAnniversaryNavigationContracts.test_tool_destinations_are_hoisted_off_the_list_rows  # cheinui-only: stale source pin after the Questify screen retirement
-test_roam_audit_p1_location_maps.RoamAuditLocationMapsChecks.test_empty_official_routes_offer_back_to_map  # cheinui-only: stale source pin after the Questify screen retirement
-test_roam_audit_p1_location_maps.RoamAuditLocationMapsChecks.test_personal_location_share_entries_hide_while_off  # cheinui-only: stale source pin after the Questify screen retirement
 test_roam_camera_context.RoamCameraContextTests.test_loading_error_and_empty_states_do_not_unmount_results  # cheinui-only: stale source pin after the Questify screen retirement
 test_roam_experience_contracts.RoamExperienceSourceTests.test_fixture_excludes_production_session_and_has_no_remote_assets  # cheinui-only: stale source pin after the Questify screen retirement
 test_roam_experience_contracts.RoamExperienceSourceTests.test_new_roam_surface_has_no_device_permission_or_share_calls  # cheinui-only: stale source pin after the Questify screen retirement
