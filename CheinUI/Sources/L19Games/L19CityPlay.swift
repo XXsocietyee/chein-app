@@ -146,6 +146,8 @@ public final class L19CityPlay: ObservableObject {
         case blocked
         case reported
         case safetyFailed
+        /// A read failed while the channel was already showing: what is shown stays, with this line, until a good read.
+        case offline
     }
 
     @Published public private(set) var available = false
@@ -187,6 +189,8 @@ public final class L19CityPlay: ObservableObject {
     private var visibleToSend: Bool?
     private var createRequest: UUID?
     private var inviteRequests: [String: UUID] = [:]
+    /// This player is leaving on their own: the team going away then needs no line.
+    private var leaving = false
     /// Invite ids the pill already showed, so it shows each once.
     private var announced: Set<String> = []
     /// People this player blocked in this visit: hidden at once, before the next presence answer leaves them out.
@@ -358,6 +362,12 @@ public final class L19CityPlay: ObservableObject {
             if visibleToSend == sending { visibleToSend = nil }
             apply(presence)
             phase = .ready
+            if notice == .offline { notice = nil }
+            // In a team, the team is read in the same rhythm: a seat fills, or the leader ended it.
+            if team != nil {
+                await readTeam()
+                guard generation == stamp else { return }
+            }
             schedule(after: presence.nextInSeconds)
         case .failure(let failure):
             if let sending, visibleToSend == sending {
@@ -396,7 +406,8 @@ public final class L19CityPlay: ObservableObject {
             invites = []
             team = nil
         case .offline, .timeout:
-            phase = .offline
+            // Only the first read shows the offline page; later, what is shown stays with one line.
+            if phase == .ready { notice = .offline } else { phase = .offline }
         default:
             if phase != .ready { phase = .failed }
         }
@@ -419,13 +430,28 @@ public final class L19CityPlay: ObservableObject {
     func readTeam() async {
         guard let data, available else { return }
         let stamp = generation
+        let had = team
         let answer = await data.l19CrewStatus(teamID: 0)
         guard generation == stamp else { return }
         switch answer {
-        case .success(let read): team = read
-        case .failure(.gone): team = nil
-        case .failure(let failure): fail(failure)
+        case .success(let read):
+            team = read
+            if read == nil, had != nil { teamEnded() }
+        case .failure(.gone):
+            team = nil
+            if had != nil { teamEnded() }
+        case .failure(let failure):
+            fail(failure)
         }
+    }
+
+    /// The team is gone without this player leaving (the leader ended it, or its time ran out): back to "who is here"
+    /// with one fixed line. When the player left on their own, `team` is already nil before the read, so no line.
+    private func teamEnded() {
+        createRequest = nil
+        createPending = false
+        guard !leaving else { return }
+        notice = .teamGone
     }
 
     /// 创建队伍: only when the player taps it. After a timeout the state is read first; 重试 sends the same request id.
@@ -504,6 +530,8 @@ public final class L19CityPlay: ObservableObject {
         notice = nil
         let stamp = generation
         Task {
+            self.leaving = true
+            defer { self.leaving = false }
             let answer = await data.l19CrewLeave(teamID: team.teamID)
             guard self.generation == stamp else { return }
             switch answer {

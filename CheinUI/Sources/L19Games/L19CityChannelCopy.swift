@@ -117,6 +117,7 @@ enum L19CityChannelCopy {
         case .blocked: return CheinCopy(zh: "已拉黑", en: "Blocked")
         case .reported: return CheinCopy(zh: "已收到举报，我们会处理", en: "Report received. We'll look into it")
         case .safetyFailed: return CheinCopy(zh: "没发出去，再试一次", en: "That didn't send. Try again")
+        case .offline: return CheinCopy(zh: "网络未连接，这是断网前看到的", en: "No connection. This is what you saw before it dropped")
         }
     }
 

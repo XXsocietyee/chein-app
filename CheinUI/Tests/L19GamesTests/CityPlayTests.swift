@@ -350,6 +350,100 @@ final class CityPlayTests: XCTestCase {
         XCTAssertTrue(play.available, "only block and report are hidden")
     }
 
+    // MARK: - Review #758: the team in the presence rhythm, and a lost read keeps what is shown
+
+    private func teamOf(_ count: Int, leader: Bool = true) -> L19CityTeam {
+        L19CityTeam(teamID: 7, conversationID: 70, isLeader: leader, count: count, code: leader ? "7K2M9QX4HB" : nil,
+                    expiresAt: Date().addingTimeInterval(3_600))
+    }
+
+    func testASecondMemberAppearsAfterTheNextRead() async {
+        let data = L19CityFakeData()
+        data.status = .success(teamOf(1))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertEqual(play.team?.count, 1)
+        let reads = data.statusReads
+        data.status = .success(teamOf(2))
+        await play.read()
+        XCTAssertEqual(data.statusReads, reads + 1, "the team is read with every presence read while in a team")
+        XCTAssertEqual(play.team?.count, 2, "a seat fills without reopening the game")
+        XCTAssertEqual(play.team?.code, "7K2M9QX4HB")
+    }
+
+    func testTeamEndedByTheLeaderGoesBackWithOneLine() async {
+        let data = L19CityFakeData()
+        data.status = .success(teamOf(2, leader: false))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertNotNil(play.team)
+        data.status = .success(nil)
+        await play.read()
+        XCTAssertNil(play.team, "back to who is here")
+        XCTAssertEqual(play.notice, .teamGone)
+        XCTAssertEqual(play.phase, .ready)
+
+        data.status = .success(teamOf(2, leader: false))
+        await play.readTeam()
+        data.status = .failure(.gone)
+        await play.read()
+        XCTAssertNil(play.team)
+        XCTAssertEqual(play.notice, .teamGone, "CREW_GONE reads the same")
+    }
+
+    func testLeavingOnYourOwnShowsNoLine() async {
+        let data = L19CityFakeData()
+        data.status = .success(teamOf(2, leader: false))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.leaveTeam()
+        await settle()
+        XCTAssertNil(play.team)
+        XCTAssertNil(play.notice, "the player left: no line")
+    }
+
+    func testAFailedReadAfterReadyKeepsPeopleSeatsAndCode() async {
+        let data = L19CityFakeData()
+        let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .canInvite)
+        let shown = L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: [])
+        data.presence = .success(shown)
+        data.status = .success(teamOf(1))
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertEqual(play.phase, .ready)
+        for failure in [L19CityPlayFailure.offline, .timeout] {
+            data.presence = .failure(failure)
+            await play.read()
+            XCTAssertEqual(play.phase, .ready, "a dead spot does not swap the screen for an error page")
+            XCTAssertEqual(play.people, [person])
+            XCTAssertEqual(play.team?.code, "7K2M9QX4HB")
+            XCTAssertEqual(L19CityPlayRules.seats(team: play.team, people: play.people).count, 4)
+            XCTAssertEqual(play.notice, .offline)
+            data.presence = .success(shown)
+            await play.read()
+            XCTAssertNil(play.notice, "the next good read clears the line")
+        }
+    }
+
+    func testAFailedFirstReadShowsTheOfflinePage() async {
+        let data = L19CityFakeData()
+        data.presence = .failure(.offline)
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        XCTAssertEqual(play.phase, .offline)
+        XCTAssertEqual(play.people, [])
+    }
+
     func testSignOutForgetsEverything() async {
         let data = L19CityFakeData()
         data.status = .success(L19CityTeam(teamID: 7, conversationID: 70, isLeader: false, count: 2, code: nil,
