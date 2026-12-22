@@ -11,6 +11,8 @@ import SwiftUI
     var isPushed = false
     var focusTopicID: Int? = nil
     var focusRegistrationID: Int? = nil
+    /// r17-L05 ③ (MP `signup?regId=`): soft focus on the ticket just bought; a miss falls back to `focusTopicID`, no error.
+    var preferRegistrationID: Int? = nil
     @State private var login = false
     @Environment(\.rootTabSwitch) private var rootTabSwitch
 
@@ -27,7 +29,7 @@ import SwiftUI
                          makeTeamCoordinator: { session.makeTeamCoordinator() },
                          orderLifecycleCoordinator: session.orderLifecycleCoordinator,
                          onExplore: explore,
-                         focusTopicID: focusTopicID, focusRegistrationID: focusRegistrationID, isPushed: isPushed)
+                         focusTopicID: focusTopicID, preferRegistrationID: preferRegistrationID, focusRegistrationID: focusRegistrationID, isPushed: isPushed)
             .environment(\.ticketWalletPlayProvider, SessionTicketWalletProviders.play(session))
             .environment(\.ticketWalletPendingOrderProvider, SessionTicketWalletProviders.pendingOrder(session))
             .id(session.ticketWalletReader.scope)
