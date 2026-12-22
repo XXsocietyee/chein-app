@@ -93,6 +93,8 @@ struct Studio2TestGate: View {
 
     @MainActor private func walk(to place: Studio2Place) async {
         guard walkRun > 0, engine.phase == .walking else { return }
+        // The chapter this walk belongs to; picking another chapter (or the same one again) makes it stale.
+        let started = engine.entry
         if reduceMotion {
             // Reduce Motion: one step.
             progress = 1
@@ -100,7 +102,7 @@ struct Studio2TestGate: View {
             let steps = Studio2TestMeasure.walkSteps
             for step in 1...steps {
                 try? await Task.sleep(for: Studio2TestMeasure.walk / steps)
-                guard !Task.isCancelled, engine.phase == .walking else { return }
+                guard !Task.isCancelled, engine.phase == .walking, engine.entry == started else { return }
                 let t = Double(step) / Double(steps)
                 let eased = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
                 progress = eased
@@ -110,7 +112,7 @@ struct Studio2TestGate: View {
         walkTick += 1
         announce(Studio2TestCopy.arrived(place.name, engine.index + 1))
         try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 420))
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, engine.phase == .walking, engine.entry == started else { return }
         withAnimation(reduceMotion ? nil : CheinMotion.push) { engine.walk(progress: 1) }
     }
 

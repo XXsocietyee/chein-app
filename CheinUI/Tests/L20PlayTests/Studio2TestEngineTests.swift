@@ -144,8 +144,57 @@ private func story(clean: Bool = false) -> Studio2Draft {
 @Test func restartGoesBackToChapterOne() {
     var run = Studio2TestEngine(draft: story(), startAt: "c2")
     run.arrive()
+    let before = run.entry
     run.restart()
-    #expect(run == Studio2TestEngine(draft: story()))
+    #expect(run.index == 0)
+    #expect(run.phase == .gate)
+    #expect(run.passages.isEmpty)
+    #expect(run.distance == Studio2TestEngine.startMetres)
+    // A new entry, so a gate or walk from before the restart is stale.
+    #expect(run.entry > before)
+}
+
+@Test func everyEntryIsNewEvenForTheSameChapter() {
+    var run = Studio2TestEngine(draft: story())
+    let first = run.entry
+    run.jump(to: 0)
+    #expect(run.entry == first + 1)
+    run.jump(to: 2)
+    #expect(run.entry == first + 2)
+}
+
+/// Only 模拟到达 moves the avatar: a stale walk cannot open a chapter that is still at its gate.
+@Test func walkingOnlyMovesWhileWalking() {
+    var run = Studio2TestEngine(draft: story())
+    run.walk(progress: 1)
+    #expect(run.phase == .gate)
+    #expect(run.distance == Studio2TestEngine.startMetres)
+    run.startWalk()
+    run.jump(to: 1)
+    #expect(run.phase == .gate)
+    run.walk(progress: 1)
+    #expect(run.phase == .gate)
+}
+
+/// Replaying chapter 1 moves its passage to the end: the route still leaves out only the simulated start.
+@Test func routeLeavesOutOnlyTheSimulatedStart() {
+    let draft = story()
+    var run = Studio2TestEngine(draft: draft)
+    run.arrive()
+    run.submit("3")
+    run.advance()
+    run.arrive()
+    run.submit("4")
+    run.advance()
+    run.jump(to: 0)
+    #expect(run.distance == Studio2TestEngine.startMetres)
+    run.arrive()
+    run.submit("3")
+    run.advance()
+    let report = run.report
+    #expect(report.passages.map(\.chapterID) == ["c2", "c1"])
+    #expect(report.passages.map(\.fromSimulatedStart) == [false, true])
+    #expect(report.routeMetres == Studio2TestEngine.metres(draft.chapters[0].place!, draft.chapters[1].place!))
 }
 
 @Test func forksGoWhereTheChoiceSays() {

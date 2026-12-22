@@ -38,6 +38,8 @@ public struct Studio2TestPassage: Sendable, Equatable {
     public let points: Int
     /// Metres walked to this chapter's place (0 without a place).
     public let legMetres: Int
+    /// The leg began at the simulated start, not at a place of the story: it is not part of the route.
+    public let fromSimulatedStart: Bool
     /// Estimate: walk at `walkMetresPerMinute`, read, and `puzzleMinutes` for a puzzle.
     public let minutes: Int
 }
@@ -100,6 +102,11 @@ public struct Studio2TestEngine: Sendable, Equatable {
     public private(set) var clues: [Studio2TestClue] = []
     /// Where the current walk starts: the last place visited, nil for the simulated start.
     public private(set) var walkFrom: Studio2Place?
+    /// The current leg began at the simulated start.
+    public private(set) var legFromSimulatedStart = false
+    /// Bumped on every chapter entry (also when the same chapter is entered again), so a view or a walk started
+    /// for an earlier entry can tell it is stale.
+    public private(set) var entry = 0
 
     public init(draft: Studio2Draft, startAt chapterID: String? = nil) {
         self.draft = draft
@@ -132,9 +139,9 @@ public struct Studio2TestEngine: Sendable, Equatable {
         phase = .walking
     }
 
-    /// The avatar's place on the line, 0…1. Arrives at 1.
+    /// The avatar's place on the line, 0…1, while 模拟到达 runs. Arrives at 1.
     public mutating func walk(progress: Double) {
-        guard phase == .walking || phase == .gate else { return }
+        guard phase == .walking else { return }
         let p = min(max(progress, 0), 1)
         distance = Int((Double(leg) * (1 - p)).rounded())
         if p >= 1 { arrive() }
@@ -212,11 +219,13 @@ public struct Studio2TestEngine: Sendable, Equatable {
     }
 
     public mutating func restart() {
+        let last = entry
         self = Studio2TestEngine(draft: draft)
+        entry = last &+ 1
     }
 
     public var report: Studio2TestReport {
-        let route = passages.dropFirst().reduce(0) { $0 + $1.legMetres }
+        let route = passages.filter { !$0.fromSimulatedStart }.reduce(0) { $0 + $1.legMetres }
         return Studio2TestReport(
             passed: passages.count,
             total: draft.chapters.count,
@@ -229,6 +238,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
 
     private mutating func enter(_ target: Int) {
         index = target
+        entry &+= 1
         hintsShown = 0
         wrongAnswers = 0
         lastAnswerWrong = false
@@ -236,8 +246,10 @@ public struct Studio2TestEngine: Sendable, Equatable {
         let chapter = draft.chapters[target]
         if let place = chapter.place {
             leg = walkFrom.map { Self.metres($0, place) } ?? Self.startMetres
+            legFromSimulatedStart = walkFrom == nil
         } else {
             leg = 0
+            legFromSimulatedStart = false
         }
         distance = leg
         let blocked = problems.first { $0.index == target }?.issues.contains { $0.blocksRun } ?? false
@@ -261,6 +273,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
             unchecked: unchecked,
             points: hadPuzzle && !unchecked ? maxPoints : 0,
             legMetres: leg,
+            fromSimulatedStart: legFromSimulatedStart,
             minutes: Self.minutes(chapter, leg: leg)
         ))
         if let place = chapter.place { walkFrom = place }

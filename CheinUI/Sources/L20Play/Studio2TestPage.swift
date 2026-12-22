@@ -151,20 +151,20 @@ struct Studio2TestPage: View {
             StateSkeleton(kind: .cards(2))
                 .padding(.top, CheinSpace.cardGap)
         case .signedOut:
-            StateBox(system: "person", title: Studio2TestCopy.signedOut.zh, action: Studio2TestCopy.signIn.zh) {
+            StateBox(system: "person", title: Studio2TestCopy.signedOut.text(lang), action: Studio2TestCopy.signIn.text(lang)) {
                 session.open(CheinLink.to("login"))
             }
         case .missing:
-            StateBox(system: "doc.questionmark", title: Studio2TestCopy.missingDraft.zh, action: Studio2TestCopy.backToEdit.zh) { session.back() }
+            StateBox(system: "doc.questionmark", title: Studio2TestCopy.missingDraft.text(lang), action: Studio2TestCopy.backToEdit.text(lang)) { session.back() }
         case .failed:
-            StateBox(system: "exclamationmark.triangle", title: Studio2TestCopy.unreadable.zh, action: Studio2TestCopy.retry.zh) {
+            StateBox(system: "exclamationmark.triangle", title: Studio2TestCopy.unreadable.text(lang), action: Studio2TestCopy.retry.text(lang)) {
                 Task { await read() }
             }
         case .ready:
             if let engine, !engine.isEmpty {
                 Studio2TestRun(engine: Binding(get: { self.engine ?? engine }, set: { self.engine = $0 }), cluesShown: $cluesShown)
             } else {
-                StateBox(system: "text.page", title: Studio2TestCopy.noChapters.zh, action: Studio2TestCopy.backToEdit.zh) { session.back() }
+                StateBox(system: "text.page", title: Studio2TestCopy.noChapters.text(lang), action: Studio2TestCopy.backToEdit.text(lang)) { session.back() }
             }
         }
     }
@@ -234,7 +234,7 @@ struct Studio2TestBar: View {
                         .disabled(ended)
                     }
                 } label: {
-                    dots(engine)
+                    stepper(engine)
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -248,6 +248,18 @@ struct Studio2TestBar: View {
     }
 
     private var ended: Bool { engine?.phase == .finished }
+
+    /// Dots up to `dotLimit` chapters; past that a row of dots outgrows the navigation bar, so 3 / 24.
+    @ViewBuilder private func stepper(_ engine: Studio2TestEngine) -> some View {
+        if engine.draft.chapters.count > Studio2TestMeasure.dotLimit {
+            Text(verbatim: "\(engine.index + 1) / \(engine.draft.chapters.count)")
+                .font(.chein(.footnote, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textPrimary)
+        } else {
+            dots(engine)
+        }
+    }
 
     private func dots(_ engine: Studio2TestEngine) -> some View {
         HStack(spacing: CheinRadius.xs * 0.75) {
@@ -265,6 +277,7 @@ struct Studio2TestBar: View {
 enum Studio2TestMeasure {
     static let dot: CGFloat = 8
     static let currentDot: CGFloat = 26
+    static let dotLimit = 9
     static let gateDistance: CGFloat = 68
     static let mapHeight: CGFloat = CheinSpace.rowHeight * 7
     static let walk: Duration = .milliseconds(1900)
@@ -281,10 +294,12 @@ struct Studio2TestRun: View {
     @ViewBuilder var body: some View {
         switch engine.phase {
         case .gate, .walking:
+            // A new identity on every entry, also when the same chapter is picked again: no walk state carries over.
             Studio2TestGate(engine: $engine)
+                .id(engine.entry)
         case .story, .solved, .choosing:
             Studio2TestStory(engine: $engine, cluesShown: $cluesShown)
-                .id(engine.index)
+                .id(engine.entry)
         case .finished:
             Studio2TestReportView(engine: $engine)
         }
@@ -305,6 +320,8 @@ struct Studio2TestStory: View {
     @Binding var cluesShown: Bool
     @State private var answer = ""
     @State private var picked: String?
+    /// The option that was last submitted: only it can carry the wrong mark.
+    @State private var submitted: String?
     @State private var answerShown = false
     @State private var wrongTick = 0
     @State private var solvedTick = 0
@@ -407,7 +424,7 @@ struct Studio2TestStory: View {
     private func mark(_ option: String) -> FidAOptionMark {
         guard picked == option else { return .idle }
         if engine.phase == .solved { return .correct }
-        return engine.lastAnswerWrong ? .wrong : .selected
+        return engine.lastAnswerWrong && submitted == option ? .wrong : .selected
     }
 
     private func hintRow(_ puzzle: Studio2Puzzle) -> some View {
@@ -530,6 +547,7 @@ struct Studio2TestStory: View {
             session.report(Studio2TestCopy.pickFirst, haptic: .warning)
             return
         }
+        submitted = picked
         if engine.submit(picked) { solvedTick += 1 } else { wrongTick += 1 }
     }
 }
