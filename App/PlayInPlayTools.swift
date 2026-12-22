@@ -205,8 +205,11 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     /// PLAY-3: MP 游玩工具 扫码到达 (`onScanArriveFromTools`, mode != 2). Opens the current stop, whose scan task
     /// owns the camera and the `api/play/checkin` write. nil hides the row (no single current stop).
     var openScanArrival: (() -> Void)? = nil
+    /// c1-P1-9: MP 常驻「遇到问题」(`open-type=contact`). The app has no WeChat contact, so it opens the
+    /// reviewed platform support contact (same source as 设置 › 客服与安全). nil hides the row.
+    var openSupport: (() -> Void)? = nil
     var body: some View {
-        if showsChapters || showsEmergency || openScanArrival != nil {
+        if showsChapters || showsEmergency || openScanArrival != nil || openSupport != nil {
             Menu {
                 if let openScanArrival {
                     Button(action: openScanArrival) { Label("play.tools.scanArrive", systemImage: "qrcode.viewfinder") }
@@ -216,6 +219,11 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                 if showsChapters {
                     Button(action: openChapters) { Label("mpd.chapters.switch", systemImage: "book.pages") }
                         .accessibilityIdentifier("play.tools.chapters")
+                }
+                if let openSupport {
+                    Button(action: openSupport) { Label("play.tools.support", systemImage: "bubble.left.and.bubble.right") }
+                        .accessibilityHint(Text("play.tools.support.hint"))
+                        .accessibilityIdentifier("play.tools.support")
                 }
                 if showsEmergency {
                     Button(role: .destructive, action: openEmergency) { Label("mpd.sos.title", systemImage: "exclamationmark.triangle.fill") }

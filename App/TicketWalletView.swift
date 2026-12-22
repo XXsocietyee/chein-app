@@ -9,6 +9,8 @@ import SwiftUI
     var orderLifecycleCoordinator: OrderLifecycleCoordinator? = nil
     /// Source nav「+」去探索主题 (r3 票夹, hengyin 57815ec71). Hidden until the host wires it.
     var onExplore: (() -> Void)? = nil
+    /// c1-P2-11: MP empty wallet「去找路线」→ city route catalog. Nil hides the button.
+    var onFindRoutes: (() -> Void)? = nil
     /// Topic page opens the wallet on this topic's ticket (`topicId` query). Nil keeps the first row.
     var focusTopicID: Int? = nil
     /// MP `signup/index?focusId=` (exact registration id): open that ticket. Not in the usable list → the
@@ -63,6 +65,12 @@ import SwiftUI
                                 Text(LocalizedStringKey(snapshot.partialFailure == nil ? "ticketWallet.empty" : "ticketWallet.partialEmpty"))
                                     .accessibilityIdentifier("ticketWallet.empty")
                             } icon: { Image(systemName: "ticket") }
+                        } actions: {
+                            if snapshot.partialFailure == nil, let onFindRoutes {
+                                Button("ticketWallet.findRoutes", action: onFindRoutes)
+                                    .buttonStyle(.borderedProminent)
+                                    .accessibilityIdentifier("ticketWallet.findRoutes")
+                            }
                         }
                     }
                     // R9-MEM-NIT-1: the MP signup wallet has no filter (signup/index.wxml), so every ticket shows.

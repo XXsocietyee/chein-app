@@ -10,9 +10,12 @@ public struct TopicQuery: Equatable, Hashable {
     public var pageSize: Int
     /// MP `sort_type` (首页 主题 stream sends 1). Nil is omitted.
     public var sortType: String?
-    public init(keyword: String? = nil, categoryID: String? = nil, recommend: Bool = false, pageSize: Int = 10, sortType: String? = nil) {
+    /// c1-P1-2: MP `city_keyword` (city route catalog). Nil is omitted, so existing callers send the same fields.
+    public var cityKeyword: String?
+    public init(keyword: String? = nil, categoryID: String? = nil, recommend: Bool = false, pageSize: Int = 10, sortType: String? = nil, cityKeyword: String? = nil) {
         self.keyword = keyword; self.categoryID = categoryID
         self.recommend = recommend; self.pageSize = pageSize; self.sortType = sortType
+        self.cityKeyword = cityKeyword
     }
 }
 public struct TopicPage: Equatable {
@@ -47,6 +50,7 @@ public struct TopicService {
         if let categoryID = query.categoryID { fields["category_id"] = categoryID }
         if query.recommend { fields["is_recommend"] = "1" }
         if let sortType = query.sortType { fields["sort_type"] = sortType }
+        if let city = query.cityKeyword?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty { fields["city_keyword"] = city }
         let data = try await post("api/topic/list", fields: fields, token: token)
         let envelope = try await PlayerFeedJSON.perform { () -> TopicRowsEnvelope in
             do { return try JSONDecoder().decode(TopicRowsEnvelope.self, from: data) }

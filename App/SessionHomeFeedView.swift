@@ -19,6 +19,7 @@ import SwiftUI
     @State private var search = GlobalSearchSession()
     @QuestifyReduceMotion private var reduceMotion
     @State private var showsTemplates=false
+    @State private var showsCityRoutes=false
     @State private var showsCreate=false
     @State private var showsSquare=false
     @State private var showsOfficialEvents=false
@@ -82,6 +83,19 @@ import SwiftUI
             .id(session.templateAuthoringViewIdentity)
             .cyPlayerSheetGlass()
         }
+        .cySheet(isPresented:$showsCityRoutes) {
+            // c1-P1-2: MP 首页「全部路线」→ pages/topic/routes
+            NavigationStack {
+                CityRoutesView(city: homeCityLabel ?? session.roamArea?.label, reader: session.topicReader,
+                               destination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("action.close") { showsCityRoutes = false }.accessibilityIdentifier("cityRoutes.close")
+                        }
+                    }
+            }
+            .cyPlayerSheetGlass()
+        }
         .cySheet(isPresented:$showsTemplates) {
             NavigationStack {
                 // PC-A-2-6: 浏览模板 keeps 发布 like the 发布 tab entry.
@@ -140,7 +154,8 @@ import SwiftUI
                 cityLocationConsent: cityConsent.asks ? (agree: { cityConsent.agree(session) }, decline: { cityConsent.decline() }) : nil,
                 // R7-PC-A5-1 (r1 PC-A-5-1): the hero map button opens the city map, the field opens the list search.
                 onOpenUnifiedSearch: { mode in if mode == .map { showsSearchMap = true } else { search.isPresented = true } },
-                cityRail: AnyView(CitySessionHomeRail(onOpenMap: { onStartRoam?() }))
+                cityRail: AnyView(CitySessionHomeRail(onOpenMap: { onStartRoam?() })),
+                onOpenCityRoutes: session.topicReader.isConfigured ? { showsCityRoutes = true } : nil
             ) { router.pushHome($0) }
                 .cyHeroNamespace(hero)
                 // P-021: results cover the feed while the field is active; VoiceOver reads only the visible layer.

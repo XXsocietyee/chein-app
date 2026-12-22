@@ -118,6 +118,7 @@ struct TopicXcxStatBar: View {
     let cells: [TopicXcxFacts.StatCell]
     var stops: Int? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     private struct Tile: Identifiable {
         let id: String
@@ -134,6 +135,8 @@ struct TopicXcxStatBar: View {
             case .open(let start, let end): out.append(Tile(id: "open", value: start + "-" + end, label: "topicXcx.stat.open"))
             case .mileage(let text): out.append(Tile(id: "mileage", value: text, label: "topicXcx.stat.mileage", unit: "topicXcx.stat.mileageUnit"))
             case .merchants(let count): out.append(Tile(id: "merchants", value: String(count), label: "topicXcx.stat.merchants"))
+            case .difficulty(let level):
+                out.append(Tile(id: "difficulty", value: appLocalized(String.LocalizationValue("topicXcx.difficulty." + level), locale: locale), label: "topicXcx.stat.difficulty"))
             }
         }
         if let stops, stops > 0 {

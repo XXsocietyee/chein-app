@@ -94,6 +94,11 @@ import MapKit
                                 }
                             }
                         }
+                        // c1-P2-13: MP 收尾页成就区「去徽章墙 ›」.
+                        NavigationLink { FinishBadgeWallDestination() } label: {
+                            Label("finish.openBadgeWall", systemImage: "medal")
+                        }
+                        .accessibilityIdentifier("nativeR2.city.finish.badgeWall")
                     }
                 }
                 rankingSection
@@ -224,5 +229,13 @@ import MapKit
             Spacer()
             Text(verbatim: String(score)).monospacedDigit().foregroundStyle(.secondary)
         }
+    }
+}
+
+/// c1-P2-13: the same badge wall the POI medal screen opens (`ObjectBadgeWallView`), read through the session.
+@MainActor private struct FinishBadgeWallDestination: View {
+    @EnvironmentObject private var session: AppSession
+    var body: some View {
+        ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader(), focusBadgeCode: nil)
     }
 }

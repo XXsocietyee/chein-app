@@ -12,6 +12,7 @@ import SwiftUI
     var focusTopicID: Int? = nil
     var focusRegistrationID: Int? = nil
     @State private var login = false
+    @State private var showsCityRoutes = false
     @Environment(\.rootTabSwitch) private var rootTabSwitch
 
     /// PLY-21-7: MP「+ 去探索主题」is `wx.switchTab('/pages/index/index')` (signup/index.js:701).
@@ -27,11 +28,22 @@ import SwiftUI
                          makeTeamCoordinator: { session.makeTeamCoordinator() },
                          orderLifecycleCoordinator: session.orderLifecycleCoordinator,
                          onExplore: explore,
+                         onFindRoutes: session.topicReader.isConfigured ? { showsCityRoutes = true } : nil,
                          focusTopicID: focusTopicID, focusRegistrationID: focusRegistrationID, isPushed: isPushed)
             .environment(\.ticketWalletPlayProvider, SessionTicketWalletProviders.play(session))
             .environment(\.ticketWalletPendingOrderProvider, SessionTicketWalletProviders.pendingOrder(session))
             .id(session.ticketWalletReader.scope)
             .cySheet(isPresented: $login) { LoginView(intent: .player) }
+            .cySheet(isPresented: $showsCityRoutes) {
+                // c1-P2-11: MP signup goExplore → pages/topic/routes (city from the home/roam area).
+                NavigationStack {
+                    CityRoutesView(city: session.roamArea?.label, reader: session.topicReader,
+                                   destination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsCityRoutes = false } }
+                        }
+                }
+            }
             .onChange(of: session.sessionRevision) { _, _ in login = false }
     }
 }

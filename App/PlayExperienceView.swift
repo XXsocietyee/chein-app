@@ -63,6 +63,7 @@ import MapKit
     @State private var chapterFilter: Int?
     @State private var showChapterPicker = false
     @State private var showEmergencyHelp = false
+    @State private var showSupportContact = false
     @State private var titleCardTopic: Int?
     /// Cast for this run. Nil until a nodes read carries cast. Capabilities stay empty.
     @State private var castModel: CastCoordinator?
@@ -192,6 +193,14 @@ import MapKit
                 Task { await model.endRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) }
             }
         )
+        .cySheet(isPresented: $showSupportContact) {
+            // c1-P1-9: platform support fallback, available even when the organiser left no phone.
+            NavigationStack {
+                WithdrawalSupportContactView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showSupportContact = false } } }
+            }
+            .cyPlayerSheetGlass()
+        }
         .cySheet(isPresented: $showEmergencyHelp) {
             PlayEmergencyHelpSheet()
                 .cyPlayerSheetGlass()
@@ -678,7 +687,8 @@ import MapKit
                 // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done), 紧急求助 always.
                 PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
-                              openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } })
+                              openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },
+                              openSupport: { showSupportContact = true })
             }
     }
     private var playChannelScope: InGameChannelScope? {
