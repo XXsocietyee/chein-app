@@ -215,6 +215,74 @@ import XCTest
         XCTAssertNotEqual(wire.writes[2].requestID, wire.writes[1].requestID)
     }
 
+    func testCorrectedFormAfterARefusalGoesWithANewRequestID() async {
+        let wire = Wire(), account = Account(), saver = saver(wire, account), visit = UUID()
+        wire.answers = [.refused("标题包含不合规内容")]
+        _ = await saver.save(filled("coin"), as: .story, visit: visit)
+        var corrected = filled("coin")
+        corrected.title = "门牌年份"
+        let saved = await saver.save(corrected, as: .story, visit: visit)
+        guard case .saved(_, let title, _, _, _, _) = saved else { return XCTFail("\(saved)") }
+        XCTAssertEqual(title, "门牌年份")
+        XCTAssertEqual(wire.writes.count, 2)
+        XCTAssertNotEqual(wire.writes[1].requestID, wire.writes[0].requestID)
+        XCTAssertEqual(wire.writes[1].body["title"], .string("门牌年份"))
+        // Nothing was saved by the refused write, so the correction is no update.
+        XCTAssertNil(wire.writes[1].body["id"])
+    }
+
+    func testASecondVisitNeverReturnsTheFirstVisitsTemplate() async {
+        let wire = Wire(), account = Account(), saver = saver(wire, account)
+        let first = await saver.save(filled("coin"), as: .story, visit: UUID())
+        guard case .saved(let firstID, _, _, _, _, _) = first else { return XCTFail("\(first)") }
+        wire.nextID = 361
+        let second = await saver.save(filled("coin"), as: .story, visit: UUID())
+        guard case .saved(let secondID, _, _, _, _, _) = second else { return XCTFail("\(second)") }
+        XCTAssertNotEqual(secondID, firstID)
+        XCTAssertEqual(wire.writes.count, 2)
+        XCTAssertNotEqual(wire.writes[1].requestID, wire.writes[0].requestID)
+        XCTAssertNil(wire.writes[1].body["id"])
+        // Also after an unanswered write in the first visit: the second visit sends its own form.
+        let third = UUID(), fourth = UUID()
+        wire.answers = [.noAnswer]
+        _ = await saver.save(filled("dice"), as: .story, visit: third)
+        wire.nextID = 362
+        var other = filled("coin")
+        other.title = "另一个玩法"
+        let fresh = await saver.save(other, as: .story, visit: fourth)
+        guard case .saved(let freshID, let freshTitle, _, _, _, _) = fresh else { return XCTFail("\(fresh)") }
+        XCTAssertEqual(freshID, 362)
+        XCTAssertEqual(freshTitle, "另一个玩法")
+        XCTAssertEqual(wire.writes.last?.body["title"], .string("另一个玩法"))
+    }
+
+    func testAResendThatIsRefusedGoesOnWithTheCurrentForm() async {
+        let wire = Wire(), account = Account(), saver = saver(wire, account), visit = UUID()
+        wire.answers = [.noAnswer, .refused("操作过于频繁")]
+        _ = await saver.save(filled("coin"), as: .story, visit: visit)
+        var changed = filled("coin")
+        changed.title = "改过的玩法"
+        let result = await saver.save(changed, as: .story, visit: visit)
+        guard case .saved(_, let title, _, _, _, _) = result else { return XCTFail("\(result)") }
+        XCTAssertEqual(title, "改过的玩法")
+        XCTAssertEqual(wire.writes.count, 3)
+        XCTAssertEqual(wire.writes[1], wire.writes[0])
+        XCTAssertNotEqual(wire.writes[2].requestID, wire.writes[0].requestID)
+        XCTAssertNil(wire.writes[2].body["id"])
+    }
+
+    func testServerCategoriesAreSentByID() {
+        var form = filled("coin")
+        form.categoryIDs = [7, 12]
+        let mapped = L18TemplateWire.map(form, mode: .story)
+        XCTAssertTrue(mapped.unsupported.isEmpty)
+        XCTAssertEqual(mapped.draft.activityCategoryids, "7,12")
+        XCTAssertEqual(mapped.draft.categoryId, 7)
+        form.categoryIDs = []
+        form.categories = ["city"]
+        XCTAssertEqual(L18TemplateWire.map(form, mode: .story).unsupported, ["categories"])
+    }
+
     func testAccountChangeKeepsNothing() async {
         let wire = Wire(), account = Account(), saver = saver(wire, account), visit = UUID()
         let first = await saver.save(filled("coin"), as: .story, visit: visit)
