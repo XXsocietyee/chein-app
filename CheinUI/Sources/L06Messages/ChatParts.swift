@@ -196,6 +196,37 @@ struct L06ChatStateBox: View {
     }
 }
 
+/// The chat's header in the system bar of a pushed page: the title beside the back button, the buttons at the end. They
+/// bring their own round glass, so the bar adds none.
+struct L06ChatBar<Title: View, Trailing: View>: ViewModifier {
+    let on: Bool
+    @ViewBuilder let title: () -> Title
+    @ViewBuilder let trailing: () -> Trailing
+
+    func body(content: Content) -> some View {
+        content
+            .l06TitleMode(large: false)
+            .toolbar {
+                if on {
+                    ToolbarItem(placement: .l06Lead) { title() }.l06OwnGlass()
+                    ToolbarItem(placement: .l06Trail) { trailing() }.l06OwnGlass()
+                }
+            }
+    }
+}
+
+extension ToolbarContent {
+    /// iOS 26 would wrap the item in one more glass capsule.
+    @ToolbarContentBuilder
+    func l06OwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 /// A chat photo — the prototype's own picture for each bubble (`m.src`), route card (`topic.img`) or picker slot.
 struct L06ChatPhoto: View {
     /// `CH.acts.sendPhoto` / `chanPhotos` picker order.
@@ -222,8 +253,13 @@ struct L06ChatPhoto: View {
         self.path = Self.path(for: bubble)
     }
 
+    @ViewBuilder
     var body: some View {
-        CheinPicture(path, mode: mode)
+        if U3ChatLive.isLivePath(path) {
+            U3ChatLivePhoto(path: path, mode: mode)
+        } else {
+            CheinPicture(path, mode: mode)
+        }
     }
 
     func thumbnail(width: CGFloat, maxHeight: CGFloat) -> some View {
@@ -256,8 +292,11 @@ struct L06ChatPhoto: View {
 struct L06ChatFace: View {
     let id: String
     var size: CGFloat = 40
+    /// Someone in a real conversation: the server's picture, or the first letter of the server's name.
+    var live = false
 
     private var tint: Color {
+        if live { return L06Lists.groupColors[L06ChatPhoto.seed(id) % L06Lists.groupColors.count] }
         switch id {
         case "host": Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
         case "lin": Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
@@ -268,16 +307,28 @@ struct L06ChatFace: View {
     var body: some View {
         ZStack {
             Circle().fill(tint)
-            if let path = L06People.picture(id) {
+            if live, let url = U3ChatLiveNames.picture(id) {
+                CheinAsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    letter
+                }
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+            } else if !live, let path = L06People.picture(id) {
                 CheinPicture(path).clipShape(Circle())
             } else {
-                Text(L06People.letter(id))
-                    .font(.chein(size >= 40 ? .subhead : .footnote, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                letter
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+
+    private var letter: some View {
+        Text(live ? String(U3ChatLiveNames.display(id).zh.prefix(1)) : L06People.letter(id))
+            .font(.chein(size >= 40 ? .subhead : .footnote, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
     }
 }
 
@@ -286,15 +337,16 @@ struct L06ChatFace: View {
 struct L06ChatViewer: View {
     let paths: [String]
     let onClose: () -> Void
-    let onSave: () -> Void
-    let onForward: () -> Void
-    let onMore: () -> Void
+    /// nil: the page has no such action, and the viewer shows no button for it.
+    let onSave: (() -> Void)?
+    let onForward: (() -> Void)?
+    let onMore: (() -> Void)?
     @State private var index: Int?
     @State private var shown = false
     @State private var closing = false
     @Environment(\.cheinLang) private var lang
 
-    init(paths: [String], start: Int, onClose: @escaping () -> Void, onSave: @escaping () -> Void, onForward: @escaping () -> Void, onMore: @escaping () -> Void) {
+    init(paths: [String], start: Int, onClose: @escaping () -> Void, onSave: (() -> Void)?, onForward: (() -> Void)?, onMore: (() -> Void)?) {
         self.paths = paths
         self.onClose = onClose
         self.onSave = onSave
@@ -315,15 +367,19 @@ struct L06ChatViewer: View {
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textSecondary)
                     Spacer()
-                    Button(action: onMore) {
-                        Image(systemName: "ellipsis")
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(.ultraThinMaterial, in: Circle())
+                    if let onMore {
+                        Button(action: onMore) {
+                            Image(systemName: "ellipsis")
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .buttonStyle(L06PressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+                    } else {
+                        Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(L06PressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
                 }
                 .padding(.horizontal, CheinSpace.side)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -345,8 +401,12 @@ struct L06ChatViewer: View {
                 .scrollPosition(id: $index)
                 .frame(maxHeight: .infinity)
                 HStack(spacing: CheinRadius.s) {
-                    footButton(CheinCopy(zh: "保存图片", en: "Save image"), icon: "square.and.arrow.down") { onSave() }
-                    footButton(CheinCopy(zh: "转发", en: "Repost"), icon: "arrowshape.turn.up.right") { close(then: onForward) }
+                    if let onSave {
+                        footButton(CheinCopy(zh: "保存图片", en: "Save image"), icon: "square.and.arrow.down", action: onSave)
+                    }
+                    if let onForward {
+                        footButton(CheinCopy(zh: "转发", en: "Repost"), icon: "arrowshape.turn.up.right") { close(then: onForward) }
+                    }
                 }
                 .padding(.vertical, CheinSpace.side)
             }
