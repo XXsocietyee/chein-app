@@ -85,7 +85,7 @@ private let masked = "138****8001"
 
     func testLinkSendsOneFormRequestWithTheTokenAndReadsTheNewSession() async throws {
         let transport = LinkTransport([.success((#"{"code":200,"result":"LINKED",\#(session)}"#, 200))])
-        let answer = await try service(transport).link(phone: phone, code: "482913", token: "old-token")
+        let answer = try await service(transport).link(phone: phone, code: "482913", token: "old-token")
         guard case .linked(let result) = answer else { return XCTFail("expected linked") }
         XCTAssertEqual(result.token, "new-token"); XCTAssertEqual(result.account.id, 42)
         XCTAssertEqual(transport.requests.count, 1)
@@ -461,6 +461,14 @@ final class TopicCheckoutPhoneLinkTests: XCTestCase {
         XCTAssertTrue(link.needsOwnershipCheck)
         link.ownershipChecked(purchased: true)
         XCTAssertTrue(link.alreadyPurchased); XCTAssertFalse(link.needsOwnershipCheck)
+    }
+
+    func testAJoinThatFinishedAfterClosingIsNoticedToo() {
+        var link = TopicCheckoutPhoneLink()
+        link.seen(accountID: 42); link.seen(accountID: 42); link.seen(accountID: nil)
+        XCTAssertFalse(link.needsOwnershipCheck)
+        link.seen(accountID: 7)
+        XCTAssertTrue(link.needsOwnershipCheck)
     }
 
     func testTheReviewNumberIsForThisMemberAndIsForgottenWhenRefused() {

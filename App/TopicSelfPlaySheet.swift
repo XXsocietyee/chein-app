@@ -20,19 +20,23 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
     var loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil
     var loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil
     var onBindPhone: (@MainActor () -> Void)? = nil
+    /// Nil or not offered: the phone row stays as it was.
+    var phoneLink: TopicCheckoutLinkModel? = nil
     @State private var revealDestination: TopicRevealDestination?
     init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil, play: (() -> AnyView)? = nil,
          consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil,
          loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil,
          loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil,
          loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil,
-         onBindPhone: (@MainActor () -> Void)? = nil) {
+         onBindPhone: (@MainActor () -> Void)? = nil,
+         phoneLink: TopicCheckoutLinkModel? = nil) {
         _model = StateObject(wrappedValue: TopicSelfPlayModel(flow)); self.orders = orders; self.tickets = tickets; self.play = play
         self.consentService = consentService
         self.loadQuote = loadQuote
         self.loadProducts = loadProducts
         self.loadParticipant = loadParticipant
         self.onBindPhone = onBindPhone
+        self.phoneLink = phoneLink
     }
     /// Ticket sheet and quote checkout, until an order exists. Payment continuation stays on the recovery form.
     private var showsComposer: Bool {
@@ -157,8 +161,14 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
             .navigationTitle("contextSelfPlay.checkoutTitle").navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.flow.leave(); dismiss() } } }
-            .task { await model.flow.open() }
-            .onDisappear { model.flow.leave() }
+            .task { await openFlow() }
+            .onDisappear { if phoneLink?.showsForm != true { model.flow.leave() } }
+            .modifier(TopicCheckoutLinkPush(model: phoneLink))
+            .onChange(of: model.flow.reviewPhoneRefused) { _, refused in
+                guard refused else { return }
+                phoneLink?.reviewPhoneRefused()
+                model.flow.acknowledgeReviewPhoneRefusal()
+            }
             .alert(Text(verbatim: model.flow.serverMessage ?? ""), isPresented: Binding(get: { model.flow.serverMessage != nil },
                                                                                       set: { if !$0 { model.flow.dismissServerMessage() } })) {
                 Button("cy.ds.gotIt", role: .cancel) {}
@@ -171,6 +181,16 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                     .cySheet(detents: [.large])
             }
         }
+        // Closed while the link form was on top: the page under it is already gone, so it cannot say goodbye itself.
+        .onDisappear { if phoneLink != nil { model.flow.leave() } }
+    }
+    /// Coming back from the link form is not a new checkout: what was typed and ticked stays.
+    private func openFlow() async {
+        guard phoneLink?.takeReturn() == true else { await model.flow.open(); return }
+        guard model.flow.document == nil else { return }
+        let name = model.flow.realName
+        await model.flow.open()
+        if model.flow.realName.isEmpty { model.flow.realName = name; model.flow.changed() }
     }
     private func pay() {
         guard model.flow.prepare(), let review = model.flow.review else { return }
@@ -206,7 +226,9 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                 model.flow.phone = mobile ?? ""
                 model.flow.changed()
             },
-            onPay: pay
+            onPay: pay,
+            phoneLink: phoneLink,
+            onPlay: play == nil ? nil : { revealDestination = .play }
         )
     }
     private var billSection: some View {

@@ -21,6 +21,7 @@ public struct TopicCheckoutPhoneLink: Equatable {
     /// Proven by SMS while support looks at the number; only this order may use it.
     public private(set) var reviewPhone: String?
     private var reviewAccountID: Int?
+    private var accountID: Int?
     /// The checkout now belongs to another member: ask the server whether that member already has this ticket.
     public private(set) var needsOwnershipCheck = false
     public private(set) var alreadyPurchased = false
@@ -44,6 +45,13 @@ public struct TopicCheckoutPhoneLink: Equatable {
         case .contactSupport, .expired, .signInAgain, .disabled, .signedOut:
             break
         }
+    }
+
+    /// The member the checkout now belongs to. Also catches a join that finished after the form was closed.
+    public mutating func seen(accountID next: Int?) {
+        guard let next else { return }
+        if let accountID, accountID != next { needsOwnershipCheck = true; alreadyPurchased = false }
+        accountID = next
     }
 
     public mutating func ownershipChecked(purchased: Bool) {
