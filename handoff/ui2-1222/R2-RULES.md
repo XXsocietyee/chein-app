@@ -35,3 +35,7 @@ a working-looking code, or a success that did not happen. List the fields you ne
 ## Names
 Every type, page id and string key starts with the page name. `Studio2Draft`, `Studio2Chapter`, `Studio2Place`, `Studio2Block`, `Studio2Paragraph`,
 `Studio2Run`, `Studio2Puzzle`, `Studio2Choice` and `Studio2DraftStore` already exist in the shared draft; never declare them again.
+
+## Album take-down: approved rule (12-22, 11:01 UTC)
+
+When a person in a photo asks for it to be taken down, the photo is hidden from everyone at once. The photographer is told that it was hidden, never who asked. New: the photographer can appeal through support. In the photographer's notice show one text button, 「联系客服申诉」, that opens the app's existing support or report page with the photo's id. Do not build a new support page. If no such page exists, say so in the PR and leave the button out. The photo stays hidden while support looks at it.
