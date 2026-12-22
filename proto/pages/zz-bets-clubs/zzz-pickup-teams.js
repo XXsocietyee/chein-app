@@ -19,7 +19,7 @@
   /* faces come from /info only once I am in */
   const MATES = [{ n: '小鹿', f: 'assets/clubs-b/memoji-1.webp' }, { n: '阿哲', f: 'assets/clubs-b/memoji-3.webp' }, { n: '林夏', f: 'assets/clubs-b/memoji-2.webp' }];
   const CODE = '7K3Q9M'; const WRONG = 'K7Q3ZD';
-  const SAFE = [['people', '第一次见面，约在集合点等人多的公共场所'], ['ticket', '不要转账、代买票或私下交易'], ['warn', '感觉不对就点「举报」，城瘾安全团队 24 小时处理'], ['clock', '队伍只在这一场游戏里有效，结束后自动解散']];
+  const SAFE = [['people', '第一次见面，约在集合点等人多的公共场所'], ['ticket', '不要转账、代买票或私下交易'], ['warn', '感觉不安全时，请立即离开并举报'], ['clock', '队伍只在这一场游戏里有效，结束后自动解散']];
 
   const SVG = {
     back: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
@@ -33,7 +33,7 @@
   const ic = (n) => `<svg class="pickup-teams-i" viewBox="0 0 24 24" aria-hidden="true">${SVG[n]}</svg>`;
   const xb = (n, label, extra) => `<button class="xb" aria-label="${label}" ${extra || ''}>${ic(n)}</button>`;
   const dist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} 公里` : `${m} 米`);
-  const missing = (k) => (k > 0 ? `还差 ${k} 人` : '人齐了');
+  const missing = (k) => (k > 0 ? `剩余 ${k} 位` : '已满');
   const reduce = () => !!document.querySelector('.phone.reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- the simulated server: every change waits for its answer ---------- */
@@ -43,7 +43,7 @@
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="pickup-teams-spin" aria-hidden="true"></span>'; }
     setTimeout(() => { if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.innerHTML = btn.dataset.label; } res(!offline()); }, ms || 700);
   });
-  const FAIL = '没成，再试一次';
+  const FAIL = '未成功，请重试';
   const failLine = (on) => (on ? `<p class="pickup-teams-err" role="alert">${FAIL}</p>` : '');
   /* show or clear the failure line just above an element */
   const sayFail = (el, on) => {
@@ -95,45 +95,45 @@
   const top = (right) => `<div class="topx">${xb('back', '返回', 'data-back')}${right === false ? '' : xb('key', '输入加入码', 'data-pkt="code"')}</div>`;
   const tableLabel = (t, i) => {
     const full = t.h >= t.s; const me = S.cur === i && (S.st === 'wt' || S.st === 'ok');
-    return `${t.n}，${t.l}带队，${t.h} 人，一共 ${t.s} 个位子，${full ? '满了' : '离你 ' + dist(t.m)}${me ? (S.st === 'wt' ? `，等${t.l}同意` : '，你在这一队') : ''}`;
+    return `${t.n}，队长 ${t.l}，${t.h} 人，一共 ${t.s} 个位子，${full ? '已满' : '离你 ' + dist(t.m)}${me ? (S.st === 'wt' ? '，待确认' : '，已加入') : ''}`;
   };
   const floorTables = () => S.teams.map((t, i) => {
     const full = t.h >= t.s; const st = S.cur === i && (S.st === 'wt' || S.st === 'ok') ? S.st : '';
-    return `<button data-t="${i}" class="${full ? 'full' : ''}" ${full ? 'disabled' : ''} aria-label="${esc(tableLabel(t, i))}"><div class="tb" aria-hidden="true">${table(t, st)}</div><small aria-hidden="true">${full ? '满了' : dist(t.m)}</small></button>`;
+    return `<button data-t="${i}" class="${full ? 'full' : ''}" ${full ? 'disabled' : ''} aria-label="${esc(tableLabel(t, i))}"><div class="tb" aria-hidden="true">${table(t, st)}</div><small aria-hidden="true">${full ? '已满' : dist(t.m)}</small></button>`;
   }).join('');
 
   const haveTeam = () => !!HAVE || S.st === 'ok';
   const mineBtn = (allFull) => (haveTeam()
-    ? `<button class="wb" data-pkt="mine">${ic('per')}我的这一队</button>`
-    : `<button class="wb${allFull ? '' : ' g'}" data-pkt="start">${ic('plus')}发起一队</button>`);
+    ? `<button class="wb" data-pkt="mine">${ic('per')}我的队伍</button>`
+    : `<button class="wb${allFull ? '' : ' g'}" data-pkt="start">${ic('plus')}创建队伍</button>`);
   function floorHTML(state) {
     const one = (bh, bs, btns, right) => `<div class="pickup-teams fl1">${top(right)}${head()}
       <div class="tb big ghost" style="--y:300px" aria-hidden="true">${table({ n: '', l: ' ', h: 0, s: 4 }, 'x')}</div><div class="mid1" aria-live="polite"><div class="bh">${bh}</div>${bs ? `<div class="bs">${bs}</div>` : ''}</div>
       <div class="bot">${btns}</div></div>`;
     if (state === 'loading') {
-      return `<div class="pickup-teams" aria-busy="true">${top(false)}${head()}<div class="flr ld">${[0, 1, 2, 3].map(() => `<button disabled aria-hidden="true"><div class="tb">${table({ n: '', l: ' ', h: 0, s: 4 }, 'x')}</div></button>`).join('')}</div><span class="pickup-teams-sr" role="status">正在找附近的桌子</span></div>`;
+      return `<div class="pickup-teams" aria-busy="true">${top(false)}${head()}<div class="flr ld">${[0, 1, 2, 3].map(() => `<button disabled aria-hidden="true"><div class="tb">${table({ n: '', l: ' ', h: 0, s: 4 }, 'x')}</div></button>`).join('')}</div><span class="pickup-teams-sr" role="status">正在加载附近的队伍</span></div>`;
     }
-    if (state === 'error') return one('没能打开', '检查网络后再试一次', '<button class="wb" data-pkt="retry">再试一次</button>');
-    if (state === 'signed-out') return one('登录后找队友', '组队要知道是你', `<button class="wb"${at({ push: 'login', params: { back: 'pickup-teams' } })}>登录</button>`, false);
+    if (state === 'error') return one('加载失败', '', '<button class="wb" data-pkt="retry">重试</button>');
+    if (state === 'signed-out') return one('登录后找队友', '', `<button class="wb"${at({ push: 'login', params: { back: 'pickup-teams' } })}>登录</button>`, false);
     if (state === 'no-ticket') return one('先报名这一场', '持本场票才能找队友', `<button class="wb"${at({ push: 'topic-detail', params: { via: 'session' } })}>去报名</button>`);
-    if (state === 'no-area') return one('看不到附近的桌子', '打开定位才能看到附近的队伍', `<button class="wb"${at({ toast: '已打开系统设置' })}>去设置里打开定位</button><button class="tb2" data-pkt="code">输入加入码</button>`);
-    if (state === 'empty') return one('附近还没有队伍', '自己发起一队，附近的人能看到', `<button class="wb" data-pkt="start">${ic('plus')}发起一队</button>`);
+    if (state === 'no-area') return one('无法获取位置', '', `<button class="wb"${at({ toast: '已打开系统设置' })}>打开定位</button><button class="tb2" data-pkt="code">输入加入码</button>`);
+    if (state === 'empty') return one('暂无队伍', '', `<button class="wb" data-pkt="start">${ic('plus')}创建队伍</button>`);
     const allFull = S.teams.length && S.teams.every((t) => t.h >= t.s);
-    return `<div class="pickup-teams fl">${top()}${head()}${allFull ? '<div class="af" role="status">都满了，可以自己发起一队</div>' : ''}
+    return `<div class="pickup-teams fl">${top()}${head()}${allFull ? '<div class="af" role="status">暂无空位</div>' : ''}
       <div class="flr">${floorTables()}</div>
       <div class="bot">${mineBtn(allFull)}</div>
       <div class="fcs" role="dialog" aria-modal="true" aria-label="一张桌子"></div></div>`;
   }
 
   /* ---------- one table in the middle ---------- */
-  const menu = (inTeam) => at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报', push: 'report' }].concat(inTeam ? [{ t: '退出这一队', destructive: true, pktq: '1' }] : []) } });
+  const menu = (inTeam) => at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报', push: 'report' }].concat(inTeam ? [{ t: '退出队伍', destructive: true, pktq: '1' }] : []) } });
   function focusHTML() {
     const t = S.teams[S.cur]; const st = S.st;
-    const bh = st === 'ok' ? '你在这一队了' : st === 'wt' ? `等${esc(t.l)}同意` : st === 'no' ? '这一队没有同意' : st === 'full' ? '刚刚满了' : missing(t.s - t.h);
-    const bs = st === 'ok' ? `${esc(t.l)}带队 · ${missing(t.s - t.h - 1)}` : st === 'no' || st === 'full' ? '看看别的桌子' : `${esc(t.l)}带队 · ${dist(t.m)}`;
-    const act = st === 'ok' ? `<div class="two"><button class="wb g"${at({ push: 'channel-chat', params: { name: t.n } })}>${ic('chat')}群聊</button><button class="wb" data-sheet="pk-share">${ic('share')}叫朋友</button></div>`
-      : st === 'wt' ? '<button class="wb g" data-pkt="undo">不等了</button>'
-        : st === 'no' || st === 'full' ? '<button class="wb" data-pkt="close">回到桌子</button>'
+    const bh = st === 'ok' ? '已加入' : st === 'wt' ? '待确认' : st === 'no' ? '未通过' : st === 'full' ? '已满' : missing(t.s - t.h);
+    const bs = st === 'ok' ? `队长 ${esc(t.l)} · ${missing(t.s - t.h - 1)}` : `队长 ${esc(t.l)} · ${dist(t.m)}`;
+    const act = st === 'ok' ? `<div class="two"><button class="wb g"${at({ push: 'channel-chat', params: { name: t.n } })}>${ic('chat')}群聊</button><button class="wb" data-sheet="pk-share">${ic('share')}邀请好友</button></div>`
+      : st === 'wt' ? '<button class="wb g" data-pkt="undo">撤回申请</button>'
+        : st === 'no' || st === 'full' ? '<button class="wb" data-pkt="close">返回</button>'
           : '<button class="wb" data-pkt="join">加入</button>';
     return `<div class="topx">${xb('x', '关闭', 'data-pkt="close"')}${xb('dots', '更多', menu(st === 'ok'))}</div>
       <div class="tb big${st === 'ok' ? ' lit' : ''}${st === 'full' ? ' dim' : ''}" style="--y:286px" aria-hidden="true">${table(t, st === 'full' ? '' : st)}</div>
@@ -151,11 +151,11 @@
   function leaderHTML() {
     const M = S.mine; const q = M.ask[0];
     return `<div class="pickup-teams pv">
-      <div class="topx">${xb('back', '返回', 'data-back')}${xb('dots', '更多', at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报', push: 'report' }, { t: '解散这一队', destructive: true, pktq: 'disband' }] } }))}</div>
+      <div class="topx">${xb('back', '返回', 'data-back')}${xb('dots', '更多', at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报', push: 'report' }, { t: '解散队伍', destructive: true, pktq: 'disband' }] } }))}</div>
       <div class="tb big lit" style="--y:272px">${leaderTable(M)}</div>
-      <div class="bt5"><div class="bh" aria-live="polite">${missing(M.s - M.h)}</div><div class="bs">${esc(M.n)} · 你是队长</div>
-        ${q ? `<div class="rq"><i aria-hidden="true"></i><b>${esc(q)}想加入</b><button class="x" data-pkt="no" aria-label="不同意${esc(q)}">${ic('x')}</button><button class="y" data-pkt="yes" aria-label="同意${esc(q)}">${ic('check')}</button></div>` : ''}
-        <div class="two"><button class="wb g"${at({ push: 'channel-chat', params: { name: M.n } })}>${ic('chat')}群聊</button><button class="wb" data-sheet="pk-share">${ic('share')}叫朋友</button></div></div></div>`;
+      <div class="bt5"><div class="bh" aria-live="polite">${missing(M.s - M.h)}</div><div class="bs">${esc(M.n)} · 队长</div>
+        ${q ? `<div class="rq"><i aria-hidden="true"></i><b>申请人 ${esc(q)}</b><button class="x" data-pkt="no" aria-label="不同意${esc(q)}">${ic('x')}</button><button class="y" data-pkt="yes" aria-label="同意${esc(q)}">${ic('check')}</button></div>` : ''}
+        <div class="two"><button class="wb g"${at({ push: 'channel-chat', params: { name: M.n } })}>${ic('chat')}群聊</button><button class="wb" data-sheet="pk-share">${ic('share')}邀请好友</button></div></div></div>`;
   }
 
   /* ================================ start a team ================================ */
@@ -167,8 +167,8 @@
       <div class="tb big" style="--y:262px"><div class="d"><div class="nm" contenteditable="plaintext-only" role="textbox" aria-label="队伍名字" data-ph="队伍名字" spellcheck="false">${esc(draft.n)}</div></div>${seats}</div>
       <div class="bt5">
         <div class="sgm" role="radiogroup" aria-label="几个人"><i></i>${[2, 3, 4].map((v) => `<button data-v="${v}" role="radio" aria-checked="${v === draft.s}" class="${v === draft.s ? 'on' : ''}">${v} 人</button>`).join('')}</div>
-        <div class="tgs"><label>附近的人能看到<button class="sw" role="switch" data-k="pub" aria-checked="${draft.pub}" aria-label="附近的人能看到"></button></label><label>只要实名的人<button class="sw" role="switch" data-k="real" aria-checked="${draft.real}" aria-label="只要实名的人"></button></label></div>
-        <button class="wb" data-pkt="create">发起</button></div></div>`;
+        <div class="tgs"><label>公开<button class="sw" role="switch" data-k="pub" aria-checked="${draft.pub}" aria-label="公开"></button></label><label>仅限实名<button class="sw" role="switch" data-k="real" aria-checked="${draft.real}" aria-label="仅限实名"></button></label></div>
+        <button class="wb" data-pkt="create">创建</button></div></div>`;
   }
 
   /* ================================ join code ================================ */
@@ -178,21 +178,21 @@
     const wrong = state === 'wrong-code';
     return `<div class="pickup-teams pv cod${wrong ? ' bad' : ''}">
       <div class="topx">${xb('back', '返回', 'data-pkt="leave-code"')}</div>
-      <div class="tx3"><div class="bh" aria-live="polite">${wrong ? '码不对' : '输入加入码'}</div><div class="bs">${wrong ? '再看一眼朋友给的码' : '朋友给的六位码，直接进队'}</div>
+      <div class="tx3"><div class="bh" aria-live="polite">${wrong ? '加入码错误' : '输入加入码'}</div>
         <label class="six"><input class="pickup-teams-in" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="20" aria-label="六位加入码" value="${wrong ? WRONG : ''}"><span class="cells" aria-hidden="true"></span></label></div>
-      <div class="go"><button class="wb off" data-pkt="send-code" disabled>加入</button><button class="tb2"${at({ toast: '打开扫码' })}>${ic('qr')}扫队长的二维码</button></div></div>`;
+      <div class="go"><button class="wb off" data-pkt="send-code" disabled>加入</button><button class="tb2"${at({ toast: '打开扫码' })}>${ic('qr')}扫码</button></div></div>`;
   }
 
   /* ================================ after the game ================================ */
   const added = {};
   function endedHTML() {
     const t = { n: '慢慢走拍照队', l: '小鹿', h: 3, s: 4 };
-    let seats = `<div class="d"><span>${esc(t.n)}</span><small class="off">散了</small></div>`;
+    let seats = `<div class="d"><span>${esc(t.n)}</span><small class="off">已结束</small></div>`;
     for (let i = 0; i < t.s; i++) seats += `<i class="c ${i === t.h ? 'me' : 'm' + (i % 3 + 1)}" style="${pos(i, t.s)}"></i>`;
     return `<div class="pickup-teams pv end">
       <div class="topx">${xb('back', '返回', 'data-back')}${xb('dots', '更多', at({ asheet: { items: [{ t: '安全提示', sheet: 'pk-safe' }, { t: '举报队友', push: 'report' }] } }))}</div>
       <div class="tb big off" style="--y:236px" aria-hidden="true">${seats}</div>
-      <div class="bt5"><div class="bh">散了</div><div class="bs">1:46 · 3.2 公里</div>
+      <div class="bt5"><div class="bh">已结束</div><div class="bs">1:46 · 3.2 公里</div>
         <div class="pkm">${MATES.map((m) => `<div class="pkm1"><i style="background-image:url(${m.f})" aria-hidden="true"></i><b>${esc(m.n)}</b><button class="wb${added[m.n] ? ' off' : ' g'}" data-pkt="friend" data-n="${esc(m.n)}" ${added[m.n] ? 'disabled' : ''}>${added[m.n] ? '已申请' : '加好友'}</button></div>`).join('')}</div></div></div>`;
   }
 
@@ -232,7 +232,7 @@
           row.querySelectorAll('button').forEach((b) => { b.disabled = false; });
           sayFail(row, !ok); if (!ok) return;
           const name = S.mine.ask.shift(); row.classList.add('gn');
-          if (k === 'yes') { S.mine.h = Math.min(S.mine.s, S.mine.h + 1); redrawLeader(R, true); P.haptic && P.haptic('success'); P.toast(`${name}进队了`); } else P.toast('已拒绝');
+          if (k === 'yes') { S.mine.h = Math.min(S.mine.s, S.mine.h + 1); redrawLeader(R, true); P.haptic && P.haptic('success'); P.toast('已同意'); } else P.toast('已拒绝');
         });
       } else if (k === 'friend') ask(a, 600).then((ok) => { if (!ok) { P.toast(FAIL); return; } added[a.dataset.n] = true; a.textContent = '已申请'; a.classList.remove('g'); a.classList.add('off'); a.disabled = true; });
     });
@@ -243,8 +243,8 @@
     const b = e.target.closest('[data-pktq]'); if (!b || b.closest('.pickup-teams')) return;
     const k = b.dataset.pktq; P.closeOverlays();
     setTimeout(() => {
-      if (k === 'disband') confirm('disband', { title: '解散这支队伍？', msg: '队员会收到通知，大家的票都仍然有效。', ok: '解散', danger: true }, () => { HAVE = null; P.toast('已解散 · 票都还有效'); P.nav.setState('normal'); });
-      else confirm('quit', { title: '退出这支队伍？', msg: '退队不会同步退票，你的票仍然有效。', ok: '退出', danger: true }, () => { HAVE = null; P.toast('已退出 · 票还有效'); P.nav.setState('normal'); });
+      if (k === 'disband') confirm('disband', { title: '解散队伍？', msg: '票仍有效', ok: '解散', danger: true }, () => { HAVE = null; P.toast('已解散 · 票仍有效'); P.nav.setState('normal'); });
+      else confirm('quit', { title: '退出队伍？', msg: '票仍有效', ok: '退出', danger: true }, () => { HAVE = null; P.toast('已退出 · 票仍有效'); P.nav.setState('normal'); });
     }, 200);
   });
 
@@ -302,7 +302,7 @@
     f.addEventListener('click', (e) => {
       const b = e.target.closest('[data-t]'); if (!b || b.disabled) return;
       const i = +b.dataset.t;
-      if (S.cur !== null && S.cur !== i && (S.st === 'ok' || S.st === 'wt')) { P.toast(S.st === 'ok' ? '你已经在一支队伍里了' : `先等${S.teams[S.cur].l}回复`); return; }
+      if (S.cur !== null && S.cur !== i && (S.st === 'ok' || S.st === 'wt')) { P.toast(S.st === 'ok' ? '已在队伍中' : '待确认'); return; }
       open(i, b);
     });
     F.addEventListener('click', (e) => {
@@ -313,7 +313,7 @@
         if (t.h >= t.s) return; /* a full table cannot be asked */
         if (!S.verified) {
           /* verified only when the verification sheet says it is done; closing it changes nothing */
-          confirm('verify', { title: X.cn() ? '先完成实名认证' : '先验证身份', msg: '加入陌生人的队伍前，需要完成一次认证。好友给的加入码不用认证。', ok: '去认证' }, () => P.openSheet('pk-verify'));
+          confirm('verify', { title: X.cn() ? '先完成实名认证' : '先验证身份', msg: '加入公开队伍需完成实名认证', ok: '去认证' }, () => P.openSheet('pk-verify'));
           return;
         }
         ask(a, 700).then((ok) => {
@@ -331,13 +331,13 @@
             const shown = R.classList.contains('fo');
             if (t.refuse) {
               S.st = 'no';
-              if (shown) draw(); else { S.st = ''; S.cur = null; redrawFloor(); P.toast('这一队没有同意'); }
+              if (shown) draw(); else { S.st = ''; S.cur = null; redrawFloor(); P.toast('未通过'); }
             } else if (S.undoing) {
               /* the yes crossed my withdrawal: the withdrawal's answer will say I am in */
               S.yesDuringUndo = true;
             } else {
               S.st = 'ok'; HAVE = { k: 'in', t: S.cur }; P.haptic && P.haptic('success');
-              if (shown) draw(); else { redrawFloor(); P.toast(`${t.l}同意了`); }
+              if (shown) draw(); else { redrawFloor(); P.toast('已加入'); }
             }
           }, 2600);
         });
@@ -347,7 +347,7 @@
           S.undoing = false;
           if (S.yesDuringUndo) {
             /* the answer to the withdrawal decides: the leader had already said yes */
-            clearTimeout(tm); S.st = 'ok'; HAVE = { k: 'in', t: S.cur }; S.err = false; draw(); P.haptic && P.haptic('success'); P.toast(`${t.l}已经同意了`);
+            clearTimeout(tm); S.st = 'ok'; HAVE = { k: 'in', t: S.cur }; S.err = false; draw(); P.haptic && P.haptic('success'); P.toast('已加入');
             return;
           }
           if (!ok) { S.err = true; draw(); return; }
@@ -394,7 +394,7 @@
     R.addEventListener('click', (e) => {
       const a = e.target.closest('[data-pkt]'); if (!a) return;
       if (a.dataset.pkt === 'leave-start') P.nav.setState('normal');
-      if (a.dataset.pkt === 'create' && !a.disabled) ask(a, 800).then((ok) => { sayFail(a, !ok); if (!ok) return; S.mine = { n: draft.n.trim(), s: draft.s, h: 1, ask: ['阿哲'] }; HAVE = { k: 'lead', mine: S.mine }; go('leader'); P.toast(draft.pub ? '已发起 · 附近持票的人能看到' : '已发起 · 用加入码叫朋友'); });
+      if (a.dataset.pkt === 'create' && !a.disabled) ask(a, 800).then((ok) => { sayFail(a, !ok); if (!ok) return; S.mine = { n: draft.n.trim(), s: draft.s, h: 1, ask: ['阿哲'] }; HAVE = { k: 'lead', mine: S.mine }; go('leader'); P.toast('队伍已创建'); });
     });
   }
 
@@ -407,7 +407,7 @@
       const ready = v.length === 6 && !wrong; btn.disabled = !ready; btn.classList.toggle('off', !ready);
     };
     inp.addEventListener('input', () => {
-      if (wrong) { wrong = false; R.classList.remove('bad'); R.querySelector('.bh').textContent = '输入加入码'; R.querySelector('.tx3 .bs').textContent = '朋友给的六位码，直接进队'; }
+      if (wrong) { wrong = false; R.classList.remove('bad'); R.querySelector('.bh').textContent = '输入加入码'; }
       draw();
     });
     R.addEventListener('click', (e) => {
@@ -436,11 +436,11 @@
     sheets: Object.assign({}, OLD.sheets || {}, {
       'pk-verify': () => ({ title: X.cn() ? '实名认证' : '验证身份', html: `<div class="pickup-teams-sh"><div class="pickup-teams-two"><button class="w" data-pktv="done">${X.cn() ? '完成认证' : '完成验证'}</button></div></div>` }),
       'pk-safe': () => ({ title: '安全提示', html: `<div class="group">${SAFE.map(([i, t]) => P.ui.cell({ icon: i, title: t, chev: false })).join('')}</div><div style="height:16px"></div>` }),
-      'pk-share': () => ({ title: '叫朋友', html: `<div class="pickup-teams-sh"><div class="bc-code" aria-label="加入码 ${CODE.split('').join(' ')}">${CODE}</div><div class="bc-qr" role="img" aria-label="加入二维码">${P.icon('qr', 130)}</div><div class="pickup-teams-two"><button class="w"${at({ toast: '已复制加入码' })}>复制加入码</button><button${at({ toast: '二维码已存到相册' })}>存二维码</button></div></div>` }),
+      'pk-share': () => ({ title: '邀请好友', html: `<div class="pickup-teams-sh"><div class="bc-code" aria-label="加入码 ${CODE.split('').join(' ')}">${CODE}</div><div class="bc-qr" role="img" aria-label="加入二维码">${P.icon('qr', 130)}</div><div class="pickup-teams-two"><button class="w"${at({ toast: '已复制加入码' })}>复制加入码</button><button${at({ toast: '二维码已存到相册' })}>存二维码</button></div></div>` }),
     }),
   });
-  Object.assign(P.stateNames || {}, { unverified: '没实名', joined: '在队里', leader: '我是队长', 'all-full': '都满了', 'no-ticket': '没有票', table: '一张桌子', asking: '等同意', refused: '没同意', start: '发起一队', code: '输入码', 'wrong-code': '码不对', 'no-area': '没有位置', failed: '没发出去', 'just-full': '刚刚满了' });
-  Object.assign(window.__EN || {}, { '找队友': 'Find teammates', '发起一队': 'Start a team', '加入': 'Join', '不等了': 'Stop waiting', '你在这一队了': "You're on this team", '这一队没有同意': 'This team said no', '回到桌子': 'Back to the tables', '群聊': 'Group chat', '叫朋友': 'Invite friends', '散了': 'Done', '加好友': 'Add friend', '已申请': 'Requested', '发起': 'Start', '输入加入码': 'Enter a join code', '码不对': 'Wrong code', '人齐了': 'Team is full', '附近的人能看到': 'Visible nearby', '只要实名的人': 'Verified people only', '满了': 'Full', '都满了，可以自己发起一队': 'All full — start your own', '附近还没有队伍': 'No teams nearby yet', '看不到附近的桌子': "Can't see nearby tables", '登录后找队友': 'Sign in to find teammates', '先报名这一场': 'Sign up for this session first', '没成，再试一次': "Didn't go through. Try again.", '刚刚满了': 'Just filled up', '我的这一队': 'My team' });
+  Object.assign(P.stateNames || {}, { unverified: '没实名', joined: '已加入', leader: '队长', 'all-full': '暂无空位', 'no-ticket': '没有票', table: '一张桌子', asking: '待确认', refused: '未通过', start: '创建队伍', code: '输入加入码', 'wrong-code': '加入码错误', 'no-area': '没有位置', failed: '未成功', 'just-full': '已满' });
+  Object.assign(window.__EN || {}, { '找队友': 'Find teammates', '创建队伍': 'Create team', '创建': 'Create', '加入': 'Join', '撤回申请': 'Withdraw', '已加入': 'Joined', '未通过': 'Not approved', '待确认': 'Pending', '返回': 'Back', '群聊': 'Group chat', '邀请好友': 'Invite', '已结束': 'Ended', '加好友': 'Add friend', '已申请': 'Requested', '输入加入码': 'Enter join code', '加入码错误': 'Wrong join code', '已满': 'Full', '公开': 'Public', '仅限实名': 'Verified only', '暂无空位': 'No spots', '暂无队伍': 'No teams', '无法获取位置': 'Location unavailable', '打开定位': 'Turn on location', '加载失败': "Couldn't load", '重试': 'Retry', '登录后找队友': 'Sign in to find teammates', '先报名这一场': 'Sign up for this session first', '未成功，请重试': 'Failed. Try again', '我的队伍': 'My team', '扫码': 'Scan', '退出队伍': 'Leave team', '解散队伍': 'Disband team', '票仍有效': 'Your ticket stays valid', '队伍已创建': 'Team created' });
 
   /* ---------- look (spec r5-phones #tm, scoped under .pickup-teams) ---------- */
   const css = document.createElement('style');
