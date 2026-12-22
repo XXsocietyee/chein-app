@@ -83,6 +83,12 @@ struct HomePage: View {
             guard !isSample else { return }
             Task { await model.load(city: L01HomeCity.short(key, lang), lang: lang) }
         }
+        // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
+        // signs in, read them again instead of keeping the previous account's numbers.
+        .onChange(of: source.account?.id) { _, _ in
+            guard !isSample else { return }
+            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
+        }
     }
 
     private var content: L01HomeContent { isSample ? .sample : model.content }

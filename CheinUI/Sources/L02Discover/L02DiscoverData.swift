@@ -478,16 +478,31 @@ enum L02Live {
 }
 
 /// A live cover when the server sent one, otherwise the prototype picture.
+/// QA-272: a cover that cannot load (ATS-blocked `http://`, a dead link, a non-image body) used to leave the
+/// stamp an empty grey fill; it now falls back to the prototype picture. `http://` and protocol-relative
+/// `//host/…` links are read over https, since the app has no ATS exception for plain http.
 struct L02LivePicture: View {
     let url: String?
     let fallback: String
 
+    static func link(_ raw: String?) -> URL? {
+        guard let raw else { return nil }
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("//") { text = "https:" + text }
+        if text.lowercased().hasPrefix("http://") { text = "https://" + String(text.dropFirst(7)) }
+        guard let link = URL(string: text), link.scheme?.lowercased() == "https",
+              let host = link.host, !host.isEmpty else { return nil }
+        return link
+    }
+
     var body: some View {
-        if let url, let link = URL(string: url), link.scheme == "https" || link.scheme == "http" {
+        if let link = Self.link(url) {
             Color.clear.overlay {
                 AsyncImage(url: link) { phase in
                     if let image = phase.image {
                         image.resizable().aspectRatio(contentMode: .fill)
+                    } else if case .failure = phase {
+                        CheinPicture(fallback)
                     } else {
                         CheinColor.secondaryFill
                     }

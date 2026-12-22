@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 private struct UGCSafetyContextEnvironmentKey: EnvironmentKey {
     static let defaultValue: UGCSafetyContext? = nil
@@ -383,7 +386,7 @@ struct UGCReportSheet: View {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("action.done") { detailsFocused = false }
+                    Button("action.done") { putKeyboardAway() }
                         .accessibilityIdentifier("ugc.safety.keyboardDone")
                 }
                 ToolbarItem(placement: .cancellationAction) {
@@ -401,6 +404,13 @@ struct UGCReportSheet: View {
             }
         }
         .cySheet(detents: [.large])
+    }
+
+    /// QA-256: 完成 above the keyboard must put it away. Clearing `detailsFocused` alone still left the keyboard up on
+    /// device (the binding did not resign the sheet's first responder), so it also resigns whatever input holds it.
+    private func putKeyboardAway() {
+        detailsFocused = false
+        UGCKeyboard.dismiss()
     }
 
     @ViewBuilder
@@ -437,7 +447,7 @@ struct UGCReportSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             primaryPill("ugc.safety.submit", systemImage: "paperplane.fill") {
-                detailsFocused = false
+                putKeyboardAway()
                 Task { await submit() }
             }
             .disabled(submitting || selectedReason == nil)
@@ -1056,5 +1066,14 @@ private struct ObservedProfileSafetyContent<Content: View>: View {
 
     var body: some View {
         content(store.isBlocked(memberID: memberID, authorName: displayName))
+    }
+}
+
+/// QA-256: resigns the current first responder, so a keyboard Done always puts the keyboard away.
+enum UGCKeyboard {
+    @MainActor static func dismiss() {
+        #if canImport(UIKit)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
     }
 }

@@ -2,6 +2,7 @@ import Foundation
 import CheinDesign
 import CheinRoute
 import L13Orders
+import L19Games
 
 /// Live data for the L13 pages (我的订单 / 订单详情 / 取消并退款 / 票夹 / 入场码 / 优惠券 / 出示核销码).
 /// Built from the same AppSession readers and reviewed services as the old screens:
@@ -275,6 +276,13 @@ final class L13CouponCodeLive: L13CouponCodeSession {
 @MainActor
 enum L13OrdersLiveRegistration {
     static func register(_ session: AppSession) {
+        #if DEBUG
+        // QA-290: under `--fixture-world` 票夹 holds the fixture's tickets (k1–k3); everything else stays live.
+        if L19FixtureWorld.launchRequested, L19FixtureWorld.active || L19FixtureWorld.installFromBundle(.main) {
+            CheinData.register(L13OrdersData.self, L13FixtureOrders(base: L13OrdersLive(session: session)))
+            return
+        }
+        #endif
         CheinData.register(L13OrdersData.self, L13OrdersLive(session: session))
     }
 }

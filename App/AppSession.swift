@@ -7437,6 +7437,10 @@ final class AppSession: ObservableObject {
                          role: self.account?.effectiveRole, token: self.token,
                          viewerRevision: self.compositionViewerRevision)
         }
+        // QA-273: a 401 / expired-token answer on any shared-transport request runs the one expiry path below.
+        compositionTransport.onExpiredCredential = { [weak self] credential in
+            self?.expireIfCurrentCredential(credential)
+        }
         officialSourceObservation = composition.officialPublicEventReadSelection.invalidations.observe { [weak self] in
             // Existing root scope guards close stale official presentations. This
             // is not a login/session revision change and does not touch other grants.
@@ -7705,6 +7709,16 @@ final class AppSession: ObservableObject {
         }
     }
 
+    /// QA-273: the transport saw an expired-credential answer to a request carrying `credential`. Only the current
+    /// token expires the session (an old token's late 401 cannot sign out a newer account), and once expired the token
+    /// is nil, so a burst of 401s expires the session — and raises the one 登录已过期 notice — exactly once.
+    /// A user-confirmed sign-out in flight keeps its own path (its 401 already means "signed out").
+    func expireIfCurrentCredential(_ credential: String) {
+        guard let current = token, !logoutInFlight, !committingAuthenticatedSession,
+              credential == current || credential == "Bearer " + current else { return }
+        expireIfMatching(error: APIError.unauthorized, stamp: gate.currentStamp, credential: current)
+    }
+
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
               gate.isCurrent(stamp), credential == token else { return }
@@ -7716,7 +7730,7 @@ final class AppSession: ObservableObject {
         gate.invalidate()
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
-        clearLinkedMiniProgramAccountNote(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired"
+        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired" // QA-273: same per-account caches as logout()
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
