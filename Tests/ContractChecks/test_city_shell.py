@@ -57,7 +57,11 @@ class CityShell(unittest.TestCase):
     def test_the_channel_is_a_full_page_that_pauses_the_game(self):
         button = code(BUTTON)
         self.assertIn('.fullScreenCover(isPresented: $open, onDismiss: closed, content: page)', button)
-        self.assertIn('.cheinHoldsCityGame(while: true)', body(button, 'private var page: some View'))
+        page = body(button, 'private var page: some View')
+        self.assertIn('.cheinHoldsCityGame(while: true)', page)
+        # a page of another module comes in through the hook; a routed frame page would be a second app frame with a tab bar
+        self.assertIn('CheinCityShell.shared.channelPage', page)
+        self.assertNotIn('CheinRoute', page)
         self.assertIn('.onChange(of: city.held) { runGame() }', code(SHELL))
         run = body(code(SHELL), 'private func runGame()')
         self.assertRegex(run, r'if city\.held \{\s*L19GameKeeper\.shared\.cover\(\)\s*\} else \{\s*L19GameKeeper\.shared\.uncover\(\)')

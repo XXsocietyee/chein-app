@@ -108,7 +108,8 @@ Waits for #614 (usage records only with consent). Do not add any counting before
   is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
   this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
 - It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
-  language, `close` and `signIn`. To show another page, change `L19CityChannelButton.page`.
+  language, `close` and `signIn`. A page from another module is set in `CheinApp.install`: `CheinCityShell.shared.channelPage`.
+  Not `CheinRoute.view("channel")`: for a page of the frame that builds a second app frame with its tab bar, and drops the params.
 - The game stays loaded under the page and pauses (the G3 pause). Anything in front of the game can pause it with
   `.cheinHoldsCityGame(while:)`; each holder lets go for itself, and the game goes on when none is left.
 - The channel hears "game opened" and "game closed" from `L19CityVisitMark`, not from onAppear / onDisappear: the full page may
