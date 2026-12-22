@@ -56,7 +56,7 @@ struct L11LiveTools: ViewModifier {
         content
             .cheinActions(isPresented: shown(.menu), actions: menu)
             .cheinActions(t("举报活动", "Report event"), isPresented: shown(.report), actions: reasons)
-            .cheinSheet(isPresented: shown(.share)) { sheet }
+            .cheinShareSheet(isPresented: shown(.share)) { sheet }
             .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
     }
 
