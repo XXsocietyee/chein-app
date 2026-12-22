@@ -45,6 +45,7 @@ enum LinuxShimLists {
         "KeychainItemProtection.swift",  // Keychain constants (Security); used only by App/, nothing in Core or its tests
     ]
     static let testExclude: [String] = [
+        "CityAcquisitionPortBoundaryTests.swift",  // builds CityAcquisitionTests() as a helper; corelibs XCTestCase has no init()
     ]
 }
 #endif
