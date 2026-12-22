@@ -8,7 +8,7 @@ import Foundation
 /// One row of the writing form.
 public struct Studio2GamesRow: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case question, answer, options, order, pairs, groups, number, count, window, none
+        case question, answer, options, order, pairs, groups, number, count, window, picture, none
     }
 
     public var kind: Kind
@@ -27,14 +27,33 @@ public struct Studio2GamesRow: Equatable, Sendable {
     public var start = 0
     /// `pairs`: the right side is a level instead of text (mixer).
     public var levels: ClosedRange<Int>?
-    /// `answer`: what the answer is called on this game.
+    /// `answer`: what the answer is called on this game; `options`: the section title.
     public var label: CheinCopy?
+    /// `options`: every choice has its own result line (选了之后), at most 300 characters.
+    public var outcomes = false
+    /// `options`: the way through for players who cannot be on site (到不了现场也能过关).
+    public var offsite = false
+    /// `pairs`: two lists of the same length with one right item on each side (barter).
+    public var pick = false
+    /// `answer`: a fixed prefix; the author types the ending (scan: `CHEIN-`).
+    public var code: String?
+    /// `count`: the value is one of these labels (photoCheck).
+    public var choices: [CheinCopy] = []
 
     static let question = Studio2GamesRow(kind: .question)
     static let note = Studio2GamesRow(kind: .question, required: false)
     static let nothing = Studio2GamesRow(kind: .none)
     static let window = Studio2GamesRow(kind: .window)
     static let number = Studio2GamesRow(kind: .number, range: 0...999_999)
+    static let picture = Studio2GamesRow(kind: .picture)
+    static let offsite = Studio2GamesRow(
+        kind: .options, range: 2...2, correct: 1,
+        label: CheinCopy(zh: "到不了现场也能过关", en: "For players who cannot be there"), offsite: true
+    )
+
+    static func outcomes(_ range: ClosedRange<Int>) -> Self {
+        Studio2GamesRow(kind: .options, range: range, outcomes: true)
+    }
 
     static func options(_ range: ClosedRange<Int>, correct: Int, fixed: [CheinCopy] = []) -> Self {
         Studio2GamesRow(kind: .options, range: range, correct: correct, fixed: fixed)
@@ -43,16 +62,16 @@ public struct Studio2GamesRow: Equatable, Sendable {
     static func order(_ range: ClosedRange<Int>) -> Self { Studio2GamesRow(kind: .order, range: range) }
     static func groups(_ range: ClosedRange<Int>) -> Self { Studio2GamesRow(kind: .groups, range: range) }
 
-    static func pairs(_ range: ClosedRange<Int>, levels: ClosedRange<Int>? = nil) -> Self {
-        Studio2GamesRow(kind: .pairs, range: range, levels: levels)
+    static func pairs(_ range: ClosedRange<Int>, levels: ClosedRange<Int>? = nil, pick: Bool = false) -> Self {
+        Studio2GamesRow(kind: .pairs, range: range, levels: levels, pick: pick)
     }
 
-    static func answer(_ range: ClosedRange<Int>, pool: ClosedRange<Int>? = nil, label: CheinCopy? = nil) -> Self {
-        Studio2GamesRow(kind: .answer, range: range, pool: pool, label: label)
+    static func answer(_ range: ClosedRange<Int>, pool: ClosedRange<Int>? = nil, label: CheinCopy? = nil, code: String? = nil) -> Self {
+        Studio2GamesRow(kind: .answer, range: range, pool: pool, label: label, code: code)
     }
 
-    static func count(_ range: ClosedRange<Int>, _ unit: CheinCopy, start: Int) -> Self {
-        Studio2GamesRow(kind: .count, range: range, unit: unit, start: start)
+    static func count(_ range: ClosedRange<Int>, _ unit: CheinCopy, start: Int, choices: [CheinCopy] = []) -> Self {
+        Studio2GamesRow(kind: .count, range: range, unit: unit, start: start, choices: choices)
     }
 }
 
@@ -67,6 +86,12 @@ public struct Studio2GamesGame: Identifiable, Equatable, Sendable {
     /// The row the game is about (the first one that is not the question).
     public var main: Studio2GamesRow { rows.first { $0.kind != .question } ?? rows[0] }
     public func row(_ kind: Studio2GamesRow.Kind) -> Studio2GamesRow? { rows.first { $0.kind == kind } }
+}
+
+public struct Studio2GamesPicture: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let symbol: String
+    public let name: CheinCopy
 }
 
 public struct Studio2GamesGroup: Identifiable, Equatable, Sendable {
@@ -95,13 +120,13 @@ public enum Studio2GamesCatalog {
         ]),
         Studio2GamesGroup(id: "quiz", title: c("问答与剧情", "Questions and story"), games: [
             g("qa", "知识问答", "Quiz", "2 到 8 个选项，一个对的", "2 to 8 options, one right", "text.bubble", [.question, .options(2...8, correct: 1)]),
-            g("branch", "剧情分支", "Story branch", "选哪边，就走哪边", "The choice decides the way", "arrow.triangle.branch", [.question, .options(2...8, correct: 0)]),
+            g("branch", "剧情分支", "Story branch", "每个选择有自己的结果", "Each choice has its own result", "arrow.triangle.branch", [.question, .outcomes(2...4)]),
             g("trueFalse", "判断题", "True or false", "真的还是假的", "True or not", "checkmark.circle", [.question, .options(2...2, correct: 1, fixed: [c("对", "True"), c("错", "False")])]),
             g("typeIn", "输入短答", "Short answer", "打出一样的字才算对", "Type the same words to pass", "character.cursor.ibeam", [.question, .answer(1...20)]),
             g("estimate", "数字估算", "Estimate", "猜一个数，差一点也算", "Guess a number, close counts", "chart.bar", [.question, .number]),
             g("predict", "结果预测", "Predict", "猜猜接下来会怎样", "Guess what happens next", "lightbulb", [.question, .options(2...8, correct: 1)]),
             g("blindTaste", "盲猜风味", "Taste guess", "看线索，猜味道", "Guess the flavour from clues", "cup.and.saucer", [.question, .options(2...6, correct: 1)]),
-            g("profile", "偏好画像", "Preferences", "选你喜欢的，给一段话", "Pick what you like, get a line", "person.crop.circle", [.question, .options(2...8, correct: 0)]),
+            g("profile", "偏好画像", "Preferences", "选你喜欢的，给一段话", "Pick what you like, get a line", "person.crop.circle", [.question, .outcomes(2...6)]),
             g("note", "封存短笺", "Sealed note", "写一张，只有自己看", "Write one only you will see", "envelope", [.question]),
             g("diyName", "自由命名", "Name it", "给它起个名字", "Give it a name", "pencil", [.question]),
             g("musicCorner", "音乐角", "Music corner", "听一段，认出来", "Listen and name it", "music.note", [.question, .options(3...8, correct: 1)]),
@@ -113,25 +138,29 @@ public enum Studio2GamesCatalog {
             g("compare", "比较双选", "Pick two", "挑出符合的两项", "Pick the two that fit", "chart.bar.xaxis", [.question, .options(3...8, correct: 2)]),
             g("pricePair", "价格配对", "Price pair", "找出对的两个价签", "Find the two right price tags", "tag", [.question, .options(3...8, correct: 2)]),
             g("silentOrder", "默契排序", "Silent order", "不说话，一起排好", "Put it in order without talking", "list.number", [.question, .order(2...8)]),
-            g("barter", "物品交换", "Swap", "用一件换一件", "Trade one thing for another", "arrow.left.arrow.right", [.question, .pairs(2...4)]),
+            g("barter", "物品交换", "Swap", "用一件换一件", "Trade one thing for another", "arrow.left.arrow.right", [.question, .pairs(2...4, pick: true)]),
         ]),
         Studio2GamesGroup(id: "image", title: c("图像与文字", "Pictures and words"), games: [
             g("scratchCard", "刮刮卡", "Scratch card", "", "", "rectangle.dashed", [.answer(1...16, label: c("刮开后的字", "Under the scratch"))]),
-            g("jigsaw", "九宫格拼图", "Nine-tile puzzle", "把九块拼回去", "Put the nine tiles back", "square.grid.3x3", [.nothing]),
+            g("jigsaw", "九宫格拼图", "Nine-tile puzzle", "把九块拼回去", "Put the nine tiles back", "square.grid.3x3", [.picture]),
             g("bingo", "九宫格连线", "Bingo", "连成三格就过关", "Three in a row to pass", "circle.grid.3x3", [.note, .options(9...9, correct: 0)]),
             g("hiddenObject", "寻找目标", "Find it", "在一堆里找到它", "Find it in the crowd", "magnifyingglass", [.question, .options(3...8, correct: 1)]),
-            g("imageGuess", "看图猜物", "Guess the picture", "看一眼，说是什么", "One look, say what it is", "photo", [.question, .options(2...6, correct: 1)]),
+            g("imageGuess", "看图猜物", "Guess the picture", "看一眼，说是什么", "One look, say what it is", "photo", [.question, .picture, .options(2...6, correct: 1)]),
             g("hangman", "猜字拼词", "Spell it", "一个字一个字猜", "Guess one letter at a time", "textformat.abc", [.note, .answer(2...8, pool: 5...16)]),
         ]),
         Studio2GamesGroup(id: "explore", title: c("探索与档案", "Explore and record"), games: [
-            g("scan", "扫指定码", "Scan a code", "扫到贴在现场的码", "Scan the code on site", "qrcode.viewfinder", [.answer(1...64, label: c("码里的内容", "In the code"))]),
-            g("walk", "距离探索", "Walk a distance", "走够 10 到 300 米", "Walk 10 to 300 metres", "figure.walk", [.note, .count(10...300, c("米", "m"), start: 50)]),
-            g("photoCheck", "图像识别", "Photo match", "对着形状拍一张", "Take a photo of the shape", "camera", [.question]),
-            g("compass", "方向探索", "Face a direction", "转到对的方向", "Turn to the right direction", "safari", [.note, .count(0...359, c("度", "°"), start: 90)]),
-            g("steps", "步数", "Steps", "走够 5 到 300 步", "Walk 5 to 300 steps", "shoeprints.fill", [.note, .count(5...300, c("步", "steps"), start: 30)]),
+            g("scan", "扫指定码", "Scan a code", "扫到贴在现场的码", "Scan the code on site", "qrcode.viewfinder", [.answer(3...24, label: c("码", "Code"), code: "CHEIN-"), .offsite]),
+            g("walk", "距离探索", "Walk a distance", "走够 10 到 300 米", "Walk 10 to 300 metres", "figure.walk", [.note, .count(10...300, c("米", "m"), start: 50), .offsite]),
+            g("photoCheck", "图像识别", "Photo match", "拍到指定的东西", "Take a photo of the right thing", "camera", [
+                .question,
+                .count(0...2, c("", ""), start: 0, choices: [c("矩形", "Rectangle"), c("文字", "Text"), c("条码", "Barcode")]),
+                .offsite,
+            ]),
+            g("compass", "方向探索", "Face a direction", "转到对的方向", "Turn to the right direction", "safari", [.note, .count(0...359, c("度", "°"), start: 90), .offsite]),
+            g("steps", "步数", "Steps", "走够 5 到 300 步", "Walk 5 to 300 steps", "shoeprints.fill", [.note, .count(5...300, c("步", "steps"), start: 30), .offsite]),
         ]),
         Studio2GamesGroup(id: "create", title: c("创作与时段", "Make and time"), games: [
-            g("timeWindow", "限时开放", "Open hours", "只在这段时间能答", "Answer only in this window", "clock", [.question, .window]),
+            g("timeWindow", "限时开放", "Open hours", "只在这段时间能答", "Answer only in this window", "clock", [.question, .window, .offsite]),
             g("slowTask", "慢动作任务", "Slow task", "慢慢做，做满几秒", "Take it slow for a few seconds", "tortoise", [.question, .count(2...30, seconds, start: 8)]),
             g("shout", "发声挑战", "Shout", "喊出来，或者点四下", "Shout it, or tap four times", "megaphone", [.note]),
             g("mixer", "声音混合", "Mixer", "推到对的位置", "Push to the right level", "slider.vertical.3", [.note, .pairs(2...4, levels: 0...3)]),
@@ -140,6 +169,22 @@ public enum Studio2GamesCatalog {
     ]
 
     public static let all: [Studio2GamesGame] = groups.flatMap(\.games)
+
+    /// The ten built-in pictures for 九宫格拼图 and 看图猜物 (ids as the studio engine reads them).
+    public static let pictures: [Studio2GamesPicture] = [
+        Studio2GamesPicture(id: "moon", symbol: "moon.fill", name: c("月亮", "Moon")),
+        Studio2GamesPicture(id: "sun", symbol: "sun.max.fill", name: c("太阳", "Sun")),
+        Studio2GamesPicture(id: "star", symbol: "star.fill", name: c("星星", "Star")),
+        Studio2GamesPicture(id: "leaf", symbol: "leaf.fill", name: c("叶子", "Leaf")),
+        Studio2GamesPicture(id: "key", symbol: "key.fill", name: c("钥匙", "Key")),
+        Studio2GamesPicture(id: "boat", symbol: "sailboat.fill", name: c("帆船", "Boat")),
+        Studio2GamesPicture(id: "bird", symbol: "bird.fill", name: c("鸟", "Bird")),
+        Studio2GamesPicture(id: "clock", symbol: "clock.fill", name: c("时钟", "Clock")),
+        Studio2GamesPicture(id: "door", symbol: "door.left.hand.closed", name: c("门", "Door")),
+        Studio2GamesPicture(id: "bell", symbol: "bell.fill", name: c("铃铛", "Bell")),
+    ]
+
+    public static func picture(_ id: String) -> Studio2GamesPicture? { pictures.first { $0.id == id } }
 
     public static func game(_ id: String) -> Studio2GamesGame? { all.first { $0.id == id } }
 

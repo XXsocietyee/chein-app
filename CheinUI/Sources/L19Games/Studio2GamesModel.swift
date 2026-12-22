@@ -131,11 +131,51 @@ public final class Studio2GamesModel: ObservableObject {
         }
     }
 
+    public func addOption(_ id: String) {
+        guard let row = Studio2GamesCatalog.game(id)?.row(.options), row.fixed.isEmpty else { return }
+        update(id) { c in
+            guard c.options.count < row.range.upperBound else { return }
+            c.options.append("")
+            if row.outcomes { c.outcomes.append("") }
+        }
+    }
+
     public func removeOption(_ id: String, at index: Int) {
         update(id) { c in
             guard c.options.indices.contains(index) else { return }
             c.options.remove(at: index)
+            if c.outcomes.indices.contains(index) { c.outcomes.remove(at: index) }
             c.correct = c.correct.filter { $0 != index }.map { $0 > index ? $0 - 1 : $0 }
+        }
+    }
+
+    // MARK: pairs
+
+    public func addPair(_ id: String) {
+        guard let row = Studio2GamesCatalog.game(id)?.row(.pairs) else { return }
+        update(id) { c in
+            if c.pairs.count < row.range.upperBound { c.pairs.append(Studio2GamesPair(level: row.levels?.lowerBound ?? 0)) }
+        }
+    }
+
+    public func removePairs(_ id: String, at offsets: IndexSet) {
+        guard let row = Studio2GamesCatalog.game(id)?.row(.pairs) else { return }
+        update(id) { c in
+            for index in offsets.sorted(by: >) where c.pairs.indices.contains(index) {
+                c.pairs.remove(at: index)
+                if row.pick { c.correct = c.correct.map { $0 == index ? -1 : ($0 > index ? $0 - 1 : $0) } }
+            }
+        }
+    }
+
+    /// barter: one right item on each side (`side` 0 = 你有的, 1 = 能换的). Tapping the marked one again clears it.
+    public func markBarter(_ id: String, side: Int, index: Int) {
+        guard side == 0 || side == 1 else { return }
+        update(id) { c in
+            var marks = Array(c.correct.prefix(2))
+            while marks.count < 2 { marks.append(-1) }
+            marks[side] = marks[side] == index ? -1 : index
+            c.correct = marks
         }
     }
 
@@ -152,6 +192,7 @@ public final class Studio2GamesModel: ObservableObject {
             return nil
         }
         c.order = solvedOrder(id).isEmpty ? c.order : solvedOrder(id)
+        if game.row(.answer)?.code != nil { c.answer = c.answer.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
         showIssues = false
         return Studio2GamesPick(gameID: id, question: q.trimmingCharacters(in: .whitespacesAndNewlines), content: c)
     }

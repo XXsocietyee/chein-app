@@ -32,7 +32,7 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
             case .options, .order, .pairs, .groups, .answer, .count, .number:
                 #expect(row.range.lowerBound <= row.range.upperBound, "\(g.id)")
                 #expect(row.range != 0...0 || row.kind == .count, "\(g.id) needs limits")
-            case .question, .window, .none:
+            case .question, .window, .picture, .none:
                 break
             }
         }
@@ -66,6 +66,27 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     #expect(try game("mixer").row(.pairs)?.levels == 0...3)
     #expect(try game("hiddenObject").row(.options)?.range == 3...8)
     #expect(try game("compare").row(.options)?.correct == 2)
+    // Studio engine (StudioKitRules.parse)
+    #expect(try game("branch").row(.options)?.range == 2...4)
+    #expect(try game("branch").row(.options)?.outcomes == true)
+    #expect(try game("profile").row(.options)?.range == 2...6)
+    #expect(try game("profile").row(.options)?.outcomes == true)
+    #expect(try game("scan").row(.answer)?.range == 3...24)
+    #expect(try game("scan").row(.answer)?.code == "CHEIN-")
+    #expect(try game("photoCheck").row(.count)?.range == 0...2)
+    #expect(try game("photoCheck").row(.count)?.choices.count == 3)
+    #expect(try game("barter").row(.pairs)?.pick == true)
+    for id in ["steps", "walk", "compass", "photoCheck", "scan", "timeWindow"] {
+        let off = try #require(try game(id).rows.first(where: \.offsite), "\(id)")
+        #expect(off.range == 2...2 && off.correct == 1, "\(id)")
+    }
+    #expect(Studio2GamesCatalog.all.filter { $0.rows.contains(where: \.offsite) }.count == 6)
+    #expect(try game("jigsaw").row(.picture) != nil)
+    #expect(try game("imageGuess").row(.picture) != nil)
+    #expect(try game("imageGuess").row(.options)?.range == 2...6)
+    #expect(Studio2GamesCatalog.pictures.map(\.id) == ["moon", "sun", "star", "leaf", "key", "boat", "bird", "clock", "door", "bell"])
+    #expect(try game("branch").hint.zh == "每个选择有自己的结果")
+    #expect(try game("photoCheck").hint.zh == "拍到指定的东西")
     #expect(try game("qa").row(.options)?.correct == 1)
 }
 
@@ -161,6 +182,10 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .repeated)
     c.pairs[1].right = "骨"
     #expect(Studio2GamesValidator.issue(row, question: "", content: c) == nil)
+    // No text may appear twice across both columns.
+    c.pairs[1].right = "猫"
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .repeated)
+    c.pairs[1].right = "骨"
     c.pairs = [c.pairs[0]]
     #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .tooFew(2))
 
@@ -196,7 +221,12 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     c.tolerance = "abc"
     #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .toleranceInvalid)
     c.tolerance = "50"
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .unitMissing)
+    c.unit = "分钟"
     #expect(Studio2GamesValidator.issue(row, question: "", content: c) == nil)
+    c.number = "12.5"
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .numberMissing)
+    c.number = "1200"
     #expect(Studio2GamesValidator.guessCounts("1240", content: c))
     #expect(!Studio2GamesValidator.guessCounts("1260", content: c))
 }
@@ -215,9 +245,183 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     let row = try #require(try game("timeWindow").row(.window))
     var c = try filled("timeWindow")
     #expect(Studio2GamesValidator.issue(row, question: "", content: c) == nil)
+    c.windowStart = 22 * 60
+    c.windowEnd = 2 * 60 // past midnight is fine
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == nil)
     c.windowEnd = c.windowStart
-    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .windowOrder)
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .windowSame)
     #expect(Studio2GamesValidator.isReady(try game("coinFlip"), question: "", content: Studio2GamesContent()))
+}
+
+@Test func studio2GamesOutcomeRow() throws {
+    let row = try #require(try game("branch").row(.options))
+    var c = try filled("branch") { $0.options = ["左边", "右边"] }
+    #expect(c.outcomes.count == 2)
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .outcomeMissing)
+    c.outcomes = ["你遇到了邮差", "你看到了钟楼"]
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == nil)
+    c.outcomes[1] = String(repeating: "长", count: 301)
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .textTooLong(300))
+    c.outcomes[1] = String(repeating: "长", count: 300)
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == nil)
+    c.outcomes[1] = "一\n二"
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .textTooLong(300))
+    c.options = ["一", "二", "三", "四", "五"]
+    #expect(Studio2GamesValidator.issue(row, question: "", content: c) == .tooMany(4))
+}
+
+@Test func studio2GamesScanCodeAndOffsiteRows() throws {
+    let scan = try game("scan")
+    let code = try #require(scan.row(.answer))
+    let off = try #require(scan.row(.options))
+    var c = try filled("scan")
+    #expect(Studio2GamesValidator.issue(code, question: "", content: c) == .codeMissing)
+    c.answer = "ab"
+    #expect(Studio2GamesValidator.issue(code, question: "", content: c) == .codeInvalid(3...24))
+    c.answer = "ab-12"
+    #expect(Studio2GamesValidator.issue(code, question: "", content: c) == .codeInvalid(3...24))
+    c.answer = "ab12" // small letters are fine
+    #expect(Studio2GamesValidator.issue(code, question: "", content: c) == nil)
+    c.options = ["门口有 AB12", "钟楼"]
+    c.correct = [1]
+    #expect(Studio2GamesValidator.issue(off, question: "", content: c) == .optionShowsCode)
+    c.options = ["邮筒", "钟楼"]
+    #expect(Studio2GamesValidator.issue(off, question: "", content: c) == nil)
+    c.correct = []
+    #expect(Studio2GamesValidator.issue(off, question: "", content: c) == .noCorrect)
+
+    let steps = try #require(try game("steps").rows.first(where: \.offsite))
+    #expect(Studio2GamesValidator.issue(steps, question: "", content: try filled("steps")) == .emptyItem)
+    #expect(Studio2GamesValidator.issue(steps, question: "", content: try filled("steps") { $0.options = ["甲", "甲"]; $0.correct = [0] }) == .repeated)
+}
+
+@Test func studio2GamesPictureChoiceAndBarterRows() throws {
+    let pic = try #require(try game("jigsaw").row(.picture))
+    #expect(Studio2GamesValidator.issue(pic, question: "", content: try filled("jigsaw")) == .pictureMissing)
+    #expect(Studio2GamesValidator.issue(pic, question: "", content: try filled("jigsaw") { $0.picture = "moon" }) == nil)
+    #expect(Studio2GamesValidator.issue(pic, question: "", content: try filled("jigsaw") { $0.picture = "cat" }) == .pictureMissing)
+
+    let choice = try #require(try game("photoCheck").row(.count))
+    #expect(Studio2GamesValidator.issue(choice, question: "", content: try filled("photoCheck") { $0.count = 2 }) == nil)
+    #expect(Studio2GamesValidator.issue(choice, question: "", content: try filled("photoCheck") { $0.count = 3 }) == .countRange(0...2))
+
+    let barter = try #require(try game("barter").row(.pairs))
+    var c = try filled("barter")
+    c.pairs = [Studio2GamesPair(left: "邮票", right: "明信片"), Studio2GamesPair(left: "信封", right: "火漆")]
+    #expect(Studio2GamesValidator.issue(barter, question: "", content: c) == .markBothSides)
+    c.correct = [1, -1]
+    #expect(Studio2GamesValidator.issue(barter, question: "", content: c) == .markBothSides)
+    c.correct = [1, 0] // different rows are fine
+    #expect(Studio2GamesValidator.issue(barter, question: "", content: c) == nil)
+    c.pairs[1].right = "邮票"
+    #expect(Studio2GamesValidator.issue(barter, question: "", content: c) == .repeated)
+}
+
+/// Fills a game's form the way an author would, to a state the studio engine accepts.
+private func valid(_ g: Studio2GamesGame) -> (question: String, content: Studio2GamesContent) {
+    var c = Studio2GamesContent.blank(for: g)
+    for row in g.rows {
+        switch row.kind {
+        case .answer:
+            if row.code != nil {
+                c.answer = "ab12"
+            } else if row.pool != nil {
+                c.answer = "邮差"
+                c.pool = "邮差梧桐老"
+            } else {
+                c.answer = String(repeating: "绿", count: row.range.lowerBound)
+            }
+        case .options:
+            if row.fixed.isEmpty { c.options = (0..<row.range.lowerBound).map { "\(g.id)项\($0)" } }
+            c.correct = Array(0..<row.correct)
+            if row.outcomes { c.outcomes = c.options.map { "\($0) 之后" } }
+        case .order:
+            c.order = (0..<row.range.lowerBound).map { "序\($0)" }
+        case .pairs:
+            c.pairs = (0..<row.range.lowerBound).map { Studio2GamesPair(left: "左\($0)", right: "右\($0)", level: 1) }
+            if row.pick { c.correct = [0, 1] }
+        case .groups:
+            c.bins = [Studio2GamesBin(name: "甲组", items: ["一"]), Studio2GamesBin(name: "乙组", items: ["二"])]
+        case .number:
+            c.number = "12"
+            c.tolerance = "1"
+            c.unit = "分钟"
+        case .count:
+            c.count = row.start
+        case .picture:
+            c.picture = "moon"
+        case .question, .window, .none:
+            break
+        }
+    }
+    return ("问题", c)
+}
+
+/// Walks all 42 games: each fills to a valid form, and every option, item and label stops at 80 characters,
+/// "|" and line breaks; match and barter texts are unique across both columns.
+@Test func studio2GamesEveryGameMeetsTheEngineLimits() {
+    let long = String(repeating: "长", count: Studio2GamesValidator.textLimit + 1)
+    let exact = String(repeating: "长", count: Studio2GamesValidator.textLimit)
+    for g in Studio2GamesCatalog.all {
+        let (q, c) = valid(g)
+        #expect(Studio2GamesValidator.isReady(g, question: q, content: c), "\(g.id): \(Studio2GamesValidator.issues(g, question: q, content: c).map(\.issue))")
+        for row in g.rows {
+            switch row.kind {
+            case .options:
+                #expect(row.range.upperBound <= 9 && row.range.lowerBound >= 2, "\(g.id)")
+                guard row.fixed.isEmpty else { continue }
+                for bad in [long, "a|b", "a\nb"] {
+                    var b = c
+                    b.options[0] = bad
+                    #expect(Studio2GamesValidator.issue(row, question: q, content: b) == .textTooLong(80), "\(g.id) options")
+                }
+                var ok = c
+                ok.options[0] = exact
+                #expect(Studio2GamesValidator.issue(row, question: q, content: ok) == nil, "\(g.id) 80 is fine")
+            case .order:
+                #expect(row.range == 2...8, "\(g.id)")
+                for bad in [long, "a|b"] {
+                    var b = c
+                    b.order[0] = bad
+                    #expect(Studio2GamesValidator.issue(row, question: q, content: b) == .textTooLong(80), "\(g.id) order")
+                }
+            case .pairs:
+                #expect(row.range == 2...4, "\(g.id)")
+                var b = c
+                b.pairs[0].left = "a|b"
+                #expect(Studio2GamesValidator.issue(row, question: q, content: b) == .textTooLong(80), "\(g.id) pairs left")
+                if row.levels == nil {
+                    var r = c
+                    r.pairs[1].right = long
+                    #expect(Studio2GamesValidator.issue(row, question: q, content: r) == .textTooLong(80), "\(g.id) pairs right")
+                    var d = c
+                    d.pairs[1].right = d.pairs[0].left
+                    #expect(Studio2GamesValidator.issue(row, question: q, content: d) == .repeated, "\(g.id) unique across columns")
+                }
+            case .groups:
+                var b = c
+                b.bins[0].name = long
+                #expect(Studio2GamesValidator.issue(row, question: q, content: b) == .textTooLong(80), "\(g.id) group name")
+                var i = c
+                i.bins[1].items[0] = "a|b"
+                #expect(Studio2GamesValidator.issue(row, question: q, content: i) == .textTooLong(80), "\(g.id) group item")
+            case .number:
+                var b = c
+                b.unit = "a|b"
+                #expect(Studio2GamesValidator.issue(row, question: q, content: b) == .textTooLong(80), "\(g.id) unit")
+            case .answer where row.code == nil:
+                var b = c
+                b.answer = String(repeating: "绿", count: max(0, row.range.lowerBound - 1)) + "|"
+                #expect(Studio2GamesValidator.issue(row, question: q, content: b) != nil, "\(g.id) answer with |")
+            case .count:
+                var b = c
+                b.count = row.range.upperBound + 1
+                #expect(Studio2GamesValidator.issue(row, question: q, content: b) == .countRange(row.range), "\(g.id)")
+            default:
+                break
+            }
+        }
+    }
 }
 
 // MARK: shuffle
@@ -284,6 +488,29 @@ private func filled(_ id: String, _ change: (inout Studio2GamesContent) -> Void 
     #expect(model.content("qa").correct == [1])
     model.removeOption("qa", at: 0)
     #expect(model.content("qa").correct == [0])
+}
+
+@MainActor
+@Test func studio2GamesModelKeepsOutcomesMarksAndCode() throws {
+    let model = Studio2GamesModel()
+    #expect(model.content("branch").outcomes.count == 2)
+    model.addOption("branch")
+    model.addOption("branch")
+    model.addOption("branch") // stops at 4
+    #expect(model.content("branch").options.count == 4)
+    #expect(model.content("branch").outcomes.count == 4)
+    model.removeOption("branch", at: 0)
+    #expect(model.content("branch").outcomes.count == 3)
+
+    model.markBarter("barter", side: 0, index: 1)
+    model.markBarter("barter", side: 1, index: 0)
+    #expect(model.content("barter").correct == [1, 0])
+    model.removePairs("barter", at: IndexSet(integer: 0))
+    #expect(model.content("barter").correct == [0, -1])
+
+    model.update("scan") { $0.answer = " ab12 "; $0.options = ["邮筒", "钟楼"]; $0.correct = [0] }
+    let pick = try #require(model.finish("scan"))
+    #expect(pick.content.answer == "AB12")
 }
 
 @MainActor

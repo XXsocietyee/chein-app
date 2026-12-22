@@ -17,6 +17,10 @@ struct Studio2GamesWritePage: View {
     @State private var missed: Set<Int> = []
     @State private var guess = ""
     @State private var guessResult: Bool?
+    /// 试一下 for branch / profile: the result of the tapped choice.
+    @State private var outcomeShown: String?
+    /// 试一下 for barter: the tapped row on each side.
+    @State private var barterTry = [-1, -1]
 
     private var game: Studio2GamesGame { Studio2GamesCatalog.game(gameID) ?? Studio2GamesCatalog.all[0] }
     private var content: Studio2GamesContent { model.content(gameID) }
@@ -64,6 +68,8 @@ struct Studio2GamesWritePage: View {
             missed = []
             guess = ""
             guessResult = nil
+            outcomeShown = nil
+            barterTry = [-1, -1]
             if mode == .tryIt { model.startTry(gameID) }
         }
         .sensoryFeedback(.error, trigger: failTick)
@@ -73,7 +79,7 @@ struct Studio2GamesWritePage: View {
     /// Edit mode shows the system reorder handles (order rows) and remove controls (list rows over their minimum).
     private var reorderable: Bool {
         if trying { return game.main.kind == .order }
-        return [.order, .options, .pairs, .groups].contains(game.main.kind)
+        return game.rows.contains { [.order, .options, .pairs, .groups].contains($0.kind) && !$0.offsite }
     }
 
     private var lead: String {
@@ -81,6 +87,10 @@ struct Studio2GamesWritePage: View {
         if trying {
             switch main.kind {
             case .order: return (model.trySolved(gameID) ? s2g("排对了。", "That’s the order.") : s2g("拖到你认为对的顺序。", "Drag into the right order.")).text(lang)
+            case .options where main.outcomes:
+                return outcomeShown ?? s2g("点一项，看它的结果。", "Tap one to see its result.").text(lang)
+            case .pairs where main.pick:
+                return s2g("两边各点一个。", "Tap one on each side.").text(lang)
             case .options where main.correct > 0:
                 return (picked.count >= main.correct ? s2g("答对了。", "Right.") : missed.isEmpty ? s2g("点你认为对的一项。", "Tap the right one.") : s2g("不对，再试试", "Not that one")).text(lang)
             default: return game.hint.text(lang)
@@ -90,9 +100,12 @@ struct Studio2GamesWritePage: View {
         case .order: return s2g("按正确的顺序写，玩家看到时会打乱。", "Write it in the right order; players see it shuffled.").text(lang)
         case .options where main.correct == 1: return s2g("点圆圈标出对的一项。", "Mark the right one.").text(lang)
         case .options where main.correct == 2: return s2g("点圆圈标出对的两项。", "Mark the two right ones.").text(lang)
+        case .options where main.outcomes: return s2g("每个选择写一句选了之后的结果。", "Write what happens after each choice.").text(lang)
         case .options: return s2g("每行写一项。", "One item per row.").text(lang)
+        case .pairs where main.pick: return s2g("两边各标一个对的。", "Mark one right item on each side.").text(lang)
+        case .answer where main.code != nil: return s2g("写贴在现场的码。", "Write the code posted on site.").text(lang)
         case .answer where game.id == "typeIn": return s2g("玩家要打出一样的字。", "Players type the same words.").text(lang)
-        case .number: return s2g("写准确的数和允许的误差。", "Write the number and how close counts.").text(lang)
+        case .number: return s2g("写准确的数、允许的误差和单位。", "Write the number, how close counts, and the unit.").text(lang)
         default: return game.hint.text(lang)
         }
     }
@@ -103,13 +116,14 @@ struct Studio2GamesWritePage: View {
         ForEach(Array(game.rows.enumerated()), id: \.offset) { _, row in
             switch row.kind {
             case .question: questionSection(row)
-            case .answer: answerSection(row)
+            case .answer: if row.code != nil { codeSection(row) } else { answerSection(row) }
             case .options: optionsSection(row)
             case .order: orderSection(row)
-            case .pairs: pairsSection(row)
+            case .pairs: if row.pick { barterSection(row) } else { pairsSection(row) }
+            case .picture: pictureSection(row)
             case .groups: groupsSection(row)
             case .number: numberSection(row)
-            case .count: countSection(row)
+            case .count: if row.choices.isEmpty { countSection(row) } else { choiceSection(row) }
             case .window: windowSection(row)
             case .none:
                 Section {
@@ -174,6 +188,7 @@ struct Studio2GamesWritePage: View {
         let c = content
         return Section {
             ForEach(Array(c.options.indices), id: \.self) { i in
+                VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 12) {
                     if row.correct > 0 {
                         let on = c.correct.contains(i)
@@ -192,22 +207,32 @@ struct Studio2GamesWritePage: View {
                             .accessibilityHidden(true)
                     }
                     if row.fixed.isEmpty {
-                        TextField(s2g("第 \(i + 1) 项", "Item \(i + 1)").text(lang), text: item(\.options, i))
+                        TextField((row.outcomes ? s2g("选择 \(i + 1)", "Choice \(i + 1)") : s2g("第 \(i + 1) 项", "Item \(i + 1)")).text(lang), text: item(\.options, i))
                             .font(.chein(.body, weight: .semibold))
                             .submitLabel(.next)
-                            .onSubmit { if model.content(gameID).options.count < row.range.upperBound { model.update(gameID) { $0.options.append("") } } }
+                            .onSubmit { model.addOption(gameID) }
                     } else {
                         Text(c.options.indices.contains(i) ? c.options[i] : "").font(.chein(.body, weight: .semibold))
                     }
+                }
+                if row.outcomes {
+                    TextField(s2g("选了之后 · 必填", "What happens then · required").text(lang), text: item(\.outcomes, i))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 40)
+                        .accessibilityLabel(s2g("第 \(i + 1) 项选了之后", "What happens after choice \(i + 1)").text(lang))
+                }
                 }
                 .deleteDisabled(!row.fixed.isEmpty || c.options.count <= row.range.lowerBound)
             }
             .onDelete { offsets in offsets.sorted(by: >).forEach { model.removeOption(gameID, at: $0) } }
             if row.fixed.isEmpty, c.options.count < row.range.upperBound {
-                Button { model.update(gameID) { $0.options.append("") } } label: {
+                Button { model.addOption(gameID) } label: {
                     Label(s2g("加一项", "Add item").text(lang), systemImage: "plus").font(.chein(.body, weight: .semibold))
                 }
             }
+        } header: {
+            if let label = row.label { Text(label.text(lang)) }
         } footer: { issueFooter(.options) }
     }
 
@@ -277,9 +302,9 @@ struct Studio2GamesWritePage: View {
                 }
                 .deleteDisabled(c.pairs.count <= row.range.lowerBound)
             }
-            .onDelete { offsets in model.update(gameID) { $0.pairs.remove(atOffsets: offsets) } }
+            .onDelete { model.removePairs(gameID, at: $0) }
             if c.pairs.count < row.range.upperBound {
-                Button { model.update(gameID) { $0.pairs.append(Studio2GamesPair(level: row.levels?.lowerBound ?? 0)) } } label: {
+                Button { model.addPair(gameID) } label: {
                     Label(s2g("加一对", "Add pair").text(lang), systemImage: "plus").font(.chein(.body, weight: .semibold))
                 }
             }
@@ -332,12 +357,16 @@ struct Studio2GamesWritePage: View {
     private func numberSection(_ row: Studio2GamesRow) -> some View {
         Section {
             LabeledContent(s2g("准确的数", "Number").text(lang)) {
-                TextField("0", text: text(\.number)).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                TextField("0", text: text(\.number)).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     .accessibilityLabel(s2g("准确的数", "Number").text(lang))
             }
             LabeledContent(s2g("误差 ±", "Tolerance ±").text(lang)) {
-                TextField("0", text: text(\.tolerance)).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                TextField("0", text: text(\.tolerance)).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     .accessibilityLabel(s2g("误差", "Tolerance").text(lang))
+            }
+            LabeledContent(s2g("单位", "Unit").text(lang)) {
+                TextField(s2g("比如：分钟", "e.g. minutes").text(lang), text: text(\.unit)).multilineTextAlignment(.trailing)
+                    .accessibilityLabel(s2g("单位", "Unit").text(lang))
             }
         } header: {
             Text("\(row.range.lowerBound)–\(row.range.upperBound)")
@@ -368,6 +397,123 @@ struct Studio2GamesWritePage: View {
         } footer: { issueFooter(.count) }
     }
 
+    private func codeSection(_ row: Studio2GamesRow) -> some View {
+        Section {
+            HStack(spacing: 2) {
+                Text(row.code ?? "")
+                    .font(.chein(.title3, weight: .semibold))
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField("ABC123", text: text(\.answer))
+                    .font(.chein(.title3, weight: .semibold))
+                    .fontDesign(.monospaced)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel(s2g("码的结尾，前面是 \(row.code ?? "")", "End of the code after \(row.code ?? "")").text(lang))
+            }
+        } header: {
+            Text(s2g("码 · \(row.range.lowerBound)–\(row.range.upperBound) 个字母或数字", "Code · \(row.range.lowerBound)–\(row.range.upperBound) letters or digits").text(lang))
+        } footer: { issueFooter(.answer) }
+    }
+
+    private func choiceSection(_ row: Studio2GamesRow) -> some View {
+        Section {
+            CheinSegmentedChoice(
+                s2g("照片里要有", "The photo shows").text(lang),
+                selection: Binding(get: { model.content(gameID).count }, set: { v in model.update(gameID) { $0.count = v } }),
+                options: row.choices.enumerated().map { ($0.offset, $0.element.text(lang)) }
+            )
+        } header: {
+            Text(s2g("照片里要有", "The photo shows").text(lang))
+        } footer: { issueFooter(.count) }
+    }
+
+    private func pictureButton(_ picture: Studio2GamesPicture) -> some View {
+        let on = content.picture == picture.id
+        return Button {
+            model.update(gameID) { $0.picture = $0.picture == picture.id ? "" : picture.id }
+        } label: {
+            Image(systemName: picture.symbol)
+                .font(.chein(.title3))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .foregroundStyle(on ? Color(uiColor: .systemBackground) : Color.primary)
+                .background(on ? Color.primary : Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(picture.name.text(lang))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// One row of the ten pictures where it fits; two rows of five on a phone, so every target stays 44 pt.
+    private func pictureSection(_ row: Studio2GamesRow) -> some View {
+        let pictures = Studio2GamesCatalog.pictures
+        return Section {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { ForEach(pictures) { pictureButton($0) } }
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow { ForEach(pictures.prefix(5)) { pictureButton($0) } }
+                    GridRow { ForEach(pictures.suffix(5)) { pictureButton($0) } }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        } header: {
+            Text(s2g("选一张图", "Choose a picture").text(lang))
+        } footer: { issueFooter(.picture) }
+    }
+
+    private func barterMark(_ side: Int, _ i: Int) -> some View {
+        let marks = content.correct
+        let on = marks.count == 2 && marks[side] == i
+        return Button { model.markBarter(gameID, side: side, index: i) } label: {
+            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                .font(.chein(.title3))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel((side == 0 ? s2g("你有的第 \(i + 1) 项是对的", "You have: item \(i + 1) is right") : s2g("能换的第 \(i + 1) 项是对的", "You can get: item \(i + 1) is right")).text(lang))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// barter: 你有的 and 能换的, the same number of rows, one right item marked on each side.
+    private func barterSection(_ row: Studio2GamesRow) -> some View {
+        let c = content
+        return Section {
+            ForEach(Array(c.pairs.indices), id: \.self) { i in
+                HStack(spacing: 4) {
+                    barterMark(0, i)
+                    TextField(
+                        s2g("你有的", "You have").text(lang),
+                        text: Binding(get: { pair(i).left }, set: { v in model.update(gameID) { if $0.pairs.indices.contains(i) { $0.pairs[i].left = v } } })
+                    )
+                    .font(.chein(.body, weight: .semibold))
+                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+                    TextField(
+                        s2g("能换的", "You can get").text(lang),
+                        text: Binding(get: { pair(i).right }, set: { v in model.update(gameID) { if $0.pairs.indices.contains(i) { $0.pairs[i].right = v } } })
+                    )
+                    .font(.chein(.body, weight: .semibold))
+                    barterMark(1, i)
+                }
+                .deleteDisabled(c.pairs.count <= row.range.lowerBound)
+            }
+            .onDelete { model.removePairs(gameID, at: $0) }
+            if c.pairs.count < row.range.upperBound {
+                Button { model.addPair(gameID) } label: {
+                    Label(s2g("加一行", "Add row").text(lang), systemImage: "plus").font(.chein(.body, weight: .semibold))
+                }
+            }
+        } header: {
+            HStack {
+                Text(s2g("你有的", "You have").text(lang))
+                Spacer()
+                Text(s2g("能换的", "You can get").text(lang))
+            }
+        } footer: { issueFooter(.pairs) }
+    }
+
     private func windowSection(_ row: Studio2GamesRow) -> some View {
         Section {
             DatePicker(s2g("开始", "Starts").text(lang), selection: time(\.windowStart), displayedComponents: .hourAndMinute)
@@ -390,17 +536,36 @@ struct Studio2GamesWritePage: View {
 
     // MARK: try
 
+    /// The main row can be tried in the form itself; otherwise 试一下 shows the game's stage.
+    private var mainTryable: Bool {
+        let main = game.main
+        switch main.kind {
+        case .order, .number, .picture: return true
+        case .options: return !main.offsite && (main.correct > 0 || main.outcomes)
+        case .pairs: return main.pick
+        case .answer: return game.id != "scratchCard"
+        default: return false
+        }
+    }
+
     @ViewBuilder private var tryRows: some View {
         let main = game.main
         if !model.question(gameID).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Section { Text(model.question(gameID)).font(.chein(.title3, weight: .bold)) }
         }
-        switch main.kind {
-        case .order: tryOrder
-        case .options where main.correct > 0: tryOptions(main)
-        case .answer where game.id != "scratchCard" && game.id != "scan": tryGuess(number: false)
-        case .number: tryGuess(number: true)
-        default:
+        if mainTryable {
+            switch main.kind {
+            case .order: tryOrder
+            case .options: tryOptions(main)
+            case .picture:
+                picturePreview
+                if let options = game.row(.options) { tryOptions(options) }
+            case .pairs: tryBarter
+            case .answer: tryGuess(number: false, code: main.code)
+            case .number: tryGuess(number: true, code: nil)
+            default: EmptyView()
+            }
+        } else {
             Section {
                 Studio2GamesStage(game: game, scratchText: game.id == "scratchCard" ? content.answer : nil)
                     .frame(minHeight: 230)
@@ -408,6 +573,72 @@ struct Studio2GamesWritePage: View {
                     .environment(\.colorScheme, .dark)
             }
         }
+        // 到不了现场也能过关: the same two options a player off site gets.
+        if let offsite = game.rows.first(where: \.offsite) { tryOptions(offsite) }
+    }
+
+    private var picturePreview: some View {
+        let picture = Studio2GamesCatalog.picture(content.picture)
+        return Section {
+            VStack(spacing: 12) {
+                Image(systemName: picture?.symbol ?? game.symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 72, height: 72)
+                    .accessibilityHidden(true)
+                Text((picture?.name ?? s2g("还没选图", "No picture yet")).text(lang)).font(.chein(.subhead))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 200)
+            .listRowBackground(Color.black)
+        }
+    }
+
+    private var tryBarter: some View {
+        let c = content
+        let marks = c.correct
+        let done = barterTry[0] >= 0 && barterTry[1] >= 0
+        let right = done && marks.count == 2 && barterTry == marks
+        return Section {
+            ForEach(Array(c.pairs.enumerated()), id: \.offset) { index, pair in
+                HStack(spacing: 8) {
+                    barterTryButton(0, index, pair.left)
+                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+                    barterTryButton(1, index, pair.right)
+                }
+            }
+        } header: {
+            HStack {
+                Text(s2g("你有的", "You have").text(lang))
+                Spacer()
+                Text(s2g("能换的", "You can get").text(lang))
+            }
+        } footer: {
+            if done {
+                Text((right ? s2g("换对了。", "That’s the swap.") : s2g("不对，再试试", "Not that one")).text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+            }
+        }
+    }
+
+    private func barterTryButton(_ side: Int, _ index: Int, _ text: String) -> some View {
+        let on = barterTry[side] == index
+        return Button {
+            barterTry[side] = index
+            if barterTry[0] >= 0, barterTry[1] >= 0 {
+                if barterTry == content.correct { solvedTick += 1 } else { failTick += 1 }
+            }
+        } label: {
+            Text(text.isEmpty ? "—" : text)
+                .font(.chein(.body, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .padding(.horizontal, 8)
+                .foregroundStyle(on ? Color(uiColor: .systemBackground) : Color.primary)
+                .background(on ? Color.primary : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var tryOrder: some View {
@@ -450,6 +681,11 @@ struct Studio2GamesWritePage: View {
         return Section {
             ForEach(Array(c.options.enumerated()), id: \.offset) { index, option in
                 Button {
+                    if row.outcomes {
+                        picked = [index]
+                        outcomeShown = c.outcomes.indices.contains(index) ? c.outcomes[index] : nil
+                        return
+                    }
                     guard picked.count < row.correct else { return }
                     if c.correct.contains(index) {
                         picked.insert(index)
@@ -472,19 +708,34 @@ struct Studio2GamesWritePage: View {
                 .opacity(missed.contains(index) ? 0.45 : 1)
                 .accessibilityAddTraits(picked.contains(index) ? .isSelected : [])
             }
+        } header: {
+            if let label = row.label { Text(label.text(lang)) }
+        } footer: {
+            if row.offsite, !picked.isEmpty || !missed.isEmpty {
+                Text((picked.count >= row.correct ? s2g("答对了。", "Right.") : s2g("不对，再试试", "Not that one")).text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+            } else if row.outcomes, let outcome = outcomeShown {
+                Text(outcome).font(.chein(.footnote))
+            }
         }
     }
 
-    private func tryGuess(number: Bool) -> some View {
+    private func tryGuess(number: Bool, code: String?) -> some View {
         Section {
             HStack(spacing: 10) {
+                if let code {
+                    Text(code).font(.chein(.title3, weight: .semibold)).fontDesign(.monospaced).foregroundStyle(.secondary).accessibilityHidden(true)
+                }
                 TextField(number ? "0" : s2g("打出答案", "Type the answer").text(lang), text: $guess)
-                    .keyboardType(number ? .decimalPad : .default)
-                    .textInputAutocapitalization(.never)
+                    .keyboardType(number ? .numberPad : .default)
+                    .textInputAutocapitalization(code == nil ? .never : .characters)
                     .autocorrectionDisabled()
                     .font(.chein(.title3, weight: .semibold))
                     .onSubmit { check(number) }
                     .accessibilityLabel(s2g("答案", "Answer").text(lang))
+                if number, !content.unit.isEmpty {
+                    Text(content.unit).font(.chein(.body)).foregroundStyle(.secondary)
+                }
                 Button(s2g("试试", "Check").text(lang)) { check(number) }
                     .buttonStyle(.cheinPrimary)
             }
@@ -498,7 +749,15 @@ struct Studio2GamesWritePage: View {
 
     private func check(_ number: Bool) {
         let c = model.content(gameID)
-        let ok = number ? Studio2GamesValidator.guessCounts(guess, content: c) : Studio2GamesValidator.answerMatches(guess, content: c)
+        let ok: Bool
+        if number {
+            ok = Studio2GamesValidator.guessCounts(guess, content: c)
+        } else if game.row(.answer)?.code != nil {
+            let g = guess.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            ok = !g.isEmpty && g == c.answer.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        } else {
+            ok = Studio2GamesValidator.answerMatches(guess, content: c)
+        }
         guessResult = ok
         if ok { solvedTick += 1 } else { failTick += 1 }
     }

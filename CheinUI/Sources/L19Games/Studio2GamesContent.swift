@@ -33,7 +33,9 @@ public struct Studio2GamesContent: Codable, Equatable, Sendable {
     public var answer = ""
     public var pool = ""
     public var options: [String] = []
-    /// Indexes into `options` that are right.
+    /// branch / profile: what happens after each choice, in the order of `options`.
+    public var outcomes: [String] = []
+    /// Indexes into `options` that are right. barter: the right row on each side, `[left, right]`.
     public var correct: [Int] = []
     /// In the right order.
     public var order: [String] = []
@@ -42,6 +44,10 @@ public struct Studio2GamesContent: Codable, Equatable, Sendable {
     /// Typed as text so a half-typed number is kept as it is.
     public var number = ""
     public var tolerance = ""
+    /// estimate: the unit of the number, for example 分钟.
+    public var unit = ""
+    /// jigsaw / imageGuess: one of `Studio2GamesCatalog.pictures`.
+    public var picture = ""
     public var count = 0
     /// Minutes after midnight.
     public var windowStart = 9 * 60
@@ -56,6 +62,7 @@ public struct Studio2GamesContent: Codable, Equatable, Sendable {
             switch row.kind {
             case .options:
                 content.options = row.fixed.isEmpty ? Array(repeating: "", count: row.range.lowerBound) : row.fixed.map { $0.text(lang) }
+                if row.outcomes { content.outcomes = Array(repeating: "", count: row.range.lowerBound) }
             case .order:
                 content.order = Array(repeating: "", count: row.range.lowerBound)
             case .pairs:
@@ -123,7 +130,15 @@ public enum Studio2GamesIssue: Equatable, Sendable {
     case numberRange(ClosedRange<Int>)
     case toleranceInvalid
     case countRange(ClosedRange<Int>)
-    case windowOrder
+    case windowSame
+    case textTooLong(Int)
+    case outcomeMissing
+    case codeMissing
+    case codeInvalid(ClosedRange<Int>)
+    case optionShowsCode
+    case markBothSides
+    case pictureMissing
+    case unitMissing
 
     public var copy: CheinCopy {
         switch self {
@@ -145,11 +160,19 @@ public enum Studio2GamesIssue: Equatable, Sendable {
         case .groupUnnamed: CheinCopy(zh: "两组都要起名", en: "Name both groups")
         case .groupEmpty: CheinCopy(zh: "两组都要放东西", en: "Put something in both groups")
         case .groupTotal(let r): CheinCopy(zh: "一共 \(r.lowerBound) 到 \(r.upperBound) 样", en: "\(r.lowerBound) to \(r.upperBound) things in all")
-        case .numberMissing: CheinCopy(zh: "写一个数", en: "Write a number")
+        case .numberMissing: CheinCopy(zh: "写一个整数", en: "Write a whole number")
         case .numberRange(let r): CheinCopy(zh: "\(r.lowerBound) 到 \(r.upperBound)", en: "\(r.lowerBound) to \(r.upperBound)")
-        case .toleranceInvalid: CheinCopy(zh: "误差写一个数", en: "Tolerance must be a number")
+        case .toleranceInvalid: CheinCopy(zh: "误差写一个整数", en: "Tolerance must be a whole number")
         case .countRange(let r): CheinCopy(zh: "\(r.lowerBound) 到 \(r.upperBound)", en: "\(r.lowerBound) to \(r.upperBound)")
-        case .windowOrder: CheinCopy(zh: "结束要晚于开始", en: "End after the start")
+        case .windowSame: CheinCopy(zh: "开始和结束不能相同", en: "Start and end must differ")
+        case .textTooLong(let n): CheinCopy(zh: "每项最多 \(n) 字，不能有 | 或换行", en: "One line, at most \(n) characters, no |")
+        case .outcomeMissing: CheinCopy(zh: "每个选择都要写选了之后", en: "Write what happens after each choice")
+        case .codeMissing: CheinCopy(zh: "写码的结尾", en: "Write the end of the code")
+        case .codeInvalid(let r): CheinCopy(zh: "结尾 \(r.lowerBound) 到 \(r.upperBound) 个字母或数字", en: "\(r.lowerBound) to \(r.upperBound) letters or digits")
+        case .optionShowsCode: CheinCopy(zh: "选项里不能有码", en: "Options must not show the code")
+        case .markBothSides: CheinCopy(zh: "两边各标一个对的", en: "Mark one right item on each side")
+        case .pictureMissing: CheinCopy(zh: "选一张图", en: "Choose a picture")
+        case .unitMissing: CheinCopy(zh: "写单位", en: "Write the unit")
         }
     }
 }
@@ -160,6 +183,31 @@ public enum Studio2GamesValidator {
     private static func hasRepeats(_ items: [String]) -> Bool {
         let filled = items.map(clean).filter { !$0.isEmpty }
         return Set(filled).count != filled.count
+    }
+
+    /// The studio engine's limit for every option, item and label, and for a branch outcome.
+    public static let textLimit = 80
+    public static let outcomeLimit = 300
+
+    /// One line, at most `limit` characters (Unicode scalars, as the engine counts), no "|" (the engine's separator).
+    static func badText(_ s: String, limit: Int = textLimit) -> Bool {
+        let t = clean(s)
+        return t.unicodeScalars.count > limit || s.contains("|")
+            || s.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }
+    }
+
+    /// Plain whole number without a leading zero ("0", "12"), as the engine reads it.
+    static func whole(_ s: String) -> Int? {
+        let t = clean(s)
+        guard !t.isEmpty, t.count <= 6, t.allSatisfy({ $0.isASCII && $0.isNumber }), t == "0" || t.first != "0" else { return nil }
+        return Int(t)
+    }
+
+    /// The scan code's ending in capitals, or nil when it is not 3–24 letters or digits.
+    static func codeEnding(_ s: String, range: ClosedRange<Int>) -> String? {
+        let t = clean(s).uppercased()
+        guard range.contains(t.count), t.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else { return nil }
+        return t
     }
 
     /// Plain non-negative decimal, as typed ("12", "3.5").
@@ -178,13 +226,19 @@ public enum Studio2GamesValidator {
         case .none:
             return nil
         case .answer:
+            if row.code != nil {
+                if clean(c.answer).isEmpty { return .codeMissing }
+                return codeEnding(c.answer, range: row.range) == nil ? .codeInvalid(row.range) : nil
+            }
             let answer = Array(clean(c.answer))
             if answer.isEmpty { return .answerMissing }
             if !row.range.contains(answer.count) { return .answerLength(row.range) }
+            if badText(c.answer) { return .textTooLong(textLimit) }
             if let poolRange = row.pool {
                 let pool = Array(c.pool.filter { !$0.isWhitespace && !",，、".contains($0) })
                 if Set(pool).count != pool.count { return .poolRepeats }
                 if !poolRange.contains(pool.count) { return .poolCount(poolRange) }
+                if pool.contains(where: { $0 == "|" || $0.unicodeScalars.count != 1 }) { return .textTooLong(textLimit) }
                 if answer.contains(where: { !pool.contains($0) }) { return .poolMissesAnswer }
             }
             return nil
@@ -192,7 +246,16 @@ public enum Studio2GamesValidator {
             if c.options.contains(where: { clean($0).isEmpty }) { return .emptyItem }
             if c.options.count < row.range.lowerBound { return .tooFew(row.range.lowerBound) }
             if c.options.count > row.range.upperBound { return .tooMany(row.range.upperBound) }
+            if c.options.contains(where: { badText($0) }) { return .textTooLong(textLimit) }
             if hasRepeats(c.options) { return .repeated }
+            if row.outcomes {
+                if c.outcomes.count != c.options.count || c.outcomes.contains(where: { clean($0).isEmpty }) { return .outcomeMissing }
+                if c.outcomes.contains(where: { badText($0, limit: outcomeLimit) }) { return .textTooLong(outcomeLimit) }
+            }
+            if row.offsite, !clean(c.answer).isEmpty {
+                let code = clean(c.answer).uppercased()
+                if c.options.contains(where: { $0.uppercased().contains(code) }) { return .optionShowsCode }
+            }
             let marked = Set(c.correct.filter { c.options.indices.contains($0) }).count
             switch row.correct {
             case 1 where marked == 0: return .noCorrect
@@ -205,6 +268,7 @@ public enum Studio2GamesValidator {
             if filled.count < row.range.lowerBound { return .tooFew(row.range.lowerBound) }
             if filled.count > row.range.upperBound { return .tooMany(row.range.upperBound) }
             if c.order.contains(where: { clean($0).isEmpty }) { return .emptyItem }
+            if c.order.contains(where: { badText($0) }) { return .textTooLong(textLimit) }
             if hasRepeats(filled) { return .repeated }
             return nil
         case .pairs:
@@ -213,10 +277,16 @@ public enum Studio2GamesValidator {
             if let levels = row.levels {
                 if c.pairs.contains(where: { clean($0.left).isEmpty }) { return .pairIncomplete }
                 if c.pairs.contains(where: { !levels.contains($0.level) }) { return .levelRange(levels) }
+                if c.pairs.contains(where: { badText($0.left) }) { return .textTooLong(textLimit) }
                 if hasRepeats(c.pairs.map(\.left)) { return .repeated }
             } else {
                 if c.pairs.contains(where: { clean($0.left).isEmpty || clean($0.right).isEmpty }) { return .pairIncomplete }
-                if hasRepeats(c.pairs.map(\.left)) || hasRepeats(c.pairs.map(\.right)) { return .repeated }
+                if c.pairs.contains(where: { badText($0.left) || badText($0.right) }) { return .textTooLong(textLimit) }
+                // The engine needs every text unique across both columns.
+                if hasRepeats(c.pairs.map(\.left) + c.pairs.map(\.right)) { return .repeated }
+            }
+            if row.pick {
+                guard c.correct.count == 2, c.pairs.indices.contains(c.correct[0]), c.pairs.indices.contains(c.correct[1]) else { return .markBothSides }
             }
             return nil
         case .groups:
@@ -225,17 +295,24 @@ public enum Studio2GamesValidator {
             let items = c.bins.map { $0.items.map(clean).filter { !$0.isEmpty } }
             if items.contains(where: \.isEmpty) { return .groupEmpty }
             if !row.range.contains(items[0].count + items[1].count) { return .groupTotal(row.range) }
+            if c.bins.contains(where: { badText($0.name) || $0.items.contains(where: { badText($0) }) }) { return .textTooLong(textLimit) }
             if hasRepeats(items[0] + items[1]) { return .repeated }
             return nil
         case .number:
-            guard let value = decimal(c.number) else { return .numberMissing }
-            if value < Double(row.range.lowerBound) || value > Double(row.range.upperBound) { return .numberRange(row.range) }
-            if !clean(c.tolerance).isEmpty, decimal(c.tolerance) == nil { return .toleranceInvalid }
+            let digits = clean(c.number)
+            guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), digits == "0" || digits.first != "0" else { return .numberMissing }
+            guard let value = whole(digits), row.range.contains(value) else { return .numberRange(row.range) }
+            if !clean(c.tolerance).isEmpty, whole(c.tolerance) == nil { return .toleranceInvalid }
+            if clean(c.unit).isEmpty { return .unitMissing }
+            if badText(c.unit) { return .textTooLong(textLimit) }
             return nil
         case .count:
             return row.range.contains(c.count) ? nil : .countRange(row.range)
         case .window:
-            return c.windowEnd > c.windowStart ? nil : .windowOrder
+            // The window may run past midnight; only the same start and end is wrong.
+            return c.windowEnd == c.windowStart ? .windowSame : nil
+        case .picture:
+            return Studio2GamesCatalog.picture(c.picture) == nil ? .pictureMissing : nil
         }
     }
 
