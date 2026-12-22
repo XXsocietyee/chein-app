@@ -257,13 +257,15 @@ import UIKit
     func privacyAgree() -> Bool {
         let policy = UsageConsentEnvironment.policy
         try? policy.agree(agreementChecked: true)
+        UsageConsentRecording.send()
         return policy.granted
     }
 
     /// MP disagreePrivacy: clears the stored choice; browsing stays available.
     /// Withdrawing also ends the location sessions that are running.
     func privacyDecline() {
-        UsageConsentEnvironment.policy.decline()
+        UsageConsentEnvironment.policy.decline(accountID: session.account?.id)
+        UsageConsentRecording.send()
         UsageConsentLocationGate.stopSessions()
     }
 

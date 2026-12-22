@@ -208,11 +208,14 @@ public struct L10TeamMemberData: Sendable, Equatable, Identifiable {
     public let id: Int
     public let name: String
     public let captain: Bool
+    /// This member is the signed-in account. False until the live source compares the member id with the account.
+    public let isMe: Bool
 
-    public init(id: Int, name: String, captain: Bool) {
+    public init(id: Int, name: String, captain: Bool, isMe: Bool = false) {
         self.id = id
         self.name = name
         self.captain = captain
+        self.isMe = isMe
     }
 }
 

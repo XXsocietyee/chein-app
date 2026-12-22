@@ -239,11 +239,6 @@
 /api/merchant/offer-withdrawal/request/withdraw
 /api/merchant/poi/detail
 /api/merchant/shop/apply
-/api/native/blacklist/current
-/api/native/blacklist/list
-/api/native/blacklist/receipt
-/api/native/blacklist/settle
-/api/native/blacklist/unblock
 /api/native/channels/read-through
 /api/native/device/enroll
 /api/native/device/enrollment-challenge
@@ -317,7 +312,6 @@
 /api/us/auth/apple/challenges
 /api/us/auth/apple/exchange
 /api/us/auth/session
-/api/user/follow-list
 /api/user/sms/send
 /api/welcome-screen/get
 /api/workshop/owned

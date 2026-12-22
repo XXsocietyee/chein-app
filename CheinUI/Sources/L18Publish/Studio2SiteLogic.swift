@@ -58,7 +58,7 @@ struct Studio2SiteHours: Codable, Equatable, Sendable {
     var filled: Set<Int> = []
     /// When the player arrives, in minutes after midnight (may pass 1440 = after midnight of that night).
     var arrive: Int
-    /// 非营业时间到访 (where to go when it is closed): optional.
+    /// 备选地点 (where to go when it is closed): optional.
     var rainPlace: String
     var standAt: String
     var wheelchair: Studio2SiteWheelchair?
@@ -92,7 +92,7 @@ enum Studio2SiteQuestion: String, Codable, CodingKeyRepresentable, CaseIterable,
             english ? ("Room for four?", "Fits", "Doesn't fit", "Room for four")
                 : ("可容纳四人？", "可容纳", "不可容纳", "容纳四人")
         case .sign:
-            english ? ("Opening hours posted?", "Posted", "Not marked", "Hours posted")
+            english ? ("Opening hours posted?", "Posted", "Not posted", "Hours posted")
                 : ("有营业时间标识？", "有标识", "未标注", "营业时间标识")
         case .wheelchair:
             english ? ("Wheelchair accessible?", "Accessible", "Not accessible", "Wheelchair access")

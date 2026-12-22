@@ -365,6 +365,17 @@ public struct L17LiveThemeDetail: Sendable {
     func l17SelfPlayPage(topicID: Int) -> AnyView?
     /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
+    /// US: what the main button of a route `l17Topic` read offers. Read while drawing, so a pass that becomes available
+    /// or is bought changes the button.
+    func l17StartOffer(topicID: Int) -> L17StartOffer
+    /// US: "Included in Chein Pass" stands where a price would.
+    func l17PassIncluded(topicID: Int) -> Bool
+    /// US: the pass sold through Apple is active for this member.
+    var l17PassHeld: Bool { get }
+    /// Creates the order without name and phone. One order per intent; a repeat after a lost answer is safe.
+    func l17Start(topicID: Int) async -> L17StartOutcome
+    /// The route after `.opened`; it owns its navigation, so the lane presents it as a sheet.
+    func l17StartedPage(topicID: Int) -> AnyView?
 }
 
 public extension L17TopicsData {

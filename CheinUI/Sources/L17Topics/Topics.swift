@@ -146,9 +146,9 @@ fileprivate enum L17TdDetailData {
         L17TdMerchant(id: "m2", name: L17Copy("老码头咖啡", "Old Dock Coffee"), perk: L17Copy("出示通行证拿铁减 8 元", "Show the pass, ¥8 off a latte"), desc: L17Copy("外滩边上的烘焙工坊", "A bakery by the Bund"), place: L17Copy("外滩信号塔", "Bund Signal Tower"), gift: L17Copy("咖啡券", "Coffee voucher"), symbol: "cup.and.saucer"),
         L17TdMerchant(id: "m3", name: L17Copy("大世界茶室", "Great World teahouse"), perk: L17Copy("免费续一壶茶", "A free refill of tea"), desc: L17Copy("钟声曾经传到的地方", "Where the bell once reached"), place: L17Copy("大世界", "The Great World"), gift: nil, symbol: "cup.and.heat.waves")
     ]
-    static func departNotes(for topic: L17Topic) -> [CheinCopy] {
+    static func departNotes(for topic: L17Topic, hidesPrices: Bool = false) -> [CheinCopy] {
         let cart = L17Cart(topicID: topic.id)
-        let prices = topic.price == 0 ? [L17Copy("请在场次页查看票种", "See session options for tickets")] : [
+        let prices: [CheinCopy] = hidesPrices ? [] : topic.price == 0 ? [L17Copy("请在场次页查看票种", "See session options for tickets")] : [
             L17Copy("标准单人票 ¥\(cart.unit)", "Standard solo ticket ¥\(cart.unit)"),
             L17Copy("双人同玩票 ¥\(cart.price(for: 1)) · 2 人同玩一张票", "Pair ticket ¥\(cart.price(for: 1)) · two people, one ticket")
         ]
@@ -202,6 +202,13 @@ struct L17TopicDetail: View {
     @State private var railIn = false
     @State private var selfPlay: L17SelfPlayPage?
     @State private var selfPlayRefusal: CheinCopy?
+    // US: start without a form, or the pass that opens the route (TopicStart.swift).
+    @State private var startRunning = false
+    @State private var startFailed = false
+    @State private var startedCount = 0
+    @State private var showsPass = false
+    /// Counts route reads: the offer belongs to the last one.
+    @State private var routeReads = 0
 
     @State private var topicID: String
 
@@ -242,6 +249,7 @@ struct L17TopicDetail: View {
 
     private func loadLive() async {
         guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return }
+        defer { routeReads += 1 }
         if L17LiveCache.topics[topicID] == nil || L17LiveCache.chapters[topicID] == nil { livePhase = "loading" }
         switch await provider.l17Topic(id: id) {
         case .loaded(let value):
@@ -276,7 +284,7 @@ struct L17TopicDetail: View {
         return !provider.l17SignedIn && !applied
     }
     private var signedOut: Bool { state == "signed-out" || liveSignedOut }
-    private var showsJourney: Bool { signedOut || ["normal", "route", "club-ended"].contains(state) || applied }
+    private var showsJourney: Bool { signedOut || startSample != nil || ["normal", "route", "club-ended"].contains(state) || applied }
     private var saved: Bool { session.favorited.contains(topic.id) }
 
     var body: some View {
@@ -326,8 +334,70 @@ struct L17TopicDetail: View {
             Button(L17Copy("知道了", "Got it").text(lang), role: .cancel) {}
         }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
+        .modifier(L17StartRouting(offer: startOffer, passHeld: passHeld, started: startedCount, showsPass: $showsPass,
+                                  startFailed: $startFailed, readAgain: { Task { await loadLive() } }))
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
+    }
+
+    // MARK: start (US)
+
+    private var startSample: L17StartSample? { L17Live.isLive ? nil : L17StartSample(rawValue: session.pageState) }
+
+    private var startOffer: L17StartOffer {
+        if let startSample { return startSample.offer }
+        _ = routeReads
+        guard liveMode, livePhase == "normal", !applied, let id = L17Live.serverID(topicID) else { return .unchanged }
+        return L17Live.provider?.l17StartOffer(topicID: id) ?? .unchanged
+    }
+
+    private var passIncluded: Bool {
+        if let startSample { return startSample.passIncluded }
+        _ = routeReads
+        guard liveMode, livePhase == "normal", !applied, let id = L17Live.serverID(topicID) else { return false }
+        return L17Live.provider?.l17PassIncluded(topicID: id) ?? false
+    }
+
+    private var passHeld: Bool { liveMode && L17Live.provider?.l17PassHeld == true }
+
+    private var startDidFail: Bool { startOffer == .start && !startRunning && (startFailed || startSample == .failed) }
+
+    private var startFace: L17StartFace? {
+        L17StartFace.of(startOffer, running: startRunning || startSample == .running, failed: startDidFail)
+    }
+
+    private func startRoute() {
+        guard !startRunning, startSample != .running else { return }
+        guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else {
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "applied" }
+            startedCount += 1
+            return
+        }
+        startRunning = true
+        startFailed = false
+        Task { @MainActor in
+            let outcome = await provider.l17Start(topicID: id)
+            switch outcome {
+            case .opened:
+                startedCount += 1
+                if let page = provider.l17StartedPage(topicID: id) { selfPlay = L17SelfPlayPage(id: id, page: page) }
+                else { await loadLive() }
+            case .refresh, .failed:
+                // The route may have closed, filled up or changed its offer meanwhile: show what it is now.
+                await loadLive()
+                if startOffer == .start { showStartFailed() }
+            case .signIn:
+                session.go(CheinLink.to("login"))
+            case .ignored:
+                break
+            }
+            startRunning = false
+        }
+    }
+
+    private func showStartFailed() {
+        startFailed = true
+        AccessibilityNotification.Announcement(L17StartCopy.failed.text(lang)).post()
     }
 
     // MARK: states
@@ -403,7 +473,7 @@ struct L17TopicDetail: View {
 
     private func handleMenu(_ pick: String?) {
         switch pick {
-        case "tdt-share": session.present(.share(shareText))
+        case "tdt-share": session.present(.share(shareText, friend: friendRequest))
         case "tdt-poster": openPoster()
         case "tdt-history": if !L17Live.isLive { session.presentFace(.history) }
         case "tdt-text": session.presentFace(.textSize)
@@ -461,6 +531,12 @@ struct L17TopicDetail: View {
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(topic.title.text(lang))\n\(posterLine.text(lang))"
+    }
+
+    /// What 发给朋友 sends: the live theme with its server id; nil for a sample theme.
+    private var friendRequest: CheinSendToChatRequest? {
+        guard liveMode, let id = L17Live.serverID(topicID) else { return nil }
+        return L17SendToChat.request(serverID: id, title: topic.title.text(lang), line: topicLine.text(lang), picture: topic.cover)
     }
 
     private var posterLine: CheinCopy {
@@ -600,7 +676,7 @@ struct L17TopicDetail: View {
                     code: posterCode,
                     live: liveMode,
                     onClose: { showsPoster = false },
-                    onShareTo: { session.present(.share(shareText)) },
+                    onShareTo: { session.present(.share(shareText, friend: friendRequest)) },
                     onPost: { session.go(CheinLink.to("post-compose")) },
                     onSaved: { saved in
                         if liveMode, let id = L17Live.serverID(topicID) { CheinUsage.data?.topicPosterSaved(id: id, saved: saved) }
@@ -667,6 +743,7 @@ struct L17TopicDetail: View {
         case "sold-out": return liveMode ? L17Copy("已售罄", "Sold out") : L17Copy("加场时提醒我", "Notify me")
         case "ended": return L17Copy("看看其他主题", "See other topics")
         default:
+            if startSample == .included { return L17Copy("查看场次", "See sessions") }
             if freeSelfPlay { return L17Copy("免费开玩", "Play free") }
             if topic.price == 0 { return L17Copy("免费报名", "Sign up free") }
             if liveMode { return L17Copy("查看场次", "See sessions") }
@@ -676,7 +753,7 @@ struct L17TopicDetail: View {
 
     /// Sold out and ended still dock an action (notify me / other topics); a loading prep and a live sold-out
     /// topic disable it.
-    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out") }
+    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) }
 
     private var ctaReason: CheinCopy? {
         switch state {
@@ -688,6 +765,13 @@ struct L17TopicDetail: View {
     }
 
     private func ctaAction() {
+        switch startOffer {
+        case .start: return startRoute()
+        case .getPass:
+            showsPass = true
+            return
+        case .unchanged: break
+        }
         if startsPlay { session.present(.prep); return }
         if applied { session.go(CheinLink.to("ticket-wallet")); return }
         switch state {
@@ -697,6 +781,7 @@ struct L17TopicDetail: View {
         case "offline": session.report(L17Copy("网络未连接，请稍后再试", "No connection. Please try again later"))
         default:
             if signedOut { session.go(CheinLink.to("login")); return }
+            if startSample == .included { session.present(.sessionPick); return }
             if freeSelfPlay { openSelfPlay(); return }
             // Priced live topics only browse sessions. The session sheet does not check out while live.
             if sells { session.present(topic.price == 0 ? .sessionPick : .buy) }
@@ -786,7 +871,7 @@ struct L17TopicDetail: View {
             .padding(.top, 4)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// The publisher name (avatar + name) shows only with a name; the rating only with a score.
@@ -805,7 +890,7 @@ struct L17TopicDetail: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(CheinPaper.card, in: CheinRadius.continuous(16))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, hasPublisher || topic.rating > 0 ? 6 : 14)
         } else if let status {
             HStack(spacing: 10) {
@@ -819,7 +904,7 @@ struct L17TopicDetail: View {
                 }
             }
             .font(.chein(.subhead, weight: .medium))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             // `.r2a-status` sits 18 pt under the hero text; the publisher row already holds a 44 pt hit height.
             .padding(.top, hasPublisher || topic.rating > 0 ? 0 : 18)
         }
@@ -889,7 +974,7 @@ struct L17TopicDetail: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CheinSpace.side)
                 // `.r2a-stats` sits 26 pt under the hero text; the publisher row already holds a 44 pt hit height.
                 .padding(.top, hasPublisher || topic.rating > 0 ? 10 : 26)
             }
@@ -941,7 +1026,7 @@ struct L17TopicDetail: View {
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("查看谁会去", "See who is going").text(lang)))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 22)
             if ended {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
@@ -953,7 +1038,7 @@ struct L17TopicDetail: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 8)
             }
             CheinPaperList {
@@ -1024,7 +1109,7 @@ struct L17TopicDetail: View {
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink2)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, 18)
             .padding(.bottom, 12)
             HStack(alignment: .top, spacing: 6) {
@@ -1046,7 +1131,7 @@ struct L17TopicDetail: View {
                     .accessibilityValue(Text(index < stampedStops ? L17Copy("已盖章", "Stamped").text(lang) : L17Copy("未盖章", "Not stamped").text(lang)))
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -1066,7 +1151,7 @@ struct L17TopicDetail: View {
                 .monospacedDigit()
                 .foregroundStyle(CheinPaper.ink2)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 18)
         .padding(.bottom, 12)
         HStack(alignment: .top, spacing: 6) {
@@ -1086,12 +1171,22 @@ struct L17TopicDetail: View {
                 .accessibilityLabel(Text(L17Copy("第\(index + 1)站，未盖章", "Stop \(index + 1), not stamped").text(lang)))
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` (system
     /// scroll edge on iOS 26, a fade into the page ground before it). A pushed page reserves no tab-bar space.
     private var dock: some View {
+        VStack(spacing: 8) {
+            if startDidFail || passIncluded { L17StartLine(failed: startDidFail) }
+            dockButtons
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    private var dockButtons: some View {
         HStack(spacing: 10) {
             if startsPlay {
                 // A bought ticket swaps ♡ for the 票夹 glass button.
@@ -1117,22 +1212,23 @@ struct L17TopicDetail: View {
                 .accessibilityAddTraits(saved ? .isSelected : [])
             }
             Button(action: ctaAction) {
-                HStack(spacing: 6) {
-                    if let ctaSymbol { Image(systemName: ctaSymbol) }
-                    // `¥39 · 购买`: en spaces keep the HTML's open gap around the middle dot.
-                    Text(ctaTitle.text(lang).replacingOccurrences(of: " · ", with: "\u{2002}·\u{2002}")).monospacedDigit()
+                if let startFace {
+                    L17StartLabel(face: startFace)
+                } else {
+                    HStack(spacing: 6) {
+                        if let ctaSymbol { Image(systemName: ctaSymbol) }
+                        // `¥39 · 购买`: en spaces keep the HTML's open gap around the middle dot.
+                        Text(ctaTitle.text(lang).replacingOccurrences(of: " · ", with: "\u{2002}·\u{2002}")).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(ctaTitle.text(lang)))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(ctaTitle.text(lang)))
             }
             .buttonStyle(CheinDockButtonStyle(.primary))
-            .disabled(ctaOff)
+            .disabled(ctaOff || startFace?.working == true)
             .opacity(ctaOff ? 0.4 : 1)
             .accessibilityIdentifier("topic.cta.primary")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
     }
 
     private var hairline: some View {
@@ -1416,7 +1512,7 @@ struct L17TopicDetail: View {
             .accessibilityValue(Text(notesOpen ? L17Copy("已展开", "Expanded").text(lang) : L17Copy("已收起", "Collapsed").text(lang)))
             if notesOpen {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(L17TdDetailData.departNotes(for: topic), id: \.zh) { note in
+                    ForEach(L17TdDetailData.departNotes(for: topic, hidesPrices: passIncluded), id: \.zh) { note in
                         Text("· " + note.text(lang))
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink2)

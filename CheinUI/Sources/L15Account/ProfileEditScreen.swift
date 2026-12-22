@@ -304,9 +304,7 @@ struct ProfileEditScreen: View {
     // The page inserts a 14 pt spacer in addition to the shared group margin.
     private func profileGroup<Rows: View>(_ index: Int, @ViewBuilder rows: () -> Rows) -> some View {
         let group = VStack(spacing: 0, content: rows)
-        return AccountGroup(rise: index) {
-            group.padding(.vertical, AccountMetrics.stackGap)
-        }
+        return AccountGroup(rise: index) { group }
         .padding(.top, index == 0 ? 0 : 14)
     }
 

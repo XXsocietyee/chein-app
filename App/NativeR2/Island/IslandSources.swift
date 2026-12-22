@@ -159,5 +159,6 @@ extension View {
 /// Reviewed mini-program page paths the island opens through `MPNotificationTapRouter.open(pagePath:)`.
 enum IslandRoutes {
     static let messageCenter = "subpackageB/pages/im/list/index"
-    static func coopInvite(id: Int) -> String { "pages/coop/invite-detail/index?inviteId=\(id)&box=received" }
+    static let coopInvitePage = "pages/coop/invite-detail/index"
+    static func coopInvite(id: Int) -> String { "\(coopInvitePage)?inviteId=\(id)&box=received" }
 }

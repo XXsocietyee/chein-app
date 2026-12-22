@@ -56,7 +56,7 @@ import XCTest
     func testNormalRootStartsWithoutAnyScoreOrReputationSource() async throws {
         let f = try fixture(), session = await f.boot()
         XCTAssertNil(session.memberScoreReadIdentity.approvalRevision); XCTAssertNil(session.makeMemberScoreAppealListClient())
-        XCTAssertTrue(f.wire.requests.isEmpty); XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
+        XCTAssertTrue(f.wire.requests.isEmpty)
     }
     func testNormalHostListReputationAndOriginalDetailUseOnlyGET() async throws {
         let f = try fixture(), session = await f.boot(); _ = try f.approve(session)
@@ -143,6 +143,5 @@ import XCTest
         let before = f.defaults.dictionaryRepresentation(), token = f.vault.value
         let client = try XCTUnwrap(session.makeMemberScoreAppealListClient()); _ = try await client.list(); _ = try await client.reputation()
         XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: f.defaults.dictionaryRepresentation())); XCTAssertEqual(f.vault.value, token)
-        XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
     }
 }

@@ -196,6 +196,7 @@ final class InFlightReadCoalescerTests: XCTestCase {
                 return 1
             }
         }
+        while reads.waiterCount("k") < 2 { await Task.yield() } // the second call has joined before the read fails
         pause.resume()
         let firstResult = await first.result
         let secondResult = await second.result

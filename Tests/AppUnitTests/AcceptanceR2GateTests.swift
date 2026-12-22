@@ -198,6 +198,12 @@ import Core
         if parts[0] == "POST" {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = Data("{}".utf8)
+            // Server #438 blacklist writes (12-22 b): the route's own audit reason and the `NativeBlacklistCommand` body.
+            if parts[1].hasPrefix("/api/native/blacklist/") {
+                request.setValue(parts[1].hasSuffix("/settle") ? "SELF_CONFIRMED_SETTLE" : "SELF_CONFIRMED_UNBLOCK",
+                                 forHTTPHeaderField: "X-Audit-Log-Reason")
+                request.httpBody = Data(#"{"expected_block_id":30,"peer_id":9,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#.utf8)
+            }
         }
         return request
     }

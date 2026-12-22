@@ -30,6 +30,10 @@ import L17Topics
         self.session = session
     }
 
+    /// For `AppSession+SelfPlayStart.swift`.
+    var startSession: AppSession? { session }
+    func readTopic(_ id: Int) -> TopicDetail? { details[id] }
+
     var l17SignedIn: Bool {
         guard let session else { return false }
         return session.account != nil && session.walletHistoryReader.scope != nil
@@ -275,6 +279,7 @@ extension L17TopicsLive {
         do {
             let detail: TopicDetail = try await reader.topicDetail(id: id)
             details[id] = detail
+            SelfPlayStartRuntime.shared(for: session).read(detail)
             return .loaded(L17TopicsLiveFormat.topic(detail))
         } catch {
             if (error as? APIError) == .httpStatus(404) || (error as? TopicReadFailure) == .unavailable { return .empty }

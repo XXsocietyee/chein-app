@@ -1,0 +1,188 @@
+import CheinDesign
+import CheinRoute
+import Foundation
+
+// MARK: - club-calendar: `POST /api/club/calendar/sessions`
+//
+// Review on #792 / #794 (12-22): every row gets five optional fields — `coverUrl`, `placeName`, `myReply`
+// (`GOING` or null), `attended` (true / false / null) and `timeZone` (IANA). Not on a server yet; decoded as optional.
+// The route's decoder in Core (`Core/ClubCalendarSessions.swift`) is shared and does not decode them, so the page asks
+// the app (`ClubDatesSessionsData`) for each month's `data` object as bytes and reads the rows itself. Without a
+// registered provider the page keeps `L08ClubsData.clubEvents`.
+//
+// Missing or null always means: do not show it. No cover → the plain grey digits, never a stock picture.
+// `attended == false` shows nothing (no reproach). The dates are the event's wall-clock text: they are read and shown
+// in one zone per event — `timeZone` when the server sends it, else Asia/Shanghai — never in the phone's zone.
+
+/// The calendar month read. The app registers it with `CheinData.register(ClubDatesSessionsData.self, …)`.
+@MainActor
+public protocol ClubDatesSessionsData: AnyObject {
+    /// The `data` object of `POST /api/club/calendar/sessions` for `clubId` and `month` ("yyyy-MM"), as JSON bytes.
+    /// Fail with `ClubDatesSessionsFail.signedOut` / `.membersOnly` / `.gone` when the server says so.
+    func clubDatesSessions(clubID: String, month: String) async -> CheinLoad<Data>
+}
+
+/// Failure messages a `ClubDatesSessionsData` provider uses so the page can show the right state.
+public enum ClubDatesSessionsFail {
+    public static let signedOut = "club-dates.signed-out"
+    /// 这个俱乐部只对成员开放
+    public static let membersOnly = "club-dates.members-only"
+    /// 俱乐部不存在
+    public static let gone = "club-dates.gone"
+}
+
+/// What one month read gave.
+enum ClubDatesMonthRead: Equatable {
+    case rows([ClubDatesSession])
+    case empty
+    /// `ClubDatesSessionsFail` message, or nil for any other failure (also a response for another club or month).
+    case failed(String?)
+}
+
+/// One session row as the server sends it; every new field optional.
+struct ClubDatesSession: Equatable {
+    enum State: String { case published = "PUBLISHED", unpublished = "UNPUBLISHED", cancelled = "CANCELLED" }
+
+    var activityID: Int
+    var name: String?
+    /// Wall-clock text, "yyyy-MM-dd HH:mm:ss".
+    var startDate: String
+    var endDate: String?
+    var state: State
+    var coverURL: String?
+    var placeName: String?
+    /// "GOING" or nil.
+    var myReply: String?
+    var attended: Bool?
+    /// IANA name such as "Asia/Shanghai".
+    var timeZone: String?
+}
+
+enum ClubDatesSessions {
+    /// The row as a calendar item, or nil when its start cannot be read.
+    static func item(_ row: ClubDatesSession, now: Date) -> ClubDatesItem? {
+        let named = clean(row.timeZone).flatMap(TimeZone.init(identifier:))
+        let zone = named ?? ClubDatesRules.legacyZone
+        guard let start = parse(row.startDate, zone: zone) else { return nil }
+        let end = row.endDate.flatMap { parse($0, zone: zone) }
+        let ended = (end ?? start.addingTimeInterval(2 * 3600)) < now
+        let title = clean(row.name) ?? ""
+        let place = clean(row.placeName) ?? ""
+        let event = L08MeetEvent(
+            id: String(row.activityID), title: CheinCopy(zh: title, en: title), cover: clean(row.coverURL).flatMap(webURL) ?? "",
+            month: ClubDatesRules.string(start, "MM", .zh, zone: zone), day: ClubDatesRules.string(start, "dd", .zh, zone: zone),
+            dateLine: CheinCopy(zh: "", en: ""), timeLine: CheinCopy(zh: "", en: ""), rowLine: CheinCopy(zh: place, en: place),
+            place: CheinCopy(zh: place, en: place), address: CheinCopy(zh: "", en: ""),
+            going: nil, cap: nil, ended: ended, reply: row.myReply == "GOING" ? .going : nil, start: start, end: end,
+            topicState: ended ? "club-ended" : "club-session"
+        )
+        return ClubDatesItem(event: event, cancelled: row.state == .cancelled, attended: ended ? row.attended : nil,
+                             timeZone: named, unpublished: row.state == .unpublished)
+    }
+
+    /// The rows of one month's `data` object. Nil when the response is not for this club and month or a required
+    /// field is broken (the page then shows no half list). Optional fields that are missing, null or of the wrong type
+    /// are simply not shown.
+    static func decode(_ data: Data, clubID: String, month: String) -> [ClubDatesSession]? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard text(object["clubId"]) == clubID, object["month"] as? String == month,
+              let rows = object["sessions"] as? [[String: Any]] else { return nil }
+        var out: [ClubDatesSession] = []
+        for row in rows {
+            guard let id = int(row["activityId"]), id > 0,
+                  let start = row["startDate"] as? String, start.hasPrefix(month),
+                  let state = ClubDatesSession.State(rawValue: (row["state"] as? String) ?? "PUBLISHED") else { return nil }
+            out.append(ClubDatesSession(
+                activityID: id, name: row["name"] as? String, startDate: start, endDate: row["endDate"] as? String,
+                state: state, coverURL: row["coverUrl"] as? String, placeName: row["placeName"] as? String,
+                myReply: row["myReply"] as? String, attended: row["attended"] as? Bool, timeZone: row["timeZone"] as? String
+            ))
+        }
+        return out
+    }
+
+    /// One provider answer for one month.
+    static func read(_ load: CheinLoad<Data>, clubID: String, month: String) -> ClubDatesMonthRead {
+        switch load {
+        case .loaded(let data):
+            guard let rows = decode(data, clubID: clubID, month: month) else { return .failed(nil) }
+            return .rows(rows)
+        case .empty: return .empty
+        case .failed(let message): return .failed(message)
+        case .loading: return .failed(nil)
+        }
+    }
+
+    /// The phone's zone in a Gregorian calendar: the server's month keys are Gregorian ("2026-12"), whatever calendar
+    /// the phone uses (Buddhist or Japanese would give "2569-12" / "0008-12").
+    static var phoneCalendar: Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = .current
+        return value
+    }
+
+    /// The months the page asks for: two back, this one and three ahead ("yyyy-MM", Gregorian, in the phone's zone).
+    static func months(around now: Date, calendar: Calendar = phoneCalendar) -> [String] {
+        (-2...3).compactMap { offset in
+            guard let date = calendar.date(byAdding: .month, value: offset, to: now) else { return nil }
+            return monthKey(date, calendar: calendar)
+        }
+    }
+
+    /// The month key ("yyyy-MM") of `date`, always Gregorian (any other calendar is read as Gregorian in its zone).
+    static func monthKey(_ date: Date, calendar: Calendar = phoneCalendar) -> String? {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let parts = gregorian.dateComponents([.year, .month], from: date)
+        guard let year = parts.year, let month = parts.month else { return nil }
+        return String(format: "%04d-%02d", year, month)
+    }
+
+    /// The month an item was read for: the key it is kept under, not the phone's month of its date (an event on
+    /// 1 January 08:00 in Shanghai is still 31 December on a phone in the US).
+    static func readMonth(of id: String, in months: [String: [ClubDatesItem]]) -> String? {
+        months.first { $0.value.contains { $0.id == id } }?.key
+    }
+
+    /// The page state for a failed read: a known failure's state, or the error page.
+    static func state(for message: String?) -> String {
+        switch message {
+        case ClubDatesSessionsFail.signedOut?: return "signed-out"
+        case ClubDatesSessionsFail.membersOnly?: return "members-only"
+        case ClubDatesSessionsFail.gone?: return "gone"
+        default: return "error"
+        }
+    }
+
+    /// Wall-clock text read in `zone`.
+    static func parse(_ text: String, zone: TimeZone) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
+        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text) { return date }
+        }
+        return nil
+    }
+
+    private static func int(_ value: Any?) -> Int? {
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return number.intValue }
+        if let text = value as? String { return Int(text) }
+        return nil
+    }
+
+    private static func text(_ value: Any?) -> String? {
+        if let number = int(value) { return String(number) }
+        return value as? String
+    }
+
+    private static func clean(_ text: String?) -> String? {
+        guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    private static func webURL(_ text: String) -> String? {
+        text.hasPrefix("https://") || text.hasPrefix("http://") ? text : nil
+    }
+}

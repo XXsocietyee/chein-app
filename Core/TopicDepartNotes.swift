@@ -72,7 +72,14 @@ public enum TopicDepartNotes {
 
     /// The 「出发前」 rows for this route, in MP order: prices, what is included, pause/resume,
     /// the finishing badge and coupon, then the practical lines from the description.
-    public static func items(for topic: TopicDetail) -> [Item] {
+    /// `hidesPrices`: a pass includes the route (US), so no single price is listed.
+    public static func items(for topic: TopicDetail, hidesPrices: Bool = false) -> [Item] {
+        let all = allItems(for: topic)
+        guard hidesPrices else { return all }
+        return all.filter { if case .price = $0 { return false } else { return true } }
+    }
+
+    private static func allItems(for topic: TopicDetail) -> [Item] {
         var out: [Item] = []
         // MP buyOptions: the self-play pass first (one person), then session tickets, which only count
         // when the route has sessions (`activityList`). Same-name tickets fold into one 起 price.

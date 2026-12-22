@@ -60,6 +60,7 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                     },
                     reviewOwner: session.contextualReviews?.coordinator(.topic(id)),
                     guestSignIn: session.account == nil ? { promptGuestSignIn() } : nil,
+                    startHost: .live(session),
                     selfPlayDestination: { AnyView(SessionTopicSelfPlayView(session: session, topic: $0, ticketSource: ticketSource)) },
                     selfPlayOffered: { _ in session.topicSelfPlayOnSale },
                     ticketWalletDestination: { topicID in

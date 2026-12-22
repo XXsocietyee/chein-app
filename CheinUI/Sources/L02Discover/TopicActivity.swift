@@ -172,17 +172,27 @@ struct L02TopicList: View {
     }
 
     private var chipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(chipList.enumerated()), id: \.offset) { index, item in
-                    L02TAPaperChip(title: item.text(lang), isOn: chip == index) {
-                        guard chip != index else { return }
-                        withAnimation(CheinMotion.push) { chip = index }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(chipList.enumerated()), id: \.offset) { index, item in
+                        L02TAPaperChip(title: item.text(lang), isOn: chip == index) {
+                            guard chip != index else { return }
+                            withAnimation(CheinMotion.push) { chip = index }
+                        }
+                        .id(index)
                     }
                 }
+                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.vertical, 2)
             }
-            .padding(.horizontal, L02TALayout.paperSide)
-            .padding(.vertical, 2)
+            // The selected chip stays in view (a chip past the edge scrolls in when picked or when the row reloads).
+            .onChange(of: chip) { _, index in
+                withAnimation(CheinMotion.push) { proxy.scrollTo(index, anchor: .center) }
+            }
+            .onChange(of: chipList.count) { _, _ in
+                proxy.scrollTo(chip, anchor: .center)
+            }
         }
     }
 
@@ -295,12 +305,16 @@ struct L02TopicList: View {
                     .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // `.a1-trow .pr`: ¥39 / 免费 (no 起 on this list).
-                Text(listPrice(topic))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
-                    .fixedSize()
+                // `.a1-trow .pr`: ¥39 / 免费 (no 起 on this list); nothing when the server sent no price.
+                if let price = Self.listPrice(topic, lang) {
+                    Text(price)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinPaper.ink)
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
             .padding(.vertical, 12)
             .padding(.horizontal, L02TALayout.paperSide)
@@ -317,12 +331,16 @@ struct L02TopicList: View {
         }
         .buttonStyle(L02TAPaperRowStyle())
         .accessibilityIdentifier("topic.card")
-        .accessibilityLabel(Text("\(topic.title.text(lang))，\(topic.sub.text(lang))，\(topic.priceText(lang))"))
+        // The row is one Button, so one VoiceOver element: title, line and the price only when there is one.
+        .accessibilityLabel(Text(([topic.title.text(lang), topic.sub.text(lang)] + [Self.listPrice(topic, lang)].compactMap { $0 })
+            .filter { !$0.isEmpty }
+            .joined(separator: lang == .en ? ", " : "，")))
         .accessibilityHint(Text(CheinCopy(zh: "打开主题详情", en: "Opens theme details").text(lang)))
     }
 
-    private func listPrice(_ topic: L02Topic) -> String {
-        if topic.unknownPrice { return topic.priceText(lang) }
+    /// ¥39 / 免费, or nil for a theme without a price (never ¥0 or 免费 for "unknown").
+    static func listPrice(_ topic: L02Topic, _ lang: CheinLang) -> String? {
+        if topic.unknownPrice { return nil }
         return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
     }
 

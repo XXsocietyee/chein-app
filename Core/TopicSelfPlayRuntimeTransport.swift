@@ -24,6 +24,7 @@ import FoundationNetworking
         guard request.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("application/json") == true,
               let body = try? JSONDecoder().decode([String: ProjectEditJSON].self, from: data) else { return false }
         if url == baseURL.appendingPathComponent("api/registration/create") {
+            if body["contactless"] != nil { return TopicSelfPlayStartIntent.validates(body) }
             guard Set(body.keys) == ["ownerType", "ownerId", "realName", "phone", "isUsePoint", "payChannel", "requestId"],
                   body["ownerType"]?.integer == 1, body["isUsePoint"]?.integer == 0, body["payChannel"]?.text == "APP",
                   let id = body["ownerId"]?.integer.flatMap(SelfPlayTopicID.init(rawValue:)),

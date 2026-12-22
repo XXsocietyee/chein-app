@@ -25,15 +25,14 @@ extension CheinPaper {
     public static let roamBlue = CheinPalette.player.textTertiary
     public static let roamOrange = CheinPalette.player.warning
     public static let roamTag = CheinPalette.player.textSecondary
-    /// The 20 pt page margin of the 朱印 pages (`.a1-list` / `.a1-head` margin).
-    public static let side: CGFloat = 20
+    /// The page margin of the 朱印 pages (`.a1-list` / `.a1-head`).
+    public static let side = CheinPaperMetric.side
 }
 
 extension Font {
     /// `font: 700–800 Npx var(--sysd)` display numbers (64 pt stamp-book count, 28 pt stats); scales with `style`.
-    /// The system face stands in whenever the display name is not installed.
     public static func cheinNumber(_ size: CGFloat, relativeTo style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
-        .custom("SFProDisplay-Bold", size: size, relativeTo: style).weight(weight)
+        .cheinFigure(size, weight: weight, relativeTo: style)
     }
 }
 

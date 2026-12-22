@@ -139,18 +139,20 @@ public struct L15LoginPasswordForm: View {
 
     public var body: some View {
         ScrollView {
-            AccountLargeTitle(title: LoginPasswordCopy.title)
-            VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
-                if let maskedPhone { phoneRow(maskedPhone) }
-                codeRow
-                CheinPasswordField(hub.text(LoginPasswordCopy.newPassword), text: password, isNew: true, prompt: hub.text(LoginPasswordCopy.prompt),
-                                   error: passwordError.map(hub.text), submitLabel: .done) { if canSave { save() } }
-                    .disabled(saving)
-                    .accessibilityIdentifier("loginPassword.new")
-                CheinFormDockSlot()
+            VStack(spacing: 0) {
+                AccountLargeTitle(title: LoginPasswordCopy.title)
+                VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                    if let maskedPhone { phoneRow(maskedPhone) }
+                    codeRow
+                    CheinPasswordField(hub.text(LoginPasswordCopy.newPassword), text: password, isNew: true, prompt: hub.text(LoginPasswordCopy.prompt),
+                                       error: passwordError.map(hub.text), submitLabel: .done) { if canSave { save() } }
+                        .disabled(saving)
+                        .accessibilityIdentifier("loginPassword.new")
+                    CheinFormDockSlot()
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
         }
         .scrollDismissesKeyboard(.interactively)
         .cheinFormDock {

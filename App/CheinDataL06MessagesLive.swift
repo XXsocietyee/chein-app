@@ -325,7 +325,9 @@ enum L06MessagesLiveTime {
 enum L06MessagesLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any L06MessagesData).self, L06MessagesLive(session: session))
-        CheinData.register((any U3ChatLiveData).self, U3ChatLiveAdapter(session: session))
+        let chat = U3ChatLiveAdapter(session: session)
+        CheinData.register((any U3ChatLiveData).self, chat)
+        CheinData.register((any U3SendToChatData).self, U3SendToChatLive(chat: chat))
     }
 }
 
@@ -1052,5 +1054,141 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if failure.httpStatus == 404 || failure.code == 404 { return .missing }
         }
         return .network
+    }
+}
+
+// MARK: - 发给朋友
+
+extension U3ChatLiveAdapter {
+    /// The chats 发给朋友 lists, in the server's order: people and groups this account may write to. Not the assistant, not
+    /// a merchant, and not a team: a team's chat belongs to its game. Nil when the list could not be read.
+    func receivers() async -> [U3SendToChatChat]? {
+        sync()
+        guard let session, session.account != nil else { return nil }
+        let captured = accountKey
+        guard let list = try? await session.messagingReader.messagingConversations(), still(captured) else { return nil }
+        rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        rowsReadAt = Date()
+        return list.compactMap { row in
+            guard row.kind == .direct || row.kind == .group,
+                  IMConversationReplyPolicy(conversationID: row.id, conversation: row).permitsReply,
+                  session.messageSender(for: row.id) != nil else { return nil }
+            let chat = Self.conversation(row)
+            let name = chat.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard chat.kind != .team, !name.isEmpty else { return nil }
+            return U3SendToChatChat(id: String(row.id), name: name, isGroup: chat.kind == .group,
+                                    picture: chat.avatar.map { .remote($0) })
+        }
+    }
+}
+
+/// Live data for 发给朋友 (`U3SendToChatModel`), on the chat adapter above: a theme goes as the route card the chat page
+/// sends, an event or a club as its name and link. No new endpoint. A message without an answer is only ever checked and
+/// sent again by the chat engine, which reads the receipt first, so nothing arrives twice.
+@MainActor
+final class U3SendToChatLive: U3SendToChatData {
+    /// One message on its way: the engine's client id, and whether a send ever went without an answer.
+    private struct Step {
+        var engineID: String?
+        var unanswered = false
+        var done = false
+    }
+
+    /// One sheet message (its client id is the key): the card or text, then the optional line under a card.
+    private struct Job {
+        var main = Step()
+        var note = Step()
+    }
+
+    private let chat: U3ChatLiveAdapter
+    private var jobs: [String: Job] = [:]
+    private var jobsAccount = ""
+    private var sendsRoutes = true
+
+    init(chat: U3ChatLiveAdapter) {
+        self.chat = chat
+    }
+
+    var isSignedIn: Bool { chat.isSignedIn }
+    /// Not known before a request; a failed one says so itself.
+    var isOffline: Bool { false }
+    var cards: U3SendToChatCards { U3SendToChatCards(route: sendsRoutes) }
+    /// No friend-and-group search endpoint in 1.0: the field filters the chats already read.
+    var searchesServer: Bool { false }
+
+    func recentChats(limit: Int) async throws -> [U3SendToChatChat] {
+        guard let chats = await chat.receivers() else { throw URLError(.cannotLoadFromNetwork) }
+        let shown = Array(chats.prefix(limit))
+        if let first = shown.first.flatMap({ Int($0.id) }) {
+            sendsRoutes = chat.attach(conversationID: first, kind: .direct).route
+        }
+        return shown
+    }
+
+    func searchChats(_ query: String) async throws -> [U3SendToChatChat] { [] }
+
+    func send(_ message: U3SendToChatOutgoing) async -> U3SendToChatOutcome {
+        guard let id = Int(message.conversationID), id > 0, chat.isSignedIn else { return .failed }
+        if jobsAccount != chat.accountKey {
+            jobsAccount = chat.accountKey
+            jobs = [:]
+        }
+        // The engine sends only into a chat whose newest page it has read.
+        guard case .loaded = await chat.latest(conversationID: id, fresh: false) else { return .failed }
+        var job = jobs[message.clientID] ?? Job()
+        let outcome = await run(&job, message, id)
+        jobs[message.clientID] = outcome == .sent ? nil : job
+        return outcome
+    }
+
+    /// The engine's own retry reads the receipt first (`send`, same client id), so nothing is claimed here.
+    func arrived(_ message: U3SendToChatOutgoing) async -> Bool? { nil }
+
+    private func run(_ job: inout Job, _ message: U3SendToChatOutgoing, _ id: Int) async -> U3SendToChatOutcome {
+        switch message.payload {
+        case .route(let topicID):
+            guard let topic = Int(topicID), topic > 0 else { return .failed }
+            let card = U3ChatLiveAttachment.route(U3ChatLiveRoute(topicID: topic, title: ""))
+            let outcome = await go(&job.main, first: { await self.chat.send(card, conversationID: id) },
+                                   again: { await self.chat.retryAttachment(clientID: $0, attachment: card, refused: $1, conversationID: id) })
+            guard outcome == .sent, let note = message.note else { return outcome }
+            return await say(note, &job.note, id)
+        case .text(let text):
+            return await say([message.note, text].compactMap { $0 }.joined(separator: "\n"), &job.main, id)
+        case .card, .picture:
+            // Not offered: the server takes no event or club card, and a chat picture is not forwarded in 1.0.
+            return .failed
+        }
+    }
+
+    private func say(_ text: String, _ step: inout Step, _ id: Int) async -> U3SendToChatOutcome {
+        await go(&step, first: { await self.chat.send(text: text, conversationID: id) },
+                 again: { await self.chat.retry(clientID: $0, text: text, refused: $1, conversationID: id) })
+    }
+
+    private func go(_ step: inout Step, first: () async -> U3ChatLiveSend,
+                    again: (String, Bool) async -> U3ChatLiveSend) async -> U3SendToChatOutcome {
+        if step.done { return .sent }
+        let answer: U3ChatLiveSend
+        if let engineID = step.engineID {
+            answer = await again(engineID, !step.unanswered)
+        } else if step.unanswered {
+            // It left the phone without an id to ask about (the account changed meanwhile): never sent a second time.
+            return .timedOut
+        } else {
+            answer = await first()
+        }
+        step.engineID = answer.clientID ?? step.engineID
+        switch answer.result {
+        case .sent:
+            step.done = true
+            return .sent
+        case .notConfirmed:
+            step.unanswered = true
+            return .timedOut
+        case .failed, .closed, .busy:
+            // `unanswered` stays once set: such a message is only checked by its id, never sent as a new one.
+            return .failed
+        }
     }
 }

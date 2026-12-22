@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -16,7 +17,7 @@ import FoundationNetworking
 /// path prefix: a community read names its one variable segment from the app's own closed list.
 public enum ReleaseReviewedRouteAdmission {
     /// The chengyin master commit these routes were checked against.
-    public static let masterCommit = "ebff74be80efde11523f51e900a09b373ed8b0a8"
+    public static let masterCommit = "d498bc17a0df919bd03edd68be787027958a1a3a"
 
     /// Paths the production route table admits by path. `GET /api/topic/publish-status`: ApiTopicStateKeyController
     /// `@RequestMapping("/api/topic")` `@GetMapping("/publish-status")`; already `.liveInProduction`.
@@ -105,7 +106,48 @@ public enum ReleaseReviewedRouteAdmission {
         // QA-192 设置 › 投诉建议 reads (ApiCoopController @RequestMapping("/api/coop") /complaint/topics /complaint/mine).
         "POST /api/coop/complaint/topics",
         "POST /api/coop/complaint/mine",
+        // Release route review 12-22 b, server #438 (chengyin master d498bc17). 关注 / 粉丝: ApiUmsMemberController
+        // @RequestMapping("/api/user") @GetMapping("/follow-list"), query `kind`, `cursor`, `limit` and nothing else; the
+        // server answers only the signed-in member's own list (`selectOwnFollowPage`).
+        "GET /api/user/follow-list",
+        // 黑名单 (ApiAuthorWriteReceiptController @RequestMapping("/api")): three GET reads with query parameters, and the
+        // two JSON POST writes that remove only the viewer's own block (adding stays on `api/im/block`). No money.
+        "GET /api/native/blacklist/list",
+        "GET /api/native/blacklist/current",
+        "GET /api/native/blacklist/receipt",
+        "POST /api/native/blacklist/unblock",
+        "POST /api/native/blacklist/settle",
     ]
+
+    /// Server #438 reads: a GET with no body, as `ProfileFollowListService` and `NativeBlacklistService` send them.
+    static let bodylessReads: Set<String> = Set([
+        "GET /api/user/follow-list",
+        "GET /api/native/blacklist/list",
+        "GET /api/native/blacklist/current",
+        "GET /api/native/blacklist/receipt",
+    ].compactMap(ReleaseReviewedRouteAdmission.key))
+
+    /// Server #438 writes (`consumes = "application/json"`, `@RequestHeader("X-Audit-Log-Reason")`): the reason each route
+    /// requires. The body is the `NativeBlacklistCommand` object, nothing else (`isBlacklistCommand`).
+    static let blacklistWriteReasons: [String: String] = Dictionary(uniqueKeysWithValues: [
+        ("POST /api/native/blacklist/unblock", "SELF_CONFIRMED_UNBLOCK"),
+        ("POST /api/native/blacklist/settle", "SELF_CONFIRMED_SETTLE"),
+    ].compactMap { (entry: (String, String)) -> (String, String)? in
+        ReleaseReviewedRouteAdmission.key(entry.0).map { ($0, entry.1) }
+    })
+
+    /// A JSON object of exactly `peer_id` and `expected_block_id` (positive integers, no bool or fraction) and `request_id`
+    /// (a UUID), at most 1 KB: the three fields the server reads, and the only body `NativeBlacklistCommand.body()` writes.
+    static func isBlacklistCommand(_ body: Data?) -> Bool {
+        guard let body, !body.isEmpty, body.count <= 1024,
+              let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              Set(fields.keys) == ["peer_id", "expected_block_id", "request_id"],
+              let id = fields["request_id"] as? String, UUID(uuidString: id) != nil,
+              let peer = fields["peer_id"] as? NSNumber, let expected = fields["expected_block_id"] as? NSNumber else { return false }
+        return [peer, expected].allSatisfy { (number: NSNumber) -> Bool in
+            CFGetTypeID(number) != CFBooleanGetTypeID() && number.int64Value > 0 && number.stringValue == String(number.int64Value)
+        }
+    }
 
     /// Community reads (ApiCommunityPostController, all `@GetMapping` under `/api/v1/community`). Server runtime flags:
     /// sys_config feature.flag.communityPostRead and feature.flag.communityPostPilotMembers. With a token these need the
@@ -166,7 +208,8 @@ public enum ReleaseReviewedRouteAdmission {
         guard let method, !relative.isEmpty, !relative.contains(".."), !relative.contains("//") else { return false }
         let entry = method.uppercased() + " " + ChinaReviewedRouteCapability.normalized(relative)
         guard signedInRoutes.contains(entry) else { return false }
-        if communityReads.contains(entry) { return body?.isEmpty ?? true }
+        if communityReads.contains(entry) || bodylessReads.contains(entry) { return body?.isEmpty ?? true }
+        if blacklistWriteReasons[entry] != nil { return isBlacklistCommand(body) }
         return true
     }
 
@@ -192,8 +235,13 @@ public enum ReleaseReviewedRouteAdmission {
         let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
         guard url.path.hasPrefix(base + "/") else { return false }
         let relative = String(url.path.dropFirst(base.count + 1))
-        if communityReads.contains((request.httpMethod ?? "GET").uppercased() + " " + ChinaReviewedRouteCapability.normalized(relative)),
+        let entry = (request.httpMethod ?? "GET").uppercased() + " " + ChinaReviewedRouteCapability.normalized(relative)
+        if communityReads.contains(entry) || bodylessReads.contains(entry) || blacklistWriteReasons[entry] != nil,
            request.httpBodyStream != nil { return false }
+        // Server #438 writes: JSON, the route's own audit reason, no query.
+        if let reason = blacklistWriteReasons[entry],
+           request.value(forHTTPHeaderField: "Content-Type") != "application/json"
+            || request.value(forHTTPHeaderField: "X-Audit-Log-Reason") != reason || url.query != nil { return false }
         return admitsSignedInRoute(relative: relative, method: request.httpMethod ?? "GET", body: request.httpBody)
     }
 }

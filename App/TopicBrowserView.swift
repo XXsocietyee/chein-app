@@ -13,6 +13,7 @@ struct TopicBrowserView: View {
     var publicMerchant: PublicMerchantHomeContext? = nil
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
     var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    var startHost: TopicStartHost? = nil
     var selfPlayDestination: ((TopicDetail) -> AnyView)? = nil
     /// release-readiness r3 run 15 (3.1.1): the build's self-play sale gate, passed to topic detail.
     var selfPlayOffered: ((TopicDetail) -> Bool)? = nil
@@ -117,7 +118,7 @@ struct TopicBrowserView: View {
         let maps = HomeFeedMapsLink.url(for: place)
         return VStack(alignment: .leading, spacing: 12) {
             NavigationLink {
-                TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination, selfPlayOffered: selfPlayOffered)
+                TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, startHost: startHost, selfPlayDestination: selfPlayDestination, selfPlayOffered: selfPlayOffered)
             } label: {
                 VStack(alignment: .leading, spacing: 12) {
                     QuestifyImageEntityCard(imageSource: item.imageURL, title: item.name,

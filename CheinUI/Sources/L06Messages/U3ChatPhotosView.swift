@@ -177,6 +177,7 @@ struct U3ChatPhotosView: View {
     @State private var openedFromRoute = false
     /// What to do on the page once the viewer has closed (cover `onDismiss`).
     @State private var afterClose: (@MainActor () -> Void)?
+    @State private var sendItem: U3SendToChatItem?
     @Namespace private var zoom
 
     init(route: L06Route) {
@@ -219,6 +220,7 @@ struct U3ChatPhotosView: View {
             )
             .environment(\.cheinLang, lang)
         }
+        .u3SendToChat(item: $sendItem)
     }
 
     /// 照片 + number. No number while loading, when empty, or when the list is built from loaded messages.
@@ -375,9 +377,9 @@ struct U3ChatPhotosView: View {
         viewing = nil
     }
 
-    /// 发给朋友: send-to-chat sends the picture again (not a link).
+    /// 发给朋友: the picker sends the picture again (not a link). From the viewer this runs once the viewer has closed.
     private func send(_ item: U3ChatPhotosItem) {
-        session.go("send-to-chat", context: ["photo": item.id, "message": item.messageID, "conversation": conversationID, "kind": "photo"])
+        sendItem = U3ChatPhotosCapability.sendItem(item, title: session.text(CheinCopy(zh: "照片", en: "Photo")))
     }
 
     /// 在聊天里看: back to the chat underneath if there is one (it jumps to the message), else open the chat there.

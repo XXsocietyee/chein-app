@@ -858,8 +858,9 @@ struct AccusationKit: View {
                 }
             }
             .animation(CheinMotion.glass, value: picked)
-            // QA-326: this kit only runs in the 玩法 gallery (KitHost), where a wrong accusation offers 重新作答.
-            Txt("已获证词 3 条 · 指错了可以重新指认", style: .footnote, role: .secondary)
+            // QA-326: no 指认后不能更改 here: this kit only runs in the 玩法 gallery (KitHost), where a wrong accusation
+            // offers 重新作答, and that button explains itself.
+            Txt("已获证词 3 条", style: .footnote, role: .secondary)
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: {
                     picked = nil

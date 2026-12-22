@@ -36,6 +36,12 @@ final class TopicDepartNotesTests: XCTestCase {
         XCTAssertEqual(TopicDepartNotes.split(value.introduction).story, "雾很大。")
     }
 
+    func testARouteIncludedInThePassListsNoPriceAndKeepsTheRest() throws {
+        let value = try topic(#"{"id":7,"name":"猫","selfPlay":1,"selfPlayPrice":30,"productType":1,"finishMedalName":"老街寻猫","activityList":[{"id":1,"name":"周六场"}],"omsTicketList":[{"id":1,"name":"单人票","price":29}]}"#)
+        XCTAssertEqual(TopicDepartNotes.items(for: value, hidesPrices: true), [.pauseResume, .badge(name: "老街寻猫")])
+        XCTAssertEqual(TopicDepartNotes.items(for: value).count, 4) // everybody else: both prices stay
+    }
+
     func testTicketsWithoutSessionsAreNotPricesAndMedalImageFallsBackToRouteName() throws {
         let value = try topic(#"{"id":7,"name":"猫","productType":1,"finishMedalImg":"medal.png","omsTicketList":[{"id":1,"name":"双人票","price":49,"teamSize":2}]}"#)
         XCTAssertEqual(TopicDepartNotes.items(for: value), [.pauseResume, .badge(name: "猫 · 通关")])

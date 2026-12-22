@@ -22,14 +22,17 @@ struct AddressListScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav()
             ScrollView {
-                AccountLargeTitle(
-                    title: C("参与人信息", "Attendee info"),
-                    subtitle: choosing ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
-                )
-                if phase == "refreshing" {
-                    AccountBanner(tone: .info, text: C("正在更新参与人信息…", "Updating participant info…"), busy: true)
+                VStack(spacing: 0) {
+                    AccountLargeTitle(
+                        title: C("参与人信息", "Attendee info"),
+                        subtitle: choosing ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
+                    )
+                    if phase == "refreshing" {
+                        AccountBanner(tone: .info, text: C("正在更新参与人信息…", "Updating participant info…"), busy: true)
+                            .padding(.bottom, CheinRadius.s)
+                    }
+                    bodyContent
                 }
-                bodyContent
             }
             if !["signed-out", "loading", "error", "retrying"].contains(phase), !showsEmpty {
                 CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
