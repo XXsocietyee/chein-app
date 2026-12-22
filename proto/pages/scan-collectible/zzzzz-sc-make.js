@@ -277,9 +277,11 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   const hh = (h) => (h === 24 ? '24:00' : h + ':00');
   const hoursText = (a, b) => (a < b ? `${hh(a)} 到 ${hh(b)}` : `${hh(a)} 到 次日 ${hh(b)}`);
   const md = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${+m[2]}月${+m[3]}日` : '选日子'; };
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const days = (a, b) => { const x = Date.parse(a + 'T00:00:00Z'); const y = Date.parse(b + 'T00:00:00Z'); return isNaN(x) || isNaN(y) ? NaN : Math.round((y - x) / 864e5); };
   function whenOK() {
-    if (D.when === 'b') { const n = days(D.from, D.to); if (isNaN(n)) return { ok: false, t: '选两个日子' }; if (n < 1) return { ok: false, t: '结束要晚于开始' }; if (n > MAX_DAYS) return { ok: false, t: `最长 ${MAX_DAYS} 天` }; return { ok: true, t: `${n} 天` }; }
+    // both ends count (从 1月20日 到 1月20日 = 1 天), as the native page and the server window (midnight to midnight)
+    if (D.when === 'b') { const d = days(D.from, D.to); if (isNaN(d)) return { ok: false, t: '选两个日子' }; const n = d + 1; if (n < 1) return { ok: false, t: '结束不能早于开始' }; if (n > MAX_DAYS) return { ok: false, t: `最长 ${MAX_DAYS} 天` }; if (days(today(), D.to) < 0) return { ok: false, t: '这几天已经过了' }; return { ok: true, t: `${n} 天` }; }
     if (D.when === 'c') { const [a, b] = D.h; if (a === b) return { ok: false, t: '开始和结束不能相同' }; return { ok: true, t: '' }; }
     return { ok: true, t: '' };
   }
@@ -301,10 +303,10 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
   const fileInput = '<input class="mk-file" type="file" accept=".usdz,.glb,model/vnd.usdz+zip,model/gltf-binary" tabindex="-1" aria-hidden="true" data-mk-file>';
   function check(kind) {
     const m = kind === 'preview' ? { file: '河畔铜壶 · 扫描', meta: 'USDZ · 8.2 MB · 在这台手机上做的' }
-      : kind === 'heavy' ? { file: D.model && D.model.kind === 'file' && D.model.file ? D.model.file : 'riverside-kettle-hd.usdz', meta: 'USDZ · 9.6 MB · 16.4 万个面' }
+      : kind === 'heavy' ? { file: D.model && D.model.kind === 'file' && D.model.file ? D.model.file : 'riverside-kettle-hd.usdz', meta: 'USDZ · 9.6 MB' }
         : kind === 'blocked' ? { file: S.badFile || 'riverside-kettle-raw.usdz', meta: S.badMeta || 'USDZ · 31.6 MB' }
           : { file: D.model && D.model.kind === 'file' ? D.model.file : 'riverside-kettle.glb', meta: D.model && D.model.kind === 'file' && D.model.mb ? `${/\.glb$/i.test(D.model.file) ? 'GLB' : 'USDZ'} · ${D.model.mb} MB` : 'GLB · 6.4 MB' };
-    const line = { heavy: '<b>面数偏多</b>，有些手机转起来会慢', blocked: `<b>超过 ${MAX_MB} MB</b>，换一个文件`, preview: '', import: '' }[kind];
+    const line = { heavy: '<b>文件偏大</b>，有些手机转起来会慢', blocked: `<b>超过 ${MAX_MB} MB 或不是 USDZ / GLB</b>，换一个文件`, preview: '', import: '' }[kind];
     const btn = kind === 'blocked' ? '<button class="mk-kb" data-mk="pick">换一个文件</button>'
       : `<button class="mk-kb" data-mk="use" data-file="${esc(m.file)}" data-kind="${kind === 'preview' ? 'scan' : 'file'}">用这个</button>${kind === 'preview' ? '<button class="mk-tbk" data-mk="rescan">再扫一次</button>' : '<button class="mk-tbk" data-mk="pick">换一个文件</button>'}`;
     return `<div class="sc-make mk-lt" data-sc-make><div class="mk-scroll"><div class="mk-in">${top(backBtn)}
@@ -529,7 +531,7 @@ void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.x;vec3 o=vec3(.17,-.10,5.2),d=normal
     const mb = Math.round(f.size / 1048576 * 10) / 10;
     if (!/^(usdz|glb)$/i.test(ext)) { S.badFile = f.name; S.badMeta = '只收 USDZ 和 GLB'; go('blocked'); return; }
     if (f.size > MAX_MB * 1048576) { S.badFile = f.name; S.badMeta = `${ext.toUpperCase()} · ${mb} MB`; go('blocked'); return; }
-    D.model = { file: f.name, mb, kind: 'file' }; save(); go('import');
+    D.model = { file: f.name, mb, kind: 'file' }; save(); go(f.size > MAX_MB * 1048576 * 0.8 ? 'heavy' : 'import');
   }
 
   function bind(root, ctx) {
