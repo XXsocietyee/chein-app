@@ -3,7 +3,11 @@
    name, description, imgArr (first picture), audioUrl, chapterLocked. Nothing is invented: no picture → the page
    starts with the title; no text → only the number and the title; no recording → no narration bar.
    It opens (1) by itself when the server unlocks a chapter during the run, and (2) from 章节, the list of chapters
-   already open. Locked chapters stay in the list, dimmed, with their title only when the server sends one.
+   already open. Opening by itself (owner review on #769): never over something the player is doing. Only when the
+   play page is in front and nothing else is open (no sheet, camera, answer field, dialog, other chapter) and no
+   narration is playing; otherwise the chapter waits and opens when the player is back on the free play page. If
+   several unlock at once only the newest opens; the others are in 章节. After a relaunch or a resumed run, chapters
+   that were already open never open again (the first read only learns what is open). Locked chapters stay in the list, dimmed, with their title only when the server sends one.
    Close is leading (full-screen cover) and returns to the play page. The reading position of every chapter is kept
    while the run is open. Narration never starts by itself and stops when the page closes.
    Sample texts below are the prototype's fixture (theme 一猫三主), not app data. Black, white and grey only. */
@@ -49,7 +53,7 @@
 .pc1-nar .md{flex:1;min-width:0}
 .pc1-nar .md b{font-size:14.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
 .pc1-nar .md em{font-style:normal;font-weight:500;color:#98989d;font-size:12.5px;font-variant-numeric:tabular-nums}
-.pc1-nar input{width:100%;margin:4px 0 0;accent-color:#fff;height:14px}
+.pc1-nar input{display:block;width:100%;margin:-8px 0 -12px;accent-color:#fff;height:44px;cursor:pointer;touch-action:none}
 .pc1-nar .sp{font-size:14px;font-weight:600;color:#fff;min-width:44px;min-height:44px;background:none;border:0;text-align:right}
 .pc1-list{padding:112px 16px 40px}
 .pc1-list .pc1-h{display:block;text-align:left;margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em;padding:0 4px 14px}
