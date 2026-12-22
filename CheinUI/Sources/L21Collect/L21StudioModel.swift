@@ -296,6 +296,8 @@ enum L21StudioFailure: Equatable, Sendable {
     case mediaInvalid(String)
     case badRequest(String)
     case limitReached
+    /// 422 COLLECTIBLE_THUMBNAIL_NOT_PNG at submit: the small picture must be a PNG (an older draft of ours).
+    case thumbnailNotPNG
     case stateConflict
     case versionConflict
     case inFlight
@@ -313,6 +315,7 @@ enum L21StudioFailure: Equatable, Sendable {
         case "COLLECTIBLE_MEDIA_INVALID": return .mediaInvalid(message)
         case "COLLECTIBLE_BAD_REQUEST": return .badRequest(message)
         case "COLLECTIBLE_LIMIT_REACHED": return .limitReached
+        case "COLLECTIBLE_THUMBNAIL_NOT_PNG": return .thumbnailNotPNG
         case "COLLECTIBLE_STATE_CONFLICT": return .stateConflict
         case "COLLECTIBLE_VERSION_CONFLICT": return .versionConflict
         case "COLLECTIBLE_IN_FLIGHT": return .inFlight

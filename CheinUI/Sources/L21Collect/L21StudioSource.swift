@@ -244,6 +244,8 @@ enum L21StudioSources {
     static let shop = L21StudioShop(id: "5", name: "河畔咖啡", timeZone: "Asia/Shanghai", cityName: "上海", districtName: "静安",
                                     lat: 31.2421, lng: 121.4605, coordSystem: "WGS84", radiusM: 100)
     var items: [L21StudioItem] = []
+    /// Small pictures the server refuses at submit (an older non-PNG upload).
+    var nonPNGThumbnails: Set<Int> = []
     private var byRequest: [String: Int] = [:]
     private var nextID = 42
     private let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
@@ -291,7 +293,10 @@ enum L21StudioSources {
     }
 
     func submit(itemID: Int, version: Int) async -> L21StudioResult<L21StudioItem> {
-        await move(itemID, version, from: [.draft, .rejected], to: .review)
+        if let item = items.first(where: { $0.id == itemID }), let picture = item.thumbnailAssetID, nonPNGThumbnails.contains(picture) {
+            return .failed(.thumbnailNotPNG)
+        }
+        return await move(itemID, version, from: [.draft, .rejected], to: .review)
     }
     func pause(itemID: Int, version: Int) async -> L21StudioResult<L21StudioItem> { await move(itemID, version, from: [.live], to: .paused) }
     func resume(itemID: Int, version: Int) async -> L21StudioResult<L21StudioItem> { await move(itemID, version, from: [.paused], to: .live) }

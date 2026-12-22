@@ -182,6 +182,11 @@ import Foundation
         busy = true
         note = nil
         defer { busy = false; save() }
+        await steps(thumbnail: thumbnail, again: true)
+    }
+
+    /// `again`: one more round is allowed when the server refuses an old (non-PNG) small picture.
+    private func steps(thumbnail: () async -> URL?, again: Bool) async {
         // 1 · the model and one small picture of it. Capture pictures never go up.
         if draft.modelAssetID == nil || draft.thumbnailAssetID == nil, let model = draft.model {
             let url = L21StudioFiles.url(for: model.relativePath)
@@ -244,6 +249,16 @@ import Foundation
         // 3 · submit
         guard let id = draft.itemID, let version = draft.version else { return }
         switch await source.submit(itemID: id, version: version) {
+        case .failed(.thumbnailNotPNG) where again:
+            // Only an older draft of ours can carry a non-PNG picture: make it again from the model and send once
+            // more, without asking. Without the model file it has to be chosen again.
+            draft.thumbnailAssetID = nil
+            save()
+            guard draft.model != nil else {
+                note = lang("小图要重新做，请重新选模型", "The small picture has to be made again. Choose the model again.")
+                return
+            }
+            return await steps(thumbnail: thumbnail, again: false)
         case .failed(let f):
             return fail(f)
         case .done(let item):
@@ -383,6 +398,7 @@ import Foundation
         case .stateConflict, .versionConflict, .notFound: return lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")
         case .inFlight: return lang("上一次还在交，稍后再试", "The last one is still on its way; try again shortly")
         case .offline: return lang("没连上网络，再试一次", "No connection; try again")
+        case .thumbnailNotPNG: return lang("小图要重新做，请重新选模型", "The small picture has to be made again. Choose the model again.")
         }
     }
 

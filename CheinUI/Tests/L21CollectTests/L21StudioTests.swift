@@ -691,3 +691,47 @@ private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
     #expect(later.draft.model?.displayName == "kept")
 }
 #endif
+
+// MARK: server 035ce16b5 · COLLECTIBLE_THUMBNAIL_NOT_PNG
+
+#if DEBUG
+@MainActor private func oldPictureDraft(withModel: Bool) -> L21StudioDraft {
+    var draft = filledDraft()
+    draft.model = withModel ? L21StudioModelFile(relativePath: "x/model.usdz", displayName: "kettle", bytes: 1_000, origin: .scan) : nil
+    draft.modelAssetID = 100
+    draft.thumbnailAssetID = 999
+    return draft
+}
+
+@MainActor @Test func anOldNonPNGPictureIsMadeAgainOnceWithoutAsking() async {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-png-send-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let sample = L21StudioSample()
+    sample.nonPNGThumbnails = [999]
+    let flow = L21StudioFlow(initial: "details", source: sample, store: L21StudioDraftStore(directory: folder), canScan: false,
+                             builder: L21StudioBuilder(), now: { date("2026-12-22T04:00:00Z") })
+    await flow.load(routeByServer: false)
+    flow.draft = oldPictureDraft(withModel: true)
+    var made = 0
+    await flow.send { made += 1; return folder.appendingPathComponent("thumbnail.png") }
+    #expect(made == 1)
+    #expect(sample.items.first?.thumbnailAssetID == 101)
+    #expect(sample.items.first?.status == .review)
+}
+
+@MainActor @Test func withoutTheModelThePersonIsAskedToChooseItAgain() async {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-png-none-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let sample = L21StudioSample()
+    sample.nonPNGThumbnails = [999]
+    let flow = L21StudioFlow(initial: "details", source: sample, store: L21StudioDraftStore(directory: folder), canScan: false,
+                             builder: L21StudioBuilder(), now: { date("2026-12-22T04:00:00Z") })
+    await flow.load(routeByServer: false)
+    flow.draft = oldPictureDraft(withModel: false)
+    await flow.send { nil }
+    #expect(flow.note == "小图要重新做，请重新选模型")
+    #expect(flow.draft.thumbnailAssetID == nil)
+    #expect(sample.items.first?.status == .draft)
+    #expect(L21StudioFailure.from(code: 422, errorCode: "COLLECTIBLE_THUMBNAIL_NOT_PNG", message: "") == .thumbnailNotPNG)
+}
+#endif
