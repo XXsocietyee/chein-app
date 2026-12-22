@@ -1,18 +1,20 @@
 import SwiftUI
 
 /// §九 U08-02 post-game problem feedback, opened from the battle report.
-/// Category + optional stop + text go to `POST /api/play/feedback/submit` tied to this run.
+/// r17-L22: the same five "遇到问题" choices as the mini program (`PlayReportChoice`); the text is optional and
+/// defaults to the choice label, so both clients store the same content. Choice → category + optional stop + text
+/// go to `POST /api/play/feedback/submit` tied to this run.
 /// No answers, private clues or photos are attached. Only a server receipt says "received";
 /// an unknown answer locks the text and offers the same-request check, never a fresh send.
 @MainActor struct JourneyFeedbackSheet: View {
     let nodes: [JourneyNodeRow]
     let state: JourneyFeedbackState
-    let onSubmit: (PostGameFeedbackCategory, String?, String) -> Void
+    let onSubmit: (PlayReportChoice, String?, String) -> Void
     let onRecheck: () -> Void
     let onReset: () -> Void
     let onClose: () -> Void
 
-    @State private var category: PostGameFeedbackCategory = .place
+    @State private var choice: PlayReportChoice?
     @State private var nodeID: String?
     @State private var showsNodePicker = false
     @State private var text = ""
@@ -94,11 +96,24 @@ import SwiftUI
             Text("mp.feedback.category")
                 .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
-            CYSegmented([
-                CYSegment(PostGameFeedbackCategory.place, "mp.feedback.category.place"),
-                CYSegment(PostGameFeedbackCategory.question, "mp.feedback.category.question"),
-                CYSegment(PostGameFeedbackCategory.other, "mp.feedback.category.other")
-            ], selection: $category)
+            VStack(spacing: 0) {
+                ForEach(PlayReportChoice.allCases, id: \.self) { item in
+                    Button { choice = item } label: {
+                        HStack {
+                            Text(LocalizedStringKey(item.localizationKey)).cyText(.body)
+                                .foregroundStyle(choice == item ? CYColor.textPrimary : CYColor.textSecondary)
+                            Spacer(minLength: CYSpacing.sm)
+                            if choice == item { Image(systemName: "checkmark").foregroundStyle(CYColor.textPrimary).accessibilityHidden(true) }
+                        }
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(choice == item ? [.isSelected] : [])
+                    .accessibilityIdentifier("journeyFeedback.choice." + item.rawValue)
+                    if item != PlayReportChoice.allCases.last { Divider() }
+                }
+            }
             .disabled(locked)
             .accessibilityIdentifier("journeyFeedback.category")
         }
@@ -187,7 +202,7 @@ import SwiftUI
         case .sending: return {}
         case .unconfirmed: return onRecheck
         case .received: return onClose
-        default: return { onSubmit(category, nodeID, text) }
+        default: return { if let choice { onSubmit(choice, nodeID, text) } }
         }
     }
 
@@ -195,7 +210,8 @@ import SwiftUI
         switch state {
         case .sending: return true
         case .unconfirmed, .received: return false
-        default: return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // r17-L22: the text is optional (it defaults to the choice label); a choice is required.
+        default: return choice == nil
         }
     }
 
@@ -226,7 +242,7 @@ import SwiftUI
 
     private var anotherButton: some View {
         Button {
-            text = ""; nodeID = nil; onReset()
+            text = ""; nodeID = nil; choice = nil; onReset()
         } label: {
             Text("mp.feedback.another").frame(maxWidth: .infinity)
         }

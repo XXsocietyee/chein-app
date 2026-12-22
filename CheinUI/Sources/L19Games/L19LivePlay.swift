@@ -39,18 +39,22 @@ struct L19LivePlay: View {
                         stationCard(station, submission: read.submission)
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    // ui-1 play-chapter: the chapters to read again, and the locked ones ahead.
+                    L19ChapterSection(chapters: read.chapters)
+                        .padding(.horizontal, CheinSpace.side)
                     Color.clear.frame(height: CheinSpace.rowHeight)
                 }
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
-            .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
+            .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
                 if let station = model.liveStation(ref.id), station.fork, !station.done {
                     L19StoryForkSheet(stationID: ref.id)
                         .environmentObject(model)
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
-                } else if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
+                } else if let page = model.liveStationPage(ref.id),
+                          model.liveStation(ref.id)?.kit == true || model.liveStation(ref.id)?.task == .other {
                     L19LiveKitSheet(page: page)
                         .environmentObject(model)
                         .presentationDetents([.large])
@@ -62,11 +66,19 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
+            // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
+            .modifier(L19ChapterCover())
         }
     }
 
     private func refresh() {
         Task { await model.loadLivePlay() }
+    }
+
+    /// A chapter unlocked while the station sheet was up opens now (if nothing else is open), then the page reads again.
+    private func stopClosed() {
+        model.openWaitingChapter()
+        refresh()
     }
 
     private func checkAgain() {
@@ -221,7 +233,16 @@ struct L19LiveStopSheet: View {
         } else if station.task == .answer {
             answerStep(station)
         } else {
+            // Station page missing: keep arrive / scan / refresh so the player can leave this stop.
             L19Banner(text: L19LiveCopy.other.text(lang), tone: CheinColor.textSecondary, icon: "info.circle")
+            if station.needsArrival && !station.arrived {
+                arrival(station)
+            } else {
+                codeEntry(station)
+            }
+            CheinButton(L19LiveCopy.refresh.text(lang), kind: .secondary, enabled: !busy, identifier: "play.live.otherRefresh") {
+                Task { await model.loadLivePlay() }
+            }
         }
         if busy {
             HStack(spacing: CheinSpace.side) {

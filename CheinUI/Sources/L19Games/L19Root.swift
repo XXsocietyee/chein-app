@@ -82,6 +82,8 @@ struct L19Stage: View {
                 .environment(\.cheinSystemBack, isPresented)
                 .onAppear { adoptLeave() }
                 .onChange(of: isPresented) { _, _ in adoptLeave() }
+                .onChange(of: model.pageID, initial: true) { _, id in NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l19.stage", "on": ["play-session", "monopoly", "city-fog", "orienteering"].contains(id)]) }
+                .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l19.stage", "on": false]) }
         }
     }
 

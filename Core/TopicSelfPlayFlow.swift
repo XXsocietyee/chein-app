@@ -24,6 +24,9 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     /// Usage steps of this checkout, each once per payment attempt; `confirmed` only from the server's order read.
     public enum UsageStep: Equatable { case paymentStarted, paymentCancelled, paymentFailed(reason: String), confirmed(registrationID: Int) }
     public var onUsage: ((UsageStep) -> Void)?
+    /// r17 L12: a server-lowered price may be shown for review before paying. The app sets it from its commerce gate
+    /// (`MPCommerceGate.purchasesEnabled`, off on iOS: no price or purchase prompt); off keeps the amount unknown.
+    public var reviewsLoweredPrice = false
     /// A started payment whose cancel or failure is not reported yet.
     private var paymentOpen = false
     private let client: (any TopicSelfPlayServing)?
@@ -96,6 +99,17 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
             guard stamp == generation, current else { return }
             let observation = OrderPaymentObservation(payment: order.paymentStatus, registration: order.registrationStatus)
             if observation == .paid || observation == .registrationAccepted { showReadback(); return }
+            // r17 L12: the server may lower the price (second route within 48 h, club benefit) but never raise it.
+            // A lower amount is shown for review before paying; a higher or missing amount stays unknown.
+            // iOS: while purchases are off (`reviewsLoweredPrice` false) no price review is offered; the amount stays unknown.
+            if observation == .pending, order.registrationStatus == 1, let payable = order.payableAmount,
+               payable >= 0, payable < value.price {
+                if payable == 0 { showReadback(); return }
+                if reviewsLoweredPrice {
+                    paymentReview = .init(id: UUID(), session: value.session, registrationID: created.registrationID, price: payable, document: value.document)
+                    phase = .paymentUnavailable; onChange?(); return
+                }
+            }
             guard observation == .pending, order.payableAmount == value.price else {
                 phase = .unknown
                 messageKey = "contextSelfPlay.unknown"

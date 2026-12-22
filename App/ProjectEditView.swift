@@ -2024,6 +2024,7 @@ import UIKit
             NativeRpgGrowthAuthorEntrySection(model: model)
             NativeRpgPassiveRulesAuthorEntry(model: model)
             NativeStoryWalkingAuthorEntry(model: model)
+            NativeCorridorBeatsAuthorEntry(model: model)   // r17-L10 沿途语音
             TopicPublishCheckSection(model: model)
             if PlayerLaunch.aiCreationEnabled {
                 AISafetyPrecheckStatusSection(gate: aiPrecheck)

@@ -1166,13 +1166,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading the original run's appeal eligibility…"
+            "value": "Checking whether this arrival can be appealed…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取原局申诉资格…"
+            "value": "正在查看这次能不能申诉…"
           }
         }
       }

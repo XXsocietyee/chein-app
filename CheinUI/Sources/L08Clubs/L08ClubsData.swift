@@ -739,7 +739,7 @@ extension L08Clubs {
     }
 
     /// N2 pages with no mini-program screen: always the native page (live, or its honest unavailable state).
-    static let nativeOnlyPages: Set<String> = ["club-event", "club-calendar", "meetup-checkin"]
+    static let nativeOnlyPages: Set<String> = ["club-event", "club-calendar", "meetup-checkin", "meetup-album"]
 
     @MainActor static func isLiveNative(_ pageID: String) -> Bool {
         nativeOnlyPages.contains(pageID)

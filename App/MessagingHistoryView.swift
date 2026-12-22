@@ -1138,6 +1138,7 @@ private struct MessagingBubble: View {
                     Toggle(isOn: Binding(get: { muted }, set: { setMuted($0) })) {
                         Label(appLocalized("d7.chatInfo.mute", locale: locale), systemImage: "bell.slash")
                     }
+                    .toggleStyle(.automatic)
                     .tint(CYDS.Tone.accent)
                     .accessibilityIdentifier("im.chat.more.mute")
                 } else {

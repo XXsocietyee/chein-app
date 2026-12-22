@@ -1031,7 +1031,7 @@ struct AccountCheckRing: View {
                 .opacity(on ? 1 : 0)
             Image(systemName: "checkmark")
                 .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .scaleEffect(on ? 1 : 0.4)
                 .opacity(on ? 1 : 0)
         }
@@ -1377,6 +1377,8 @@ struct AccountToggleRow: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
     var subtitle: CheinCopy?
+    /// VoiceOver only: what a removed visible caption used to say.
+    var hint: CheinCopy?
     var systemImage: String?
     @Binding var isOn: Bool
     let onText: CheinCopy
@@ -1420,7 +1422,7 @@ struct AccountToggleRow: View {
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .toggleStyle(CheinToggleStyle())
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1438,7 +1440,7 @@ struct AccountToggleRow: View {
             .accessibilityRepresentation {
                 Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
                     .toggleStyle(.chein)
-                    .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+                    .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
             }
         }
         // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.

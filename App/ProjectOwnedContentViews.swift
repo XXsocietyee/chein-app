@@ -229,7 +229,10 @@ private enum ProjectOwnedPendingChapterInvite {
                     if PlayerLaunch.merchantCenterEnabled {
                         return AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: id), focusedTopicID: id)
                             .merchantProjectHostDestinations(session: session)
-                            .toolbar { TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: releasedEntryScope) })
+                            .toolbar {
+                                TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: releasedEntryScope)
+                                AuthorFunnelToolbarLink(topicID: id, entryScope: releasedEntryScope) // r17-L16 §5 node funnel
+                            })
                     }
                     return AnyView(SessionTopicDetailView(id: id, session: session))
                 case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session)

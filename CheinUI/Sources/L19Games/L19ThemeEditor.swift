@@ -425,7 +425,7 @@ struct L19ThemeEditor: View {
                 set: { _ in toggleMotion() }
             ))
             .labelsHidden()
-            .tint(CheinColor.primaryFill)
+            .toggleStyle(CheinToggleStyle())
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)

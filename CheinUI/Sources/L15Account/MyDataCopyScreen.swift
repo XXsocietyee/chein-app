@@ -1,0 +1,789 @@
+import CheinAssets
+import CheinDesign
+import CheinRoute
+import SwiftUI
+#if canImport(AuthenticationServices)
+import AuthenticationServices
+#endif
+#if canImport(UIKit)
+import UIKit
+#endif
+
+// ui-1 · st-data-copy (WIP, NOT COMPILED). 我的资料副本, page `my-data-copy`: design ui1-settings phones A2 (申请副本 +
+// 确认是你) and A3 (可以下载了). Opened from 隐私与定位 → 你的数据 (lane st-privacy). Copy lives here as `CheinCopy`.
+
+/// Neutral greys of the design (black, white, grey only). Private to this page; listed in the PR under "For U10".
+enum MyDataCopyInk {
+    static let ground = Color.black
+    static let card = Color(white: 0.11)       // #1c1c1e
+    static let well = Color(white: 0.17)       // #2c2c2e
+    static let ink = Color.white
+    static let ink2 = Color(white: 0.6)        // #98989d
+    static let error = CheinColor.destructive  // red only for errors
+    static let tileW: CGFloat = 112
+    static let tileH: CGFloat = 146
+    static let fanH: CGFloat = 176
+    static let fanShift: CGFloat = 76
+    static let boxW: CGFloat = 42
+    static let boxH: CGFloat = 54
+}
+
+struct MyDataCopyScreen: View {
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let state: String
+
+    enum Phase: Equatable {
+        case loading
+        case signedOut
+        case unavailable
+        case failed
+        case apply(offered: [AccountProofMethod])
+        case ready(MyDataCopyStatus, offered: [AccountProofMethod])
+    }
+
+    struct Line: Equatable {
+        var text: CheinCopy
+        var isError: Bool
+        var remedy: MyDataCopyErrorCode.Remedy = .none
+    }
+
+    struct SharedFile: Identifiable {
+        let url: URL
+        var id: String { url.path }
+    }
+
+    @State private var phase: Phase = .loading
+    @State private var line: Line?
+    @State private var verifying = false
+    @State private var busy = false
+    @State private var sharing: SharedFile?
+    @State private var lastShared: URL?
+    /// 30 天内最多申请 3 次: no 申请 button until the next visit.
+    @State private var requestBlocked = false
+
+    init(state: String) {
+        self.state = state
+    }
+
+    var body: some View {
+        AccountScreen(ground: .settings) {
+            AccountNav()
+            ScrollView {
+                VStack(spacing: 0) { content }
+                    .padding(.bottom, CheinSpace.sectionTop)
+            }
+            .safeAreaInset(edge: .bottom) { footer }
+            // The black ground sits inside AccountScreen (its paper ground would show a seam at the footer).
+            .background(MyDataCopyInk.ground.ignoresSafeArea())
+        }
+        .task { await load() }
+        .sheet(isPresented: $verifying) {
+            MyDataCopyVerifySheet(offered: offered) { result in
+                verifying = false
+                apply(result)
+            }
+            .environmentObject(hub)
+        }
+        .sheet(item: $sharing, onDismiss: {
+            // Swipe-down or the share sheet's own end: the file goes, whatever the person did with it.
+            if let url = lastShared { closeShare(url) }
+        }) { file in
+            MyDataCopyShareSheet(url: file.url) { sharing = nil }
+                .ignoresSafeArea()
+        }
+    }
+
+    private var offered: [AccountProofMethod] {
+        switch phase {
+        case .apply(let offered), .ready(_, let offered): return offered
+        default: return []
+        }
+    }
+
+    // MARK: content
+
+    @ViewBuilder private var content: some View {
+        switch phase {
+        case .loading:
+            fan(done: false).redacted(reason: .placeholder)
+            ProgressView().padding(.top, CheinSpace.sectionTop)
+                .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
+        case .signedOut:
+            AccountStatus(systemImage: "person", title: C("登录后申请资料副本", "Sign in to request a copy"),
+                          actionTitle: C("登录", "Sign in")) { hub.go("login") }
+        case .unavailable:
+            // Switch off or no proof this phone can give: the entry is hidden; a deep link lands here. Not an error.
+            AccountStatus(systemImage: "arrow.down.doc", title: C("暂时不能申请资料副本", "Data copies aren't available right now"))
+        case .failed:
+            AccountStatus(systemImage: "wifi.exclamationmark", title: C("暂未加载", "Couldn't load"),
+                          actionTitle: C("重试", "Retry")) { Task { await load() } }
+        case .apply:
+            fan(done: false)
+            title(C("我的资料副本", "My data copy"))
+            card(MyDataCopyCopy.contents.map { ($0, nil) })
+            lineView
+        case .ready(let status, _):
+            fan(done: true)
+            title(MyDataCopyCopy.title(for: status))
+            card(rows(for: status))
+            lineView
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        if let action = mainAction {
+            Button {
+                run(action)
+            } label: {
+                HStack(spacing: CheinSpace.side / 2) {
+                    if busy { ProgressView().tint(Color.black) }
+                    Text(hub.text(action.title))
+                        .font(.chein(.body, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + CheinSpace.side / 2)
+                .padding(.horizontal, CheinSpace.side)
+                .foregroundStyle(Color.black)
+                .background(MyDataCopyInk.ink, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(AccountPressStyle())
+            .disabled(busy)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side / 2)
+            .background(MyDataCopyInk.ground)
+        }
+    }
+
+    // MARK: pieces
+
+    private func fan(done: Bool) -> some View {
+        let tile = { (path: String, grey: Bool) in
+            CheinPicture(path)
+                .grayscale(grey ? 1 : 0)
+                .frame(width: MyDataCopyInk.tileW, height: MyDataCopyInk.tileH)
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous).stroke(MyDataCopyInk.well, lineWidth: 1))
+                .shadow(color: .black.opacity(0.65), radius: 17, y: 14)
+        }
+        let shift: CGFloat = done ? 9 : MyDataCopyInk.fanShift
+        let turn = done ? 3.0 : 9.0
+        let drop: CGFloat = done ? 5 : 0
+        // Left and right tiles behind, the centre tile on top (design .fn6).
+        return Color.clear
+            .frame(width: MyDataCopyInk.tileW, height: MyDataCopyInk.tileH)
+            .overlay { tile("gameplay/map-9914601-dark.jpg", true).rotationEffect(.degrees(-turn)).offset(x: -shift, y: drop) }
+            .overlay { tile("gameplay/ch-9914612.jpg", false).rotationEffect(.degrees(turn)).offset(x: shift, y: drop) }
+            .overlay { tile("fe-night.jpg", false).offset(y: done ? 0 : -4) }
+            .frame(maxWidth: .infinity, minHeight: MyDataCopyInk.fanH)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: done)
+            .padding(.top, CheinSpace.side / 2)
+            .accessibilityHidden(true)
+    }
+
+    private func title(_ copy: CheinCopy) -> some View {
+        Text(hub.text(copy))
+            .font(.chein(.title2, weight: .bold))
+            .foregroundStyle(MyDataCopyInk.ink)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 28)
+            .padding(.top, 14)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func card(_ rows: [(CheinCopy, String?)]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider().overlay(MyDataCopyInk.well) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CheinRadius.s) { label(row.0); Spacer(minLength: CheinRadius.s); value(row.1) }
+                    VStack(alignment: .leading, spacing: 2) { label(row.0); value(row.1) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .background(MyDataCopyInk.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 22)
+    }
+
+    private func label(_ copy: CheinCopy) -> some View {
+        Text(hub.text(copy)).font(.chein(.body)).foregroundStyle(MyDataCopyInk.ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func value(_ text: String?) -> some View {
+        if let text {
+            Text(text).font(.chein(.body)).monospacedDigit().foregroundStyle(MyDataCopyInk.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var lineView: some View {
+        if let line {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Text(hub.text(line.text))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(line.isError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if line.remedy == .signIn {
+                    Button(hub.text(C("登录", "Sign in"))) { hub.go("login") }
+                        .font(.chein(.subhead, weight: .semibold)).foregroundStyle(MyDataCopyInk.ink)
+                        .frame(minHeight: CheinHit.minimum)
+                } else if line.remedy == .contactSupport {
+                    Button(hub.text(C("联系客服", "Contact support"))) { hub.go("complaint") }
+                        .font(.chein(.subhead, weight: .semibold)).foregroundStyle(MyDataCopyInk.ink)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, CheinRadius.s)
+            .background(MyDataCopyInk.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 14)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func rows(for status: MyDataCopyStatus) -> [(CheinCopy, String?)] {
+        var out: [(CheinCopy, String?)] = []
+        if let at = status.requestedAt { out.append((C("申请时间", "Requested"), MyDataCopyCopy.time(at, hub.lang))) }
+        if let at = status.expiresAt { out.append((C("下载到", "Download until"), MyDataCopyCopy.time(at, hub.lang))) }
+        if status.state != .expired, let left = status.downloadsLeft {
+            out.append((C("还能下载", "Downloads left"), hub.text(C("\(left) 次", "\(left)"))))
+        }
+        out.append((C("格式", "Format"), hub.text(C("JSON 文本", "JSON text"))))
+        return out
+    }
+
+    // MARK: actions
+
+    enum MainAction { case request, download
+        var title: CheinCopy {
+            switch self {
+            case .request: return C("申请副本", "Request a copy")
+            case .download: return C("下载", "Download")
+            }
+        }
+    }
+
+    private var mainAction: MainAction? {
+        switch phase {
+        case .apply:
+            return requestBlocked ? nil : .request
+        case .ready(let status, _):
+            if status.canDownload { return .download }
+            return requestBlocked ? nil : .request
+        default:
+            return nil
+        }
+    }
+
+    private func run(_ action: MainAction) {
+        switch action {
+        case .request:
+            line = nil
+            verifying = true
+        case .download:
+            guard case .ready(let status, let offered) = phase else { return }
+            Task { await download(status, offered: offered) }
+        }
+    }
+
+    private func apply(_ result: MyDataCopyVerifySheet.Outcome) {
+        switch result {
+        case .cancelled:
+            break
+        case .ready(let status):
+            line = nil
+            phase = .ready(status, offered: offered)
+            hub.pulse(.success)
+        case .failed(let failure):
+            show(failure)
+        }
+    }
+
+    private func download(_ status: MyDataCopyStatus, offered: [AccountProofMethod]) async {
+        guard let data = MyDataCopySource.data else { sampleDownload(status, offered: offered); return }
+        busy = true
+        defer { busy = false }
+        switch await data.dataCopyDownload(requestNo: status.requestNo) {
+        case .file(let url, let complete, let next):
+            if let next { phase = .ready(next, offered: offered) }
+            line = complete ? nil : Line(text: C("文件不完整，只有一部分资料。可以再下载一次。", "The file is incomplete. You can download it again."), isError: true)
+            hub.pulse(complete ? .success : .warning)
+            lastShared = url
+            sharing = SharedFile(url: url)
+        case .failed(let failure):
+            show(failure)
+            if let fresh = await data.dataCopyGate().readyStatus { phase = .ready(fresh, offered: offered) }
+        }
+    }
+
+    private func closeShare(_ url: URL) {
+        if let data = MyDataCopySource.data { data.dataCopyShareClosed(url) } else { MyDataCopyFileStore.remove(url) }
+        lastShared = nil
+    }
+
+    private func show(_ failure: MyDataCopyFailure?) {
+        hub.pulse(.error)
+        guard let code = failure?.known else {
+            line = Line(text: C("没有成功，请稍后再试", "That didn't work. Try again later."), isError: true)
+            return
+        }
+        if code == .featureOff { phase = .unavailable; line = nil; return }
+        if code == .loginRequired { phase = .signedOut; line = nil; return }
+        line = Line(text: MyDataCopyCopy.line(code), isError: true, remedy: code.remedy)
+        if code == .requestLimit { requestBlocked = true }
+        if code == .otherSession, case .ready(_, let offered) = phase {
+            // This copy belongs to another session: back to A2 with 申请副本, the line says why.
+            phase = .apply(offered: offered)
+            return
+        }
+        if code.remedy == .requestAgain, case .ready(let status, let offered) = phase, code != .requestIDInvalid,
+           code != .smsFailed, code != .wechatFailed {
+            // 重新申请 is the main button now.
+            phase = .ready(MyDataCopyStatus(requestNo: status.requestNo, state: code == .expired ? .expired : .usedUp,
+                                            requestedAt: status.requestedAt, expiresAt: status.expiresAt,
+                                            maxDownloads: status.maxDownloads, downloadCount: status.downloadCount,
+                                            downloadsLeft: code == .downloadLimit ? 0 : status.downloadsLeft), offered: offered)
+        }
+    }
+
+    private func load() async {
+        guard let data = MyDataCopySource.data else {
+            phase = CheinData.showsSample("my-data-copy") ? MyDataCopySample.phase(state) : .unavailable
+            if state == "request-limit" { line = Line(text: MyDataCopyCopy.line(.requestLimit), isError: true); requestBlocked = true }
+            return
+        }
+        phase = .loading
+        switch await data.dataCopyGate() {
+        case .signedOut: phase = .signedOut
+        case .unavailable: phase = .unavailable
+        case .failed: phase = .failed
+        case .ready(let status, let offered):
+            if let status { phase = .ready(status, offered: offered) } else { phase = .apply(offered: offered) }
+        }
+    }
+
+    /// DEBUG / CheinHost only: shows the flow without a file.
+    private func sampleDownload(_ status: MyDataCopyStatus, offered: [AccountProofMethod]) {
+        #if !DEBUG
+        return
+        #endif
+        let left = max(0, (status.downloadsLeft ?? 1) - 1)
+        phase = .ready(MyDataCopyStatus(requestNo: status.requestNo, state: left > 0 ? .ready : .usedUp,
+                                        requestedAt: status.requestedAt, expiresAt: status.expiresAt,
+                                        maxDownloads: status.maxDownloads, downloadCount: (status.downloadCount ?? 0) + 1,
+                                        downloadsLeft: left), offered: offered)
+        hub.pulse(.success)
+    }
+}
+
+private extension MyDataCopyGate {
+    var readyStatus: MyDataCopyStatus? {
+        if case .ready(let status, _) = self { return status }
+        return nil
+    }
+}
+
+// MARK: - copy
+
+enum MyDataCopyCopy {
+    /// What the first server version holds. Recorded walks are not in it yet.
+    static let contents: [CheinCopy] = [
+        C("账号和登录方式", "Account and sign-in methods"),
+        C("订单和票", "Orders and tickets"),
+        C("印章和去过的地方", "Stamps and places visited"),
+        C("帖文、评论和私信", "Posts, comments and messages")
+    ]
+
+    static func title(for status: MyDataCopyStatus) -> CheinCopy {
+        switch status.state {
+        case .expired: return C("副本已过期", "This copy has expired")
+        case .usedUp: return C("次数用完了", "No downloads left")
+        case .ready: return status.canDownload ? C("可以下载了", "Ready to download") : C("次数用完了", "No downloads left")
+        }
+    }
+
+    static func line(_ code: MyDataCopyErrorCode) -> CheinCopy {
+        switch code {
+        case .featureOff: return C("暂时不能申请资料副本", "Data copies aren't available right now")
+        case .loginRequired: return C("请重新登录", "Please sign in again")
+        case .requestIDInvalid: return C("申请没有提交，请再试一次", "The request didn't go through. Try again.")
+        case .smsFailed: return C("验证码不对或已过期", "Wrong or expired code")
+        case .wechatFailed: return C("微信确认没有成功，请再试一次", "WeChat couldn't confirm it's you. Try again.")
+        case .requestLimit: return C("30 天内最多申请 3 次", "Up to 3 requests in 30 days")
+        case .notFound: return C("没有找到这份副本，请重新申请", "This copy wasn't found. Request a new one.")
+        case .expired: return C("这份副本已过期", "This copy has expired")
+        case .downloadLimit: return C("下载次数用完了", "No downloads left")
+        case .tooLarge: return C("资料太多，没法直接下载，请联系客服", "Too much data to download here. Please contact support.")
+        case .otherSession: return C("这份副本只能在申请时登录的设备上下载，请重新申请", "This copy can only be downloaded where it was requested. Request a new one.")
+        }
+    }
+
+    static func time(_ date: Date, _ lang: CheinLang) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        f.setLocalizedDateFormatFromTemplate("MMMdHHmm")
+        return f.string(from: date)
+    }
+}
+
+// MARK: - samples (DEBUG previews / CheinHost only)
+
+enum MyDataCopySample {
+    static func phase(_ state: String) -> MyDataCopyScreen.Phase {
+        #if DEBUG
+        let at = Date(timeIntervalSince1970: 1_798_266_000) // 2026-12-22 14:20 +08:00
+        let ready = MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .ready, requestedAt: at, expiresAt: at.addingTimeInterval(7 * 86_400),
+                                     maxDownloads: 3, downloadCount: 0, downloadsLeft: 3)
+        switch state {
+        case "loading": return .loading
+        case "signed-out": return .signedOut
+        case "error": return .failed
+        case "unavailable": return .unavailable
+        case "ready": return .ready(ready, offered: [.sms])
+        case "used-up": return .ready(MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .usedUp, requestedAt: at, expiresAt: ready.expiresAt,
+                                                        maxDownloads: 3, downloadCount: 3, downloadsLeft: 0), offered: [.sms])
+        case "expired": return .ready(MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .expired, requestedAt: at, expiresAt: ready.expiresAt,
+                                                        maxDownloads: 3, downloadCount: 1, downloadsLeft: 2), offered: [.sms])
+        case "wechat": return .apply(offered: [.wechatApp])
+        default: return .apply(offered: [.sms])
+        }
+        #else
+        return .unavailable
+        #endif
+    }
+}
+
+// MARK: - 确认是你
+
+struct MyDataCopyVerifySheet: View {
+    enum Outcome: Equatable {
+        case cancelled
+        case ready(MyDataCopyStatus)
+        case failed(MyDataCopyFailure?)
+    }
+
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let offered: [AccountProofMethod]
+    let finish: (Outcome) -> Void
+
+    @State private var code = ""
+    @State private var note: CheinCopy?
+    @State private var noteIsError = false
+    @State private var working = false
+    @State private var rawNonce: String?
+    /// When 重新发送 opens; nil before the first send and after the daily limit.
+    @State private var resendAt: Date?
+    /// One requestId per 申请副本; kept for a retry after a lost answer, replaced after a proof error.
+    @State private var requestID = MyDataCopyRequestID.make()
+    @FocusState private var focused: Bool
+
+    private var method: AccountProofMethod? { offered.first }
+
+    var body: some View {
+        CheinNavigationRoot {
+            ScrollView {
+                VStack(spacing: 0) {
+                    switch method {
+                    case .sms?: smsBody
+                    case .wechatApp?: wechatBody
+                    case .apple?: appleBody
+                    default:
+                        Text(hub.text(C("这台手机暂时不能确认是你。可以在城瘾小程序里申请。", "This phone can't confirm it's you. You can request a copy in the Chein mini program.")))
+                            .font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 26)
+                    }
+                    if let note {
+                        Text(hub.text(note))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(noteIsError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 14)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
+                    if method == .sms, let resendAt { resendButton(resendAt) }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .background(MyDataCopyInk.ground.ignoresSafeArea())
+            .navigationTitle(hub.text(C("确认是你", "Confirm it's you")))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    closeButton
+                }
+            }
+        }
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(MyDataCopyInk.ground)
+        .preferredColorScheme(.dark)
+        .cheinOwnsNavigation()
+        .interactiveDismissDisabled(working)
+        .task { await start() }
+    }
+
+    /// 重新发送 after 60 s, so a lost message is not a dead end (and closing the sheet is not the only way out).
+    private func resendButton(_ at: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = max(0, Int(at.timeIntervalSince(context.date).rounded(.up)))
+            Button {
+                Task { await sendCode() }
+            } label: {
+                Text(hub.text(left > 0 ? C("\(left) 秒后可重新发送", "Resend in \(left) s") : C("重新发送", "Resend code")))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(left > 0 ? MyDataCopyInk.ink2 : MyDataCopyInk.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinSpace.side)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+            .disabled(left > 0 || working)
+            .padding(.top, CheinRadius.xs)
+        }
+    }
+
+    private func sendCode() async {
+        guard let data = MyDataCopySource.data else { return }
+        working = true
+        defer { working = false }
+        switch await data.dataCopySendCode() {
+        case .sent(let tail):
+            note = tail.map { C("验证码已发到尾号 \($0)", "Code sent to the number ending \($0)") }
+                ?? C("验证码已发送", "Code sent")
+            noteIsError = false
+            resendAt = Date().addingTimeInterval(60)
+            focused = true
+        case .limited(let daily):
+            note = daily ? C("今天的验证码次数用完了，明天再试", "No more codes today. Try again tomorrow.")
+                : C("验证码发得太频繁，请稍后再试", "Too many codes. Try again in a moment.")
+            noteIsError = true
+            resendAt = daily ? nil : Date().addingTimeInterval(60)
+            hub.pulse(.error)
+        case .signedOut:
+            finish(.failed(MyDataCopyFailure(errorCode: MyDataCopyErrorCode.loginRequired.rawValue)))
+        case .failed(let failure):
+            note = failure?.known.map(MyDataCopyCopy.line) ?? C("验证码没有发出，请稍后再试", "Couldn't send the code. Try again later.")
+            noteIsError = true
+            resendAt = Date().addingTimeInterval(60)
+            hub.pulse(.error)
+        }
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close) { finish(.cancelled) }
+                .accessibilityLabel(Text(hub.text(C("关闭", "Close"))))
+        } else {
+            Button(hub.text(C("关闭", "Close"))) { finish(.cancelled) }
+        }
+    }
+
+    // SMS: six boxes over one one-time-code field; fills by itself from the message; sends when full.
+    private var smsBody: some View {
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                boxes(0..<6, spacing: 8)
+                boxes(0..<6, spacing: 4)
+                VStack(spacing: 8) { boxes(0..<3, spacing: 8); boxes(3..<6, spacing: 8) }
+            }
+            .overlay {
+                TextField("", text: $code)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    #endif
+                    .focused($focused)
+                    .opacity(0.02)
+                    .accessibilityLabel(Text(hub.text(C("短信验证码", "SMS code"))))
+            }
+            .padding(.top, 26)
+            .disabled(working)
+        }
+        .onChange(of: code) { _, next in
+            let digits = String(next.filter(\.isNumber).prefix(6))
+            if digits != next { code = digits; return }
+            if digits.count == 6 { Task { await submit(.sms(code: digits)) } }
+        }
+    }
+
+    private func boxes(_ range: Range<Int>, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(range, id: \.self) { i in
+                let chars = Array(code)
+                Text(i < chars.count ? String(chars[i]) : " ")
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(MyDataCopyInk.ink)
+                    .frame(minWidth: MyDataCopyInk.boxW, minHeight: MyDataCopyInk.boxH)
+                    .background(MyDataCopyInk.well, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .strokeBorder(MyDataCopyInk.ink, lineWidth: i == chars.count && focused ? 2 : 0)
+                    }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var wechatBody: some View {
+        Button {
+            Task {
+                guard let data = MyDataCopySource.data else { await submitSample(); return }
+                working = true
+                note = C("正在确认", "Confirming"); noteIsError = false
+                guard let wx = await data.dataCopyWeChatCode() else { working = false; note = nil; return }
+                await submit(.wechatApp(code: wx))
+            }
+        } label: {
+            Text(hub.text(C("用微信确认", "Confirm with WeChat")))
+                .font(.chein(.body, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + CheinSpace.side / 2)
+                .foregroundStyle(Color.black)
+                .background(MyDataCopyInk.ink, in: Capsule())
+        }
+        .buttonStyle(AccountPressStyle())
+        .disabled(working)
+        .padding(.top, 26)
+    }
+
+    @ViewBuilder private var appleBody: some View {
+        #if canImport(AuthenticationServices) && os(iOS)
+        if let rawNonce {
+            SignInWithAppleButton(.continue) { request in
+                request.requestedScopes = []
+                request.nonce = AccountProofNonce.sha256Hex(rawNonce)
+            } onCompletion: { result in
+                guard case .success(let auth) = result,
+                      let credential = auth.credential as? ASAuthorizationAppleIDCredential,
+                      let tokenData = credential.identityToken,
+                      let token = String(data: tokenData, encoding: .utf8), !token.isEmpty else { return }
+                let authCode = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+                Task { await submit(.apple(identityToken: token, rawNonce: rawNonce, authorizationCode: authCode)) }
+            }
+            .signInWithAppleButtonStyle(.white)
+            .frame(minHeight: CheinHit.minimum + CheinSpace.side / 2)
+            .disabled(working)
+            .padding(.top, 26)
+        } else {
+            ProgressView().padding(.top, 26)
+        }
+        #else
+        EmptyView()
+        #endif
+    }
+
+    private func start() async {
+        guard let data = MyDataCopySource.data else {
+            #if DEBUG
+            if method == .sms { note = C("验证码已发到尾号 0000", "Code sent to the number ending 0000") }
+            focused = method == .sms
+            #endif
+            return
+        }
+        switch method {
+        case .sms?:
+            await sendCode()
+        case .apple?:
+            rawNonce = await data.dataCopyAppleNonce()
+            if rawNonce == nil {
+                note = C("暂时不能通过 Apple 确认", "Apple can't confirm it right now"); noteIsError = true
+            }
+        default:
+            break
+        }
+    }
+
+    private func submit(_ proof: AccountProof) async {
+        guard !working || proof.method != .sms else { return }
+        guard let data = MyDataCopySource.data else { await submitSample(); return }
+        working = true
+        note = C("正在确认", "Confirming"); noteIsError = false
+        focused = false
+        var result = await data.dataCopyRequest(requestID: requestID, proof: proof)
+        if case .failed(nil) = result {
+            // Lost answer: the same requestId again returns the same answer, so one retry is safe.
+            result = await data.dataCopyRequest(requestID: requestID, proof: proof)
+        }
+        working = false
+        switch result {
+        case .ready(let status):
+            finish(.ready(status))
+        case .failed(let failure):
+            if let code = failure?.known, [.smsFailed, .wechatFailed, .requestIDInvalid].contains(code) {
+                // A new requestId and a new proof.
+                requestID = MyDataCopyRequestID.make()
+                self.code = ""
+                note = MyDataCopyCopy.line(code)
+                noteIsError = true
+                hub.pulse(.error)
+                if proof.method == .sms { focused = true }
+                if proof.method == .apple { rawNonce = await data.dataCopyAppleNonce() }
+            } else {
+                finish(.failed(failure))
+            }
+        }
+    }
+
+    /// DEBUG / CheinHost only. Release has no provider-less path to this sheet (the page is unavailable).
+    private func submitSample() async {
+        #if DEBUG
+        note = C("正在确认", "Confirming")
+        try? await Task.sleep(for: .milliseconds(500))
+        let at = Date()
+        finish(.ready(MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .ready, requestedAt: at, expiresAt: at.addingTimeInterval(7 * 86_400),
+                                       maxDownloads: 3, downloadCount: 0, downloadsLeft: 3)))
+        #else
+        finish(.cancelled)
+        #endif
+    }
+}
+
+// MARK: - share
+
+#if canImport(UIKit)
+/// The system share sheet for the protected temporary file. `onClose` runs when it is dismissed, after any save.
+struct MyDataCopyShareSheet: UIViewControllerRepresentable {
+    let url: URL
+    let onClose: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in onClose() }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+#else
+struct MyDataCopyShareSheet: View {
+    let url: URL
+    let onClose: () -> Void
+    var body: some View { EmptyView().onAppear(perform: onClose) }
+}
+#endif
+
+#if DEBUG
+#Preview("my-data-copy · A2") { L15AccountScreen(pageID: "my-data-copy", state: "normal") }
+#Preview("my-data-copy · A3") { L15AccountScreen(pageID: "my-data-copy", state: "ready") }
+#Preview("my-data-copy · used-up") { L15AccountScreen(pageID: "my-data-copy", state: "used-up") }
+#endif

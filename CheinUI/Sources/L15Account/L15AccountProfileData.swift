@@ -298,7 +298,7 @@ struct L15ARemotePicture: View {
         return result
     }
 
-    static let notHere = C("暂不支持在这里修改，请稍后再试", "This can't be changed here yet")
+    static let notHere = C("暂不支持修改", "Can't be changed yet")
 }
 
 /// Photos picked in this session, keyed by id, so 裁剪 can show the photo 个人资料 picked.

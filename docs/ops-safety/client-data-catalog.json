@@ -50,6 +50,15 @@
       "deletion": "Removed with the app's UserDefaults; not an account record"
     },
     {
+      "file": "App/CheinDataL03RoamLiveLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#695 地图显示 sheet: two device-local @AppStorage Bools, l03.mapDisplay.fog (迷雾 layer shown) and l03.mapDisplay.earlier (以前走亮的地方 shown); display choices only, no coordinates, tiles or account id. Recording does not depend on them",
+      "retention": "Device-local until the player toggles them or deletes the app",
+      "deletion": "Overwritten by each toggle; removed with the app's UserDefaults. Not cleared on logout (not account data); logout cleanup not verified"
+    },
+    {
       "file": "App/CheinDataL03RoamWalkLive.swift",
       "kinds": [
         "userDefaults"
@@ -111,6 +120,16 @@
       "purpose": "Namespaced UserDefaults-backed channel rules-acceptance and blocked-users stores for club safety",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "App/DeletedAccountLocalData.swift",
+      "kinds": [
+        "file",
+        "userDefaults"
+      ],
+      "purpose": "Only deletes, when an account deletion is accepted or completed: the account's studio folders under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos), the story titles kept for ticket stubs (QuestCertLabels), waiting head counts (LeadGroupOutboxStore, lead-group.outbox.*) and the exported data-copy file. The stores themselves are in CheinUI",
+      "retention": "Studio folders: one per account id, kept through sign-out because they are unsent work and opened only for the account that is signed in. Ticket titles and head counts: until sign-out",
+      "deletion": "All of them when the account deletion is accepted or completed (AppSession.accountComplianceCoordinator), and with the app"
     },
     {
       "file": "App/ExternalGameReviewModel.swift",
@@ -438,6 +457,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/RoamShareLinkRow.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#700: reads and sets the device-local Bool roam.share.revokePending.<accountID> (RoamShareRevokePending in AppSessionRoamConsent): the player asked to stop sharing walks and the server has not confirmed it yet. While it is true no new share link is made. Holds no route, place or link",
+      "retention": "Device-local, one per account, until the server confirms the stop or the app is deleted",
+      "deletion": "Set to false when the stop is confirmed; removed with the app's UserDefaults. Not cleared on logout, so that the stop is still retried for the same account"
+    },
+    {
       "file": "App/SearchMapComponents.swift",
       "kinds": [
         "keychain"
@@ -527,6 +555,16 @@
       "purpose": "G3 creator tools: pending publish-draft request id per owner/topic, so an unconfirmed publish re-asks with the same id; cleared on a confirmed result",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "App/TopicSpotlightIndexer.swift",
+      "kinds": [
+        "file",
+        "userDefaults"
+      ],
+      "purpose": "sys-spotlight: Application Support 'TopicSpotlight/index-v1.json' holds the public themes written to iPhone search (theme id, title, city, short line, cover URL; no account data); reads the UserDefaults switch 'spotlight.topics.enabled' and the app language",
+      "retention": "until the theme leaves the public list, the language changes or the switch is turned off",
+      "deletion": "switch 'spotlight.topics.enabled' = false deletes the 'topic' search domain and the file; app deletion removes both. Not tied to sign-out (holds no member data)"
     },
     {
       "file": "App/UsageConsentGateView.swift",
@@ -1077,6 +1115,24 @@
       "purpose": "Caches 'ar-models': staged USDZ/.reality station models (already downloaded from an approved host or imported by the creator) so RealityKit can load them from a file; complete file protection; no account data",
       "retention": "Transient cache; system may purge Caches",
       "deletion": "Not tied to account; deleting the app removes it"
+    },
+    {
+      "file": "Core/HeadsUpSafetyLayer.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "r17-L16 heads-up safety layer: one Bool that the walking tap reminder was already shown on this device",
+      "retention": "until the app is deleted",
+      "deletion": "removed with the app"
+    },
+    {
+      "file": "Core/PlayNodesOfflineCache.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "r17-L16 city orientation offline copy: the last accepted /api/play/nodes payload per account + play session, opened read-only when the nodes read fails offline",
+      "retention": "replaced by the next accepted nodes read of the same session; Caches directory (the system may purge it)",
+      "deletion": "pending (system Caches purge or app deletion)"
     }
   ]
 }

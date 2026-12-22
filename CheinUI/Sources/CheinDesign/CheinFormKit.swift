@@ -985,7 +985,7 @@ public struct CheinToggleField: View {
                 }
             }
         }
-        .tint(palette.success)
+        .tint(palette.switchOn)
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
@@ -1461,7 +1461,7 @@ private struct CheinFormDockModifier<Dock: View>: ViewModifier {
 
 // MARK: - Form page
 
-/// The soft warm glow near the bottom of full-screen flows only (login, onboarding) — `.screen.fk-glow`.
+/// The soft grey seal glow near the bottom of full-screen flows only (login, onboarding) — `.screen.fk-glow`.
 public struct CheinFlowGlow: View {
     @Environment(\.cheinPalette) private var palette
 
@@ -2045,7 +2045,7 @@ private struct CheinFormKitPreview: View {
             subtitle: "请阅读并同意以下内容",
             items: [
                 CheinConsentItem(systemImage: "location.fill", tint: CheinPalette.player.seal, title: "位置", body: "漫游和打卡时使用你的位置。"),
-                CheinConsentItem(systemImage: "shield.fill", tint: CheinPalette.player.success, title: "隐私", body: "我们只保存完成活动需要的信息。")
+                CheinConsentItem(systemImage: "shield.fill", tint: CheinPalette.player.strong, title: "隐私", body: "我们只保存完成活动需要的信息。")
             ],
             documents: [CheinConsentDocument(id: "terms", title: "用户协议"), CheinConsentDocument(id: "privacy", title: "隐私政策")],
             legal: "点击“同意并继续”即表示你已阅读并同意上述文件。",

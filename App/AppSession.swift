@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import SwiftUI
+import L05Journey
 
 @MainActor
 final class AppSession: ObservableObject {
@@ -649,7 +650,7 @@ final class AppSession: ObservableObject {
         change()
     }
 
-    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
+    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }; if let old = account?.id, let new = newValue?.id, old != new { PlayNodesFileCache.shared.removeAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
     /// Survives logout so the next positive id can be classified as a return or a switch. Not a credential.
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
@@ -1330,8 +1331,9 @@ final class AppSession: ObservableObject {
                 guard let self, snapshot == captured, current() == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
-        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator)
+        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator); coordinator.nodesOfflineCache = PlayNodesFileCache.shared
         registerPlayContinuationScope(scope)
+        coordinator.answerFix = { await PlayAnswerFix.current() }
         return coordinator
     }
     private lazy var cityOriginalJournal = CityOrientationTaskJournal(
@@ -3424,6 +3426,9 @@ final class AppSession: ObservableObject {
         guard let self, self.weChatContext == expected, expected.permitsLogin else { return false }
         return try self.commitChannelLogin(result, expected: expected.session)
     })
+    /// st-wechat-reconfirm: the delete page's WeChat reconfirmation on the same SDK adapter, through its separate purpose.
+    /// It returns the one-time code to the page only: no exchange, no commit, no token, no profile, no account switch.
+    lazy var accountDeleteWeChatReconfirm = AccountDeleteWeChatReconfirm(adapter: weChatSDKAdapter, member: { [weak self] in self?.account?.id })
     private let authChannelService: AuthChannelService?
     var authChannelSnapshot: AuthChannelSessionSnapshot {
         AuthChannelSessionSnapshot(epoch:gate.currentStamp,accountID:account?.id,isBusy:isWorking)
@@ -3552,140 +3557,7 @@ final class AppSession: ObservableObject {
             guard let self, self.currentMemberHomeSession == captured else { return }
             self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
         })
-    struct OwnMediaImagePreviewIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaImagePreviewApproval(_ asset: OwnMediaAsset) -> OwnMediaImagePreviewApproval? {
-        guard asset.id > 0, asset.mediaType == .image, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaImagePreviewApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaImagePreviewIdentity(_ asset: OwnMediaAsset) -> OwnMediaImagePreviewIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaImagePreviewApproval(asset)?.revision)
-    }
-    var ownMediaImagePreviewAccess: OwnMediaImagePreviewAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaImagePreviewApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaImagePreviewReader(asset) })
-    }
-    func makeOwnMediaImagePreviewReader(_ asset: OwnMediaAsset,
-                metadata: (any OwnMediaImagePreviewMetadataReading)? = nil,
-                imageReader: (any OwnMediaPrivateImageReading)? = nil) -> OwnMediaImagePreviewReader? {
-        let identity = ownMediaImagePreviewIdentity(asset)
-        guard let approval = ownMediaImagePreviewApproval(asset) else { return nil }
-        let reader = OwnMediaImagePreviewReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaImagePreviewIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaImagePreviewIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaImagePreviewIdentity(asset) == identity else { return nil }; return self.ownMediaImagePreviewApproval(asset)
-            }, listReader: ownMediaReader, metadata: metadata, imageReader: imageReader)
-        composition.ownMediaImagePreviewSelection.register(reader); return reader
-    }
-
-    struct OwnMediaApprovedLinkIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaApprovedLinkApproval(_ asset: OwnMediaAsset) -> OwnMediaApprovedLinkApproval? {
-        guard OwnMediaApprovedLinkReader.canCopy(asset), ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaApprovedLinkApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaApprovedLinkIdentity(_ asset: OwnMediaAsset) -> OwnMediaApprovedLinkIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaApprovedLinkApproval(asset)?.revision)
-    }
-    var ownMediaApprovedLinkAccess: OwnMediaApprovedLinkAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaApprovedLinkApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaApprovedLinkReader(asset) })
-    }
-    func makeOwnMediaApprovedLinkReader(_ asset: OwnMediaAsset,
-                transport: (any OwnMediaApprovedLinkDispatching)? = nil) -> OwnMediaApprovedLinkReader? {
-        let identity = ownMediaApprovedLinkIdentity(asset)
-        guard let approval = ownMediaApprovedLinkApproval(asset) else { return nil }
-        let reader = OwnMediaApprovedLinkReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaApprovedLinkIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaApprovedLinkIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaApprovedLinkIdentity(asset) == identity else { return nil }; return self.ownMediaApprovedLinkApproval(asset)
-            }, listReader: ownMediaReader, transport: transport)
-        composition.ownMediaApprovedLinkSelection.register(reader); return reader
-    }
-
     let ownMediaAudioPreviewLifetime = OwnMediaAudioPreviewLifetime()
-    struct OwnMediaAudioPreviewIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaAudioPreviewApproval(_ asset: OwnMediaAsset) -> OwnMediaAudioPreviewApproval? {
-        guard asset.id > 0, asset.mediaType == .audio, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaAudioPreviewApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaAudioPreviewIdentity(_ asset: OwnMediaAsset) -> OwnMediaAudioPreviewIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaAudioPreviewApproval(asset)?.revision)
-    }
-    var ownMediaAudioPreviewAccess: OwnMediaAudioPreviewAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaAudioPreviewApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaAudioPreviewReader(asset) })
-    }
-    func makeOwnMediaAudioPreviewReader(_ asset: OwnMediaAsset,
-                metadata: (any OwnMediaAudioPreviewMetadataReading)? = nil,
-                audioReader: (any OwnMediaPrivateAudioReading)? = nil) -> OwnMediaAudioPreviewReader? {
-        let identity = ownMediaAudioPreviewIdentity(asset)
-        guard let approval = ownMediaAudioPreviewApproval(asset) else { return nil }
-        let reader = OwnMediaAudioPreviewReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaAudioPreviewIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaAudioPreviewIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaAudioPreviewIdentity(asset) == identity else { return nil }; return self.ownMediaAudioPreviewApproval(asset)
-            }, listReader: ownMediaReader, metadata: metadata, audioReader: audioReader)
-        composition.ownMediaAudioPreviewSelection.register(reader); ownMediaAudioPreviewLifetime.register(reader); return reader
-    }
 
     let memberIdentityAvatarLifetime = MemberIdentityAvatarLifetime()
     private var currentMemberIdentityAvatarApproval: MemberIdentityAvatarApproval? {
@@ -3716,50 +3588,6 @@ final class AppSession: ObservableObject {
     }
 
     let ownMediaModelPreviewLifetime = OwnMediaModelPreviewLifetime()
-    struct OwnMediaModelPreviewIdentity: Equatable {
-        let context: RuntimeDependencyContext?
-        let viewerRevision: UInt64
-        let listScope: UUID
-        let approval: UUID?
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.viewerRevision == rhs.viewerRevision, lhs.listScope == rhs.listScope, lhs.approval == rhs.approval else { return false }
-            switch (lhs.context, rhs.context) {
-            case (nil, nil): return true
-            case let (left?, right?): return ContentDraftContextFence.matches(left, right) && left.session.role.utf8.elementsEqual(right.session.role.utf8)
-            default: return false
-            }
-        }
-    }
-    private func ownMediaModelPreviewApproval(_ asset: OwnMediaAsset) -> OwnMediaModelPreviewApproval? {
-        guard asset.id > 0, asset.mediaType == .model3D, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
-              let context = currentRuntimeDependencyContext,
-              let approval = composition.selectedOwnMediaModelPreviewApproval(assetID: asset.id, context: context),
-              approval.viewerRevision == compositionViewerRevision else { return nil }
-        return approval
-    }
-    func ownMediaModelPreviewIdentity(_ asset: OwnMediaAsset) -> OwnMediaModelPreviewIdentity {
-        .init(context: currentRuntimeDependencyContext, viewerRevision: compositionViewerRevision,
-              listScope: ownMediaReader.scope, approval: ownMediaModelPreviewApproval(asset)?.revision)
-    }
-    var ownMediaModelPreviewAccess: OwnMediaModelPreviewAccess {
-        .init(sourceRevision: { [weak self] asset in self?.ownMediaModelPreviewApproval(asset)?.revision },
-              makeReader: { [weak self] asset in self?.makeOwnMediaModelPreviewReader(asset) })
-    }
-    func makeOwnMediaModelPreviewReader(_ asset: OwnMediaAsset,
-                metadata: (any OwnMediaModelPreviewMetadataReading)? = nil,
-                modelReader: (any OwnMediaPrivateModelReading)? = nil) -> OwnMediaModelPreviewReader? {
-        let identity = ownMediaModelPreviewIdentity(asset)
-        guard let approval = ownMediaModelPreviewApproval(asset) else { return nil }
-        let reader = OwnMediaModelPreviewReader(approval: approval,
-            currentContext: { [weak self] in
-                guard let self, self.ownMediaModelPreviewIdentity(asset) == identity else { return nil }; return self.currentRuntimeDependencyContext
-            }, currentViewerRevision: { [weak self] in
-                guard let self, self.ownMediaModelPreviewIdentity(asset) == identity else { return nil }; return self.compositionViewerRevision
-            }, selected: { [weak self] in
-                guard let self, self.ownMediaModelPreviewIdentity(asset) == identity else { return nil }; return self.ownMediaModelPreviewApproval(asset)
-            }, listReader: ownMediaReader, metadata: metadata, modelReader: modelReader)
-        composition.ownMediaModelPreviewSelection.register(reader); ownMediaModelPreviewLifetime.register(reader); return reader
-    }
 
     private var ownMediaService: OwnMediaService?
     private var currentOwnMediaSession: OwnMediaSession? {
@@ -7189,6 +7017,7 @@ final class AppSession: ObservableObject {
             invalidateSession: { [weak self] captured in
                 guard let self, self.complianceSession == captured else { return }
                 let step = self.retainedCompliance?.state.step, status = self.retainedCompliance?.state.status
+                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id); DeletedAccountLocalData.remove(id) } }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
                 if let step, (step == .freshLogin || step == .completed) {
                     self.retainedCompliance?.restorePostInvalidationConfirmation(step: step, status: status)
@@ -7646,6 +7475,7 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
+        MyDataCopyCleanup.purge(); PlayNodesFileCache.shared.removeAll() // st-data-copy: the data-copy file and the offline play copy never outlive the account
         retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending()
         weChatAuth.cancel()
@@ -7661,6 +7491,8 @@ final class AppSession: ObservableObject {
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
         clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("lead-group.outbox.") { UserDefaults.standard.removeObject(forKey: key) } // lead-group: waiting changes never outlive the account (LeadGroupOutboxStore.prefix)
+        QuestCertLabels.clearAll() // quest-cert: the device-kept story titles never outlive the account (sign-out and deletion)
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()

@@ -11,7 +11,16 @@ import XCTest
             XCTAssertTrue(keys.contains("game." + kind.rawValue.lowercased()), kind.rawValue)
         }
         XCTAssertTrue(keys.contains("game.hangman"))
+        XCTAssertTrue(keys.contains("game.album"))
         XCTAssertTrue(keys.contains("game.hiddenobject"))
+        // MP pages/play/utils/playkit-view.js TYPE_OF: every section the mini-program declares must be declared here too.
+        for section in ["qa", "hangman", "scan", "branch", "estimate", "pricepair", "sort", "match", "classify",
+                        "barter", "hiddenobject", "predict", "random", "blindtaste", "diyname", "silentorder",
+                        "steps", "musiccorner", "dailysign", "timewindow", "slowtask", "coinflip", "diceroll",
+                        "reaction", "ballshake", "quiethold", "compass", "shout", "countdown", "stopwatch",
+                        "profile", "photocheck", "album", "note", "typein", "bingo", "compare", "mixer"] {
+            XCTAssertTrue(keys.contains("game." + section), section)
+        }
         XCTAssertFalse(keys.contains("game.hangman".replacingOccurrences(of: "hangman", with: "teamCooperation")))
     }
 
@@ -23,7 +32,7 @@ import XCTest
             "answer.arrive", "answer.gps", "answer.text", "answer.choice", "answer.photo", "answer.scan",
             "answer.preference", "answer.sensor", "answer.estimate", "answer.pricePair", "answer.hiddenObject",
             "sensor.still", "sensor.steps", "sensor.audio_clip",
-            "hangman.pool", "qa.letterPool", "game.hangman",
+            "hangman.pool", "qa.letterPool", "game.hangman", "game.album",
             // CAP-r11-1: MP pages/play/utils/client-capabilities.js:20-22.
             "role.views", "chapter.blocks.branch", "chapter.blocks.line",
         ]

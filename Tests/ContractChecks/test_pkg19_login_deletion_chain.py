@@ -15,6 +15,12 @@ def block(text, start, length=1400):
     return text[index:index + length]
 
 
+def method_body(text, start):
+    """The member from `start` to its closing brace at member indentation (four spaces)."""
+    index = text.index(start)
+    return text[index:text.index('\n    }\n', index)]
+
+
 class Pkg19LoginDeletionChain(unittest.TestCase):
     def test_settings_reaches_deletion_entry_without_debug_gate(self):
         import re
@@ -71,12 +77,14 @@ class Pkg19LoginDeletionChain(unittest.TestCase):
 
     def test_logout_and_expiry_clear_local_session_and_invalidate_compliance(self):
         session = src('App/AppSession.swift')
-        logout = block(session, 'func logout() async {', 1800)
+        # Whole body: later cleanup steps (QA-195 links, #615 expired pages, data-copy purge) pushed the server
+        # logout past a fixed 1800-character window; every step below must still sit inside logout().
+        logout = method_body(session, 'func logout() async {')
         for token in ['authChannels.cancel()', 'gate.invalidate()', 'restoreBlockedKey', 'token=nil;account=nil',
                       'try vault.clear()', 'accountSessionService.logout(token:oldToken)']:
             self.assertIn(token, logout)
         # Internal so AppSessionDoorEntry can call it; the body still clears the vault.
-        expire = block(session, 'func expireIfMatching(', 1400)
+        expire = method_body(session, 'func expireIfMatching(')  # whole body; #615 grew it past 1400 characters
         self.assertIn('try? vault.clear()', expire)
         self.assertIn('retainedCompliance?.invalidate()', session)
         self.assertIn('invalidateSession: { [weak self] captured in', session)

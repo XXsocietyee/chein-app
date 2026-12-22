@@ -143,12 +143,13 @@ extension EnvironmentValues {
             .onChange(of: inHighlight) { old, new in
                 guard !old, new, let stop = currentStop else { return }
                 // P-054: VoiceOver hears the arrival. The island announces itself; without it, post here.
+                // r17 #6 (g3#8): the same words as the mini program banner, 「你到了：X」. The haptic above is the vibration.
+                let arrivedTitle = appLocalized("nativeR2.city.arrived \(PlayFirstArrival.stopName(stopTitle(stop)))", locale: locale)   // Round-2: no leading stop number, same as the mini program
                 if !IslandCenter.isEnabled {
-                    AccessibilityNotification.Announcement(
-                        appLocalized("island.arrival.punch", locale: locale) + ", " + stopTitle(stop)).post()
+                    AccessibilityNotification.Announcement(arrivedTitle).post()
                 }
-                IslandCenter.shared.show(IslandItem(kind: .arrival, title: .key("island.arrival.punch"),
-                                                    subtitle: .verbatim(stopTitle(stop)),
+                IslandCenter.shared.show(IslandItem(kind: .arrival, title: .verbatim(arrivedTitle),
+                                                    subtitle: .key("island.arrival.punch"),
                                                     actions: [IslandAction(title: .key("island.arrival.punch.action"),
                                                                            systemImage: "checkmark.seal", prominent: true) { onPunch(stop.id) }],
                                                     open: { onPunch(stop.id) }, lifetime: .seconds(6),

@@ -35,6 +35,9 @@ import Observation
         self.journal = journal ?? JourneyMemoryCheckJournal(); self.currentSession = currentSession; unauthorized = onUnauthorized; identity = currentSession()
     }
     public var canRecover: Bool { unknown && pending != nil && !acting && available }
+    /// r17 L15: the meeting point is still gathering, so the station's check stays closed (the server gives the
+    /// mini-program empty allowedActions for the same state). Solo players never have a waiting meeting point.
+    public var waitingForTeam: Bool { roleContent.rendezvous?.open == false }
     public var available: Bool { service.checksEnabled && !nodeDone && identity != nil && identity == currentSession() }
     public func synchronize() {
         roleContent.synchronize()

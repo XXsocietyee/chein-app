@@ -111,8 +111,13 @@ class PlayerReleaseGateContracts(unittest.TestCase):
         self.assertIn("receiveNativeIntent(.miniProgramPage(link))", entry)
         self.assertIn("receiveAppLink(destination)", entry)
         self.assertIn("case .entry(let intent): receiveNativeIntent(intent)", read("App/AppSession+AppLinks.swift"))
-        self.assertIn("session.receiveNativeIntent(intent)", entry)
-        self.assertIn("session.receiveNativeIntent(pending)", entry)
+        # UI-3 (12-22): push taps no longer hand an intent to a router session (none was installed since 12-16, so
+        # they opened nothing). They open a page of the new screens from a fixed table with no merchant or coop page;
+        # every other path, a hidden merchant/coop one included, opens 首页.
+        taps = entry.split("enum NotificationTapPage {", 1)[1]
+        self.assertNotIn("receiveNativeIntent", taps)
+        self.assertNotRegex(taps.lower(), r'"[^"]*(merchant|coop)[^"]*"')
+        self.assertIn("return CheinOpenRequest(page: home)", taps)
         scan = read("Core/ScanPayload.swift")
         self.assertEqual(scan.count(".entry(PlayerLaunch.gate(intent))"), 2)
         self.assertNotRegex(scan, r"\.entry\(intent\)")

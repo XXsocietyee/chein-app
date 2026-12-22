@@ -35,6 +35,8 @@ extension L01Fixtures.FeedCard {
     /// threads.js: your own posts use `P.data.me.avatar`.
     var bFace: String { mine ? L01Pictures.meAvatar : L01Pictures.feedFace(bBaseID) }
     var bPlayPicture: String? { L01Pictures.feedPlay(bBaseID) }
+    /// QA-404: a server post (`live-<id>`) shows its author's own photo or the neutral fill, never a sample face.
+    var avatarCover: L01Cover { bBaseID.hasPrefix("live-") ? .live(url: avatarURL) : .sample }
 }
 
 /// proto `.amb > i.img > b`: the picture blurred 46 px (saturate 1.35, brightness .72, opacity .9) under a

@@ -25,8 +25,12 @@ struct SettingsScreen: View {
     @State private var merchantEntry: L15SettingsMerchantEntry = .become
     @State private var presentedAudit = false
     @State private var choosingLanguage = false
+    /// 添加小组件: the short how-to sheet (U3WidgetHowto.swift).
+    @State private var widgetHowtoShown = false
     /// 护照 · N 枚印章 · Lv.N on the account row; nil until the live read returns (prototype figures without a source).
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
+    /// st-update D2: 登录的设备 and 客服记录, hidden until the server offers them.
+    @State private var entries = L15SettingsEntries()
 
     init(state: String) {
         self.state = state
@@ -57,6 +61,10 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup(rise: 1) {
                     AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: CheinPaper.discBlue, action: { openPrivacySheet(failed: phase == "privacy-error") })
+                    if showsEntry(entries.devices, L15SettingsEntries.devicesPage) {
+                        AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
+                            .accessibilityIdentifier("settings.signedInDevices")
+                    }
                     // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
                     if L15SettingsSource.data == nil {
                         AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: CheinPaper.discPurple, action: {
@@ -72,11 +80,11 @@ struct SettingsScreen: View {
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
                 AccountGroup(rise: 2) {
-                    AccountToggleRow(title: C("活动提醒", "Event reminders"), subtitle: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
+                    AccountToggleRow(title: C("活动提醒", "Event reminders"), hint: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
                     AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: CheinPaper.discGreen)
                     AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: .orange)
                     AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: CheinPaper.discPink)
-                    AccountToggleRow(title: C("触感反馈", "Haptics"), subtitle: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
+                    AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
                 }
                 AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                 AccountSectionTitle(title: C("通用", "General"))
@@ -85,13 +93,17 @@ struct SettingsScreen: View {
                     AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                 }
                 AccountGroup(rise: 4) {
-                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
+                    AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", tint: .cyan, action: { widgetHowtoShown = true })
                     AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup(rise: 5) {
                     AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone.fill", tint: .orange, action: { hub.go(CheinLink.to("complaint")) })
+                    if showsEntry(entries.support, L15SettingsEntries.supportPage) {
+                        AccountRow(title: C("客服记录", "Support requests"), systemImage: "tray.full.fill", action: { hub.go(CheinLink.to(L15SettingsEntries.supportPage)) })
+                            .accessibilityIdentifier("settings.supportRequests")
+                    }
                     if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
                         AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", tint: .gray, action: { hub.go(CheinLink.to("appeal")) })
                     }
@@ -125,6 +137,10 @@ struct SettingsScreen: View {
         .task {
             await loadLive()
         }
+        .task(id: phase == "signed-out") {
+            let read = await L15SettingsEntriesSource.load()
+            withAnimation(CheinMotion.pop) { entries = read }
+        }
         .task(id: refreshingPermission) {
             guard refreshingPermission else { return }
             if let live = L15SettingsSource.data {
@@ -147,7 +163,9 @@ struct SettingsScreen: View {
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
+        .u3WidgetHowtoSheet(isPresented: $widgetHowtoShown)
         .onAppear(perform: presentAuditIfNeeded)
+        .onAppear { if state == "widget-howto" { widgetHowtoShown = true } }
         .animation(CheinMotion.push, value: phase)
     }
 
@@ -252,7 +270,7 @@ struct SettingsScreen: View {
             scheduleLeave()
             return nil
         }
-        return C("退出失败，请稍后重试", "Couldn’t sign out. Try again later")
+        return C("退出失败，请重试", "Couldn’t sign out. Try again")
     }
 
     private func scheduleLeave() {
@@ -310,6 +328,12 @@ struct SettingsScreen: View {
     }
 
     // MARK: Live data
+
+    /// st-update D2: signed in (this page's phase and the live session) and the server offers the feature.
+    private func showsEntry(_ offer: L15SettingsEntryOffer, _ page: String) -> Bool {
+        let signedIn = phase != "signed-out" && phase != "no-permission" && (L15SettingsSource.data?.isSignedIn ?? true)
+        return L15SettingsEntries.shows(offer, signedIn: signedIn, pageRegistered: L15SettingsEntriesSource.registered(page))
+    }
 
     private func loadLive() async {
         guard let live = L15SettingsSource.data else { return }
@@ -385,19 +409,19 @@ private struct HowToSheet: View {
 
     private var stepToasts: [CheinCopy] {
         [
-            C("第 1 步：选一条主题路线", "Step 1: Pick a themed route"),
-            C("第 2 步：报名并拿到票", "Step 2: Sign up and get your ticket"),
-            C("第 3 步：到点打卡、解谜", "Step 3: Check in and solve puzzles on time"),
-            C("第 4 步：点亮城市", "Step 4: Light up the city")
+            C("第 1 步：选一条路线", "Step 1: Pick a route"),
+            C("第 2 步：报名拿票", "Step 2: Get a ticket"),
+            C("第 3 步：到点打卡", "Step 3: Check in"),
+            C("第 4 步：盖下城市印章", "Step 4: Collect city stamps")
         ]
     }
 
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
-            ("point.topleft.down.to.point.bottomright.curvepath", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
-            ("ticket", C("报名并拿到票", "Sign up and get your ticket"), C("票夹里的票就是你的入场凭证", "The tickets in your wallet are your entry pass")),
-            ("location.north", C("到点打卡、解谜", "Check in and solve puzzles on time"), C("按线索走到地点，完成任务获得积分", "Follow the clues to each place and complete tasks to earn points")),
-            ("medal", C("点亮城市", "Light up the city"), C("收集徽章与邮票，在成长中心查看足迹", "Collect badges and stamps. See your footprints in Growth Center"))
+            ("point.topleft.down.to.point.bottomright.curvepath", C("选一条路线", "Pick a route"), C("主题或附近活动", "Themes or nearby events")),
+            ("ticket", C("报名拿票", "Get a ticket"), C("票夹里出示入场", "Show it from Tickets at entry")),
+            ("location.north", C("到点打卡", "Check in"), C("按线索走、解谜得分", "Follow clues, solve puzzles, score")),
+            ("medal", C("盖下城市印章", "Collect city stamps"), C("护照里收集每一枚", "Keep each one in your passport"))
         ]
     }
 

@@ -66,12 +66,12 @@ private func story(clean: Bool = false) -> Studio2Draft {
     #expect(run.phase == .story)
     #expect(run.distance == 0)
 
-    #expect(!run.submit("5"))
+    #expect(run.submit("5") == false)
     #expect(run.phase == .story)
     #expect(run.lastAnswerWrong)
     #expect(run.revealHint() == "站到对面。")
     #expect(run.maxPoints == 90)
-    #expect(run.submit(" 三下 "))
+    #expect(run.submit(" 三下 ") == true)
     #expect(run.phase == .solved)
 
     run.advance()
@@ -80,7 +80,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     #expect(run.distance == Int(story().chapters[0].place!.metres(to: story().chapters[1].place!).rounded()))
     run.arrive()
     #expect(run.clues == [Studio2TestClue(title: "旧船票", body: "中山东一路 13 号")])
-    #expect(run.submit("４"))
+    #expect(run.submit("４") == true)
     run.advance()
 
     run.arrive()
@@ -228,7 +228,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     var run = Studio2TestEngine(draft: draft)
     run.arrive()
     #expect(run.needsMark)
-    #expect(!run.submit("anything"))
+    #expect(run.submit("anything") == false)
     #expect(run.phase == .story)
     run.markPassed()
     #expect(run.phase == .solved)

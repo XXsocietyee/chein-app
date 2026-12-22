@@ -17,6 +17,7 @@ enum L01FrameContract {
         "onb-location",
         "onb-stamp",
         "onb-account",
+        "invite-resume",
         "impact-month",
         "impact-memory",
         "safety-share",

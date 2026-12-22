@@ -16,7 +16,7 @@ This file says what the app adds around them. It is the shared brief for G1 to G
 6. **System controls first:** share sheet, alert, sheet, list, text field. No hand-built copies. Buttons, not swipes.
    Black, white and grey; red only for errors. Every new string in Chinese and English (`CheinCopy`), short and plain.
 7. **Do not change** `L19Session.localGameAllowed`, `cityGameAllowed`, `CheinCityGames.previewBuild`, `CheinDesign`,
-   `play-session`'s real plays, the `play-hub` redirect, or `L19GamePlayHUD` and `L19PlayMenu.swift` (another agent's).
+   `play-session`'s real plays, the `play-hub` redirect, or `L19TeamPanel.swift` and `L19PlayMenu.swift` (another agent's).
 8. **Small edits in shared files.** Put each feature in its own new file. In `L19GameShell.swift`, `L19Root.swift` and
    `AboutScreen.swift` add only the few lines that attach it, because several agents work here at once.
 9. **Say only what is true.** No "saved" before it is saved, no "sent" before the server answered.
@@ -99,3 +99,21 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 - App language English: the first time each game is opened, a system alert: `This game is in Chinese` /
   `The game itself has no English version yet.` with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
 - The rows in 关于 say `Local game · In Chinese` in English (the owner wants the games labelled 本地试玩 / Local game).
+
+## The channel button (City Orienteering only)
+
+- Owner, 12-22: the game fills the screen. The app adds one button, for the channel. The pet has its own button inside the game.
+  No switcher, no swipe screens, no messages screen (they were built first and taken out again).
+- The button (`L19CityChannelButton`, 48 pt, bottom leading) takes the place of the 队伍 button once `L19CityPlay.shared.available`
+  is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
+  this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
+- It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
+  language, `close` and `signIn`. To show another page, change `L19CityChannelButton.page`.
+- The game stays loaded under the page and pauses (the G3 pause). Anything in front of the game can pause it with
+  `.cheinHoldsCityGame(while:)`; each holder lets go for itself, and the game goes on when none is left.
+- The channel hears "game opened" and "game closed" from `L19CityVisitMark`, not from onAppear / onDisappear: the full page may
+  count as the button disappearing, and leaving the game ends the player's open invites on the server.
+- An arriving invite is drawn under the bar over the game (`L19CityInviteNotice`).
+- The game starts below the bar, like Monopoly and Mist: under the bar its own title row was dimmed.
+- To check on an iPhone: the game is not reloaded when the page opens and closes, sound stops and returns, an invite that was sent
+  stays open while the page is open, the title row is free of the bar.
