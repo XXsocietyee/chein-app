@@ -202,10 +202,9 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         // The server ties these two to a registration of the same activity or topic and refuses the batch otherwise.
         if ["signup_submit", "payment_success"].contains(eventName),
            bizID == nil || (properties["registrationId"]?.integer ?? 0) <= 0 { return false }
-        guard Self.allowedEvents.contains(eventName), !droppedEvents.contains(eventName), isCurrent(), mayTrack(),
-              let stored = store.load(accountID: accountID) else { return false }
-        var queue = pruned(stored)
-        guard queue.count < Self.maxQueue else { return false }
+        guard Self.allowedEvents.contains(eventName), !droppedEvents.contains(eventName), isCurrent(),
+              mayTrack(), var queue = store.load(accountID: accountID).map(pruned),
+              queue.count < Self.maxQueue else { return false }
         sequence += 1
         let date = now()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]

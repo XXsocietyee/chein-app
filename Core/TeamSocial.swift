@@ -343,6 +343,9 @@ extension PlayerGapService {
             if write { message = text }
         case .unauthorized:
             state = .unavailable
+        case .retryable(let text):
+            // This line's PlayerGapReply: a server sentence that is not a proven refusal; show it, the player may retry.
+            if write { message = text }
         case .unknown:
             break
         }

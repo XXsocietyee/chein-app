@@ -1032,8 +1032,7 @@ import XCTest
         XCTAssertEqual(recorder.paths.count, before + 1)
     }
 
-    /// Parity package P-B: organiser shared-run control, the lead ticket scan, editor alternatives, the circle host,
-    /// and the analytics batch reach the network through the shipped China composition. Money stays closed.
+    /// r17-L15: the seven team social routes are admitted for the shipped China player like other non-money play routes.
     func testShippedChinaAdmitsTeamSocialRoutes() async throws {
         let recorder = PlayerWriteRecorder()
         let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
@@ -1056,6 +1055,8 @@ import XCTest
         _ = await service.teamSocialDirector(clubID: 5, activityID: 9); XCTAssertEqual(recorder.paths.last, "api/team/social/director")
     }
 
+    /// Parity package P-B: organiser shared-run control, the lead ticket scan, editor alternatives, the circle host,
+    /// and the analytics batch reach the network through the shipped China composition. Money stays closed.
     func testShippedChinaAdmitsParityBRoutesAndKeepsMoneyClosed() async throws {
         let recorder = PlayerWriteRecorder()
         let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
