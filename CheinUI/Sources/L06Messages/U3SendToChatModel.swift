@@ -283,6 +283,9 @@ public final class U3SendToChatModel: ObservableObject {
     /// People are shown (grid, search, footer) only to a signed-in player with live data.
     public var peopleShown: Bool { phase != .signedOut }
 
+    /// False: search only looks through the chats already loaded, and the sheet's words say so.
+    public var searchesServer: Bool { data?.searchesServer ?? false }
+
     public func start() async {
         guard phase == .loading, let data else { return }
         guard data.isSignedIn else {

@@ -14,7 +14,10 @@ enum U3SendToChatCopy {
     static let title = CheinCopy(zh: "发给朋友", en: "Send to friends")
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let searchPrompt = CheinCopy(zh: "搜索朋友和群聊", en: "Search friends and groups")
+    /// Without a server search only the loaded chats are looked through.
+    static let searchRecent = CheinCopy(zh: "搜索最近的聊天", en: "Search recent chats")
     static let findFriends = CheinCopy(zh: "搜索朋友", en: "Find friends")
+    static let noChats = CheinCopy(zh: "还没有聊天", en: "No chats yet")
     static let notePrompt = CheinCopy(zh: "加一句话", en: "Add a message")
     static let choose = CheinCopy(zh: "选一个聊天", en: "Pick a chat")
     static let sending = CheinCopy(zh: "正在发送", en: "Sending")
@@ -106,7 +109,7 @@ struct U3SendToChatSheet: View {
                     }
                 }
                 .modifier(U3SendToChatSearchField(enabled: model.peopleShown, query: $model.query, shown: $searchShown,
-                                                  prompt: U3SendToChatCopy.searchPrompt.text(lang)))
+                                                  prompt: (model.searchesServer ? U3SendToChatCopy.searchPrompt : U3SendToChatCopy.searchRecent).text(lang)))
         }
         .cheinOwnsNavigation()
         .task { await model.start() }
@@ -192,14 +195,21 @@ struct U3SendToChatSheet: View {
                     if !model.gridChats.isEmpty {
                         grid(model.gridChats, label: U3SendToChatCopy.picked)
                     }
-                    Button {
-                        searchShown = true
-                    } label: {
-                        Label(U3SendToChatCopy.findFriends.text(lang), systemImage: "magnifyingglass")
-                            .font(.chein(.subhead, weight: .semibold))
+                    if model.searchesServer {
+                        Button {
+                            searchShown = true
+                        } label: {
+                            Label(U3SendToChatCopy.findFriends.text(lang), systemImage: "magnifyingglass")
+                                .font(.chein(.subhead, weight: .semibold))
+                        }
+                        .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
+                        .padding(.horizontal, CheinSpace.side)
+                    } else {
+                        Text(U3SendToChatCopy.noChats.text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
-                    .padding(.horizontal, CheinSpace.side)
                 }
                 .padding(.top, CheinSpace.side)
             } else {
