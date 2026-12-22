@@ -537,6 +537,8 @@ public struct TeamTrailState: Equatable {
     /// When the server does not confirm, the player's own choice wins locally: off stays off.
     @discardableResult public func consent(_ share: Bool) async -> Bool {
         guard share else { return await stopSharing(.playerStopped) }
+        // Without location permission nothing could be shared: never tell the server sharing is on.
+        guard access().isGranted else { return false }
         let reply = await service.teamTrailConsent(activityID: activityID, share: true)
         guard let data = reply.data, data.object != nil else {
             state = .init(available: state.available, share: false, decided: false)
@@ -546,7 +548,12 @@ public struct TeamTrailState: Equatable {
         state = .init(available: data["available"].bool == true, share: data["share"].bool == true, decided: true)
         if state.share {
             apply(session.optIn(now: now(), access: access(), peerConsented: Self.mutual(data)))
-            if !session.isRecording { state.share = false } // permission not granted: nothing is shared
+            if !session.isRecording {
+                // Permission went away while the request was in flight: turn it off on the server too.
+                state.share = false
+                let off = await service.teamTrailConsent(activityID: activityID, share: false)
+                return off.data?.object != nil
+            }
         } else {
             teams = []
         }

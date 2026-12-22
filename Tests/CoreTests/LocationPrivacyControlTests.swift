@@ -175,6 +175,24 @@ final class LocationPrivacyControlTests: XCTestCase {
         XCTAssertTrue(model.teams.isEmpty)
     }
 
+    @MainActor func testOptInWithoutPermissionNeverTellsTheServerSharingIsOn() async {
+        let transport = Recording()
+        let service = PlayerGapService(baseURL: URL(string: "https://fixture.example")!, accountID: 7, token: { "fixture-token" }, transport: transport)
+        let model = TeamTrailModel(service: service, activityID: 9, access: { .denied })
+        let confirmed = await model.consent(true)
+        XCTAssertFalse(confirmed)
+        XCTAssertFalse(model.canRun)
+        XCTAssertFalse(transport.bodies.contains { $0.contains("\"share\":true") }, "no share=true request without permission")
+    }
+
+    private final class Recording: HTTPTransport, @unchecked Sendable {
+        var bodies: [String] = []
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            bodies.append(String(decoding: request.httpBody ?? Data(), as: UTF8.self))
+            return (Data(#"{"code":200,"data":{"available":true,"share":true}}"#.utf8), 200)
+        }
+    }
+
     private final class Refusing: HTTPTransport, @unchecked Sendable {
         func send(_ request: URLRequest) async throws -> (Data, Int) { throw URLError(.notConnectedToInternet) }
     }
