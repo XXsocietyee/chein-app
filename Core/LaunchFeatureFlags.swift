@@ -102,6 +102,11 @@ public struct PrivacyGuideSummaryPresentation: Equatable {
             id: "revoke_and_deregister",
             title: "撤回同意与注销入口",
             detail: "可随时在设置与隐私保护页面撤回位置、营销授权或发起账号注销申请。"
+        ),
+        PrivacyGuideSummaryItem(
+            id: "play_records",
+            title: "游玩记录与报错",
+            detail: "游玩中的章节进度、答题与提示次数、问题反馈和报错只用于修复与改进玩法；结局占比只按全城汇总展示；到点角色语音只在亮屏游玩时触发，角色消息与来电卡均为预设台词，合成配音会标注「AI 合成」。"
         )
     ]
 
