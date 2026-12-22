@@ -128,6 +128,11 @@ public struct PlayKitScreenProjection: Equatable {
         }
     }
     public var feedback: String? { segment["lastFeedback"].text ?? segment["feedback"].text }
+    /// r17 #12: "N or fewer wrong" after a wrong sort / match / classify / hangman answer; nil once passed.
+    public var closeHint: Int? {
+        guard [.sort, .match, .classify].contains(kind), segment["passed"].bool != true else { return nil }
+        return PlayKitCloseHint.read(segment["closeHint"])
+    }
     public var options: [PlayKitOption] {
         if kind == .predict || kind == .blindTaste { return PlayKitOption.read(segment["options"], idKey: "key") }
         if kind == .branch { return PlayKitOption.read(segment["currentStep"]["options"]) }
@@ -294,6 +299,14 @@ public enum PlayKitInputContract {
         switch kind {
         case .qa:
             let mode = (segment["mode"].text ?? "TYPE").uppercased()
+            if action == PlayKitPublishedWrites.accusationSlotsAction {
+                // r17 #12 multi-slot accusation: the suspect is one of the qa options; every slot value is a
+                // non-empty id. Which slot options exist and which are right is judged by the server only.
+                let slots = payload["slots"]?.object ?? [:]
+                try require(mode == "PICK" && keys == ["suspectId", "slots"] && projection.options.contains { $0.id == payload["suspectId"]?.text }
+                            && !slots.isEmpty && slots.count <= 3 && slots.values.allSatisfy { !($0.text ?? "").isEmpty })
+                return
+            }
             if mode == "SHOT" { try require(keys == ["imageUrl"] && PlayExperienceService.validHTTPS(payload["imageUrl"]?.text ?? "")) }
             else if mode == "PICK", segment["multi"].bool == true {
                 let ids = (payload["optionIds"]?.array ?? []).compactMap(\.text)

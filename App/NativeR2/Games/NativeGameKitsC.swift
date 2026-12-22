@@ -554,6 +554,8 @@ extension PlayKitScreen {
     @State private var confirmOpen = false
     @State private var openClue: PlayKitAccusationProjection.Clue?
     @State private var unavailable = false
+    /// r17 #12: how / why picks; the accuse button waits until every slot has one.
+    @State private var picks: [String: String] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -561,7 +563,7 @@ extension PlayKitScreen {
         projection.suspects.indices.contains(current) ? projection.suspects[current] : nil
     }
     private var publishKey: String {
-        "\(enabled)|\(busy)|\(current)|\(projection.showsEnding)|\(projection.pending)|\(projection.suspects.count)"
+        "\(enabled)|\(busy)|\(current)|\(projection.showsEnding)|\(projection.pending)|\(projection.suspects.count)|\(projection.statementsComplete(picks))"
     }
     private var won: Bool { projection.outcome == .solved || projection.outcome == .early }
 
@@ -580,7 +582,7 @@ extension PlayKitScreen {
                     IslandCenter.shared.status(.key("playkit.questo.unavailable"), tone: .warning)
                     return
                 }
-                accuse(target.id)
+                accuse(target.id, projection.slots.isEmpty ? [:] : picks.filter { key, _ in projection.slots.contains { $0.id == key } })
             }
             .accessibilityIdentifier("playkit.accusation.confirm")
             Button("playkit.accusation.thinkAgain", role: .cancel) {}
@@ -633,14 +635,25 @@ extension PlayKitScreen {
         if projection.wrongAttempt {
             Section {
                 Label {
-                    Text(verbatim: projection.retryNote.isEmpty ? appLocalized("playkit.accusation.wrong", locale: locale) : projection.retryNote)
+                    Text(verbatim: projection.retryNote.isEmpty
+                         ? appLocalized(projection.slots.isEmpty ? "playkit.accusation.wrong" : "playkit.accusation.statementsWrong", locale: locale)
+                         : projection.retryNote)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "xmark.circle")
                 }
                 .foregroundStyle(.red)
                 .accessibilityIdentifier("playkit.accusation.wrong")
+                PlayKitCloseHintLine(count: projection.closeHint)
             }
+        }
+        if !projection.slots.isEmpty {
+            Section {
+                PlayKitStatementPickers(slots: projection.slots, picks: $picks)
+            } header: {
+                Text("playkit.accusation.statements")
+            }
+            .accessibilityIdentifier("playkit.accusation.statements")
         }
         if unavailable {
             Section {
@@ -786,7 +799,7 @@ extension PlayKitScreen {
         guard let suspect else { return nil }
         let name = suspect.name.isEmpty ? "—" : suspect.name
         return NativeGameSubmit(title: Text(verbatim: appLocalized("playkit.accusation.accuse \(name)", locale: locale)),
-                                enabled: enabled, busy: busy, identifier: "playkit.accusation.accuse",
+                                enabled: enabled && projection.statementsComplete(picks), busy: busy, identifier: "playkit.accusation.accuse",
                                 action: { unavailable = false; openClue = nil; confirmOpen = true })
     }
 }
