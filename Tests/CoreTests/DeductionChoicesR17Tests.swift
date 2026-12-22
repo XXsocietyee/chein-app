@@ -31,6 +31,13 @@ final class DeductionChoicesR17Tests: XCTestCase {
         XCTAssertTrue(unanswered.statementsComplete([:]), "a plain accusation needs no statements")
     }
 
+    func testActionCatalogKeepsEstimateNextToTheAccusationEntry() {
+        // Self-check: an inline comment once swallowed the "estimate" entry on the same line as qa.
+        XCTAssertEqual(PlayKitActionCatalog.actions["estimate"], Set(["SUBMIT_ESTIMATE"]))
+        XCTAssertEqual(PlayKitActionCatalog.actions["branch"], Set(["CHOOSE"]))
+        XCTAssertEqual(PlayKitActionCatalog.actions["qa"], Set(["SUBMIT_QA", "SUBMIT_ACCUSATION"]))
+    }
+
     func testAccusationWriteChoosesTheActionByWhetherSlotsExist() throws {
         let plain = PlayKitPublishedWrites.accusation(suspectID: "o2", slots: [:])
         XCTAssertEqual(plain.action, "SUBMIT_QA")
