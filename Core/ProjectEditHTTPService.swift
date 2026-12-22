@@ -241,16 +241,28 @@ public struct ProjectEditCredentials: Equatable {
     /// Explicit rejection still returns to the caller's original edit/review flow.
     /// New submissions and acknowledged post-processing keep their separate paths.
     public func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
-        if operation.serverRequest == nil { return await replayOriginalCreate(operation, session: session) }
         do {
             _ = try exactRequest(operation, session: session)
             guard supportsRequestReadback else { return .unknown }
             return try await terminalReceipt(operation: operation, session: session) ?? .unknown
         } catch { return .unknown }
     }
+    public func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
+        do {
+            let envelope = try exactRequest(operation, session: session)
+            guard operation.serverRequestCommitted == true, operation.postProcessing?.canResume == true, supportsPostProcessingResume,
+                  let credentials = currentCredentials(), credentials.session == session else { return .unknown }
+            try check(credentials)
+            let body = ProjectEditRequestContract.Read(envelope: envelope, scope: owner.rawValue)
+            let request = try OperationAdapterHTTP.json(configuration: configuration, path: ProjectEditRequestContract.resumePostProcessingPath, body: JSONEncoder().encode(body), token: credentials.token)
+            let (data, status) = try await transport.send(request); try check(credentials)
+            _ = try exactRequest(operation, session: session)
+            return Self.decodeRequestReceipt(data, status: status, operation: operation)
+        } catch { return .unknown }
+    }
     /// The exact stored v2 create body again, only when it carries its own `requestId` and is still this owner's
     /// durable, already dispatched, unanswered record. Any doubt answers `.unknown` (the lock stays).
-    private func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
+    public func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
         guard supportsOriginalRequestReplay, let store, let approval, operation.identity.topicID == nil,
               operation.payload["requestId"]?.text != nil, operation.dispatchStarted == true, operation.completedTopicID == nil,
               operation.ownerKey == session.ownerKey, operation.payload["scope"] == .string(owner.rawValue),
@@ -268,19 +280,6 @@ public struct ProjectEditCredentials: Equatable {
             guard let current = try store.pending(session: session, identity: operation.identity),
                   ProjectEditLocalStore.exactPending(current, operation) else { return .unknown }
             return Self.decodeAcknowledgment(data, status: status, operation: operation)
-        } catch { return .unknown }
-    }
-    public func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
-        do {
-            let envelope = try exactRequest(operation, session: session)
-            guard operation.serverRequestCommitted == true, operation.postProcessing?.canResume == true, supportsPostProcessingResume,
-                  let credentials = currentCredentials(), credentials.session == session else { return .unknown }
-            try check(credentials)
-            let body = ProjectEditRequestContract.Read(envelope: envelope, scope: owner.rawValue)
-            let request = try OperationAdapterHTTP.json(configuration: configuration, path: ProjectEditRequestContract.resumePostProcessingPath, body: JSONEncoder().encode(body), token: credentials.token)
-            let (data, status) = try await transport.send(request); try check(credentials)
-            _ = try exactRequest(operation, session: session)
-            return Self.decodeRequestReceipt(data, status: status, operation: operation)
         } catch { return .unknown }
     }
     public var supportsPublishCheck: Bool { allows(TopicPublicationPath.check) }

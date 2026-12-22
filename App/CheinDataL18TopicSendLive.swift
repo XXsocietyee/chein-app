@@ -182,7 +182,7 @@ extension L18PublishLive {
         // 1. A new route: `v2/create` with `saveDraft = 1` and its own `requestId`.
         let editor: ProjectEditCoordinator = await l18Loaded(session.projectEditor(product: draft.freeExplore ? .freeExplore : .city))
         let wasLocked: Bool = editor.isLocked
-        if editor.isLocked, editor.canRetrySameRequest { await editor.retrySameRequest() }
+        if editor.isLocked, editor.canReplayOriginalCreate { await editor.replayOriginalCreate() }
         if editor.isLocked, editor.canCheckOutcome { await editor.checkOutcome() }
         if editor.isLocked { return .unconfirmed(step: .draft, topicID: nil) }
         var createdID: Int?

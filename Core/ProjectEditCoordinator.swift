@@ -108,11 +108,13 @@ public struct ProjectEditContinuation {
         guard let pending else { return false }
         return canSimulate || (service.supportsRequestReadback && pending.serverRequest != nil && pending.dispatchStarted == true)
     }
-    public var canRetrySameRequest: Bool {
-        guard !canSimulate, let pending, pending.dispatchStarted == true, pending.completedTopicID == nil else { return false }
-        if service.supportsRequestRetry && pending.serverRequest != nil { return true }
-        // ui2 1222: an original v2 create with its own `requestId` is sent again byte for byte; the server dedupes it.
-        return service.supportsOriginalRequestReplay && pending.serverRequest == nil && pending.payload["requestId"]?.text != nil
+    public var canRetrySameRequest: Bool { !canSimulate && service.supportsRequestRetry && pending?.serverRequest != nil && pending?.dispatchStarted == true && pending?.completedTopicID == nil }
+    /// ui2 1222: an unknown original v2 create that carries its own `requestId` may be sent again byte for byte; the
+    /// server answers the same id with the same topic. Never for an update, never without that id.
+    public var canReplayOriginalCreate: Bool {
+        !canSimulate && service.supportsOriginalRequestReplay && initial.topicID == nil && pending?.serverRequest == nil &&
+            pending?.dispatchStarted == true && pending?.completedTopicID == nil && pending?.identity.topicID == nil &&
+            pending?.payload["requestId"]?.text != nil
     }
     public var canResumePostProcessing: Bool { service.supportsPostProcessingResume && pending?.serverRequestCommitted == true && pending?.postProcessing?.canResume == true }
     public var hasCommittedRequestReceipt: Bool { pending?.serverRequestCommitted == true }
@@ -512,6 +514,15 @@ public struct ProjectEditContinuation {
         guard !isBusy, canRetrySameRequest, let session = capturedSession, let pending else { return }
         generation += 1; let stamp = generation; state = .submitting
         let result = await service.retrySameRequest(pending, session: session)
+        guard active(session, stamp) else { return }
+        apply(result, operation: pending, session: session)
+    }
+
+    public func replayOriginalCreate() async {
+        synchronizeSession()
+        guard !isBusy, canReplayOriginalCreate, let session = capturedSession, let pending else { return }
+        generation += 1; let stamp = generation; state = .submitting
+        let result = await service.replayOriginalCreate(pending, session: session)
         guard active(session, stamp) else { return }
         apply(result, operation: pending, session: session)
     }
