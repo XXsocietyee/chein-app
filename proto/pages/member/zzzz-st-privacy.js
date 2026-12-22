@@ -1,6 +1,6 @@
 /* ui-1 lane st-privacy (design/ui1-1222, ui1-settings phones A1 + A4).
    A1: the approved page 隐私保护 stays exactly as it is (title, rows, icons, switches) and gets one new group, 你的数据,
-       between the location rows and 我的待审媒体, drawn with the page's own rows: 使用数据 switch, 我的资料副本 (→ my-data-copy, lane st-data-copy), 我同意过的 (→ consent-record).
+       between the location rows and 我的待审媒体, drawn with the page's own rows: 使用数据 switch, 我的资料副本 (→ my-data-copy, lane st-data-copy), 同意记录 (→ consent-record).
    A4: new page consent-record — grouped by month, loads more while scrolling, only SOURCE_AVAILABLE rows open the text.
    Server contract (backend draft, not live): /api/privacy/analytics/state|set, /api/compliance/usage-records(?beforeId=),
    /api/compliance/usage-records/request?requestId=, /api/config/features personalDataCopy. The prototype calls nothing. */
@@ -16,8 +16,8 @@
 
   Object.assign(window.__EN = window.__EN || {}, {
     '你的数据': 'Your data', '使用数据': 'Usage data', '用于改进服务和推荐': 'Improves the app and suggestions',
-    '我的资料副本': 'Copy of my data', '我同意过的': 'What I agreed to', '原文未保存': 'Original not kept', '使用数据设置未更新': 'Usage data setting not updated',
-    '重试': 'Try again', '还没有同意记录': 'No agreements yet', '同意记录没有取回': 'Could not load your agreements', '登录后查看同意记录': 'Sign in to see your agreements',
+    '我的资料副本': 'Copy of my data', '同意记录': 'Consent history', '原文未保存': 'Original not kept', '使用数据设置未更新': 'Usage data setting not updated',
+    '重试': 'Try again', '还没有同意记录': 'No consent records yet', '同意记录加载失败': 'Could not load your consent history', '登录后查看同意记录': 'Sign in to see your consent history',
     '没有更早的记录了': 'No earlier records', '正在加载更早的记录': 'Loading earlier records', '原文': 'Original text',
   });
 
@@ -33,16 +33,16 @@
     st.textContent = `
 #phone .stp-saving{opacity:.5;pointer-events:none}
 #phone .stp-cs{padding:6px 20px 0}
-#phone .stp-cs .m{font-size:13px;color:#98989d;font-weight:600;padding:16px 0 6px}
+#phone .stp-cs .m{font-size:13px;color:var(--ink2);font-weight:600;padding:16px 0 6px}
 #phone .stp-cs .e{display:grid;grid-template-columns:46px 1fr 16px;gap:12px;align-items:center;padding:9px 0;min-height:44px;width:100%;background:none;border:0;color:inherit;text-align:left;font:inherit}
 #phone .stp-cs button.e{cursor:pointer}#phone .stp-cs button.e:active{transform:scale(.98)}
 #phone .stp-cs .pg{width:46px;height:60px;border-radius:7px;background:#e9e9ea;padding:9px 7px 0}
 #phone .stp-cs .pg:before{content:"";display:block;height:4px;width:60%;background:#1c1c1e;border-radius:1px;margin-bottom:5px}
 #phone .stp-cs .pg i{display:block;height:2px;border-radius:1px;background:#a9a9ad;margin-top:4px}#phone .stp-cs .pg i:last-child{width:62%}
 #phone .stp-cs .na .pg{opacity:.35}
-#phone .stp-cs b{font-size:16.5px;font-weight:600;display:block}#phone .stp-cs small{color:#98989d;font-size:13px}
-#phone .stp-cs .e svg{color:#636366}
-#phone .stp-more{text-align:center;color:#98989d;font-size:13px;padding:18px 0 40px}
+#phone .stp-cs b{font-size:16.5px;font-weight:600;display:block}#phone .stp-cs small{color:var(--ink2);font-size:13px}
+#phone .stp-cs .e svg{color:var(--ink3)}
+#phone .stp-more{text-align:center;color:var(--ink2);font-size:13px;padding:18px 0 40px}
 @media (prefers-reduced-motion:reduce){#phone .stp-cs button.e:active{transform:none}}`;
     document.head.appendChild(st);
   }
@@ -62,7 +62,7 @@
     const signedOut = state === 'signed-out';
     const rows = [usageCell(state)];
     if (!signedOut && state !== 'copy-off') rows.push(M.rcell({ icon: 'stp-copy', title: L('我的资料副本', 'Copy of my data'), on: { push: 'my-data-copy' } }));
-    if (!signedOut && state !== 'consent-off') rows.push(M.rcell({ icon: 'stp-agreed', title: L('我同意过的', 'What I agreed to'), on: { push: 'consent-record' } }));
+    if (!signedOut && state !== 'consent-off') rows.push(M.rcell({ icon: 'stp-agreed', title: L('同意记录', 'Consent history'), on: { push: 'consent-record' } }));
     const fail = state === 'usage-failed' ? `<div class="pad" style="margin-top:10px"><div class="banner err" style="margin:0">${I('warn', 16)}${L('使用数据设置未更新', 'Usage data setting not updated')}<button class="link" id="stp-retry" style="margin-left:auto">${L('重试', 'Try again')}</button></div></div>` : '';
     return `<div class="group-title">${L('你的数据', 'Your data')}</div><div class="group">${rows.join('')}</div>${fail}`;
   };
@@ -107,7 +107,7 @@
     },
   }));
 
-  /* ============ consent-record · 我同意过的 (app only) ============ */
+  /* ============ consent-record · 同意记录 (app only) ============ */
   P.parents['consent-record'] = 'privacy';
   const RECORDS = [
     { m: '12月', items: [{ t: '漫游定位', v: 2, d: '12月18日', ok: true }, { t: '俱乐部报名须知', v: 1, d: '12月6日', ok: true }] },
@@ -124,15 +124,15 @@
   const months = (list) => list.map((g) => `<div class="m" role="heading" aria-level="2">${esc(g.m)}</div>${g.items.map(entry).join('')}`).join('');
 
   P.page({
-    id: 'consent-record', title: '我同意过的', area: '我的', route: null,
+    id: 'consent-record', title: '同意记录', area: '我的', route: null,
     states: ['normal', 'loading', 'loading-more', 'end', 'empty', 'error', 'signed-out'],
     nav: { title: '' },
     render: ({ state }) => {
-      const head = `<div class="lt">${L('我同意过的', 'What I agreed to')}</div>`;
-      if (state === 'signed-out') return head + ui.signedOut({ title: L('登录后查看同意记录', 'Sign in to see your agreements') });
+      const head = `<div class="lt">${L('同意记录', 'Consent history')}</div>`;
+      if (state === 'signed-out') return head + ui.signedOut({ title: L('登录后查看同意记录', 'Sign in to see your consent history') });
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: L('同意记录没有取回', 'Could not load your agreements') });
-      if (state === 'empty') return head + ui.empty({ icon: 'm-doc', title: L('还没有同意记录', 'No agreements yet') });
+      if (state === 'error') return head + ui.error({ title: L('同意记录加载失败', 'Could not load your consent history') });
+      if (state === 'empty') return head + ui.empty({ icon: 'm-doc', title: L('还没有同意记录', 'No consent records yet') });
       const list = state === 'end' ? RECORDS.concat(OLDER) : RECORDS;
       const foot = state === 'end' ? L('没有更早的记录了', 'No earlier records') : `<span class="spin" aria-hidden="true"></span> ${L('正在加载更早的记录', 'Loading earlier records')}`;
       return `${head}<div class="stp-cs" id="stp-cs">${months(list)}</div><div class="stp-more" id="stp-more" role="status">${foot}</div>`;
@@ -141,6 +141,7 @@
       stpDoc: () => `<h4>${esc(D.docT || '')}</h4><div class="pad gap12"><div class="tiny faint">${esc(L('原文', 'Original text'))} · 第 ${esc(String(D.docV || ''))} 版</div><div class="small" style="line-height:1.6">（当时同意的原文）</div><button class="btn secondary" data-close>关闭</button></div>`,
     },
     bind: (root, { state }) => {
+      (root.closest('.screen') || root).classList.add('r5a'); // the same paper look as the other settings pages
       root.querySelectorAll('button.e[data-stp-t]').forEach((b) => b.addEventListener('click', () => { D.docT = b.dataset.stpT; D.docV = b.dataset.stpV; }, true));
       // load more while scrolling: the first page ends → next page appended once
       if (state !== 'normal' && state !== 'loading-more') return;
