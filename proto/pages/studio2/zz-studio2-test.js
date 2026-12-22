@@ -3,18 +3,20 @@
    The author sees what a player sees (the mini-program play page on black, white 提交, 线索册, hints, 解谜分).
    Only two things are added: the slim test bar under the status bar and 回到编辑 at the bottom.
    A test run stays on this page: no progress, points, check-ins or location leave it.
-   Walking distance comes from zz-studio2-shared.js, the same function as the editor's story flow. */
+   Walking distance comes from zz-studio2-shared.js, the same function as the editor's story flow.
+   The phone's position opens nothing: the map shows the way and the distance, and a chapter with a 现场问题 is passed by
+   answering it, on the spot or from the material behind 去不了现场. */
 (function (P) {
   'use strict';
   const esc = P.esc;
   const PG = 'studio2-test';
 
-  Object.assign(P.stateNames, { gate: '到达前', walking: '模拟到达中', quiz: '谜题', wrong: '答错', hint: '看过提示', solved: '门开了', report: '试玩结束', 'report-clean': '试玩结束 · 没有要补的', empty: '空故事', loading: '加载中', error: '读取失败' });
+  Object.assign(P.stateNames, { gate: '出发前', 'gate-site': '出发前 · 现场问题', away: '去不了现场', duo: '两人谜题', echo: '记得选择', walking: '模拟走过去', quiz: '谜题', wrong: '答错', hint: '看过提示', solved: '答对了', report: '试玩结束', 'report-ways': '试玩结束 · 另一条路没走', 'report-clean': '试玩结束 · 没有要补的', empty: '空故事', loading: '加载中', error: '读取失败' });
   P.parents[PG] = 'studio2-editor';
 
   /* ---------------- the draft (same shape as Studio2Draft; original fiction) ---------------- */
   const T = (x, s) => ({ text: { style: s || 'body', runs: [{ text: x }] } });
-  const draft = (clean) => ({
+  const draft = (clean, long) => ({
     id: 'd1', title: '雨夜的来信',
     chapters: [
       { id: 'c1', title: '外滩源', place: { name: '外滩源 33 号', address: '中山东一路 33 号', latitude: 31.2428, longitude: 121.4893, radius: 50, x: 448, y: 300 },
@@ -22,14 +24,17 @@
           { puzzle: { kind: 'text', question: '海关大楼的钟，三点会敲几下？', answers: ['3', '三', '三下'], options: [], hints: ['站到马路对面，再数一次。', '钟声和时间一样多。'] } }] },
       { id: 'c2', title: '钟楼下', place: { name: '海关大楼', address: '中山东一路 13 号', latitude: 31.2377, longitude: 121.4906, radius: 50, x: 462, y: 650 },
         blocks: [{ placeGate: {} }, T('信封里只有一张旧船票，背面用铅笔写着：中山东一路 13 号。'), { clue: { title: '旧船票', body: '背面：中山东一路 13 号' } },
-          { puzzle: { kind: 'text', question: '楼顶的大钟有几面？', answers: ['4', '四', '四面'], options: [], hints: ['绕着楼走半圈，数一数钟面。', '东南西北各一面。'] } }] },
+          { site: { question: '楼顶的大钟有几面？', answers: ['4', '四', '四面'], evidence: '江海关旧照：塔楼东南西北各有一面钟。', hints: ['绕着楼走半圈，数一数钟面。', '东南西北各一面。'] } },
+          T('你抬头的时候，钟正好敲响。')].concat(long ? [{ fork: [{ label: '走进咖啡馆', chapterID: 'c3' }, { label: '沿江继续走', chapterID: 'c4' }], meet: 'c5' }] : []) },
       { id: 'c3', title: '靠窗的位子', place: { name: '圆明园路', address: '近北京东路', latitude: 31.2425, longitude: 121.4878, radius: 30, x: 408, y: 352 },
-        blocks: [{ placeGate: {} }, T('二楼靠窗的位子上，有人留了一杯还温着的茶。'), { dialogue: { speaker: '服务生', line: '他说你会来的。' } }] },
+        blocks: [{ placeGate: {} }, T('二楼靠窗的位子上，有人留了一杯还温着的茶。'), { dialogue: { speaker: '服务生', line: '他说你会来的。' } },
+          { partners: { question: '他几点离开的？', first: '怀表停在三点整。', second: '账单背面写着：这只表快十分钟。', answers: ['两点五十'], options: ['三点', '两点五十', '三点十分'], hints: ['把两个人看到的合在一起算。'] } }] },
       clean
         ? { id: 'c4', title: '外白渡桥', place: { name: '外白渡桥', address: '中山东一路、北苏州路口', latitude: 31.2449, longitude: 121.4904, radius: 50, x: 492, y: 206 },
           blocks: [{ placeGate: {} }, T('桥上的风很大。信的最后一行，终于看清了：谢谢你走完这一路。')] }
         : { id: 'c4', title: '外白渡桥', place: null, blocks: [T('')] },
-    ],
+    ].concat(long ? [{ id: 'c5', title: '天亮以后', place: { name: '外滩源 33 号', address: '中山东一路 33 号', latitude: 31.2428, longitude: 121.4893, radius: 50, x: 448, y: 300 },
+      blocks: [T('天亮了，信封上多了一行字。'), { echo: { source: 'c2', lines: ['「那只表，替我收着。」', '「桥上的风，和那年一样大。」'] } }] }] : []),
   });
   const MEDIA = { 'rain.jpg': 'assets/shanghai-slice.jpg' };
 
@@ -45,44 +50,66 @@
   E.metres = (a, b) => P.s2walk.metres(a, b); // walking metres, shared with the editor's story flow (zz-studio2-shared.js)
   const kind = (b) => Object.keys(b)[0];
   const textOf = (b) => { const k = kind(b); if (k === 'text') return b.text.runs.map((r) => r.text).join(''); if (k === 'dialogue') return b.dialogue.line; if (k === 'clue') return b.clue.body; return ''; };
-  E.puzzle = (c) => { const b = c.blocks.find((x) => kind(x) === 'puzzle'); return b ? b.puzzle : null; };
+  /* what the player answers in a chapter: a puzzle, the question on the spot, or the two-player puzzle, in one shape */
+  const ASK = ['puzzle', 'site', 'partners'];
+  const askAt = (c) => c.blocks.findIndex((x) => ASK.includes(kind(x)));
+  E.puzzle = (c) => {
+    const b = c.blocks[askAt(c)]; if (!b) return null;
+    if (b.site) return { ...b.site, kind: 'text', options: [], site: true };
+    if (b.partners) return { ...b.partners, kind: 'choice', duo: true };
+    return b.puzzle;
+  };
+  /* text before the question is the chapter, text after it is the answer to getting it right */
+  E.before = (c) => { const i = askAt(c); return i < 0 ? c.blocks : c.blocks.slice(0, i); };
+  E.after = (c) => { const i = askAt(c); return i < 0 ? [] : c.blocks.slice(i + 1); };
+  E.ways = (d) => P.s2ways(d.chapters.map((c) => { const b = c.blocks.find((x) => kind(x) === 'fork'); return { id: c.id, fork: b ? { to: b.fork.map((o) => o.chapterID), meet: b.meet || '' } : null }; }));
   E.fork = (c) => { const b = c.blocks.find((x) => kind(x) === 'fork'); return b ? b.fork : null; };
   E.hasText = (c) => c.blocks.some((b) => textOf(b).trim());
-  E.next = (d, i) => { const f = E.fork(d.chapters[i]); if (f) return f.map((x) => d.chapters.findIndex((c) => c.id === x.chapterID)).filter((j) => j >= 0); return i + 1 < d.chapters.length ? [i + 1] : []; };
+  E.next = (d, i) => E.ways(d).next(i);
   E.problems = (d) => {
     const seen = new Set(), q = d.chapters.length ? [0] : [];
     while (q.length) { const i = q.shift(); if (seen.has(i)) continue; seen.add(i); E.next(d, i).forEach((j) => q.push(j)); }
+    const side = E.ways(d).side;
     return d.chapters.map((c, i) => {
       const p = [], z = E.puzzle(c), f = E.fork(c);
       if (!c.place) p.push('noPlace');
       if (!E.hasText(c)) p.push('noText');
       if (z && !z.question.trim()) p.push('puzzleNoQuestion');
+      if (z && z.site && !(z.evidence || '').trim()) p.push('siteNoEvidence');
+      if (z && z.duo && !(z.first.trim() && z.second.trim())) p.push('duoNoHalf');
+      if (c.blocks.some((b) => b.echo && b.echo.lines.some((x) => !x.trim()))) p.push('echoEmpty');
       if (z && (z.kind === 'text' || z.kind === 'choice') && !z.answers.some((a) => a.trim())) p.push('puzzleNoAnswer');
       if (f && f.some((x) => !x.chapterID || !d.chapters.some((c2) => c2.id === x.chapterID))) p.push('forkNowhere');
+      const to = f ? f.map((x) => d.chapters.findIndex((c2) => c2.id === x.chapterID)) : [];
+      if (f && !p.includes('forkNowhere') && (to.some((j) => j <= i) || to[0] === to[1])) p.push('forkBack');
+      if (f && side[i]) p.push('forkInWay');
+      if (!f && side[i] && c.blocks.some((b) => b.echo)) p.push('echoInWay');
       if (!seen.has(i)) p.push('unreachable');
       return { index: i, id: c.id, kinds: p };
     }).filter((x) => x.kinds.length);
   };
-  E.LABEL = { noPlace: '没有选地点', noText: '正文没写完', puzzleNoQuestion: '谜题没有问题', puzzleNoAnswer: '谜题没有答案', forkNowhere: '分支没有去处', unreachable: '没有路走到这一章' };
-  E.start = (d, at) => { const r = { d, idx: 0, from: null, done: [], how: null, phase: 'gate', dist: 0, input: '', wrongNow: false, shown: false, clues: [] }; if (!d.chapters.length) { r.phase = 'empty'; return r; } E.enter(r, at || 0, null); return r; };
+  E.LABEL = { noPlace: '没有选地点', noText: '正文没写完', puzzleNoQuestion: '谜题没有问题', puzzleNoAnswer: '谜题没有答案', siteNoEvidence: '去不了的人没有资料看', duoNoHalf: '两人谜题缺一半线索', echoEmpty: '记得选择没写完', forkNowhere: '分支没有去处', forkBack: '两条路要去后面不同的章', forkInWay: '分支里不能再分支', echoInWay: '记得选择要放到会合以后', unreachable: '没有路走到这一章' };
+  E.start = (d, at) => { const r = { d, idx: 0, from: null, done: [], how: null, phase: 'gate', dist: 0, input: '', wrongNow: false, shown: false, clues: [], picks: {} }; if (!d.chapters.length) { r.phase = 'empty'; return r; } E.enter(r, at || 0, null); return r; };
   E.blocked = (r, i) => E.problems(r.d).some((p) => p.index === i && p.kinds.some((k) => k !== 'unreachable' && k !== 'noPlace'));
   E.enter = (r, i, fromPlace) => {
     const c = r.d.chapters[i];
-    r.idx = i; r.input = ''; r.wrongNow = false; r.shown = false; r.how = { hints: 0, wrong: 0, unchecked: false, picked: null };
+    r.idx = i; r.input = ''; r.wrongNow = false; r.shown = false; r.how = { hints: 0, wrong: 0, unchecked: false, picked: null, away: false };
     r.leg = c.place ? (fromPlace ? E.metres(fromPlace, c.place) : E.START) : 0;
     if (E.blocked(r, i)) { r.phase = 'report'; return; }
     r.phase = c.place ? 'gate' : 'story';
     r.dist = r.leg;
   };
   E.arrive = (r) => { r.dist = 0; r.phase = 'story'; r.d.chapters[r.idx].blocks.forEach((b) => { if (kind(b) === 'clue' && !r.clues.some((x) => x.title === b.clue.title)) r.clues.push(b.clue); }); };
+  E.away = (r) => { if (r.phase === 'gate') E.arrive(r); r.how.away = true; }; // 去不了现场: the same question, with the material to read
   E.hint = (r) => { const z = E.puzzle(r.d.chapters[r.idx]); if (z && r.how.hints < z.hints.length) r.how.hints += 1; };
   E.submit = (r, v) => { const z = E.puzzle(r.d.chapters[r.idx]); r.input = v; if (E.check(z, v)) { r.wrongNow = false; r.phase = 'solved'; return true; } r.how.wrong += 1; r.wrongNow = true; return false; };
   E.markPassed = (r) => { r.how.unchecked = true; r.phase = 'solved'; };
-  E.finish = (r) => { const c = r.d.chapters[r.idx]; const z = E.puzzle(c); r.done = r.done.filter((x) => x.id !== c.id); r.done.push({ id: c.id, index: r.idx, puzzle: !!z, hints: r.how.hints, wrong: r.how.wrong, unchecked: r.how.unchecked, points: z && !r.how.unchecked ? E.maxPoints(r.how.hints) : 0, leg: r.leg, minutes: E.minutes(c, r.leg) }); };
+  E.finish = (r) => { const c = r.d.chapters[r.idx]; const z = E.puzzle(c); r.done = r.done.filter((x) => x.id !== c.id); r.done.push({ id: c.id, index: r.idx, puzzle: !!z, hints: r.how.hints, wrong: r.how.wrong, unchecked: r.how.unchecked, away: r.how.away, points: z && !r.how.unchecked ? E.maxPoints(r.how.hints) : 0, leg: r.leg, minutes: E.minutes(c, r.leg) }); };
   E.go = (r, choice) => { // leave the current chapter: the fork's choice, or the next one
     E.finish(r);
     const c = r.d.chapters[r.idx], f = E.fork(c);
-    const nx = f ? r.d.chapters.findIndex((x) => x.id === (f[choice] || {}).chapterID) : r.idx + 1;
+    if (f) r.picks[c.id] = choice;
+    const nx = f ? r.d.chapters.findIndex((x) => x.id === (f[choice] || {}).chapterID) : (E.next(r.d, r.idx).concat(-1))[0];
     if (nx < 0 || nx >= r.d.chapters.length) { r.phase = 'report'; return; }
     E.enter(r, nx, c.place || r.from); if (c.place) r.from = c.place;
   };
@@ -90,15 +117,18 @@
   E.minutes = (c, leg) => Math.max(1, Math.ceil(leg / E.WALK + c.blocks.reduce((n, b) => n + textOf(b).length, 0) / 300 + (E.puzzle(c) ? 3 : 0)));
   E.report = (r) => {
     // the story's walk from its chapters' places: the same number the editor's story flow shows
-    return { passed: r.done.length, total: r.d.chapters.length, km: P.s2walk.km(r.d.chapters.map((c) => c.place)), minutes: r.done.reduce((n, x) => n + x.minutes, 0), problems: E.problems(r.d), done: r.done };
+    return { passed: r.done.length, total: r.d.chapters.length, km: P.s2walk.km(r.d.chapters.map((c) => c.place)), minutes: r.done.reduce((n, x) => n + x.minutes, 0), problems: E.problems(r.d), done: r.done, other: E.other(r) };
   };
-  E.howText = (x) => x.unchecked ? '标记通过 · 未核对' : !x.puzzle ? '没有谜题' : x.hints ? `看了 ${x.hints} 条提示` : x.wrong ? `答错 ${x.wrong} 次` : '一次答对';
+  /* one run takes one way at a fork: the chapters of the other way that nobody has walked yet */
+  E.other = (r) => { const w = E.ways(r.d).side, bad = new Set(E.problems(r.d).map((p) => p.index)); return r.d.chapters.map((c, i) => i).filter((i) => w[i] && !bad.has(i) && !r.done.some((x) => x.index === i)); };
+  E.howText = (x) => (x.away ? '没去现场 · ' : '') + E.how1(x);
+  E.how1 = (x) => x.unchecked ? '标记通过 · 未核对' : !x.puzzle ? '没有谜题' : x.hints ? `看了 ${x.hints} 条提示` : x.wrong ? `答错 ${x.wrong} 次` : '一次答对';
   P.s2test = E;
 
   /* runs for each review state */
   function runFor(state, params) {
     const clean = state === 'report-clean';
-    const d = state === 'empty' ? { id: 'd0', title: '', chapters: [] } : draft(clean);
+    const d = state === 'empty' ? { id: 'd0', title: '', chapters: [] } : draft(clean || state === 'echo' || state === 'report-ways', state === 'echo' || state === 'report-ways');
     const at = Math.max(0, d.chapters.findIndex((c) => c.id === (params && params.chapterID)));
     const r = E.start(d, at);
     if (['loading', 'error', 'empty'].includes(state)) { r.phase = state; return r; }
@@ -106,13 +136,17 @@
     if (['quiz', 'wrong', 'solved'].includes(state)) E.arrive(r);
     if (state === 'wrong') E.submit(r, '5');
     if (state === 'solved') E.submit(r, '3');
+    if (['gate-site', 'away', 'duo', 'echo'].includes(state)) { E.arrive(r); E.submit(r, '3'); E.go(r); }
+    if (state === 'away') E.away(r);
+    if (state === 'duo' || state === 'echo') { E.arrive(r); E.submit(r, '4'); E.go(r, 0); E.arrive(r); }
+    if (state === 'echo') { E.submit(r, '两点五十'); E.go(r); E.arrive(r); }
     if (state === 'hint') { E.arrive(r); E.submit(r, '3'); E.go(r); E.arrive(r); E.hint(r); r.input = '四面'; }
-    if (state === 'report' || clean) {
+    if (state === 'report' || state === 'report-ways' || clean) {
       while (r.phase !== 'report') {
         if (r.phase === 'gate') E.arrive(r);
         const z = E.puzzle(r.d.chapters[r.idx]);
         if (z) { if (r.idx === 1) E.hint(r); E.submit(r, z.answers[0]); }
-        E.go(r);
+        E.go(r, 0);
       }
     }
     return r;
@@ -166,6 +200,12 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
   .${PG}-gt .d small{font-size:22px;font-weight:600;letter-spacing:0;margin-left:5px;color:#c7c7cc}
   .${PG}-gt h4{font-size:19px;font-weight:700;margin:6px 0 0}
   .${PG}-gt p{color:#a1a1a6;font-size:14px;margin:2px 0 0}
+  .${PG}-gt .no{border:0;background:none;color:#fff;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:0;height:44px;margin-bottom:-14px;cursor:pointer}
+  .${PG}-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  .${PG}-two div{background:#26262a;border-radius:14px;padding:11px 13px;font-size:15px;line-height:1.5;color:#fff}
+  .${PG}-two small,.${PG}-ev small{display:block;color:#a1a1a6;font-size:12px;margin-bottom:3px}
+  .${PG}-ev{background:#26262a;border-radius:14px;padding:11px 13px;margin:0 0 12px;font-size:15px;line-height:1.55;color:#fff}
+  .${PG}-cd .st0.echo{color:#fff}
   .${PG}-dk{position:absolute;left:14px;right:14px;bottom:30px;z-index:11;display:flex;gap:8px}
   .${PG}-dk:before{content:"";position:absolute;left:-14px;right:-14px;top:-44px;bottom:-30px;background:linear-gradient(180deg,rgba(14,14,15,0),#0e0e0f 46%);pointer-events:none}
   .${PG}-dk.bare:before{display:none}
@@ -257,17 +297,21 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
     const c = r.d.chapters[r.idx], p = c.place;
     const lay = `<div class="${PG}-lay"><div style="position:absolute;left:${155 - p.x}px;top:${240 - p.y}px">${bund()}</div><svg class="${PG}-rt" viewBox="0 0 320 460" aria-hidden="true"><path d="M80 392 C70 340 118 330 126 296 S150 262 155 240" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"/></svg><div class="${PG}-goal"></div><div class="${PG}-me"></div></div>`;
     return `<div class="${PG}-mapd">${lay}</div>
-      <div class="${PG}-gt"><div class="d" aria-hidden="true"><span class="${PG}-mt">${r.dist}</span><small>米</small></div><h4>走到${esc(p.name)}</h4><p>进入 ${p.radius} 米范围，第 ${r.idx + 1} 章打开</p></div>
+      <div class="${PG}-gt"><div class="d" aria-hidden="true"><span class="${PG}-mt">${r.dist}</span><small>米</small></div><h4>走到${esc(p.name)}</h4><p>${E.puzzle(c) && E.puzzle(c).site ? '到了，回答现场的问题' : '到了往下读'}</p><button class="no" data-t="away">${E.puzzle(c) && E.puzzle(c).site ? '去不了现场' : '不走了，直接读'}</button></div>
       <div class="${PG}-sr" aria-live="polite" data-live>还有 ${r.dist} 米</div>
-      <div class="${PG}-dk bare">${editBtn}<button class="w" data-t="go">${ic('walk')}模拟到达</button></div>`;
+      <div class="${PG}-dk bare">${editBtn}<button class="w" data-t="go">${ic('walk')}模拟走过去</button></div>`;
   }
-  function blocksHtml(c) {
-    return c.blocks.map((b) => {
+  function blocksHtml(list, r) {
+    return list.map((b) => {
       const k = Object.keys(b)[0], v = b[k];
       if (k === 'text') { const t = v.runs.map((x) => esc(x.text)).join(''); return t.trim() ? `<p class="st0 ${v.style}">${t}</p>` : ''; }
       if (k === 'dialogue') return `<p class="st0 say"><b>${esc(v.speaker)}</b>：${esc(v.line)}</p>`;
       if (k === 'clue') return `<div class="clue">${ic('clue', 16)}<span><b>${esc(v.title)}</b> · 已放进线索册</span></div>`;
       if (k === 'image') return `<img src="${MEDIA[v.file] || ''}" alt="${esc(v.caption || '')}">`;
+      if (k === 'echo') { // only the way that was taken; after a jump past the fork the author sees both
+        const n = r.picks[v.source];
+        return (n === undefined ? v.lines : [v.lines[n]]).map((x) => `<p class="st0 echo">${esc(x)}</p>`).join('');
+      }
       return '';
     }).join('');
   }
@@ -278,14 +322,17 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
   }
   function story(r) {
     const c = r.d.chapters[r.idx], z = E.puzzle(c), f = E.fork(c);
-    let card = `<div class="${PG}-cd">${blocksHtml(c)}`, more = '', right;
+    let card = `<div class="${PG}-cd">${blocksHtml(E.before(c), r)}`, more = '', right;
     if (z && (z.kind === 'text' || z.kind === 'choice')) {
+      if (z.duo) card += `<div class="${PG}-two"><div><small>第一个人看到</small>${esc(z.first)}</div><div><small>第二个人看到</small>${esc(z.second)}</div></div>`;
+      if (z.site && r.how.away) card += `<div class="${PG}-ev"><small>去不了现场的资料</small>${esc(z.evidence)}</div>`;
       card += `<div class="q">${esc(z.question)}</div>`;
       card += z.kind === 'choice'
         ? `<div class="${PG}-opts" role="radiogroup" aria-label="选项">${z.options.map((o) => `<button role="radio" aria-checked="${r.input === o}" class="${r.input === o ? 'sel' : ''}" data-t="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
         : `<input aria-label="答案" placeholder="输入答案" autocomplete="off" enterkeyhint="done" value="${esc(r.input)}">`;
       if (r.wrongNow) card += `<div class="${PG}-bad" role="alert">不对，再想想</div>`;
       card += hintsHtml(z, r);
+      if (z.site && !r.how.away) card += `<div class="${PG}-hn" style="margin-top:0"><button data-t="away">去不了现场</button></div>`;
       more = `<div class="${PG}-cd ${PG}-ans">${ic('eye', 22)}<div class="tx"><b>答案</b>${r.shown ? `<em>${z.answers.map(esc).join(' · ')}</em>` : '<small>只在试玩时能看</small>'}</div><button data-t="show" aria-expanded="${r.shown}">${r.shown ? '隐藏' : '显示'}</button></div>`;
       right = `<button class="w" data-t="sub">提交</button>`;
     } else if (z) { // photo · scan: cannot be judged in a test
@@ -294,28 +341,31 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
     } else if (f) {
       more = `<div class="${PG}-fk">${f.map((x, i) => `<button data-t="fork" data-i="${i}">${esc(x.label || '选项 ' + (i + 1))}</button>`).join('')}</div>`;
       right = '';
-    } else right = `<button class="w" data-t="next">${r.idx + 1 < r.d.chapters.length ? '下一章' : '看结果'}</button>`;
+    } else right = `<button class="w" data-t="next">${E.next(r.d, r.idx).length ? '下一章' : '看结果'}</button>`;
     card += '</div>';
     return `<div class="${PG}-shp"><div class="gr"></div><div class="hh"><b>${esc(nameOf(c, r.idx))}</b><button data-sheet="clues" aria-label="线索册，${r.clues.length} 条">线索册</button></div>${card}${more}</div>
       <div class="${PG}-dk">${editBtn}${right}</div>`;
   }
   function solved(r) {
     const c = r.d.chapters[r.idx], z = E.puzzle(c), f = E.fork(c);
+    const said = blocksHtml(E.after(c), r);
     const pts = r.how.unchecked ? '<p>标记通过 · 未核对</p>' : `<p><span>+${E.maxPoints(r.how.hints)}</span> 解谜分</p>`;
     const fork = f ? `<div class="${PG}-fk">${f.map((x, i) => `<button data-t="fork" data-i="${i}">${esc(x.label || '选项 ' + (i + 1))}</button>`).join('')}</div>` : '';
     return `<div class="${PG}-shp"><div class="gr"></div><div class="hh"><b>${esc(nameOf(c, r.idx))}</b><button data-sheet="clues" aria-label="线索册，${r.clues.length} 条">线索册</button></div>
-      <div class="${PG}-cd ${PG}-okk" role="status"><svg viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="32"/><path d="M23 38l10 10 19-21"/></svg><h4>${z ? '门开了' : '读完了'}</h4>${z ? pts : ''}</div>${fork}</div>
+      <div class="${PG}-cd ${PG}-okk" role="status"><svg viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="32"/><path d="M23 38l10 10 19-21"/></svg><h4>${z ? '答对了' : '读完了'}</h4>${z ? pts : ''}</div>${said ? `<div class="${PG}-cd">${said}</div>` : ''}${fork}</div>
       <div class="${PG}-dk">${editBtn}${f ? '' : `<button class="w" data-t="next">${E.next(r.d, r.idx).length ? '下一章' : '看结果'}</button>`}</div>`;
   }
   function report(r) {
     const R = E.report(r), k = new Set(R.problems.map((p) => p.index)).size;
-    const head = k ? `还差${k <= 10 ? ZH[k] : ' ' + k + ' '}章<br>就能提交` : '都走通了<br>可以提交';
+    const head = k ? `还差${k <= 10 ? ZH[k] : ' ' + k + ' '}章<br>就能提交` : R.other.length ? '还有一条路<br>没走过' : '都走通了<br>可以提交';
+    const ways = E.ways(r.d).side;
+    const way = R.other.map((i, n) => { const c = r.d.chapters[i], f = E.fork(r.d.chapters[ways[i].fork])[ways[i].way]; const first = n === 0 || ways[R.other[n - 1]].fork !== ways[i].fork; return `<div class="rw"><span class="nn w">${i + 1}</span><div><b>${esc(nameOf(c, i))}</b><small>选「${esc(f.label)}」才会到</small></div>${first ? `<button data-t="way" data-i="${i}" aria-label="去走第 ${i + 1} 章">去走</button>` : ''}</div>`; }).join('');
     const fix = R.problems.map((p) => { const c = r.d.chapters[p.index]; return `<div class="rw"><span class="nn w">${p.index + 1}</span><div><b>${esc(nameOf(c, p.index))}</b><small>${p.kinds.map((x) => E.LABEL[x]).join('，')}</small></div><button data-t="fix" data-id="${esc(c.id)}" aria-label="去补第 ${p.index + 1} 章">去补</button></div>`; }).join('');
     const ok = R.done.map((x) => { const c = r.d.chapters[x.index]; return `<div class="rw"><span class="nn">${x.index + 1}</span><div><b>${esc(nameOf(c, x.index))}</b><small>${E.howText(x)}</small></div><em>${x.minutes} 分钟</em></div>`; }).join('');
     return `<div class="${PG}-rep"><h3>${head}</h3>
       <div class="trio"><div><b>${R.passed} / ${R.total}</b><small>章节走通</small></div><div><b>${R.km}</b><small>公里路线</small></div><div><b>${R.minutes}</b><small>分钟</small></div></div>
-      ${fix ? `<h5>要补的</h5><div class="cc">${fix}</div>` : ''}${ok ? `<h5>走通的</h5><div class="cc">${ok}</div>` : ''}</div>
-      <div class="${PG}-dk blk"><button data-t="re">再玩一遍</button>${k ? '<button class="w" data-t="edit">回到编辑</button>' : '<button class="w" data-t="publish">去发布</button>'}</div>`;
+      ${fix ? `<h5>要补的</h5><div class="cc">${fix}</div>` : ''}${way ? `<h5>没走过的路</h5><div class="cc">${way}</div>` : ''}${ok ? `<h5>走通的</h5><div class="cc">${ok}</div>` : ''}</div>
+      <div class="${PG}-dk blk"><button data-t="re">再玩一遍</button>${k ? '<button class="w" data-t="edit">回到编辑</button>' : R.other.length ? `<button class="w" data-t="way" data-i="${R.other[0]}">走另一条路</button>` : '<button class="w" data-t="publish">去发布</button>'}</div>`;
   }
   function view(r) {
     let body;
@@ -334,7 +384,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
 
   P.page({
     id: PG, title: '试玩', area: '主题工作室', route: null,
-    states: ['gate', 'walking', 'quiz', 'wrong', 'hint', 'solved', 'report', 'report-clean', 'empty', 'loading', 'error'],
+    states: ['gate', 'gate-site', 'walking', 'quiz', 'wrong', 'hint', 'away', 'duo', 'solved', 'echo', 'report', 'report-ways', 'report-clean', 'empty', 'loading', 'error'],
     refs: { gate: 'B12-play-classic', quiz: 'F42-game-text-answer', wrong: 'F42-game-text-answer', hint: 'F42-game-text-answer', solved: 'F42-game-text-answer' },
     nav: false, tabbar: false, large: false,
     sheets: {
@@ -365,7 +415,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
         const pos = place(); const mt = host.querySelector(`.${PG}-mt`), goal = host.querySelector(`.${PG}-goal`), live = host.querySelector('[data-live]');
         const c = r.d.chapters[r.idx], from = r.dist, rad = c.place.radius;
         host.querySelectorAll(`.${PG}-dk button`).forEach((b) => { b.disabled = b.dataset.t === 'go'; });
-        const end = () => { if (live) live.textContent = `到达${c.place.name}，第 ${r.idx + 1} 章打开`; setTimeout(() => { busy = false; E.arrive(r); paint(`.${PG}-shp input`); }, reduce() ? 600 : 420); };
+        const end = () => { if (live) live.textContent = `到达${c.place.name}`; setTimeout(() => { busy = false; E.arrive(r); paint(`.${PG}-shp input`); }, reduce() ? 600 : 420); };
         if (reduce()) { pos && pos(1); r.dist = 0; if (mt) mt.textContent = 0; if (goal) goal.classList.add('in'); end(); return; }
         const t0 = performance.now(), D = 1900;
         (function f(t) {
@@ -383,6 +433,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
         if (k === 'edit') { P.nav.pop(); return; }
         if (k === 'publish') { P.nav.push('publish-topic'); return; } // every chapter walks through: on to 发布主题
         if (k === 'go') { walk(); return; }
+        if (k === 'away') { E.away(r); paint(`.${PG}-shp input`); return; }
         if (k === 'tip') { E.hint(r); paint(`.${PG}-shp input`); return; }
         if (k === 'show') { r.shown = !r.shown; paint(`[data-t="show"]`); return; }
         if (k === 'opt') { r.input = b.dataset.v; paint(`[data-t="opt"].sel`); return; }
@@ -391,6 +442,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
         if (k === 'next') { E.go(r); paint(); return; }
         if (k === 'fork') { E.go(r, +b.dataset.i); paint(); return; }
         if (k === 'jump') { const i = +b.dataset.i; if (r.phase === 'report' || ['loading', 'error', 'empty'].includes(r.phase)) return; E.jump(r, i); paint(`[data-t="jump"][data-i="${i}"]`); return; }
+        if (k === 'way') { const i = +b.dataset.i, w = E.ways(r.d).side[i]; r.picks[r.d.chapters[w.fork].id] = w.way; E.jump(r, i); paint(); return; }
         if (k === 're') { const n = E.start(r.d, 0); Object.assign(r, n); paint(); return; }
         if (k === 'retry') { Object.assign(r, { phase: 'loading' }); paint(); setTimeout(() => { if (!host.isConnected) return; const n = E.start(draft(false), 0); Object.assign(r, n); paint(); }, 700); return; }
         if (k === 'fix') { P.nav.push('studio2-editor', { draftID: r.d.id, chapterID: b.dataset.id }); }

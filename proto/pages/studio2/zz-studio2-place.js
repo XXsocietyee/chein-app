@@ -1,6 +1,7 @@
 /* studio2-place · 选地点 (ui2-1222 spec, section #plc, phones 1 + 2). (The old screens.js version is gone.)
-   The map is the page: the pin stays in the centre and the author drags the map under it. The circle is the area the
-   player must walk into; the slider in the card sets it (20–200 米). Search flies the map to a result.
+   The map is the page: the pin stays in the centre and the author drags the map under it. The circle is drawn on
+   the player's map around the place; the slider in the card sets it (20–200 米). It never opens a chapter: the player
+   answers a question on the spot (现场问题), and that question can also be answered without going. Search flies the map to a result.
    States: normal · moving · searching · empty (no results) · offline · loading · error. */
 (function (P) {
   'use strict';
@@ -207,7 +208,7 @@ ${HH('北京东路', 372)}${HH('南京东路', 505, 12)}${HH('九江路', 572)}$
 
   /* ---------- the card for phone 1 ---------- */
   function slider() {
-    return `<div class="es" role="slider" tabindex="0" aria-label="到达范围" aria-valuemin="20" aria-valuemax="200" aria-valuenow="${S.r}" aria-valuetext="${S.r} 米"><div class="f"></div><span>到达范围</span><em>${S.r} 米</em></div>`;
+    return `<div class="es" role="slider" tabindex="0" aria-label="地图圆圈" aria-valuemin="20" aria-valuemax="200" aria-valuenow="${S.r}" aria-valuetext="${S.r} 米"><div class="f"></div><span>地图圆圈</span><em>${S.r} 米</em></div>`;
   }
   function placeCard(ch, state) {
     const head = `<div class="c">第 ${ch.no} 章 · ${esc(ch.title)}</div>`;
