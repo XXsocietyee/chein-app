@@ -30,8 +30,9 @@ public struct DeductionVerdict: Equatable, Sendable {
         lastFeedback = s["lastFeedback"].text.flatMap { $0.isEmpty ? nil : $0 }
         remainingTries = s["remainingTries"].integer; cooldownSeconds = max(0, min(15, s["mistakeCooldownSec"].integer ?? 0))
     }
-    /// Testimony never fails: only `passed` ends it. Casebook and street sequence end when finished.
-    public func done(_ kind: DeductionKitKind) -> Bool { kind == .testimony ? passed : finished }
+    /// Testimony never fails: it ends when `passed`, or when the server closes it unsolved (`finished`, witness withdrew:
+    /// no reachable answer after repeated restarts — the stop is settled without a failure). Casebook and street sequence end when finished.
+    public func done(_ kind: DeductionKitKind) -> Bool { kind == .testimony ? (passed || finished) : finished }
 }
 
 /// A word chip or an evidence item. Not owned = a "?" card: kind and the author's rumour only, no label.

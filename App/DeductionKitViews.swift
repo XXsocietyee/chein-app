@@ -243,7 +243,7 @@ struct DeductionTestimonyView: View {
     @State private var cooldown = DeductionCooldown()
 
     private var current: DeductionTestimony.Statement? { testimony.statements.indices.contains(index) ? testimony.statements[index] : testimony.statements.first }
-    private var ready: Bool { enabled && !busy && !testimony.verdict.passed }
+    private var ready: Bool { enabled && !busy && !testimony.verdict.done(.testimony) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
@@ -270,7 +270,7 @@ struct DeductionTestimonyView: View {
             }
             DeductionVerdictFooter(verdict: testimony.verdict, kind: .testimony, okText: "deduce.testimony.contradiction",
                                    prefix: testimony.lastRestart ? "deduce.testimony.restart" : nil, cooldownLeft: cooldown.left, close: close)
-            if !testimony.verdict.passed {
+            if !testimony.verdict.done(.testimony) {
                 HStack {
                     Button("deduce.testimony.previous") { step(-1) }
                     Spacer()

@@ -62,12 +62,16 @@ final class DeductionKitsTests: XCTestCase {
         XCTAssertEqual(t.statements[0].press, "那晚雾大。")
         XCTAssertNil(t.evidence[1].label)
         XCTAssertTrue(t.lastRestart)
-        XCTAssertFalse(t.verdict.done(.testimony), "only passed ends a testimony")
+        XCTAssertFalse(t.verdict.done(.testimony), "a wrong answer never ends a testimony")
         XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "testimony", action: "PRESS_TESTIMONY", payload: ["statementId": .string("t2")], segment: segment))
         XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "testimony", action: "SUBMIT_TESTIMONY", payload: ["statementId": .string("t2"), "evidenceId": .string("e1")], segment: segment))
         XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "testimony", action: "SUBMIT_TESTIMONY", payload: ["statementId": .string("t2"), "evidenceId": .string("e2")], segment: segment), "unowned evidence")
         XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "testimony", action: "PRESS_TESTIMONY", payload: ["statementId": .string("t9")], segment: segment))
         XCTAssertThrowsError(try PlayKitActionCatalog.payload(kind: "testimony", action: "SUBMIT_CASEBOOK", detail: [:]))
+        // round-2: the server closes an unsolvable testimony (witness withdrew) as finished-not-passed; no more submits
+        let withdrawn = try wire(#"{"speaker":{"name":"老李"},"statements":[{"id":"t1","text":"a"}],"evidence":[],"finished":true,"passed":false,"withdrawn":true,"attempts":4}"#)
+        XCTAssertTrue(DeductionVerdict(withdrawn).done(.testimony))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "testimony", action: "PRESS_TESTIMONY", payload: ["statementId": .string("t1")], segment: withdrawn))
     }
 
     func testStreetSequenceHeadingTapAndFallback() throws {
