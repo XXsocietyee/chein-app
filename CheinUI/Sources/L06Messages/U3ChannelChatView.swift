@@ -976,12 +976,10 @@ struct U3ChannelChatView: View {
     // MARK: - One-person chat: name line, 更多, pictures, places, polls
 
     var nameLine: some View {
-        U3ChannelChatNameLine(
-            name: session.text(titleText),
-            official: model.official,
-            subtitle: subtitle.map { session.text($0) },
-            onOpen: model.peer == "sys" ? nil : openInfo
-        )
+        let name: String = session.text(titleText)
+        let line: String? = subtitle?.text(session.lang)
+        let open: (() -> Void)? = model.peer == "sys" ? nil : { openInfo() }
+        return U3ChannelChatNameLine(name: name, official: model.official, subtitle: line, onOpen: open)
     }
 
     /// 更多: 免打扰, 查找聊天记录 (switch), 举报, 拉黑 — a system menu.
