@@ -356,6 +356,8 @@ public struct L17LiveThemeDetail: Sendable {
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
+    /// The account's own ended runs of a topic, newest first; `before` continues from `L17LiveRunPage.next`.
+    func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage>
     /// Play template detail (`api/template/info`).
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
     /// Public topic template detail.
@@ -379,6 +381,7 @@ public struct L17LiveThemeDetail: Sendable {
 }
 
 public extension L17TopicsData {
+    func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
 }

@@ -8,7 +8,7 @@ public enum L17Topics {
         #if DEBUG
         return ["link-start", "link-phone", "link-phone-filled", "link-confirm", "link-phone-daily", "link-code", "link-code-wrong",
          "link-code-locked", "link-code-daily", "link-code-offline", "link-done", "link-done-empty", "link-done-switched", "link-owned",
-         "link-join", "link-join-empty", "link-expired", "link-both", "link-frozen", "link-cancelled", "share", "cover-share"]
+         "link-join", "link-join-empty", "link-expired", "link-both", "link-frozen", "link-cancelled", "share", "cover-share", "runs"]
         #else
         return []
         #endif
