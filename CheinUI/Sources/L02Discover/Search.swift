@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // MARK: - search (/pages/search2/index)
 
@@ -1079,7 +1080,7 @@ struct L02SearchResults: View {
                 phase = "editing"
                 focused = true
             } else {
-                runSearch()
+                runSearch(submitted: true)
             }
             return
         }
@@ -1109,7 +1110,8 @@ struct L02SearchResults: View {
     }
 
     /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
-    private func runSearch() {
+    /// `submitted`: the person sent a new search; a retry or a filter change of the same one is not counted again.
+    private func runSearch(submitted: Bool = false) {
         query = session.keyword
         invalidateSearch()
         let token = searchToken
@@ -1125,6 +1127,7 @@ struct L02SearchResults: View {
             let request = L02Live.query(keyword: session.liveCategoryID == nil ? query : "", categoryID: session.liveCategoryID, filter: session.filter)
             Task { @MainActor in
                 let result = await data.l02Search(request)
+                if submitted { CheinUsage.data?.searchSubmitted(results: L02Live.count(result), categoryID: request.categoryID) }
                 guard token == searchToken else { return }
                 retrying = false
                 withAnimation(CheinMotion.push) {
@@ -1175,7 +1178,7 @@ struct L02SearchResults: View {
         }
         session.liveCategoryID = nil
         session.keyword = trimmed
-        runSearch()
+        runSearch(submitted: true)
     }
 
     private func searchAgain() {

@@ -288,6 +288,7 @@ import QuestifyCore
         L19LaunchLook.installFromArguments()
         if L19FixtureWorld.launchRequested, L19FixtureWorld.installFromBundle(.main) { return }
         #endif
-        CheinData.register(L19GamesData.self, L19GamesLive(session: session))
+        CheinData.register(L19GamesData.self, L19GamesUsage(L19GamesLive(session: session), owner: { [weak session] in session?.account?.id },
+                                                            record: { [weak session] in session?.recordUsage($0) }))
     }
 }
