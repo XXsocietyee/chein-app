@@ -1017,7 +1017,7 @@ struct AccountCheckRing: View {
                 .opacity(on ? 1 : 0)
             Image(systemName: "checkmark")
                 .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.primaryText)
                 .scaleEffect(on ? 1 : 0.4)
                 .opacity(on ? 1 : 0)
         }

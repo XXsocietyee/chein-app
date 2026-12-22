@@ -261,7 +261,7 @@ struct L08FmMark: View {
                     .opacity(on ? 1 : 0)
                 Image(systemName: "checkmark")
                     .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinPaper.ink)
+                    .foregroundStyle(CheinPaper.onAccent)
                     .scaleEffect(on ? 1 : 0.3)
                     .opacity(on ? 1 : 0)
             } else {

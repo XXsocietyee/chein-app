@@ -490,7 +490,7 @@ struct DiscordInviteCard: View {
                     if accepted {
                         Image(systemName: "checkmark")
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .transition(.scale(scale: 0.4).combined(with: .opacity))
                     } else {
                         DiscordText(
@@ -932,7 +932,7 @@ struct DiscordCalendarPage: View {
 
     private func dayInk(_ cell: DiscordCalendar.Day, selected: Bool) -> Color {
         if !cell.inMonth { return CheinColor.textTertiary }
-        if selected { return CheinColor.textPrimary }
+        if selected { return CheinColor.primaryText }
         if cell.isToday { return CheinColor.accent }
         return CheinColor.textPrimary
     }

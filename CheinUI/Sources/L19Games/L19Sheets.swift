@@ -209,7 +209,7 @@ struct L19SheetHost: View {
             L19MenuCell(icon: icon, tint: CheinColor.secondaryFill, title: title, sub: sub, chevron: false)
             Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .padding(.trailing, 16)
         }
     }

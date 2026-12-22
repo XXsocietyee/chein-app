@@ -402,7 +402,7 @@ struct TemplateRoot: View {
 /// Colours and sample values of the 模板 root that the kit does not carry.
 enum L01TplTone {
     /// `tint: '#7D7265'` on the merchant-locked row.
-    static let lockTile = Color(red: 0x7D / 255, green: 0x72 / 255, blue: 0x65 / 255)
+    static let lockTile = CheinColor.strong
     /// proto data.js `price` of the sample topics (fixture path only).
     static let samplePrice: [String: Int] = ["t1": 39, "t2": 49, "t3": 59, "t4": 29, "t5": 39, "t6": 0]
 }

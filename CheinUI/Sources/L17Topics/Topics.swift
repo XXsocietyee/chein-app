@@ -2376,7 +2376,7 @@ struct L17CheckoutSheet: View {
                             Circle()
                                 .stroke(consent ? CheinColor.success : (consentError ? CheinColor.destructive : CheinColor.textPrimary.opacity(0.4)), lineWidth: 1.5)
                             if consent {
-                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.textPrimary)
+                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
@@ -2731,7 +2731,7 @@ struct L17PrepSheet: View {
                             Circle().fill(checks[index] ? CheinColor.success : CheinColor.ground.opacity(0))
                             Circle().stroke(checks[index] ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
                             if checks[index] {
-                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.textPrimary)
+                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }

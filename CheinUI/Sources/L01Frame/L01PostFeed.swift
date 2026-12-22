@@ -501,7 +501,7 @@ struct L01ThreadCard: View {
                     Image(systemName: on ? "checkmark" : "plus")
                         .font(.chein(.caption, weight: .heavy))
                         .imageScale(.small)
-                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
+                        .foregroundStyle(CheinColor.primaryText)
                         .frame(width: L01FeedSize.badge, height: L01FeedSize.badge)
                         .background(on ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
                         .background(Circle().fill(CheinColor.ground).frame(width: L01FeedSize.badgeRing, height: L01FeedSize.badgeRing))

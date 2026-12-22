@@ -1849,6 +1849,7 @@ struct WidgetsGalleryPage: View {
             HStack(spacing: CheinRadius.xs + 2) {
                 Image(systemName: "location.north.circle.fill")
                     .font(.chein(.title2))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                     .frame(width: height * 0.68, height: height * 0.68)
                     .background(on ? CheinColor.success : CheinColor.textPrimary.opacity(0.18), in: CheinRadius.continuous(CheinRadius.card))
                     .animation(reduce ? nil : CheinMotion.pop, value: on)
@@ -1884,6 +1885,7 @@ struct WidgetsGalleryPage: View {
         return Button { toggleRoam() } label: {
             Image(systemName: "location.north.circle.fill")
                 .font(.chein(.title2))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(width: cell, height: cell)
                 .background {
                     if on {

@@ -93,7 +93,7 @@ struct L01DLiveCapsule: View {
                     .overlay(alignment: .trailing) {
                         Image(systemName: "location.north.fill")
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.primaryText)
                             .padding(.trailing, 7)
                     }
                     .background(

@@ -3248,7 +3248,7 @@ struct TopicEditorScreen: View {
                                         Circle().fill(on ? CheinColor.accent : CheinColor.ground.opacity(0.25))
                                         Circle().strokeBorder(on ? CheinColor.accent : CheinColor.textPrimary, lineWidth: 1.5)
                                         if on {
-                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.primaryText)
                                         }
                                     }
                                     .frame(width: 22, height: 22)
@@ -5358,7 +5358,7 @@ extension TopicEditorScreen {
         let on = wheel.y == wheel.vy && wheel.m == wheel.vm && wheel.d == day
         let today = wheel.vy == 2026 && wheel.vm == 12 && day == 12
         let past = wheel.vy < 2026 || (wheel.vy == 2026 && (wheel.vm < 12 || day < 12))
-        let ink: Color = on ? CheinColor.textPrimary : (today ? CheinColor.accent : CheinColor.textPrimary)
+        let ink: Color = on ? CheinColor.primaryText : (today ? CheinColor.accent : CheinColor.textPrimary)
         return Button {
             withAnimation(CheinMotion.pop) {
                 wheel.y = wheel.vy
