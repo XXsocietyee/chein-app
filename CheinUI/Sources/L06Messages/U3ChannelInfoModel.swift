@@ -252,7 +252,7 @@ enum U3ChannelInfoSample {
     static let photos = ["fe-night.jpg", "gameplay/cover-9914301.jpg", "shanghai-slice.jpg", "gameplay/xm-sh.jpg",
                          "gameplay/cover-9913601.jpg", "midlife-day.jpg", "treasure-hunter.jpg", "club_apply_hero.jpg"]
 
-    static func makeTeam(_ store: U3ChannelInfoStore) {
+    @MainActor static func makeTeam(_ store: U3ChannelInfoStore) {
         store.teamID = "1"
         store.clubID = nil
         store.clubName = nil
@@ -261,7 +261,7 @@ enum U3ChannelInfoSample {
         store.admins = ["u3-zhou"]
     }
 
-    static func fill(_ store: U3ChannelInfoStore, small: Bool) {
+    @MainActor static func fill(_ store: U3ChannelInfoStore, small: Bool) {
         store.name = CheinCopy(zh: "外滩夜行", en: "Bund Night Walk")
         store.clubID = "c1"
         store.clubName = CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")
