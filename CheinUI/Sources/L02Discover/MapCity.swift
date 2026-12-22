@@ -241,7 +241,7 @@ struct L02SearchMap: View {
                 TextField(
                     "",
                     text: $query,
-                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.placeholder)
+                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
                 )
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)

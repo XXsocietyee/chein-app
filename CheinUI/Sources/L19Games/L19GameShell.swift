@@ -188,7 +188,7 @@ struct L19GameShell: View {
 
     private func openNav() {
         if reviewPhase != nil { return }
-        model.report(CheinCopy(zh: "导航", en: "导航"))
+        model.report(CheinCopy(zh: "导航", en: "Directions"))
     }
 
     /// Without the bundled game file, show the play platform's card art for that mode

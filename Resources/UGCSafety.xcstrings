@@ -193,6 +193,22 @@
         }
       }
     },
+    "ugc.safety.block.failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't block this user"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽没有成功"
+          }
+        }
+      }
+    },
     "ugc.safety.blockedBanner.hidden": {
       "localizations": {
         "en": {
@@ -525,6 +541,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已取消屏蔽该用户。"
+          }
+        }
+      }
+    },
+    "ugc.safety.unblock.failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't unblock this user"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消屏蔽没有成功"
           }
         }
       }

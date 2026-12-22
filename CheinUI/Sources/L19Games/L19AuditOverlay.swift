@@ -267,7 +267,7 @@ struct L19AuditOverlay: View {
                     busy = false
                     guard model.state == "team-consent" else { return }
                     model.show("normal")
-                    model.report(CheinCopy(zh: "已开始", en: "已开始"))
+                    model.report(CheinCopy(zh: "已开始", en: "Started"))
                 }
             }
         default:

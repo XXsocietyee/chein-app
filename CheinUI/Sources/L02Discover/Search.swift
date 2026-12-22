@@ -1404,9 +1404,9 @@ struct L02FilterSheet: View {
             onConfirm: { commitDate() },
             content: {
                 HStack(spacing: 0) {
-                    wheel(CheinCopy(zh: "年", en: "Year"), unit: CheinCopy(zh: "年", en: ""), value: $year, range: 2026...2027)
-                    wheel(CheinCopy(zh: "月", en: "Month"), unit: CheinCopy(zh: "月", en: ""), value: $month, range: 1...12)
-                    wheel(CheinCopy(zh: "日", en: "Day"), unit: CheinCopy(zh: "日", en: ""), value: $day, range: 1...31)
+                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: 2026...2027) { CheinCopy(zh: "\($0)年", en: "\($0)") }
+                    wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
+                    wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.titleToContent)
@@ -1581,10 +1581,13 @@ struct L02FilterSheet: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func wheel(_ title: CheinCopy, unit: CheinCopy, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+    /// English has no 年 / 月 / 日 unit: the year and day read as plain numbers and the month by its short name.
+    private static let monthsEN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    private func wheel(_ title: CheinCopy, value: Binding<Int>, range: ClosedRange<Int>, label: @escaping (Int) -> CheinCopy) -> some View {
         Picker(title.l02(lang), selection: value) {
             ForEach(Array(range), id: \.self) { item in
-                Text("\(item)\(unit.l02(lang))")
+                Text(verbatim: label(item).l02(lang))
                     .font(.chein(.title3))
                     .tag(item)
             }
