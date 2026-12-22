@@ -175,6 +175,8 @@ struct L19GameShell: View {
             .modifier(L19CityBar(screen: $screen, channel: slots.channel?(visit)))
             .onChange(of: screen) { readStory() }
             .onChange(of: city.held) { runGame() }
+            .onAppear { city.setShowing(resting) }
+            .onDisappear { city.setShowing(nil) }
         } else {
             game
         }
@@ -200,6 +202,7 @@ struct L19GameShell: View {
     /// The game pauses behind the messages and pet screens and goes on when its own screen is back.
     private func settled(on screen: CheinCityShell.Screen) {
         resting = screen
+        city.setShowing(screen)
         runGame()
         readStory()
     }

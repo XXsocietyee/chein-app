@@ -18,6 +18,8 @@ struct CheinCityMessagesScreen: View {
     let visit: CheinCityShell.Visit
 
     @ObservedObject private var play = L19CityPlay.shared
+    /// Which screen has settled; only the chat's `isVisible` reads it (the recent list does not read again on a change).
+    @ObservedObject private var shell = CheinCityShell.shared
     @StateObject private var recent = CheinCityMessagesRecent()
     @StateObject private var phrases = CheinCityMessagesPhrases()
     @StateObject private var sheets = CheinCityMessagesSheets()
@@ -61,7 +63,10 @@ struct CheinCityMessagesScreen: View {
             VStack(spacing: 0) {
                 CheinCityMessagesStrip(team: team, people: play.people, me: me?.nickname, lang: lang,
                                        opens: true) { channelOpen = true }
-                U3TeamChat(conversationID: String(team.conversationID), kind: .team, open: { page, params in
+                U3TeamChat(conversationID: String(team.conversationID), kind: .team,
+                           isVisible: CheinCityMessagesRules.chatVisible(showing: shell.showing, channelOpen: channelOpen,
+                                                                         pageOpen: sheets.page != nil),
+                           open: { page, params in
                     sheets.open(page, params)
                 }) {
                     CheinCityMessagesPhraseRow(team: team, model: phrases, lang: lang)
@@ -533,27 +538,25 @@ struct CheinCityMessagesPageSheet: View {
     let lang: CheinLang
 
     var body: some View {
-        Group {
-            if let view = CheinRoute.view(page.pageID, params: page.params) {
-                view
-            } else {
-                NavigationStack {
-                    Text(CheinCityMessagesCopy.unavailable.text(lang))
-                        .font(.body)
-                        .foregroundStyle(CheinCityMessagesPalette.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(24)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                if #available(iOS 26.0, *) {
-                                    Button(role: .close) { sheets.close() }
-                                } else {
-                                    Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { sheets.close() }
-                                }
+        // A member profile is drawn by the app (`cheinSessionPage`, which the pager hands down), not by a lane, so the page
+        // goes through `CheinRoutedPage`; `im-chat` has no session path and stays the lane's page.
+        CheinRoutedPage(id: page.pageID, params: page.params) {
+            NavigationStack {
+                Text(CheinCityMessagesCopy.unavailable.text(lang))
+                    .font(.body)
+                    .foregroundStyle(CheinCityMessagesPalette.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            if #available(iOS 26.0, *) {
+                                Button(role: .close) { sheets.close() }
+                            } else {
+                                Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { sheets.close() }
                             }
                         }
-                }
+                    }
             }
         }
         .environment(\.cheinLocalBack, { [sheets] in sheets.close() })

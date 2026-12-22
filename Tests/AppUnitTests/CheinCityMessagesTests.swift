@@ -111,6 +111,37 @@ final class CheinCityMessagesTests: XCTestCase {
         XCTAssertEqual(old.params, ["conversation": "1", "peer": "u9"])
     }
 
+    // MARK: On screen and pages over the game (review, after #767)
+
+    func testChatVisibleOnlyOnMessagesWithNothingOverIt() {
+        for screen: CheinCityShell.Screen? in [.story, .pet, nil] {
+            XCTAssertFalse(CheinCityMessagesRules.chatVisible(showing: screen, channelOpen: false, pageOpen: false))
+        }
+        XCTAssertTrue(CheinCityMessagesRules.chatVisible(showing: .messages, channelOpen: false, pageOpen: false))
+        XCTAssertFalse(CheinCityMessagesRules.chatVisible(showing: .messages, channelOpen: true, pageOpen: false))
+        XCTAssertFalse(CheinCityMessagesRules.chatVisible(showing: .messages, channelOpen: false, pageOpen: true))
+    }
+
+    func testShellShowingGoesBackToNilAfterAVisit() {
+        let shell = CheinCityShell.shared
+        var seen: [CheinCityShell.Screen?] = []
+        let watch = shell.$showing.dropFirst().sink { seen.append($0) }
+        shell.setShowing(.story)
+        shell.setShowing(.messages)
+        shell.setShowing(.messages) // no change, nothing published
+        shell.setShowing(nil)       // the visit closed
+        XCTAssertNil(shell.showing)
+        XCTAssertEqual(seen, [.story, .messages, nil])
+        watch.cancel()
+    }
+
+    func testImChatStaysTheLanePageAndMemberProfileGoesToTheApp() {
+        XCTAssertNil(CheinSessionPage.path(for: "im-chat"))
+        XCTAssertNil(CheinSessionPage.pathUnlessNative(for: "im-chat"))
+        XCTAssertNil(CheinSessionPage.memberProfilePath(id: "im-chat", params: ["conversation": "12"]))
+        XCTAssertEqual(CheinSessionPage.memberProfilePath(id: "member-profile", params: ["id": "42"]), "member-profile/42")
+    }
+
     // MARK: Account change (review 9db56b752)
 
     private func row(_ id: Int) -> L06LiveConversation {

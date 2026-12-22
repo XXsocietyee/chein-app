@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import L19Games
 
 // Lane city-messages (design/ui1-1222 BRIEF-5, phones A1 and A2): the pure rules, copy and greys of the 消息 screen beside
@@ -29,6 +30,12 @@ enum CheinCityMessagesRules {
             return team.ended(now: now) ? .teamEnded : .team(team)
         }
         return teamGone ? .teamEnded : .noTeam
+    }
+
+    /// The pager keeps all three screens alive, so the team chat is told when it is really in front of the player: only on
+    /// 消息, with no channel sheet and no page over it. The chat looks at the scene phase itself.
+    static func chatVisible(showing: CheinCityShell.Screen?, channelOpen: Bool, pageOpen: Bool) -> Bool {
+        showing == .messages && !channelOpen && !pageOpen
     }
 
     /// The chat is rebuilt only when the conversation changes, so its draft survives Story and back and a second `fill`.

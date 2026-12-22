@@ -55,12 +55,20 @@ public final class CheinCityShell: ObservableObject {
     @Published public var storyEdgeSwipe = true
     /// Something in front of the three screens wants the game paused, e.g. the channel sheet. See `cheinHoldsCityGame`.
     @Published public private(set) var held = false
+    /// The screen that has settled in the open visit; nil while no visit is open. The messages lane tells its chat from this
+    /// whether it is on screen (the pager keeps all three screens in memory).
+    @Published public private(set) var showing: Screen?
 
     init() {}
 
     /// The same pause as behind the messages and pet screens. The game goes on when nothing holds it and Story is showing.
     public func hold(_ on: Bool) {
         if held != on { held = on }
+    }
+
+    /// Set by the game shell when a screen settles, and to nil when the visit closes. Publishes only a change.
+    public func setShowing(_ screen: Screen?) {
+        if showing != screen { showing = screen }
     }
 
     /// Called at launch by the lane that owns the two side screens. May be called again, e.g. with the channel once the
