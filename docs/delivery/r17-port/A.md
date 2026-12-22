@@ -14,7 +14,7 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC).  New tes
 | [51107733509](https://github.com/XXsocietyee/chein-app/actions/runs/51107733509) round 1 on `ui/batch-r17-1222` | cancelled from outside, no result |
 | [51120119491](https://github.com/XXsocietyee/chein-app/actions/runs/51120119491) round 2 | cancelled from outside, no result |
 | [51122713090](https://github.com/XXsocietyee/chein-app/actions/runs/51122713090) round 3, contains this lane | failed on one lane C import before Core and App were built; no error for lane A |
-| [51134464431](https://github.com/XXsocietyee/chein-app/actions/runs/51134464431) round 4 at `783728bf5`, contains this lane | core: ran, 2 failures, none in lane A (`WP04OwnerDecisionGuardTests`, `R17L23DeadlineSettleTests`). cheinui: ran, only `RoutingTests` failed (official pages owned twice), not lane A. appunit 01-04: running at 19:22 UTC |
+| [51134464431](https://github.com/XXsocietyee/chein-app/actions/runs/51134464431) round 4 at `783728bf5`, contains this lane | core: ran, 2 failures, none in lane A (`WP04OwnerDecisionGuardTests`, `R17L23DeadlineSettleTests`). cheinui: ran, 3 failures, none in lane A: `RoutingTests` (official pages owned twice), `lanesNeverBuildARawNavigationStack`, `pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate`. appunit 01-04: running at 19:22 UTC |
 
 ## How a player reaches each screen
 
