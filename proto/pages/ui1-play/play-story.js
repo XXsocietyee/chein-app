@@ -129,7 +129,9 @@
       if (state === 'error') return ui.error();
       if (state === 'signed-out') return ui.signedOut();
       if (state.indexOf('fork') === 0 && state !== 'fork-closed') {
-        if (state === 'fork-submitting' && !S.pick) S.pick = FORK.options[0].id;
+        // fork-unknown keeps the choice that was sent (and its key), so 重试 resends the same option with the same key
+        if ((state === 'fork-submitting' || state === 'fork-unknown') && !S.pick) S.pick = FORK.options[0].id;
+        if (state === 'fork-unknown' && !S.key) S.key = newKey();
         return `<div class="ps1"><div class="ps1-bg" style="background-image:url(${IMG('9914612')})"></div><div class="ps1-shd"></div>${forkCard(state)}</div>`;
       }
       return `<div class="ps1">${chapter(state)}</div>`;

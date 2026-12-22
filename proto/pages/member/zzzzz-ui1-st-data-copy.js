@@ -76,13 +76,13 @@ ${S} .dc-line{margin:14px 16px 0;padding:12px 14px;border-radius:14px;background
 ${S} .dc-line.err{color:#FF453A}
 ${S} .dc-line button{all:unset;cursor:pointer;color:var(--ink);font-weight:600;margin-left:auto;min-height:44px;display:inline-flex;align-items:center}
 ${S} .dc-foot{padding:28px 16px 30px;display:flex;flex-direction:column;gap:10px}
-${S} .dc-btn{all:unset;box-sizing:border-box;width:100%;min-height:52px;border-radius:26px;background:#FFF7EE;color:#1F1A15;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-align:center;padding:0 16px}
+${S} .dc-btn{all:unset;box-sizing:border-box;width:100%;min-height:52px;border-radius:26px;background:#fff;color:#000;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-align:center;padding:0 16px}
 ${S} .dc-btn.g{background:var(--card);color:var(--ink)}
 ${S} .dc-btn:active{transform:scale(.96)}
 ${S} .dc-btn[aria-busy="true"]{opacity:.55}
 ${S} .dc-mid2{min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:0 28px;color:var(--ink2)}
 ${S} .dc-mid2 b{color:var(--ink);font:700 20px var(--sysd)}
-${S} .dc-mid2 button{all:unset;cursor:pointer;min-height:44px;padding:0 26px;border-radius:22px;background:#FFF7EE;color:#1F1A15;font-weight:600;display:flex;align-items:center}
+${S} .dc-mid2 button{all:unset;cursor:pointer;min-height:44px;padding:0 26px;border-radius:22px;background:#fff;color:#000;font-weight:600;display:flex;align-items:center}
 ${S} .dc-sk{background:var(--card);border-radius:18px;margin:22px 16px 0;height:208px}
 ${S} .dc-sk.fan{height:146px;width:112px;margin:22px auto 0;border-radius:16px}
 ${SH} .dc-shh{margin:0 6px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
@@ -95,7 +95,7 @@ ${SH} .dc-otp i.at{box-shadow:inset 0 0 0 2px var(--ink)}
 ${SH} .dc-otp input{position:absolute;inset:0;opacity:0;font-size:16px}
 ${SH} .dc-on1{text-align:center;color:var(--ink2);font-size:14px;min-height:20px}
 ${SH} .dc-on1.err{color:#FF453A}
-${SH} .dc-alt{all:unset;box-sizing:border-box;width:100%;min-height:52px;border-radius:26px;background:#FFF7EE;color:#1F1A15;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:22px}
+${SH} .dc-alt{all:unset;box-sizing:border-box;width:100%;min-height:52px;border-radius:26px;background:#fff;color:#000;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:22px}
 ${SH} .dc-alt[aria-busy="true"]{opacity:.55}
 @media (prefers-reduced-motion:reduce){${S} .dc-fan i{transition:none}}
 `;
@@ -137,7 +137,7 @@ ${SH} .dc-alt[aria-busy="true"]{opacity:.55}
       if (state === 'request-limit' && !line) line = errLine('DATA_COPY_REQUEST_LIMIT');
       if (state === 'loading') return `<div aria-busy="true"><div class="sk dc-sk fan"></div><div class="sk dc-sk"></div></div>`;
       if (state === 'signed-out') return `<div class="dc-mid2"><b>${esc(L('登录后申请资料副本', 'Sign in to request a copy'))}</b><button data-push="login">${esc(L('登录', 'Sign in'))}</button></div>`;
-      if (state === 'error') return `<div class="dc-mid2"><b>${esc(L('暂未加载', "Couldn't load"))}</b><button data-dc="retry">${esc(L('重试', 'Retry'))}</button></div>`;
+      if (state === 'error') return `<div class="dc-mid2"><b>${esc(L('加载失败', "Couldn't load"))}</b><button data-dc="retry">${esc(L('重试', 'Retry'))}</button></div>`;
       // switch off: the privacy row is hidden; a deep link lands here and says so plainly (not an error)
       if (state === 'unavailable') return `<div class="dc-mid2"><b>${esc(L('暂不支持申请资料副本', "Data copies aren't available right now"))}</b></div>`;
 

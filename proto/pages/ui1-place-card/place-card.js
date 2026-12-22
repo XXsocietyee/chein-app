@@ -22,7 +22,7 @@
     '正在打开 Apple 地图 · 步行': 'Opening Apple Maps · walking', '正在打开高德地图 · 步行': 'Opening Amap · walking',
     '正在呼叫 021-6433 0000': 'Calling 021-6433 0000', '呼叫 021-6433 0000': 'Call 021-6433 0000', 取消: 'Cancel',
     已取消收藏: 'Removed from saved', 登录后可收藏: 'Sign in to save places', 关闭地点卡: 'Close place card',
-    '你和地点的位置': 'Your position and the place', '地点的位置': 'Where the place is', 计算中: 'Working it out',
+    '你和地点的位置': 'Your position and the place', '地点的位置': 'Where the place is', 计算中: 'Calculating',
   });
 
   /* design sample (A3). Values here are prototype sample content only. */

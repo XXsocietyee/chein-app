@@ -106,16 +106,16 @@ ${S} .sd1-line.err{color:#FF453A}
 ${S} .sd1-line button{all:unset;cursor:pointer;color:var(--ink);font-weight:600;margin-left:8px;min-height:44px;display:inline-flex;align-items:center}
 ${S} .sd1-mid{min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:0 28px;color:var(--ink2)}
 ${S} .sd1-mid b{color:var(--ink);font:700 20px var(--sysd)}
-${S} .sd1-mid button{all:unset;cursor:pointer;min-height:44px;padding:0 26px;border-radius:22px;background:#FFF7EE;color:#1F1A15;font-weight:600;display:flex;align-items:center}
+${S} .sd1-mid button{all:unset;cursor:pointer;min-height:44px;padding:0 26px;border-radius:22px;background:#fff;color:#000;font-weight:600;display:flex;align-items:center}
 ${S} .sd1-sk{background:var(--card);border-radius:18px;margin:12px 16px 0;height:156px}
 ${S} .sd1-sk.me{height:168px;width:82px;border-radius:21px;margin:16px 22px 6px}
 @media (prefers-reduced-motion:reduce){${S} .sd1-r{transition:none}}
 `;
   if (!document.getElementById('sd1-css')) { const st = document.createElement('style'); st.id = 'sd1-css'; st.textContent = css; document.head.appendChild(st); }
 
-  Object.assign(window.__EN = window.__EN || {}, { '登录的设备': 'Signed-in devices', '其他设备': 'Other devices', '这台手机': 'This phone' });
+  Object.assign(window.__EN = window.__EN || {}, { '登录的设备': 'Signed-in devices', '其他设备': 'Other devices', '本机': 'This phone' });
   P.stateNames = P.stateNames || {};
-  Object.assign(P.stateNames, { 'rate-limited': '操作太频繁', 'mp-partial': '小程序只退出了一部分', 'not-found': '设备已不在列表', unavailable: '暂不可用', 'only-this': '只有这台手机' });
+  Object.assign(P.stateNames, { 'rate-limited': '操作太频繁', 'mp-partial': '小程序只退出了一部分', 'not-found': '设备已不在列表', unavailable: '暂不可用', 'only-this': '只有本机' });
 
   /* ---------------- page ---------------- */
   let list = sample(); let lastState = null;
@@ -133,8 +133,8 @@ ${S} .sd1-sk.me{height:168px;width:82px;border-radius:21px;margin:16px 22px 6px}
       if (state === 'unavailable') return `${title}<div class="sd1-mid"><b>${esc(L('暂不可用', "Not available"))}</b></div>`;
       const g = group(list);
       const me = g.cur ? (() => {
-        const lines = [g.cur.deviceName || L('未知设备', 'Unknown device'), g.cur.system, g.cur.signedInAt ? L(`${dateText(g.cur.signedInAt)}登录`, `Signed in ${dateText(g.cur.signedInAt)}`) : null, L('这台手机', 'This phone')].filter(Boolean);
-        return `<div class="sd1-me" role="group" aria-label="${esc(lines.join('，'))}"><div class="sd1-ph" aria-hidden="true" data-native="decoration"></div><div aria-hidden="true"><b>${esc(lines[0])}</b>${g.cur.system ? `<span>${esc(g.cur.system)}</span>` : ''}${g.cur.signedInAt ? `<span>${esc(lines[2])}</span>` : ''}<em>${esc(L('这台手机', 'This phone'))}</em></div></div>`;
+        const lines = [g.cur.deviceName || L('未知设备', 'Unknown device'), g.cur.system, g.cur.signedInAt ? L(`${dateText(g.cur.signedInAt)}登录`, `Signed in ${dateText(g.cur.signedInAt)}`) : null, L('本机', 'This phone')].filter(Boolean);
+        return `<div class="sd1-me" role="group" aria-label="${esc(lines.join('，'))}"><div class="sd1-ph" aria-hidden="true" data-native="decoration"></div><div aria-hidden="true"><b>${esc(lines[0])}</b>${g.cur.system ? `<span>${esc(g.cur.system)}</span>` : ''}${g.cur.signedInAt ? `<span>${esc(lines[2])}</span>` : ''}<em>${esc(L('本机', 'This phone'))}</em></div></div>`;
       })() : '';
       const line = state === 'rate-limited' ? `<div class="sd1-line" role="status">${esc(L('操作过于频繁，请稍后重试', 'Too many requests. Try again shortly.'))}</div>` : '';
       const rows = g.rows.map((r) => `<div class="sd1-r" data-key="${esc(r.key)}">${IC[r.kind]}<div class="tx">${esc(rowName(r))}${rowSub(r) ? `<small>${esc(rowSub(r))}</small>` : ''}</div><button class="sd1-cp" type="button" data-sd="ask" data-key="${esc(r.key)}" data-native="button → confirmationDialog" aria-label="${esc(L('退出 ', 'Sign out of ') + rowName(r))}"><span>${esc(L('退出', 'Sign out'))}</span></button></div>`).join('');
