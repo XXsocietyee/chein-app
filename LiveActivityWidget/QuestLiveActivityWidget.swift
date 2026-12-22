@@ -11,6 +11,9 @@ import WidgetKit
 /// Components r1 C1: the event "Starts in mm:ss · 加入" countdown (`Text(timerInterval:countsDown: true)`), a run
 /// deadline countdown, the 50 m arrival with its 打卡 button, score / rank, and pause / resume buttons
 /// (`QuestLiveActivityRunToggleIntent`, a `LiveActivityIntent`). Dark, high-contrast lock-screen surface.
+/// ui-1 live-activity: black, white and grey only. Compact leading = stop n/m, minimal = the run timer, at most one
+/// button (打卡 after arrival; pause / resume stay in the app and its mini bar), 队伍 n/m when the team is known,
+/// and a stale running card (7.5 h) asks to open the app. No sound.
 struct QuestLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: QuestLiveActivityAttributes.self) { context in
@@ -36,16 +39,16 @@ struct QuestLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
                         QuestLiveActivityMetrics(attributes: context.attributes, state: context.state, isStale: context.isStale)
-                        QuestLiveActivityActionRow(attributes: context.attributes, state: context.state)
+                        QuestLiveActivityActionRow(attributes: context.attributes, state: context.state, isStale: context.isStale)
                     }
                 }
             } compactLeading: {
-                QuestLiveActivityGlyphView(attributes: context.attributes, state: context.state)
+                QuestLiveActivityCompactLeading(attributes: context.attributes, state: context.state)
             } compactTrailing: {
                 QuestLiveActivityCompactValue(attributes: context.attributes, state: context.state, isStale: context.isStale)
                     .font(.caption.monospacedDigit())
             } minimal: {
-                QuestLiveActivityGlyphView(attributes: context.attributes, state: context.state)
+                QuestLiveActivityMinimal(attributes: context.attributes, state: context.state, isStale: context.isStale)
             }
             .keylineTint(QuestLiveActivityGlyph.tint(context.attributes.kind, mode: context.state.mode))
             .widgetURL(QuestWidgetLinks.liveActivity(context.attributes.kind, ticketID: context.attributes.ticketID))
@@ -69,13 +72,8 @@ enum QuestLiveActivityGlyph {
         }
     }
 
-    static func tint(_ kind: QuestLiveActivityKind, mode: QuestLiveActivityMode?) -> Color {
-        switch kind {
-        case .roam: return .green
-        case .play: return mode == .orientation ? .orange : .accentColor
-        case .story, .event: return .accentColor
-        }
-    }
+    /// ui-1 live-activity: black, white and grey only (the card is always on a dark surface).
+    static func tint(_ kind: QuestLiveActivityKind, mode: QuestLiveActivityMode?) -> Color { .white }
 }
 
 struct QuestLiveActivityGlyphView: View {
@@ -83,7 +81,7 @@ struct QuestLiveActivityGlyphView: View {
     let state: QuestLiveActivityContent
     var body: some View {
         Image(systemName: state.arrived == true ? "mappin.and.ellipse" : QuestLiveActivityGlyph.symbol(attributes.kind, mode: state.mode))
-            .foregroundStyle(state.arrived == true ? Color.green : QuestLiveActivityGlyph.tint(attributes.kind, mode: state.mode))
+            .foregroundStyle(QuestLiveActivityGlyph.tint(attributes.kind, mode: state.mode))
             .accessibilityLabel(Text(QuestLiveActivityTitles.key(attributes.kind, mode: state.mode)))
     }
 }
@@ -120,7 +118,7 @@ struct QuestLiveActivityIslandCenter: View {
                     }
                 } icon: {
                     Image(systemName: state.arrived == true ? "checkmark.seal.fill" : "mappin.and.ellipse")
-                        .foregroundStyle(state.arrived == true ? Color.green : Color.secondary)
+                        .foregroundStyle(state.arrived == true ? Color.white : Color.secondary)
                 }
                 .font(.subheadline)
                 .lineLimit(1)
@@ -158,7 +156,57 @@ struct QuestLiveActivityLockScreenView: View {
                     .multilineTextAlignment(.trailing)
             }
             QuestLiveActivityMetrics(attributes: attributes, state: state, isStale: isStale)
-            QuestLiveActivityActionRow(attributes: attributes, state: state)
+            QuestLiveActivityActionRow(attributes: attributes, state: state, isStale: isStale)
+        }
+    }
+}
+
+/// ui-1 live-activity: a running card older than 7.5 h (`QuestLiveActivityPolicy.runStaleAfter`) may be out of date.
+enum QuestLiveActivityStale {
+    static func shows(_ attributes: QuestLiveActivityAttributes, _ state: QuestLiveActivityContent, isStale: Bool) -> Bool {
+        isStale && QuestLiveActivityPolicyView.isRun(attributes.kind) && state.status != .finished
+    }
+}
+
+/// The widget extension does not compile `QuestLiveActivityMapping.swift`; the run kinds are repeated here.
+enum QuestLiveActivityPolicyView {
+    static func isRun(_ kind: QuestLiveActivityKind) -> Bool { kind == .play || kind == .roam }
+}
+
+/// ui-1 live-activity: compact leading reads stop n/m for a run with stops, else the activity's glyph.
+struct QuestLiveActivityCompactLeading: View {
+    let attributes: QuestLiveActivityAttributes
+    let state: QuestLiveActivityContent
+    var body: some View {
+        if attributes.kind == .play, state.status != .finished, let stop = QuestLiveActivityText.stop(state) {
+            Text(verbatim: stop)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(Color.white)
+                .contentTransition(.numericText())
+                .accessibilityLabel(Text("liveActivity.play.progress"))
+                .accessibilityValue(Text(verbatim: stop))
+        } else {
+            QuestLiveActivityGlyphView(attributes: attributes, state: state)
+        }
+    }
+}
+
+/// ui-1 live-activity: minimal is the run timer while it runs; the glyph otherwise (paused, untimed, stale, no run).
+struct QuestLiveActivityMinimal: View {
+    let attributes: QuestLiveActivityAttributes
+    let state: QuestLiveActivityContent
+    let isStale: Bool
+    var body: some View {
+        if QuestLiveActivityPolicyView.isRun(attributes.kind), !isStale, let interval = state.timerInterval {
+            Text(timerInterval: interval, countsDown: false)
+                .font(.caption2.weight(.semibold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 40)
+                .foregroundStyle(Color.white)
+        } else {
+            QuestLiveActivityGlyphView(attributes: attributes, state: state)
         }
     }
 }
@@ -225,6 +273,19 @@ struct QuestLiveActivityMetrics: View {
     let state: QuestLiveActivityContent
     let isStale: Bool
     var body: some View {
+        if QuestLiveActivityStale.shows(attributes, state, isStale: isStale) {
+            // ui-1 live-activity: after 7.5 h the values may be old; the card asks to open the app instead.
+            Label("liveActivity.stale.openApp", systemImage: "arrow.up.forward.app")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            kindMetrics
+        }
+    }
+
+    @ViewBuilder private var kindMetrics: some View {
         switch attributes.kind {
         case .roam:
             HStack {
@@ -251,6 +312,10 @@ struct QuestLiveActivityMetrics: View {
                         Spacer()
                     }
                     QuestLiveActivityMetric(label: "liveActivity.play.clues", value: QuestLiveActivityText.fraction(state.cluesSolved, state.cluesTotal))
+                    if let team = QuestLiveActivityText.team(state) {
+                        Spacer()
+                        QuestLiveActivityMetric(label: "liveActivity.play.team", value: team)
+                    }
                 }
                 QuestLiveActivityProgress(attributes: attributes, state: state)
                 QuestLiveActivityRunExtras(state: state)
@@ -327,7 +392,7 @@ struct QuestLiveActivityCompactValue: View {
             }
         } else if state.arrived == true {
             Image(systemName: "checkmark.seal.fill")
-                .foregroundStyle(Color.green)
+                .foregroundStyle(Color.white)
                 .accessibilityLabel(Text("liveActivity.play.arrived"))
         } else if let interval = state.timerInterval {
             Text(timerInterval: interval, countsDown: false)
@@ -414,43 +479,34 @@ struct QuestLiveActivityJoinRow: View {
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Capsule().fill(QuestLiveActivityGlyph.tint(.event, mode: nil)))
-                    .foregroundStyle(Color.white)
+                    .background(Capsule().fill(Color.white))
+                    .foregroundStyle(Color.black)
             }
             .accessibilityLabel(Text("liveActivity.event.join"))
         }
     }
 }
 
-/// Interactive buttons: 打卡 at the arrived stop (opens the punch sheet), pause / resume for a timed run.
+/// ui-1 live-activity: at most ONE button, 打卡 at the arrived stop (opens the punch sheet), otherwise none.
+/// Pause / resume stay in the app (run screen and mini bar); `QuestLiveActivityRunToggleIntent` is kept for placed builds.
 struct QuestLiveActivityActionRow: View {
     let attributes: QuestLiveActivityAttributes
     let state: QuestLiveActivityContent
-    private var toggle: Bool? { state.runToggle(kind: attributes.kind) }
-    private var checkIn: Bool { attributes.kind == .play && state.arrived == true && state.status != .finished }
+    var isStale = false
+    private var checkIn: Bool {
+        attributes.kind == .play && state.arrived == true && state.status != .finished
+            && !QuestLiveActivityStale.shows(attributes, state, isStale: isStale)
+    }
     var body: some View {
-        if toggle != nil || checkIn {
-            HStack(spacing: 8) {
-                if checkIn {
-                    Button(intent: QuestLiveActivityCheckInIntent()) {
-                        Label("liveActivity.action.checkIn", systemImage: "checkmark.seal")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .tint(Color.green)
-                    .accessibilityLabel(Text("liveActivity.action.checkIn"))
-                }
-                if let pause = toggle {
-                    Button(intent: QuestLiveActivityRunToggleIntent(kind: attributes.kind, pause: pause)) {
-                        Label(pause ? "liveActivity.action.pause" : "liveActivity.action.resume",
-                              systemImage: pause ? "pause.fill" : "play.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .tint(QuestLiveActivityGlyph.tint(attributes.kind, mode: state.mode))
-                    .accessibilityLabel(Text(pause ? "liveActivity.action.pause" : "liveActivity.action.resume"))
-                }
+        if checkIn {
+            Button(intent: QuestLiveActivityCheckInIntent()) {
+                Label("liveActivity.action.checkIn", systemImage: "checkmark.seal")
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
+            .tint(Color.white)
             .font(.subheadline.weight(.semibold))
+            .accessibilityLabel(Text("liveActivity.action.checkIn"))
         }
     }
 }

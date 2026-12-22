@@ -10,12 +10,19 @@ import QuestifyCore
 /// plus (native r2 M4, `nativeR2.island`) the story-audio activity and the orientation / explore play context.
 /// Local only (no push token). A refused request (Live Activities off, system limit) leaves the in-app flow unchanged.
 /// Design P1 L9: the play stop also feeds the next-stop widget (`QuestWidgetStore`, dormant without the App Group).
+/// ui-1 live-activity: one Live Activity per run (`QuestLiveActivityPolicy`). A play run or roam walk holds the only card:
+/// story audio, the ticket countdown, the team / plan cards and City Monopoly's island end when it starts and do not start
+/// while it runs. The final card stays 20 minutes; a running card goes stale after 7.5 hours. No sound, no alert.
 @MainActor final class QuestLiveActivityCenter: QuestLiveActivityPublishing {
     static let shared = QuestLiveActivityCenter()
     private struct Running {
         let key: String
         let activity: Activity<QuestLiveActivityAttributes>
         var content: QuestLiveActivityContent
+        /// When this activity was requested (or adopted); a run's card goes stale 7.5 h later.
+        var startedAt = Date()
+        /// When a run ended; its final card leaves 20 min later.
+        var endedAt: Date?
     }
     private var running: [QuestLiveActivityKind: Running] = [:]
     /// Native r2 M4: what the visible play screen knows and Core mapping does not (flow, distance to the next stop,
@@ -32,8 +39,61 @@ import QuestifyCore
     private static let storyKey = "story.audio"
     /// Last next-stop values handed to the widget; the widget reloads only when what it shows changes.
     private var lastNextStop: QuestNextStopSnapshot?
+    /// ui-1 live-activity: the run's team line (`QuestLiveActivityPolicy.team`), nil without a team readback.
+    private var teamLine: (arrived: Int, size: Int)?
+    /// The observers that end team / plan and City Monopoly cards appearing during a run (started with the first run).
+    private var otherCardGuards = false
     private init() {
         QuestLiveActivityActionRouter.handler = { [weak self] action, kind in self?.perform(action, kind: kind) ?? false }
+    }
+
+    // MARK: ui-1 live-activity (one card per run)
+
+    /// True while a play run or roam walk has its system card. Other card owners check it before they request one.
+    var isRunActive: Bool { !QuestLiveActivityPolicy.allowsOtherCards(running: Set(running.keys)) }
+
+    /// Live Activities switched on for the app (Settings → 通知 may show 实时活动 · 已关闭). Play never depends on it.
+    static var activitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    /// The run's same-team readback (`PlayPlayerTeamState.members`); nil when the player leaves the team view or the run.
+    /// Only the count of teammates who finished the current stop and the team size reach the card.
+    func team(_ members: [PlayPlayerTeamMember]?) {
+        let next = QuestLiveActivityPolicy.team(members)
+        if next?.arrived == teamLine?.arrived, next?.size == teamLine?.size { return }
+        teamLine = next
+        redecoratePlay()
+    }
+
+    /// A run just took the card: end the team / plan and City Monopoly cards, and keep ending new ones while it runs
+    /// (a server push-to-start or another owner's request). Their owners keep their own state; the cards come back
+    /// with their owners' next update after the run.
+    private func holdTheOnlyCard() {
+        for activity in Activity<QuestPlanActivityAttributes>.activities {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+        for activity in Activity<CityIslandActivityAttributes>.activities {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+        guard !otherCardGuards else { return }
+        otherCardGuards = true
+        Task { [weak self] in
+            for await activity in Activity<QuestPlanActivityAttributes>.activityUpdates where self?.isRunActive == true {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+        Task { [weak self] in
+            for await activity in Activity<CityIslandActivityAttributes>.activityUpdates where self?.isRunActive == true {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
+    /// Ends only the system card of `kind` (the in-app island keeps its entry): a starting run displaced it.
+    private func dismissSystemCard(_ kind: QuestLiveActivityKind) {
+        guard let current = running.removeValue(forKey: kind) else { return }
+        recentlyEnded[kind] = nil
+        let activity = current.activity
+        Task { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
     // MARK: Components r1 C1 (interactive Live Activity buttons)
@@ -145,8 +205,11 @@ import QuestifyCore
     }
 
     private func decorate(_ content: QuestLiveActivityContent, kind: QuestLiveActivityKind) -> QuestLiveActivityContent {
-        guard kind == .play, let playContext else { return content }
+        guard kind == .play else { return content }
         var decorated = content
+        decorated.teamArrived = teamLine?.arrived
+        decorated.teamSize = teamLine?.size
+        guard let playContext else { return decorated }
         decorated.mode = playContext.mode
         let hasStop = content.stopName != nil || content.stopIndex != nil
         decorated.nextDistanceMeters = hasStop ? playContext.nextDistanceMeters : nil
@@ -158,13 +221,15 @@ import QuestifyCore
         guard var current = running[.play] else { return }
         var base = current.content
         base.mode = nil; base.nextDistanceMeters = nil; base.arrived = nil
+        base.teamArrived = nil; base.teamSize = nil
         let decorated = decorate(base, kind: .play)
         guard decorated != current.content else { return }
         current.content = decorated
         running[.play] = current
         let activity = current.activity
         ActiveSessionStore.shared.update(QuestLiveActivityDescriptor(kind: .play, key: current.key, title: activity.attributes.title), content: decorated)
-        Task { await activity.update(ActivityContent(state: decorated, staleDate: nil)) }
+        let stale = staleDate(decorated, kind: .play, startedAt: current.startedAt)
+        Task { await activity.update(ActivityContent(state: decorated, staleDate: stale)) }
         publishNextStop(title: activity.attributes.title, content: decorated)
     }
 
@@ -210,13 +275,14 @@ import QuestifyCore
     func accountChanged() {
         for kind in Array(running.keys) { end(kind: kind, key: nil, last: nil) }
         let shown = recentlyEnded.values.map(\.activity) + Activity<QuestLiveActivityAttributes>.activities
-        recentlyEnded = [:]; playContext = nil; lastNextStop = nil
+        recentlyEnded = [:]; playContext = nil; lastNextStop = nil; teamLine = nil
         for activity in shown { Task { await activity.end(nil, dismissalPolicy: .immediate) } }
     }
 
-    /// An event countdown goes stale at the session start (the views then read 已开始); runs never go stale.
-    private func staleDate(_ content: QuestLiveActivityContent, kind: QuestLiveActivityKind) -> Date? {
-        kind == .event ? content.startsAt : nil
+    /// An event countdown goes stale at the session start (the views then read 已开始). ui-1 live-activity: a running
+    /// card goes stale 7.5 h after it started and then asks to open the app (the system ends it at 8 h).
+    private func staleDate(_ content: QuestLiveActivityContent, kind: QuestLiveActivityKind, startedAt: Date) -> Date? {
+        QuestLiveActivityPolicy.staleDate(kind: kind, startedAt: startedAt, content: content)
     }
 
     private func show(_ descriptor: QuestLiveActivityDescriptor, _ incoming: QuestLiveActivityContent) {
@@ -228,7 +294,7 @@ import QuestifyCore
             current.content = content
             running[descriptor.kind] = current
             let activity = current.activity
-            let stale = staleDate(content, kind: descriptor.kind)
+            let stale = staleDate(content, kind: descriptor.kind, startedAt: current.startedAt)
             Task { await activity.update(ActivityContent(state: content, staleDate: stale)) }
             if descriptor.kind == .play { publishNextStop(title: descriptor.title, content: content) }
             return
@@ -236,15 +302,21 @@ import QuestifyCore
         // The widget follows the run even when Live Activities are off or refused.
         if descriptor.kind == .play { publishNextStop(title: descriptor.title, content: content) }
         if running[descriptor.kind] != nil { end(kind: descriptor.kind, key: nil, last: nil) }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        // ui-1 live-activity: one card per run. Refused kinds keep their in-app island entry (set above).
+        guard QuestLiveActivityPolicy.mayShow(descriptor.kind, running: Set(running.keys)) else { return }
+        // Live Activities off: the run goes on in the app as before, without a hint.
+        guard Self.activitiesEnabled else { return }
+        for kind in QuestLiveActivityPolicy.displaced(by: descriptor.kind, running: Set(running.keys)) { dismissSystemCard(kind) }
+        if QuestLiveActivityPolicy.isRun(descriptor.kind) { holdTheOnlyCard() }
         let attributes = QuestLiveActivityAttributes(kind: descriptor.kind, title: descriptor.title, place: descriptor.place,
                                                      ticketID: descriptor.ticketID)
-        let stale = staleDate(content, kind: descriptor.kind)
+        let now = Date()
+        let stale = staleDate(content, kind: descriptor.kind, startedAt: now)
         guard let activity = try? Activity.request(attributes: attributes,
                                                    content: ActivityContent(state: content, staleDate: stale),
                                                    pushType: nil) else { return }
         recentlyEnded[descriptor.kind] = nil
-        running[descriptor.kind] = Running(key: descriptor.key, activity: activity, content: content)
+        running[descriptor.kind] = Running(key: descriptor.key, activity: activity, content: content, startedAt: now)
     }
 
     private func end(kind: QuestLiveActivityKind, key: String?, last: QuestLiveActivityContent?) {
@@ -255,10 +327,13 @@ import QuestifyCore
             return
         }
         running[kind] = nil
-        recentlyEnded[kind] = last == nil ? nil : current
+        var ended = current
+        let endedAt = Date()
+        ended.endedAt = endedAt
+        recentlyEnded[kind] = last == nil ? nil : ended
         let activity = current.activity
-        // A finished walk or run stays briefly on the Lock Screen with its final values; anything else leaves at once.
-        let policy: ActivityUIDismissalPolicy = last == nil ? .immediate : .default
+        // A finished walk or run stays 20 minutes on the Lock Screen with its final values; anything else leaves at once.
+        let policy: ActivityUIDismissalPolicy = last == nil ? .immediate : .after(QuestLiveActivityPolicy.dismissal(endedAt: endedAt))
         let final = last.map { decorate($0, kind: kind) } ?? current.content
         Task { await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: policy) }
     }
@@ -271,6 +346,7 @@ import QuestifyCore
         ended.content = final
         recentlyEnded[kind] = ended
         let activity = ended.activity
-        Task { await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: .default) }
+        let leaves = QuestLiveActivityPolicy.dismissal(endedAt: ended.endedAt ?? Date())
+        Task { await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: .after(leaves)) }
     }
 }
