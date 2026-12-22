@@ -56,6 +56,26 @@ import FoundationNetworking
         XCTAssertEqual(v.events.first?.request_id, "original-request"); XCTAssertEqual(v.next_before, 9007199254740993)
         let r = try XCTUnwrap(f.wire.requests.first); XCTAssertEqual(SupportTicketReadRoute(request: r, baseURL: f.context.baseURL), .timeline(number: "CS20261021-000123", before: 0))
     }
+    /// chengyin docs/api/support-tickets.md (r17-unit-reds 7284fd170): the server's own numbers start with CK, times carry
+    /// an offset, related_reference is null, no timezone / locale / SLA keys, and timeline is null without event_cursor.
+    func testDocumentedServerResponseWithCKNumbersIsAccepted() async throws {
+        let ck = #"{"ticket_no":"CK20261219-123456","requester_role":"PLAYER","category":"REFUND","subject":"退款没到账","status":"PENDING_AGENT","version":1,"create_time":"2026-12-19T10:00:00+08:00","related_reference":null}"#
+        XCTAssertTrue(SupportTicketReadRoute.validNumber("CK20261219-123456"))
+        XCTAssertTrue(SupportTicketReadRoute.validNumber("CS20261021-000123"))
+        XCTAssertFalse(SupportTicketReadRoute.validNumber("CX20261219-123456"))
+        XCTAssertFalse(SupportTicketReadRoute.validNumber("CK"))
+        XCTAssertFalse(SupportTicketReadRoute.validNumber("CK20261219-1234567890123"), "longer than 24")
+        let f = try SupportR463Fixture(); f.wire.body = SupportR463Fixture.listing([ck], cursor: 4)
+        let page = try await f.reader.history()
+        XCTAssertEqual(page.list.first?.ticket_no, "CK20261219-123456"); XCTAssertNil(page.list.first?.related_reference)
+        XCTAssertEqual(page.list.first?.create_time, "2026-12-19T10:00:00+08:00"); XCTAssertNil(page.list.first?.timezone)
+        let message = #"{"id":1,"sender_type":"MEMBER","content":"退款没到账","content_type":"TEXT","create_time":"2026-12-19T10:00:00+08:00","attachments":[]}"#
+        f.wire.body = "{\"code\":200,\"data\":{\"ticket\":\(ck),\"messages\":[\(message)],\"has_more\":false,\"next_cursor\":1,\"business_result\":\"NO_FINANCIAL_ACTION\",\"timeline\":null}}"
+        let detail = try await f.reader.detail(number: "CK20261219-123456")
+        XCTAssertEqual(detail.ticket.ticket_no, "CK20261219-123456"); XCTAssertNil(detail.timeline); XCTAssertEqual(detail.messages.count, 1)
+        let r = try f.request(.detail(number: "CK20261219-123456", after: 0))
+        XCTAssertEqual(SupportTicketReadRoute(request: r, baseURL: f.context.baseURL), .detail(number: "CK20261219-123456", after: 0))
+    }
     func testReadRouteRejectsWritesRequestRecoveryAttachmentAndRelatedBusiness() throws {
         let f = try SupportR463Fixture(), good = try f.request(.detail(number: "CS20261021-000123", after: 0))
         for path in ["", "/reply", "/close", "/reopen", "/rate", "/request", "/attachments/bytes", "/attachments/request", "/attachments/scan"] {
