@@ -108,7 +108,7 @@ h1+.btn{margin-top:18px}
 <title>{{^is_full}}{{inviter_first_name}}邀请你加入小队{{/is_full}}{{#is_full}}小队已满{{/is_full}} · 城瘾</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="城瘾">
-<meta property="og:title" content="{{inviter_first_name}}邀请你加入小队">
+<meta property="og:title" content="{{^is_full}}{{inviter_first_name}}邀请你加入小队{{/is_full}}{{#is_full}}小队已满{{/is_full}}">
 <meta property="og:description" content="{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}">
 {{#cover_url}}<meta property="og:image" content="{{cover_url}}">
 <meta name="twitter:card" content="summary_large_image">
