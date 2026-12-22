@@ -1993,6 +1993,7 @@ struct TemplateEditorScreen: View {
 
     private func publish() {
         guard !busy else { return }
+        guard CheinAgeGate.featureAllowed(.studioPublishing) else { return } // AgePolicy: no-op for adults
         let found = validate(draft: false)
         errors = found
         let keys = EditorDraft.errorOrder.filter { found[$0] != nil }

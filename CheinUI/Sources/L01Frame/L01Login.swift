@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct L01UnavailableLogin: View {
@@ -69,7 +70,7 @@ public struct L01SignInForm: View {
     @State private var codeTask: Task<Void, Never>?
     @State private var signInTask: Task<Void, Never>?
     @State private var successes = 0
-    /// v1 is adults only (K02): asked once per device, when the player first taps a sign-in action
+    /// v1 is adults only (K02; `CheinAgeGate.current.minimumAge`, 18 while teen access is off): asked once per device, when the player first taps a sign-in action
     /// (prototype `login` → `age-gate` after the tap, so the page itself opens clean).
     @AppStorage("questify.ageGate.adult.v1") private var adultConfirmed = false
     @State private var askAge = false
@@ -111,19 +112,19 @@ public struct L01SignInForm: View {
             )
         } else {
             form
-                .alert(CheinCopy(zh: "你已年满 18 周岁吗？", en: "Are you 18 or older?").text(lang), isPresented: $askAge) {
-                    Button(CheinCopy(zh: "已满 18 周岁", en: "I'm 18 or older").text(lang)) {
+                .alert(L01AgeCopy.question(CheinAgeGate.current).text(lang), isPresented: $askAge) {
+                    Button(L01AgeCopy.confirm(CheinAgeGate.current).text(lang)) {
                         adultConfirmed = true
                         if let action = pendingAction { run(action) }
                         pendingAction = nil
                     }
-                    Button(CheinCopy(zh: "未满 18 周岁", en: "I'm under 18").text(lang), role: .cancel) {
+                    Button(L01AgeCopy.decline(CheinAgeGate.current).text(lang), role: .cancel) {
                         pendingAction = nil
                         cancelSignIn()
                         ageDeclined = true
                     }
                 } message: {
-                    Text(CheinCopy(zh: "城瘾目前只面向 18 周岁及以上的用户。", en: "Chein is currently for people 18 and older.").text(lang))
+                    Text(L01AgeCopy.audience(CheinAgeGate.current).text(lang))
                 }
         }
     }
@@ -138,7 +139,7 @@ public struct L01SignInForm: View {
                 .padding(.horizontal, CheinRadius.xs)
                 L01Empty(
                     title: CheinCopy(zh: "暂时无法注册", en: "You can't sign up yet"),
-                    detail: CheinCopy(zh: "城瘾目前只面向 18 周岁及以上的用户。", en: "Chein is currently for people 18 and older."),
+                    detail: L01AgeCopy.audience(CheinAgeGate.current),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     action: { session.back() }
                 )

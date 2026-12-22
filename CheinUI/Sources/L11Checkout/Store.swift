@@ -543,6 +543,7 @@ final class L11Store {
     }
 
     func confirmPayment() {
+        guard CheinAgeGate.featureAllowed(.paidOrders) else { return } // AgePolicy: no-op for adults
         guard sheet == .pay, !payBusy else { return }
         showSuccessPreview(free: false)
     }
