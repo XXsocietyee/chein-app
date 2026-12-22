@@ -54,7 +54,7 @@
       if (a === 0 && b === 1) return '前两章难一点';
       return `第 ${a + 1}、${b + 1} 章难一点`;
     }
-    if (h.kind === 'even') return '每一章都走得通';
+    if (h.kind === 'even') return '各章多数通过';
     return '还看不出来';
   };
   /* a closed week, Monday to Sunday: 12月7日–13日 · 11月30日–12月6日 */
@@ -74,10 +74,10 @@
 
   /* ---------------- sample reads (review only; the native page never ships these outside DEBUG) ---------------- */
   const CH = [
-    { id: 'c1', title: '外滩源', q: '海关大楼的钟，三点会敲几下？' },
-    { id: 'c2', title: '钟楼下', q: '钟面上少了哪一个数字？' },
-    { id: 'c3', title: '靠窗的位子', q: '窗边留着的票根，是几点的？' },
-    { id: 'c4', title: '外白渡桥', q: '桥上一共有几盏灯？' },
+    { id: 'c1', title: '外滩源' },
+    { id: 'c2', title: '钟楼下' },
+    { id: 'c3', title: '靠窗的位子' },
+    { id: 'c4', title: '外白渡桥' },
   ];
   const c = (passed, wrong, slow, left, deepHint) => ({ passed, wrong: wrong === null ? null : wrong || 'pending', slow: slow || 'pending', left: left || 'pending', deepHint: deepHint || 'pending' });
   const WEEKS = {
@@ -86,12 +86,14 @@
     /* chapter 1 is a sealed note: nobody can answer it wrong, so it sends no wrong value */
     3: { monday: '2026-12-14', started: 'g25', finished: 'few', chapters: [c('most', null, 'few', 'noData', 'none'), c('most', 'few', 'few', 'noData', 'few'), c('half', 'few', 'few', 'few', 'few'), c('half', 'few', 'few', 'noData', 'noData')] },
   };
-  const PLAN = { chapter: 2, from: 2, to: 3, change: '提示', before: '再看看桌上。', after: '票根压在杯子下面，时间印在右上角。', goal: 'half' };
+  /* a gameplay template is never edited inside a story (owner 12-22): 玩法 compares the template's name only */
+  const PLAN = { chapter: 2, from: 2, to: 3, change: '玩法', before: '文字作答', after: '选择题', goal: 'half' };
   const planFor = (state) => {
     if (state === 'compare-miss') return Object.assign({}, PLAN, { goal: 'most' });
     if (state === 'compare-pending') return Object.assign({}, PLAN, { pendingAfter: true });
     return PLAN;
   };
+  const VERS = [1, 2, 3];
   const ROW = (state) => ({ v1: 1, v3: 3 })[state] || 2;
 
   /* ---------------- styles (spec §rs, scoped) ---------------- */
@@ -128,7 +130,6 @@
 .${PG} .cr.lo em{font-size:19px;font-weight:800;color:#111;letter-spacing:-.01em}
 .${PG} .cr.na em{font-weight:400;color:#a2a2a2;font-size:14px}
 .${PG} .cr.lo b{font-weight:800}
-.${PG} .ft{color:#8a8a8a;font-size:12px;padding:12px 6px 0}
 .${PG} .pl{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;background:#fff;border:0;border-radius:22px;padding:14px 16px 14px 18px;color:#111;text-align:left;cursor:pointer;font-size:15px;font-weight:600}
 .${PG} .pl small{display:block;color:#8a8a8a;font-weight:400;font-size:12.5px;margin-top:2px}
 .${PG} .pl svg.i{margin-left:auto;width:16px;height:16px;color:#8a8a8a}
@@ -144,8 +145,7 @@
 .${PG}-shx .hx{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .${PG}-shx .hx b{font-size:20px;font-weight:700;letter-spacing:-.01em}
 .${PG}-shx .rb{width:34px;height:34px;border-radius:50%;background:#efefef;color:#111;border:0;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex:0 0 auto}
-.${PG}-shx .qz{background:#f3f4f4;border-radius:18px;padding:12px 14px;margin-top:12px;font-size:16px;font-weight:600;line-height:1.45}
-.${PG}-shx .qz small{display:block;font-weight:400;color:#8a8a8a;font-size:12.5px}
+.${PG}-shx .hx+.fc{margin-top:8px}
 .${PG}-shx .fc{margin:14px 0 0}
 .${PG}-shx .fc .r{display:grid;grid-template-columns:1fr 60px 66px;align-items:center;gap:10px;min-height:44px;font-size:15px;white-space:nowrap}
 .${PG}-shx .fc .r+.r{border-top:1px solid #ededed}
@@ -159,7 +159,7 @@
 .${PG}-shx .lab{font-size:15px;font-weight:700;margin-top:16px}
 .${PG}-shx .said{font-size:12.5px;color:#8a8a8a;margin-top:12px}
 .${PG}-shx .said+.fc{margin-top:2px}
-.${PG}-shx .one{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
+.${PG}-shx .one{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
 .${PG}-shx .one button{border:0;background:#f0f1f1;color:#111;border-radius:16px;height:66px;font-size:13.5px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
 .${PG}-shx .one button[aria-checked="true"]{background:#111;color:#fff}
 .${PG}-shx .kb{height:52px;border-radius:26px;background:#000;color:#fff;font-weight:600;font-size:16.5px;display:flex;align-items:center;justify-content:center;border:0;width:100%;cursor:pointer}
@@ -200,6 +200,7 @@
   { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
 
   const SYM = {
+    story: '<path d="M5 6h14M5 10h14M5 14h9M5 18h11"/>',
     back: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', chev: '<path d="M9 5l7 7-7 7"/>',
     quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.7a2.5 2.5 0 015 0c0 2-2.5 2-2.5 4M12 17h.01"/>',
     clue: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.8 10.6c.8.7 1.3 1.4 1.3 2.4h5c0-1 .5-1.7 1.3-2.4A6 6 0 0012 3z"/>',
@@ -211,7 +212,7 @@
   const reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   const meter = (s) => `<div class="mt3" aria-hidden="true">${[1, 2, 3].map((x) => `<i class="${x <= E.STEPS[s] ? 'f' : ''}"></i>`).join('')}</div>`;
   const back = `<button class="rb" data-back aria-label="返回">${ic('back')}</button>`;
-  const seg = (v) => `<div class="sgm" role="radiogroup" aria-label="版本"><i></i>${[1, 2, 3].map((n) => `<button role="radio" data-v="${n}" aria-checked="${n === v}">第 ${n} 版</button>`).join('')}</div>`;
+  const seg = (v) => `<div class="sgm" role="radiogroup" aria-label="版本"><i></i>${VERS.map((n) => `<button role="radio" data-v="${n}" aria-checked="${n === v}" aria-label="第 ${n} 版">${VERS.length >= 4 ? 'v' + n : `第 ${n} 版`}</button>`).join('')}</div>`;
 
   /* ---------------- views ---------------- */
   function resultsHTML(v) {
@@ -219,42 +220,41 @@
       <div class="crd"><svg class="str" viewBox="0 0 92 100" preserveAspectRatio="none" aria-hidden="true"><path class="dl" stroke="#bdbdbd" stroke-width="2" stroke-dasharray="3 5" fill="none" vector-effect="non-scaling-stroke"/><path class="b" fill="#111"/></svg>
       <div class="cr0" data-r="s"><span>开局</span><b class="a"></b></div>${CH.map((ch, i) => `<button class="cr" data-i="${i}"><span class="d" aria-hidden="true">${i + 1}</span><span><b>${esc(ch.title)}</b></span><em></em></button>`).join('')}<div class="cr0" data-r="z"><span>走完</span><b class="z"></b></div></div>
       <div class="plw"></div>
-      <div class="ft">路越宽，走过这一章的队伍越多。</div>`;
+`;
   }
   function sheetHTML(week, i) {
     const row = (t, s) => `<div class="r${E.readable(s) && s !== 'none' ? '' : ' na'}" role="group" aria-label="${t}，${E.WORD[s]}"><span>${t}</span>${meter(s)}<em>${E.WORD[s]}</em></div>`;
     const wr = E.wrong(week, i);
     return `<div class="hx"><b id="${PG}-sht" tabindex="-1">第 ${i + 1} 章 · ${esc(CH[i].title)}</b><button class="rb cl" aria-label="关闭">${ic('x')}</button></div>
-      <div class="qz"><small>谜题</small>${esc(CH[i].q)}</div>
-      <div class="fc">${wr === null ? '' : row('答错过', wr)}${row('停了 2 分钟以上', E.fact(week, i, 'slow'))}</div>
+      <div class="fc">${wr === null ? '' : row('答错', wr)}${row('停留超过 2 分钟', E.fact(week, i, 'slow'))}</div>
       <div class="said">愿意告诉你的组里</div>
-      <div class="fc">${row('中途离开', E.fact(week, i, 'left'))}${row('看过第二条提示', E.fact(week, i, 'deepHint'))}</div>
-      <div class="lab" id="${PG}-one">只改一处</div>
-      <div class="one" role="radiogroup" aria-labelledby="${PG}-one">${[['quiz', '问题'], ['clue', '提示'], ['pin', '地点'], ['game', '玩法']].map(([a, b]) => `<button role="radio" data-o="${b}" aria-checked="false">${ic(a)}${b}</button>`).join('')}</div>
-      <button class="kb go" disabled>选一处来改</button>`;
+      <div class="fc">${row('中途离开', E.fact(week, i, 'left'))}${row('查看第二条提示', E.fact(week, i, 'deepHint'))}</div>
+      <div class="lab" id="${PG}-one">修改</div>
+      <div class="one" role="radiogroup" aria-labelledby="${PG}-one">${[['story', '故事'], ['game', '玩法'], ['pin', '地点']].map(([a, b]) => `<button role="radio" data-o="${b}" aria-checked="false">${ic(a)}${b}</button>`).join('')}</div>
+      <button class="kb go" disabled>修改</button>`;
   }
   function compareHTML(state) {
     const p = planFor(state), n = p.chapter, b = WEEKS[p.from], a = WEEKS[p.to];
     const sb = E.passed(b, n), sa = p.pendingAfter ? 'pending' : E.passed(a, n);
     const v = E.compare(sb, sa, p.goal);
-    const H0 = { reached: `第 ${n + 1} 章好走了`, notReached: `第 ${n + 1} 章好走一点了`, same: `第 ${n + 1} 章两版一样`, pending: `第 ${n + 1} 章还在积累` }[v];
-    const head = v === 'notReached' /* worse is still not reached */ && E.RANK[sa] < E.RANK[sb] ? `第 ${n + 1} 章更难了` : H0;
+    const H0 = { reached: `第 ${n + 1} 章好走了`, notReached: `第 ${n + 1} 章有改善`, same: `第 ${n + 1} 章无明显差异`, pending: `第 ${n + 1} 章待积累` }[v];
+    const head = v === 'notReached' /* worse is still not reached */ && E.RANK[sa] < E.RANK[sb] ? `第 ${n + 1} 章通过减少` : H0;
     const row = (ver, s) => `<div class="r" role="group" aria-label="第 ${ver} 版，${E.WORD[s]}"><span>第 ${ver} 版</span>${meter(s)}<b class="${E.readable(s) ? '' : 'na'}">${E.WORD[s]}</b></div>`;
-    const goal = `<small>目标：${E.WORD[p.goal]}的队伍走过</small>`;
+    const goal = `<small>目标：${E.WORD[p.goal]}</small>`;
     const tgt = {
-      reached: `<div class="tgt" role="status"><span>${ic('check')}</span><div>到了定下的目标${goal}</div></div>`,
+      reached: `<div class="tgt" role="status"><span>${ic('check')}</span><div>已达到目标${goal}</div></div>`,
       notReached: `<div class="tgt g" role="status"><span>${ic('dash')}</span><div>还没到目标${goal}</div></div>`,
-      same: `<div class="tgt g" role="status"><span>${ic('dash')}</span><div>两版在同一档，比不出来${goal}</div></div>`,
-      pending: `<div class="tgt g" role="status"><span>${ic('clock')}</span><div>第 ${sa === 'pending' ? p.to : p.from} 版待积累，先不比${goal}</div></div>`,
+      same: `<div class="tgt g" role="status"><span>${ic('dash')}</span><div>无明显差异${goal}</div></div>`,
+      pending: `<div class="tgt g" role="status"><span>${ic('clock')}</span><div>第 ${sa === 'pending' ? p.to : p.from} 版待积累${goal}</div></div>`,
     }[v];
     const btm = v === 'pending'
-      ? `<div class="btm"><button class="kb w" data-a="again">再改一次</button><button class="kb" data-back>先等等</button></div>`
-      : `<div class="btm"><button class="kb w" data-a="again">再改一次</button><button class="kb" data-a="keep">就用这一版</button></div>`;
-    return `<div class="hd1">${back}</div><div class="H">${head}</div><div class="S">${esc(CH[n].title)} · 只改了${p.change}</div>
-      <div class="dif"><div class="k"><span>${p.change}</span><span>其他三章原文没动</span></div><div class="o"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">原来：</span>${esc(p.before)}</div><div class="n"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">现在：</span>${esc(p.after)}</div></div>
+      ? `<div class="btm"><button class="kb w" data-a="again">继续修改</button></div>`
+      : `<div class="btm"><button class="kb w" data-a="again">继续修改</button><button class="kb" data-a="keep">采用此版本</button></div>`;
+    return `<div class="hd1">${back}</div><div class="H">${head}</div><div class="S">${esc(CH[n].title)} · ${p.change}</div>
+      <div class="dif"><div class="k"><span>${p.change}</span></div><div class="o"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">原来：</span>${esc(p.before)}</div><div class="n"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">现在：</span>${esc(p.after)}</div></div>
       <div class="vs">${row(p.from, sb)}${row(p.to, sa)}</div>${tgt}<div style="height:22px;flex:0 0 auto"></div>${btm}`;
   }
-  const one = (t, line, btn) => `<div class="hd1">${back}</div><div class="er" role="alert"><b>${t}</b><p>${line}</p>${btn}</div>`;
+  const one = (t, line, btn) => `<div class="hd1">${back}</div><div class="er" role="alert"><b>${t}</b>${line ? `<p>${line}</p>` : ''}${btn || ''}</div>`;
 
   /* ---------------- road ---------------- */
   /* stops: [y, width] pairs down the column; widths ease between rows with cubic curves (spec strand) */
@@ -273,9 +273,9 @@
     render: ({ state }) => {
       let body;
       if (state === 'loading') body = `<div class="hd1">${back}</div><div class="${PG}-sk" role="status" aria-label="加载中"><i style="height:38px;width:62%;margin-top:18px"></i><i style="height:16px;width:40%"></i><i style="height:520px;border-radius:26px;margin-top:18px"></i></div>`;
-      else if (state === 'error') body = one('读不到结果', '网络或服务出了问题', '<button class="kb" data-state="normal">重试</button>');
-      else if (state === 'closed') body = one('试玩结果还没开放', '开放后，这里会按周显示', '<button class="kb" data-back>返回</button>');
-      else if (state === 'unpublished') body = one('还没有上线的版本', '上线一周后才有结果', '<button class="kb" data-push="studio2-publish">去发布</button>');
+      else if (state === 'error') body = one('加载失败', '', '<button class="kb" data-state="normal">重试</button>');
+      else if (state === 'closed') body = one('试玩结果暂未开放');
+      else if (state === 'unpublished') body = one('暂无上线版本');
       else if (state.indexOf('compare') === 0) body = compareHTML(state);
       else body = resultsHTML(ROW(state));
       return `<div class="${PG}" data-rs>${body}</div>`;
@@ -289,8 +289,8 @@
         root.addEventListener('click', (e) => {
           const a = e.target.closest('[data-a]'); if (!a) return;
           const p = planFor(state);
-          if (a.dataset.a === 'again') P.nav.push('studio2-editor', { draftID: 'd1', chapterID: CH[p.chapter].id, ch: p.chapter + 1, focus: 'clue' });
-          if (a.dataset.a === 'keep') { a.disabled = true; a.textContent = '已定下'; P.haptic && P.haptic('success'); P.toast(`第 ${p.to} 版定下了`); }
+          if (a.dataset.a === 'again') P.nav.push('studio2-editor', { draftID: 'd1', chapterID: CH[p.chapter].id, ch: p.chapter + 1, focus: 'game' });
+          if (a.dataset.a === 'keep') { a.disabled = true; a.textContent = '已采用'; P.haptic && P.haptic('success'); }
         });
         return;
       }
@@ -334,7 +334,7 @@
         });
         /* the re-test plan for this version: a row to its comparison */
         const plw = $('.plw');
-        plw.innerHTML = v === PLAN.to ? `<button class="pl" data-cmp><div>第 ${PLAN.chapter + 1} 章只改了${PLAN.change}<small>和第 ${PLAN.from} 版比</small></div>${ic('chev')}</button>` : '';
+        plw.innerHTML = v === PLAN.to ? `<button class="pl" data-cmp aria-label="第 ${PLAN.chapter + 1} 章 · ${PLAN.change}，对比第 ${PLAN.from} 版"><div>第 ${PLAN.chapter + 1} 章 · ${PLAN.change}</div>${ic('chev')}</button>` : '';
         const t = targets(); from = w ? w.slice() : t.map(() => 0); cancelAnimationFrame(raf);
         if (!anim || reduce() || !w) { w = t; draw(w); return; }
         const t0 = performance.now();
@@ -362,12 +362,15 @@
       sh.addEventListener('click', (e) => {
         if (e.target.closest('.cl')) { close(); return; }
         const o = e.target.closest('[data-o]');
-        if (o) { $$('[data-o]', sh).forEach((x) => x.setAttribute('aria-checked', String(x === o))); const g = $('.go', sh); g.disabled = false; g.textContent = '去改' + o.dataset.o; P.haptic && P.haptic('selection'); return; }
+        if (o) { $$('[data-o]', sh).forEach((x) => x.setAttribute('aria-checked', String(x === o))); const g = $('.go', sh); g.disabled = false; g.textContent = '修改' + o.dataset.o; P.haptic && P.haptic('selection'); return; }
         const g = e.target.closest('.go');
         if (g && !g.disabled) {
           const i = +sh.dataset.i, pick = ($('[aria-checked="true"]', sh) || {}).dataset;
-          const focus = { 问题: 'question', 提示: 'clue', 地点: 'place', 玩法: 'game' }[pick && pick.o];
-          close(); P.nav.push('studio2-editor', { draftID: 'd1', chapterID: CH[i].id, ch: i + 1, focus });
+          const kind = pick && pick.o;
+          close();
+          /* 故事 opens the chapter's text, 玩法 the chapter with the template picker, 地点 the place page */
+          if (kind === '地点') P.nav.push('studio2-place', { draftID: 'd1', chapterID: CH[i].id, ch: i + 1 });
+          else P.nav.push('studio2-editor', { draftID: 'd1', chapterID: CH[i].id, ch: i + 1, focus: kind === '玩法' ? 'game' : 'story' });
         }
       });
       sh.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
