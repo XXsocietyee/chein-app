@@ -261,18 +261,6 @@ struct L06Back: View {
     }
 }
 
-/// The app's live chat: pushed, it keeps the system bar and back; at the lane root it draws its own back.
-struct L06LiveChat: View {
-    let chat: AnyView
-    let back: () -> Void
-    @Environment(\.cheinPushedPage) private var pushed
-
-    var body: some View {
-        CheinNavigationRoot { chat }
-            .environment(\.cheinLocalBack, pushed ? nil : { @MainActor @Sendable in back() })
-    }
-}
-
 struct L06Chrome: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
