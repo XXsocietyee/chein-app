@@ -29,19 +29,31 @@ struct QuestifyApp: App {
         WindowGroup {
             // The native player UI (CheinUI) is the app. The old Questify screens were retired 12-16.
             Group {
-                if let session = sessionContainer.session {
-                    NativeSessionRoot(session: session, language: storedLanguage)
+                #if DEBUG
+                if let preview = sessionContainer.preview {
+                    CheinPreviewLaunchRoot(selection: preview)
                 } else {
-                    CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
-                                 destination: { _ in AnyView(NativeLoginHost(session: nil)) },
-                                 login: { AnyView(NativeLoginHost(session: nil)) })
-                    .onAppear { CheinDataLiveRegistry.clear() }
+                    appRoot
                 }
+                #else
+                appRoot
+                #endif
             }
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
             .cheinAccentTint()
+        }
+    }
+
+    @ViewBuilder private var appRoot: some View {
+        if let session = sessionContainer.session {
+            NativeSessionRoot(session: session, language: storedLanguage)
+        } else {
+            CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
+                         destination: { _ in AnyView(NativeLoginHost(session: nil)) },
+                         login: { AnyView(NativeLoginHost(session: nil)) })
+            .onAppear { CheinDataLiveRegistry.clear() }
         }
     }
 }
@@ -55,10 +67,22 @@ final class AppSessionContainer: ObservableObject {
     let couponRuntime: CouponRuntimeFixture?
     /// `--design-fixture <id>` mounts a fixture screen with its own readers; the root keeps its theme rule as before.
     let isDesignFixture: Bool
+    /// `--cheinui-preview`: the offline CheinHost root with the gameplay fixture world, no session (journey UI tests).
+    let preview: CheinPreviewLaunch.Selection?
     #endif
 
     init(composition: AppCompositionRoot? = nil, arguments: [String] = ProcessInfo.processInfo.arguments) {
         #if DEBUG
+        let previewSelection = composition == nil ? CheinPreviewLaunch.selected(arguments: arguments) : nil
+        preview = previewSelection
+        if previewSelection != nil {
+            CheinPreviewLaunch.installWorld(arguments: arguments)
+            integratedAcceptance = nil
+            couponRuntime = nil
+            isDesignFixture = false
+            session = nil
+            return
+        }
         AppStoreScreenshotHarness.applyStoredLanguage(arguments: arguments)
         if AppStoreScreenshotHarness.mountedFixtureID(arguments: arguments) != nil {
             integratedAcceptance = nil

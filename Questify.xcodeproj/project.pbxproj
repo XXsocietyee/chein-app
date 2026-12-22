@@ -1705,6 +1705,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "AD902E4306DA811A3EFCF125";
 		};
+		"9A21B468E40D108E511742E8" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinPreviewLaunch.swift";
+			"sourceTree" = "<group>";
+		};
+		"7D1DF4289C26E4299BC25232" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9A21B468E40D108E511742E8";
+		};
 		"FB942C024E2D4FFDBC9DD6AE" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -45544,6 +45554,7 @@
 				"D598BB27C2CEDFC2DC3CA928",
 				"6063C178DBB27DD7F98EB077",
 				"AD902E4306DA811A3EFCF125",
+				"9A21B468E40D108E511742E8",
 				"FB942C024E2D4FFDBC9DD6AE",
 				"954D87F8CA05404BCD1C92AA",
 				"FFD81B92CAEB6E46D6B911BC",
@@ -49918,6 +49929,7 @@
 				"A8C40F602FEF456437892032",
 				"1B7C150D2B71A8D73F2D7F12",
 				"D7BF3021926E81B5AEDBC2E4",
+				"88249F698906FB154470087A",
 				"49394545579FE6400A90A8A5",
 				"0F23DAEC2F909551391DDAEA",
 				"4A57125287F6AEF51C738309",
@@ -50918,6 +50930,7 @@
 				"3EDFA54EE73F104492F77EF6",
 				"A55F6249012B584C4E5ACED7",
 				"53E14481E80822DE2D21557D",
+				"7D1DF4289C26E4299BC25232",
 				"D603CA7D17430DD8661F363E",
 				"1EA66584CFD331AE4CA97DFF",
 				"DD6548464E0D529E5B59ADB3",
@@ -55678,6 +55691,16 @@
 			"productReference" = "A8792157CB4F27FB949C035F";
 			"productType" = "com.apple.product-type.application";
 		};
+		"88249F698906FB154470087A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUITests/JourneyUITests.swift";
+			"sourceTree" = "<group>";
+		};
+		"33C6395826A4D294EFA0C868" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "88249F698906FB154470087A";
+		};
 		"49394545579FE6400A90A8A5" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -55742,6 +55765,7 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
+				"33C6395826A4D294EFA0C868",
 				"8FAFD3E543C81095768AE07D",
 				"EC76B714649D8130D85E041D",
 			);

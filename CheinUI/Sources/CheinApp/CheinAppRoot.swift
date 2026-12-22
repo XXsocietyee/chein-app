@@ -171,10 +171,10 @@ public enum CheinApp {
             guard let lane = CheinLane.owner[id] else { return nil }
             // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
             if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
-                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary())
+                return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary().cheinPageMarker("ticket-wallet"))
             }
             // U10d: every routed page is a role boundary; while it is on screen its role sets the presentation's scheme.
-            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary())
+            return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary().cheinPageMarker(id))
         }
     }
 }

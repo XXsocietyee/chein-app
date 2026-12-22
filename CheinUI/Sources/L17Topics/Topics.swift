@@ -1113,6 +1113,7 @@ struct L17TopicDetail: View {
             .buttonStyle(CheinDockButtonStyle(.primary))
             .disabled(ctaOff)
             .opacity(ctaOff ? 0.4 : 1)
+            .accessibilityIdentifier("topic.cta.primary")
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
@@ -2884,9 +2885,11 @@ struct L17PrepSheet: View {
                 }
                 .buttonStyle(L17PressStyle())
                 .accessibilityAddTraits(checks[index] ? .isSelected : [])
+                .accessibilityIdentifier("topic.prep.item.\(index)")
             }
             CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
                 .disabled(!ready || checking)
+                .accessibilityIdentifier("topic.prep.start")
                 .padding(.top, CheinRadius.s)
             if store.refused {
                 // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
