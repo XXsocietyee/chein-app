@@ -191,7 +191,7 @@ extension EnvironmentValues {
                 Label {
                     Text(verbatim: wrongReply).fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: "circle.lefthalf.filled")
+                    Image(systemName: "arrow.right")
                 }
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("playkit.qa.keepGoing") + Text(verbatim: " \(wrongReply)"))
