@@ -2,7 +2,7 @@
    Spec: handoff/u3b/chat-photos.md + chat-photos.html phones 1 and 2 (proto/u3-spec-1222).
    New page: every picture of one chat, grouped by the day it was sent (newest day first; the day's first picture is
    2 × 2, the rest 1 × 1, 2 px gaps, three columns), a full-screen viewer that grows out of the tapped tile and shrinks
-   back on close (swipe sideways, pinch, double tap, pull down), and three actions: 存到相册 · 发给朋友 · 在聊天里看.
+   back on close (swipe sideways, pinch, double tap, pull down), and three actions: 保存到相册 · 发给朋友 · 查看原消息.
    Params: id (chat id), optional msg (open the viewer on that message's picture).
    Sample people and pictures are prototype data only. Scoped under .screen[data-page="chat-photos"], prefix u3-. */
 (function (P) {
@@ -199,9 +199,9 @@
       <div class="u3-stage" data-u3-stage><div class="u3-track" data-u3-track></div></div>
       <div class="u3-fs ui" data-u3-fs aria-label="照片列表"></div>
       <div class="u3-va ui">
-        <button data-u3cp="save" aria-label="存到相册"><span class="ico" data-u3-save>${ic('save', 24)}</span>存到相册</button>
+        <button data-u3cp="save" aria-label="保存到相册"><span class="ico" data-u3-save>${ic('save', 24)}</span>保存到相册</button>
         <button data-u3cp="send" aria-label="发给朋友"><span class="ico">${ic('send', 24)}</span>发给朋友</button>
-        <button data-u3cp="chat" aria-label="在聊天里看"><span class="ico">${ic('chat', 24)}</span>在聊天里看</button>
+        <button data-u3cp="chat" aria-label="查看原消息"><span class="ico">${ic('chat', 24)}</span>查看原消息</button>
       </div>
     </div>`;
   }
@@ -213,8 +213,8 @@
     const head = `<div class="u3-bar">${back}<span></span></div><h1 class="u3-pd big">照片${count}</h1>`;
     let body;
     if (s === 'loading') body = `<div class="u3-scroll" aria-busy="true">${head}${skeleton()}</div>`;
-    else if (s === 'error') body = `<div class="u3-scroll">${head}</div><div class="u3-box">${ic('warn', 34)}<b>照片没加载出来</b><button class="u3-act" data-u3cp="retry">重试</button></div>`;
-    else if (!M.all.length) body = `<div class="u3-scroll">${head}</div><div class="u3-box">${ic('photo', 34)}<b>还没有照片</b></div>`;
+    else if (s === 'error') body = `<div class="u3-scroll">${head}</div><div class="u3-box">${ic('warn', 34)}<b>加载失败</b><button class="u3-act" data-u3cp="retry">重试</button></div>`;
+    else if (!M.all.length) body = `<div class="u3-scroll">${head}</div><div class="u3-box">${ic('photo', 34)}<b>暂无照片</b></div>`;
     else {
       const off = s === 'offline' ? '<p class="u3-note" role="status">没有网络连接</p>' : '';
       const more = M.shownDays < M.days.length && s !== 'offline' ? '<div class="u3-more" data-u3-more><span class="u3-spin" role="progressbar" aria-label="正在加载"></span></div>' : '';
@@ -424,13 +424,13 @@
     });
     window.addEventListener('resize', () => { if (S.open) place(false); });
 
-    /* save to Photos: add-only permission on first tap, saving → saved tick, denied → 去设置打开 */
+    /* save to Photos: add-only permission on first tap, saving → saved tick, denied → 打开设置 */
     function saveIcon() {
       const box = vw.querySelector('[data-u3-save]'); const btn = box && box.parentElement; const x = cur(); if (!box || !x) return;
       const st = S.M.saving === x.id ? 'saving' : S.M.saved[x.id] ? 'saved' : '';
       box.className = 'ico' + (st === 'saved' ? ' ok' : '');
       box.innerHTML = st === 'saving' ? '<span class="u3-spin" role="progressbar" aria-label="正在存"></span>' : ic(st === 'saved' ? 'check' : 'save', 24);
-      btn.setAttribute('aria-label', st === 'saved' ? '已存到相册' : st === 'saving' ? '正在存到相册' : '存到相册');
+      btn.setAttribute('aria-label', st === 'saved' ? '已保存' : st === 'saving' ? '正在保存' : '保存到相册');
     }
     S.doSave = (hold) => {
       const x = cur(); if (!x || S.M.saved[x.id] || S.M.saving) return;
@@ -438,11 +438,11 @@
       if (hold) return; // review state "saving" stays on the spinner
       setTimeout(() => { if (S.M.saving !== x.id) return; S.M.saving = null; S.M.saved[x.id] = true; haptic('success'); saveIcon(); }, 900);
     };
-    S.denied = () => P.openDialog({ title: '不能存到相册', msg: '请在设置里允许城印添加照片。', ok: '去设置打开', then: { toast: '已打开设置' }, cancel: '取消' });
+    S.denied = () => P.openDialog({ title: '无法保存到相册', msg: '请在“设置”中允许添加照片。', ok: '打开设置', then: { toast: '已打开设置' }, cancel: '取消' });
     S.askSave = () => {
       if (S.M.perm === 'granted') return S.doSave();
       if (S.M.perm === 'denied') return S.denied();
-      P.openDialog({ title: '“城印”想添加到你的照片', msg: '用来把聊天里的照片存到相册。', ok: '允许', then: { chanact: 'u3cpPerm', chanarg: 'granted' }, cancel: '不允许', alt: null });
+      P.openDialog({ title: '“城瘾”想添加到你的照片', msg: '用来把聊天里的照片保存到相册。', ok: '允许', then: { chanact: 'u3cpPerm', chanarg: 'granted' }, cancel: '不允许', alt: null });
       // the system sheet's "不允许" is the dialog's cancel button: remember it as denied
       setTimeout(() => { const d = document.querySelector('.dialog [data-close]'); if (d) d.addEventListener('click', () => { S.M.perm = 'denied'; }, { once: true }); }, 0);
     };
@@ -469,7 +469,7 @@
       else if (k === 'save') S.askSave();
       else if (k === 'send') {
         if (ctx.state === 'offline') { P.toast('没有网络连接'); return; }
-        const x = cur(); P.nav.push('send-to-chat', { photo: x.src, from: M.chatId, kind: 'photo' });
+        const x = cur(); P.openSheet('chanForward');
       } else if (k === 'chat') { const x = cur(); P.nav.push('channel-chat', { id: M.chatId, msg: x.msg }); }
       else if (k === 'more') {
         const x = cur(); const its = [];
@@ -498,14 +498,14 @@
   if (CH && CH.acts) {
     CH.acts.u3cpPerm = (v) => { const S = top(); if (!S) return; S.M.perm = v === 'granted' ? 'granted' : 'denied'; if (S.M.perm === 'granted') setTimeout(() => S.doSave(), 250); };
     CH.acts.u3cpRecall = () => {
-      P.openDialog({ title: '撤回这张照片？', msg: '群里的人都看不到它了。', ok: '撤回', danger: true, then: { chanact: 'u3cpRecallOk' } });
+      P.openDialog({ title: '撤回这张照片？', msg: '所有成员将无法查看。', ok: '撤回', danger: true, then: { chanact: 'u3cpRecallOk' } });
     };
     CH.acts.u3cpRecallOk = () => { const S = top(); if (S && S.recall) S.recall(); P.toast('已撤回'); };
   }
 
   /* ---------------- page ---------------- */
   P.stateNames = P.stateNames || {};
-  Object.assign(P.stateNames, { one: P.stateNames.one || '只有一张', viewer: P.stateNames.viewer || '看大图', saving: P.stateNames.saving || '正在存', saved: P.stateNames.saved || '已存到相册', 'save-denied': P.stateNames['save-denied'] || '没有相册权限', local: P.stateNames.local || '无总数（本机消息）' });
+  Object.assign(P.stateNames, { one: P.stateNames.one || '只有一张', viewer: P.stateNames.viewer || '看大图', saving: P.stateNames.saving || '正在存', saved: P.stateNames.saved || '已保存', 'save-denied': P.stateNames['save-denied'] || '没有相册权限', local: P.stateNames.local || '无总数（本机消息）' });
   P.page({
     id: ID, title: '照片', area: '频道', route: null, large: false, nav: false, tabbar: false,
     states: ['normal', 'one', 'viewer', 'saving', 'saved', 'save-denied', 'empty', 'loading', 'error', 'offline', 'local'],
@@ -514,11 +514,11 @@
   P.parents[ID] = 'channel-info';
 
   Object.assign(window.__EN || {}, {
-    '照片': 'Photos', '还没有照片': 'No photos yet', '照片没加载出来': "Photos didn't load", '重试': 'Try again', '没有网络连接': 'No internet connection',
-    '存到相册': 'Save to Photos', '已存到相册': 'Saved to Photos', '正在存到相册': 'Saving to Photos', '发给朋友': 'Send to a friend', '在聊天里看': 'Show in chat',
-    '“城印”想添加到你的照片': '“Chein” would like to add to your Photos', '用来把聊天里的照片存到相册。': 'To save photos from your chats.', '允许': 'Allow', '不允许': "Don't Allow",
-    '不能存到相册': "Can't save to Photos", '请在设置里允许城印添加照片。': 'Allow Chein to add photos in Settings.', '去设置打开': 'Open Settings', '已打开设置': 'Settings opened',
-    '撤回这张照片？': 'Unsend this photo?', '群里的人都看不到它了。': 'No one in the chat will see it.', '撤回': 'Unsend', '已撤回': 'Unsent', '举报': 'Report',
+    '照片': 'Photos', '暂无照片': 'No photos', '加载失败': "Couldn't load", '重试': 'Try again', '没有网络连接': 'No internet connection',
+    '保存到相册': 'Save to Photos', '已保存': 'Saved', '正在保存': 'Saving', '发给朋友': 'Send to a friend', '查看原消息': 'Show in chat',
+    '“城瘾”想添加到你的照片': '“Chein” would like to add to your Photos', '用来把聊天里的照片保存到相册。': 'To save photos from your chats.', '允许': 'Allow', '不允许': "Don't Allow",
+    '无法保存到相册': "Can't save to Photos", '请在“设置”中允许添加照片。': 'Allow adding photos in Settings.', '打开设置': 'Open Settings', '已打开设置': 'Settings opened',
+    '撤回这张照片？': 'Unsend this photo?', '所有成员将无法查看。': 'No one in the chat will see it.', '撤回': 'Unsend', '已撤回': 'Unsent', '举报': 'Report',
     '周日': 'Sun', '周一': 'Mon', '周二': 'Tue', '周三': 'Wed', '周四': 'Thu', '周五': 'Fri', '周六': 'Sat', '发的照片': "'s photo", '关闭': 'Close', '更多': 'More', '返回': 'Back',
     '只有一张': 'One photo', '看大图': 'Viewer', '正在存': 'Saving', '没有相册权限': 'Save denied', '无总数（本机消息）': 'No total (loaded messages)',
   });

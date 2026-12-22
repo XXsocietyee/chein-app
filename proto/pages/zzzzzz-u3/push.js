@@ -1,6 +1,6 @@
 /* u3b · 通知 (push), 12-22. Two new ids, both built as drawn in handoff/u3b/push.html:
    - push-ask: the one-time question. Shown once per account, 0.8 s after a sign-up / purchase success page is quiet:
-     a sample of the first real notification drops in at the top and stays, the card asks 开始前叫你一声. 打开通知 opens the
+     a sample of the first real notification drops in at the top and stays, the card asks 活动开始提醒. 开启通知 opens the
      system's own question; 以后再说 closes. Never shown again by us (not after 以后再说, not after a system refusal), never
      when the system already answered, never in the middle of a game.
    - push-lock: prototype-only lock screen showing what arrives, in the server's own words: event start, new message
@@ -55,10 +55,10 @@
     const sys = state === 'system-ask';
     return `<div class="u3p-ok" aria-hidden="true"></div>
       ${none ? '<span class="u3p-sr" role="status">系统已经回答过，不再询问</span>' : `
-      <div class="u3p-drop" role="img" aria-label="${esc('通知示例：' + label(first))}">${card(first, 0)}</div>
+      <div class="u3p-drop" role="img" aria-label="${esc('预览：' + label(first))}">${card(first, 0)}</div>
       <div class="u3p-ask" role="dialog" aria-modal="true" aria-labelledby="u3p-ask-t">
-        <h3 id="u3p-ask-t">开始前叫你一声</h3><p>还有退款、报名和新消息。</p>
-        <button type="button" class="u3p-wbtn" data-u3p-allow>打开通知</button>
+        <h3 id="u3p-ask-t">活动开始提醒</h3>
+        <button type="button" class="u3p-wbtn" data-u3p-allow>开启通知</button>
         <button type="button" class="u3p-tb" data-u3p-later>以后再说</button>
       </div>
       <div class="u3p-scrim${sys ? ' on' : ''}" data-u3p-scrim aria-hidden="true"></div>
@@ -77,7 +77,7 @@
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-u3p-allow]')) { e.stopPropagation(); openSys(); return; }
       if (e.target.closest('[data-u3p-later]')) { e.stopPropagation(); done(''); return; }
-      if (e.target.closest('[data-u3p-sys-yes]')) { e.stopPropagation(); done('已打开通知'); return; }
+      if (e.target.closest('[data-u3p-sys-yes]')) { e.stopPropagation(); done('已开启通知'); return; }
       if (e.target.closest('[data-u3p-sys-no]')) { e.stopPropagation(); done(''); }
     });
     if (ctx.state === 'system-ask' && sys) { const b = sys.querySelector('[data-u3p-sys-yes]'); b && setTimeout(() => b.focus(), 60); }
@@ -187,9 +187,9 @@
     .forEach(([k, v]) => { if (!P.stateNames[k]) P.stateNames[k] = v; });
   const EN = window.__EN = window.__EN || {};
   Object.entries({
-    开始前叫你一声: "We'll ping you before it starts", '还有退款、报名和新消息。': 'Plus refunds, sign-ups and new messages.', 打开通知: 'Turn on notifications', 以后再说: 'Not now',
+    活动开始提醒: 'Event reminders', 开启通知: 'Turn on notifications', 以后再说: 'Not now',
     '“城瘾”想给你发送通知': '“Chein” Would Like to Send You Notifications', '通知可能包括提醒、声音和图标标记。这些可在“设置”中配置。': 'Notifications may include alerts, sounds and icon badges. These can be configured in Settings.',
-    不允许: "Don't Allow", 允许: 'Allow', 已打开通知: 'Notifications on', '系统已经回答过，不再询问': 'The system already answered; we never ask again',
+    不允许: "Don't Allow", 允许: 'Allow', 已开启通知: 'Notifications on', '系统已经回答过，不再询问': 'The system already answered; we never ask again',
     外滩夜行: 'Bund Night Walk', '今天 19:30 开始 · 外滩观景台': 'Starts today at 19:30 · Bund viewing deck', 外滩观景台: 'Bund viewing deck', 现在: 'now', 阿柚发来一条消息: 'Ayou sent you a message', 欧阳千山暮雪发来一条消息: 'Ouyang Qianshan Muxue sent you a message',
     退款已处理: 'Refund processed', '退款 ¥48.00 已退回，到账时间以支付渠道通知为准。': '¥48.00 was returned. Your payment provider decides when it arrives.', 报名成功: 'You’re signed up', '外滩夜行 报名成功': 'You’re in: Bund Night Walk',
     候补名额通知: 'A place opened up', '你已获得活动候补名额，请在候补截止时间前完成报名。': 'You have a place from the waiting list. Sign up before it expires.',
@@ -198,7 +198,7 @@
     导航过去: 'Directions', 打开票: 'Open ticket', 在地图中打开外滩观景台: 'Opening Bund viewing deck in Maps', 手电筒: 'Flashlight', 手电筒已打开: 'Flashlight on', 相机: 'Camera', 打开相机: 'Opening Camera',
     通知: 'Notifications', 通知询问: 'Notification ask', 锁定屏幕: 'Lock screen', '已退出登录，通知和角标已清除': 'Signed out: notifications and badge cleared',
     '4 条通知，点按展开': '4 notifications, tap to expand', '5 条通知，点按展开': '5 notifications, tap to expand', 操作: 'Actions', 关闭: 'Close',
-    '通知示例：外滩夜行，今天 19:30 开始 · 外滩观景台，现在': 'Sample notification: Bund Night Walk, starts today at 19:30, Bund viewing deck, now',
+    '预览：外滩夜行，今天 19:30 开始 · 外滩观景台，现在': 'Preview: Bund Night Walk, starts today at 19:30, Bund viewing deck, now',
   }).forEach(([k, v]) => { if (!EN[k]) EN[k] = v; });
 
   /* ---------------- CSS (scoped; shared rules taken from u3b/_kit.html) ---------------- */

@@ -18,12 +18,12 @@
 
   /* Sample invitations (prototype only). The sender, theme and time are what the server's invitation answer carries. */
   const KINDS = {
-    team: { img: 'assets/gameplay/cover-9914401.jpg', who: ['阿柚叫你一起走', 'Ayou wants you on the team'], what: ['老建筑年份线索 · 周六 14:00', 'Old Building Years · Sat 14:00'],
+    team: { img: 'assets/gameplay/cover-9914401.jpg', who: ['阿柚邀请你加入小队', 'Ayou invited you to a team'], what: ['老建筑年份线索 · 周六 14:00', 'Old Building Years · Sat 14:00'],
       sub: ['周末小队 · 3 人已加入', 'Weekend crew · 3 joined'], go: ['加入小队', 'Join team'], push: 'team-detail', params: { id: 'tm1' } },
-    event: { img: 'assets/fe-night.jpg', who: ['阿柚叫你一起去', 'Ayou invited you'], what: ['外滩夜走 · 周六 19:30', 'Bund Night Walk · Sat 19:30'],
-      sub: ['俱乐部活动 · 12 人已报名', 'Club event · 12 signed up'], go: ['去看活动', 'See event'], push: 'club-event', params: { eventId: '7301', clubId: '9001' } },
-    theme: { img: 'assets/midlife-day.jpg', who: ['阿柚发给你一个主题', 'Ayou sent you a theme'], what: ['老城厢半日 · 约 2 小时', 'Old Town Half-Day · about 2 h'],
-      sub: ['主题 · 6 个点位', 'Theme · 6 stops'], go: ['打开主题', 'Open theme'], push: 'topic-detail', params: { id: 't1' } },
+    event: { img: 'assets/fe-night.jpg', who: ['阿柚邀请你参加活动', 'Ayou invited you to an event'], what: ['外滩夜走 · 周六 19:30', 'Bund Night Walk · Sat 19:30'],
+      sub: ['俱乐部活动 · 12 人已报名', 'Club event · 12 signed up'], go: ['查看活动', 'View event'], push: 'club-event', params: { eventId: '7301', clubId: '9001' } },
+    theme: { img: 'assets/midlife-day.jpg', who: ['阿柚分享了主题', 'Ayou shared a theme'], what: ['老城厢半日 · 约 2 小时', 'Old Town Half-Day · about 2 h'],
+      sub: ['主题 · 6 个点位', 'Theme · 6 stops'], go: ['查看主题', 'View theme'], push: 'topic-detail', params: { id: 't1' } },
   };
   const FOUND = { 'found-team': 'team', 'found-event': 'event', 'found-theme': 'theme', full: 'team', 'already-joined': 'team', expired: 'team' };
   /* What the system paste hands over in each review state (the native app reads it only after the tap). */
@@ -42,7 +42,7 @@
       return `<div class="fc a" aria-busy="true">${clipIcon}<span class="u3-spin" role="progressbar" aria-label="${esc(L('正在读取', 'Reading'))}"></span></div>`;
     }
     if (state === 'error') {
-      return `<div class="fc a"><p class="u3-kept" aria-label="${esc(L('贴进来的文字', 'Pasted text'))}">${esc(PASTED)}</p>
+      return `<div class="fc a"><p class="u3-kept" aria-label="${esc(L('已粘贴的内容', 'Pasted text'))}">${esc(PASTED)}</p>
         <button class="u3-pb" data-u3-retry>${esc(L('重试', 'Retry'))}</button></div>`;
     }
     return `<div class="fc a">${clipIcon}${pasteBtn()}</div>`;
@@ -52,7 +52,7 @@
     return `<div class="fc b" style="background-image:url(${d.img})" role="img" aria-label="${esc(L(d.who[0], d.who[1]) + '，' + L(d.what[0], d.what[1]))}">
       <div>${esc(L(d.who[0], d.who[1]))}<small>${esc(L(d.what[0], d.what[1]))}</small></div></div>`;
   }
-  const head = (t, s) => `<div class="u3-head"><h1>${esc(t)}</h1><p>${esc(s)}</p></div>`;
+  const head = (t, s) => `<div class="u3-head"><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div>`;
 
   function view(state) {
     const k = FOUND[state] || 'team';
@@ -63,23 +63,23 @@
     const none = `<button class="wbtn u3-none" data-u3-none>${esc(L('没有邀请', 'No invitation'))}</button>`;
     switch (state) {
       case 'found-team': case 'found-event': case 'found-theme':
-        return { head: head(L('找到了', 'Found it'), L(d.sub[0], d.sub[1])), card: card(),
+        return { head: head(L('已找到邀请', 'Invitation found'), L(d.sub[0], d.sub[1])), card: card(),
           foot: `<button class="wbtn" data-busy data-busy-then='${JSON.stringify({ push: d.push, params: d.params })}' data-u3-go>${esc(L(d.go[0], d.go[1]))}</button>${later}` };
       case 'already-joined':
-        return { head: head(L('你已经在小队里了', 'You’re already on this team'), L(d.sub[0], d.sub[1])), card: card(),
-          foot: `<button class="wbtn" data-push="team-detail" data-params='{"id":"tm1"}' data-u3-go>${esc(L('进入小队', 'Open team'))}</button>${later}` };
+        return { head: head(L('已加入该小队', 'Already on this team'), L(d.sub[0], d.sub[1])), card: card(),
+          foot: `<button class="wbtn" data-push="team-detail" data-params='{"id":"tm1"}' data-u3-go>${esc(L('查看小队', 'View team'))}</button>${later}` };
       case 'full':
-        return { head: head(L('小队满了', 'This team is full'), L('请阿柚再开一队', 'Ask Ayou to start another')), card: card(), foot: none };
+        return { head: head(L('小队已满', 'Team is full'), L('请联系阿柚', 'Contact Ayou')), card: card(), foot: none };
       case 'expired':
-        return { head: head(L('这个邀请过期了', 'This invitation has expired'), L('请阿柚再发一个', 'Ask Ayou to send a new one')), card: card(), foot: none };
+        return { head: head(L('邀请已过期', 'Invitation expired'), L('请阿柚重新发送', 'Ask Ayou for a new invitation')), card: card(), foot: none };
       case 'not-ours':
-        return { head: head(L('这不是城瘾的邀请', 'That isn’t a Chein invitation'), L('再贴一次试试', 'Try pasting again')), card: card(' u3-shake'), foot: none };
+        return { head: head(L('无效的邀请链接', 'Invalid invitation link'), ''), card: card(' u3-shake'), foot: none };
       case 'error':
-        return { head: head(L('没连上网络', 'Couldn’t connect'), L('贴的内容还在，重试一下', 'Your paste is kept. Try again.')), card: card(), foot: none };
+        return { head: head(L('没有网络连接', 'No internet connection'), ''), card: card(), foot: none };
       case 'reading':
-        return { head: head(L('有人邀请你吗', 'Did someone invite you?'), L('把收到的链接贴在这里', 'Paste the link you got here')), card: card(), foot: none };
+        return { head: head(L('粘贴邀请链接', 'Paste your invitation link'), ''), card: card(), foot: none };
       default:
-        return { head: head(L('有人邀请你吗', 'Did someone invite you?'), L('把收到的链接贴在这里', 'Paste the link you got here')), card: card(), foot: none };
+        return { head: head(L('粘贴邀请链接', 'Paste your invitation link'), ''), card: card(), foot: none };
     }
   }
 
@@ -165,7 +165,7 @@ ${S} .u3-ir.u3-fade .u3-shake .in{animation:none}
         if (t.closest('[data-u3-later]')) {
           st.done = true; st.keptInNotifications = true;
           P.nav.switchTab('home');
-          setTimeout(() => P.toast(L('邀请在 消息 › 通知 里', 'Saved in Messages › Notifications')), 320);
+          setTimeout(() => P.toast(L('已保存到消息', 'Saved in Messages')), 320);
           return;
         }
         if (t.closest('[data-u3-go]')) { st.done = true; }
@@ -197,6 +197,6 @@ ${S} .u3-ir.u3-fade .u3-shake .in{animation:none}
 
   P.stateNames = P.stateNames || {};
   const NAMES = { reading: '正在读取', 'found-team': '找到 · 小队', 'found-event': '找到 · 活动', 'found-theme': '找到 · 主题', 'not-ours': '不是城瘾的链接',
-    full: '小队满了', 'already-joined': '已在小队里' };
+    full: '小队已满', 'already-joined': '已在小队里' };
   Object.keys(NAMES).forEach((k) => { if (!P.stateNames[k]) P.stateNames[k] = NAMES[k]; });
 })(window.Proto);

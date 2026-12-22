@@ -74,7 +74,7 @@ h1+.btn{margin-top:18px}
 .ex .mid{flex:0 0 auto;padding:48px 20px 40px}
 .ex .bd{width:100%;max-width:440px;padding:0 20px}
 }`;
-  const WX = `<div class="wx" id="wx" role="dialog" aria-label="在浏览器打开"><svg viewBox="0 0 92 120" aria-hidden="true"><path d="M8 114C44 104 72 72 76 14"/><path d="M62 28L76 12 88 30"/></svg><p>右上角 → 在浏览器打开</p><a class="btn g" href="#">知道了</a></div>`;
+  const WX = `<div class="wx" id="wx" role="dialog" aria-label="在浏览器打开"><svg viewBox="0 0 92 120" aria-hidden="true"><path d="M8 114C44 104 72 72 76 14"/><path d="M62 28L76 12 88 30"/></svg><p>右上角 → 在浏览器打开</p><a class="btn g" href="#">完成</a></div>`;
   const BODY = {
     theme: `<title>{{theme_title}} · 城瘾</title>
 <meta name="description" content="{{theme_meta}}">
@@ -96,7 +96,7 @@ h1+.btn{margin-top:18px}
 <div class="bd">
 <h1>{{theme_title}}</h1>
 {{#theme_meta}}<p class="m">{{theme_meta}}</p>{{/theme_meta}}
-<a class="btn" href="{{open_url}}">在城瘾里打开</a>
+<a class="btn" href="{{open_url}}">在城瘾中打开</a>
 <a class="gt" href="{{download_url}}">下载城瘾</a>
 </div>
 </main>
@@ -105,10 +105,10 @@ h1+.btn{margin-top:18px}
 </html>
 `,
     team: `<meta name="robots" content="noindex,nofollow">
-<title>{{^is_full}}{{inviter_first_name}}叫你一起走{{/is_full}}{{#is_full}}这个小队满了{{/is_full}} · 城瘾</title>
+<title>{{^is_full}}{{inviter_first_name}}邀请你加入小队{{/is_full}}{{#is_full}}小队已满{{/is_full}} · 城瘾</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="城瘾">
-<meta property="og:title" content="{{inviter_first_name}}叫你一起走">
+<meta property="og:title" content="{{inviter_first_name}}邀请你加入小队">
 <meta property="og:description" content="{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}">
 {{#cover_url}}<meta property="og:image" content="{{cover_url}}">
 <meta name="twitter:card" content="summary_large_image">
@@ -121,9 +121,9 @@ h1+.btn{margin-top:18px}
 {{#cover_url}}<div class="cv"><img src="{{cover_url}}" alt=""></div>{{/cover_url}}
 <div class="bd c">
 <div class="seat" aria-hidden="true">{{#members}}{{#photo_url}}<img src="{{photo_url}}" alt="">{{/photo_url}}{{^photo_url}}<span class="ini">{{initial}}</span>{{/photo_url}}{{/members}}{{^is_full}}<span class="me">你</span>{{/is_full}}</div>
-{{^is_full}}<h1>{{inviter_first_name}}叫你一起走</h1>{{/is_full}}{{#is_full}}<h1>这个小队满了</h1>{{/is_full}}
+{{^is_full}}<h1>{{inviter_first_name}}邀请你加入小队</h1>{{/is_full}}{{#is_full}}<h1>小队已满</h1>{{/is_full}}
 <p class="m">{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}</p>
-{{^is_full}}<a class="btn" href="{{join_url}}">加入小队</a>{{/is_full}}{{#is_full}}<a class="btn" href="{{open_url}}">在城瘾里打开</a>{{/is_full}}
+{{^is_full}}<a class="btn" href="{{join_url}}">加入小队</a>{{/is_full}}{{#is_full}}<a class="btn" href="{{open_url}}">在城瘾中打开</a>{{/is_full}}
 <a class="gt" href="{{download_url}}">下载城瘾</a>
 </div>
 </main>
@@ -144,8 +144,8 @@ h1+.btn{margin-top:18px}
 <main class="pg ex">
 <div class="mid c">
 <div class="seat" aria-hidden="true"><span class="ini"></span><span class="ini"></span><span class="ini"></span><span class="me"></span></div>
-<h1>这个邀请过期了</h1>
-<p class="m">请对方再发一个</p>
+<h1>邀请已过期</h1>
+<p class="m">请对方重新发送</p>
 </div>
 <div class="bd"><a class="btn g" href="{{app_open_url}}">打开城瘾</a></div>
 </main>
@@ -170,9 +170,9 @@ h1+.btn{margin-top:18px}
 
   /* Fixed copy, zh-Hans → en (same table as proto/share-web/README.md). Longest first. */
   const COPY = [
-    ['右上角 → 在浏览器打开', 'Tap ⋯ at the top right → Open in Browser'], ['这个邀请过期了', 'This invite has expired'], ['请对方再发一个', 'Ask them to send a new one'],
-    ['在城瘾里打开', 'Open in Chein'], ['这个小队满了', 'This team is full'], ['叫你一起走', ' wants you to come along'], ['在浏览器打开', 'Open in Browser'],
-    ['下载城瘾', 'Get Chein'], ['加入小队', 'Join the team'], ['打开城瘾', 'Open Chein'], ['知道了', 'Got it'], ['城瘾', 'Chein'], ['>你<', '>You<'],
+    ['右上角 → 在浏览器打开', 'Tap ⋯ at the top right → Open in Browser'], ['邀请已过期', 'Invitation expired'], ['请对方重新发送', 'Ask for a new invitation'],
+    ['在城瘾中打开', 'Open in Chein'], ['小队已满', 'Team is full'], ['邀请你加入小队', ' invited you to a team'], ['在浏览器打开', 'Open in Browser'],
+    ['下载城瘾', 'Get Chein'], ['加入小队', 'Join the team'], ['打开城瘾', 'Open Chein'], ['完成', 'Done'], ['城瘾', 'Chein'], ['>你<', '>You<'],
   ];
   const toEn = (html) => COPY.reduce((s, [zh, en]) => s.split(zh).join(en), html);
 

@@ -74,18 +74,18 @@ Print the English column when `lang` is `en`. Words in the files are exactly as 
 
 | zh-Hans | en |
 |---|---|
-| 在城瘾里打开 | Open in Chein |
+| 在城瘾中打开 | Open in Chein |
 | 下载城瘾 | Get Chein |
 | 加入小队 | Join the team |
-| `{{inviter_first_name}}`叫你一起走 | `{{inviter_first_name}}` wants you to come along |
-| 这个小队满了 | This team is full |
+| `{{inviter_first_name}}`邀请你加入小队 | `{{inviter_first_name}}` invited you to a team |
+| 小队已满 | Team is full |
 | 你 (empty seat) | You |
-| 这个邀请过期了 | This invite has expired |
-| 请对方再发一个 | Ask them to send a new one |
+| 邀请已过期 | Invitation expired |
+| 请对方重新发送 | Ask for a new invitation |
 | 打开城瘾 | Open Chein |
 | 右上角 → 在浏览器打开 | Tap ⋯ at the top right → Open in Browser |
 | 在浏览器打开 (label of the hint) | Open in Browser |
-| 知道了 | Got it |
+| 完成 | Done |
 | 城瘾 (site name, page title) | Chein |
 
 ## What the files already handle

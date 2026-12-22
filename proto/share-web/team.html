@@ -6,10 +6,10 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex,nofollow">
-<title>{{^is_full}}{{inviter_first_name}}叫你一起走{{/is_full}}{{#is_full}}这个小队满了{{/is_full}} · 城瘾</title>
+<title>{{^is_full}}{{inviter_first_name}}邀请你加入小队{{/is_full}}{{#is_full}}小队已满{{/is_full}} · 城瘾</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="城瘾">
-<meta property="og:title" content="{{inviter_first_name}}叫你一起走">
+<meta property="og:title" content="{{inviter_first_name}}邀请你加入小队">
 <meta property="og:description" content="{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}">
 {{#cover_url}}<meta property="og:image" content="{{cover_url}}">
 <meta name="twitter:card" content="summary_large_image">
@@ -72,12 +72,12 @@ h1+.btn{margin-top:18px}
 {{#cover_url}}<div class="cv"><img src="{{cover_url}}" alt=""></div>{{/cover_url}}
 <div class="bd c">
 <div class="seat" aria-hidden="true">{{#members}}{{#photo_url}}<img src="{{photo_url}}" alt="">{{/photo_url}}{{^photo_url}}<span class="ini">{{initial}}</span>{{/photo_url}}{{/members}}{{^is_full}}<span class="me">你</span>{{/is_full}}</div>
-{{^is_full}}<h1>{{inviter_first_name}}叫你一起走</h1>{{/is_full}}{{#is_full}}<h1>这个小队满了</h1>{{/is_full}}
+{{^is_full}}<h1>{{inviter_first_name}}邀请你加入小队</h1>{{/is_full}}{{#is_full}}<h1>小队已满</h1>{{/is_full}}
 <p class="m">{{theme_title}}{{#start_time}} · {{start_time}}{{/start_time}}</p>
-{{^is_full}}<a class="btn" href="{{join_url}}">加入小队</a>{{/is_full}}{{#is_full}}<a class="btn" href="{{open_url}}">在城瘾里打开</a>{{/is_full}}
+{{^is_full}}<a class="btn" href="{{join_url}}">加入小队</a>{{/is_full}}{{#is_full}}<a class="btn" href="{{open_url}}">在城瘾中打开</a>{{/is_full}}
 <a class="gt" href="{{download_url}}">下载城瘾</a>
 </div>
 </main>
-<div class="wx" id="wx" role="dialog" aria-label="在浏览器打开"><svg viewBox="0 0 92 120" aria-hidden="true"><path d="M8 114C44 104 72 72 76 14"/><path d="M62 28L76 12 88 30"/></svg><p>右上角 → 在浏览器打开</p><a class="btn g" href="#">知道了</a></div>
+<div class="wx" id="wx" role="dialog" aria-label="在浏览器打开"><svg viewBox="0 0 92 120" aria-hidden="true"><path d="M8 114C44 104 72 72 76 14"/><path d="M62 28L76 12 88 30"/></svg><p>右上角 → 在浏览器打开</p><a class="btn g" href="#">完成</a></div>
 </body>
 </html>
