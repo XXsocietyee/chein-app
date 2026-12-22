@@ -65,7 +65,6 @@
 /api/club/activity/cancel
 /api/club/activity/detail
 /api/club/activity/join
-/api/club/admission/receipt
 /api/club/badge/original-receipt
 /api/club/channels
 /api/club/event-ops/series/original-result
@@ -82,8 +81,6 @@
 /api/club/post/operation/
 /api/club/post/operation/comment/
 /api/club/post/operation/receipt
-/api/club/roles/assign-receipt
-/api/club/roles/revoke-receipt
 /api/club/settings/notify-level
 /api/club/settlements
 /api/club/settlements/export

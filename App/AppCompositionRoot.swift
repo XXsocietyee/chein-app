@@ -2652,8 +2652,12 @@ extension KeychainTokenStore: AppTokenStorage {}
             guard current() == captured else { throw CancellationError() }
             return result
         }
-        // QA round 13: TEST-host signed-in routes (`TestHostOnlyRouteAdmission.signedInRoutes`); the viewer's own token must be the one sent.
-        if deployment.regional.market == .china, TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
+        // QA round 13: TEST-host signed-in routes, and (release review 12-22) `ReleaseReviewedRouteAdmission`, the ones chengyin
+        // master serves, on in Release behind the reviewed gates and a signed-in viewer of the right role. Own token only.
+        let releaseReviewed = deployment.productionGatesEnabled && deployment.playerWritesEnabled
+            && current().map { $0.isSignedInContentViewer && ReleaseReviewedRouteAdmission.admitsViewer(role: $0.role, request: request, baseURL: api.baseURL) } == true
+            && ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL)
+        if deployment.regional.market == .china, TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) || releaseReviewed {
             guard let captured = current(), let token = captured.token else { throw APIError.notConfigured }
             guard request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(token.utf8) else { throw CancellationError() }
             try Task.checkCancellation()
