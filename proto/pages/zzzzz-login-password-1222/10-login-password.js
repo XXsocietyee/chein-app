@@ -1,6 +1,7 @@
 /* ui-1 · 12-22 · 登录密码 (chein-app #848). Drawn only with the approved form kit P.fk (zzzzz-forms-1219g).
-   1. login          two ways to sign in on one page: the approved phone page gets a text button 密码登录 beside its help line;
-                     states password-empty · password · password-error · password-locked · password-loading
+   1. login          password-offered: the approved phone page with a text button 密码登录 beside its help line (only when the
+                     server offers it); password-empty · password · password-error · password-locked · password-loading.
+                     The approved states of the page are unchanged.
    2. login-password 设置 → 登录密码: SMS code + new password, 保存 docked. States normal · filled · code-error · too-simple · saving
    3. settings       the row 登录密码 (states password-set · password-unset). The other settings states stay as approved.
    References (names and links only): Klook mobbin.com/screens/f6554a7f-e6fe-48e3-9612-adba91d69b28 and Muse
@@ -67,19 +68,19 @@
     title: code.title, sub: code.sub, glow: true, legal: code.legal, sec: code.sec, bind,
     help: { title: '忘记密码', body: '通过验证码登录后，可在「设置 · 登录密码」中重新设置。' },
     body: (st) => [
-      code.lpBody(Object.assign({}, st, { error: false, focus: false }))[0],
+      code.body(Object.assign({}, st, { error: false, focus: false }))[0],
       F({ k: 'phone', label: '手机号', pre: '+86', re: 'phone', req: 1, value: st.v('138 0000 0000') }),
-      withSwitch(secret({ k: 'password', label: '密码', req: 1, value: kind === 'wrong' ? '' : st.v('sample-text'), error: kind === 'wrong' ? '手机号或密码错误' : kind === 'locked' ? '尝试次数过多，请 10 分钟后重试' : '' }), '验证码登录', 'f-empty', true),
+      withSwitch(secret({ k: 'password', label: '密码', req: 1, value: kind === 'wrong' ? '' : st.v('sample-text'), error: kind === 'wrong' ? '手机号或密码错误' : kind === 'locked' ? '尝试次数过多，请 10 分钟后重试' : '' }), '验证码登录', 'password-offered', true),
     ],
     pri: { t: '登录', then: { toast: '已登录', back: true } },
   });
   const wrap0 = FK.wrap;
   FK.wrap = (id, spec, o) => {
     if (id === 'login') {
-      spec.lpBody = spec.body;
-      spec.body = (st) => { const b = spec.lpBody(st); b[1] = withSwitch(b[1], '密码登录', 'password-empty'); return b; };
-      spec.bind = bind;
+      // the approved states stay as they are; the page with the button is a state of its own (the server offers it or not)
+      const offered = Object.assign({}, spec, { bind, body: (st) => { const b = spec.body(st); b[1] = withSwitch(b[1], '密码登录', 'password-empty'); return b; } });
       o.extra = Object.assign({}, o.extra, {
+        'password-offered': { spec: offered, as: 'f-empty' },
         'password-empty': { spec: passwordSpec(spec), as: 'f-empty' }, password: { spec: passwordSpec(spec), as: 'f-filled' },
         'password-error': { spec: passwordSpec(spec, 'wrong'), as: 'f-error' }, 'password-locked': { spec: passwordSpec(spec, 'locked'), as: 'f-error' },
         'password-loading': { spec: passwordSpec(spec), as: 'f-loading' },
