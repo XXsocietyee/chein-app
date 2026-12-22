@@ -84,12 +84,34 @@ struct TopicEditorScreen: View {
     @State private var coverCrop = false
     /// zz-opt.js `DT` (tto-date): picked day/time and the visible month.
     @State private var wheel = WheelDate()
+    /// publish-topic with live data (L18TopicSend.swift): the route this visit saves and sends, and what the page shows
+    /// of it. `editTopicID` is the route opened with `topicId` (nil for a new route).
+    private let editTopicID: Int?
+    @State private var liveSend: L18TopicLive?
+    @State private var livePlace: L18TopicDraftPlace?
+    @State private var liveOutcome: L18TopicOutcome?
+    @State private var liveUnconfirmed: L18TopicStep?
+    @State private var liveIdentity: L18PublisherIdentityStatus?
+    @State private var liveConsent = false
+    @State private var liveReadOnly = false
+    @State private var liveCloudDraft = false
+    @State private var liveOffer: L18TopicSavedDraft?
 
-    init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "", initialDesc: String = "") {
+    init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "", initialDesc: String = "",
+         topicID: Int? = nil) {
         self.mode = mode
         self.state = state
-        _live = State(initialValue: state)
-        if mode == .edit {
+        let liveEdit: Bool = topicID != nil && state == "normal" && CheinData.resolve(L18PublishData.self) != nil
+        editTopicID = liveEdit ? topicID : nil
+        _live = State(initialValue: liveEdit ? "loading" : state)
+        if liveEdit {
+            // The opened route's own content replaces this once its edit detail is read.
+            var blank = Draft()
+            blank.idents = []
+            blank.cast = []
+            _form = State(initialValue: blank)
+            _baseline = State(initialValue: blank)
+        } else if mode == .edit {
             _form = State(initialValue: Draft.project())
             _baseline = State(initialValue: Draft.project())
         } else if state == "step2" {
@@ -149,8 +171,7 @@ struct TopicEditorScreen: View {
                                 busy: busy == "reload"
                             ) {
                                 runBusy("reload", nanos: 900_000_000) {
-                                    go("normal")
-                                    report(c("主题已重新加载", "Theme reloaded"))
+                                    reloadPage()
                                 }
                             }
                         }
@@ -320,17 +341,20 @@ struct TopicEditorScreen: View {
         .task(id: live) {
             guard live == "submitting" else { return }
             if let data = CheinData.resolve(L18PublishData.self) {
-                guard mode == .publish else {
-                    // 编辑主题 needs the topic's own edit-detail baseline (a topic id), which this entry
-                    // does not carry: never report 已提交审核 for changes that were not sent.
-                    liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
+                guard liveSend != nil else {
+                    // 编辑主题 without a topic id has no edit-detail baseline: never report 已提交审核 for changes
+                    // that were not sent.
+                    liveFail = c("未成功，请重试", "Didn't go through. Try again.")
                     buzz.play(.warning)
                     live = "failed"
                     return
                 }
-                let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
-                guard live == "submitting" else { return }
-                applyTopicSubmit(result)
+                // Not cancelled with this view task: a send in flight finishes and keeps its record.
+                _ = data
+                let work = Task { @MainActor in
+                    if let provider = CheinData.resolve(L18PublishData.self) { await liveSendRoute(provider) }
+                }
+                await work.value
                 return
             }
             try? await Task.sleep(nanoseconds: 1_600_000_000)
@@ -340,7 +364,10 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
         }
-        .onDisappear { cancelDraftSave() }
+        .onDisappear {
+            cancelDraftSave()
+            liveForgetIdentity()
+        }
         .onChange(of: state) { _, next in cancelDraftSave(); live = next }
         .onChange(of: live) { _, next in
             cancelDraftSave()
@@ -574,6 +601,10 @@ struct TopicEditorScreen: View {
 
     /// r2 `saved`: ● 已存云端 (ok) or ● 已存本机 (idle).
     private var saveState: (CheinCopy, Color) {
+        if liveSend != nil {
+            let place: L18TopicDraftPlace? = form == baseline ? livePlace : nil
+            return (L18TopicSend.chipWords(place), place == .cloud ? CheinColor.success : CheinColor.textTertiary)
+        }
         if live == "draft" {
             return (c("草稿 · 已存云端", "Draft · saved to cloud"), CheinColor.success)
         }
@@ -1033,6 +1064,9 @@ struct TopicEditorScreen: View {
                     sectionHead(c("发布者实名", "Publisher's real name"), missing: identityGaps, target: "fabu-identity")
                         .id("fabu-identity")
                     group {
+                        if liveSend != nil, liveIdentity == .registered || liveIdentity == .notRequired {
+                            liveIdentityDone
+                        } else {
                         VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
                             L18Label(copy: c("真实姓名", "Real name"), style: .footnote, color: CheinColor.textTertiary)
                             formField(c("与身份证一致", "Matches your ID card"), text: realNameBinding)
@@ -1040,9 +1074,11 @@ struct TopicEditorScreen: View {
                             L18Label(copy: c("身份证号", "ID number"), style: .footnote, color: CheinColor.textTertiary)
                             formField(c("18 位", "18 digits"), text: idBinding)
                                 .accessibilityLabel(c("身份证号", "ID number").text(lang))
+                            if liveSend != nil { liveConsentRow }
                         }
                         .padding(.vertical, CheinRadius.m - 2)
                         .padding(.horizontal, CheinSpace.side)
+                        }
                     }
                     .l18TopicRise(6)
                     L18TopicEdPill(title: c("修改实名请联系客服", "To change your real name, contact support"), kind: .secondary, small: true) { askRealName() }
@@ -1090,7 +1126,9 @@ struct TopicEditorScreen: View {
 
     @ViewBuilder
     private var statusBanner: some View {
-        if live == "failed" {
+        if live == "failed", let step = liveUnconfirmed {
+            liveUnconfirmedBanner(step)
+        } else if live == "failed" {
             VStack(alignment: .leading, spacing: 0) {
                 L18TopicEdResult(tone: .bad, title: mode == .publish ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish."))) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
@@ -1137,9 +1175,9 @@ struct TopicEditorScreen: View {
             .l18TopicRise(0)
         } else if live == "review" {
             L18TopicEdResult(
-                tone: .wait,
-                title: c("已提交审核", "Submitted for review"),
-                message: c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on nodes or find clubs to lead groups.")
+                tone: liveOutcome == .published ? .ok : .wait,
+                title: liveOutcome.map { L18TopicSend.outcomeWords($0).title } ?? c("已提交审核", "Submitted for review"),
+                message: liveOutcome.map { L18TopicSend.outcomeWords($0).line } ?? c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on nodes or find clubs to lead groups.")
             ) {
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary, small: true) {
                     openPage("my-projects")
@@ -1182,7 +1220,7 @@ struct TopicEditorScreen: View {
             .padding(.top, 4)
             .l18TopicRise(0)
         } else if live == "draft" {
-            L18TopicEdBanner(icon: "checkmark.circle", copy: c("草稿已保存到云端，不发布、不送审", "Draft saved to the cloud; not published or submitted for review"), tint: CheinColor.accent) {
+            L18TopicEdBanner(icon: "checkmark.circle", copy: liveSend != nil ? L18TopicSend.bannerWords(livePlace ?? .device) : c("草稿已保存到云端，不发布、不送审", "Draft saved to the cloud; not published or submitted for review"), tint: CheinColor.accent) {
                 L18TopicEdPill(title: c("我的项目", "My projects"), kind: .secondary, small: true) {
                     openPage("my-projects")
                 }
@@ -1195,7 +1233,13 @@ struct TopicEditorScreen: View {
             }
             .padding(.top, 4)
             .l18TopicRise(0)
-        } else if mode == .edit && (live == "normal" || live == "step3") {
+        } else if liveReadOnly && (live == "normal" || live == "step3") {
+            L18TopicEdBanner(icon: "lock.fill", copy: c("此路线含本页无法编辑的内容，仅可查看", "This route has content this page can't edit. View only."), tint: CheinColor.warning) {
+                L18TopicEdPill(title: L18Copy.projects, kind: .secondary, small: true) { openPage("my-projects") }
+            }
+            .padding(.top, 4)
+            .l18TopicRise(0)
+        } else if mode == .edit && !liveCloudDraft && (live == "normal" || live == "step3") {
             statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live topic"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
                 .l18TopicRise(0)
@@ -1207,12 +1251,12 @@ struct TopicEditorScreen: View {
             if live == "error" {
                 L18TopicEdPill(title: c("重新加载", "Reload"), kind: .primary, grow: true, busy: busy == "reload") {
                     runBusy("reload", nanos: 900_000_000) {
-                        go("normal")
-                        report(c("主题已重新加载", "Theme reloaded"))
+                        reloadPage()
                     }
                 }
             } else if live == "review" {
-                L18TopicEdTag(copy: c("审核中", "Under review"), icon: "clock", tone: .warn)
+                L18TopicEdTag(copy: liveOutcome.map { L18TopicSend.outcomeWords($0).tag } ?? c("审核中", "Under review"),
+                              icon: liveOutcome == .published ? "checkmark.circle" : "clock", tone: liveOutcome == .published ? .ok : .warn)
                 Spacer(minLength: CheinRadius.xs)
                 L18TopicEdPill(title: c("撤回", "Withdraw"), kind: .secondary) {
                     if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
@@ -1983,21 +2027,23 @@ struct TopicEditorScreen: View {
     /// Live publish entry: signed-out viewers get the prototype's signed-out state (deferred sign-in, as the
     /// old screen's gate); signed-in viewers get the server's topic categories (`api/category/list` type 1).
     private func loadLive() async {
-        guard mode == .publish, state == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
+        guard mode == .publish || editTopicID != nil, state == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
         guard data.l18SignedIn else {
             live = "signed-out"
             return
         }
+        if liveSend == nil { liveSend = L18TopicLive(data: data, topicID: editTopicID) }
         var rows: [L18PublishOption] = []
         if case .loaded(let loaded) = await data.l18Options(.topicCategories) { rows = loaded }
         liveCats = rows
         let keys: [String] = rows.map { String($0.id) }
         form.cats = form.cats.filter { keys.contains($0) }
+        await liveLoadRoute(data)
     }
 
     /// 发布主题 with live data: covers are real uploads (the sample cover sheet is the prototype only).
     private var usesLiveMedia: Bool {
-        mode == .publish && CheinData.resolve(L18PublishData.self) != nil
+        (mode == .publish || editTopicID != nil) && CheinData.resolve(L18PublishData.self) != nil
     }
 
     private func startLiveMedia(_ use: L18ImageUse) {
@@ -3459,6 +3505,7 @@ struct TopicEditorScreen: View {
         case .clearDraft:
             cancelDraftSave()
             closeSheet()
+            if liveSend != nil { return liveClearDraft() }
             withAnimation(CheinMotion.push) { form = mode == .edit ? Draft.project() : Draft() }
             scrollTarget = "fabu-name"
             buzz.play(.success)
@@ -3499,6 +3546,8 @@ struct TopicEditorScreen: View {
             go("submitting")
         case .realName:
             report(c("已为你接入客服", "Connected you to support"))
+        case .restoreDraft:
+            liveRestoreOffer()
         case .missing(let key):
             goIssue(key)
         case .lock:
@@ -3524,7 +3573,8 @@ struct TopicEditorScreen: View {
     }
 
     private var identityGaps: Int {
-        (form.realName.isEmpty ? 1 : 0) + (form.idNo.isEmpty ? 1 : 0)
+        if liveSend != nil { return liveIdentityGaps }
+        return (form.realName.isEmpty ? 1 : 0) + (form.idNo.isEmpty ? 1 : 0)
     }
 
     private var ticketGapTotal: Int {
@@ -3554,7 +3604,7 @@ struct TopicEditorScreen: View {
         if form.tickets.isEmpty {
             list.append(Issue(key: "tickets", label: c("至少添加一个票种", "Add at least one ticket type"), whereText: c("票务设置 · 票务", "Ticketing settings · Tickets")))
         }
-        if form.realName.isEmpty || form.idNo.isEmpty {
+        if identityGaps > 0 {
             list.append(Issue(key: "identity", label: c("发布者实名", "Publisher's real name"), whereText: c("票务设置 · 发布者实名", "Ticketing settings · Publisher real name")))
         }
         return list
@@ -3570,8 +3620,8 @@ struct TopicEditorScreen: View {
     }
     private var descBinding: Binding<String> { Binding(get: { form.desc }, set: { form.desc = String($0.prefix(200)); markDirty() }) }
     private var plotBinding: Binding<String> { Binding(get: { form.plot }, set: { form.plot = $0; markDirty() }) }
-    private var realNameBinding: Binding<String> { Binding(get: { form.realName }, set: { form.realName = $0; markDirty() }) }
-    private var idBinding: Binding<String> { Binding(get: { form.idNo }, set: { form.idNo = String($0.prefix(18)); markDirty() }) }
+    private var realNameBinding: Binding<String> { Binding(get: { form.realName }, set: { liveCheckAccount(); form.realName = $0; markDirty() }) }
+    private var idBinding: Binding<String> { Binding(get: { form.idNo }, set: { liveCheckAccount(); form.idNo = String($0.prefix(18)); markDirty() }) }
     private var merchantBinding: Binding<Bool> { Binding(get: { form.merchantOpen }, set: { form.merchantOpen = $0; markDirty() }) }
     private var clubInviteBinding: Binding<Bool> { Binding(get: { form.clubInvite }, set: { form.clubInvite = $0; markDirty() }) }
     private var teamBinding: Binding<Bool> { Binding(get: { form.teamOn }, set: { form.teamOn = $0; markDirty() }) }
@@ -3786,6 +3836,11 @@ struct TopicEditorScreen: View {
         }
         let snapshot = form
         withAnimation(CheinMotion.glass) { busy = "draft" }
+        if liveSend != nil {
+            // Not kept in `draftTask`: leaving the state must not cancel a save that is being written.
+            Task { @MainActor [origin = live] in await liveSaveDraft(snapshot, origin: origin, thenLeave: thenLeave) }
+            return
+        }
         draftTask = Task { @MainActor [origin = live] in
             try? await Task.sleep(nanoseconds: 900_000_000)
             guard !Task.isCancelled else { return }
@@ -4657,7 +4712,7 @@ struct TopicEditorScreen: View {
 }
 
 extension TopicEditorScreen {
-    struct Draft: Equatable {
+    struct Draft: Equatable, Codable {
         var name = ""
         var color = ""
         var desc = ""
@@ -4730,7 +4785,7 @@ extension TopicEditorScreen {
         }
     }
 
-    struct Chapter: Identifiable, Equatable {
+    struct Chapter: Identifiable, Equatable, Codable {
         var id: String
         var title: String
         var story: String
@@ -4774,7 +4829,7 @@ extension TopicEditorScreen {
         }
     }
 
-    struct Stop: Identifiable, Equatable {
+    struct Stop: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var addr: String
@@ -4786,7 +4841,7 @@ extension TopicEditorScreen {
         var mapPoint: CGPoint? = nil
     }
 
-    struct Block: Identifiable, Equatable {
+    struct Block: Identifiable, Equatable, Codable {
         var id: String
         var type: String
         var text: String
@@ -4795,7 +4850,7 @@ extension TopicEditorScreen {
         var img: Int
     }
 
-    struct Ticket: Identifiable, Equatable {
+    struct Ticket: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var price: Int
@@ -4806,7 +4861,7 @@ extension TopicEditorScreen {
         var note: String
     }
 
-    struct Role: Identifiable, Equatable {
+    struct Role: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var identity: String
@@ -4821,7 +4876,7 @@ extension TopicEditorScreen {
         ]
     }
 
-    struct Ident: Identifiable, Equatable {
+    struct Ident: Identifiable, Equatable, Codable {
         var id: String
         var name: String
         var note: String
@@ -4859,6 +4914,8 @@ extension TopicEditorScreen {
 
     enum Ask: Equatable {
         case lock, unlist, cancelPublish, clearDraft, saveEdit, realName, discard
+        /// publish-topic with live data: continue the saved draft offered on opening.
+        case restoreDraft
         case withdraw(String)
         case deleteChapter(String)
         case deleteNode(String, Int)
@@ -5502,6 +5559,299 @@ struct L18MotionSheet<Layer, Front: View>: View {
             }
             .id(id(layer))
         }
+    }
+}
+
+// MARK: - publish-topic with live data (ui2 1222)
+
+/// How the page saves and sends with a live provider: the calls go through `L18TopicLive` (L18TopicSend.swift); this
+/// extension only moves their answers into the page's own state. The prototype paths above stay for previews.
+extension TopicEditorScreen {
+    /// 重新加载: an opened route reads its edit detail again; the prototype just returns to the editor.
+    private func reloadPage() {
+        if liveSend != nil, editTopicID != nil, CheinData.resolve(L18PublishData.self) != nil {
+            live = "loading"
+            Task { @MainActor in
+                if let provider = CheinData.resolve(L18PublishData.self) { await liveLoadRoute(provider) }
+            }
+            return
+        }
+        go("normal")
+        report(c("主题已重新加载", "Theme reloaded"))
+    }
+
+    /// On opening: an existing route's edit detail, or the saved draft offered for a new route; then the registration status.
+    private func liveLoadRoute(_ data: any L18PublishData) async {
+        guard let sender = liveSend else { return }
+        if let id = editTopicID {
+            switch await data.l18TopicEditSeed(topicID: id) {
+            case .loaded(let seed):
+                let seeded: Draft = L18TopicForm.seeded(seed.draft, base: form)
+                form = seeded
+                // The page's own wire shape of the loaded route: fields still equal to it keep the stored values.
+                sender.adopt(seed, echo: liveTopicDraft())
+                baseline = seeded
+                if let restored = L18TopicForm.restore(seed.page) {
+                    form = restored
+                    report(c("已恢复草稿", "Draft restored"))
+                }
+                liveReadOnly = seed.readOnly
+                liveCloudDraft = seed.isCloudDraft
+                livePlace = sender.place
+                live = "normal"
+            case .failed, .empty, .loading:
+                live = "error"
+                return
+            }
+        } else if let saved = await data.l18SavedTopicDraft() {
+            liveOffer = saved
+            ask = L18Ask(
+                title: c("继续编辑草稿？", "Continue your draft?"),
+                message: saved.place == .cloud ? c("已保存到云端", "Saved to the cloud") : c("已保存到本机", "Saved on this device"),
+                confirm: c("继续编辑", "Continue"),
+                cancel: c("新建路线", "New route"),
+                danger: false,
+                action: .restoreDraft
+            )
+        }
+        liveIdentity = await sender.readIdentity()
+    }
+
+    /// 继续编辑: the saved form comes back whole (its wire shape when the form can't be read back).
+    private func liveRestoreOffer() {
+        guard let saved = liveOffer, let sender = liveSend else { return }
+        liveOffer = nil
+        let restored: Draft = L18TopicForm.restore(saved.page) ?? L18TopicForm.seeded(saved.draft, base: form)
+        withAnimation(CheinMotion.push) { form = restored }
+        baseline = restored
+        sender.adopt(saved)
+        livePlace = saved.place
+        liveCloudDraft = saved.place == .cloud
+        report(c("已恢复草稿", "Draft restored"))
+    }
+
+    /// 保存草稿: this device first, then the cloud draft. The words say where it is now.
+    private func liveSaveDraft(_ snapshot: Draft, origin: String, thenLeave: Bool) async {
+        guard let sender = liveSend else { return }
+        if liveCheckAccount(), editTopicID != nil {
+            withAnimation(CheinMotion.glass) { busy = nil }
+            live = "no-permission"
+            return
+        }
+        let draft: L18TopicDraft = liveTopicDraft()
+        let result: L18TopicDraftSaveResult = await sender.save(draft, form: snapshot)
+        withAnimation(CheinMotion.glass) { busy = nil }
+        switch result {
+        case .saved(let place, _):
+            livePlace = place
+            liveCloudDraft = sender.cloudDraft
+            buzz.play(.success)
+            if form == snapshot {
+                form.saved = "saved"
+                baseline = form
+            } else {
+                baseline = snapshot
+            }
+            if thenLeave { return leave() }
+            if !origin.hasPrefix("f-"), live == origin { go("draft") }
+            report(L18TopicSend.savedWords(place))
+        case .signedOut:
+            signInResume = live
+            live = "signed-out"
+        case .failed:
+            buzz.play(.warning)
+            report(c("未成功，请重试", "Didn't go through. Try again."))
+        }
+    }
+
+    /// 发布: the registration first when a priced route needs it, then the send. The ID number is cleared after the answer.
+    private func liveSendRoute(_ data: any L18PublishData) async {
+        guard let sender = liveSend else { return }
+        if liveCheckAccount() {
+            if editTopicID != nil { live = "no-permission" } else { signInResume = "step3"; live = data.l18SignedIn ? "step3" : "signed-out" }
+            return
+        }
+        let draft: L18TopicDraft = liveTopicDraft()
+        if data.l18TopicNeedsIdentity(draft) {
+            liveIdentity = await sender.readIdentity()
+            if sender.needsRegistration(draft) {
+                switch liveIdentity {
+                case .unconfirmed?:
+                    return liveApplySend(.unconfirmed(step: .identity, topicID: sender.topicID))
+                case .failed(let network)?:
+                    return liveApplySend(.failed(step: .identity, topicID: sender.topicID, network: network, message: nil))
+                case .unavailable?:
+                    liveFail = L18TopicSend.identityWords(.unavailable)
+                    buzz.play(.warning)
+                    live = "failed"
+                    return
+                default:
+                    break
+                }
+                guard !form.realName.isEmpty, !form.idNo.isEmpty, liveConsent else { return liveApplySend(.identityNeeded) }
+                let registered: L18PublisherRegisterResult = await sender.register(name: form.realName, idNumber: form.idNo, consent: liveConsent)
+                liveForgetIdentity()
+                liveIdentity = sender.identity
+                switch registered {
+                case .registered:
+                    break
+                case .unconfirmed:
+                    return liveApplySend(.unconfirmed(step: .identity, topicID: sender.topicID))
+                case .signedOut:
+                    return liveApplySend(.signedOut)
+                case .rejected, .failed, .unavailable:
+                    liveFail = L18TopicSend.registerWords(registered)
+                    buzz.play(.warning)
+                    live = "failed"
+                    return
+                }
+            }
+        }
+        liveApplySend(await sender.send(draft, form: form))
+    }
+
+    private func liveApplySend(_ result: L18TopicSendResult) {
+        liveUnconfirmed = nil
+        if let sender = liveSend {
+            livePlace = sender.place
+            liveCloudDraft = sender.cloudDraft
+        }
+        switch result {
+        case .sent(let outcome, _):
+            liveOutcome = outcome
+            form.saved = "saved"
+            baseline = form
+            live = "review"
+            buzz.play(.success)
+            report(L18TopicSend.outcomeWords(outcome).title)
+            return
+        case .signedOut:
+            signInResume = "step3"
+            live = "signed-out"
+            return
+        case .unconfirmed(let step, _):
+            liveUnconfirmed = step
+            buzz.play(.warning)
+            live = "failed"
+            return
+        case .invalid(let missing):
+            let list: String = missing.isEmpty ? "主题信息" : missing.joined(separator: "、")
+            liveFail = c("还需填写：\(list)", "Still to fill in: \(list)")
+        case .blocked(let message):
+            if let message, !message.isEmpty {
+                liveFail = c(message, message)
+            } else {
+                liveFail = c("当前账号无法发布", "This account can't publish")
+            }
+        case .failed(let step, _, let network, let message):
+            liveFail = L18TopicSend.failureWords(step: step, network: network, message: message)
+        case .identityNeeded:
+            liveFail = c("实名登记未完成", "Identity registration not completed")
+        case .readOnly:
+            liveFail = c("此路线仅可查看", "This route is view only")
+        }
+        buzz.play(.warning)
+        live = "failed"
+    }
+
+    /// A send or registration whose answer is unknown: one title, one line, one action. Never failed, never sent.
+    private func liveUnconfirmedBanner(_ step: L18TopicStep) -> some View {
+        let words = L18TopicSend.unconfirmedWords(step)
+        return L18TopicEdResult(tone: .wait, title: words.title, message: words.line) {
+            L18TopicEdPill(title: c("查看结果", "Check result"), kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
+        }
+        .l18TopicRise(0)
+    }
+
+    /// 清空本地草稿: this device's copy goes; a cloud draft stays on the server.
+    private func liveClearDraft() {
+        guard let sender = liveSend else { return }
+        let topicID: Int? = sender.topicID
+        Task { @MainActor in
+            await CheinData.resolve(L18PublishData.self)?.l18DiscardSavedTopicDraft(topicID: topicID)
+        }
+        sender.forgetDraft()
+        livePlace = nil
+        liveCloudDraft = sender.cloudDraft
+        var fresh = Draft()
+        fresh.idents = []
+        fresh.cast = []
+        withAnimation(CheinMotion.push) { form = editTopicID != nil ? baseline : fresh }
+        if editTopicID == nil { baseline = form }
+        scrollTarget = "fabu-name"
+        buzz.play(.success)
+        report(c("已清空本地草稿", "Local drafts cleared"))
+    }
+
+    /// The ID number (and the name and consent with it) leave memory: after an answer, on leaving, on account change.
+    private func liveForgetIdentity() {
+        if !form.realName.isEmpty { form.realName = "" }
+        if !form.idNo.isEmpty { form.idNo = "" }
+        if !baseline.realName.isEmpty || !baseline.idNo.isEmpty {
+            baseline.realName = ""
+            baseline.idNo = ""
+        }
+        liveConsent = false
+    }
+
+    /// True when the signed-in account changed since this visit began: its identity input and status are dropped.
+    @discardableResult private func liveCheckAccount() -> Bool {
+        guard let sender = liveSend, sender.accountChanged() else { return false }
+        liveForgetIdentity()
+        liveIdentity = nil
+        livePlace = nil
+        liveOutcome = nil
+        liveUnconfirmed = nil
+        if editTopicID == nil { liveCloudDraft = false }
+        return true
+    }
+
+    /// Fields left for 发布者实名: only a priced route that is not registered yet.
+    private var liveIdentityGaps: Int {
+        guard let sender = liveSend, sender.data.l18TopicNeedsIdentity(liveTopicDraft()) else { return 0 }
+        if liveIdentity == .registered || liveIdentity == .notRequired { return 0 }
+        return (form.realName.isEmpty ? 1 : 0) + (form.idNo.isEmpty ? 1 : 0) + (liveConsent ? 0 : 1)
+    }
+
+    /// Registered (or not needed here): the state only, no fields.
+    private var liveIdentityDone: some View {
+        HStack(spacing: CheinRadius.xs + 2) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.success)
+                .accessibilityHidden(true)
+            L18Label(copy: liveIdentity == .notRequired ? c("无需实名登记", "Not required") : c("已实名登记", "Registered"), style: .body)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, CheinRadius.m - 2)
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The explicit consent tick, with the registration view's full consent text.
+    private var liveConsentRow: some View {
+        let consent: CheinCopy = (CheinData.resolve(L18PublishData.self)?.l18PublisherConsentText() ?? .standard).text
+        return Button {
+            liveCheckAccount()
+            liveConsent.toggle()
+            buzz.play(.selection)
+        } label: {
+            HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
+                Image(systemName: liveConsent ? "checkmark.square.fill" : "square")
+                    .font(.chein(.body))
+                    .foregroundStyle(liveConsent ? CheinColor.accent : CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+                L18Label(copy: consent, style: .footnote, color: CheinColor.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: CheinHit.minimum, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L18TopicEdPress())
+        .accessibilityLabel(consent.text(lang))
+        .accessibilityAddTraits(liveConsent ? .isSelected : [])
     }
 }
 

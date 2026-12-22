@@ -159,6 +159,7 @@ extension L18PublishData {
     public func l18SaveTopicDraft(_ draft: L18TopicDraft, page: Data, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicDraftSaveResult {
         .failed
     }
+    public func l18DiscardSavedTopicDraft(topicID: Int?) async {}
     public func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?,
                              loaded: L18TopicDraft?) async -> L18TopicSendResult {
         .blocked(message: nil)
@@ -185,7 +186,6 @@ enum L18TopicSend {
     static func countryCode(of draft: L18TopicDraft) -> String? {
         for child in Mirror(reflecting: draft).children where child.label == "countryCode" {
             if let value = child.value as? String { return value }
-            if let value = child.value as? String? { return value }
         }
         return nil
     }
@@ -280,5 +280,134 @@ enum L18TopicSend {
         case .unavailable: return CheinCopy(zh: "当前账号无法实名登记", en: "This account can't register")
         case .signedOut: return CheinCopy(zh: "请先登录", en: "Sign in first")
         }
+    }
+}
+
+/// One publish-topic visit's live route: which topic the page's draft is bound to (its cloud draft or the opened
+/// route), where its draft is kept, the last publishing answer and the account it belongs to. Not observed: the
+/// page mirrors what it shows into its own state after each call.
+@MainActor final class L18TopicLive {
+    let data: any L18PublishData
+    /// The cloud draft created for this draft, or the existing route opened with its id.
+    private(set) var topicID: Int?
+    /// The existing route as the page loaded it (nil for a route the page created).
+    private(set) var loaded: L18TopicDraft?
+    private(set) var place: L18TopicDraftPlace?
+    private(set) var outcome: L18TopicOutcome?
+    /// A step whose answer is unknown.
+    private(set) var unconfirmed: L18TopicStep?
+    private(set) var readOnly = false
+    private(set) var cloudDraft = false
+    private(set) var identity: L18PublisherIdentityStatus?
+    private var account: String?
+    /// Opened with a route id: nothing is saved or sent before that route's content is loaded.
+    private let opened: Bool
+
+    init(data: any L18PublishData, topicID: Int?) {
+        self.data = data
+        self.topicID = topicID
+        opened = topicID != nil
+        account = data.l18AccountKey
+    }
+
+    /// The page may save and send: not view only, and an opened route's content is loaded.
+    var writable: Bool { !readOnly && (!opened || loaded != nil) }
+
+    /// True once when the signed-in account differs from the one this visit started with: the visit then forgets the
+    /// route, its draft place and the identity status (the page clears the identity fields).
+    func accountChanged() -> Bool {
+        let now = data.l18AccountKey
+        guard now != account else { return false }
+        account = now
+        if loaded == nil { topicID = nil }
+        place = nil
+        outcome = nil
+        unconfirmed = nil
+        identity = nil
+        return true
+    }
+
+    /// A saved draft the user chose to continue.
+    func adopt(_ saved: L18TopicSavedDraft) {
+        topicID = saved.topicID
+        place = saved.place
+        cloudDraft = saved.place == .cloud
+    }
+
+    /// An existing route opened with its id; `echo` is the page's own wire shape of it right after loading.
+    func adopt(_ seed: L18TopicEditSeed, echo: L18TopicDraft) {
+        topicID = seed.topicID
+        loaded = echo
+        readOnly = seed.readOnly
+        cloudDraft = seed.isCloudDraft
+        place = seed.isCloudDraft ? .cloud : nil
+    }
+
+    /// The page started over (清空本地草稿 on a new route): nothing is bound any more.
+    func forgetDraft() {
+        if loaded == nil {
+            topicID = nil
+            cloudDraft = false
+        }
+        place = nil
+    }
+
+    func save(_ draft: L18TopicDraft, form: TopicEditorScreen.Draft) async -> L18TopicDraftSaveResult {
+        guard writable else { return .failed }
+        let result = await data.l18SaveTopicDraft(draft, page: L18TopicForm.archive(form), topicID: topicID, loaded: loaded)
+        if case .saved(let kept, let id) = result {
+            place = kept
+            if let id {
+                topicID = id
+                if kept == .cloud { cloudDraft = true }
+            }
+        }
+        return result
+    }
+
+    func send(_ draft: L18TopicDraft, form: TopicEditorScreen.Draft) async -> L18TopicSendResult {
+        guard writable else { return .readOnly }
+        let result = await data.l18SendTopic(draft, page: L18TopicForm.archive(form), countryCode: L18TopicSend.countryCode(of: draft),
+                                             topicID: topicID, loaded: loaded)
+        switch result {
+        case .sent(let value, let id):
+            outcome = value
+            topicID = id
+            unconfirmed = nil
+            cloudDraft = false
+        case .failed(_, let id, _, _):
+            if let id { topicID = id }
+            unconfirmed = nil
+        case .unconfirmed(let step, let id):
+            if let id { topicID = id }
+            unconfirmed = step
+        case .signedOut, .invalid, .blocked, .identityNeeded, .readOnly:
+            break
+        }
+        return result
+    }
+
+    func readIdentity() async -> L18PublisherIdentityStatus {
+        let status = await data.l18PublisherIdentity()
+        identity = status
+        return status
+    }
+
+    /// Registers once with what the page holds; the page clears the fields after any answer.
+    func register(name: String, idNumber: String, consent: Bool) async -> L18PublisherRegisterResult {
+        guard consent else { return .rejected }
+        let result = await data.l18RegisterPublisher(L18PublisherRegistration(name: name, idNumber: idNumber, consent: true))
+        switch result {
+        case .registered: identity = .registered
+        case .unconfirmed: identity = .unconfirmed
+        case .signedOut, .unavailable, .rejected, .failed: break
+        }
+        return result
+    }
+
+    /// Whether this draft needs the registration and still lacks it.
+    func needsRegistration(_ draft: L18TopicDraft) -> Bool {
+        guard data.l18TopicNeedsIdentity(draft) else { return false }
+        return identity != .registered && identity != .notRequired
     }
 }

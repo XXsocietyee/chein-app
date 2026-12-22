@@ -1,0 +1,327 @@
+import Foundation
+import Testing
+@testable import Questify
+import L18Publish
+
+// ui2 publish-topic send: the project editor's own protection against a second create, the cloud draft record that
+// publishing continues from, the merge that keeps stored values the page did not change, the result words' source
+// facts, and the place-country call. Offline: the editor service below is a counting double.
+
+@MainActor private final class TopicSendService: ProjectEditServing {
+    var authority: ProjectEditServiceAuthority { .approved }
+    /// Answers in order; the last one repeats.
+    var answers: [TopicSendAnswer] = [.acknowledged]
+    var creates = 0
+    var updates = 0
+    var nextTopicID = 501
+    var server: ProjectEditSnapshot?
+
+    func preflight(topicID: Int?, session: ProjectEditSession) async throws -> ProjectEditPreflight {
+        .init(capability: .init(canProPublish: true, remaining: nil), snapshot: topicID == nil ? nil : server)
+    }
+
+    func submit(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
+        if operation.identity.topicID == nil { creates += 1 } else { updates += 1 }
+        let kind = answers.count > 1 ? answers.removeFirst() : (answers.first ?? .acknowledged)
+        let id = operation.identity.topicID ?? nextTopicID
+        switch kind {
+        case .acknowledged: return .acknowledged(operationID: operation.operationID, topicID: id)
+        case .rejected: return .rejected
+        case .notSent: return .notSent
+        case .unknown: return .unknown
+        }
+    }
+
+    func terminalReceipt(operationID: UUID, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome? { nil }
+}
+
+private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
+
+@MainActor private final class TopicSendOwner {
+    var session: ProjectEditSession? = try? ProjectEditSession(accountID: 7, epoch: 1, storageNamespace: "topic-send-1222")
+}
+
+@MainActor private func topicSendEditor(_ service: TopicSendService, storage: ProjectEditMemoryStorage,
+                                        owner: TopicSendOwner) -> ProjectEditCoordinator {
+    ProjectEditCoordinator(initial: .init(draft: ProjectEditDraft(product: .city)), service: service, store: .init(storage: storage),
+                           currentSession: { owner.session })
+}
+
+@MainActor private func topicSendDraft() -> ProjectEditDraft {
+    var draft = ProjectEditSyntheticFixtures.draft(product: .city)
+    draft.imgUrl = "https://media.example/cover.jpg"
+    draft.publishToCreative = false
+    return draft
+}
+
+// MARK: the cloud draft record and the editor's own lock
+
+@MainActor @Test func cloudDraftIsRecordedOnceAndASecondSaveDoesNotCreateAgain() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    let confirmation = try #require(editor.confirmation)
+    #expect(confirmation.payload["saveDraft"] == .number(1))
+    await editor.confirm(confirmation)
+    #expect(L18PublishLive.l18CloudDraftID(editor) == 501)
+    // The acknowledged editor refuses another create for the same draft.
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    #expect(editor.confirmation == nil)
+    #expect(service.creates == 1)
+    // A fresh editor (the app was closed) finds the same record: publishing continues on topic 501.
+    let reopened = topicSendEditor(service, storage: storage, owner: owner)
+    await reopened.load()
+    #expect(L18PublishLive.l18CloudDraftID(reopened) == 501)
+}
+
+@MainActor @Test func nextNewRouteStartsOnAFreshIdentityOnlyAfterAnAcknowledgment() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    let refusedBeforeAnySend = editor.startNextNewTopic()
+    #expect(refusedBeforeAnySend == false)
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    await editor.confirm(try #require(editor.confirmation))
+    let first = editor.identity
+    let started = editor.startNextNewTopic()
+    #expect(started == true)
+    #expect(editor.identity != first)
+    #expect(editor.state == .idle)
+    #expect(editor.pending == nil)
+    // Persisted: a reopened editor is on the fresh identity, not on the acknowledged one.
+    let reopened = topicSendEditor(service, storage: storage, owner: owner)
+    await reopened.load()
+    #expect(reopened.identity == editor.identity)
+    #expect(reopened.pending == nil)
+    #expect(L18PublishLive.l18CloudDraftID(reopened) == nil)
+}
+
+@MainActor @Test func unknownCreateIsNeverReleasedNorSentAgain() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    service.answers = [.unknown]
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    await editor.confirm(try #require(editor.confirmation))
+    #expect(editor.isLocked)
+    #expect(editor.state == .unknown)
+    #expect(L18PublishLive.l18CloudDraftID(editor) == nil)
+    let released = editor.startNextNewTopic()
+    #expect(released == false)
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    #expect(editor.confirmation == nil)
+    #expect(service.creates == 1)
+    // Still locked after the app is reopened.
+    let reopened = topicSendEditor(service, storage: storage, owner: owner)
+    await reopened.load()
+    #expect(reopened.isLocked)
+}
+
+@MainActor @Test func refusedCloudDraftLeavesNothingAndTheRetryCreatesExactlyOne() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    service.answers = [.rejected, .acknowledged]
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    await editor.confirm(try #require(editor.confirmation))
+    #expect(editor.state == .rejected)
+    #expect(editor.pending == nil)
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    await editor.confirm(try #require(editor.confirmation))
+    #expect(L18PublishLive.l18CloudDraftID(editor) == 501)
+    #expect(service.creates == 2)
+}
+
+@MainActor @Test func accountChangeDropsTheEditorsDraftAndRecord() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    await editor.confirm(try #require(editor.confirmation))
+    #expect(L18PublishLive.l18CloudDraftID(editor) == 501)
+    owner.session = try ProjectEditSession(accountID: 8, epoch: 2, storageNamespace: "topic-send-1222")
+    editor.synchronizeSession()
+    #expect(editor.snapshot == nil)
+    #expect(L18PublishLive.l18CloudDraftID(editor) == nil)
+    await editor.load()
+    #expect(editor.pending == nil)
+    let started = editor.startNextNewTopic()
+    #expect(started == false)
+}
+
+// MARK: local drafts
+
+@MainActor @Test func localDraftKeepsThePageFormAndNeverTheIDNumber() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    var wire = topicSendDraft()
+    // What the page hands over: its form archive, which has no identity fields filled.
+    let page = Data(#"{"form":{"idNo":"","realName":""},"version":1}"#.utf8)
+    wire.preserved[L18PublishLive.l18PageKey] = .string(page.base64EncodedString())
+    let saved = editor.saveLocal(wire)
+    #expect(saved)
+    let stored = storage.data.values.map { String(decoding: $0, as: UTF8.self) }.joined()
+    #expect(!stored.contains("ID-NOT-A-REAL-NUMBER"))
+    // The page key never reaches a payload.
+    editor.prepare(wire, intent: .saveCloudDraft)
+    let payload = try #require(editor.confirmation).payload
+    #expect(payload[L18PublishLive.l18PageKey] == nil)
+    let reopened = topicSendEditor(service, storage: storage, owner: owner)
+    await reopened.load()
+    guard case .ready(let envelope) = reopened.restore else {
+        Issue.record("the saved draft is offered again")
+        return
+    }
+    #expect(L18PublishLive.l18Page(envelope.draft) == page)
+    #expect(envelope.draft.name == wire.name)
+}
+
+// MARK: the merge for an existing route
+
+@MainActor @Test func mergeKeepsStoredValuesThePageDidNotChange() {
+    var baseline = ProjectEditDraft(product: .city)
+    baseline.name = "城市线索路线"
+    baseline.description = "原有简介"
+    var ticket = ProjectEditTicket()
+    ticket.name = "标准票"; ticket.price = "29.90"; ticket.totalStock = "80"; ticket.meetingPoint = "南门"
+    baseline.tickets = [ticket]
+    var chapter = ProjectEditChapter()
+    chapter.name = "第一章"
+    var node = ProjectEditNode()
+    node.name = "思南公馆"; node.latitude = "31.2"; node.longitude = "121.4"; node.templateID = 9
+    chapter.nodes = [node]
+    baseline.chapters = [chapter]
+    // The page's own echo of the loaded route shows the price rounded down; only the name is changed after that.
+    var loaded = L18PublishLive.l18Draft(from: baseline)
+    loaded.tickets[0].price = "29"
+    var page = loaded
+    page.name = "城市线索路线 · 新"
+    var fresh = baseline
+    fresh.name = page.name
+    fresh.tickets = []
+    fresh.chapters = []
+    let merged = L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: baseline, fresh: fresh)
+    #expect(merged.name == "城市线索路线 · 新")
+    #expect(merged.description == "原有简介")
+    #expect(merged.tickets.count == 1)
+    #expect(merged.tickets.first?.price == "29.90")
+    #expect(merged.tickets.first?.meetingPoint == "南门")
+    #expect(merged.chapters.first?.nodes.first?.latitude == "31.2")
+    #expect(merged.chapters.first?.nodes.first?.templateID == 9)
+}
+
+@MainActor @Test func mergeWritesAChangedFieldAndKeepsTheRestOfThatRow() {
+    var baseline = ProjectEditDraft(product: .city)
+    var ticket = ProjectEditTicket()
+    ticket.name = "标准票"; ticket.price = "39"; ticket.meetingPoint = "南门"
+    baseline.tickets = [ticket]
+    var chapter = ProjectEditChapter()
+    chapter.name = "第一章"
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "旧故事")]
+    var node = ProjectEditNode()
+    node.name = "周公馆"; node.latitude = "31.1"
+    chapter.nodes = [node]
+    chapter.blocks?.append(ProjectEditBlock(kind: .node, nodeID: node.id))
+    baseline.chapters = [chapter]
+    let loaded = L18PublishLive.l18Draft(from: baseline)
+    var page = loaded
+    page.tickets[0].price = "49"
+    page.chapters[0].story = "新故事"
+    var fresh = baseline
+    fresh.tickets[0].price = "49"
+    fresh.chapters[0].description = "新故事"
+    let merged = L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: baseline, fresh: fresh)
+    #expect(merged.tickets.first?.price == "49")
+    #expect(merged.tickets.first?.meetingPoint == "南门")
+    #expect(merged.chapters.first?.story == "新故事")
+    #expect(merged.chapters.first?.nodes.first?.latitude == "31.1")
+    #expect(merged.chapters.first?.blocks?.count == 2)
+}
+
+@MainActor @Test func aStoryThePageCannotShowOpensViewOnly() {
+    var draft = ProjectEditDraft(product: .city)
+    var chapter = ProjectEditChapter()
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .image, url: "https://media.example/a.jpg")]
+    draft.chapters = [chapter]
+    #expect(L18PublishLive.l18Representable(draft) == false)
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一")]
+    draft.chapters = [chapter]
+    #expect(L18PublishLive.l18Representable(draft) == true)
+}
+
+// MARK: the result comes from the server's facts
+
+@MainActor @Test func publishedIsNeverReportedAsInReview() throws {
+    let published = try #require(ProjectEditBundleAcknowledgment.decode(
+        .object(["topicId": .number(501), "reviewState": .string("PENDING"), "published": .bool(true), "bundledTemplateIds": .array([])]),
+        expectedTopicID: 501))
+    #expect(L18PublishLive.l18Outcome(published) == .published)
+    let review = try #require(ProjectEditBundleAcknowledgment.decode(
+        .object(["topicId": .number(501), "reviewState": .string("PENDING"), "published": .bool(false), "bundledTemplateIds": .array([])]),
+        expectedTopicID: 501))
+    #expect(L18PublishLive.l18Outcome(review) == .inReview)
+    let live = TopicPublicationStatus(review: .init(state: "APPROVED", passed: true), visibility: .init(visible: true))
+    #expect(L18PublishLive.l18Outcome(live) == .published)
+    let pending = TopicPublicationStatus(review: .init(state: "PENDING", pending: true), visibility: .init(visible: false))
+    #expect(L18PublishLive.l18Outcome(pending) == .inReview)
+    let hidden = TopicPublicationStatus(review: .init(state: "APPROVED", passed: true), visibility: .init(visible: false))
+    #expect(L18PublishLive.l18Outcome(hidden) == .held)
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus()) == nil)
+}
+
+// MARK: place-country
+
+@MainActor @Test func placeCountryIsTheExactTwoFieldForm() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let request = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "us", token: "synthetic-topic-send-7")
+    #expect(request.httpMethod == "POST")
+    #expect(request.url == base.appendingPathComponent("api/template/topic-template/place-country"))
+    let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+    #expect(body.contains("name=\"placeCountryCode\"\r\n\r\nUS\r\n"))
+    #expect(body.contains("name=\"topicId\"\r\n\r\n501\r\n"))
+    #expect(TopicPlaceCountry.accepts(request, baseURL: base))
+    #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.path == TopicPlaceCountry.path)
+    #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.feature == .projectWrite)
+    var tampered = request
+    tampered.httpBody = Data(body.replacingOccurrences(of: "US", with: "USA").utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+    let cleared = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", token: "synthetic-topic-send-7")
+    #expect(TopicPlaceCountry.accepts(cleared, baseURL: base))
+    #expect(throws: APIError.self) { try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "U1", token: "synthetic-topic-send-7") }
+}
+
+@Test func placeCountryIsSkippedForANewRouteInChinaOrWithoutAValue() {
+    #expect(TopicPlaceCountry.shouldSend(nil, newRoute: true) == false)
+    #expect(TopicPlaceCountry.shouldSend("CN", newRoute: true) == false)
+    #expect(TopicPlaceCountry.shouldSend("cn", newRoute: true) == false)
+    #expect(TopicPlaceCountry.shouldSend("", newRoute: true) == false)
+    #expect(TopicPlaceCountry.shouldSend("US", newRoute: true) == true)
+    #expect(TopicPlaceCountry.shouldSend("CN", newRoute: false) == true)
+    #expect(TopicPlaceCountry.shouldSend("", newRoute: false) == true)
+    #expect(TopicPlaceCountry.shouldSend(nil, newRoute: false) == false)
+    #expect(TopicPlaceCountry.shouldSend("USA", newRoute: false) == false)
+}
+
+@Test func placeCountryAnswers() {
+    #expect(TopicPlaceCountry.decode(Data(#"{"code":200,"data":null}"#.utf8), status: 200) == .saved)
+    #expect(TopicPlaceCountry.decode(Data(#"{"code":500,"msg":"国家代码无效"}"#.utf8), status: 200) == .rejected("国家代码无效"))
+    #expect(TopicPlaceCountry.decode(Data(), status: 401) == .unauthorized)
+    #expect(TopicPlaceCountry.decode(Data("<html>".utf8), status: 502) == .unconfirmed)
+}
+
+@MainActor @Test func placeCountryIsAProjectWriteRoute() throws {
+    #expect(BusinessRuntimeFeature.projectWrite.accepts(try BusinessRuntimeRoute.post(TopicPlaceCountry.path)))
+    #expect(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + TopicPlaceCountry.path))
+}
+
+// MARK: the registration form is never printed
+
+@Test func registrationFormDescriptionsAreRedacted() {
+    let form = L18PublisherRegistration(name: "测试姓名", idNumber: "ID-NOT-A-REAL-NUMBER", consent: true)
+    #expect(!String(describing: form).contains("ID-NOT-A-REAL-NUMBER"))
+    #expect(!String(reflecting: form).contains("ID-NOT-A-REAL-NUMBER"))
+    #expect(!"\(form)".contains("测试姓名"))
+    #expect(Mirror(reflecting: form).children.isEmpty)
+}

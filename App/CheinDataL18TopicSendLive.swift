@@ -141,6 +141,18 @@ extension L18PublishLive {
         return .saved(.cloud, topicID: created)
     }
 
+    func l18DiscardSavedTopicDraft(topicID: Int?) async {
+        guard let session = l18Session, session.isSignedIn, session.projectEditorIsConfigured else { return }
+        if let topicID {
+            await l18Target(session, topicID: topicID)?.discardLocalDraft()
+            return
+        }
+        for product in [ProjectEditProduct.city, .freeExplore] {
+            let editor: ProjectEditCoordinator = await l18Loaded(session.projectEditor(product: product))
+            if editor.pending == nil { editor.discardLocalDraft() }
+        }
+    }
+
     // MARK: 发布
 
     func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?,
@@ -218,12 +230,15 @@ extension L18PublishLive {
         }
         var wire: ProjectEditDraft = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        _ = l18SaveLocal(wire, on: target)
         target.prepare(wire, intent: isDraft && target.canSubmitServerDraft ? .submitServerDraft : .ordinary)
         if !target.issues.isEmpty { return .invalid(missing: Self.l18Labels(target.issues)) }
         guard let confirmation = target.confirmation else { return .blocked(message: Self.l18Text(target.messageKey)) }
         await target.confirm(confirmation)
         switch target.state {
         case .acknowledged:
+            // Sent: this device's working copy is done (the acknowledged record stays with the editor).
+            target.discardLocalDraft()
             return await l18Sent(target, topicID: topicID)
         case .blocked:
             if target.messageKey == "projectEdit.preflightFailed" {
@@ -327,14 +342,15 @@ extension L18PublishLive {
         _ = l18SaveLocal(wire, on: target)
     }
 
-    /// The page's change on a loaded route. A route the page created (`loaded == nil`) takes the page's draft; an
-    /// existing route keeps every stored value whose page field still equals what the page loaded, so content the page
-    /// can't show (or shows rounded) is never overwritten.
+    /// The page's change on a stored route: every stored value whose page field still equals what the page loaded is
+    /// kept, so content the page can't show (or shows rounded) is never overwritten and unchanged chapters, stops and
+    /// tickets keep their server ids. `loaded` is the page's own echo of an opened route; for the cloud draft the page
+    /// created, the stored draft read back in the page's shape stands in for it.
     func l18Compose(_ draft: L18TopicDraft, loaded: L18TopicDraft?, baseline: ProjectEditSnapshot,
                     coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft {
         let fresh: ProjectEditDraft = await l18Wire(draft, baseline: baseline, coordinator: coordinator, session: session)
-        guard let loaded else { return fresh }
-        return Self.l18Merge(page: draft, loaded: loaded, baseline: baseline.draft, fresh: fresh)
+        let reference: L18TopicDraft = loaded ?? Self.l18Draft(from: baseline.draft)
+        return Self.l18Merge(page: draft, loaded: reference, baseline: baseline.draft, fresh: fresh)
     }
 
     static func l18Merge(page: L18TopicDraft, loaded: L18TopicDraft, baseline: ProjectEditDraft, fresh: ProjectEditDraft) -> ProjectEditDraft {

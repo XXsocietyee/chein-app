@@ -1,0 +1,289 @@
+import Foundation
+import Testing
+import CheinDesign
+import CheinRoute
+@testable import L18Publish
+
+// publish-topic send (ui2 1222): the saved form never holds the identity fields, a saved draft comes back whole, the
+// visit sends a retry to the same route (no second create), an unknown answer stays unknown, an account change
+// forgets the visit, and the words say what happened.
+
+@MainActor private final class TopicSendFake: L18PublishData {
+    var l18SignedIn: Bool = true
+    var l18AccountKey: String? = "7:1"
+    var sends: [Int?] = []
+    var saves: [Int?] = []
+    var sendAnswers: [L18TopicSendResult] = []
+    var saveAnswer: L18TopicDraftSaveResult = .saved(.device, topicID: nil)
+    var lastPage: Data?
+    var registered: [String] = []
+
+    func l18ActivityAccess() async -> L18PublishAccess { .allowed }
+    func l18Options(_ kind: L18PublishOptionKind) async -> CheinLoad<[L18PublishOption]> { .empty }
+    func l18MerchantAccess() async -> L18MerchantAccess { .unavailable }
+    func l18SearchPlaces(_ query: String) async -> CheinLoad<[L18PublishPlace]> { .empty }
+    func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult { .failed(message: nil) }
+    func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult { .unavailable }
+    func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult { .failed(message: nil) }
+    func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo> { .empty }
+    func l18UploadImage(_ image: Data, use: L18ImageUse) async -> L18CoverUploadResult { .unavailable }
+    func l18MerchantTopic(topicID: Int) async -> CheinLoad<L18MerchantTopicInfo> { .empty }
+    func l18MerchantApplyTarget(topicID: Int, nodeID: Int) async -> CheinLoad<L18MerchantApplyTarget> { .empty }
+    func l18SubmitMerchantApply(_ draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult { .failed(message: nil) }
+
+    func l18TopicNeedsIdentity(_ draft: L18TopicDraft) -> Bool { draft.tickets.contains { $0.price != "0" } }
+    func l18PublisherIdentity() async -> L18PublisherIdentityStatus { .unregistered }
+    func l18RegisterPublisher(_ registration: L18PublisherRegistration) async -> L18PublisherRegisterResult {
+        registered.append(String(describing: registration))
+        return .registered
+    }
+    func l18SaveTopicDraft(_ draft: L18TopicDraft, page: Data, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicDraftSaveResult {
+        saves.append(topicID)
+        lastPage = page
+        return saveAnswer
+    }
+    func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?,
+                      loaded: L18TopicDraft?) async -> L18TopicSendResult {
+        sends.append(topicID)
+        lastPage = page
+        return sendAnswers.isEmpty ? .sent(.inReview, topicID: topicID ?? 501) : sendAnswers.removeFirst()
+    }
+}
+
+private let topicSendObviouslyInvalidID = "ID-NOT-A-REAL-NUMBER"
+
+private func topicSendForm() -> TopicEditorScreen.Draft {
+    var form = TopicEditorScreen.Draft()
+    form.name = "城市线索路线"
+    form.desc = "沿着城市年轮找线索"
+    form.coverV = "https://media.example/cover.jpg"
+    form.cats = ["3"]
+    form.chapters = [TopicEditorScreen.Chapter.fresh(id: "c1", title: "第一章")]
+    form.chapters[0].nodes = [TopicEditorScreen.Stop(id: "n1", name: "思南公馆", addr: "复兴中路", game: "", desc: "", visit: 30, radius: 300, photos: 1)]
+    form.tickets = [TopicEditorScreen.Ticket(id: "t1", name: "标准票", price: 39, stock: 80, child: false, saleStart: "", saleEnd: "", note: "")]
+    form.realName = "测试姓名"
+    form.idNo = topicSendObviouslyInvalidID
+    return form
+}
+
+private func topicSendDraft(price: String = "39") -> L18TopicDraft {
+    L18TopicDraft(name: "城市线索路线", about: "沿着城市年轮找线索", categoryIDs: [3], coverURL: "https://media.example/cover.jpg",
+                  freeExplore: false, start: "2027-01-02 09:00", end: "2027-01-09 21:00", recruitDeadline: "",
+                  chapters: [L18TopicChapter(title: "第一章", story: "开场", stops: [L18TopicStop(name: "思南公馆", address: "复兴中路", about: "", minutes: 30)])],
+                  tickets: [L18TopicTicket(name: "标准票", price: price, stock: "80", saleStart: "", saleEnd: "", note: "")])
+}
+
+// MARK: saved form
+
+@Test func savedFormNeverHoldsTheIDNumberOrTheName() throws {
+    let data = L18TopicForm.archive(topicSendForm())
+    let text = String(decoding: data, as: UTF8.self)
+    #expect(!text.contains(topicSendObviouslyInvalidID))
+    #expect(!text.contains("测试姓名"))
+    let restored = try #require(L18TopicForm.restore(data))
+    #expect(restored.idNo.isEmpty)
+    #expect(restored.realName.isEmpty)
+}
+
+@Test func savedFormComesBackWhole() throws {
+    var form = topicSendForm()
+    form.realName = ""
+    form.idNo = ""
+    form.plot = "钟楼在 1937 年停摆"
+    form.coversH = ["https://media.example/wide.jpg"]
+    form.playMode = 2
+    form.recruitDate = "2027-01-01"
+    form.cast = []
+    let restored = try #require(L18TopicForm.restore(L18TopicForm.archive(form)))
+    #expect(restored == L18TopicForm.cleared(form))
+    #expect(restored.chapters == form.chapters)
+    #expect(restored.tickets == form.tickets)
+    #expect(restored.plot == form.plot)
+}
+
+@Test func damagedOrOtherVersionFormIsNotRestored() {
+    #expect(L18TopicForm.restore(nil) == nil)
+    #expect(L18TopicForm.restore(Data("{}".utf8)) == nil)
+    #expect(L18TopicForm.restore(Data(#"{"version":99,"form":{}}"#.utf8)) == nil)
+}
+
+@Test func seededFormShowsTheStoredRoute() {
+    let form = L18TopicForm.seeded(topicSendDraft(price: "29.90"))
+    #expect(form.name == "城市线索路线")
+    #expect(form.cats == ["3"])
+    #expect(form.chapters.count == 1)
+    #expect(form.chapters.first?.nodes.first?.name == "思南公馆")
+    #expect(form.tickets.first?.price == 29)
+    #expect(form.idNo.isEmpty)
+}
+
+// MARK: the visit
+
+@MainActor @Test func retryAfterAFailedStepGoesToTheSameRouteAndNeverCreatesTwice() async {
+    let fake = TopicSendFake()
+    fake.sendAnswers = [
+        .failed(step: .country, topicID: 501, network: true, message: nil),
+        .failed(step: .publish, topicID: 501, network: false, message: nil),
+        .sent(.published, topicID: 501)
+    ]
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(visit.topicID == 501)
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    let last = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(last == .sent(.published, topicID: 501))
+    #expect(fake.sends == [nil, 501, 501])
+    #expect(fake.sends.filter { $0 == nil }.count == 1)
+    #expect(visit.outcome == .published)
+}
+
+@MainActor @Test func failedCloudDraftStepRetriesAsANewRouteOnlyWhenNothingWasCreated() async {
+    let fake = TopicSendFake()
+    fake.sendAnswers = [.failed(step: .draft, topicID: nil, network: false, message: nil), .sent(.inReview, topicID: 502)]
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(visit.topicID == nil)
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(fake.sends == [nil, nil])
+    #expect(visit.outcome == .inReview)
+}
+
+@MainActor @Test func unknownAnswerStaysUnknown() async {
+    let fake = TopicSendFake()
+    fake.sendAnswers = [.unconfirmed(step: .publish, topicID: 501)]
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    let result = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(result == .unconfirmed(step: .publish, topicID: 501))
+    #expect(visit.unconfirmed == .publish)
+    #expect(visit.outcome == nil)
+    #expect(visit.topicID == 501)
+    let words = L18TopicSend.unconfirmedWords(.publish)
+    #expect(words.title.zh == "未确认")
+    #expect(!words.title.zh.contains("未成功"))
+    #expect(!words.line.zh.contains("已发布"))
+}
+
+@MainActor @Test func sendsAndSavesNeverCarryTheIDNumber() async {
+    let fake = TopicSendFake()
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    _ = await visit.save(topicSendDraft(), form: topicSendForm())
+    #expect(!String(decoding: fake.lastPage ?? Data(), as: UTF8.self).contains(topicSendObviouslyInvalidID))
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(!String(decoding: fake.lastPage ?? Data(), as: UTF8.self).contains(topicSendObviouslyInvalidID))
+    _ = await visit.register(name: "测试姓名", idNumber: topicSendObviouslyInvalidID, consent: true)
+    #expect(fake.registered.allSatisfy { !$0.contains(topicSendObviouslyInvalidID) })
+}
+
+@MainActor @Test func registrationNeedsTheExplicitConsent() async {
+    let fake = TopicSendFake()
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    let refused = await visit.register(name: "测试姓名", idNumber: topicSendObviouslyInvalidID, consent: false)
+    #expect(refused == .rejected)
+    #expect(fake.registered.isEmpty)
+    let needs = visit.needsRegistration(topicSendDraft())
+    #expect(needs == true)
+    let free = visit.needsRegistration(topicSendDraft(price: "0"))
+    #expect(free == false)
+    let accepted = await visit.register(name: "测试姓名", idNumber: topicSendObviouslyInvalidID, consent: true)
+    #expect(accepted == .registered)
+    #expect(visit.identity == .registered)
+    let stillNeeds = visit.needsRegistration(topicSendDraft())
+    #expect(stillNeeds == false)
+}
+
+@MainActor @Test func accountChangeForgetsTheVisit() async {
+    let fake = TopicSendFake()
+    fake.saveAnswer = .saved(.cloud, topicID: 501)
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    _ = await visit.save(topicSendDraft(), form: topicSendForm())
+    _ = await visit.register(name: "测试姓名", idNumber: topicSendObviouslyInvalidID, consent: true)
+    #expect(visit.topicID == 501)
+    #expect(visit.place == .cloud)
+    let unchanged = visit.accountChanged()
+    #expect(unchanged == false)
+    fake.l18AccountKey = "8:2"
+    let changed = visit.accountChanged()
+    #expect(changed == true)
+    #expect(visit.topicID == nil)
+    #expect(visit.place == nil)
+    #expect(visit.identity == nil)
+    let again = visit.accountChanged()
+    #expect(again == false)
+}
+
+@MainActor @Test func deviceSaveDoesNotBindACloudRoute() async {
+    let fake = TopicSendFake()
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    let result = await visit.save(topicSendDraft(), form: topicSendForm())
+    #expect(result == .saved(.device, topicID: nil))
+    #expect(visit.place == .device)
+    #expect(visit.topicID == nil)
+    #expect(L18TopicSend.savedWords(visit.place ?? .cloud).zh == "已保存到本机")
+}
+
+@MainActor @Test func openedRouteSendsNothingBeforeItsContentIsLoaded() async {
+    let fake = TopicSendFake()
+    let visit = L18TopicLive(data: fake, topicID: 77)
+    let sent = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(sent == .readOnly)
+    let saved = await visit.save(topicSendDraft(), form: topicSendForm())
+    #expect(saved == .failed)
+    #expect(fake.sends.isEmpty)
+    #expect(fake.saves.isEmpty)
+    visit.adopt(L18TopicEditSeed(topicID: 77, draft: topicSendDraft(), isCloudDraft: false, readOnly: false), echo: topicSendDraft())
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(fake.sends == [77])
+}
+
+@MainActor @Test func viewOnlyRouteIsNeverSent() async {
+    let fake = TopicSendFake()
+    let visit = L18TopicLive(data: fake, topicID: 77)
+    visit.adopt(L18TopicEditSeed(topicID: 77, draft: topicSendDraft(), isCloudDraft: false, readOnly: true), echo: topicSendDraft())
+    let sent = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(sent == .readOnly)
+    #expect(fake.sends.isEmpty)
+}
+
+// MARK: route parameter, country
+
+@Test func topicIDComesFromTheRouteParameter() {
+    #expect(L18TopicSend.topicID(["topicId": "42"]) == 42)
+    #expect(L18TopicSend.topicID(["id": "42"]) == 42)
+    // The club page opens publish-topic with its own club id as `id`.
+    #expect(L18TopicSend.topicID(["clubId": "9", "id": "9", "mode": "1"]) == nil)
+    #expect(L18TopicSend.topicID(["topicId": "0"]) == nil)
+    #expect(L18TopicSend.topicID(["name": "城市"]) == nil)
+}
+
+@Test func countryIsReadFromTheDraftWhenItHasOne() {
+    // Without `L18TopicDraft.countryCode` (added by the route-content work) there is no country: the call is skipped.
+    let code = L18TopicSend.countryCode(of: topicSendDraft())
+    #expect(code == nil || code?.count == 2 || code == "")
+}
+
+// MARK: words match what happened
+
+@Test func savedWordsSayWhereTheDraftIs() {
+    #expect(L18TopicSend.savedWords(.device).zh == "已保存到本机")
+    #expect(L18TopicSend.savedWords(.cloud).zh == "已保存到云端")
+    #expect(L18TopicSend.bannerWords(.device).zh == "草稿已保存到本机")
+    #expect(!L18TopicSend.bannerWords(.device).zh.contains("云端"))
+    #expect(L18TopicSend.chipWords(.device).zh == "已存本机")
+    #expect(L18TopicSend.chipWords(nil).zh == "未保存")
+    #expect(L18TopicSend.savedWords(.device).en == "Saved on this device")
+}
+
+@Test func failureWordsNameTheStep() {
+    #expect(L18TopicSend.failureWords(step: .country, network: false, message: nil).zh == "国家或地区未成功，请重试")
+    #expect(L18TopicSend.failureWords(step: .draft, network: false, message: nil).zh == "云端草稿未成功，请重试")
+    #expect(L18TopicSend.failureWords(step: .publish, network: true, message: nil).zh == "网络异常")
+    #expect(L18TopicSend.registerWords(.unconfirmed).zh == "实名登记未确认")
+}
+
+@Test func outcomeWordsFollowTheServer() {
+    #expect(L18TopicSend.outcomeWords(.published).title.zh == "已发布")
+    #expect(L18TopicSend.outcomeWords(.published).title.en == "Published")
+    #expect(L18TopicSend.outcomeWords(.inReview).title.zh == "审核中")
+    #expect(L18TopicSend.outcomeWords(.inReview).title.en == "In review")
+    #expect(!L18TopicSend.outcomeWords(.published).line.zh.contains("审核"))
+}

@@ -86,6 +86,8 @@ public protocol L18PublishData: AnyObject {
     /// draft or the existing route; `loaded` is the route as the page loaded it (fields equal to it keep the stored
     /// route's values), nil for a route the page created.
     func l18SaveTopicDraft(_ draft: L18TopicDraft, page: Data, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicDraftSaveResult
+    /// 清空本地草稿: removes this device's copy (a cloud draft stays on the server).
+    func l18DiscardSavedTopicDraft(topicID: Int?) async
     /// 发布: the cloud draft, the country, then the draft's publish; an existing route: the country, then the change.
     /// A send whose answer is unknown is read first and never sent twice.
     func l18SendTopic(_ draft: L18TopicDraft, page: Data, countryCode: String?, topicID: Int?, loaded: L18TopicDraft?) async -> L18TopicSendResult
