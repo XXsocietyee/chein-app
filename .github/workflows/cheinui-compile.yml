@@ -34,6 +34,9 @@ jobs:
         with: { persist-credentials: false }
       - name: Design names (members no source declares)
         run: python3 Tests/ContractChecks/check_design_names.py
+      - name: Members declared twice
+        if: ${{ !cancelled() }}
+        run: python3 Tests/ContractChecks/check_duplicate_members.py
       - name: Native-rules and default-styling ratchets (counts only go down)
         if: ${{ !cancelled() }}
         run: |
