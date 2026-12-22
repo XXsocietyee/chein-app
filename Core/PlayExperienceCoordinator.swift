@@ -593,8 +593,8 @@ public struct PlayCompletionReview: Equatable {
         if let done = snapshot.displayedDoneCount, done > 0 { return false }
         return !snapshot.visibleNodes.contains { snapshot.isDone($0) }
     }
-    public func submit(_ reviewed: PlayCompletionReview) async {
-        var review = reviewed
+    public func submit(_ review: PlayCompletionReview) async {
+        var review = review
         guard service.enabled.contains(.classicCompletion), review.gameplayMode == gameplayMode, gameplayMode != nil, phase == .reviewing, review.session == currentSession(), review.session == loadedSession,
               review.generation == generation, !unresolved else { return }
         do { try review.evidence.validateNewLocationMeasurement() }
