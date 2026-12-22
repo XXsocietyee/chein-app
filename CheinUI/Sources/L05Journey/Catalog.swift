@@ -71,6 +71,11 @@ public enum L05Journey {
             states: ["normal", "stations", "stamps", "photos", "numbers", "persona"]
         ),
         CheinPageSpec(
+            id: "quest-cert",
+            title: "通关凭证",
+            states: ["normal", "holding", "kept", "already-kept", "stubs", "pulled", "delete", "empty", "many", "link-open", "link-new", "link-revoked", "link-expired", "no-link", "signed-out", "loading", "error", "not-open"]
+        ),
+        CheinPageSpec(
             id: "crew-diary",
             title: "本周城市日记",
             states: ["normal", "friends", "empty", "not-sharing", "loading", "signed-out"]

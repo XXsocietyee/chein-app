@@ -50,6 +50,15 @@
       "deletion": "Removed with the app's UserDefaults; not an account record"
     },
     {
+      "file": "App/CheinDataL03RoamLiveLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#695 地图显示 sheet: two device-local @AppStorage Bools, l03.mapDisplay.fog (迷雾 layer shown) and l03.mapDisplay.earlier (以前走亮的地方 shown); display choices only, no coordinates, tiles or account id. Recording does not depend on them",
+      "retention": "Device-local until the player toggles them or deletes the app",
+      "deletion": "Overwritten by each toggle; removed with the app's UserDefaults. Not cleared on logout (not account data); logout cleanup not verified"
+    },
+    {
       "file": "App/CheinDataL03RoamWalkLive.swift",
       "kinds": [
         "userDefaults"
@@ -436,6 +445,15 @@
       "purpose": "Device-local list of hidden received-stamp IDs (UserDefaults)",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "App/RoamShareLinkRow.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "#700: reads and sets the device-local Bool roam.share.revokePending.<accountID> (RoamShareRevokePending in AppSessionRoamConsent): the player asked to stop sharing walks and the server has not confirmed it yet. While it is true no new share link is made. Holds no route, place or link",
+      "retention": "Device-local, one per account, until the server confirms the stop or the app is deleted",
+      "deletion": "Set to false when the stop is confirmed; removed with the app's UserDefaults. Not cleared on logout, so that the stop is still retried for the same account"
     },
     {
       "file": "App/SearchMapComponents.swift",

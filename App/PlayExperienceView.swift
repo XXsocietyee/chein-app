@@ -132,6 +132,8 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.externalGameSession) private var externalGameSession
     @Environment(\.playerGapService) private var playToolsGapService
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The play screen's way out (its back button); the team pause cover's 离开本局 uses it.
+    @Environment(\.dismiss) private var dismissPlay
 
     private var playModeTransitionKey: String {
         let mode = (model.gameplayMode?.rawValue ?? presentedMode?.rawValue).map(String.init) ?? "none"
@@ -284,7 +286,7 @@ struct PlayThemeMusicKey: Equatable {
         // r17 L15 team social layer: leader pause cover, follow the leader, the team panel and 全队投票 for the
         // accusation kit. Nothing renders outside an activity or when the server says this player has no team.
         .modifier(TeamSocialHostModifier(activityID: { if case .activity(let id) = model.scope { return id }; return nil }(),
-                                         nodeID: selectedNode, onFollow: { selectedNode = $0 }))
+                                         nodeID: selectedNode, onFollow: { selectedNode = $0 }, onLeave: { dismissPlay() }))
     }
     private func openGuide() { guideShown = true }
     /// The stop the play guide talks about: the current task stop of the live snapshot.

@@ -6,6 +6,16 @@ public enum L18Publish {
     /// Contract order. Titles and states are the prototype registrations in proto/pages.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
+            id: "studio2-public",
+            title: "公开",
+            states: ["normal", "pass-none", "pass-id", "pass-ask", "pass-wait", "pass-no", "pass-back", "pass-soon", "pass-out", "pass-off", "pass-drop", "check-none", "check-wait", "check-no", "check-back", "check-off", "check-void", "not-live", "region", "confirm", "reason-bad", "live", "more", "swap", "stop", "stopped", "appeal-won", "unknown", "changed", "signed-out", "loading", "error", "closed"]
+        ),
+        CheinPageSpec(
+            id: "studio2-site",
+            title: "去现场看过",
+            states: ["normal", "all-checked", "expired", "camera-denied", "hours", "closed", "door", "ask", "question", "answer-gone", "done", "no-place", "loading", "error"]
+        ),
+        CheinPageSpec(
             id: "studio2-results",
             title: "试玩结果",
             states: ["normal", "v1", "v3", "sheet", "compare", "compare-miss", "compare-pending", "loading", "error", "closed", "unpublished"]
@@ -162,6 +172,8 @@ public struct L18PublishScreen: View {
             }
         case "ar-import":
             ARModelImportScreen(state: state)
+        case "studio2-site":
+            Studio2SiteScreen(state: state, params: params)
         case "studio2-results":
             Studio2ResultsScreen(state: state, params: params)
         case "studio2-invite":
@@ -174,6 +186,8 @@ public struct L18PublishScreen: View {
             Studio2VersionsScreen(state: state, params: params)
         case "studio2-place":
             Studio2PlaceScreen(state: state, params: params)
+        case "studio2-public":
+            Studio2PublicScreen(state: state, params: params)
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }

@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import SwiftUI
+import L05Journey
 
 @MainActor
 final class AppSession: ObservableObject {
@@ -649,7 +650,7 @@ final class AppSession: ObservableObject {
         change()
     }
 
-    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
+    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }; if let old = account?.id, let new = newValue?.id, old != new { PlayNodesFileCache.shared.removeAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
     /// Survives logout so the next positive id can be classified as a return or a switch. Not a credential.
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
@@ -7193,7 +7194,7 @@ final class AppSession: ObservableObject {
             invalidateSession: { [weak self] captured in
                 guard let self, self.complianceSession == captured else { return }
                 let step = self.retainedCompliance?.state.step, status = self.retainedCompliance?.state.status
-                if let step, step == .freshLogin || step == .completed, let id = self.account?.id { L19CityPetLive.accountDeleted(id) }
+                if let step, step == .freshLogin || step == .completed { PlayNodesFileCache.shared.removeAll(); if let id = self.account?.id { L19CityPetLive.accountDeleted(id) } }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: self.token)
                 if let step, (step == .freshLogin || step == .completed) {
                     self.retainedCompliance?.restorePostInvalidationConfirmation(step: step, status: status)
@@ -7651,7 +7652,7 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
-        MyDataCopyCleanup.purge() // st-data-copy: the data-copy file never outlives the account
+        MyDataCopyCleanup.purge(); PlayNodesFileCache.shared.removeAll() // st-data-copy: the data-copy file and the offline play copy never outlive the account
         retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending()
         weChatAuth.cancel()
@@ -7667,6 +7668,7 @@ final class AppSession: ObservableObject {
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear(); cachedSessionAccount?.clear()
         clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
+        QuestCertLabels.clearAll() // quest-cert: the device-kept story titles never outlive the account (sign-out and deletion)
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()

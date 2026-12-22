@@ -131,7 +131,7 @@ public struct PrivacyGuideSummaryPresentation: Equatable {
         PrivacyGuideSummaryItem(
             id: "play_records",
             title: "游玩记录与报错",
-            detail: "游玩中的章节进度、答题与提示次数、问题反馈和报错只用于修复与改进玩法；结局占比只按全城汇总展示；到点角色语音只在亮屏游玩时触发，角色消息与来电卡均为预设台词，合成配音会标注「AI 合成」。"
+            detail: "游玩中的章节进度、答题与提示次数、问题反馈和报错只用于修复与改进玩法；结局占比只按全城汇总展示；角色消息与来电卡均为预设台词，合成配音会标注「AI 合成」。"
         )
     ]
 
