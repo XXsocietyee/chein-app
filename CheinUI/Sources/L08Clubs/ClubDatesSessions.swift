@@ -113,19 +113,35 @@ enum ClubDatesSessions {
         }
     }
 
-    /// The months the page asks for: two back, this one and three ahead ("yyyy-MM", in the phone's calendar).
-    static func months(around now: Date, calendar: Calendar = .current) -> [String] {
+    /// The phone's zone in a Gregorian calendar: the server's month keys are Gregorian ("2026-12"), whatever calendar
+    /// the phone uses (Buddhist or Japanese would give "2569-12" / "0008-12").
+    static var phoneCalendar: Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = .current
+        return value
+    }
+
+    /// The months the page asks for: two back, this one and three ahead ("yyyy-MM", Gregorian, in the phone's zone).
+    static func months(around now: Date, calendar: Calendar = phoneCalendar) -> [String] {
         (-2...3).compactMap { offset in
             guard let date = calendar.date(byAdding: .month, value: offset, to: now) else { return nil }
             return monthKey(date, calendar: calendar)
         }
     }
 
-    /// The month key ("yyyy-MM") the page asked for when it read `date` (phone's calendar).
-    static func monthKey(_ date: Date, calendar: Calendar = .current) -> String? {
-        let parts = calendar.dateComponents([.year, .month], from: date)
+    /// The month key ("yyyy-MM") of `date`, always Gregorian (any other calendar is read as Gregorian in its zone).
+    static func monthKey(_ date: Date, calendar: Calendar = phoneCalendar) -> String? {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let parts = gregorian.dateComponents([.year, .month], from: date)
         guard let year = parts.year, let month = parts.month else { return nil }
         return String(format: "%04d-%02d", year, month)
+    }
+
+    /// The month an item was read for: the key it is kept under, not the phone's month of its date (an event on
+    /// 1 January 08:00 in Shanghai is still 31 December on a phone in the US).
+    static func readMonth(of id: String, in months: [String: [ClubDatesItem]]) -> String? {
+        months.first { $0.value.contains { $0.id == id } }?.key
     }
 
     /// The page state for a failed read: a known failure's state, or the error page.

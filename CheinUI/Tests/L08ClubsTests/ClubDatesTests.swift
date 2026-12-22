@@ -246,3 +246,29 @@ private func sessionsJSON(_ rows: String, clubID: String = "7", month: String = 
     #expect(!ClubDatesRules.canAdd(draft))
     #expect(ClubDatesRules.initialPicks([draft]).isEmpty)
 }
+
+// MARK: Which month is read again (review on #794, 16:58)
+
+@Test func clubDatesComingBackReadsTheMonthTheRowCameWith() throws {
+    // 1 January 08:00 in Shanghai is still 31 December in New York; the row came with "2027-01".
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    let newYear = try #require(ClubDatesSessions.item(row(51, "2027-01-01 08:00:00", zone: "Asia/Shanghai"), now: now))
+    let read: [String: [ClubDatesItem]] = ["2026-12": [], "2027-01": [newYear]]
+    #expect(ClubDatesSessions.readMonth(of: newYear.id, in: read) == "2027-01")
+    var us = Calendar(identifier: .gregorian)
+    us.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+    #expect(ClubDatesSessions.monthKey(try #require(newYear.event.start), calendar: us) == "2026-12")
+    #expect(ClubDatesSessions.readMonth(of: "nope", in: read) == nil)
+}
+
+@Test func clubDatesMonthKeysAreGregorian() throws {
+    var buddhist = Calendar(identifier: .buddhist)
+    buddhist.timeZone = shanghai
+    var japanese = Calendar(identifier: .japanese)
+    japanese.timeZone = shanghai
+    let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
+    #expect(ClubDatesSessions.monthKey(now, calendar: buddhist) == "2026-12")
+    #expect(ClubDatesSessions.monthKey(now, calendar: japanese) == "2026-12")
+    #expect(ClubDatesSessions.months(around: now, calendar: buddhist).first == "2026-10")
+    #expect(ClubDatesSessions.months(around: now).allSatisfy { $0.hasPrefix("202") })
+}

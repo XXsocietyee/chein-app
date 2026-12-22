@@ -751,7 +751,7 @@ struct ClubCalendarPage: View {
 
     /// One event page: the existing route to `club-event` with this event's id (review on #792).
     private func openEvent(_ item: ClubDatesItem) {
-        returningMonth = item.event.start.flatMap { ClubDatesSessions.monthKey($0) }
+        returningMonth = ClubDatesSessions.readMonth(of: item.id, in: sessionMonths)
         session.open("club-event", state: ClubDatesRules.eventState(item), clubID: club.id,
                      params: ["eventId": item.event.id, "clubId": club.id])
     }
