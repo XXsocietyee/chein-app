@@ -300,16 +300,16 @@ enum L18TopicSend {
 
     /// Our own words for a `publish-check` code; the server's text only for a code we don't know.
     static func problemWords(_ problem: L18TopicProblem) -> CheinCopy {
-        switch problem.code {
-        case L18TopicProblem.datesCode?, "SALE_DATES_MISSING"?, "SALE_END_MISSING"?, "SALE_END_AFTER_ROUTE_END"?, "SALE_END_PASSED"?:
+        switch problem.code ?? "" {
+        case L18TopicProblem.datesCode, "SALE_DATES_MISSING", "SALE_END_MISSING", "SALE_END_AFTER_ROUTE_END", "SALE_END_PASSED":
             return CheinCopy(zh: "有效期无效，请重试", en: "Dates not valid. Try again.")
-        case L18TopicProblem.clubCode?:
+        case L18TopicProblem.clubCode:
             return CheinCopy(zh: "请选择归属俱乐部", en: "Choose the owning club")
-        case "NODE_COUNTRY_REQUIRED"?:
+        case "NODE_COUNTRY_REQUIRED":
             return CheinCopy(zh: "请为节点选择地点", en: "Pick a place for the stop")
-        case "NODE_POSITION_OUTSIDE_COUNTRY"?, "NODE_POSITION_INVALID"?:
+        case "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID":
             return CheinCopy(zh: "节点位置无效，请重新选择地点", en: "This stop's place isn't valid. Pick it again.")
-        case "QUESTION_UNANSWERABLE"?:
+        case "QUESTION_UNANSWERABLE":
             return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
                              en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
         default:
@@ -319,14 +319,14 @@ enum L18TopicSend {
     }
 
     /// What the page opens for a code: the club row, a stop's place, a stop, or nothing.
-    enum ProblemPlace: Equatable { case club, place(stopID: String?), stop(stopID: String?), none }
+    enum ProblemPlace: Equatable { case club, place(stopID: String?), stop(stopID: String?), nothing }
 
     static func problemPlace(_ problem: L18TopicProblem) -> ProblemPlace {
-        switch problem.code {
-        case L18TopicProblem.clubCode?: return .club
-        case "NODE_COUNTRY_REQUIRED"?, "NODE_POSITION_OUTSIDE_COUNTRY"?, "NODE_POSITION_INVALID"?: return .place(stopID: problem.stopID)
-        case "QUESTION_UNANSWERABLE"?: return .stop(stopID: problem.stopID)
-        default: return .none
+        switch problem.code ?? "" {
+        case L18TopicProblem.clubCode: return .club
+        case "NODE_COUNTRY_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID": return .place(stopID: problem.stopID)
+        case "QUESTION_UNANSWERABLE": return .stop(stopID: problem.stopID)
+        default: return .nothing
         }
     }
 

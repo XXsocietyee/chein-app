@@ -370,7 +370,7 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "NODE_POSITION_OUTSIDE_COUNTRY", stopID: "s1001")) == .place(stopID: "s1001"))
     #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "NODE_POSITION_INVALID", stopID: "s1002")) == .place(stopID: "s1002"))
     #expect(L18TopicSend.problemPlace(L18TopicProblem(code: "QUESTION_UNANSWERABLE", stopID: "s1000")) == .stop(stopID: "s1000"))
-    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: L18TopicProblem.datesCode)) == .none)
+    #expect(L18TopicSend.problemPlace(L18TopicProblem(code: L18TopicProblem.datesCode)) == .nothing)
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: L18TopicProblem.datesCode)).zh == "有效期无效，请重试")
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: "SALE_CLUB_REQUIRED", message: "server")).zh == "请选择归属俱乐部")
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: "QUESTION_UNANSWERABLE")).en.hasPrefix("Players can't answer this stop yet."))

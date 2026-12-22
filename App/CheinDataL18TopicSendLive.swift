@@ -441,9 +441,9 @@ extension L18PublishLive {
         }
         // `sale.onSale` alone decides 已发布 (never `review.passed`); the next step names the rest.
         if status.sale?.onSale == true { return .published }
-        switch status.sale?.nextStepCode {
-        case "PRICING_NEEDED"?: return .pricingNeeded
-        case "RECRUITING"?: return .recruiting
+        switch status.sale?.nextStepCode ?? "" {
+        case "PRICING_NEEDED": return .pricingNeeded
+        case "RECRUITING": return .recruiting
         default: return .inReview
         }
     }

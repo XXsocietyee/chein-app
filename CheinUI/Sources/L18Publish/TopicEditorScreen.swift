@@ -6345,7 +6345,7 @@ extension TopicEditorScreen {
                 try? await Task.sleep(nanoseconds: 340_000_000)
                 beginNodeEdit(hit.0, hit.1)
             }
-        case .none:
+        case .nothing:
             break
         }
     }
