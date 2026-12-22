@@ -238,6 +238,11 @@ import SwiftUI
     }
 
     @ViewBuilder private var board: some View {
+        if !mixer.audioBefore.isEmpty {
+            // r17 L02, MP playkit-mixer 「播放这一段」: the clip with the missing track is what the player judges by.
+            Section { PlatformAudioHost(rawURL: mixer.audioBefore, scope: mediaScope, makeModel: makeAudio) }
+                .accessibilityIdentifier("playkit.mixer.play")
+        }
         Section {
             ForEach(mixer.tracks) { track in
                 HStack(spacing: CYSpacing.sm) {
