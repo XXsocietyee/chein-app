@@ -14,7 +14,6 @@ enum L19GamesContract {
         "theme-editor",
         "xmas-intro",
         "xmas-hunt"
-        , "studio2-games"
     ]
 }
 
