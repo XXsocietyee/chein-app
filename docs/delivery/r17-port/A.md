@@ -1,4 +1,4 @@
-STATUS: ready to compile df2c47eaf (merged since round 2; no lane A error so far)
+STATUS: ready to compile df2c47eaf (in round 4: core and cheinui show no lane A failure; waiting for appunit)
 
 # r17 port, lane A (L02 L06 L08 L04 L05 L01 L03 L07)
 
@@ -6,7 +6,7 @@ Branch `ui/r17-port-A`, cut from `ef699b748` (`ui/batch-team-1222`). Reference: 
 
 ## CI
 
-Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **No Swift test of this lane has run yet.** Only the CheinUI part is type-checked (owner's local check, CI.md round 3). New tests are in shards 01, 02 and 03, plus core and cheinui.
+Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC).  New tests are in shards 01, 02 and 03, plus core and cheinui.
 
 | Run | Result |
 |---|---|
@@ -14,6 +14,7 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **No Swi
 | [51107733509](https://github.com/XXsocietyee/chein-app/actions/runs/51107733509) round 1 on `ui/batch-r17-1222` | cancelled from outside, no result |
 | [51120119491](https://github.com/XXsocietyee/chein-app/actions/runs/51120119491) round 2 | cancelled from outside, no result |
 | [51122713090](https://github.com/XXsocietyee/chein-app/actions/runs/51122713090) round 3, contains this lane | failed on one lane C import before Core and App were built; no error for lane A |
+| [51134464431](https://github.com/XXsocietyee/chein-app/actions/runs/51134464431) round 4 at `783728bf5`, contains this lane | core: ran, 2 failures, none in lane A (`WP04OwnerDecisionGuardTests`, `R17L23DeadlineSettleTests`). cheinui: ran, only `RoutingTests` failed (official pages owned twice), not lane A. appunit 01-04: running at 19:22 UTC |
 
 ## How a player reaches each screen
 
@@ -36,7 +37,7 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **No Swi
 | L06 location off at the start | 我已在现场 · 开启定位 comes first | P1 recovery page | **Moved**; the P3 punch sheet already had it |
 | L06 inside 50 m | haptic and 你到了：X, once per stop, never arrives by itself | P1; P3 run map | **Moved** to P1, **ported** wording on P3 |
 | L08 lost entitlement / ended run | full-screen state with 返回 | P2 `PlayAdvancedView` | **Ported**. The journaled action keeps its normal recovery (the lane cleared it) |
-| L08 D20 check never arrived | the same check is sent again, at most 3 times, then released | P2 and P3 `PlayCheckRuntimeSection` | **Ported**; the station page had no check binding, so checks never showed on P2. Now bound |
+| L08 D20 check never arrived | nothing yet: the check card never appears | `PlayCheckRuntimeSection` (P2, P3) | **Resend rule ported and tested in Core, not visible. Needs an owner decision.** The card starts as an empty `Group`, so its `.task` never runs (EMPTY-GROUP.md row 33 on the batch branch). My first version of this table wrongly said checks now show on P2. The binding is in place; showing the card means moving that load to the station page, which adds a section players have never seen |
 | L08 story badges | 剧情徽章 as its own group | P4 L16 and L05 | **Moved**; also on the P3 wall |
 | L08 badge seen state | a code reused by two themes keeps two "new" marks | P3 `ObjectBadgeWallView` | **Ported**. The P4 pages have no "new" mark, so nothing to move |
 | L08 verdict colours | readable 答对 / 答错 on light looks | P3 (P2 sets no theme look) | **Ported**, and widened to kraft, which the lane's rule skipped. Checked by calculation: ≥ 4.5:1 on all six grounds |
@@ -67,5 +68,5 @@ Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **No Swi
 
 ## Known gaps
 
-- Nothing is compiled or seen on a device.
+- Nothing has been seen on a device.
 - The full-screen state offers 返回 only, not 去报名. After closing, the P1 list reads the server again and shows sign-up or the ending.
