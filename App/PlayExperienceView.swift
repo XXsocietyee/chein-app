@@ -210,13 +210,7 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         // r17-L33 (MP pages/play loadData keeps the route on an offline refresh): the last good read stays, with a retry.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if model.showsLastGoodRead {
-                OfflineCapsule(onRetry: { if model.phase != .submitting { Task { await model.load() } } })
-                    .padding(.horizontal, CYSpacing.lg)
-                    .accessibilityIdentifier("playx.lastGoodRead")
-            }
-        }
+        .modifier(PlayLastGoodReadBanner(model: model))
         .cyMotion(.smooth, value: playModeTransitionKey)
         .cyHaptic(.selection, trigger: chapterFilter)
         .environment(\.questifyCast, castModel?.context)
@@ -3340,6 +3334,21 @@ private struct HintReadyPulse: ViewModifier {
             .opacity(active && dimmed ? 0.45 : 1)
             .animation(active ? CYMotion.breathe : nil, value: dimmed)
             .onChange(of: active, initial: true) { _, on in dimmed = on }
+    }
+}
+
+/// r17-L33: the route kept from the last good read says it may be out of date and offers a re-read. Nothing is re-sent.
+private struct PlayLastGoodReadBanner: ViewModifier {
+    let model: PlayExperienceCoordinator
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            if model.showsLastGoodRead {
+                OfflineCapsule(onRetry: { Task { await model.load() } })
+                    .padding(.horizontal, CYSpacing.lg)
+                    .accessibilityIdentifier("playx.lastGoodRead")
+            }
+        }
     }
 }
 

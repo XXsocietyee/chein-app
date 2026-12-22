@@ -45,13 +45,10 @@ import UIKit
         self.manager = manager
         manager.delegate = self
         runsInBackground = background
-        manager.desiredAccuracy = Self.desiredAccuracy(background: background, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        applyAccuracy()
         if powerObserver == nil {
             powerObserver = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    guard let self, let manager = self.manager else { return }
-                    manager.desiredAccuracy = Self.desiredAccuracy(background: self.runsInBackground, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
-                }
+                MainActor.assumeIsolated { self?.applyAccuracy() }
             }
         }
         manager.activityType = .fitness
@@ -70,6 +67,10 @@ import UIKit
         case .denied, .restricted: Task { @MainActor [weak self] in self?.ledger.driverFailed(PlayExperienceError.disabled) }
         default: manager.startUpdatingLocation()
         }
+    }
+
+    private func applyAccuracy() {
+        manager?.desiredAccuracy = Self.desiredAccuracy(background: runsInBackground, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
     }
 
     func stopUpdates() {
