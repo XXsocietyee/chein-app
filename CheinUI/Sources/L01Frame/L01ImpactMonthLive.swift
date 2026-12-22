@@ -105,7 +105,7 @@ struct L01ImpactMonthLiveBody: View {
     }
 
     private var placesLine: Text {
-        let count = Text(" \(month.places) ").foregroundStyle(CheinColor.accent)
+        let count = Text(" \(month.places) ").foregroundStyle(CheinColor.textPrimary)
         if lang == .en {
             return Text("and visited") + count + Text(month.places == 1 ? "place" : "places")
         }
@@ -121,7 +121,7 @@ struct L01ImpactMonthLiveBody: View {
                         title: CheinCopy(zh: item.title.isEmpty ? "未命名路线" : item.title, en: item.title.isEmpty ? "Untitled route" : item.title),
                         value: CheinCopy(zh: "\(item.month)月\(item.day)日", en: "\(L01ImpactMonthLiveBody.monthName(item.month)) \(item.day)")
                     ) {
-                        G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up", tint: CheinColor.accent.opacity(0.32))
+                        G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up")
                     }
                 }
             }

@@ -534,7 +534,7 @@ struct ImpactMonthPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinRadius.s)
                     .accessibilityAddTraits(.isHeader)
-                // `.r5-kick`: the month in accent
+                // `.r5-kick`: the month line in grey
                 G1BKicker(text: dateLine)
                 if let live {
                     liveBody(live)
@@ -685,7 +685,7 @@ struct ImpactMonthPage: View {
     }
 
     private var heroShops: Text {
-        let count = Text(" \(month.shops) ").foregroundStyle(CheinColor.accent)
+        let count = Text(" \(month.shops) ").foregroundStyle(CheinColor.textPrimary)
         if lang == .en {
             return count + Text("independent \(month.shops == 1 ? "shop" : "shops") supported")
         }
@@ -875,7 +875,7 @@ struct ImpactMonthPage: View {
 
     private func walkRow(_ title: CheinCopy, _ date: CheinCopy) -> some View {
         G1BRow(title: title, value: date, action: { session.open(CheinLink.to("roam-history")) }) {
-            G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up", tint: CheinColor.accent.opacity(0.32))
+            G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up")
         }
     }
 
@@ -1254,12 +1254,12 @@ struct ImpactMemoryPage: View {
         return Button { select(selected ? nil : id) } label: {
             Group {
                 if mine {
-                    // `.imp-dot.me i`: 12 pt turned seal square; pending finds are hollow with a gold ring
+                    // `.imp-dot.me i`: 12 pt turned white square; pending finds are hollow
                     G1BMemorySeal(size: 12, pending: pending)
                 } else {
-                    // `.imp-dot i`: 7 pt gold dot at 60 %
+                    // `.imp-dot i`: 7 pt grey dot (other people's finds)
                     Circle()
-                        .fill(G1BTone.gold.opacity(0.6))
+                        .fill(CheinColor.textSecondary)
                         .frame(width: 7, height: 7)
                 }
             }
@@ -1304,14 +1304,14 @@ struct ImpactMemoryPage: View {
         }
     }
 
-    /// `.imp-pop`: card surface, 28 heavy year (accent for yours, gold for the community), 15 / 13 text.
+    /// `.imp-pop`: card surface, 28 heavy year (textPrimary for yours, grey for the community), 15 / 13 text.
     private func popCard(year: Int, title: CheinCopy, detail: CheinCopy, mine: Bool) -> some View {
         HStack(spacing: 14) {
             Text(verbatim: "\(year)")
                 .font(.chein(.title1, weight: .heavy))
                 .tracking(-1)
                 .monospacedDigit()
-                .foregroundStyle(mine ? CheinColor.accent : G1BTone.gold)
+                .foregroundStyle(mine ? CheinColor.textPrimary : CheinColor.textSecondary)
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(title).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
                 L01Text(detail).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
@@ -1325,14 +1325,12 @@ struct ImpactMemoryPage: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// `.imp-legend`: seal square · gold dot · gold ring square, 13 ink2.
+    /// `.imp-legend`: white square · grey dot · hollow square, 13 ink2 (the same marks as the map).
     private var legend: some View {
         L01ImpactFlow(spacing: 18) {
             legendItem(CheinCopy(zh: "你的发现", en: "Your finds")) { G1BMemorySeal(size: 9, ring: false) }
-            legendItem(CheinCopy(zh: "其他玩家", en: "Other players")) { Circle().fill(G1BTone.gold.opacity(0.7)).frame(width: 9, height: 9) }
-            legendItem(CheinCopy(zh: "待确认", en: "Pending")) {
-                CheinRadius.continuous(2).strokeBorder(G1BTone.gold, lineWidth: 1.5).frame(width: 9, height: 9)
-            }
+            legendItem(CheinCopy(zh: "其他玩家", en: "Other players")) { Circle().fill(CheinColor.textSecondary).frame(width: 9, height: 9) }
+            legendItem(CheinCopy(zh: "待确认", en: "Pending")) { G1BMemorySeal(size: 9, pending: true, ring: false) }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -1344,7 +1342,7 @@ struct ImpactMemoryPage: View {
         }
     }
 
-    /// `上海的年轮`: `.r5-card` with gold community columns, your finds in accent, a two-line grid.
+    /// `上海的年轮`: `.r5-card` with grey community columns, your finds in textPrimary, a two-line grid.
     private var histogram: some View {
         let mineCounts = decades.map { decade in mine.filter { $0.year >= decade && $0.year < decade + 10 }.count }
         let communityCounts = decades.map { decade in L01Fixtures.community.filter { $0.year >= decade && $0.year < decade + 10 }.count }
@@ -1360,13 +1358,13 @@ struct ImpactMemoryPage: View {
                         let mineShare = CGFloat(mineCounts[i]) / CGFloat(maxBar)
                         ZStack(alignment: .bottom) {
                             UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, topTrailing: top), style: .continuous)
-                                .fill(G1BTone.gold.opacity(0.38))
+                                .fill(CheinColor.textSecondary.opacity(0.38))
                                 .frame(height: height * total)
                                 .scaleEffect(x: 1, y: grown || reduce ? 1 : 0.001, anchor: .bottom)
                                 .animation(reduce ? nil : CheinMotion.push.delay(Double(i) * L01ImpactTime.histStagger), value: grown)
                             if mineCounts[i] > 0 {
                                 UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, topTrailing: top), style: .continuous)
-                                    .fill(CheinColor.accent)
+                                    .fill(CheinColor.textPrimary)
                                     .frame(height: height * mineShare)
                             }
                         }

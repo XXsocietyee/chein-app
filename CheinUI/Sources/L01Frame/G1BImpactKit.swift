@@ -17,14 +17,14 @@ enum G1BMetrics {
     static let barsHeight: CGFloat = 84
 }
 
-/// `.r5-kick`: 13 semibold accent line under the large title.
+/// `.r5-kick`: 13 semibold grey line under the large title (U3 12-22: not accent; impact-month only).
 struct G1BKicker: View {
     let text: CheinCopy
 
     var body: some View {
         L01Text(text)
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(CheinColor.accent)
+            .foregroundStyle(CheinColor.textSecondary)
             .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -248,7 +248,8 @@ struct G1BStats: View {
     }
 }
 
-/// `.imp-chart`: 每日距离 card — header, rounded accent columns on a 2-line grid, today ringed, date labels.
+/// `.imp-chart`: 每日距离 card — header, rounded columns in my own ink (textPrimary) on a 2-line grid, today
+/// outlined in the same ink (an outline, not a second colour), date labels. Used by impact-month only.
 struct G1BDailyChart: View {
     let title: CheinCopy
     let daily: [Double]
@@ -319,13 +320,13 @@ struct G1BDailyChart: View {
                     let value = daily[day]
                     let share = value > 0 ? max(0.08, value / maxValue) : 0
                     UnevenRoundedRectangle(cornerRadii: .init(topLeading: 4, bottomLeading: 1, bottomTrailing: 1, topTrailing: 4), style: .continuous)
-                        .fill(value > 0 ? CheinColor.accent : CheinColor.textPrimary.opacity(0.12))
+                        .fill(value > 0 ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.12))
                         .frame(maxWidth: .infinity)
                         .frame(height: value > 0 ? max(3, G1BMetrics.barsHeight * CGFloat(share)) : 3)
                         .overlay {
                             if day == today && value > 0 {
                                 UnevenRoundedRectangle(cornerRadii: .init(topLeading: 6, bottomLeading: 3, bottomTrailing: 3, topTrailing: 6), style: .continuous)
-                                    .stroke(CheinColor.accent, lineWidth: 1.5)
+                                    .stroke(CheinColor.textPrimary, lineWidth: 1.5)
                                     .padding(-3.5)
                             }
                         }
@@ -371,8 +372,8 @@ extension View {
     }
 }
 
-/// `.imp-dot.me i` / `.imp-tl i`: a player's find as a tiny turned seal square (seal red, on-seal ring);
-/// pending finds are hollow with a gold inner ring (`.p`).
+/// `.imp-dot.me i` / `.imp-tl i`: my find as a tiny turned white square (textPrimary, a ground-coloured ring
+/// keeps it off the map); pending finds are hollow (`.p`). impact-month and impact-memory only.
 struct G1BMemorySeal: View {
     var size: CGFloat = 12
     var pending = false
@@ -380,15 +381,15 @@ struct G1BMemorySeal: View {
 
     var body: some View {
         CheinRadius.continuous(size * 0.22)
-            .fill(pending ? CheinColor.ground : CheinPalette.player.seal)
+            .fill(pending ? CheinColor.ground : CheinColor.textPrimary)
             .overlay {
                 if pending {
-                    CheinRadius.continuous(size * 0.22).strokeBorder(G1BTone.gold, lineWidth: 1.5)
+                    CheinRadius.continuous(size * 0.22).strokeBorder(CheinColor.textPrimary, lineWidth: 1.5)
                 }
             }
             .background {
                 if ring && !pending {
-                    CheinRadius.continuous(size * 0.3).fill(G1BTone.onSeal).padding(-1.5)
+                    CheinRadius.continuous(size * 0.3).fill(CheinColor.ground).padding(-1.5)
                 }
             }
             .frame(width: size, height: size)
