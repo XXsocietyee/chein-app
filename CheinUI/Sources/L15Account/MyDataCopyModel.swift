@@ -211,6 +211,8 @@ public enum MyDataCopyErrorCode: String, Sendable, Equatable, CaseIterable {
     case expired = "DATA_COPY_EXPIRED"
     case downloadLimit = "DATA_COPY_DOWNLOAD_LIMIT"
     case tooLarge = "DATA_COPY_TOO_LARGE"
+    /// The file can only be downloaded in the session that gave the proof.
+    case otherSession = "DATA_COPY_OTHER_SESSION"
 
     /// The one action that helps.
     public enum Remedy: Sendable, Equatable {
@@ -225,7 +227,7 @@ public enum MyDataCopyErrorCode: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .featureOff, .requestLimit: return .none
         case .loginRequired: return .signIn
-        case .requestIDInvalid, .smsFailed, .wechatFailed, .notFound, .expired, .downloadLimit: return .requestAgain
+        case .requestIDInvalid, .smsFailed, .wechatFailed, .notFound, .expired, .downloadLimit, .otherSession: return .requestAgain
         case .tooLarge: return .contactSupport
         }
     }

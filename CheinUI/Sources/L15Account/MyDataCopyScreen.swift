@@ -344,6 +344,11 @@ struct MyDataCopyScreen: View {
         if code == .loginRequired { phase = .signedOut; line = nil; return }
         line = Line(text: MyDataCopyCopy.line(code), isError: true, remedy: code.remedy)
         if code == .requestLimit { requestBlocked = true }
+        if code == .otherSession, case .ready(_, let offered) = phase {
+            // This copy belongs to another session: back to A2 with 申请副本, the line says why.
+            phase = .apply(offered: offered)
+            return
+        }
         if code.remedy == .requestAgain, case .ready(let status, let offered) = phase, code != .requestIDInvalid,
            code != .smsFailed, code != .wechatFailed {
             // 重新申请 is the main button now.
@@ -422,6 +427,7 @@ enum MyDataCopyCopy {
         case .expired: return C("这份副本已过期", "This copy has expired")
         case .downloadLimit: return C("下载次数用完了", "No downloads left")
         case .tooLarge: return C("资料太多，没法直接下载，请联系客服", "Too much data to download here. Please contact support.")
+        case .otherSession: return C("这份副本只能在申请时登录的设备上下载，请重新申请", "This copy can only be downloaded where it was requested. Request a new one.")
         }
     }
 

@@ -113,6 +113,8 @@ private func json(_ object: [String: Any]) -> Data {
     #expect(MyDataCopyErrorCode.loginRequired.remedy == .signIn)
     #expect(MyDataCopyErrorCode.requestLimit.remedy == .none)
     #expect(MyDataCopyErrorCode.expired.remedy == .requestAgain)
+    #expect(MyDataCopyErrorCode.otherSession.remedy == .requestAgain)
+    #expect(MyDataCopyFile.check(json(["code": 403, "errorCode": "DATA_COPY_OTHER_SESSION"])) == .failure(MyDataCopyFailure(errorCode: "DATA_COPY_OTHER_SESSION")))
 }
 
 @Test func entryNeedsSwitchSignInAndAProof() {
