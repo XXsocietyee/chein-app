@@ -137,8 +137,6 @@ struct ClubDetailPage: View {
         if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
 
-    /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
-    /// state), every other lane's page through `CheinRoutedPage` with the prototype's params.
     /// A live 活动 row is a club theme (`api/club/topics`), not an event: `activity/info` answers 活动不存在 for its id
     /// (QA-372). MP detail `goTopic` sends a manager to the project page instead, but `club-topic-detail` has no live
     /// read yet, so everyone gets the theme page.
@@ -150,6 +148,8 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
+    /// state), every other lane's page through `CheinRoutedPage` with the prototype's params.
     private func go(_ page: String, state: String = "normal", params: [String: String] = [:]) {
         let id = CheinLink.to(page)
         if L08DtLane.pages.contains(id) {
