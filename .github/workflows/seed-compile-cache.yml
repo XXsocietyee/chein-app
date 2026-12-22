@@ -1,0 +1,54 @@
+name: Seed the compile cache
+# Must be on `main` and be started there: caches saved on the default branch are the only ones every branch can read.
+#   gh workflow run seed-compile-cache.yml --ref main -f ref=ui/preview-1220
+# Start it after `ui/preview-1220` moved. It builds that code from scratch once and saves the compile results, which
+# cheinui-compile.yml and host-parity-shots.yml then reuse. Release archives never use them (scripts/release/archive.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch to compile: ui/preview-1220 or a ui/batch-* branch'
+        required: true
+        default: ui/preview-1220
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 100
+    steps:
+      - name: Only reviewed integration branches may fill the shared cache
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          case "$REF" in ui/preview-1220|ui/batch-*) ;; *) echo "::error::$REF is not an integration branch"; exit 1 ;; esac
+          git check-ref-format --branch "$REF"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
+      - name: Generate project
+        run: python3 tools/generate_project.py
+      # Same settings and folder names as the two workflows, otherwise their builds would not match these results.
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -project Questify.xcodeproj -scheme Questify \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build 2>&1 \
+            | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+      - name: Build CheinHost
+        run: |
+          set -o pipefail
+          xcodebuild -project CheinHost/CheinHost.xcodeproj -scheme CheinHost \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-Host \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build 2>&1 \
+            | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+          du -sh CompileCache
+      - uses: actions/cache/save@v4
+        with:
+          path: CompileCache
+          key: cas-${{ runner.os }}-${{ github.run_id }}

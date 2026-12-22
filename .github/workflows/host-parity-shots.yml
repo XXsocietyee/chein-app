@@ -128,17 +128,19 @@ jobs:
           echo "system appearance: $(xcrun simctl ui "$udid" appearance)"
           echo "appearance=$look" >> "$GITHUB_OUTPUT"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      # Shared compile results, saved only by seed-compile-cache.yml on `main`. See cheinui-compile.yml.
+      - uses: actions/cache/restore@v4
         with:
-          path: DerivedData-Host
-          key: host-dd-${{ runner.os }}-${{ github.sha }}
-          restore-keys: host-dd-${{ runner.os }}-
+          path: CompileCache
+          key: cas-${{ runner.os }}-${{ github.sha }}
+          restore-keys: cas-${{ runner.os }}-
       - name: Build CheinHost
         run: |
           set -o pipefail
           xcodebuild -project CheinHost/CheinHost.xcodeproj -scheme CheinHost -configuration Debug \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData-Host \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build 2>&1 \
             | tee host.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" host.log
       - name: Errors (one per line)

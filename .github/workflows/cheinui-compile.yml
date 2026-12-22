@@ -29,11 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
-      - uses: actions/cache@v4
+      # Compile results that every branch can reuse. They are looked up by file content, so a fresh checkout still
+      # matches. Only seed-compile-cache.yml on `main` saves them: GitHub lets a branch read its own caches and those
+      # of the default branch, nothing else. Without a seed this step finds nothing and the build is a full one.
+      - uses: actions/cache/restore@v4
         with:
-          path: DerivedData-App
-          key: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
-          restore-keys: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-
+          path: CompileCache
+          key: cas-${{ runner.os }}-${{ github.sha }}
+          restore-keys: cas-${{ runner.os }}-
       - name: Generate project
         run: python3 tools/generate_project.py
       - name: Build app (iOS Simulator, no signing)
@@ -41,7 +44,8 @@ jobs:
           set -o pipefail
           xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -project Questify.xcodeproj -scheme Questify \
             -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build 2>&1 \
             | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" app.log
       # QA installs this exact build on its simulators instead of building locally. No secrets reach this job, so the app
@@ -62,7 +66,8 @@ jobs:
           if xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Debug \
               -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
               CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$team" \
-              ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build > sign.log 2>&1 \
+              ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+              COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$PWD/CompileCache" build > sign.log 2>&1 \
             && codesign --verify --deep "$products/Questify.app" \
             && xcrun segedit "$products/Questify.app/Questify" -extract __TEXT __entitlements ent.plist \
             && grep -q "$team.invalid.example.questify.ios" ent.plist; then
