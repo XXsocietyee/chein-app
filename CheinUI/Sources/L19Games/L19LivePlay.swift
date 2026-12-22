@@ -15,16 +15,14 @@ struct L19LivePlay: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
-                    if let team = model.liveTeamEntry() {
-                        HStack(spacing: CheinSpace.side) {
-                            Spacer(minLength: 0)
-                            team
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                    }
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
-                            .accessibilityIdentifier("play.live.progress")
+                        // r17 L15: the 队伍 chip sits on the progress line, so while it is hidden it takes no row of its own.
+                        HStack(alignment: .center, spacing: CheinSpace.side) {
+                            L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
+                                .accessibilityIdentifier("play.live.progress")
+                            Spacer(minLength: 0)
+                            if let team = model.liveTeamEntry() { team }
+                        }
                         if read.playUntil != nil {
                             TimelineView(.periodic(from: .now, by: 30)) { timeline in
                                 if let minutes = L19EndCountdown.minutesLeft(until: read.playUntil, now: timeline.date) {
