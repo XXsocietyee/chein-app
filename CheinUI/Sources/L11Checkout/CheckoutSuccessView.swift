@@ -2,6 +2,7 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -49,7 +50,8 @@ struct CheckoutSuccessView: View {
         }
         .l11Nav(title: "", showsBack: false, showsTitle: false, back: {}) { done }
         .onAppear {
-            if code == nil { code = Self.qr(orderNumber) }
+            // The order number is not an entry code: only a sample build draws a picture of it.
+            if code == nil, Self.stub(samples: CheinData.samplesAllowed) == .picture { code = Self.qr(orderNumber) }
             stamped = true
             NotificationCenter.default.post(name: Notification.Name("u3.push.ask.success"), object: nil, userInfo: ["moment": free ? "signedUp" : "bought", "event": activity.name.text(lang), "detail": activity.meeting.text(lang), "when": activity.dateShort.text(lang)])
         }
@@ -125,6 +127,9 @@ struct CheckoutSuccessView: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 tear
+                if Self.stub(samples: CheinData.samplesAllowed) == .inWallet {
+                    walletStub
+                } else {
                 VStack(spacing: 10) {
                     Group {
                         if let code {
@@ -151,6 +156,7 @@ struct CheckoutSuccessView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 20)
                 .padding(.bottom, 22)
+                }
             }
             .background(CheinPaper.card)
             .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
@@ -170,6 +176,34 @@ struct CheckoutSuccessView: View {
         .padding(.top, 24)
         .accessibilityLabel(t("查看入场码", "View entry code"))
         .accessibilityHint(t("打开票夹", "Opens the wallet"))
+    }
+
+    /// What the ticket's stub shows. Without samples there is no scannable code here: the real one lives in 票夹.
+    enum Stub: Equatable { case picture, inWallet }
+
+    static func stub(samples: Bool) -> Stub { samples ? .picture : .inWallet }
+
+    /// The stub without a code picture: one line and the way to the ticket (the whole card opens 票夹).
+    private var walletStub: some View {
+        VStack(spacing: 10) {
+            Text(t("入场码在票夹里", "Your entry code is in the wallet"))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                Text(t("打开票夹", "Open wallet"))
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink2)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 22)
     }
 
     private func field(_ title: String, _ value: String) -> some View {
@@ -221,12 +255,7 @@ struct CheckoutSuccessView: View {
                     separator: true,
                     action: { store.go(CheinLink.to("order-list")) }
                 )
-                L11KVRow(title: t("参与人", "Guest"), value: names, separator: true, action: {
-                    store.go(CheinLink.to("participant-pick"))
-                })
-                L11KVRow(title: t("集合点", "Meet at"), value: activity.meeting.text(lang), separator: true, action: {
-                    store.go(CheinLink.to("roam-map"))
-                })
+                // 参与人 and 集合点 are on the ticket above: the order keeps its number and the amount.
             }
         }
     }
@@ -238,9 +267,7 @@ struct CheckoutSuccessView: View {
                 CheinPaperRow(t("和队友一起出发", "Go with teammates"), titleWeight: .semibold, action: {
                     store.go(CheinLink.to("team-create"))
                 }) { CheinPaperLeadIcon("person.2.fill") }
-                CheinPaperRow(t("添加到日历", "Add to Calendar"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("已添加到日历", "Added to Calendar"))
-                }) { CheinPaperLeadIcon("calendar") }
+                // 添加到日历 removed: the page knows no start date, and a toast alone added nothing.
                 CheinPaperRow(t("分享给朋友", "Share with friends"), separator: 70, titleWeight: .semibold, action: {
                     store.openShare()
                 }) { CheinPaperLeadIcon("square.and.arrow.up") }
