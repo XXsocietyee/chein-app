@@ -551,3 +551,28 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     #expect(before != L21StudioPrint.key(face: .code("AB3C9D"), hasPicture: true, lang: .en))
     #expect(before == L21StudioPrint.key(face: .code("AB3C9D"), hasPicture: true, lang: .zh))
 }
+
+// MARK: review 788 · 9 · 清空 clears everything
+
+@MainActor @Test func clearingTheDraftClearsTimeAndAssets() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-clear-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let flow = L21StudioFlow(initial: "details", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: false,
+                             builder: L21StudioBuilder())
+    var draft = filledDraft()
+    draft.model = nil
+    draft.modelAssetID = 100
+    draft.thumbnailAssetID = 101
+    draft.itemID = 42
+    draft.version = 3
+    flow.draft = draft
+    flow.clearDraft()
+    #expect(flow.draft.name.isEmpty)
+    #expect(flow.draft.story.isEmpty)
+    #expect(flow.draft.when.kind == .always)
+    #expect(flow.draft.modelAssetID == nil)
+    #expect(flow.draft.thumbnailAssetID == nil)
+    #expect(flow.draft.itemID == 42)
+    #expect(flow.draft.version == 3)
+    #expect(flow.message(.noPermission) == "只有店主和店长能做")
+}

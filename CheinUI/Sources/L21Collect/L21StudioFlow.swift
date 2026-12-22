@@ -266,6 +266,19 @@ import Foundation
         if case .done = builder.phase { builder.reset() }
     }
 
+    /// 清空: text, time, files and the asset ids go; the server item (if any) keeps its id and version.
+    func clearDraft() {
+        giveUpFiles()
+        candidate = nil
+        var fresh = L21StudioDraft(today: L21StudioDay(now(), in: zone))
+        fresh.itemID = draft.itemID
+        fresh.version = draft.version
+        draft = fresh
+        flaggedFields = []
+        textRejected = nil
+        save()
+    }
+
     func use(model: L21StudioModelFile) {
         draft.model = model
         draft.modelAssetID = nil
@@ -338,7 +351,7 @@ import Foundation
         switch failure {
         case .notOpen: return lang("还没开放", "Not open yet")
         case .signedOut: return lang("先登录", "Sign in first")
-        case .noPermission: return lang("只有店主能做", "Only the owner can do this")
+        case .noPermission: return lang("只有店主和店长能做", "Only the owner or a manager can do this")
         case .textRejected(let m), .mediaInvalid(let m), .badRequest(let m), .server(let m): return m
         case .limitReached: return lang("一家店最多 6 件", "A shop can have 6 at most")
         case .stateConflict, .versionConflict, .notFound: return lang("这件刚在别处改过，已重新读取", "It was changed elsewhere; read again")

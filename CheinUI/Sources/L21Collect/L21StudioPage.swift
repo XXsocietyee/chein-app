@@ -314,9 +314,7 @@ struct L21StudioPage: View {
         }
         .confirmationDialog(t("清空这份草稿？", "Clear this draft?"), isPresented: $confirmClear, titleVisibility: .visible) {
             Button(t("清空", "Clear"), role: .destructive) {
-                flow.draft.name = ""
-                flow.draft.story = ""
-                flow.giveUpFiles()
+                flow.clearDraft()
                 flow.state = "f-empty"
             }
         }
