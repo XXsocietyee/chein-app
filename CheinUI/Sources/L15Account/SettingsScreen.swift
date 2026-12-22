@@ -80,11 +80,11 @@ struct SettingsScreen: View {
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
                 AccountGroup(rise: 2) {
-                    AccountToggleRow(title: C("活动提醒", "Event reminders"), subtitle: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
+                    AccountToggleRow(title: C("活动提醒", "Event reminders"), hint: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
                     AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: CheinPaper.discGreen)
                     AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: .orange)
                     AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: CheinPaper.discPink)
-                    AccountToggleRow(title: C("触感反馈", "Haptics"), subtitle: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
+                    AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
                 }
                 AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                 AccountSectionTitle(title: C("通用", "General"))
@@ -270,7 +270,7 @@ struct SettingsScreen: View {
             scheduleLeave()
             return nil
         }
-        return C("退出失败，请稍后重试", "Couldn’t sign out. Try again later")
+        return C("退出失败，请重试", "Couldn’t sign out. Try again")
     }
 
     private func scheduleLeave() {
@@ -409,19 +409,19 @@ private struct HowToSheet: View {
 
     private var stepToasts: [CheinCopy] {
         [
-            C("第 1 步：选一条主题路线", "Step 1: Pick a themed route"),
-            C("第 2 步：报名并拿到票", "Step 2: Sign up and get your ticket"),
-            C("第 3 步：到点打卡、解谜", "Step 3: Check in and solve puzzles on time"),
-            C("第 4 步：点亮城市", "Step 4: Light up the city")
+            C("第 1 步：选一条路线", "Step 1: Pick a route"),
+            C("第 2 步：报名拿票", "Step 2: Get a ticket"),
+            C("第 3 步：到点打卡", "Step 3: Check in"),
+            C("第 4 步：盖下城市印章", "Step 4: Collect city stamps")
         ]
     }
 
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
-            ("point.topleft.down.to.point.bottomright.curvepath", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
-            ("ticket", C("报名并拿到票", "Sign up and get your ticket"), C("票夹里的票就是你的入场凭证", "The tickets in your wallet are your entry pass")),
-            ("location.north", C("到点打卡、解谜", "Check in and solve puzzles on time"), C("按线索走到地点，完成任务获得积分", "Follow the clues to each place and complete tasks to earn points")),
-            ("medal", C("点亮城市", "Light up the city"), C("收集徽章与邮票，在成长中心查看足迹", "Collect badges and stamps. See your footprints in Growth Center"))
+            ("point.topleft.down.to.point.bottomright.curvepath", C("选一条路线", "Pick a route"), C("主题或附近活动", "Themes or nearby events")),
+            ("ticket", C("报名拿票", "Get a ticket"), C("票夹里出示入场", "Show it from Tickets at entry")),
+            ("location.north", C("到点打卡", "Check in"), C("按线索走、解谜得分", "Follow clues, solve puzzles, score")),
+            ("medal", C("盖下城市印章", "Collect city stamps"), C("护照里收集每一枚", "Keep each one in your passport"))
         ]
     }
 
