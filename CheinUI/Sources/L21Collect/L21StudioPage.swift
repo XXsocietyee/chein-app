@@ -66,6 +66,8 @@ struct L21StudioPage: View {
             await loadPicture()
         }
         .onChange(of: builder.phase) { _, phase in
+            // Someone else's build (another account or shop on this phone) is not this page's.
+            guard flow.ownsBuild else { return }
             switch phase {
             case .done:
                 flow.takeBuilt()
@@ -123,7 +125,7 @@ struct L21StudioPage: View {
         #if os(iOS) && canImport(RealityKit) && !targetEnvironment(simulator)
         if flow.canScan {
             L21StudioCaptureView(title: t("招牌收藏品", "Signature collectible"), sessions: flow.filesRoot, leave: { leave() }, finished: { folder in
-                builder.build(folder: folder)
+                builder.build(folder: folder, key: flow.storeKey)
                 flow.state = "processing"
             }, report: { flow.state = $0 }, importFile: { importing = true })
         } else {
@@ -243,7 +245,7 @@ struct L21StudioPage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(.white.opacity(0.65))
                 Button(t("再扫一次", "Scan again")) {
-                    builder.discard()  // only the failed scan; the draft's model stays
+                    flow.discardBuild()  // only the failed scan; the draft's model stays
                     flow.state = flow.canScan ? "intro" : "no-lidar"
                 }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))

@@ -54,16 +54,19 @@ enum L21StudioCaptureSupport {
     @Published private(set) var progress: Double = 0
     /// The capture folder being built (pictures, checkpoint, model).
     private(set) var folder: URL?
+    /// Whose build this is (account + shop): another account or shop sees no build at all.
+    private(set) var key: String?
     private var work: Task<Void, Never>?
 
     var isBuilding: Bool { phase == .building }
 
     /// `folder` holds `Images/` and `Checkpoint/`; the model is written next to them as `model.usdz`.
-    func build(folder: URL) {
+    func build(folder: URL, key: String?) {
         work?.cancel()
         phase = .building
         progress = 0
         self.folder = folder
+        self.key = key
         let images = folder.appendingPathComponent("Images", isDirectory: true)
         let checkpoint = folder.appendingPathComponent("Checkpoint", isDirectory: true)
         let output = folder.appendingPathComponent("model.usdz")
@@ -107,6 +110,7 @@ enum L21StudioCaptureSupport {
         phase = .idle
         progress = 0
         folder = nil
+        key = nil
     }
 
     /// A build nobody wants (failed, or scanned again): its pictures and model go, nothing else.
@@ -117,9 +121,10 @@ enum L21StudioCaptureSupport {
 
     #if DEBUG
     /// Tests: a finished or failed build without a camera.
-    func setForTests(_ phase: Phase, folder: URL? = nil) {
+    func setForTests(_ phase: Phase, folder: URL? = nil, key: String? = nil) {
         self.phase = phase
         self.folder = folder
+        self.key = key
     }
     #endif
 }

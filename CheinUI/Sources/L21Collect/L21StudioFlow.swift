@@ -103,9 +103,20 @@ import Foundation
     @Published var candidate: L21StudioModelFile?
     let builder: L21StudioBuilder
 
+    /// The running or finished build belongs to this account and shop.
+    var ownsBuild: Bool { builder.key != nil && builder.key == storeKey }
+
+    /// The builder's phase as this account and shop see it: someone else's build is `idle` here (and goes on for them).
+    var myBuild: L21StudioBuilder.Phase { ownsBuild ? builder.phase : .idle }
+
+    /// A failed or unwanted build of mine: only its folder goes.
+    func discardBuild() {
+        if ownsBuild { builder.discard() }
+    }
+
     /// A model finished while the shop was on other pages: it is waiting for 用这个.
     func takeBuilt() {
-        guard case .done(let url) = builder.phase else { return }
+        guard case .done(let url) = myBuild else { return }
         let relative = L21StudioFiles.relativePath(of: url)
         guard candidate?.relativePath != relative, draft.model?.relativePath != relative else { return }
         let bytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
@@ -115,7 +126,7 @@ import Foundation
     /// Where a new collectible starts: a build that went on while the shop was away, else the camera on a phone that
     /// can scan, the file picker otherwise.
     var startPage: String {
-        switch builder.phase {
+        switch myBuild {
         case .building: return "processing"
         case .done: takeBuilt(); return "preview"
         case .failed: return "process-error"
@@ -237,7 +248,7 @@ import Foundation
     /// After sending: the files go, the draft goes.
     private func sent() {
         L21StudioFiles.removeAll(in: filesRoot)
-        builder.reset()
+        if ownsBuild { builder.reset() }
         if let storeKey { store.clear(storeKey) }
         let today = L21StudioDay(now(), in: zone)
         draft = L21StudioDraft(today: today)
@@ -246,7 +257,7 @@ import Foundation
     /// The person gives up the scan or the file: pictures and models go; typed text stays.
     func giveUpFiles() {
         L21StudioFiles.removeAll(in: filesRoot)
-        builder.reset()
+        if ownsBuild { builder.reset() }
         draft.model = nil
         draft.thumbnailPath = nil
         save()
@@ -259,14 +270,14 @@ import Foundation
         use(model: new)
         candidate = nil
         // The finished build is now the draft's model: keep its folder, forget the build.
-        if case .done = builder.phase { builder.reset() }
+        if case .done = myBuild { builder.reset() }
     }
 
     /// 再扫一次 / 换一个文件 on a model not chosen yet: only that model goes; the draft's model stays.
     func dropCandidate() {
         if let candidate { L21StudioFiles.removeFolder(of: candidate) }
         candidate = nil
-        if case .done = builder.phase { builder.reset() }
+        if case .done = myBuild { builder.reset() }
     }
 
     /// 清空: text, time, files and the asset ids go; the server item (if any) keeps its id and version.

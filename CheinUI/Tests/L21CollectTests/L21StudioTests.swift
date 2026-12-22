@@ -411,14 +411,15 @@ private func sentBack(modelReview: String = "APPROVED", thumbnailReview: String 
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-built-" + UUID().uuidString, isDirectory: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let builder = L21StudioBuilder()
-    builder.setForTests(.done(L21StudioFiles.root.appendingPathComponent("scan-1/model.usdz")))
+    builder.setForTests(.done(L21StudioFiles.root.appendingPathComponent("scan-1/model.usdz")), key: "a1-5")
     let flow = L21StudioFlow(initial: "normal", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: true, builder: builder)
+    flow.open(key: "a1-5")
     #expect(flow.startPage == "preview")
     #expect(flow.candidate?.relativePath == "scan-1/model.usdz")
     #expect(flow.draft.model == nil)
-    builder.setForTests(.failed)
+    builder.setForTests(.failed, key: "a1-5")
     #expect(flow.startPage == "process-error")
-    builder.setForTests(.building)
+    builder.setForTests(.building, key: "a1-5")
     #expect(flow.startPage == "processing")
     builder.setForTests(.idle)
     #expect(flow.startPage == "intro")
@@ -636,3 +637,26 @@ private func picture(clearCorners: Bool, alpha: Bool) -> CGImage {
     L21StudioFiles.removeFolder(of: L21StudioModelFile(relativePath: "model.usdz", displayName: "x", bytes: 1, origin: .file), in: root)
     #expect(FileManager.default.fileExists(atPath: root.path))
 }
+
+
+// MARK: review 788 (2nd) · 3 · a scan belongs to the one who made it
+
+#if DEBUG
+@MainActor @Test func anotherAccountDoesNotSeeTheBuild() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-whose-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let builder = L21StudioBuilder()
+    builder.setForTests(.done(L21StudioFiles.root.appendingPathComponent("a1-5/scan/model.usdz")), key: "a1-5")
+    let other = L21StudioFlow(initial: "normal", source: L21StudioNotOpen(), store: L21StudioDraftStore(directory: folder), canScan: true, builder: builder)
+    other.open(key: "a2-5")
+    #expect(!other.ownsBuild)
+    #expect(other.myBuild == .idle)
+    #expect(other.startPage == "intro")
+    #expect(other.candidate == nil)
+    // Throwing away or sending in the other account leaves the owner's build alone.
+    other.discardBuild()
+    other.giveUpFiles()
+    #expect(builder.key == "a1-5")
+    if case .done = builder.phase {} else { Issue.record("the owner's build was reset") }
+}
+#endif
