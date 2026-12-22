@@ -93,7 +93,7 @@ import XCTest
         let cityBoardOn = ReviewedProductionGateLeases.cityGameRegion != nil
         XCTAssertEqual(on, 54 + (cityBoardOn ? 1 : 0))
         XCTAssertEqual(designed, 26 - (cityBoardOn ? 1 : 0))
-        XCTAssertEqual(fixed, 10)
+        XCTAssertEqual(fixed, 11)
     }
 
     func testWeeklyPointsPublicInfoAndGuideAreIssuedAndStable() throws {
@@ -115,6 +115,18 @@ import XCTest
         let injected = try ProfileWeeklyPointsReadApproval(context: context, expiresAt: Date().addingTimeInterval(600))
         let overridden = try overriddenRoot(profileWeeklyPointsReadApproval: { candidate in candidate == context ? injected : nil })
         XCTAssertTrue(overridden.profileWeeklyPointsReadApproval(context) === injected)
+    }
+
+    func testFollowListIsIssuedStableAndOpenInProduction() throws {
+        let (_, root) = try releaseRoot()
+        let context = try playerContext(root, market: .china)
+        let approval = try XCTUnwrap(root.profileFollowListApproval(context))
+        XCTAssertEqual(approval, root.profileFollowListApproval(context))
+        XCTAssertTrue(approval.matches(context))
+        XCTAssertEqual(approval.endpoint.paths, ProfileFollowListApproval.paths)
+        for path in ProfileFollowListApproval.paths {
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+        }
     }
 
     func testMemberRoleInfoIsIssuedForThePlayer() throws {
@@ -213,6 +225,7 @@ import XCTest
         XCTAssertNil(root.profileWeeklyPointsReadApproval(context))
         XCTAssertNil(root.profilePublicInfoReadAccess(context))
         XCTAssertNil(root.profileGuideReadAccess(context))
+        XCTAssertNil(root.profileFollowListApproval(context))
         XCTAssertNil(root.memberRoleInfoReadApproval(context))
         XCTAssertNil(root.ownMediaReadApproval(context))
         XCTAssertNil(root.manualMapReadApproval(context))
@@ -233,6 +246,7 @@ import XCTest
         XCTAssertEqual(reviewed.regional.market, .unitedStates)
         let context = try playerContext(root, market: .unitedStates)
         XCTAssertNil(root.playerWriteGrant(context))
+        XCTAssertNil(root.profileFollowListApproval(context))
         XCTAssertNil(root.profileWeeklyPointsReadApproval(context))
         XCTAssertNil(root.memberRoleInfoReadApproval(context))
         XCTAssertNil(root.ownMediaReadApproval(context))
@@ -381,6 +395,7 @@ import XCTest
             Row(service: "Merchant engagement writes", kind: on) { $0.sessionDependencies($1).merchantEngagementApproval != nil },
             Row(service: "Weekly points", kind: fixed) { $0.profileWeeklyPointsReadApproval($1) != nil },
             Row(service: "Public profile", kind: fixed) { $0.profilePublicInfoReadAccess($1) != nil },
+            Row(service: "Follow list", kind: fixed) { $0.profileFollowListApproval($1) != nil },
             Row(service: "Guide", kind: fixed) { $0.profileGuideReadAccess($1) != nil },
             Row(service: "Member role info", kind: fixed) { $0.memberRoleInfoReadApproval($1) != nil },
             Row(service: "Own media list", kind: fixed) { $0.ownMediaReadApproval($1) != nil },
