@@ -424,7 +424,7 @@ struct DiscordInviteCard: View {
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                        .background(CheinColor.sealInk.opacity(0.85), in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.xs))
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         DiscordText(copy: CheinCopy(zh: "活动邀请", en: "Event invite"), style: .footnote, weight: .semibold)
                         DiscordText(
@@ -479,7 +479,7 @@ struct DiscordInviteCard: View {
                     symbol: event.voice ? "speaker.wave.2" : "mappin",
                     color: CheinColor.accent
                 )
-                tag(DiscordData.clubMark, symbol: "sparkles", color: CheinColor.sealInk)
+                tag(DiscordData.clubMark, symbol: "sparkles", color: CheinColor.textPrimary)
             }
             .padding(.horizontal, CheinRadius.s)
 
@@ -1124,8 +1124,8 @@ private struct DiscordConfetti: View {
     @State private var fall = false
 
     private let colors: [Color] = [
-        CheinColor.destructive, CheinColor.warning, CheinColor.success,
-        CheinColor.accent, CheinColor.sealInk, CheinColor.warning
+        CheinColor.textSecondary, CheinColor.warning, CheinColor.success,
+        CheinColor.accent, CheinColor.textTertiary, CheinColor.warning
     ]
 
     private struct Slip {

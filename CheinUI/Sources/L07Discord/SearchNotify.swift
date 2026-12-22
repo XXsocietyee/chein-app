@@ -577,12 +577,12 @@ struct DiscordNotifyPage: View {
     private func serverFill(_ id: String) -> Color {
         switch id {
         case "n1", "n2", "n3":
-            CheinColor.success
+            CheinColor.strong
         case "n4":
-            CheinColor.accent
+            CheinColor.strong
         default:
             // 圣诞颂歌 (c3) is a muted brick red (#7A3A3A), not the bright seal red.
-            CheinColor.destructive.opacity(0.4)
+            CheinColor.strong
         }
     }
 

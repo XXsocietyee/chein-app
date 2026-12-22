@@ -424,7 +424,7 @@ struct PostDetailView: View {
                                         .contentTransition(.numericText())
                                 }
                             }
-                            .foregroundStyle(reply.liked ? CheinColor.destructive : threadSecondary)
+                            .foregroundStyle(reply.liked ? CheinPaper.ink : threadSecondary)
                             .padding(.horizontal, CheinRadius.xs)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .contentShape(Rectangle())
@@ -654,7 +654,7 @@ struct PostDetailView: View {
 
     private var likeAct: some View {
         Button { like(force: false) } label: {
-            actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinPaper.ink2)
+            actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinPaper.ink : CheinPaper.ink2)
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
@@ -833,7 +833,7 @@ struct PostDetailView: View {
                                 Image(systemName: comment.liked ? "heart.fill" : "heart")
                                 if comment.likes > 0 { Text("\(comment.likes)").font(.chein(.footnote)).monospacedDigit() }
                             }
-                            .foregroundStyle(comment.liked ? CheinColor.destructive : CheinPaper.ink2)
+                            .foregroundStyle(comment.liked ? CheinPaper.ink : CheinPaper.ink2)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())

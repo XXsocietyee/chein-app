@@ -168,12 +168,12 @@ enum L06Lists {
 
     // User-selectable avatar colours in channel-admin.js (COLORS).
     static let groupColors: [Color] = [
-        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
-        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
-        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
-        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
-        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
-        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255),
+        Color(red: 72 / 255, green: 72 / 255, blue: 74 / 255),
+        Color(red: 90 / 255, green: 90 / 255, blue: 94 / 255),
+        Color(red: 99 / 255, green: 99 / 255, blue: 102 / 255),
+        Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255),
+        Color(red: 110 / 255, green: 110 / 255, blue: 115 / 255),
         Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
     ]
 }

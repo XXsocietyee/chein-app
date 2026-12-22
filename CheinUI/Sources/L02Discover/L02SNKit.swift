@@ -455,7 +455,7 @@ struct L02SNArt: View {
     var symbol = "photo"
 
     private var colors: [Color] {
-        let pool: [Color] = [CheinColor.accent, CheinColor.sealInk, CheinColor.success, CheinColor.warning]
+        let pool: [Color] = [CheinColor.accent, CheinColor.textSecondary, CheinColor.success, CheinColor.warning]
         let a = pool[abs(seed) % pool.count]
         let b = pool[abs(seed + 1) % pool.count]
         return [a.opacity(0.55), b.opacity(0.25), CheinColor.surface]
@@ -490,8 +490,8 @@ struct L02SNFill: View {
         switch kind {
         case .purple:
             ZStack {
-                CheinColor.accent
-                CheinColor.sealInk.opacity(0.42)
+                CheinColor.swipeMute
+                Color.clear
             }
         case .grey:
             ZStack {
@@ -500,8 +500,8 @@ struct L02SNFill: View {
             }
         case .darkRed:
             ZStack {
-                CheinColor.ground
-                CheinColor.destructive.opacity(0.72)
+                CheinColor.strong
+                Color.clear
             }
         }
     }

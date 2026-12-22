@@ -379,7 +379,7 @@ struct LiveBoardScreen: View {
         .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .strokeBorder(out ? CheinPaper.seal.opacity(0.32) : CheinPaper.line, lineWidth: out ? 1 : 0.5)
+                .strokeBorder(out ? CheinColor.textPrimary.opacity(0.32) : CheinPaper.line, lineWidth: out ? 1 : 0.5)
         }
         .shadow(color: Color.black.opacity(0.12), radius: 6, y: 2)
         .accessibilityElement(children: .combine)
@@ -413,7 +413,7 @@ struct LiveBoardScreen: View {
                 Text(glyph)
                     .font(.cheinSerif(13, relativeTo: .footnote))
                     .dynamicTypeSize(.large)
-                    .foregroundStyle(stamped ? CheinPaper.onSeal : (cur ? CheinPaper.seal : CheinColor.textTertiary))
+                    .foregroundStyle(stamped ? CheinPaper.onSeal : (cur ? CheinColor.textPrimary : CheinColor.textTertiary))
                     .frame(minWidth: 26, minHeight: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -422,7 +422,7 @@ struct LiveBoardScreen: View {
                     .overlay {
                         if !stamped {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(cur ? CheinPaper.seal : CheinColor.textTertiary.opacity(0.35), lineWidth: cur ? 1.5 : 1)
+                                .strokeBorder(cur ? CheinColor.textPrimary : CheinColor.textTertiary.opacity(0.35), lineWidth: cur ? 1.5 : 1)
                         }
                     }
             }
@@ -709,7 +709,7 @@ struct L09LiveBoardTeamDetail: View {
             Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 8)
             Circle()
                 .trim(from: 0, to: max(0, min(1, progress)))
-                .stroke(team.state == .finished ? CheinColor.success : CheinPaper.seal, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .stroke(team.state == .finished ? CheinColor.success : CheinColor.textSecondary, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text("\(team.done)")

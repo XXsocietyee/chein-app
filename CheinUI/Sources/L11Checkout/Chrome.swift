@@ -415,8 +415,8 @@ struct L11Avatar: View {
 
     static func tone(_ index: Int) -> Color {
         let tones = [
-            CheinColor.accent, CheinColor.warning, CheinColor.success,
-            CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary
+            CheinColor.strong, CheinColor.swipeMute, CheinColor.swipePin,
+            CheinColor.raised, CheinPaper.seal, CheinColor.swipeMute
         ]
         return tones[index % tones.count]
     }
@@ -1160,7 +1160,7 @@ struct L11PaperRadio: View {
         Image(systemName: "checkmark")
             .font(.chein(.caption, weight: .bold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .foregroundStyle(isOn ? CheinPaper.onSeal : Color.clear)
+            .foregroundStyle(isOn ? CheinPaper.onAccent : Color.clear)
             .frame(width: 24, height: 24)
             .background {
                 if isOn {

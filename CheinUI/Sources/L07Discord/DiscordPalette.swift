@@ -3,12 +3,12 @@ import SwiftUI
 /// Letter-avatar colours from the prototype (`CH.people` / channel-admin.js `COLORS`, proto/pages/channel/_shared.js).
 /// Lane-private until U10 adds a shared avatar palette to CheinDesign (kit request in the G3 PR).
 enum DiscordPalette {
-    static let green = Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
-    static let navy = Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
-    static let maroon = Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
-    static let brown = Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
-    static let indigo = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
-    static let rose = Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
+    static let green = Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
+    static let navy = Color(red: 72 / 255, green: 72 / 255, blue: 74 / 255)
+    static let maroon = Color(red: 90 / 255, green: 90 / 255, blue: 94 / 255)
+    static let brown = Color(red: 99 / 255, green: 99 / 255, blue: 102 / 255)
+    static let indigo = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
+    static let rose = Color(red: 110 / 255, green: 110 / 255, blue: 115 / 255)
     static let grey = Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
 
     static let all: [Color] = [green, navy, maroon, brown, indigo, rose, grey]

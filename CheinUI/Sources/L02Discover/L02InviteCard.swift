@@ -168,7 +168,7 @@ struct L02InviteCardLayer: View {
                 .background(CheinPaper.raised)
                 .clipShape(Circle())
                 .padding(3)
-                .overlay(Circle().strokeBorder(CheinPaper.seal, lineWidth: 1.5))
+                .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 1.5))
                 .accessibilityHidden(true)
             Text(invite.inviterName.text(lang))
                 .font(.chein(.title2, weight: .bold))

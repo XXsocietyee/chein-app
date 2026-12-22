@@ -693,7 +693,7 @@ struct L02OfficialOrganizer: View {
             ),
             confirm: l02ops("发布活动", "Publish event", lang),
             cancel: l02ops("取消", "Cancel", lang),
-            danger: true
+            danger: false
         ) {
             session.replaceState("success")
             session.say(CheinCopy(zh: "活动已发布", en: "Event published"), lang)
@@ -734,7 +734,7 @@ struct L02OfficialOrganizer: View {
                     ForEach(group.1.indices, id: \.self) { option in
                         Button(group.1[option]) { picks[index] = option }
                             .font(.chein(.footnote, weight: picks[index] == option ? .bold : .regular))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(picks[index] == option ? CheinColor.primaryText : CheinColor.textPrimary)
                             .padding(.horizontal, CheinRadius.s)
                             .frame(minHeight: 36)
                             .background(picks[index] == option ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())

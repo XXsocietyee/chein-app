@@ -607,7 +607,7 @@ struct ClubDetailPage: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.vertical, CheinRadius.s)
         .padding(.horizontal, 14)
-        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .combine)
     }
 
@@ -895,10 +895,10 @@ struct ClubDetailPage: View {
                 if let badge {
                     Text(badge)
                         .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinPaper.ink)
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, 5)
                         .frame(minWidth: 18, minHeight: 18)
-                        .background(CheinColor.sealInk, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
                         .padding(.top, CheinRadius.s / 2)
                         .padding(.trailing, CheinRadius.s)
                 }
@@ -1178,7 +1178,7 @@ struct ClubDetailPage: View {
                                     Image(systemName: "heart.fill")
                                         .font(.chein(.largeTitle, weight: .bold))
                                         .scaleEffect(2)
-                                        .foregroundStyle(CheinColor.sealInk)
+                                        .foregroundStyle(CheinColor.textPrimary)
                                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                                         .allowsHitTesting(false)
                                 }
@@ -1200,7 +1200,7 @@ struct ClubDetailPage: View {
                         postAction(
                             symbol: post.liked ? "heart.fill" : "heart",
                             count: post.likes,
-                            tint: post.liked ? CheinColor.sealInk : CheinPaper.ink2,
+                            tint: post.liked ? CheinColor.textPrimary : CheinPaper.ink2,
                             label: CheinCopy(zh: "赞", en: "Like")
                         ) {
                             toggleLike(post)
@@ -2089,7 +2089,7 @@ struct ClubDetailPage: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.vertical, CheinRadius.s)
         .padding(.horizontal, 14)
-        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .combine)
     }
 
@@ -2813,7 +2813,7 @@ struct ClubDetailPage: View {
                     .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
                     .overlay {
                         CheinRadius.continuous(CheinRadius.m)
-                            .stroke(CheinColor.sealInk, lineWidth: 1)
+                            .stroke(CheinColor.destructive, lineWidth: 1)
                             .opacity(trimmed.count > 60 || (applyTried && trimmed.isEmpty) ? 1 : 0)
                     }
                 if applyText.isEmpty {
@@ -2828,14 +2828,14 @@ struct ClubDetailPage: View {
             }
             HStack {
                 if trimmed.count > 60 {
-                    L08Text(copy: CheinCopy(zh: "最多 60 字", en: "Up to 60 characters"), style: .footnote, color: CheinColor.sealInk)
+                    L08Text(copy: CheinCopy(zh: "最多 60 字", en: "Up to 60 characters"), style: .footnote, color: CheinColor.destructive)
                 } else if trimmed.isEmpty && applyTried {
-                    L08Text(copy: CheinCopy(zh: "请写一句申请说明", en: "Write a line for your request"), style: .footnote, color: CheinColor.sealInk)
+                    L08Text(copy: CheinCopy(zh: "请写一句申请说明", en: "Write a line for your request"), style: .footnote, color: CheinColor.destructive)
                 }
                 Spacer(minLength: CheinSpace.side)
                 Text("\(trimmed.count)/60")
                     .font(.chein(.footnote))
-                    .foregroundStyle(trimmed.count > 60 ? CheinColor.sealInk : CheinPaper.ink3)
+                    .foregroundStyle(trimmed.count > 60 ? CheinColor.destructive : CheinPaper.ink3)
             }
             CheinFormConfirm(isComplete: complete, missing: missing.text(lang)) { submitApply() }
             HStack(spacing: 10) {
@@ -3340,7 +3340,7 @@ struct ClubDetailPage: View {
         .padding(CheinSpace.side)
         .background(ground, in: CheinRadius.continuous(CheinRadius.card))
         .padding(posterStyle == 2 ? CheinRadius.xs : CheinSpace.side)
-        .background(posterStyle == 2 ? CheinColor.sealInk : ground, in: CheinRadius.continuous(CheinRadius.card))
+        .background(posterStyle == 2 ? CheinPaper.seal : ground, in: CheinRadius.continuous(CheinRadius.card))
     }
 
     #if canImport(UIKit)
@@ -3602,13 +3602,13 @@ struct ClubDetailPage: View {
     private var themePalette: [L08ThemeSwatch] {
         [
             L08ThemeSwatch(fill: CheinColor.success, ink: CheinPaper.onPrimary),
-            L08ThemeSwatch(fill: CheinColor.accent, ink: CheinPaper.primary),
+            L08ThemeSwatch(fill: CheinColor.accent, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinPaper.ink2, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinPaper.primary, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinColor.warning, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinColor.secondaryFill, ink: CheinPaper.ink),
-            L08ThemeSwatch(fill: CheinColor.destructive, ink: CheinPaper.primary),
-            L08ThemeSwatch(fill: CheinColor.sealInk, ink: CheinPaper.primary),
+            L08ThemeSwatch(fill: CheinColor.strong, ink: CheinPaper.primary),
+            L08ThemeSwatch(fill: CheinPaper.seal, ink: CheinPaper.primary),
             L08ThemeSwatch(fill: CheinPaper.card, ink: CheinPaper.ink),
             L08ThemeSwatch(fill: CheinPaper.ground, ink: CheinPaper.ink)
         ]

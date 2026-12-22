@@ -251,7 +251,7 @@ struct L10ReceivedInviteSheet: View {
                 }
             }
             .padding(3)
-            .overlay(Circle().strokeBorder(CheinPaper.seal, lineWidth: 2))
+            .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 2))
             .scaleEffect(shown ? 1 : 0.86)
             .opacity(shown ? 1 : 0)
             if let name = invite.inviterName {

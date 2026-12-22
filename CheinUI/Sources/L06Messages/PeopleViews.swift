@@ -646,10 +646,10 @@ struct FriendProfileView: View {
 
     private var badgesSheet: some View {
         let badges: [(CheinCopy, Color)] = [
-            (CheinCopy(zh: "夜行者", en: "Night walker"), CheinColor.success),
-            (CheinCopy(zh: "胶片人", en: "Film photographer"), CheinColor.accent),
-            (CheinCopy(zh: "寻味家", en: "Taste Seeker"), CheinColor.warning),
-            (CheinCopy(zh: "初次漫游", en: "First Roam"), CheinColor.sealInk)
+            (CheinCopy(zh: "夜行者", en: "Night walker"), CheinPaper.seal),
+            (CheinCopy(zh: "胶片人", en: "Film photographer"), CheinPaper.seal),
+            (CheinCopy(zh: "寻味家", en: "Taste Seeker"), CheinPaper.seal),
+            (CheinCopy(zh: "初次漫游", en: "First Roam"), CheinPaper.seal)
         ]
         return VStack(spacing: CheinSpace.cardGap) {
             sheetHeader(CheinCopy(zh: "TA 的徽章", en: "Their badges"))
@@ -907,7 +907,7 @@ struct BlockedUsersView: View {
     private static func row(_ member: CheinBlockedMember) -> L06PeopleBlocked {
         let name = member.name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: member.name, en: member.name)
         return L06PeopleBlocked(id: "m\(member.id)", name: name, detail: CheinCopy(zh: "已拉黑", en: "Blocked"),
-                                letter: String(name.zh.prefix(1)), tint: CheinColor.accent)
+                                letter: String(name.zh.prefix(1)), tint: CheinColor.strong)
     }
 
     private func row(_ person: L06PeopleBlocked, index: Int) -> some View {

@@ -464,7 +464,7 @@ struct L02MCActCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var tint: Color { point.merchant ? CheinColor.warning : (point.id == "a1" ? CheinColor.accent : CheinColor.sealInk) }
+    private var tint: Color { point.merchant ? CheinColor.warning : (point.id == "a1" ? CheinColor.accent : CheinColor.textPrimary) }
 
     private var picture: some View {
         ZStack(alignment: .topLeading) {

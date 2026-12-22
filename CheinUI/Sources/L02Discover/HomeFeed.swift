@@ -1158,7 +1158,7 @@ fileprivate struct L02HFErrBanner: View {
                         if busy {
                             ProgressView()
                                 .controlSize(.small)
-                                .tint(CheinColor.sealInk)
+                                .tint(CheinColor.destructive)
                         }
                     }
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1170,7 +1170,7 @@ fileprivate struct L02HFErrBanner: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.horizontal, CheinSpace.cardGap * 0.875)
         .padding(.vertical, actionTitle == nil ? CheinSpace.cardGap * 0.75 : 0)
-        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
     }
 }
