@@ -440,6 +440,10 @@ public struct PlayCompletionReview: Equatable {
             // load suspends after the page is ready and lets the lead probe record a request inside this load.
             if mode == .freeExploration {
                 await refreshStoryArchive(snapshot: snapshot, session: session, generation: request)
+            } else {
+                // r17-L21 port fix: the city-orientation read-only copy is a local encrypted write (no request). It runs
+                // after this load instead of inside it, so a city or branch load still does not suspend here.
+                Task { [weak self] in await self?.refreshStoryArchive(snapshot: snapshot, session: session, generation: request) }
             }
         } catch {
             let offline = (error as? URLError).map(PlayExperienceService.isOffline) == true
