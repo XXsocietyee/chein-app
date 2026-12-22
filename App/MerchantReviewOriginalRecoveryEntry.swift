@@ -111,37 +111,37 @@ import SwiftUI
                           authorization: reader.authorizationGeneration, active: scenePhase == .active, retry: retry)
         List {
             Section {
-                Text(verbatim: copy("This only reads the original request result. The saved record and lock are kept; no reply is sent again.",
-                                    "这里只读取原请求结果，保留原记录和锁，不重新发送回复操作。"))
-                LabeledContent(copy("Original target", "原目标"), value: model.intent.target)
-                LabeledContent(copy("Original action", "原操作"), value: MerchantReviewOriginalRecoveryCopy.action(model.intent.reviewOriginal?.action, locale: locale))
-                LabeledContent(copy("Original request", "原请求"), value: model.intent.requestID)
+                Text(verbatim: copy("This only checks the result. The saved record is kept; the reply isn't sent again.",
+                                    "这里只查询结果，记录会保留，不会重新发送回复。"))
+                LabeledContent(copy("Target", "对象"), value: model.intent.target)
+                LabeledContent(copy("Action", "操作"), value: MerchantReviewOriginalRecoveryCopy.action(model.intent.reviewOriginal?.action, locale: locale))
+                LabeledContent(copy("Reference number", "编号"), value: model.intent.requestID)
             }
             if model.busy { ProgressView() }
             if scenePhase == .active, let receipt = model.receipt {
                 Section {
                     if receipt.state == .applied {
-                        Text(verbatim: copy("The server audit confirms this original action was applied. This is not the current reply text or current visibility. The local lock is still kept.",
-                                            "服务端审计确认该原操作已执行。这不是当前回复内容或当前可见状态，本地锁仍保留。"))
+                        Text(verbatim: copy("This action went through. This isn't the current reply text or visibility. The record on this device is kept.",
+                                            "该操作已生效。这不是当前回复内容或可见状态，此设备上的记录仍保留。"))
                             .accessibilityIdentifier("merchant.reviewOriginalRecovery.applied")
                     } else {
-                        Text(verbatim: copy("The original result remains unknown. An absent audit does not mean the action failed, and does not allow retrying it.",
-                                            "原结果仍未知。未找到审计不代表操作失败，也不允许据此重发。"))
+                        Text(verbatim: copy("Not confirmed yet. Not finding a record doesn't mean the action failed, and it isn't a reason to send it again.",
+                                            "结果待确认。未找到记录不代表操作失败，也不能据此重复提交。"))
                             .accessibilityIdentifier("merchant.reviewOriginalRecovery.unknown")
                     }
                 }
             }
             if let failure = model.failure {
                 Text(verbatim: failure == .disabled
-                     ? copy("Original receipt reading has not been independently enabled. The saved record and lock are kept.", "原回执读取尚未获独立启用，原记录和锁保留。")
-                     : copy("The original receipt could not be verified. The saved record and lock are kept; you can retry the read.", "暂时无法核实原回执，原记录和锁保留，可重新读取。"))
+                     ? copy("Checking the result isn't available yet. The saved record is kept.", "暂时无法查询结果，记录已保留。")
+                     : copy("The result couldn't be confirmed. The saved record is kept; you can check again.", "暂时无法确认结果，记录已保留，可再次查询。"))
                     .accessibilityIdentifier("merchant.reviewOriginalRecovery.failed")
             }
-            Button(copy("Read original result again", "重新读取原结果")) { retry &+= 1 }
+            Button(copy("Check result again", "再次查询结果")) { retry &+= 1 }
                 .disabled(model.busy || scenePhase != .active)
                 .accessibilityIdentifier("merchant.reviewOriginalRecovery.retry")
         }
-        .navigationTitle(copy("Original reply result", "原回复操作结果")).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(copy("Reply result", "回复结果")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .task(id: key) {
             guard key.active else { model.retire(); return }
@@ -162,14 +162,14 @@ enum MerchantReviewOriginalRecoveryCopy {
         locale.language.languageCode?.identifier == "zh" ? zh : en
     }
     static func open(reviewID: Int, locale: Locale) -> String {
-        localized("Read original reply result #\(reviewID)", "读取原回复操作结果 #\(reviewID)", locale: locale)
+        localized("Check reply result #\(reviewID)", "查询回复结果 #\(reviewID)", locale: locale)
     }
     static func action(_ action: MerchantReviewReplyOriginal.Action?, locale: Locale) -> String {
         switch action {
         case .reply: return localized("Reply", "回复", locale: locale)
         case .update: return localized("Update reply", "修改回复", locale: locale)
         case .delete: return localized("Delete reply", "删除回复", locale: locale)
-        case nil: return localized("Unknown original action", "原操作未知", locale: locale)
+        case nil: return localized("Unknown action", "操作未知", locale: locale)
         }
     }
 }

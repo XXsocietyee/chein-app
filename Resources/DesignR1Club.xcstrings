@@ -422,13 +422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These are current records, not available slots or confirmation of the original creation request. That request remains unconfirmed. Do not submit it again."
+            "value": "These are current records, not available slots, and they don’t confirm the creation. It isn’t confirmed yet. Don’t submit it again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这只是当前记录，不是可用名额，也不能确认原创建请求。原请求仍待确认，请勿再次提交。"
+            "value": "这只是当前记录，不是可用名额，也不能确认创建结果。结果仍待确认，请勿再次提交。"
           }
         }
       }

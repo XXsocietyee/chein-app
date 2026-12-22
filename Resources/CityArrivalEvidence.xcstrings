@@ -438,13 +438,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求标识"
+            "value": "编号"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID"
+            "value": "Reference number"
           }
         }
       }
@@ -566,7 +566,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果未知时只查询原请求，不重新签发、提交或确认。"
+            "value": "结果待确认时请查询结果，不要重新申请或提交。"
           }
         },
         "en": {
@@ -582,7 +582,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原请求结果"
+            "value": "查询结果"
           }
         },
         "en": {
@@ -598,7 +598,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已记录，不代表到场或任务已自动成功。"
+            "value": "已收到请求，工作人员确认后才算到场。"
           }
         },
         "en": {
@@ -614,7 +614,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求明确拒绝，未执行该效果。"
+            "value": "请求未通过，未作任何更改。"
           }
         },
         "en": {
@@ -1062,7 +1062,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求结果尚未知，禁止重发。"
+            "value": "结果待确认，请不要重复提交。"
           }
         },
         "en": {
@@ -1078,7 +1078,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先读取尚未确认的原请求。"
+            "value": "请先查询上次请求的结果。"
           }
         },
         "en": {
@@ -1094,7 +1094,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取原请求回执和当前状态。"
+            "value": "请求和状态已加载。"
           }
         },
         "en": {
@@ -1110,7 +1110,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求被明确拒绝，请重新读取再决定。"
+            "value": "请求未通过，请刷新后再决定。"
           }
         },
         "en": {

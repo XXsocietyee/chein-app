@@ -100,13 +100,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Retry sends the same question with its original request ID."
+          "value": "Submitting again sends the same question with the same reference number."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "重试会使用原请求编号发送同一条问题。"
+          "value": "重新提交会使用同一编号发送同一个问题。"
         }
       }
     }

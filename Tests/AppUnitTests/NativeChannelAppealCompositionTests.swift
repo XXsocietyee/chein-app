@@ -183,11 +183,11 @@ import XCTest
         "status.unknown",
     ]
     private let newCopy: [(String, String, String)] = [
-        ("recovery.journalUnavailable", "原请求记录暂不可用。请刷新重读；不会创建新的申诉或自动重发。", "Your appeal record isn't available right now. Refresh to try again; this won't create another appeal or send anything again."),
-        ("recovery.explanation", "结果尚待原回执确认，不创建另一条申诉。", "We're still confirming whether your request was received. No new appeal will be created."),
-        ("recovery.readOriginal", "回读原结果", "Check status"),
-        ("recovery.reviewRetry", "核对后重试原请求", "Review and try again"),
-        ("recovery.title", "原请求恢复", "Check your request"),
+        ("recovery.journalUnavailable", "申诉记录暂不可用。请刷新重试；不会创建新的申诉或重复发送。", "Your appeal record isn't available right now. Refresh to try again; this won't create another appeal or send anything again."),
+        ("recovery.explanation", "结果待确认，不会创建另一条申诉。", "We're still confirming whether your request was received. No new appeal will be created."),
+        ("recovery.readOriginal", "查询结果", "Check status"),
+        ("recovery.reviewRetry", "核对后重新提交", "Review and try again"),
+        ("recovery.title", "查询请求", "Check your request"),
         ("review.confirm", "确认提交", "Confirm submission"),
         ("action.cancel", "取消", "Cancel"),
         ("review.title", "确认原操作", "Review before sending"),
@@ -200,12 +200,12 @@ import XCTest
         ("refresh.action", "刷新原处置和申诉进度", "Refresh decision and appeal progress"),
         ("session.unavailable", "当前会话或权限已失效，原待定请求仍保留。", "Your session has expired or your access changed. Your unsent request is still saved."),
         ("entry.title", "频道处置申诉", "Channel moderation appeal"),
-        ("retry.confirmation", "请先查看原结果；仅在原请求未被收到时，才以相同内容重试。", "Check the status first. Only try again, with the same content, if your request wasn't received."),
-        ("retry.confirm", "核对并重试原请求", "Check and try again"),
+        ("retry.confirmation", "请先查询结果；仅在请求未被收到时，才以相同内容重新提交。", "Check the status first. Only try again, with the same content, if your request wasn't received."),
+        ("retry.confirm", "查询并重新提交", "Check and try again"),
         ("progress.serverStatus", "服务端原状态", "Status"),
         ("progress.actionID", "处置编号", "Action ID"),
         ("progress.deadline", "原申诉截止", "Appeal deadline"),
-        ("result.currentSeparate", "原请求执行结果已确认；当前申诉状态另行读取，不以历史回执开放新的追加或撤回。", "Your request went through. The appeal's current status is loaded separately and doesn't reopen adding a statement or withdrawing."),
+        ("result.currentSeparate", "请求已完成；申诉当前状态另行加载，不会因此重新开放补充或撤回。", "Your request went through. The appeal's current status is loaded separately and doesn't reopen adding a statement or withdrawing."),
         ("progress.currentReadFailed", "暂未获取当前申诉进度，请刷新重试；不会重复提交申诉。", "We couldn't load your current appeal progress. Refresh to try again; your appeal won't be submitted twice."),
         ("result.acceptedNotReversed", "提交回执只表示申诉已受理，不代表撤销原处置。", "Your appeal was received and is being reviewed. This doesn't mean the decision has been reversed."),
         ("progress.title", "原处置与申诉进度", "Decision and appeal progress"),
@@ -271,7 +271,7 @@ import XCTest
         }
     }
     func testLanguageSwitchResolvesTheOriginalRequestLabelWithoutCaching() throws {
-        for (language, expected) in [("en", "Request ID"), ("zh-Hans", "原请求编号"), ("en", "Request ID")] {
+        for (language, expected) in [("en", "Reference number"), ("zh-Hans", "编号"), ("en", "Reference number")] {
             XCTAssertEqual(try text("recovery.requestID", language), expected)
         }
     }

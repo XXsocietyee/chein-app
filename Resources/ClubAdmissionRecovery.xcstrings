@@ -30,7 +30,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求已执行，当前成员身份尚未查询。"
+            "value": "请求已完成，请在下方查看成员身份。"
           }
         }
       }

@@ -48,7 +48,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器明确未找到原消息；原请求仍保留，尚未确认成功。"
+            "value": "未找到这条消息。消息已保留，尚未确认发送。"
           }
         }
       }
@@ -82,7 +82,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "审核原请求重发"
+            "value": "重新发送…"
           }
         }
       }
@@ -99,7 +99,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认重发这条原请求？"
+            "value": "重新发送这条消息？"
           }
         }
       }
