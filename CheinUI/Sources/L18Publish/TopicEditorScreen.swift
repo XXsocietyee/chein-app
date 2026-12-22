@@ -1235,17 +1235,8 @@ struct TopicEditorScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .background(
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.35)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        )
+        // A VStack sibling under the page: the kit fade lies over the page's last points (it ends in 30 pt padding).
+        .cheinBottomFade(overlapping: CheinRadius.s, overlaysContent: true)
         .animation(CheinMotion.pop, value: live)
     }
 

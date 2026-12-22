@@ -810,13 +810,17 @@ struct L04SetRewardPage: View {
                 Text(t("免费 · 每人 1 份 · 可转赠 · 保留 14 天", "Free · one each · can be gifted · held 14 days"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             button()
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 14)
         .padding(.bottom, 14)
-        .background(LinearGradient(stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.35)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        // The terms line used to sit in the transparent top of an in-bar gradient, over the last shop row. The kit
+        // fade is a band above the bar, so the line and the button always stand on the solid ground.
+        .cheinBottomFade()
     }
 
     private var art: some View {
