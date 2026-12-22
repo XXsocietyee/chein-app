@@ -358,6 +358,12 @@ struct Studio2EditorScreen: View {
                   let target = Studio2EditorArrival.target(kind, in: blocks) {
             Task { @MainActor in
                 scrollTarget = segment(target.block)
+                if kind == .story {
+                    // 改这一章 · story: the caret at the start of the chapter's first text.
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    store.textFocus = Studio2EditorCaret(block: target.block, offset: 0)
+                    return
+                }
                 guard let field = target.field else { return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 focus = .field(block: target.block, field: field)

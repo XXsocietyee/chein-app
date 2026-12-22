@@ -32,8 +32,13 @@ enum Studio2EditorGames {
         }
     }
 
-    /// What `template-editor` hands back is used only when it carries a server id. It arrives as a draft (草稿).
-    static func accepts(created game: Studio2GameRef) -> Bool { game.templateID > 0 }
+    /// What `template-editor` hands back (`L18CreatedTemplate`, shared with the template-editor and publish-topic
+    /// branches) as the chapter's reference: a draft (草稿), players and minutes unknown until the list is read again.
+    /// Nil without a server id.
+    static func reference(_ created: L18CreatedTemplate) -> Studio2GameRef? {
+        guard created.id > 0 else { return nil }
+        return Studio2GameRef(templateID: created.id, title: created.title, cover: created.cover, status: .draft)
+    }
 
     static func filter(_ rows: [Studio2GameRef], query: String) -> [Studio2GameRef] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -219,9 +224,9 @@ struct Studio2EditorGamePicker: View {
         // 创建玩法: the games section's editor hands back a template the server created.
         .environment(\.l18TemplateCreated, { created in
             // The new template goes into the chapter checked (草稿), and the sheet closes.
-            guard Studio2EditorGames.accepts(created: created) else { return }
+            guard let game = Studio2EditorGames.reference(created) else { return }
             pushed = nil
-            onDone(created)
+            onDone(game)
             dismiss()
         })
         .presentationDetents([.large])
