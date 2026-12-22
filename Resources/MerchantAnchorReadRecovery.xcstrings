@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current information is unavailable. Retry reads only; verified original results appear separately."
+            "value": "Current information is unavailable. Retrying only refreshes; confirmed results are shown separately."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前信息暂不可用。重试只读取；已核实的原结果单独展示。"
+            "value": "当前信息暂不可用。重试只会刷新；已确认的结果单独显示。"
           }
         }
       }

@@ -414,11 +414,11 @@ import SwiftUI
                 Text(copy("请先确认上一条操作", "Confirm the previous action first"))
                     .accessibilityIdentifier("playx.backpack.action.active")
             case .unknown:
-                Text(copy("操作结果未确认，点击重试", "Result unconfirmed. Retry the original action."))
+                Text(copy("操作结果待确认，点击查看结果", "Result not confirmed yet. Tap to check it."))
                     .accessibilityIdentifier("playx.backpack.action.unknown")
                 Text(copy("操作结果待确认，请勿重复提交", "Result pending. Don't submit again."))
                     .cyText(.bodyCompact)
-                Button(copy("重试上一条操作", "Retry original action")) { Task { await actions.recover() } }
+                Button(copy("查看结果", "Check result")) { Task { await actions.recover() } }
                     .disabled(!actions.canRecover).accessibilityIdentifier("playx.backpack.action.recover")
             case .storageUnavailable:
                 Text(copy("无法安全保存操作，暂不能提交。请稍后刷新。", "The action cannot be saved safely. Submission is unavailable. Try refreshing later."))

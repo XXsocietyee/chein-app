@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local check still lists problems the server did not report. Fix them or sync, then check again."
+            "value": "The local check still lists problems the platform check didn’t find. Fix them or sync, then check again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本地检查仍有问题而服务端未报告，请修改或同步后重新检查。"
+            "value": "本地检查仍有问题，但平台检查未发现，请修改或同步后重新检查。"
           }
         }
       }
@@ -24,13 +24,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This result covers the version saved on the server. Your newer edits are not checked yet: save, then check again."
+            "value": "This result covers the saved version. Your newer edits aren’t checked yet: save, then check again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此结果针对服务端已保存的版本，本机较新的修改尚未检查：请先保存再重新检查。"
+            "value": "此结果针对已保存的版本，本机较新的修改尚未检查：请先保存再重新检查。"
           }
         }
       }
@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server found problems the local check did not. Sync your draft, then check again."
+            "value": "The platform check found problems the local check didn’t. Sync your draft, then check again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端发现了本地检查没有发现的问题，请同步草稿后重新检查。"
+            "value": "平台检查发现了本地检查没有发现的问题，请同步草稿后重新检查。"
           }
         }
       }
@@ -92,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checks the version saved on the server against the publishing rules. It does not publish anything."
+            "value": "Checks the saved version against the publishing rules. Nothing is published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按发布规则检查服务端已保存的版本，不会发布。"
+            "value": "按发布规则检查已保存的版本，不会发布。"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run server check"
+            "value": "Run publish check"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运行服务端检查"
+            "value": "运行发布检查"
           }
         }
       }
@@ -211,13 +211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server publish check"
+            "value": "Publish check"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端发布检查"
+            "value": "发布检查"
           }
         }
       }
@@ -228,13 +228,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server check isn't available in this build. The local checks below still apply."
+            "value": "The platform check isn’t available in this version. The local checks below still apply."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前版本无法使用服务端检查，下方本地检查仍有效。"
+            "value": "当前版本无法使用平台检查，下方本地检查仍有效。"
           }
         }
       }
@@ -636,13 +636,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tickets are sold. The editor only opens the parts the server still allows to change."
+            "value": "Tickets are sold. Only the parts that can still change are open for editing."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有人购票，编辑器只开放服务端仍允许修改的部分。"
+            "value": "已有人购票，只能修改仍允许修改的部分。"
           }
         }
       }
@@ -670,13 +670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sales count unknown. The editor opens only the parts the server allows."
+            "value": "Sales count unknown. Only the parts that can still change are open for editing."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "售出数量未知，编辑器只开放服务端允许修改的部分。"
+            "value": "售出数量未知，只能修改仍允许修改的部分。"
           }
         }
       }
@@ -704,13 +704,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published. Current visibility, sale and play status are read from the server below."
+            "value": "Published. See the current visibility, sale and play status below."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已发布。可见、售卖与可玩状态以下方服务端读回为准。"
+            "value": "已发布。可见、售卖与可玩状态请看下方最新状态。"
           }
         }
       }

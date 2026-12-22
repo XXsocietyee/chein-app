@@ -1708,7 +1708,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在核对原结果…"
+            "value": "正在核对是否已提交…"
           }
         }
       }

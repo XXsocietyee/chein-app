@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清单包含服务端权威字段"
+            "value": "清单包含受保护字段"
           }
         }
       }
@@ -150,13 +150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "manifest.json must not declare this server-controlled field: %@."
+            "value": "manifest.json must not declare this protected field: %@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "manifest.json 不得声明服务端权威字段：%@。"
+            "value": "manifest.json 不得声明受保护字段：%@。"
           }
         }
       }
@@ -326,13 +326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package limits (%@) are proposals for load testing, not the final limits approved by the server."
+            "value": "Package limits (%@) are suggested values before load testing, not the final limits approved by the platform."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包体限制配置 (%@) 为预压测建议值，非服务端最终审批阈值。"
+            "value": "包体限制 (%@) 为压测前的建议值，不是平台最终批准的上限。"
           }
         }
       }
@@ -422,13 +422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "License coverage has not been confirmed by the server. This upgrade cannot proceed yet."
+            "value": "License coverage isn’t confirmed yet. This upgrade can’t proceed yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端授权覆盖范围未确认，暂不可执行升级。"
+            "value": "授权范围尚未确认，暂不能升级。"
           }
         }
       }
