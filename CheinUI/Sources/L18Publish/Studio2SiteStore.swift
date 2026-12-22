@@ -121,6 +121,15 @@ struct Studio2SiteStore: Sendable {
         try Studio2SiteStore(accountID: accountID, draftID: draftID, root: root).deleteAll()
     }
 
+    /// Every draft's checks and photos of one account: for account deletion and sign-out clean-up.
+    static func deleteAccount(_ accountID: String, root: URL? = nil) throws {
+        let base = try root ?? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        let folder = base.appendingPathComponent("Studio2Site", isDirectory: true)
+            .appendingPathComponent(try checked(accountID), isDirectory: true)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        try FileManager.default.removeItem(at: folder)
+    }
+
     private func prepare() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // The whole account folder stays out of backups: photos of doors are only useful on this phone.
@@ -143,5 +152,18 @@ struct Studio2SiteStore: Sendable {
         let plain = id.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_") }
         guard !id.isEmpty, plain else { throw Failure.invalidIdentifier }
         return id
+    }
+}
+
+/// What the app calls when an account or a draft goes away (L18Publish is the only module that knows these folders).
+public enum Studio2SiteLocalData {
+    /// Removes `Application Support/Studio2Site/<account>`: every site check and door photo of that account.
+    public static func deleteAccount(_ accountID: String) throws {
+        try Studio2SiteStore.deleteAccount(accountID)
+    }
+
+    /// Removes one draft's site checks and photos. Call it next to `Studio2DraftStore.delete`.
+    public static func deleteDraft(accountID: String, draftID: String) throws {
+        try Studio2SiteStore.deleteDraft(accountID: accountID, draftID: draftID)
     }
 }
