@@ -27,7 +27,7 @@ We collect what is needed for your account, for events and themes you join, for 
 | Routes, scores, posts, comments, club activity | When you play or post | The games, clubs and community |
 | Orders and event registrations | When you sign up or buy | Orders, refunds and receipts |
 | How you use the app: themes you open, that you searched and how many results there were, checkout steps, sharing, and the stops and places you reach in a game or a walk | Only after you accept the current agreement | To see whether features work, and to improve them |
-| What you write to the AI features, and their answers (Settings → AI chat history) | When you use them | To answer you and show you the history [name the AI provider and how long it is kept] |
+| What you write to the AI features, and their answers (Settings → AI chat history) | When you use them | To answer you and show you the history. See "AI provider" in section 4 |
 | Your messages to support | When you write to us | To answer you |
 | Your agreements: which document and version you accepted, when, and whether you withdrew it | When you accept or withdraw | To respect your choice and be able to show it [confirm the full list of stored fields] |
 
@@ -50,7 +50,8 @@ We store it on servers in mainland China. We protect it with encrypted transfer,
 ## 4. Who receives information
 
 - **Event hosts and partner shops:** the order and ticket information they need when you sign up, buy or redeem something.
-- **Payment providers** you choose [list the ones offered in the US version]: what they need to take the payment. We do not store card numbers.
+- **Apple, for payments:** in the US version you pay only through Apple's In-App Purchase. Apple takes the payment; we receive a record of what you bought, not your card number. [Owner's decision, 2026-12-22, for the first US version.]
+- **AI provider:** [proposed from what the server does today; owner and lawyer to approve] when you chat with an AI character or use AI to help you write a story, route or club page, we send the text you enter, facts about the game or place, and your progress in it to our AI provider, DeepSeek. When AI checks a photo for a task, we send that photo and the task's instructions. We do not add your name, phone number, account ID or location. DeepSeek stores the data it receives in the People's Republic of China and handles it under its own terms, which do not state a fixed deletion time. On our servers, we delete AI chats after 90 days, and our log of AI requests, which contains short excerpts, after 180 days. You can download or delete your AI chats in the app at any time; the excerpts in the log stay until the 180 days are over.
 - **Apple and WeChat:** what sign-in with them needs. Apple also delivers our push notifications.
 - **Map services:** Apple Maps, and Amap in China.
 - **A content-check service:** text and photos you post may be checked for unlawful content [name each provider that is switched on].
@@ -95,5 +96,7 @@ Operator: Shanghai Chengyin Technology Co., Ltd. Registered address and phone: [
 | 六、账号注销与数据删除 | 6 |
 | 七、未成年人保护 | 7 |
 | 八、联系我们 | Top and 8 |
+
+Open before the AI text is used: whether the 180-day log may be shortened or must be kept; whether AI features stay off for US accounts until the transfer to China is settled; the clean-up jobs have to run on the live server; do not write that data is "not used for training" without a written answer from the provider.
 
 Rows in section 1 that the Chinese policy does not list yet: device ID, photos, audio, motion, usage records, AI chats, support messages and agreement records. The Chinese text needs the same check.
