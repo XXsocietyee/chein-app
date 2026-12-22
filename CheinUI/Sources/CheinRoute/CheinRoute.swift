@@ -52,7 +52,18 @@ public enum CheinSessionPage {
     public static let roamOfficialEvent = "roam-official-event"
 
     /// QA-175: 导入游戏 is a live page whenever live providers are registered (the session host renders it).
-    public static var gameImportLive: Bool { CheinData.liveFlag }
+    /// Owner 2026-12-22 (#823): hidden in the App Store build, kept in TestFlight: outside DEBUG it also needs
+    /// `CheinCityGames.previewBuild` (the same switch as the city games). Debug builds keep the entry as before.
+    public static var gameImportLive: Bool {
+        #if DEBUG
+        return CheinData.liveFlag
+        #else
+        return CheinData.liveFlag && CheinCityGames.previewBuild
+        #endif
+    }
+
+    /// Every way into 导入游戏 asks this: the prototype in a sample build, or the live page where `gameImportLive` is on.
+    public static var gameImportShown: Bool { CheinData.showsSample("game-import") || gameImportLive }
 
     /// A club's group chat (`POST api/club/chat`), opened from the club page's 进入频道.
     public static func clubChat(id: String) -> String { "club-chat/\(id)" }

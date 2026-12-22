@@ -2635,6 +2635,16 @@ extension KeychainTokenStore: AppTokenStorage {}
     }
     static let expiryReportDelayNanoseconds: UInt64 = 300_000_000
 
+    /// A signed-in route admitted as a whole (TEST host or release review): the current viewer's own token, nothing else.
+    private func sendSignedInRoute(_ request: URLRequest) async throws -> (Data, Int) {
+        guard let captured = current(), let token = captured.token else { throw APIError.notConfigured }
+        guard request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(token.utf8) else { throw CancellationError() }
+        try Task.checkCancellation()
+        let result = try await underlying.send(request)
+        guard current() == captured else { throw CancellationError() }
+        return result
+    }
+
     private func guardedSend(_ request: URLRequest) async throws -> (Data, Int) {
         if merchantDeskAnchorOnly {
             guard let scope = merchantDeskAnchorScope else { throw APIError.notConfigured }
@@ -2654,12 +2664,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         }
         // QA round 13: TEST-host signed-in routes (`TestHostOnlyRouteAdmission.signedInRoutes`); the viewer's own token must be the one sent.
         if deployment.regional.market == .china, TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
-            guard let captured = current(), let token = captured.token else { throw APIError.notConfigured }
-            guard request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(token.utf8) else { throw CancellationError() }
-            try Task.checkCancellation()
-            let result = try await underlying.send(request)
-            guard current() == captured else { throw CancellationError() }
-            return result
+            return try await sendSignedInRoute(request)
         }
         let merchantGamePlayer = MerchantGamePlayerReadRoute(request: request, baseURL: api.baseURL)
         let merchantOverview = MerchantOverviewScope.accepts(request, baseURL: api.baseURL)
@@ -2674,6 +2679,22 @@ extension KeychainTokenStore: AppTokenStorage {}
         guard !merchantProjectBrowseOnly || merchantProjectBrowse else { throw APIError.notConfigured }
         let nearbyMerchant = NearbyMerchantCompositionScope.accepts(request, baseURL: api.baseURL)
         guard !nearbyMerchantOnly || nearbyMerchant else { throw APIError.notConfigured }
+        // Release review 12-22: `ReleaseReviewedRouteAdmission`, the routes chengyin master serves, on in Release below the
+        // narrowed transports above, behind the reviewed gates and a signed-in viewer of the right role. Own token only.
+        if deployment.regional.market == .china, deployment.productionGatesEnabled, deployment.playerWritesEnabled,
+           current().map({ $0.isSignedInContentViewer && ReleaseReviewedRouteAdmission.admitsViewer(role: $0.role, request: request, baseURL: api.baseURL) }) == true,
+           ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
+            return try await sendSignedInRoute(request)
+        }
+        // Coordinator 2026-12-22 (#823): a guest reads the five `@Anonymous` community routes; no Authorization is sent at all.
+        if deployment.regional.market == .china, deployment.productionGatesEnabled,
+           ReleaseReviewedRouteAdmission.admitsGuestCommunityRead(request, baseURL: api.baseURL) {
+            guard let captured = current() else { throw CancellationError() }
+            try Task.checkCancellation()
+            let result = try await underlying.send(request)
+            guard current() == captured else { throw CancellationError() }
+            return result
+        }
         let selectedArea = manualMapSelection?.snapshot
         let manualRead = selectedArea.flatMap { ManualMapReadRoute(request: request, baseURL: api.baseURL, area: $0.area) }
         let publicLayers = selectedArea.map { Self.acceptsPublicLayers(request, baseURL: api.baseURL, area: $0.area) } ?? false

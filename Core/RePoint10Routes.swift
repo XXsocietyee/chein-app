@@ -29,8 +29,9 @@ public enum RePoint10Routes {
             gap("/api/workshop/creator/pending-packages"), gap("/api/workshop/creator/public-theme-use"),
             gap("/api/workshop/owned"), gap("/api/workshop/owned/detail"), gap("/api/workshop/owned/list"),
             gap("/api/workshop/owned/package"),
-            gap("/api/workshop/purchased/detail"), gap("/api/workshop/purchased/install"),
-            gap("/api/workshop/purchased/installed-text/detail"), gap("/api/workshop/purchased/list"),
+            // Release route review 12-22: chengyin master (ebff74be) serves POST /api/workshop/purchased/list, /detail and
+            // /installed-text/detail (ApiWorkshopController legacy answers), so they are no gap and left this table.
+            gap("/api/workshop/purchased/install"),
             gap("/api/workshop/purchased/professional-operations/cancel"),
             gap("/api/workshop/purchased/professional-operations/history"),
             gap("/api/workshop/purchased/professional-operations/status"),

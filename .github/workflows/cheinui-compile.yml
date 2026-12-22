@@ -70,6 +70,9 @@ jobs:
             python3 -B "tools/$check.py" || status=1
           done
           exit $status
+      - name: Release routes against the server's master routes (TEST-only list, allow list, not-on-master ratchet)
+        if: ${{ !cancelled() }}
+        run: python3 -B -m unittest Tests/ContractChecks/test_check_release_routes.py && python3 -B Tests/ContractChecks/check_release_routes.py
   app:
     needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
