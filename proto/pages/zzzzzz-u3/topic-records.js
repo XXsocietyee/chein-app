@@ -7,7 +7,7 @@
      (the app reads 20 a page: GET api/play/theme/history?topicId&beforeSessionId&limit).
    - topic-record (param session): ending title largest, summary, up to three numbers, then what exists of 道具, 勋章, 尾声,
      展品, then 找到过的结局 with a tick, this run's ending marked 这一次. Never how many are left. 再走一次 confirms that
-     the old record stays, then POST api/play/theme/replay and into the game. Share → send-to-chat with the theme only.
+     the old record stays, then POST api/play/theme/replay and into the game. Share → send-to-chat with the theme only (the shared share sheet until that page lands).
    Entry: one row 我走过 N 次 on topic-detail (replaces the old 游玩记录 row; only where that row was shown).
    Motion: the tapped card grows into the record (framework zoom via data-zoom); Reduce Motion: a fade.
    Sample runs are prototype data only. CSS scoped under .screen[data-page="topic-records" | "topic-record"], prefix u3-. */
@@ -228,7 +228,9 @@
     const T = theme(ctx.params);
     const sid = +(ctx.params && ctx.params.session) || 1042;
     const share = s === 'loading' || s === 'error' ? '<span style="width:44px"></span>'
-      : `<button class="u3-c" data-push="send-to-chat" data-params='${esc(JSON.stringify({ kind: 'route', topic: T.id }))}' aria-label="分享这个主题">${ic('share')}</button>`;
+      : P.pages['send-to-chat'] // the theme only (kind theme), never the ending; the shared share sheet until send-to-chat lands
+        ? `<button class="u3-c" data-push="send-to-chat" data-params='${esc(JSON.stringify({ kind: 'theme', id: T.id, title: T.title, picture: T.cover }))}' aria-label="分享这个主题">${ic('share')}</button>`
+        : `<button class="u3-c" data-sheet="share" aria-label="分享这个主题">${ic('share')}</button>`;
     const top = `<div class="b-rh" style="background-image:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,0) 35%,#000 98%),url(${esc(T.cover)})"><div class="u3-bar">${back}${share}</div></div>`;
     const fix = (title) => `<div class="u3-bar fix" data-u3-fix aria-hidden="true">${back.replace('data-back', 'data-back tabindex="-1"')}<span class="t">${esc(title)}</span><span style="width:44px"></span></div>`;
     if (s === 'loading') {
