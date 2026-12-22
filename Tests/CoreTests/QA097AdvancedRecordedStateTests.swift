@@ -196,5 +196,98 @@ final class QA097AdvancedRecordedStateDecodingTests: XCTestCase {
         XCTAssertTrue(transport.requests.isEmpty)
         XCTAssertEqual(model.phase, "idle")
     }
+
+    func testStartTappedWhileTheRestoreWaitsSendsOneStartAndNoRead() async throws {
+        let transport = PlayRecoveryRecordingTransport()
+        transport.responses[statePath] = .reply(view("COMPLETED", readyForBase: true), 200)
+        transport.responses[startPath] = .reply(view("RUNNING", readyForBase: false), 200)
+        let model = try make(transport)
+        transport.pauseResponse = true
+        let starting = Task { await model.start() }
+        while !transport.isAwaitingResponse { await Task.yield() }
+        let restored = await model.restoreRecorded(sessionID: 601)
+        XCTAssertNil(restored, "a start in flight owns the coordinator")
+        transport.resumeResponse()
+        await starting.value
+        XCTAssertEqual(count(transport, startPath), 1)
+        XCTAssertEqual(count(transport, statePath), 0)
+        XCTAssertEqual(model.state?.status, "RUNNING")
+    }
+
+    func testStartTappedWhileTheReadIsInFlightSendsNoStart() async throws {
+        let transport = PlayRecoveryRecordingTransport()
+        transport.responses[statePath] = .reply(view("COMPLETED", readyForBase: true), 200)
+        transport.responses[startPath] = .reply(view("RUNNING", readyForBase: false), 200)
+        let model = try make(transport)
+        transport.pauseResponse = true
+        let restoring = Task { await model.restoreRecorded(sessionID: 601) }
+        while !transport.isAwaitingResponse { await Task.yield() }
+        XCTAssertEqual(model.phase, "loading")
+        await model.start()
+        transport.resumeResponse()
+        let restored = await restoring.value
+        XCTAssertNotNil(restored)
+        XCTAssertEqual(count(transport, startPath), 0)
+        XCTAssertEqual(count(transport, statePath), 1)
+        XCTAssertEqual(model.state?.status, "COMPLETED")
+    }
+}
+
+/// QA-097 review: every route read makes a new game object (new read lifetime) for the same stop. Each new object
+/// restores again with exactly one more state read and no start; the retired one sends nothing.
+@MainActor final class QA097AdvancedRecordedLifetimeTests: XCTestCase {
+    private let nodesPath = "/api/play/nodes"
+    private let statePath = "/api/play/advanced/state"
+    private let startPath = "/api/play/advanced/start"
+
+    private func service(_ wire: any HTTPTransport, lifetime: PlayInteractionLifetime? = nil) throws -> PlayExperienceService {
+        .init(configuration: try .init(baseURL: URL(string: "https://example.test")!), transport: wire,
+              enabled: [.reads, .advanced], readLifetime: lifetime)
+    }
+
+    func testANewGameObjectForTheSameStopRestoresAgain() async throws {
+        let owner = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
+        let reads = PlayRecoveryRecordingTransport()
+        let nodes = #"{"mode":1,"topicId":71,"registered":true,"playable":true,"nodes":[{"nodeId":701,"done":false,"arrived":true,"validationMethod":1,"advancedGameState":"COMPLETED","advancedGameSessionId":601}]}"#
+        reads.responses[nodesPath] = .reply(PlayExperienceSyntheticFixtures.envelope(nodes), 200)
+        let root = PlayExperienceCoordinator(scope: .activity(41), service: try service(reads), recovery: PlayMemoryCompletionRecovery(),
+                                             pausedStorage: PlayMemoryPausedStorage(), currentSession: { owner })
+        await root.load()
+        let wire = PlayRecoveryRecordingTransport()
+        let state = #"{"sessionId":601,"activityId":41,"topicId":71,"nodeId":701,"ownerType":1,"version":3,"status":"COMPLETED","readyForBase":true,"config":{}}"#
+        wire.responses[statePath] = .reply(PlayExperienceSyntheticFixtures.envelope(state), 200)
+        wire.responses[startPath] = .reply(PlayExperienceSyntheticFixtures.envelope(state), 200)
+        func count(_ path: String) -> Int { wire.requests.filter { $0.url?.path == path }.count }
+
+        let firstLifetime = try XCTUnwrap(root.makeInteractionLifetime())
+        let first = PlayAdvancedCoordinator(activityID: 41, topicID: 71, nodeID: 701, service: try service(wire, lifetime: firstLifetime), currentSession: { owner })
+        let sessionID = root.snapshot?.visibleNodes.first?.recordedAdvancedSessionID
+        XCTAssertEqual(sessionID, 601)
+        let firstRestored = await first.restoreRecorded(sessionID: sessionID)
+        XCTAssertNotNil(firstRestored)
+        XCTAssertEqual(count(statePath), 1)
+
+        // A new read of the route (arrival, answer, back to the app) retires the lifetime.
+        await root.load()
+        XCTAssertFalse(firstLifetime.isCurrent)
+        let secondLifetime = try XCTUnwrap(root.makeInteractionLifetime())
+        XCTAssertNotEqual(firstLifetime.identity, secondLifetime.identity, "the task id changes with the game object")
+        let second = PlayAdvancedCoordinator(activityID: 41, topicID: 71, nodeID: 701, service: try service(wire, lifetime: secondLifetime), currentSession: { owner })
+        XCTAssertNotEqual(first.readLifetimeID, second.readLifetimeID)
+        let restored = await second.restoreRecorded(sessionID: root.snapshot?.visibleNodes.first?.recordedAdvancedSessionID)
+        XCTAssertEqual(restored?.status, "COMPLETED")
+        XCTAssertEqual(count(statePath), 2, "exactly one more GET")
+        XCTAssertEqual(count(startPath), 0)
+        // The plain question opens against the current context, as the stop page does after the read.
+        XCTAssertTrue(PlayAdvancedRecordedRestore.opensBaseTask(told: .completed, restored: restored))
+        let opened = try XCTUnwrap(restored)
+        XCTAssertNoThrow(try root.acceptAdvanced(opened, context: root.interactionContext))
+
+        // The retired object sends nothing more.
+        let fresh = PlayAdvancedCoordinator(activityID: 41, topicID: 71, nodeID: 701, service: try service(wire, lifetime: firstLifetime), currentSession: { owner })
+        let retiredRestored = await fresh.restoreRecorded(sessionID: 601)
+        XCTAssertNil(retiredRestored)
+        XCTAssertEqual(count(statePath), 2)
+    }
 }
 #endif
