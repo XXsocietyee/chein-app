@@ -19,7 +19,7 @@ The launch line is close. Its code side mostly meets App Review: the v1 no-purch
 | B1 | **r17 lanes are built on `main`, which is 11,504 commits behind the launch line.** `main` lacks the v1 no-purchase gate. With the production host, its Release build opens payment, refund, payout and withdrawal (`App/ReviewedAreaSwitch.swift` *(main)* `openMoney`/`areaOpen`). It also still declares `audio` background mode, iPad, and old store copy that says "never tracks you in the background". **Never archive for the App Store from `main`.** r17 app changes must land on the launch line. | Owner + integrator |
 | B2 | Build 24 has no IPA. Build 23's signature lacks Sign in with Apple, push and the App Group (`LAUNCH-STATUS.md` §Still open 1). An archive needs a registered device, the App Group on both identifiers, and recreated profiles. | Owner |
 | B3 | Privacy policy URL and support URL are not hosted (`fastlane/metadata/*/privacy_url.txt`, `support_url.txt` say `TODO(owner)`). 5.1.1(i) requires the privacy URL both in App Store Connect and in the app. | Owner |
-| B4 | Demo account: set `APP_REVIEW_PHONE` / `APP_REVIEW_CODE` on the production server, and give the account one owned orienteering route, one ticket and one club. Enter it in App Store Connect only (2.1(a)). | Owner |
+| B4 | Demo account: set `APP_REVIEW_PHONE` / `APP_REVIEW_CODE` on the production server, and give the account one owned orienteering route, one ticket and one club. Enter it in App Store Connect only (2.1(a)). **Self-check:** that ticket is an unredeemed sign-up, which blocks 账号注销 (`CheinUI/Sources/L15Account/DeregisterScreen.swift:463` blocked row). Provide a **second, clean account** (no tickets, orders, balance or club/merchant role) for the deletion test and say so in the notes (§7). | Owner |
 | B5 | ICP 备案号 for the China storefront (App Store Connect China regulatory field). | Owner |
 | B6 | Store screenshots were never rendered from the shipped UI. The existing plans point at **retired** Questify fixtures (`d2-*`, `ia-passport`, `e4-tickets`). Since 12-16 the app is CheinUI (`App/QuestifyApp.swift:30`). See §4. | Agent (needs a Mac runner) |
 | B7 | **Primary category / China game license is undecided** (§2, row G-12). | Owner |
@@ -50,10 +50,10 @@ L30 tried to cherry-pick `393f50f3c` onto `main`. It conflicts in 7 files (`App/
 
 | ID | Rule | State | Evidence / action |
 |---|---|---|---|
-| G-01 | 3.1.1 / 3.1.3(e): no IAP; physical services outside IAP | **OK**: nothing is sold | `ReleaseCommerce.closesInThisBuild` (Release: payment, payout, withdrawal, virtualGoods → closed); `showsPurchaseCTA` gates buy/pay/tip CTAs; `WorkshopStoreKitFactory` needs `virtualGoodsEnabled` (false). Agent: on device, confirm no price, 购买, 支付, 打赏 or 提现 control renders on the market, checkout, passes, wallet, host-tip or club-payout pages (`CheinUI` L11, L12, L14, L09). |
+| G-01 | 3.1.1 / 3.1.3(e): no IAP; physical services outside IAP | **OK**: nothing is sold | Self-check: CheinUI copy still contains WeChat Pay strings (`L11Checkout/Sheets.swift:409-420`, `L08Clubs/L08MeetupPages.swift:53-60` "Pay ¥39 · Paid with WeChat Pay"). The meetup alert is fixture-only: its live state is only `normal`/`ended` (`L08MeetupPages.swift:86-89`), and the live passes adapter builds no checkout or buy bar (`App/CheinDataL12PassesLive.swift:114`). Still on the device pass list. `ReleaseCommerce.closesInThisBuild` (Release: payment, payout, withdrawal, virtualGoods → closed); `showsPurchaseCTA` gates buy/pay/tip CTAs; `WorkshopStoreKitFactory` needs `virtualGoodsEnabled` (false). Agent: on device, confirm no price, 购买, 支付, 打赏 or 提现 control renders on the market, checkout, passes, wallet, host-tip or club-payout pages (`CheinUI` L11, L12, L14, L09). |
 | G-02 | 3.1.1: no external purchase links or "buy on the mini program" text | **Check** | Agent: grep the CheinUI copy for 小程序购买, 去小程序, 前往支付 before archive. Paid-only events must show details without a sign-up button (as the review notes say). |
-| G-03 | 4.8 Login services | **OK** | Phone + SMS, plus Sign in with Apple. WeChat login stays hidden: `QUESTIFY_WECHAT_APP_ID = chein-wechat-unset`, `QUESTIFY_WECHAT_SDK_APPROVED = 0`. If WeChat login is enabled later, Sign in with Apple must stay as visible as it. |
-| G-04 | Sign in with Apple capability | **Blocked (B2)** | Entitlement `com.apple.developer.applesignin = [Default]` is in `Config/Questify.entitlements`, but build 23's signature lacks it. The review notes must say "use the phone demo account" if build 23 is ever submitted. |
+| G-03 | 4.8 Login services | **OK** | Phone + SMS is the app's own account system, so 4.8 does not require another option today. Sign in with Apple is offered anyway (`App/LoginView.swift:270,614`, `App/AuthChannelView.swift:76`) and deletion re-auth uses it (`App/DeregistrationAppleReauthSection.swift:23`). WeChat login stays hidden: `QUESTIFY_WECHAT_APP_ID = chein-wechat-unset`, `QUESTIFY_WECHAT_SDK_APPROVED = 0`. If WeChat login is enabled later, Sign in with Apple must stay as visible as it. |
+| G-04 | Sign in with Apple capability | **Blocked (B2)** | Entitlement `com.apple.developer.applesignin = [Default]` is in `Config/Questify.entitlements`, but build 23's signature lacks it. Self-check: build 23 still renders the Apple button, and a tap would fail without the entitlement (a 2.1 bug). **Do not submit build 23.** Submit a build whose exported entitlements include `applesignin`. |
 | G-05 | 5.1.1(v) account deletion in app | **OK (source)** | Me → 设置 → 账号注销 (`CheinUI/Sources/L15Account`, `deregister` page). Phone accounts: SMS code. Sign in with Apple accounts: re-authenticate with Apple. Agent: verify on device with the demo account (B4), and add the backend token revoke (B8). The chengyin `r16-z25` backend has no `auth/revoke` call. |
 | G-06 | 5.1.1(i) privacy policy URL in ASC **and** in app | **Blocked (B3)** | In-app texts are in `Core/SettingsSourceLegalCatalog.swift`, `CheinUI/Sources/L15Account/LegalCopy.swift`. A hosted URL is missing. |
 | G-07 | 1.2 UGC: filter, report, block, contact | **OK (source)** | Report and Block on square posts, comments, profiles, club posts and chats (`api/community-trust/reports/submit`, `api/im/block`, `blocked-users` page); contact under 设置 → 关于. Agent: one device pass (one post, one profile). |
@@ -65,7 +65,7 @@ L30 tried to cherry-pick `393f50f3c` onto `main`. It conflicts in 7 files (`App/
 | G-13 | 2.1 completeness: no dead entry points | **Check** | City Monopoly is off in Release (`QUESTIFY_CITY_GAME_REGION` empty), and its entry may still render (`fastlane/README.md` TODO 4). Agent: on device, confirm the `monopoly` page is unreachable in Release, or hide its tile. The store copy and screenshots must not show it. |
 | G-14 | 2.3 accurate metadata and screenshots | **Blocked (B6)** | Screenshots must come from CheinUI (§4). |
 | G-15 | 4.2 minimum functionality | **OK** | Native SwiftUI, location gameplay, passport, clubs, chat. |
-| G-16 | 5.1.2 data use / App Privacy label | **Owner** | `PRIVACY-LABELS.md`. Open: (1) Analytics purpose on Product Interaction if `api/analytics/events/batch` is granted in production; (2) drop Fitness if step counts never leave the phone; (3) r17 D10 "guard shadow logging": confirm whether new location or check-in data is logged server-side. If it is, Precise Location purpose stays App Functionality, but say so in the privacy policy. |
+| G-16 | 5.1.2 data use / App Privacy label | **Owner (updated by self-check to L27)** | L27 (`origin/feat/r17-L27` `e21718727`) is the latest inventory: (1) **Product Interaction = Analytics + App Functionality**, linked, not tracking (`Resources/PrivacyInfo.xcprivacy`). The launch line still lists App Functionality only, so port L27's manifest entry and enter both purposes in ASC. (2) D10 guard: arrival readings are checked server-side for impossible jumps. That is fraud prevention, which counts as App Functionality, and L27 discloses it in the location purpose string. (3) Fitness: open. The launch-line motion string says step counts are read on this iPhone; drop the Fitness row only if no step count is ever uploaded. (4) Keep Purchase History: owned tickets and order history are still shown. See §6.1 for the location-string merge. |
 | G-17 | r17 D7 scripted messages, calls and letters | **Agent/owner check** | Scripted "calls" must be in-app UI clearly styled as the game. Do not use CallKit, do not mimic the iOS incoming-call screen, and do not push notifications that look like real calls or SMS (HIG; 2.5.9 / 5.1 risk). Narration text is unchanged (D5). |
 | G-18 | Push (aps) | **Owner** | Entitlement `aps-environment = development` in source. The App Store export must show `production` (`LAUNCH-STATUS.md` §2 step 2). |
 | G-19 | Device family | **OK** | `TARGETED_DEVICE_FAMILY = 1` (owner 11-29), so no iPad screenshots are needed. *(main still has `1,2`: another reason not to ship from main.)* |
@@ -164,7 +164,7 @@ Alternates: 2 → `topic-preview`; 4 → `orient-world`; 5 → `play-arrive`; 6 
 
 ---
 
-## 5. App Store metadata (paste-ready; matches `fastlane/metadata/**` on the launch line)
+## 5. App Store metadata (paste-ready; matches `fastlane/metadata/**` on the launch line except the en keyword noted below)
 
 Lengths checked: name ≤ 30, subtitle ≤ 30, keywords ≤ 100, promo ≤ 170.
 
@@ -172,7 +172,7 @@ Lengths checked: name ≤ 30, subtitle ≤ 30, keywords ≤ 100, promo ≤ 170.
 |---|---|---|
 | Name | 城瘾 (2) | Chein (5) |
 | Subtitle | 边走边玩，点亮你的城市 (11) | Walk the city. Play the map. (28) |
-| Keywords | `漫游,迷雾,城市定向,打卡,徽章,俱乐部,探索,解谜,寻宝,散步,路线,剧本,citywalk,定向越野,盖章,护照` (58) | `roam,fog,orienteering,stamps,badges,club,explore,quest,scavenger,hunt,puzzle,tour,trail,citywalk` (96). L30 change: `walking` → `citywalk`, because "walk" is already in the subtitle |
+| Keywords | `漫游,迷雾,城市定向,打卡,徽章,俱乐部,探索,解谜,寻宝,散步,路线,剧本,citywalk,定向越野,盖章,护照` (58) | `roam,fog,orienteering,stamps,badges,club,explore,quest,scavenger,hunt,puzzle,tour,trail,citywalk` (96). **Proposed, not yet applied:** `walking` → `citywalk`, because "walk" is already in the subtitle. `fastlane/metadata/en-US/keywords.txt` on the launch line still ends in `walking` (95). Change it there |
 | Promotional text | 边走边拨开城市迷雾，或和朋友来一场城市定向。挑一个故事，出门走走，让城市陪你玩。 | Lift the City Fog as you walk, or race your friends in city orienteering. Pick a story, step outside, and let the city play back. |
 | What's New (1.0.0) | 城瘾首个版本。挑一个故事，玩转你的城市：拨开城市迷雾，和队友冲刺城市定向，把徽章和印章收进护照。 | First release of Chein. Pick a story and play your city: lift the City Fog, race your team in city orienteering, and collect badges and stamps in your passport. |
 | Support URL | `<OWNER: https://www.chengyinhub.com/…/support>` | same |
@@ -243,7 +243,7 @@ Claim guard (owner confirms each is reachable in the archived build): City Fog, 
 
 | Key | en + zh-Hans present | Matches code | Note |
 |---|---|---|---|
-| `NSLocationWhenInUseUsageDescription` | ✓ | ✓ when-in-use only; background recording during a roam or orienteering run you started, and nearby sharing, are both described | Keep. Do not add Always or Always-and-when-in-use keys |
+| `NSLocationWhenInUseUsageDescription` | ✓ | ✓ when-in-use only; background recording during a roam or orienteering run you started, and nearby sharing, are both described | Keep. Do not add Always or Always-and-when-in-use keys. **Merge needed, see §6.1** |
 | `NSCameraUsageDescription` | ✓ | ✓ QR, play photo, stamp, post, profile, place claim, AR | — |
 | `NSPhotoLibraryAddUsageDescription` | ✓ | ✓ `PHPhotoLibrary.requestAuthorization(for: .addOnly)` | Includes the first-stamp photo |
 | `NSPhotoLibraryUsageDescription` | intentionally absent | ✓ reading uses `PHPickerViewController`/`PhotosPicker` (no permission); no `.readWrite`, `PHAsset.fetch` or `.photoLibrary` source in App/Core | `tools/archive_unsigned.py` enforces its absence. Add it only if a full-library read is introduced |
@@ -252,6 +252,13 @@ Claim guard (owner confirms each is reachable in the archived build): City Fog, 
 | Calendar | none needed | `EKEventEditViewController` only (out-of-process, no access request) | Add `NSCalendarsWriteOnlyAccessUsageDescription` only if `requestWriteOnlyAccess` is ever called |
 | Tracking / ATT, Contacts, Bluetooth, Health, Speech, Local Network, Face ID | none needed | no use found (`grep` of App, Core) | — |
 | WeatherKit | off (`CY_WEATHERKIT_ENABLED = NO`) | — | Needs a portal capability and entitlement before turning on |
+
+### 6.1 Location string: L27 vs launch line (self-check)
+L27 rewrote the string on `main`. `main` starts from an older text that ends "Your location is never shared with other players." The launch line ends "…shared with other players only if you turn on nearby sharing during a roam". Nearby sharing is a real feature, and the store description (§5) and age-rating answer (G-11) depend on that sentence. **When L27 reaches the launch line, keep the launch-line sentence on nearby sharing.** Add only L27's two new sentences, in en and zh-Hans (`Config/Base.xcconfig` + `Resources/InfoPlist.xcstrings`):
+- "While you play a route with the screen on, reaching a point along it can also play a character voice line; this never runs when the screen is locked." / 「亮屏游玩路线时，走到沿途地点还会播放角色语音，锁屏后不触发。」
+- "Arrival readings are checked for impossible jumps to keep rewards fair; this never bans an account." / 「到达时的位置会检查是否有不可能的跳变，只用于保证奖励公平，不会因此封号。」
+
+If you take L27's string as it is, it will claim location is never shared while nearby sharing ships, and the string, store copy and privacy label will contradict each other (5.1.1, 2.3).
 
 ---
 
@@ -266,12 +273,12 @@ AGE
 The app is for adults (18+). It asks once per device before sign-in.
 
 SIGN IN
-You can look around without an account: on the welcome screen tap "Browse as a guest". To play, sign in with the phone number given in the Sign-in fields; the verification code is also there (no SMS is sent to that number). Sign in with Apple is also offered. Password sign-in and WeChat sign-in are not in this build.
+You can look around without an account (tap "Look around first" / 先逛逛 where it is offered); sign-in is asked only when you play, post or join. To play, sign in with the phone number given in the Sign-in fields; the verification code is also there (no SMS is sent to that number). Sign in with Apple is also offered. Password sign-in and WeChat sign-in are not in this build.
 
 TESTING WITHOUT WALKING A CITY
 The app uses standard Core Location. On a device, a simulated location (Xcode) or a short walk works; in the Simulator use Features > Location > City Run.
-1. City Fog: Roam tab > "Start roaming" > "Agree and turn on" > allow location > tap "Go". The fog lifts along the path. Hold "End roam" for 3 s to finish.
-2. City orienteering: Roam tab > "Official routes" > open the route the demo account already owns > play. If you are not near the start, tap "Start another way" > "Finish from home". Stops can be completed with "I've arrived", "Scan to arrive", or their quiz/photo task.
+1. City Fog: Roam tab (漫游) > "Start roaming" (开始漫游); the first time, tap "Agree and start" (同意并开始) and allow location. The fog lifts along the path. To finish, tap "End Roam" (结束漫游) > "End" (结束).
+2. City orienteering: Roam tab > "Recommended routes" (推荐线路) > open the route the demo account already owns > play. If you are not near the start, tap "Start another way" > "Finish from home". Stops can be completed with "I've arrived" / "I'm here", "Scan to arrive", or their quiz/photo task.
 
 BACKGROUND MODE
 Location only, while a roam or orienteering run the player started is active, with the blue location indicator. It stops on pause, finish or sign-out. Authorization is When In Use; the app never asks for Always. No audio background mode.
@@ -283,7 +290,7 @@ USER CONTENT
 Square posts, comments, profiles, club posts and chats have Report and Block. Reports are reviewed by our team; blocked users disappear from feeds and chats. Contact: Me > Settings > About.
 
 ACCOUNT DELETION
-Me > Settings > Delete account (账号注销). Phone accounts confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple.
+Me > Settings > Delete account (账号注销). Phone accounts confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple. Submitting starts a 7-day cooling-off period: account features pause, and the request can be withdrawn on the same page. After that the account is deleted and anonymized. Open items that must be settled first (for example an unredeemed sign-up) are listed on that page with a link. The main demo account owns a ticket, so it shows this list. To test deletion end to end, use the second demo account named in the Sign-in notes; it has no open items.
 
 LANGUAGE
 Simplified Chinese and English; follows the phone language and can be switched in Settings.
@@ -298,9 +305,10 @@ Privacy policy: <OWNER: URL>   Support: <OWNER: URL>
 | User name | `<OWNER: APP_REVIEW_PHONE, 11 digits, set on the production server>` |
 | Password | `<OWNER: APP_REVIEW_CODE, 6+ digits>` |
 | Account must already have | one owned city-orienteering route, one upcoming ticketed (free) event, one club membership, one post. No payment method |
+| Second account (deletion test) | `<OWNER: second APP_REVIEW phone/code>`: no tickets, orders, balance, or club/merchant role. Put it in the ASC notes field as "Deletion test account", **never in git** |
 | Contact first/last name, phone, email | `<OWNER>` |
 
-If build 23 (without the Sign in with Apple entitlement) is ever submitted, add this line: "Please use the phone demo account; Sign in with Apple is not active in this build."
+Do not submit build 23 (G-04). Add these lines to the notes **only after** the r17 lanes have landed on the launch line and the features are in the archived build: "While a route is played with the screen on, reaching a point can play a short character voice line (foreground only). Character messages and call cards are scripted in-game screens, not real calls or SMS. Synthetic voices are labelled AI 合成." Today the launch line (`afc0a425b`) has none of the r17 changes (§1).
 
 ---
 
@@ -349,6 +357,36 @@ Not checked (needs a device): VoiceOver order on the map pages, Dynamic Type XL/
 - Ran: the Python release checks listed in §8.1 on `afc0a425b` and on `main`; `tools/render_appstore_screenshots.py --check` (passes, but it validates the obsolete plan); GitHub Actions run and log inspection; the a11y lint over CheinUI.
 - Not done: simulator screenshots (no macOS here); a Swift build or test run; anything in App Store Connect; any submission.
 
+## 10. Self-check (2026-12-22, scheduled self-check pass)
+
+Re-read the r17 `BRIEF.md` "Self-check standard" (chengyin `origin/r17-briefs`), the launch line `origin/ui/preview-1220` @ `afc0a425b` and L27's inventory `origin/feat/r17-L27` @ `e21718727`. Rebased on `origin/feat/r17-L30` first (already current).
+
+### Task checks
+| Check | Result | Evidence |
+|---|---|---|
+| No in-app payment of any kind in v1 | **PASS** | `Core/ReleaseCommerce.swift:13` `v1NoPurchase = true`; closed kinds payment, payout, withdrawal, virtualGoods; Release closes them for every host. CheinUI WeChat Pay copy is fixture-only or behind the live adapters (G-01 note). §3.1 keeps the device pass. Review notes and §5 claim no purchase |
+| Sign in with Apple vs other logins (4.8, 5.1.1(v)) | **FIXED** | Phone + SMS is first party; WeChat login is off (`QUESTIFY_WECHAT_SDK_APPROVED = 0`, app id unset). Sign in with Apple is wired in login and deletion re-auth. Fixed: the old advice to submit build 23 with a "use phone" note is now **do not submit build 23**. A visible Apple button that fails without the entitlement is a 2.1 bug. Backend `auth/revoke` still missing (B8; re-checked `r16-z25`: only `auth/keys`) |
+| Every permission string present and specific | **PASS** (one merge risk **FIXED** in the doc) | Launch line: Camera, Location When In Use, Microphone, Motion (`Config/Base.xcconfig`), Photo Add (`Config/Info.plist:37`), all with en + zh-Hans in `Resources/InfoPlist.xcstrings`. No Always or Photo-read key. New §6.1: L27's location string says "never shared with other players", but the launch line ships nearby sharing, so merge only L27's two new sentences |
+| Privacy labels consistent with L27 | **FIXED** | G-16 now follows L27: Product Interaction is Analytics + App Functionality (the launch-line manifest still has only App Functionality, so it must be ported). The D10 jump check is App Functionality and is disclosed. Fitness is still open; Purchase History stays |
+| No secrets or real member data in metadata or screenshots | **PASS** | Launch-line `fastlane/metadata/review_information/*.txt` hold only `TODO(owner)` placeholders; no screenshots are committed; no phone number, email, code or key in this doc (enforced by the new test). Screenshot plan uses the synthetic CheinHost fixture world and forbids price, pay and withdraw frames |
+| Review notes accurate for the features in the app now | **FIXED** | The notes used retired Questify labels (`welcome.browse` "Browse as a guest", `roam.g1.consent.accept` "Agree and turn on", "Go", a 3 s hold on "End roam", "Official routes"). Shipped CheinUI: "Start roaming" → first time "Agree and start" (`L03RoamLive/RoamWalkLiveView.swift:16,363`), "End Roam" → "End" confirm with no hold (`:406-418`, `L03Model.swift:416-421`), "Recommended routes" (`L03Model.swift:485`), "Look around first" (`L01Frame/L01HomeA1.swift:261`). Deletion now states the 7-day cooling-off, the blockers, and a clean second demo account, because the main demo account's ticket blocks deletion (`DeregisterScreen.swift:110,463`). r17 features (arrival voice, scripted call cards) are **not** claimed: they are not on the launch line yet. Their lines are staged for after integration. en keyword `citywalk` is marked proposed (the fastlane file still says `walking`) |
+
+Still needs a device: "Start another way" → "Finish from home" lives in `App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift`. It looks reachable through `PlayExperienceView`, but no build confirms it. Confirm it in the §3.1 smoke pass, or drop that sentence from the notes.
+
+### BRIEF self-check standard 1–8
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Owner decisions D1–D10, no new pages | **PASS** | Docs and test only. No story, music or page change. D9 (ordinary WeChat Pay on iPhone) applies to the mini program; the app follows the stricter owner rule that v1 takes no payment. D2 foreground-only voice is reflected (no `audio` background mode) |
+| 2 | New behaviour defaults off | **N/A** | No behaviour change |
+| 3 | Old clients keep working | **N/A** | No API or contract change |
+| 4 | Write endpoints, idempotency, price before charge | **N/A** | None touched. v1 charges nothing |
+| 5 | Both clients consume new fields identically | **N/A** | No new field |
+| 6 | Skyline rules | **N/A** | No mini-program change |
+| 7 | Package ratchets | **N/A** | No package change |
+| 8 | Network edge cases | **N/A** | No client code |
+
+Tests: new `Tests/ContractChecks/test_r17_launch_doc.py` (10 cases: no payment claims, shipped labels only, deletion cooling-off and second account, Sign in with Apple handling, no premature r17 claims, no secrets or member data, store field limits, L27 privacy merge, permission keys, this section). `python3 -B -m unittest Tests.ContractChecks.test_r17_launch_doc`: 10 passed. The test fails 6 of 10 against the pre-self-check doc. No Swift build: Linux container.
+
 ## 中文总结
 
 L30 只交付文档，没有提交或上传任何内容到 Apple。
@@ -358,3 +396,4 @@ L30 只交付文档，没有提交或上传任何内容到 Apple。
 3. 后端缺失：账号注销时没有调用 Apple 的 `auth/revoke` 撤销 Apple 登录令牌（B8），需要后端补上，业主通过服务器环境变量提供 Apple 密钥。待业主处理：构建 24 的签名（设备、App Group、描述文件）、隐私政策和支持 URL、审核演示账号、ICP 备案号、18+ 年龄分级、主类别（建议「旅游/生活」，避开游戏版号问题）、版权方名称。
 4. 截图必须用 CheinHost（`--page`）从现行 CheinUI 渲染，旧的 `d2-*` 夹具已退役。上传 6.9 英寸 1320×2868，每种语言 10 张，顺序和中英文配文见第 4 节。5.5 英寸无 iOS 17 模拟器，交给 ASC 自动缩放。
 5. 无障碍：在 CheinUI 静态扫描出 220 条（7 个按钮缺标签、13 处点击区域小于 44pt），清单见 8.2 节。本车道无编译器，且相关文件在合并队列中，所以未改动。
+6. 自检（12-22）：审核说明原先沿用了已退役的 Questify 按钮文案，现已按 CheinUI 改正（「开始漫游」→「同意并开始」，「结束漫游」→「结束」，没有长按 3 秒）。注销说明补上七日冷静期，并要求另备一个干净的演示账号测试注销（主演示账号有未核销的报名，会被拦住）。隐私标签已与 L27 对齐（产品交互 = 分析 + App 功能）。合并 L27 的定位文案时，保留上架线「附近可见」那一句，不要用「从不分享」。不要提交构建 23。新增文档契约测试 10 项，全部通过。
