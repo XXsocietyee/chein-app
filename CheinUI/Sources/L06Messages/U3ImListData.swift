@@ -15,7 +15,7 @@ enum U3ImListCapability {
 /// Conversation actions whose endpoints exist on the backend (read, mute, delete) but are not yet part of
 /// `L06MessagesData`. The live provider adopts this; until it does, the live list hides the swipe actions instead of faking them.
 @MainActor
-protocol U3ImListActions: AnyObject {
+public protocol U3ImListActions: AnyObject {
     func markRead(conversationID: Int) async -> Bool
     func setMuted(conversationID: Int, muted: Bool) async -> Bool
     func delete(conversationID: Int) async -> Bool
@@ -27,6 +27,12 @@ protocol U3ImListActions: AnyObject {
 protocol U3ImListInvites: AnyObject {
     func invitations(sent: Bool) async -> CheinLoad<[U3ImListInvite]>
     func answer(inviteID: String, accept: Bool) async -> Bool
+    /// False: the answer cannot reach the server, so 拒绝 / 接受合作 are not offered (never a button that always fails).
+    var canAnswer: Bool { get }
+}
+
+extension U3ImListInvites {
+    var canAnswer: Bool { true }
 }
 
 /// The player's notifications (what the old `notifications` page showed). Served by the social side; until a provider
@@ -35,6 +41,172 @@ protocol U3ImListInvites: AnyObject {
 protocol U3ImListNotices: AnyObject {
     func notices() async -> CheinLoad<[U3ImListNote]>
     func followBack(personID: String) async -> Bool
+}
+
+// MARK: - Live values (the app adopts these public protocols; the page maps them below, tested in U3LiveListsTests)
+
+/// One notification as the app reads it: a system or merchant conversation (the rows `notifications` shows).
+public struct U3ImListLiveNotice: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        case system
+        case merchant
+    }
+
+    public let conversationID: Int
+    public let kind: Kind
+    /// The account's name; empty uses the kind's name.
+    public let name: String
+    public let at: Date?
+    public let unread: Bool
+    /// The person a follow-back goes to; nil hides 回关 (the conversation rows carry none today).
+    public let personID: String?
+
+    public init(conversationID: Int, kind: Kind, name: String, at: Date?, unread: Bool, personID: String? = nil) {
+        self.conversationID = conversationID
+        self.kind = kind
+        self.name = name
+        self.at = at
+        self.unread = unread
+        self.personID = personID
+    }
+}
+
+@MainActor
+public protocol U3ImListLiveNotices: AnyObject {
+    func liveNotices() async -> CheinLoad<[U3ImListLiveNotice]>
+    /// True only with the server's answer.
+    func liveFollowBack(personID: String) async -> Bool
+}
+
+/// One co-operation invitation as the app reads it (`api/coop/list`).
+public struct U3ImListLiveInvite: Sendable, Equatable {
+    public enum Status: Sendable, Equatable {
+        /// Waiting: for my answer when received, for the partner's when sent.
+        case waiting
+        case accepted
+        case declined
+        case expired
+    }
+
+    public let id: Int
+    public let sent: Bool
+    public let partner: String
+    public let topic: String
+    public let topicID: Int?
+    public let status: Status
+    public let at: Date?
+    public let message: String?
+
+    public init(id: Int, sent: Bool, partner: String, topic: String, topicID: Int?, status: Status, at: Date?, message: String?) {
+        self.id = id
+        self.sent = sent
+        self.partner = partner
+        self.topic = topic
+        self.topicID = topicID
+        self.status = status
+        self.at = at
+        self.message = message
+    }
+}
+
+@MainActor
+public protocol U3ImListLiveInvites: AnyObject {
+    func liveInvitations(sent: Bool) async -> CheinLoad<[U3ImListLiveInvite]>
+    /// False while the answer cannot be sent; the sheet then shows no 拒绝 / 接受合作.
+    var answersInvitations: Bool { get }
+    /// True only with the server's answer.
+    func answerInvitation(id: Int, accept: Bool) async -> Bool
+}
+
+/// The live values as page rows. No sample is ever used here.
+enum U3ImListMap {
+    static func group(_ at: Date?, now: Date, calendar: Calendar) -> Int {
+        guard let at else { return 2 }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: at), to: calendar.startOfDay(for: now)).day ?? 99
+        if days <= 0 { return 0 }
+        return days < 7 ? 1 : 2
+    }
+
+    @MainActor static func note(_ live: U3ImListLiveNotice, now: Date, calendar: Calendar = L06IMListClock.calendar) -> U3ImListNote {
+        let fallback: CheinCopy = live.kind == .system ? CheinCopy(zh: "城瘾小助手", en: "Chein Helper") : CheinCopy(zh: "商家", en: "Merchant")
+        let kindLine: CheinCopy = live.kind == .system ? CheinCopy(zh: "系统通知", en: "System notice") : CheinCopy(zh: "商家消息", en: "Merchant message")
+        // `**` is our own mark; a name that contains it would break the bold, so it is taken out.
+        let clean = live.name.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "**", with: "")
+        let name = clean.isEmpty ? fallback : CheinCopy(zh: clean, en: clean)
+        let time: CheinCopy? = live.at.map { L06IMListClock.label($0) }
+        let sub = time.map { CheinCopy(zh: "\($0.zh) · \(kindLine.zh)", en: "\($0.en) · \(kindLine.en)") } ?? kindLine
+        let person = live.personID.flatMap { $0.isEmpty ? nil : $0 }
+        return U3ImListNote(id: "im-\(live.conversationID)", group: group(live.at, now: now, calendar: calendar), unread: live.unread,
+                            lead: .symbol(live.kind == .system ? "megaphone" : "storefront"),
+                            text: CheinCopy(zh: "**\(name.zh)**", en: "**\(name.en)**"), sub: sub,
+                            trail: person == nil ? .none : .followBack,
+                            route: L06IMListRoute(page: "im-chat", context: ["conversation": String(live.conversationID)]),
+                            personID: person)
+    }
+
+    @MainActor static func invite(_ live: U3ImListLiveInvite) -> U3ImListInvite {
+        let status: U3ImListInvite.Status
+        switch live.status {
+        case .waiting: status = live.sent ? .awaitingReply : .pending
+        case .accepted: status = .accepted
+        case .declined: status = .declined
+        case .expired: status = .expired
+        }
+        let partner = live.partner.trimmingCharacters(in: .whitespacesAndNewlines)
+        let topic = live.topic.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = live.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return U3ImListInvite(id: String(live.id), sent: live.sent,
+                              partner: partner.isEmpty ? CheinCopy(zh: "合作方", en: "Partner") : CheinCopy(zh: partner, en: partner),
+                              topic: topic.isEmpty ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: topic, en: topic),
+                              topicID: live.topicID.map(String.init) ?? "", status: status,
+                              time: live.at.map { L06IMListClock.label($0) } ?? CheinCopy(zh: "", en: ""),
+                              message: note.isEmpty ? nil : CheinCopy(zh: note, en: note), picture: nil)
+    }
+
+    @MainActor static func load<A: Sendable, B: Sendable>(_ value: CheinLoad<[A]>, _ map: ([A]) -> [B]) -> CheinLoad<[B]> {
+        switch value {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let rows):
+            let mapped = map(rows)
+            return mapped.isEmpty ? .empty : .loaded(mapped)
+        }
+    }
+}
+
+/// The page's `U3ImListNotices` over the app's live values.
+@MainActor
+final class U3ImListNoticesBridge: U3ImListNotices {
+    let live: any U3ImListLiveNotices
+    init(_ live: any U3ImListLiveNotices) { self.live = live }
+
+    func notices() async -> CheinLoad<[U3ImListNote]> {
+        let read = await live.liveNotices()
+        let now = L06IMListClock.now()
+        return U3ImListMap.load(read) { $0.map { U3ImListMap.note($0, now: now) } }
+    }
+
+    func followBack(personID: String) async -> Bool { await live.liveFollowBack(personID: personID) }
+}
+
+/// The page's `U3ImListInvites` over the app's live values.
+@MainActor
+final class U3ImListInvitesBridge: U3ImListInvites {
+    let live: any U3ImListLiveInvites
+    init(_ live: any U3ImListLiveInvites) { self.live = live }
+
+    var canAnswer: Bool { live.answersInvitations }
+
+    func invitations(sent: Bool) async -> CheinLoad<[U3ImListInvite]> {
+        let read = await live.liveInvitations(sent: sent)
+        return U3ImListMap.load(read) { $0.map(U3ImListMap.invite) }
+    }
+
+    func answer(inviteID: String, accept: Bool) async -> Bool {
+        guard live.answersInvitations, let id = Int(inviteID), id > 0 else { return false }
+        return await live.answerInvitation(id: id, accept: accept)
+    }
 }
 
 /// 收件箱 / 发件箱 / 通知, in this order.
@@ -50,6 +222,8 @@ struct U3ImListConv: Identifiable {
     var name: CheinCopy
     /// Bundled asset path; nil draws a disc with `initials` (grey, or white for an official account).
     var picture: String?
+    /// A live person's picture (already checked by the app); the letter shows until it loads and when it fails.
+    var avatar: URL? = nil
     var initials: String = ""
     /// 官方 label (城瘾小助手 and other official accounts).
     var official = false

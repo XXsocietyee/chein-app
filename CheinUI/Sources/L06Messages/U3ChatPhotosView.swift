@@ -422,7 +422,45 @@ struct U3ChatPhotosThumb: View {
                 }
             }
             .accessibilityHidden(true)
+        case .message(let conversationID, let messageID):
+            U3ChatPhotosMessageImage(conversationID: conversationID, messageID: messageID, mode: mode)
         }
+    }
+}
+
+/// A chat picture through the app's signed-in media reader. Grey until it is read, and when it cannot be.
+struct U3ChatPhotosMessageImage: View {
+    let conversationID: String
+    let messageID: String
+    var mode: ContentMode = .fill
+    @State private var image: Image?
+
+    var body: some View {
+        Group {
+            if let image {
+                Color.clear
+                    .overlay { image.resizable().aspectRatio(contentMode: mode) }
+                    .clipped()
+            } else {
+                CheinColor.surface
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: messageID) {
+            guard image == nil, let data = CheinData.resolve((any U3ChatPhotosData).self) else { return }
+            guard let bytes = await data.pictureData(conversationID: conversationID, messageID: messageID), !Task.isCancelled else { return }
+            image = Self.decode(bytes)
+        }
+    }
+
+    static func decode(_ bytes: Data) -> Image? {
+        #if canImport(UIKit)
+        return UIImage(data: bytes).map { Image(uiImage: $0) }
+        #elseif canImport(AppKit)
+        return NSImage(data: bytes).map { Image(nsImage: $0) }
+        #else
+        return nil
+        #endif
     }
 }
 

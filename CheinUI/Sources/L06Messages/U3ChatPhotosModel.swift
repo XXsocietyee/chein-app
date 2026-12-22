@@ -17,6 +17,8 @@ enum U3ChatPhotosCapability {
 public enum U3ChatPhotosPicture: Sendable, Hashable {
     case asset(String)
     case remote(url: URL, thumbnail: URL?)
+    /// A chat picture read through the app's signed-in media reader (`U3ChatPhotosData.pictureData`), never a plain download.
+    case message(conversationID: String, messageID: String)
 }
 
 /// Pictures under review or removed are never listed (chat-photos.md).
@@ -207,6 +209,12 @@ public protocol U3ChatPhotosData: AnyObject {
     func photosSource(conversationID: String) -> (any U3ChatPhotosSource)?
     /// People the player blocked: their pictures are hidden.
     func blockedSenderIDs() -> Set<String>
+    /// The bytes of a `.message` picture; nil when it cannot be read (the tile stays grey).
+    func pictureData(conversationID: String, messageID: String) async -> Data?
+}
+
+public extension U3ChatPhotosData {
+    func pictureData(conversationID: String, messageID: String) async -> Data? { nil }
 }
 
 // MARK: - Paging

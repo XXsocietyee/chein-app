@@ -57,8 +57,14 @@ struct U3ImListView: View {
 
     private var samples: Bool { CheinData.samplesAllowed }
     private var liveActions: U3ImListActions? { L06Live.data as? U3ImListActions }
-    private var inviteSource: U3ImListInvites? { L06Live.data as? U3ImListInvites }
-    private var noticeSource: U3ImListNotices? { L06Live.data as? U3ImListNotices }
+    private var inviteSource: U3ImListInvites? {
+        if let direct = L06Live.data as? U3ImListInvites { return direct }
+        return (L06Live.data as? U3ImListLiveInvites).map { U3ImListInvitesBridge($0) }
+    }
+    private var noticeSource: U3ImListNotices? {
+        if let direct = L06Live.data as? U3ImListNotices { return direct }
+        return (L06Live.data as? U3ImListLiveNotices).map { U3ImListNoticesBridge($0) }
+    }
     /// 发件箱 holds only invitations: shown when samples are allowed or a provider serves them; otherwise hidden.
     private var showsSent: Bool { samples || inviteSource != nil }
     /// 通知 shows when samples are allowed or a provider serves notifications; otherwise the release build hides it.
@@ -126,7 +132,7 @@ struct U3ImListView: View {
             }
         }
         .sheet(item: $openInvite) { invite in
-            U3ImListInviteSheet(invite: invite, answer: { ok in answer(invite, ok) }, openTopic: {
+            U3ImListInviteSheet(invite: invite, canAnswer: inviteSource?.canAnswer ?? true, answer: { ok in answer(invite, ok) }, openTopic: {
                 openInvite = nil
                 session.go("topic-detail", context: ["topic": invite.topicID], zoom: true)
             })
@@ -397,6 +403,8 @@ struct U3ImListView: View {
             return
         }
         guard data.isSignedIn else { phase = "signed-out"; return }
+        // Live rows: times are relative to the real clock, never the fixture day.
+        L06IMListClock.live = true
         switch await data.conversations() {
         case .loading:
             break
@@ -445,7 +453,7 @@ struct U3ImListView: View {
         }
     }
 
-    @MainActor private static func liveConv(_ c: L06LiveConversation) -> U3ImListConv {
+    @MainActor static func liveConv(_ c: L06LiveConversation) -> U3ImListConv {
         let name = c.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback: CheinCopy = switch c.kind {
         case .system: CheinCopy(zh: "城瘾小助手", en: "Chein Helper")
@@ -457,7 +465,8 @@ struct U3ImListView: View {
         var context = ["conversation": String(c.id)]
         if let peer = c.peerID { context["peer"] = String(peer) }
         // The conversations endpoint sends no last-message text yet: the second line stays empty, never a sample.
-        return U3ImListConv(id: "live-\(c.id)", liveID: c.id, name: title, picture: nil, initials: String(title.zh.prefix(1)),
+        return U3ImListConv(id: "live-\(c.id)", liveID: c.id, name: title, picture: nil, avatar: c.kind == .system ? nil : c.avatar,
+                            initials: String(title.zh.prefix(1)),
                             official: c.kind == .system, last: CheinCopy(zh: "", en: ""),
                             time: c.lastAt.map { L06IMListClock.label($0) } ?? CheinCopy(zh: "", en: ""),
                             at: c.lastAt ?? .distantPast, unread: c.unread, muted: c.muted,

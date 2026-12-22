@@ -15,19 +15,32 @@ struct U3ImListFace: View {
         Group {
             if let path = conv.picture {
                 CheinPicture(path)
-            } else {
-                ZStack {
-                    Circle().fill(conv.official ? CheinColor.primaryFill : CheinColor.raised)
-                    Text(conv.initials)
-                        .font(.chein(conv.official ? .subhead : .title3, weight: .bold))
-                        .foregroundStyle(conv.official ? CheinColor.primaryText : CheinColor.textPrimary)
-                        .minimumScaleFactor(0.6)
+            } else if let url = conv.avatar {
+                // Shared pipeline; the letter stays while it loads and when it fails.
+                CheinAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        letter
+                    }
                 }
+            } else {
+                letter
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+    }
+
+    private var letter: some View {
+        ZStack {
+            Circle().fill(conv.official ? CheinColor.primaryFill : CheinColor.raised)
+            Text(conv.initials)
+                .font(.chein(conv.official ? .subhead : .title3, weight: .bold))
+                .foregroundStyle(conv.official ? CheinColor.primaryText : CheinColor.textPrimary)
+                .minimumScaleFactor(0.6)
+        }
     }
 }
 
@@ -353,6 +366,8 @@ struct U3ImListBanner: View {
 /// received invitation. System sheet: Close in the cancellation position.
 struct U3ImListInviteSheet: View {
     let invite: U3ImListInvite
+    /// False when the answer cannot reach the server: the buttons are not offered.
+    var canAnswer = true
     let answer: (Bool) -> Void
     let openTopic: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -398,7 +413,7 @@ struct U3ImListInviteSheet: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if !invite.sent && invite.status == .pending {
+                    if canAnswer && !invite.sent && invite.status == .pending {
                         HStack(spacing: 10) {
                             CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary, haptic: .light) { answer(false); dismiss() }
                             CheinButton(CheinCopy(zh: "接受合作", en: "Accept").text(lang), haptic: .success) { answer(true); dismiss() }

@@ -459,6 +459,8 @@ enum U3ChatPhotosSaver {
             #else
             return nil
             #endif
+        case .message(let conversationID, let messageID):
+            return await CheinData.resolve((any U3ChatPhotosData).self)?.pictureData(conversationID: conversationID, messageID: messageID)
         case .remote(let url, _):
             guard let result = try? await URLSession.shared.data(from: url) else { return nil }
             let (data, response) = result

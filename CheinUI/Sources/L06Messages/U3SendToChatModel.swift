@@ -133,12 +133,15 @@ public struct U3SendToChatOutgoing: Sendable, Equatable {
     public let payload: U3SendToChatPayload
     /// The optional line (≤ 200 characters), nil when empty.
     public let note: String?
+    /// What the sheet was opened for. `route` (from inside a game) never goes into a team chat; nil is treated like `route`.
+    public let kind: U3SendToChatKind?
 
-    public init(conversationID: String, clientID: String, payload: U3SendToChatPayload, note: String?) {
+    public init(conversationID: String, clientID: String, payload: U3SendToChatPayload, note: String?, kind: U3SendToChatKind? = nil) {
         self.conversationID = conversationID
         self.clientID = clientID
         self.payload = payload
         self.note = note
+        self.kind = kind
     }
 }
 
@@ -430,7 +433,7 @@ public final class U3SendToChatModel: ObservableObject {
         }
         for id in ids {
             guard let clientID = clientIDs[id] else { continue }
-            let message = U3SendToChatOutgoing(conversationID: id, clientID: clientID, payload: payload, note: line)
+            let message = U3SendToChatOutgoing(conversationID: id, clientID: clientID, payload: payload, note: line, kind: item.kind)
             let outcome = await data.send(message)
             deliveries[id] = await settle(outcome, message, data)
         }
