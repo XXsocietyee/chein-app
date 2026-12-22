@@ -1,0 +1,1984 @@
+{
+ "rows": [
+  {
+   "spec": "city-picker",
+   "page": "city-picker",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 33.2"
+  },
+  {
+   "spec": "city-picker@error",
+   "page": "city-picker",
+   "state": "error",
+   "fails": [],
+   "detail": "std 33.7, Δnormal 0.64"
+  },
+  {
+   "spec": "city-picker@locating",
+   "page": "city-picker",
+   "state": "locating",
+   "fails": [
+    "SAME as normal"
+   ],
+   "detail": "std 33.2, Δnormal 0.00"
+  },
+  {
+   "spec": "city-picker@no-permission",
+   "page": "city-picker",
+   "state": "no-permission",
+   "fails": [],
+   "detail": "std 32.8, Δnormal 0.66"
+  },
+  {
+   "spec": "club-detail",
+   "page": "club-detail",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 39.5"
+  },
+  {
+   "spec": "club-detail@admin",
+   "page": "club-detail",
+   "state": "admin",
+   "fails": [],
+   "detail": "std 38.5, Δnormal 6.30"
+  },
+  {
+   "spec": "club-detail@admin-activities",
+   "page": "club-detail",
+   "state": "admin-activities",
+   "fails": [],
+   "detail": "std 37.7, Δnormal 5.82"
+  },
+  {
+   "spec": "club-detail@admin-checkin",
+   "page": "club-detail",
+   "state": "admin-checkin",
+   "fails": [],
+   "detail": "std 37.8, Δnormal 5.89"
+  },
+  {
+   "spec": "club-detail@admin-code",
+   "page": "club-detail",
+   "state": "admin-code",
+   "fails": [],
+   "detail": "std 37.8, Δnormal 5.89"
+  },
+  {
+   "spec": "club-detail@admin-events",
+   "page": "club-detail",
+   "state": "admin-events",
+   "fails": [],
+   "detail": "std 37.7, Δnormal 5.60"
+  },
+  {
+   "spec": "club-detail@admin-removed",
+   "page": "club-detail",
+   "state": "admin-removed",
+   "fails": [],
+   "detail": "std 38.9, Δnormal 11.11"
+  },
+  {
+   "spec": "club-detail@admin-roles",
+   "page": "club-detail",
+   "state": "admin-roles",
+   "fails": [],
+   "detail": "std 37.7, Δnormal 5.59"
+  },
+  {
+   "spec": "club-detail@admin-scan",
+   "page": "club-detail",
+   "state": "admin-scan",
+   "fails": [],
+   "detail": "std 37.7, Δnormal 5.81"
+  },
+  {
+   "spec": "club-detail@dissolved",
+   "page": "club-detail",
+   "state": "dissolved",
+   "fails": [],
+   "detail": "std 25.3, Δnormal 25.15"
+  },
+  {
+   "spec": "club-detail@error",
+   "page": "club-detail",
+   "state": "error",
+   "fails": [],
+   "detail": "std 24.0, Δnormal 25.61"
+  },
+  {
+   "spec": "club-detail@events-empty",
+   "page": "club-detail",
+   "state": "events-empty",
+   "fails": [],
+   "detail": "std 40.6, Δnormal 12.94"
+  },
+  {
+   "spec": "club-detail@gone",
+   "page": "club-detail",
+   "state": "gone",
+   "fails": [],
+   "detail": "std 31.7, Δnormal 27.65"
+  },
+  {
+   "spec": "club-detail@guest",
+   "page": "club-detail",
+   "state": "guest",
+   "fails": [],
+   "detail": "std 42.8, Δnormal 7.92"
+  },
+  {
+   "spec": "club-detail@guest-review",
+   "page": "club-detail",
+   "state": "guest-review",
+   "fails": [],
+   "detail": "std 48.4, Δnormal 17.75"
+  },
+  {
+   "spec": "club-detail@loading",
+   "page": "club-detail",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 4.5, Δnormal 20.19"
+  },
+  {
+   "spec": "club-detail@manage-empty",
+   "page": "club-detail",
+   "state": "manage-empty",
+   "fails": [],
+   "detail": "std 41.2, Δnormal 14.12"
+  },
+  {
+   "spec": "club-detail@manage-error",
+   "page": "club-detail",
+   "state": "manage-error",
+   "fails": [],
+   "detail": "std 40.6, Δnormal 6.38"
+  },
+  {
+   "spec": "club-detail@manage-loading",
+   "page": "club-detail",
+   "state": "manage-loading",
+   "fails": [],
+   "detail": "std 39.2, Δnormal 5.01"
+  },
+  {
+   "spec": "club-detail@manage-offline",
+   "page": "club-detail",
+   "state": "manage-offline",
+   "fails": [],
+   "detail": "std 39.2, Δnormal 5.80"
+  },
+  {
+   "spec": "club-detail@member-nopost",
+   "page": "club-detail",
+   "state": "member-nopost",
+   "fails": [],
+   "detail": "std 40.1, Δnormal 3.43"
+  },
+  {
+   "spec": "club-detail@offline",
+   "page": "club-detail",
+   "state": "offline",
+   "fails": [],
+   "detail": "std 41.7, Δnormal 0.53"
+  },
+  {
+   "spec": "club-detail@owner",
+   "page": "club-detail",
+   "state": "owner",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-accepted",
+   "page": "club-detail",
+   "state": "owner-accepted",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-contract",
+   "page": "club-detail",
+   "state": "owner-contract",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-coop",
+   "page": "club-detail",
+   "state": "owner-coop",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-error",
+   "page": "club-detail",
+   "state": "owner-error",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-execution",
+   "page": "club-detail",
+   "state": "owner-execution",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-loading",
+   "page": "club-detail",
+   "state": "owner-loading",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-pending",
+   "page": "club-detail",
+   "state": "owner-pending",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-price",
+   "page": "club-detail",
+   "state": "owner-price",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-publish",
+   "page": "club-detail",
+   "state": "owner-publish",
+   "fails": [],
+   "detail": "std 41.7, Δnormal 14.50"
+  },
+  {
+   "spec": "club-detail@owner-recruit",
+   "page": "club-detail",
+   "state": "owner-recruit",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-review",
+   "page": "club-detail",
+   "state": "owner-review",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.31"
+  },
+  {
+   "spec": "club-detail@owner-run",
+   "page": "club-detail",
+   "state": "owner-run",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.32"
+  },
+  {
+   "spec": "club-detail@owner-sale-review",
+   "page": "club-detail",
+   "state": "owner-sale-review",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 5.31"
+  },
+  {
+   "spec": "club-detail@pending",
+   "page": "club-detail",
+   "state": "pending",
+   "fails": [],
+   "detail": "std 44.9, Δnormal 12.61"
+  },
+  {
+   "spec": "club-detail@posts-empty",
+   "page": "club-detail",
+   "state": "posts-empty",
+   "fails": [],
+   "detail": "std 38.8, Δnormal 3.48"
+  },
+  {
+   "spec": "club-detail@posts-error",
+   "page": "club-detail",
+   "state": "posts-error",
+   "fails": [],
+   "detail": "std 38.6, Δnormal 3.42"
+  },
+  {
+   "spec": "club-detail@rejected",
+   "page": "club-detail",
+   "state": "rejected",
+   "fails": [],
+   "detail": "std 48.4, Δnormal 24.33"
+  },
+  {
+   "spec": "club-detail@signed-out",
+   "page": "club-detail",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 24.7, Δnormal 26.29"
+  },
+  {
+   "spec": "club-event",
+   "page": "club-event",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 71.0"
+  },
+  {
+   "spec": "club-event@cancelled",
+   "page": "club-event",
+   "state": "cancelled",
+   "fails": [],
+   "detail": "std 70.5, Δnormal 2.83"
+  },
+  {
+   "spec": "club-event@ended",
+   "page": "club-event",
+   "state": "ended",
+   "fails": [],
+   "detail": "std 70.4, Δnormal 3.08"
+  },
+  {
+   "spec": "club-event@error",
+   "page": "club-event",
+   "state": "error",
+   "fails": [],
+   "detail": "std 27.5, Δnormal 42.70"
+  },
+  {
+   "spec": "club-event@full",
+   "page": "club-event",
+   "state": "full",
+   "fails": [],
+   "detail": "std 70.7, Δnormal 2.91"
+  },
+  {
+   "spec": "club-event@going",
+   "page": "club-event",
+   "state": "going",
+   "fails": [],
+   "detail": "std 70.7, Δnormal 2.66"
+  },
+  {
+   "spec": "club-event@paid",
+   "page": "club-event",
+   "state": "paid",
+   "fails": [],
+   "detail": "std 70.8, Δnormal 2.45"
+  },
+  {
+   "spec": "club-settlement",
+   "page": "club-settlement",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 63.5"
+  },
+  {
+   "spec": "club-settlement@admin",
+   "page": "club-settlement",
+   "state": "admin",
+   "fails": [
+    "BLANK"
+   ],
+   "detail": "std 0.0, Δnormal 44.63"
+  },
+  {
+   "spec": "club-settlement@clubs",
+   "page": "club-settlement",
+   "state": "clubs",
+   "fails": [],
+   "detail": "std 22.4, Δnormal 28.49"
+  },
+  {
+   "spec": "club-settlement@empty",
+   "page": "club-settlement",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 33.9, Δnormal 32.77"
+  },
+  {
+   "spec": "club-settlement@error",
+   "page": "club-settlement",
+   "state": "error",
+   "fails": [],
+   "detail": "std 32.6, Δnormal 26.11"
+  },
+  {
+   "spec": "club-settlement@export-failed",
+   "page": "club-settlement",
+   "state": "export-failed",
+   "fails": [],
+   "detail": "std 63.6, Δnormal 0.50"
+  },
+  {
+   "spec": "club-settlement@loading",
+   "page": "club-settlement",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 19.1, Δnormal 26.52"
+  },
+  {
+   "spec": "club-settlement@missing-param",
+   "page": "club-settlement",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 21.9, Δnormal 26.79"
+  },
+  {
+   "spec": "club-settlement@offline",
+   "page": "club-settlement",
+   "state": "offline",
+   "fails": [],
+   "detail": "std 33.4, Δnormal 27.65"
+  },
+  {
+   "spec": "club-settlement@signed-out",
+   "page": "club-settlement",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 29.0, Δnormal 25.87"
+  },
+  {
+   "spec": "club-settlement@zero-balance",
+   "page": "club-settlement",
+   "state": "zero-balance",
+   "fails": [],
+   "detail": "std 42.5, Δnormal 20.78"
+  },
+  {
+   "spec": "club-transfer",
+   "page": "club-transfer",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 27.0"
+  },
+  {
+   "spec": "club-transfer@confirm",
+   "page": "club-transfer",
+   "state": "confirm",
+   "fails": [],
+   "detail": "std 20.3, Δnormal 12.92"
+  },
+  {
+   "spec": "club-transfer@done",
+   "page": "club-transfer",
+   "state": "done",
+   "fails": [],
+   "detail": "std 27.8, Δnormal 9.36"
+  },
+  {
+   "spec": "club-transfer@empty",
+   "page": "club-transfer",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 32.3, Δnormal 10.47"
+  },
+  {
+   "spec": "club-transfer@error",
+   "page": "club-transfer",
+   "state": "error",
+   "fails": [],
+   "detail": "std 31.9, Δnormal 10.38"
+  },
+  {
+   "spec": "club-transfer@failed",
+   "page": "club-transfer",
+   "state": "failed",
+   "fails": [],
+   "detail": "std 28.0, Δnormal 8.76"
+  },
+  {
+   "spec": "club-transfer@loading",
+   "page": "club-transfer",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 16.9, Δnormal 6.78"
+  },
+  {
+   "spec": "club-transfer@no-permission",
+   "page": "club-transfer",
+   "state": "no-permission",
+   "fails": [],
+   "detail": "std 32.7, Δnormal 10.51"
+  },
+  {
+   "spec": "club-transfer@pending",
+   "page": "club-transfer",
+   "state": "pending",
+   "fails": [],
+   "detail": "std 21.7, Δnormal 8.05"
+  },
+  {
+   "spec": "dc-calendar",
+   "page": "dc-calendar",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 41.0"
+  },
+  {
+   "spec": "dc-calendar@empty",
+   "page": "dc-calendar",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 40.4, Δnormal 14.57"
+  },
+  {
+   "spec": "follow-list",
+   "page": "follow-list",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 35.8"
+  },
+  {
+   "spec": "follow-list@empty",
+   "page": "follow-list",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 35.9, Δnormal 11.98"
+  },
+  {
+   "spec": "follow-list@error",
+   "page": "follow-list",
+   "state": "error",
+   "fails": [],
+   "detail": "std 36.1, Δnormal 12.28"
+  },
+  {
+   "spec": "follow-list@loading",
+   "page": "follow-list",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 19.8, Δnormal 8.59"
+  },
+  {
+   "spec": "follow-list@signed-out",
+   "page": "follow-list",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 34.4, Δnormal 14.68"
+  },
+  {
+   "spec": "game-recap",
+   "page": "game-recap",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 32.6"
+  },
+  {
+   "spec": "game-recap@numbers",
+   "page": "game-recap",
+   "state": "numbers",
+   "fails": [],
+   "detail": "std 28.1, Δnormal 10.93"
+  },
+  {
+   "spec": "game-recap@persona",
+   "page": "game-recap",
+   "state": "persona",
+   "fails": [],
+   "detail": "std 62.8, Δnormal 25.97"
+  },
+  {
+   "spec": "game-recap@photos",
+   "page": "game-recap",
+   "state": "photos",
+   "fails": [],
+   "detail": "std 64.9, Δnormal 46.34"
+  },
+  {
+   "spec": "game-recap@stamps",
+   "page": "game-recap",
+   "state": "stamps",
+   "fails": [],
+   "detail": "std 41.7, Δnormal 15.79"
+  },
+  {
+   "spec": "game-recap@stations",
+   "page": "game-recap",
+   "state": "stations",
+   "fails": [],
+   "detail": "std 31.9, Δnormal 12.39"
+  },
+  {
+   "spec": "impact-memory",
+   "page": "impact-memory",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 32.8"
+  },
+  {
+   "spec": "impact-memory@error",
+   "page": "impact-memory",
+   "state": "error",
+   "fails": [],
+   "detail": "std 26.9, Δnormal 20.13"
+  },
+  {
+   "spec": "impact-memory@loading",
+   "page": "impact-memory",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 17.2, Δnormal 15.26"
+  },
+  {
+   "spec": "impact-memory@mine-empty",
+   "page": "impact-memory",
+   "state": "mine-empty",
+   "fails": [],
+   "detail": "std 32.2, Δnormal 3.05"
+  },
+  {
+   "spec": "invoice-titles",
+   "page": "invoice-titles",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 54.7"
+  },
+  {
+   "spec": "invoice-titles@empty",
+   "page": "invoice-titles",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 55.2, Δnormal 4.58"
+  },
+  {
+   "spec": "invoice-titles@error",
+   "page": "invoice-titles",
+   "state": "error",
+   "fails": [],
+   "detail": "std 22.1, Δnormal 17.98"
+  },
+  {
+   "spec": "invoice-titles@loading",
+   "page": "invoice-titles",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 15.4, Δnormal 17.27"
+  },
+  {
+   "spec": "invoice-titles@signed-out",
+   "page": "invoice-titles",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 19.7, Δnormal 17.46"
+  },
+  {
+   "spec": "invoice-titles@unavailable",
+   "page": "invoice-titles",
+   "state": "unavailable",
+   "fails": [],
+   "detail": "std 20.4, Δnormal 17.51"
+  },
+  {
+   "spec": "invoice-titles@unknown",
+   "page": "invoice-titles",
+   "state": "unknown",
+   "fails": [],
+   "detail": "std 24.2, Δnormal 17.73"
+  },
+  {
+   "spec": "journey-settle",
+   "page": "journey-settle",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 65.4"
+  },
+  {
+   "spec": "journey-settle@error",
+   "page": "journey-settle",
+   "state": "error",
+   "fails": [],
+   "detail": "std 30.1, Δnormal 25.14"
+  },
+  {
+   "spec": "journey-settle@loading",
+   "page": "journey-settle",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 13.3, Δnormal 25.48"
+  },
+  {
+   "spec": "journey-settle@missing-param",
+   "page": "journey-settle",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 26.4, Δnormal 24.45"
+  },
+  {
+   "spec": "journey-settle@not-ended",
+   "page": "journey-settle",
+   "state": "not-ended",
+   "fails": [],
+   "detail": "std 17.0, Δnormal 23.46"
+  },
+  {
+   "spec": "journey-settle@poster-fail",
+   "page": "journey-settle",
+   "state": "poster-fail",
+   "fails": [],
+   "detail": "std 67.9, Δnormal 50.98"
+  },
+  {
+   "spec": "journey-settle@poster-wait",
+   "page": "journey-settle",
+   "state": "poster-wait",
+   "fails": [],
+   "detail": "std 67.9, Δnormal 51.01"
+  },
+  {
+   "spec": "journey-settle@rank",
+   "page": "journey-settle",
+   "state": "rank",
+   "fails": [],
+   "detail": "std 60.1, Δnormal 21.10"
+  },
+  {
+   "spec": "journey-settle@rate",
+   "page": "journey-settle",
+   "state": "rate",
+   "fails": [],
+   "detail": "std 53.9, Δnormal 12.29"
+  },
+  {
+   "spec": "journey-settle@rate-blocked",
+   "page": "journey-settle",
+   "state": "rate-blocked",
+   "fails": [],
+   "detail": "std 54.1, Δnormal 12.70"
+  },
+  {
+   "spec": "journey-settle@rate-denied",
+   "page": "journey-settle",
+   "state": "rate-denied",
+   "fails": [],
+   "detail": "std 59.3, Δnormal 16.51"
+  },
+  {
+   "spec": "journey-settle@rate-failed",
+   "page": "journey-settle",
+   "state": "rate-failed",
+   "fails": [],
+   "detail": "std 59.5, Δnormal 16.55"
+  },
+  {
+   "spec": "journey-settle@rated",
+   "page": "journey-settle",
+   "state": "rated",
+   "fails": [],
+   "detail": "std 56.5, Δnormal 41.18"
+  },
+  {
+   "spec": "journey-settle@share",
+   "page": "journey-settle",
+   "state": "share",
+   "fails": [],
+   "detail": "std 71.0, Δnormal 52.62"
+  },
+  {
+   "spec": "journey-settle@signed-out",
+   "page": "journey-settle",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 27.3, Δnormal 24.75"
+  },
+  {
+   "spec": "my-projects",
+   "page": "my-projects",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 57.4"
+  },
+  {
+   "spec": "my-projects@activities",
+   "page": "my-projects",
+   "state": "activities",
+   "fails": [],
+   "detail": "std 54.5, Δnormal 10.56"
+  },
+  {
+   "spec": "my-projects@activities-plain",
+   "page": "my-projects",
+   "state": "activities-plain",
+   "fails": [],
+   "detail": "std 54.5, Δnormal 10.56"
+  },
+  {
+   "spec": "my-projects@capped",
+   "page": "my-projects",
+   "state": "capped",
+   "fails": [],
+   "detail": "std 57.4, Δnormal 0.15"
+  },
+  {
+   "spec": "my-projects@empty",
+   "page": "my-projects",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 21.8, Δnormal 24.10"
+  },
+  {
+   "spec": "my-projects@error",
+   "page": "my-projects",
+   "state": "error",
+   "fails": [],
+   "detail": "std 22.5, Δnormal 24.23"
+  },
+  {
+   "spec": "my-projects@loading",
+   "page": "my-projects",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 19.2, Δnormal 19.20"
+  },
+  {
+   "spec": "my-projects@no-permission",
+   "page": "my-projects",
+   "state": "no-permission",
+   "fails": [],
+   "detail": "std 24.3, Δnormal 25.95"
+  },
+  {
+   "spec": "my-projects@refreshing",
+   "page": "my-projects",
+   "state": "refreshing",
+   "fails": [],
+   "detail": "std 57.5, Δnormal 11.91"
+  },
+  {
+   "spec": "my-projects@signed-out",
+   "page": "my-projects",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 20.7, Δnormal 25.12"
+  },
+  {
+   "spec": "my-projects@templates",
+   "page": "my-projects",
+   "state": "templates",
+   "fails": [],
+   "detail": "std 55.8, Δnormal 8.71"
+  },
+  {
+   "spec": "my-projects@tpl-denied",
+   "page": "my-projects",
+   "state": "tpl-denied",
+   "fails": [],
+   "detail": "std 25.4, Δnormal 25.07"
+  },
+  {
+   "spec": "my-projects@tpl-error",
+   "page": "my-projects",
+   "state": "tpl-error",
+   "fails": [],
+   "detail": "std 23.1, Δnormal 24.61"
+  },
+  {
+   "spec": "my-projects@tpl-loading",
+   "page": "my-projects",
+   "state": "tpl-loading",
+   "fails": [],
+   "detail": "std 18.8, Δnormal 19.85"
+  },
+  {
+   "spec": "official-inbox",
+   "page": "official-inbox",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 45.6"
+  },
+  {
+   "spec": "official-inbox@action-error",
+   "page": "official-inbox",
+   "state": "action-error",
+   "fails": [],
+   "detail": "std 42.6, Δnormal 18.52"
+  },
+  {
+   "spec": "official-inbox@empty",
+   "page": "official-inbox",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 24.3, Δnormal 21.79"
+  },
+  {
+   "spec": "official-inbox@error",
+   "page": "official-inbox",
+   "state": "error",
+   "fails": [],
+   "detail": "std 23.7, Δnormal 21.88"
+  },
+  {
+   "spec": "official-inbox@loading",
+   "page": "official-inbox",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 20.2, Δnormal 17.18"
+  },
+  {
+   "spec": "official-inbox@refreshing",
+   "page": "official-inbox",
+   "state": "refreshing",
+   "fails": [],
+   "detail": "std 45.6, Δnormal 22.60"
+  },
+  {
+   "spec": "official-inbox@signed-out",
+   "page": "official-inbox",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 23.1, Δnormal 21.72"
+  },
+  {
+   "spec": "official-inbox@submitting",
+   "page": "official-inbox",
+   "state": "submitting",
+   "fails": [],
+   "detail": "std 33.4, Δnormal 12.58"
+  },
+  {
+   "spec": "onb-location",
+   "page": "onb-location",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 41.5"
+  },
+  {
+   "spec": "onb-location@loc-alert",
+   "page": "onb-location",
+   "state": "loc-alert",
+   "fails": [],
+   "detail": "std 29.3, Δnormal 21.70"
+  },
+  {
+   "spec": "onb-location@loc-allowed",
+   "page": "onb-location",
+   "state": "loc-allowed",
+   "fails": [],
+   "detail": "std 70.1, Δnormal 47.36"
+  },
+  {
+   "spec": "onb-location@loc-denied",
+   "page": "onb-location",
+   "state": "loc-denied",
+   "fails": [],
+   "detail": "std 69.9, Δnormal 33.41"
+  },
+  {
+   "spec": "onb-location@loc-precise",
+   "page": "onb-location",
+   "state": "loc-precise",
+   "fails": [],
+   "detail": "std 36.1, Δnormal 27.49"
+  },
+  {
+   "spec": "onb-location@loc-reduced",
+   "page": "onb-location",
+   "state": "loc-reduced",
+   "fails": [],
+   "detail": "std 63.3, Δnormal 36.18"
+  },
+  {
+   "spec": "orient-world",
+   "page": "orient-world",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 60.1"
+  },
+  {
+   "spec": "p3-badge-3d",
+   "page": "p3-badge-3d",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 61.4"
+  },
+  {
+   "spec": "p3-badge-3d@fallback",
+   "page": "p3-badge-3d",
+   "state": "fallback",
+   "fails": [],
+   "detail": "std 50.9, Δnormal 11.23"
+  },
+  {
+   "spec": "p3-badge-3d@loading",
+   "page": "p3-badge-3d",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 14.7, Δnormal 15.22"
+  },
+  {
+   "spec": "p3-badge-3d@missing-param",
+   "page": "p3-badge-3d",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 26.9, Δnormal 15.73"
+  },
+  {
+   "spec": "p3-badge-3d@reduced",
+   "page": "p3-badge-3d",
+   "state": "reduced",
+   "fails": [],
+   "detail": "std 61.4, Δnormal 0.15"
+  },
+  {
+   "spec": "play-circle",
+   "page": "play-circle",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 53.5"
+  },
+  {
+   "spec": "play-circle@loading",
+   "page": "play-circle",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 19.4, Δnormal 12.83"
+  },
+  {
+   "spec": "play-circle@missing-param",
+   "page": "play-circle",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 30.9, Δnormal 17.62"
+  },
+  {
+   "spec": "play-sensor@compass",
+   "page": "play-sensor",
+   "state": "compass",
+   "fails": [],
+   "detail": "std 21.4, Δlist 10.09"
+  },
+  {
+   "spec": "play-sensor@denied",
+   "page": "play-sensor",
+   "state": "denied",
+   "fails": [],
+   "detail": "std 32.7, Δlist 11.51"
+  },
+  {
+   "spec": "play-sensor@done",
+   "page": "play-sensor",
+   "state": "done",
+   "fails": [],
+   "detail": "std 53.1, Δlist 18.60"
+  },
+  {
+   "spec": "play-sensor@facedown",
+   "page": "play-sensor",
+   "state": "facedown",
+   "fails": [],
+   "detail": "std 52.7, Δlist 21.72"
+  },
+  {
+   "spec": "play-sensor@list",
+   "page": "play-sensor",
+   "state": "list",
+   "fails": [],
+   "detail": "std 18.4"
+  },
+  {
+   "spec": "play-sensor@quiet",
+   "page": "play-sensor",
+   "state": "quiet",
+   "fails": [],
+   "detail": "std 63.3, Δlist 25.61"
+  },
+  {
+   "spec": "play-sensor@shake",
+   "page": "play-sensor",
+   "state": "shake",
+   "fails": [],
+   "detail": "std 60.9, Δlist 23.42"
+  },
+  {
+   "spec": "play-sensor@steps",
+   "page": "play-sensor",
+   "state": "steps",
+   "fails": [],
+   "detail": "std 52.4, Δlist 20.01"
+  },
+  {
+   "spec": "play-sensor@tilt",
+   "page": "play-sensor",
+   "state": "tilt",
+   "fails": [],
+   "detail": "std 56.5, Δlist 26.14"
+  },
+  {
+   "spec": "poi-challenge@done",
+   "page": "poi-challenge",
+   "state": "done",
+   "fails": [],
+   "detail": "std 79.8, Δphoto 32.82"
+  },
+  {
+   "spec": "poi-challenge@error",
+   "page": "poi-challenge",
+   "state": "error",
+   "fails": [],
+   "detail": "std 24.5, Δphoto 16.67"
+  },
+  {
+   "spec": "poi-challenge@loading",
+   "page": "poi-challenge",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 4.3, Δphoto 15.08"
+  },
+  {
+   "spec": "poi-challenge@missing-param",
+   "page": "poi-challenge",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 12.1, Δphoto 15.20"
+  },
+  {
+   "spec": "poi-challenge@no-location",
+   "page": "poi-challenge",
+   "state": "no-location",
+   "fails": [],
+   "detail": "std 24.2, Δphoto 16.56"
+  },
+  {
+   "spec": "poi-challenge@node-offline",
+   "page": "poi-challenge",
+   "state": "node-offline",
+   "fails": [],
+   "detail": "std 24.2, Δphoto 16.56"
+  },
+  {
+   "spec": "poi-challenge@offline",
+   "page": "poi-challenge",
+   "state": "offline",
+   "fails": [],
+   "detail": "std 24.4, Δphoto 16.63"
+  },
+  {
+   "spec": "poi-challenge@offline-poi",
+   "page": "poi-challenge",
+   "state": "offline-poi",
+   "fails": [],
+   "detail": "std 24.4, Δphoto 16.64"
+  },
+  {
+   "spec": "poi-challenge@pending",
+   "page": "poi-challenge",
+   "state": "pending",
+   "fails": [],
+   "detail": "std 24.5, Δphoto 16.69"
+  },
+  {
+   "spec": "poi-challenge@photo",
+   "page": "poi-challenge",
+   "state": "photo",
+   "fails": [],
+   "detail": "std 31.0"
+  },
+  {
+   "spec": "poi-challenge@photo-account",
+   "page": "poi-challenge",
+   "state": "photo-account",
+   "fails": [],
+   "detail": "std 24.9, Δphoto 16.20"
+  },
+  {
+   "spec": "poi-challenge@photo-addr",
+   "page": "poi-challenge",
+   "state": "photo-addr",
+   "fails": [],
+   "detail": "std 24.5, Δphoto 16.69"
+  },
+  {
+   "spec": "poi-challenge@photo-check",
+   "page": "poi-challenge",
+   "state": "photo-check",
+   "fails": [],
+   "detail": "std 24.6, Δphoto 16.73"
+  },
+  {
+   "spec": "poi-challenge@photo-missing",
+   "page": "poi-challenge",
+   "state": "photo-missing",
+   "fails": [],
+   "detail": "std 24.4, Δphoto 16.64"
+  },
+  {
+   "spec": "poi-challenge@quiz",
+   "page": "poi-challenge",
+   "state": "quiz",
+   "fails": [],
+   "detail": "std 54.4, Δphoto 17.12"
+  },
+  {
+   "spec": "poi-challenge@repeat",
+   "page": "poi-challenge",
+   "state": "repeat",
+   "fails": [],
+   "detail": "std 80.1, Δphoto 33.30"
+  },
+  {
+   "spec": "poi-challenge@signed-out",
+   "page": "poi-challenge",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 24.6, Δphoto 16.65"
+  },
+  {
+   "spec": "poi-challenge@too-far",
+   "page": "poi-challenge",
+   "state": "too-far",
+   "fails": [],
+   "detail": "std 31.9, Δphoto 0.79"
+  },
+  {
+   "spec": "poi-challenge@too-far-block",
+   "page": "poi-challenge",
+   "state": "too-far-block",
+   "fails": [],
+   "detail": "std 24.6, Δphoto 16.70"
+  },
+  {
+   "spec": "poi-challenge@unconfigured",
+   "page": "poi-challenge",
+   "state": "unconfigured",
+   "fails": [],
+   "detail": "std 28.2, Δphoto 17.97"
+  },
+  {
+   "spec": "poi-challenge@wrong",
+   "page": "poi-challenge",
+   "state": "wrong",
+   "fails": [],
+   "detail": "std 54.4, Δphoto 28.04"
+  },
+  {
+   "spec": "post-compose",
+   "page": "post-compose",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 24.8"
+  },
+  {
+   "spec": "post-compose@draft",
+   "page": "post-compose",
+   "state": "draft",
+   "fails": [],
+   "detail": "std 56.2, Δnormal 24.18"
+  },
+  {
+   "spec": "post-compose@edit",
+   "page": "post-compose",
+   "state": "edit",
+   "fails": [],
+   "detail": "std 28.7, Δnormal 16.55"
+  },
+  {
+   "spec": "post-compose@f-empty",
+   "page": "post-compose",
+   "state": "f-empty",
+   "fails": [],
+   "detail": "std 20.9, Δnormal 12.87"
+  },
+  {
+   "spec": "post-compose@f-error",
+   "page": "post-compose",
+   "state": "f-error",
+   "fails": [],
+   "detail": "std 23.8, Δnormal 13.42"
+  },
+  {
+   "spec": "post-compose@f-filled",
+   "page": "post-compose",
+   "state": "f-filled",
+   "fails": [],
+   "detail": "std 56.2, Δnormal 24.18"
+  },
+  {
+   "spec": "post-compose@f-focused",
+   "page": "post-compose",
+   "state": "f-focused",
+   "fails": [],
+   "detail": "std 55.3, Δnormal 21.56"
+  },
+  {
+   "spec": "post-compose@f-loading",
+   "page": "post-compose",
+   "state": "f-loading",
+   "fails": [],
+   "detail": "std 56.3, Δnormal 24.35"
+  },
+  {
+   "spec": "post-compose@failed",
+   "page": "post-compose",
+   "state": "failed",
+   "fails": [],
+   "detail": "std 28.8, Δnormal 9.52"
+  },
+  {
+   "spec": "post-compose@review",
+   "page": "post-compose",
+   "state": "review",
+   "fails": [],
+   "detail": "std 28.8, Δnormal 9.52"
+  },
+  {
+   "spec": "post-compose@signed-out",
+   "page": "post-compose",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 24.5, Δnormal 23.84"
+  },
+  {
+   "spec": "post-compose@submitting",
+   "page": "post-compose",
+   "state": "submitting",
+   "fails": [],
+   "detail": "std 56.3, Δnormal 24.35"
+  },
+  {
+   "spec": "post-compose@success",
+   "page": "post-compose",
+   "state": "success",
+   "fails": [],
+   "detail": "std 28.7, Δnormal 9.50"
+  },
+  {
+   "spec": "post-detail",
+   "page": "post-detail",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 55.3"
+  },
+  {
+   "spec": "post-detail@closed",
+   "page": "post-detail",
+   "state": "closed",
+   "fails": [],
+   "detail": "std 11.6, Δnormal 32.22"
+  },
+  {
+   "spec": "post-detail@comments-empty",
+   "page": "post-detail",
+   "state": "comments-empty",
+   "fails": [],
+   "detail": "std 54.4, Δnormal 2.69"
+  },
+  {
+   "spec": "post-detail@comments-error",
+   "page": "post-detail",
+   "state": "comments-error",
+   "fails": [],
+   "detail": "std 54.2, Δnormal 2.33"
+  },
+  {
+   "spec": "post-detail@empty",
+   "page": "post-detail",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 13.0, Δnormal 32.28"
+  },
+  {
+   "spec": "post-detail@error",
+   "page": "post-detail",
+   "state": "error",
+   "fails": [],
+   "detail": "std 23.9, Δnormal 32.95"
+  },
+  {
+   "spec": "post-detail@gone",
+   "page": "post-detail",
+   "state": "gone",
+   "fails": [],
+   "detail": "std 11.2, Δnormal 32.31"
+  },
+  {
+   "spec": "post-detail@loading",
+   "page": "post-detail",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 5.5, Δnormal 30.71"
+  },
+  {
+   "spec": "post-detail@long-value",
+   "page": "post-detail",
+   "state": "long-value",
+   "fails": [],
+   "detail": "std 55.2, Δnormal 45.70"
+  },
+  {
+   "spec": "post-detail@missing",
+   "page": "post-detail",
+   "state": "missing",
+   "fails": [],
+   "detail": "std 13.1, Δnormal 32.25"
+  },
+  {
+   "spec": "post-detail@no-media",
+   "page": "post-detail",
+   "state": "no-media",
+   "fails": [],
+   "detail": "std 33.6, Δnormal 28.89"
+  },
+  {
+   "spec": "post-detail@signed-out",
+   "page": "post-detail",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 38.3, Δnormal 36.87"
+  },
+  {
+   "spec": "report-detail",
+   "page": "report-detail",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 33.8"
+  },
+  {
+   "spec": "report-detail@appeal-fail",
+   "page": "report-detail",
+   "state": "appeal-fail",
+   "fails": [],
+   "detail": "std 52.0, Δnormal 25.02"
+  },
+  {
+   "spec": "report-detail@appeal-unknown",
+   "page": "report-detail",
+   "state": "appeal-unknown",
+   "fails": [],
+   "detail": "std 40.1, Δnormal 20.85"
+  },
+  {
+   "spec": "report-detail@appealing",
+   "page": "report-detail",
+   "state": "appealing",
+   "fails": [],
+   "detail": "std 34.0, Δnormal 0.34"
+  },
+  {
+   "spec": "report-detail@error",
+   "page": "report-detail",
+   "state": "error",
+   "fails": [],
+   "detail": "std 36.0, Δnormal 18.78"
+  },
+  {
+   "spec": "report-detail@investigating",
+   "page": "report-detail",
+   "state": "investigating",
+   "fails": [],
+   "detail": "std 31.6, Δnormal 14.37"
+  },
+  {
+   "spec": "report-detail@loading",
+   "page": "report-detail",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 17.8, Δnormal 13.17"
+  },
+  {
+   "spec": "report-detail@missing-param",
+   "page": "report-detail",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 34.9, Δnormal 17.40"
+  },
+  {
+   "spec": "report-detail@no-permission",
+   "page": "report-detail",
+   "state": "no-permission",
+   "fails": [],
+   "detail": "std 36.4, Δnormal 18.99"
+  },
+  {
+   "spec": "report-detail@no-timeline",
+   "page": "report-detail",
+   "state": "no-timeline",
+   "fails": [],
+   "detail": "std 31.0, Δnormal 4.94"
+  },
+  {
+   "spec": "roam-record",
+   "page": "roam-record",
+   "state": "normal",
+   "fails": [
+    "BLANK"
+   ],
+   "detail": "std 0.0"
+  },
+  {
+   "spec": "roam-record@error",
+   "page": "roam-record",
+   "state": "error",
+   "fails": [],
+   "detail": "std 27.8, Δnormal 21.39"
+  },
+  {
+   "spec": "roam-record@gone",
+   "page": "roam-record",
+   "state": "gone",
+   "fails": [],
+   "detail": "std 51.6, Δnormal 32.79"
+  },
+  {
+   "spec": "roam-record@loading",
+   "page": "roam-record",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 16.6, Δnormal 20.78"
+  },
+  {
+   "spec": "roam-record@missing-param",
+   "page": "roam-record",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 51.2, Δnormal 32.60"
+  },
+  {
+   "spec": "roam-record@no-places",
+   "page": "roam-record",
+   "state": "no-places",
+   "fails": [],
+   "detail": "std 60.1, Δnormal 43.71"
+  },
+  {
+   "spec": "roam-record@no-rewards",
+   "page": "roam-record",
+   "state": "no-rewards",
+   "fails": [],
+   "detail": "std 60.7, Δnormal 43.97"
+  },
+  {
+   "spec": "roam-record@no-track",
+   "page": "roam-record",
+   "state": "no-track",
+   "fails": [],
+   "detail": "std 58.5, Δnormal 39.95"
+  },
+  {
+   "spec": "roam-record@notfound",
+   "page": "roam-record",
+   "state": "notfound",
+   "fails": [],
+   "detail": "std 51.3, Δnormal 32.65"
+  },
+  {
+   "spec": "roam-record@server-fact",
+   "page": "roam-record",
+   "state": "server-fact",
+   "fails": [],
+   "detail": "std 34.7, Δnormal 28.07"
+  },
+  {
+   "spec": "roam-record@share-denied",
+   "page": "roam-record",
+   "state": "share-denied",
+   "fails": [],
+   "detail": "std 34.0, Δnormal 25.69"
+  },
+  {
+   "spec": "roam-record@share-drawing",
+   "page": "roam-record",
+   "state": "share-drawing",
+   "fails": [],
+   "detail": "std 23.6, Δnormal 29.19"
+  },
+  {
+   "spec": "roam-record@share-fail",
+   "page": "roam-record",
+   "state": "share-fail",
+   "fails": [],
+   "detail": "std 33.0, Δnormal 28.55"
+  },
+  {
+   "spec": "roam-record@share-no-track",
+   "page": "roam-record",
+   "state": "share-no-track",
+   "fails": [],
+   "detail": "std 39.4, Δnormal 30.48"
+  },
+  {
+   "spec": "roam-record@share-nolink",
+   "page": "roam-record",
+   "state": "share-nolink",
+   "fails": [],
+   "detail": "std 35.5, Δnormal 28.92"
+  },
+  {
+   "spec": "roam-record@share-open-error",
+   "page": "roam-record",
+   "state": "share-open-error",
+   "fails": [],
+   "detail": "std 52.1, Δnormal 32.96"
+  },
+  {
+   "spec": "roam-record@share-private",
+   "page": "roam-record",
+   "state": "share-private",
+   "fails": [],
+   "detail": "std 39.5, Δnormal 30.48"
+  },
+  {
+   "spec": "roam-record@share-unmade",
+   "page": "roam-record",
+   "state": "share-unmade",
+   "fails": [],
+   "detail": "std 25.7, Δnormal 30.14"
+  },
+  {
+   "spec": "roam-record@shared-loading",
+   "page": "roam-record",
+   "state": "shared-loading",
+   "fails": [],
+   "detail": "std 16.6, Δnormal 25.92"
+  },
+  {
+   "spec": "sc-collection",
+   "page": "sc-collection",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 55.4"
+  },
+  {
+   "spec": "sc-collection@district",
+   "page": "sc-collection",
+   "state": "district",
+   "fails": [],
+   "detail": "std 51.2, Δnormal 17.62"
+  },
+  {
+   "spec": "sc-collection@empty",
+   "page": "sc-collection",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 31.6, Δnormal 17.39"
+  },
+  {
+   "spec": "sc-collection@error",
+   "page": "sc-collection",
+   "state": "error",
+   "fails": [],
+   "detail": "std 30.6, Δnormal 19.91"
+  },
+  {
+   "spec": "sc-collection@loading",
+   "page": "sc-collection",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 20.9, Δnormal 19.93"
+  },
+  {
+   "spec": "sc-collection@signed-out",
+   "page": "sc-collection",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 30.8, Δnormal 19.97"
+  },
+  {
+   "spec": "sc-item",
+   "page": "sc-item",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 44.2"
+  },
+  {
+   "spec": "sc-item@hidden",
+   "page": "sc-item",
+   "state": "hidden",
+   "fails": [],
+   "detail": "std 50.4, Δnormal 9.93"
+  },
+  {
+   "spec": "sc-item@limited",
+   "page": "sc-item",
+   "state": "limited",
+   "fails": [],
+   "detail": "std 48.0, Δnormal 13.47"
+  },
+  {
+   "spec": "sc-item@locked",
+   "page": "sc-item",
+   "state": "locked",
+   "fails": [],
+   "detail": "std 16.2, Δnormal 13.77"
+  },
+  {
+   "spec": "sc-item@locked-hidden",
+   "page": "sc-item",
+   "state": "locked-hidden",
+   "fails": [],
+   "detail": "std 15.2, Δnormal 13.80"
+  },
+  {
+   "spec": "set-reward",
+   "page": "set-reward",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 68.6"
+  },
+  {
+   "spec": "set-reward@claim-gold",
+   "page": "set-reward",
+   "state": "claim-gold",
+   "fails": [],
+   "detail": "std 68.5, Δnormal 5.25"
+  },
+  {
+   "spec": "set-reward@claimed",
+   "page": "set-reward",
+   "state": "claimed",
+   "fails": [],
+   "detail": "std 55.8, Δnormal 46.34"
+  },
+  {
+   "spec": "set-reward@expired",
+   "page": "set-reward",
+   "state": "expired",
+   "fails": [],
+   "detail": "std 57.5, Δnormal 16.51"
+  },
+  {
+   "spec": "set-reward@locked",
+   "page": "set-reward",
+   "state": "locked",
+   "fails": [],
+   "detail": "std 68.9, Δnormal 8.01"
+  },
+  {
+   "spec": "set-reward@picked-up",
+   "page": "set-reward",
+   "state": "picked-up",
+   "fails": [],
+   "detail": "std 44.7, Δnormal 42.74"
+  },
+  {
+   "spec": "set-reward@sold-out",
+   "page": "set-reward",
+   "state": "sold-out",
+   "fails": [],
+   "detail": "std 57.8, Δnormal 16.49"
+  },
+  {
+   "spec": "stamp-set",
+   "page": "stamp-set",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 52.1"
+  },
+  {
+   "spec": "stamp-set@complete",
+   "page": "stamp-set",
+   "state": "complete",
+   "fails": [],
+   "detail": "std 54.6, Δnormal 4.53"
+  },
+  {
+   "spec": "stamp-set@complete-hidden",
+   "page": "stamp-set",
+   "state": "complete-hidden",
+   "fails": [],
+   "detail": "std 54.6, Δnormal 4.18"
+  },
+  {
+   "spec": "stamp-set@ended",
+   "page": "stamp-set",
+   "state": "ended",
+   "fails": [],
+   "detail": "std 56.6, Δnormal 29.98"
+  },
+  {
+   "spec": "stamp-set@loading",
+   "page": "stamp-set",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 17.2, Δnormal 21.67"
+  },
+  {
+   "spec": "stamp-set@sheet-base",
+   "page": "stamp-set",
+   "state": "sheet-base",
+   "fails": [],
+   "detail": "std 58.1, Δnormal 41.80"
+  },
+  {
+   "spec": "stamp-set@sheet-empty",
+   "page": "stamp-set",
+   "state": "sheet-empty",
+   "fails": [],
+   "detail": "std 55.5, Δnormal 43.97"
+  },
+  {
+   "spec": "stamp-set@sheet-hidden",
+   "page": "stamp-set",
+   "state": "sheet-hidden",
+   "fails": [],
+   "detail": "std 24.1, Δnormal 28.26"
+  },
+  {
+   "spec": "stamp-set@sheet-hidden-found",
+   "page": "stamp-set",
+   "state": "sheet-hidden-found",
+   "fails": [],
+   "detail": "std 53.3, Δnormal 0.74"
+  },
+  {
+   "spec": "stamp-set@sheet-merchant",
+   "page": "stamp-set",
+   "state": "sheet-merchant",
+   "fails": [],
+   "detail": "std 62.4, Δnormal 44.80"
+  },
+  {
+   "spec": "stamp-set@signed-out",
+   "page": "stamp-set",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 29.3, Δnormal 13.03"
+  },
+  {
+   "spec": "tools-goals",
+   "page": "tools-goals",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 34.4"
+  },
+  {
+   "spec": "tools-goals@creating",
+   "page": "tools-goals",
+   "state": "creating",
+   "fails": [],
+   "detail": "std 63.7, Δnormal 32.05"
+  },
+  {
+   "spec": "tools-goals@detail",
+   "page": "tools-goals",
+   "state": "detail",
+   "fails": [],
+   "detail": "std 37.3, Δnormal 13.32"
+  },
+  {
+   "spec": "tools-goals@empty",
+   "page": "tools-goals",
+   "state": "empty",
+   "fails": [],
+   "detail": "std 26.6, Δnormal 6.94"
+  },
+  {
+   "spec": "tools-goals@error",
+   "page": "tools-goals",
+   "state": "error",
+   "fails": [],
+   "detail": "std 27.3, Δnormal 7.95"
+  },
+  {
+   "spec": "tools-goals@loading",
+   "page": "tools-goals",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 25.1, Δnormal 6.38"
+  },
+  {
+   "spec": "tools-goals@pending",
+   "page": "tools-goals",
+   "state": "pending",
+   "fails": [],
+   "detail": "std 59.2, Δnormal 21.20"
+  },
+  {
+   "spec": "tools-goals@signed-out",
+   "page": "tools-goals",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 27.0, Δnormal 7.89"
+  },
+  {
+   "spec": "topic-merchant-info",
+   "page": "topic-merchant-info",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 86.4"
+  },
+  {
+   "spec": "topic-merchant-info@closed",
+   "page": "topic-merchant-info",
+   "state": "closed",
+   "fails": [],
+   "detail": "std 88.2, Δnormal 3.89"
+  },
+  {
+   "spec": "topic-merchant-info@done",
+   "page": "topic-merchant-info",
+   "state": "done",
+   "fails": [],
+   "detail": "std 88.3, Δnormal 4.47"
+  },
+  {
+   "spec": "topic-merchant-info@error",
+   "page": "topic-merchant-info",
+   "state": "error",
+   "fails": [],
+   "detail": "std 11.9, Δnormal 61.70"
+  },
+  {
+   "spec": "topic-merchant-info@loading",
+   "page": "topic-merchant-info",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 12.2, Δnormal 60.03"
+  },
+  {
+   "spec": "topic-merchant-info@missing-param",
+   "page": "topic-merchant-info",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 12.9, Δnormal 61.68"
+  },
+  {
+   "spec": "topic-merchant-info@no-permission",
+   "page": "topic-merchant-info",
+   "state": "no-permission",
+   "fails": [],
+   "detail": "std 17.7, Δnormal 60.85"
+  },
+  {
+   "spec": "topic-merchant-info@rejected",
+   "page": "topic-merchant-info",
+   "state": "rejected",
+   "fails": [],
+   "detail": "std 86.9, Δnormal 11.45"
+  },
+  {
+   "spec": "topic-merchant-info@signed-out",
+   "page": "topic-merchant-info",
+   "state": "signed-out",
+   "fails": [],
+   "detail": "std 12.9, Δnormal 61.80"
+  },
+  {
+   "spec": "topic-preview",
+   "page": "topic-preview",
+   "state": "normal",
+   "fails": [],
+   "detail": "std 68.8"
+  },
+  {
+   "spec": "topic-preview@error",
+   "page": "topic-preview",
+   "state": "error",
+   "fails": [],
+   "detail": "std 16.0, Δnormal 44.17"
+  },
+  {
+   "spec": "topic-preview@loading",
+   "page": "topic-preview",
+   "state": "loading",
+   "fails": [],
+   "detail": "std 7.9, Δnormal 42.24"
+  },
+  {
+   "spec": "topic-preview@missing-param",
+   "page": "topic-preview",
+   "state": "missing-param",
+   "fails": [],
+   "detail": "std 13.9, Δnormal 44.32"
+  }
+ ]
+}
