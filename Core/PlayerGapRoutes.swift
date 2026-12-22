@@ -498,67 +498,148 @@ public struct TeamTrailState: Equatable {
 }
 
 /// Port of `pages/play/utils/team-trail.js`. Only on an activity run, only while the player shares.
-/// About 12 s per sync, backing off to 60 s; each sync uploads only points since the last success (at most 40).
+/// About 12 s per sync, backing off to 60 s.
+///
+/// O9 (wave-1224) location privacy, on top of the MP port:
+/// - What leaves the phone is one coarse area (`CoarseArea`, 500 m cell centre), never fixes or a route.
+/// - Sharing is two-sided: the server's `mutual` flag (when sent) must say a teammate also consented before my area
+///   uploads; teammates' areas show only while I share too.
+/// - Sharing expires (`TeamAreaShareSession.defaultTTL`); renewing is an explicit tap.
+/// - Stop means stop: player stop, run end, leaving, permission revoke, account change and expiry all end local
+///   recording and sharing synchronously, purge local data, and revoke on the server (retried until confirmed).
 @MainActor @Observable public final class TeamTrailModel {
     public static let interval: TimeInterval = 12, maxInterval: TimeInterval = 60, maxUpload = 40
     public private(set) var state = TeamTrailState()
     public private(set) var teams: [TeamTrailTeam] = []
+    public private(set) var session: TeamAreaShareSession
     private let service: PlayerGapService
     private let activityID: Int
+    private let now: () -> Date
+    private let access: () -> LocationAccess
     private var colorByKey: [String: Int] = [:]
-    private var sentCount = 0
     private var stopped = false
+    /// Set by `purgeLocal`; the host clears its sampler buffer when it sees a new value.
+    public private(set) var purgeGeneration = 0
 
-    public init(service: PlayerGapService, activityID: Int) { self.service = service; self.activityID = activityID }
+    public init(service: PlayerGapService, activityID: Int, ttl: TimeInterval = TeamAreaShareSession.defaultTTL,
+                now: @escaping () -> Date = Date.init, access: @escaping () -> LocationAccess = { .precise }) {
+        self.service = service; self.activityID = activityID
+        self.session = TeamAreaShareSession(ttl: ttl); self.now = now; self.access = access
+    }
 
     public func load() async {
         let reply = await service.teamTrailState(activityID: activityID)
         guard let data = reply.data, data.object != nil, data["available"].bool == true else { state = .init(); return }
         state = .init(available: true, share: data["share"].bool == true, decided: data["decided"].bool == true)
+        // A server default of share=true is not the player's consent (L01-039): nothing records until they choose.
     }
 
     /// When the server does not confirm, the player's own choice wins locally: off stays off.
     @discardableResult public func consent(_ share: Bool) async -> Bool {
-        let reply = await service.teamTrailConsent(activityID: activityID, share: share)
+        guard share else { return await stopSharing(.playerStopped) }
+        let reply = await service.teamTrailConsent(activityID: activityID, share: true)
         guard let data = reply.data, data.object != nil else {
-            state = .init(available: state.available, share: share && state.share, decided: false)
-            if !state.share { teams = [] }
+            state = .init(available: state.available, share: false, decided: false)
+            teams = []
             return false
         }
         state = .init(available: data["available"].bool == true, share: data["share"].bool == true, decided: true)
-        if !state.share { teams = [] }
+        if state.share {
+            apply(session.optIn(now: now(), access: access(), peerConsented: Self.mutual(data)))
+            if !session.isRecording { state.share = false } // permission not granted: nothing is shared
+        } else {
+            teams = []
+        }
+        return true
+    }
+
+    /// Ends sharing now. Local effects (sampler off, buffer purged, peers hidden) happen before any await;
+    /// the server revoke follows and is retried by `tick` until it is confirmed.
+    @discardableResult public func stopSharing(_ reason: TeamShareStopReason) async -> Bool {
+        let wasShared = session.isRecording
+        apply(session.stop(reason))
+        state = .init(available: state.available, share: false, decided: reason == .playerStopped ? true : state.decided)
+        teams = []
+        if wasShared || session.revokePending { return await revoke() }
+        // Never shared this entry: still send the player's own off choice.
+        let reply = await service.teamTrailConsent(activityID: activityID, share: false)
+        guard let data = reply.data, data.object != nil else { state.decided = false; return false }
+        state = .init(available: data["available"].bool == true, share: false, decided: true)
         return true
     }
 
     public var needsConsent: Bool { state.available && !state.decided }
-    public var canRun: Bool { !stopped && state.available && state.share }
+    public var canRun: Bool { !stopped && state.available && state.share && session.isRecording }
+    /// The host keeps its loop alive while sharing or while a revoke still has to reach the server.
+    public var wantsTick: Bool { canRun || session.revokePending }
+    /// The visible "sharing my area" indicator.
+    public var showsSharingIndicator: Bool { session.showsIndicator }
+    public func remaining() -> TimeInterval? { session.remaining(now: now()) }
 
-    /// One sync. Returns false on failure so the caller backs off.
+    /// One sync. Returns false on failure so the caller backs off. `points` are the sampler's fixes (GCJ-02);
+    /// only the coarse area of the newest one is ever sent.
     @discardableResult public func tick(points all: [TeamTrailPoint], done: Int) async -> Bool {
-        guard !stopped else { return true }
-        if sentCount > all.count { sentCount = 0 }
-        let fresh = Array(all.dropFirst(sentCount).suffix(Self.maxUpload))
-        let upto = all.count
-        let reply = await service.teamTrailSync(activityID: activityID, points: fresh, done: done)
-        guard !stopped else { return true }
-        guard let data = reply.data, data.object != nil else { return false }
-        sentCount = upto
+        apply(session.tick(now: now(), access: access()))
+        if session.revokePending { return await revoke() }
+        guard !stopped, canRun else { return true }
+        var area: [TeamTrailPoint] = []
+        for effect in session.sample(all, now: now(), access: access()) {
+            if case .upload(let cell) = effect { area = [cell.centre] } else { apply([effect]) }
+        }
+        if session.revokePending { return await revoke() }
+        guard session.isRecording else { return true }
+        let sent = session.lastUploaded
+        let reply = await service.teamTrailSync(activityID: activityID, points: session.isUploading ? area : [], done: done)
+        guard !stopped, session.isRecording else { return true }
+        guard let data = reply.data, data.object != nil else {
+            // Not stored: send the same area again next time.
+            if !area.isEmpty, session.lastUploaded == sent { session.forgetLastUpload() }
+            return false
+        }
         if data["available"].bool != true || data["share"].bool != true {
-            state = .init(available: data["available"].bool == true, share: data["share"].bool == true, decided: state.decided)
+            state = .init(available: data["available"].bool == true, share: false, decided: state.decided)
+            apply(session.stop(.serverEnded))
             teams = []
             return true
         }
-        teams = Self.shapeTeams(data["teams"].array, colors: &colorByKey)
+        apply(session.peerConsent(Self.mutual(data), now: now()))
+        teams = session.showsPeers ? Self.shapeTeams(data["teams"].array, colors: &colorByKey) : []
         return true
     }
 
-    /// The player ended the run: the server drops their points, and polling stops.
-    public func finish() async {
+    /// The player ended the run or left: sharing stops and the server drops their area; polling stops.
+    public func finish(_ reason: TeamShareStopReason = .runEnded) async {
         guard !stopped else { return }
-        stopped = true
-        let shared = state.available && state.share
+        let shared = session.isRecording || session.revokePending
+        apply(session.stop(reason))
+        state.share = false
         teams = []
-        if shared { _ = await service.teamTrailSync(activityID: activityID, points: [], done: 0, finished: true) }
+        if shared { _ = await revoke() }
+        stopped = true
+    }
+
+    private func revoke() async -> Bool {
+        _ = await service.teamTrailConsent(activityID: activityID, share: false)
+        let reply = await service.teamTrailSync(activityID: activityID, points: [], done: 0, finished: true)
+        guard let data = reply.data, data.object != nil else { return false }
+        session.revokeConfirmed()
+        return true
+    }
+
+    private func apply(_ effects: [TeamShareEffect]) {
+        for effect in effects {
+            switch effect {
+            case .purgeLocal: purgeGeneration &+= 1; colorByKey = [:]
+            case .hidePeers: teams = []
+            case .startSampling, .stopSampling, .revokeOnServer, .upload: break // host reads `canRun`; revoke runs in the caller
+            }
+        }
+    }
+
+    /// `mutual`: the server says at least one teammate also consented. A server that does not send the flag is
+    /// treated as the MP contract (the server returns teams only to sharers) — see the backend checklist.
+    static func mutual(_ data: PlayWireValue) -> Bool {
+        data["mutual"].bool ?? true
     }
 
     static func shapeTeams(_ rows: [PlayWireValue]?, colors: inout [String: Int]) -> [TeamTrailTeam] {
