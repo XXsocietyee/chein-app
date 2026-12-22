@@ -1821,6 +1821,17 @@ struct PlayThemeMusicKey: Equatable {
         return .idle
     }
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
+    @Environment(\.accessibilityReduceMotion) private var helpReduceMotion
+    /// r17 #10 "can't find the place": free directions to this stop in Maps, outside the paid hint ladder.
+    private var directionsAction: (() -> Void)? {
+        guard let lat = node?.latitude, let lng = node?.longitude else { return nil }
+        let name = node?.name
+        return {
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng)))
+            item.name = name
+            item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+        }
+    }
     /// The server's done flag for this stop: node `done`, or a `COMPLETED` node or route state.
     private var nodeDone: Bool { node.map { model.snapshot?.isDone($0) == true } ?? false }
     private var activeDispatchedTask: PlayRandomDispatchedTask? {
@@ -1860,7 +1871,9 @@ struct PlayThemeMusicKey: Equatable {
                 if let help {
                     PlayHelpLadderPanel(model: help, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                                          onPoolTrimmed: { Task { await advanced?.refreshAuthoritative() } },
+                                         openDirections: directionsAction,
                                          close: { showHelpPanel = false })
+                        .onAppear { help.clearPulse() }
                 }
             }
             .cyModalOverlay(isPresented: showUnsavedDiscard) {
@@ -2069,6 +2082,8 @@ struct PlayThemeMusicKey: Equatable {
                         let explicit = model.extras[nodeID]?.mistakeCooldownSec
                         cooldown.start(PlayMistakeCooldown.seconds(explicit: explicit, difficulty: node?.difficulty, enabled: explicit != 0))
                     }
+                    // r17 #10: the server wrong count may reach hintReadyAfter.wrong — pulse the entry, never open it.
+                    if let wrong = model.answerCost(nodeID: nodeID)?.wrongCount { help?.noteWrong(wrong) }
                 }
             }
             .onChange(of: model.reward) { _, reward in
@@ -2171,6 +2186,12 @@ struct PlayThemeMusicKey: Equatable {
                         .foregroundStyle(palette.textPrimary)
                         .accessibilityIdentifier("playx.answer.field")
                 }
+                // r17 #9: the cost is written before answering, exactly as the server sends it (「答对 +100 · 答错 −15」).
+                let cost = model.answerCost(nodeID: nodeID)
+                if let line = cost?.line {
+                    Text(verbatim: line).font(CYTypography.meta).foregroundStyle(palette.textSecondary)
+                        .accessibilityIdentifier("playx.answer.cost")
+                }
                 // F-05: a done, locked or not-yet-ready stop says why and keeps its submit disabled.
                 let blocker = model.reviewRefusal(nodeID: nodeID)
                 if answerPhase == .idle, let shown = refusal ?? blocker, shown != .busy { PlayReviewRefusalRow(refusal: shown) }
@@ -2184,16 +2205,27 @@ struct PlayThemeMusicKey: Equatable {
                 }
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
                 if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
-                // In place: 提交 → 正在提交 → 已完成 in the same capsule (`CYResultButton`); 确认提交？ stays the dialog title.
-                // MP index.wxml:1408: 「N 秒后重试」 while the cooldown runs.
-                let submitTitle: LocalizedStringKey = cooldown.active ? "playkit.cooldown.retryIn \(cooldown.left)" : "playx.submit"
-                CYResultButton(submitTitle, loading: "playx.phase.submitting", done: "playx.completed",
-                               systemImage: "checkmark.circle.fill", phase: answerPhase) {
-                    rejectionText = nil
-                    prepare(.answer(answer), context: context)
+                // r17 #9: the server cooldown (2/5/10 s) and PICK tries also keep the submit disabled; both are server facts.
+                let exhausted = cost?.triesExhausted == true
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    let wait = model.answerCooldowns[nodeID].map { max(0, Int(ceil($0.timeIntervalSince(timeline.date)))) } ?? 0
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        if wait > 0 {
+                            Text("playx.answer.cooldown \(wait)").font(CYTypography.meta).foregroundStyle(palette.textSecondary)
+                                .accessibilityIdentifier("playx.answer.cooldown")
+                        }
+                        // In place: 提交 → 正在提交 → 已完成 in the same capsule (`CYResultButton`); 确认提交？ stays the dialog title.
+                        // MP index.wxml:1408: 「N 秒后重试」 while the cooldown runs.
+                        let submitTitle: LocalizedStringKey = cooldown.active ? "playkit.cooldown.retryIn \(cooldown.left)" : "playx.submit"
+                        CYResultButton(submitTitle, loading: "playx.phase.submitting", done: "playx.completed",
+                                       systemImage: "checkmark.circle.fill", phase: answerPhase) {
+                            rejectionText = nil
+                            prepare(.answer(answer), context: context)
+                        }
+                        .identifier("playx.answer.review")
+                        .disabled(answerPhase == .idle && (cooldown.active || wait > 0 || exhausted || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                    }
                 }
-                .identifier("playx.answer.review")
-                .disabled(answerPhase == .idle && (cooldown.active || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }
     }
@@ -2206,9 +2238,17 @@ struct PlayThemeMusicKey: Equatable {
                     Label("playHelp.skipped", systemImage: "forward.end").foregroundStyle(CYColor.textSecondary)
                         .accessibilityIdentifier("playHelp.skipped")
                 } else {
-                    Button("playHelp.open") { showHelpPanel = true }
+                    // r17 #10: hintReadyAfter only pulses the entry; nothing opens the panel by itself.
+                    Button("playHelp.open") { help?.clearPulse(); showHelpPanel = true }
                         .disabled(!model.hasCurrentMediaSnapshot)
+                        .modifier(HintReadyPulse(active: help?.pulse == true && !helpReduceMotion))
+                        .accessibilityValue(help?.pulse == true ? Text("playHelp.ready") : Text(verbatim: ""))
                         .accessibilityIdentifier("playHelp.open")
+                        .task(id: help?.projection.ready) {
+                            guard let wait = help?.projection.ready?.secondsUntilIdleReady else { return }
+                            try? await Task.sleep(for: .seconds(wait))
+                            if !Task.isCancelled { help?.noteIdleReached() }
+                        }
                 }
             }
         }
@@ -3287,5 +3327,17 @@ struct PlayLeadGatherAvatars: View {
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
         .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
         .onDisappear { session.playNativeDeviceProvider.cancel() }
+    }
+}
+
+/// r17 #10 hint-ready pulse on the hint entry. Reduce Motion turns it off at the call site.
+private struct HintReadyPulse: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        if active {
+            content.phaseAnimator([1.0, 0.45]) { view, phase in view.opacity(phase) } animation: { _ in .easeInOut(duration: 0.8) }
+        } else {
+            content
+        }
     }
 }
