@@ -246,7 +246,8 @@ public protocol L01FrameData: AnyObject {
     var l01IsSignedIn: Bool { get }
     /// 俱乐部: club home (owned + joined, nearby, events) and the public directory.
     func l01Clubs() async -> CheinLoad<L01LiveClubs>
-    /// 帖文: the latest square feed, first page.
+    /// 帖文: the latest square feed, first page. Guests read it too; `.failed(L01LiveFail.signedOut)` when the server
+    /// refuses a guest.
     func l01Posts() async -> CheinLoad<[L01LivePost]>
     /// 模板: topic templates (主题) and play templates (玩法).
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
@@ -462,8 +463,16 @@ public struct L01LiveProfile: Sendable, Equatable {
     }
 }
 
+/// Failures a page shows as a state of its own.
+public enum L01LiveFail {
+    public static let signedOut = "l01.signed-out"
+}
+
 /// Page-side helpers shared by the live pages.
 enum L01Live {
+    /// A guest is looking at live content: reading is open, every write opens sign-in.
+    @MainActor static var isGuest: Bool { provider?.l01IsSignedIn == false }
+
     @MainActor static var provider: L01FrameData? { CheinData.resolve(L01FrameData.self) }
 
     /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
