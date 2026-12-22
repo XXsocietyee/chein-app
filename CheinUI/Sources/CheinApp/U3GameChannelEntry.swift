@@ -14,7 +14,7 @@ enum U3GameChannelEntry {
             let lobby = L19CityLobbyModel.shared
             lobby.visit = visit
             lobby.teamChat = { AnyView(U3GameTeamChat(conversationID: $0)) }
-            // The page lies over the game, so the friend picker of its share sheet has to open from here, not from the root.
+            // The game may show the page outside the app root's environment, so the friend picker is handed over here too.
             return AnyView(L01GameChannel(visit: visit).modifier(U3SendToChatAppHost()))
         }
     }

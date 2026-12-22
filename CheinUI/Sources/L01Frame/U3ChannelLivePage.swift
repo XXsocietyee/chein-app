@@ -82,9 +82,7 @@ struct U3ChannelLivePage: View {
         .cheinHaptic(.selection, trigger: switches)
         .cheinHaptic(.medium, trigger: lifts)
         .cheinHaptic(.selection, trigger: folds)
-        .cheinSheet(isPresented: Binding(get: { invited != nil }, set: { if !$0 { invited = nil } }), kind: .medium) {
-            if let invited { inviteSheet(invited) }
-        }
+        .cheinShareSheet(item: $invited) { inviteSheet($0) }
         .onAppear { read(force: false) }
         .onChange(of: me != nil) { read(force: true) }
         .onChange(of: scenePhase) { _, phase in
