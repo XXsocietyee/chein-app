@@ -415,7 +415,7 @@ struct L19CityChannel: View {
 
     @ViewBuilder private func teamBody(_ team: L19CityTeam) -> some View {
         seatsOrbit(team: team, pose: team.count > 1 ? 1 : 3)
-        if team.isLeader, let code = team.code, team.count < L19CityTeam.seats {
+        if team.isLeader, let code = team.code, team.count == 1 {
             codeCard(code, team: team)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -491,11 +491,12 @@ struct L19CityChannel: View {
         if play.phase == .ready {
             VStack(spacing: 4) {
                 if let team = play.team {
-                    if team.isLeader, let code = team.code, team.count < L19CityTeam.seats {
-                        ShareLink(item: L19CityChannelCopy.shareText(code: code, game: L19CityChannelCopy.gameName.text(lang)).text(lang)) {
+                    // C3 after 创建队伍: the code and 发给朋友. Once others joined (C5) only 去聊天 stays here; 发给朋友 is in ⋯.
+                    if team.isLeader, let code = team.code, team.count == 1 {
+                        ShareLink(item: shareText(code)) {
                             Text(L19CityChannelCopy.sendToFriend.text(lang)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
                         }
-                        .buttonStyle(L19CityPillStyle(kind: team.count > 1 ? .grey : .white))
+                        .buttonStyle(L19CityPillStyle(kind: .white))
                     }
                     if team.count > 1 || !team.isLeader {
                         Button {
@@ -530,6 +531,10 @@ struct L19CityChannel: View {
         }
     }
 
+    private func shareText(_ code: String) -> String {
+        L19CityChannelCopy.shareText(code: code, game: L19CityChannelCopy.gameName.text(lang)).text(lang)
+    }
+
     /// ⋯: create / join while there is no team, the switch away from C2, 离开队伍 in a team (with its question).
     private var moreMenu: some View {
         Menu {
@@ -539,6 +544,9 @@ struct L19CityChannel: View {
                     Button { joining = true } label: { Label(L19CityChannelCopy.haveCode.text(lang), systemImage: "number") }
                 }
             } else {
+                if let team = play.team, team.isLeader, let code = team.code, (2..<L19CityTeam.seats).contains(team.count) {
+                    ShareLink(item: shareText(code)) { Label(L19CityChannelCopy.sendToFriend.text(lang), systemImage: "square.and.arrow.up") }
+                }
                 Button(role: .destructive) { confirmLeave = true } label: {
                     Label(L19CityChannelCopy.leaveTeam.text(lang), systemImage: "rectangle.portrait.and.arrow.right")
                 }
