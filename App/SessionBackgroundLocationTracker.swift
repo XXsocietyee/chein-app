@@ -148,7 +148,7 @@ import UIKit
         if !tracker.ledger.hasOwner(Self.key) {
             // A hold starts only from the explicit start/resume gesture, in the foreground.
             guard UIApplication.shared.applicationState == .active, CLLocationManager.locationServicesEnabled(),
-                  let captured = owner() else { throw PlayExperienceError.disabled }
+                  let captured = owner(), await UsageConsentLocationGate.ensure() else { throw PlayExperienceError.disabled }
             if CLLocationManager().authorizationStatus == .notDetermined {
                 guard await CYPermissionSystemPrompt.precede(.location) else { throw PlayExperienceError.disabled }
             }
@@ -177,10 +177,10 @@ extension SessionBackgroundLocationTracker {
         guard ledger.isRunning, let latest, Date().timeIntervalSince(latest.timestamp) <= maxAge else { return nil }
         return latest
     }
-    /// Play may take its foreground hold only when When-In-Use is already granted: the first prompt stays behind
-    /// the existing primer on the arrival action.
+    /// Play may take its foreground hold only when the agreement and When-In-Use are already granted: the first prompt
+    /// stays behind the existing primer on the arrival action.
     static var locationAlreadyAuthorized: Bool {
-        CLLocationManager.locationServicesEnabled()
+        UsageConsentLocationGate.allows && CLLocationManager.locationServicesEnabled()
             && [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
     }
 }
