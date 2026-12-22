@@ -26,6 +26,17 @@ struct U3ChannelChatPreview: View {
 }
 
 #Preview("群聊 · normal") { U3ChannelChatPreview(kind: .room, state: "normal") }
+#Preview("群聊 · team") { U3ChannelChatPreview(kind: .room, state: "team") }
+#Preview("群聊 · in the game") {
+    U3TeamChat(conversationID: "c1", open: { _, _ in }) {
+        Text(verbatim: "需要帮忙 · 给提示 · 准备好了 · 感谢")
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+    }
+    .cheinMessagesPreview(true)
+    .preferredColorScheme(.dark)
+}
 #Preview("群聊 · loading") { U3ChannelChatPreview(kind: .room, state: "loading") }
 #Preview("群聊 · empty") { U3ChannelChatPreview(kind: .room, state: "empty") }
 #Preview("群聊 · error") { U3ChannelChatPreview(kind: .room, state: "error") }

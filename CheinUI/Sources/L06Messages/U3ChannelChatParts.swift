@@ -335,13 +335,14 @@ struct U3ChannelChatRow: View {
         }
     }
 
-    enum Status { case none, sending, queued, sent, read }
+    /// No 已读: the server does not say who has read a message.
+    enum Status { case none, sending, queued, sent }
 
     private func status(_ bubble: L06Bubble) -> Status {
         guard mine else { return .none }
         if bubble.sending { return .sending }
         if bubble.failed { return .none }
-        return bubble.read && !group ? .read : .sent
+        return .sent
     }
 
     @ViewBuilder
@@ -365,7 +366,6 @@ struct U3ChannelChatRow: View {
         switch status {
         case .sending, .queued: suffix = suffix + Text("  ") + Text(Image(systemName: "circle.dashed"))
         case .sent: suffix = suffix + Text("  ") + Text(Image(systemName: "checkmark"))
-        case .read: suffix = suffix + Text("  ") + Text(Image(systemName: "checkmark")) + Text(Image(systemName: "checkmark"))
         case .none: break
         }
         return VStack(alignment: .leading, spacing: 2) {

@@ -18,6 +18,10 @@ struct U3ChannelChatView: View {
     @Environment(\.openURL) var openURL
     let kind: L06ChatView.Kind
     let route: L06Route
+    /// Hosted by a screen with its own bar (the game's left page, `U3TeamChat`): no bar items, no title.
+    let embedded: Bool
+    /// Drawn above the input; the host's own controls.
+    let above: AnyView?
 
     @StateObject var model: L06ChatBox
     @State var polls: [U3ChannelChatPoll] = []
@@ -46,13 +50,17 @@ struct U3ChannelChatView: View {
     @State var viewerStart: Int?
     @FocusState var fieldFocused: Bool
 
-    init(kind: L06ChatView.Kind, route: L06Route) {
+    init(kind: L06ChatView.Kind, route: L06Route, embedded: Bool = false, above: AnyView? = nil) {
         self.kind = kind
         self.route = route
+        self.embedded = embedded
+        self.above = above
         _model = StateObject(wrappedValue: L06ChatBox(kind: kind, state: route.state))
     }
 
     var isGroup: Bool { kind == .room }
+    /// A team's own chat. Leaving the chat is not leaving the team, so its info page links to team-detail.
+    var isTeam: Bool { isGroup && (route.state == "team" || route.params["team"] != nil) }
     var phase: String { model.phase }
     var items: [U3ChannelChatItem] { U3ChannelChatItem.merge(model.messages, polls: polls, cards: cards, photos: photos, queued: queued) }
 
@@ -60,19 +68,31 @@ struct U3ChannelChatView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CheinColor.ground.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
+            .modifier(U3ChannelChatInlineTitle(on: !embedded))
             .toolbar {
-                if isGroup {
+                if isGroup, !embedded {
                     ToolbarItem(placement: .principal) { titlePill }
                     ToolbarItem(placement: .topBarTrailing) { picture }
-                } else if !["missing", "no-permission", "signed-out"].contains(phase) {
+                } else if !isGroup, !["missing", "no-permission", "signed-out"].contains(phase) {
                     ToolbarItem(placement: .topBarTrailing) { moreMenu }
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if isGroup { pinnedBar } else if !["missing", "no-permission", "signed-out"].contains(phase) { nameLine }
+                if isGroup {
+                    VStack(spacing: 0) {
+                        teamRow
+                        pinnedBar
+                    }
+                } else if !["missing", "no-permission", "signed-out"].contains(phase) {
+                    nameLine
+                }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if let above { above }
+                    bottomBar
+                }
+            }
             .overlay { viewerOverlay }
             .sheet(item: $sheet, onDismiss: openNextSheet) { which in
                 U3ChannelChatSheetBody(which: which, isGroup: isGroup, members: model.members, admin: isAdmin, searchable: searchRows, close: { sheet = nil }, choose: choose)
@@ -209,10 +229,6 @@ struct U3ChannelChatView: View {
     }
 
     var subtitle: CheinCopy? {
-        if model.typing {
-            let who = isGroup ? U3ChannelChatNames.display(model.typingAuthor) : CheinCopy(zh: "", en: "")
-            return CheinCopy(zh: who.zh + "正在输入…", en: (who.en.isEmpty ? "" : who.en + " is ") + "typing…")
-        }
         if phase == "offline" { return CheinCopy(zh: "等待网络…", en: "Waiting for network…") }
         if isGroup { return CheinCopy(zh: "\(model.members.count) 人", en: "\(model.members.count) people") }
         if phase == "blocked" { return CheinCopy(zh: "已拉黑", en: "Blocked") }
@@ -266,9 +282,38 @@ struct U3ChannelChatView: View {
 
     func openInfo() {
         if isGroup {
-            session.go("channel-info", context: ["channel": model.serverID])
+            session.go("channel-info", state: isTeam ? "team" : "normal", context: ["channel": model.serverID])
         } else if model.peer != "sys" {
             session.go("friend-profile", context: ["person": model.peer])
+        }
+    }
+
+    // MARK: - Team
+
+    /// 进入本场: the way from a team's chat into its game. The game opens where the player left it.
+    @ViewBuilder
+    var teamRow: some View {
+        if isTeam, !embedded, U3ChannelChatCapability.teamRun, !["loading", "error", "not-member", "signed-out", "ended"].contains(phase) {
+            Button { session.go("orient-world") } label: {
+                HStack(spacing: CheinRadius.s) {
+                    Image(systemName: "flag").accessibilityHidden(true)
+                    Text(session.text(CheinCopy(zh: "进入本场", en: "Go to the game")))
+                        .font(.chein(.subhead, weight: .semibold))
+                    Spacer(minLength: CheinRadius.xs)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("channel-chat.team-run")
+            .padding(.horizontal, 14)
+            .padding(.bottom, 6)
         }
     }
 
@@ -866,5 +911,15 @@ struct U3ChannelChatView: View {
         serial += 1
         model.messages.append(L06Bubble(id: "u3-poll-closed-\(serial)", author: "me", kind: .system, text: CheinCopy(zh: "你结束了投票", en: "You ended the poll")))
         session.bump(.success)
+    }
+}
+
+/// The inline title of a pushed chat; an embedded chat leaves the host's bar alone.
+private struct U3ChannelChatInlineTitle: ViewModifier {
+    let on: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on { content.navigationBarTitleDisplayMode(.inline) } else { content }
     }
 }

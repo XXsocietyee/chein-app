@@ -17,6 +17,8 @@ enum U3ChannelChatCapability {
     static let search = true
     /// 私信请求 — needs the request state in the conversation payload (draft server PR im-dm-gate-group-extras).
     static let requests = true
+    /// 进入本场 in a team's chat — needs `playTogether` on and the team's current game.
+    static let teamRun = true
     #else
     static let edit = false
     static let recall = false
@@ -24,6 +26,7 @@ enum U3ChannelChatCapability {
     static let slowMode = false
     static let search = false
     static let requests = false
+    static let teamRun = false
     #endif
 }
 
