@@ -67,8 +67,7 @@ struct Studio2PlaceScreen: View {
             if let detail { Text(detail) }
         } actions: {
             Button(action, action: run)
-                .buttonStyle(.borderedProminent)
-                .tint(Color.primary)
+                .buttonStyle(.cheinPrimary)
         }
         .background(.background.secondary)
     }
@@ -236,12 +235,8 @@ private struct Studio2PlaceMapPage: View {
                     Text(model.saving ? t("保存中…", "Saving…") : t("放在这里", "Place it here"))
                         .fontWeight(.semibold)
                 }
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-            .tint(Color.primary)
+            .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             .disabled(!Studio2PlaceSaveGate.canSave(ready: model.phase == .ready, hasCentre: model.centre != nil,
                                                     mapMoving: moving || model.lookup == .moving, saving: model.saving))
         }
