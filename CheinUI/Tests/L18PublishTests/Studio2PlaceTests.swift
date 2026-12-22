@@ -227,19 +227,27 @@ private func studio2PlaceAt(_ lat: Double, _ lng: Double) -> CLLocationCoordinat
 @MainActor
 private final class Studio2PlaceTimeoutBox {
     var fired = false
+    /// What happened, in order: "lookup" when the lookup ran to its end, "timeout" when the limit fired.
+    var events: [String] = []
 }
 
+// The order of events, not the wall clock, shows which side ended the wait (a slow Mac took 2.65 s for 0.2 s).
 @MainActor @Test func studio2PlaceLookupWaitEndsAtTheLimitWithASlowLookup() async {
     // A lookup that would take 4 s (it stops when cancelled, as the geocoder lookup does) and a 0.2 s limit.
-    let slow = Task { _ = try? await Task.sleep(nanoseconds: 4_000_000_000) }
     let box = Studio2PlaceTimeoutBox()
-    let start = ContinuousClock.now
-    let answered = await Studio2PlaceLookupWait.wait(for: slow, limit: 200_000_000) { box.fired = true }
-    let elapsed = ContinuousClock.now - start
+    let slow = Task { @MainActor in
+        guard (try? await Task.sleep(nanoseconds: 4_000_000_000)) != nil else { return }
+        box.events.append("lookup")
+    }
+    let answered = await Studio2PlaceLookupWait.wait(for: slow, limit: 200_000_000) {
+        box.fired = true
+        box.events.append("timeout")
+    }
     #expect(!answered)
     #expect(box.fired)
     #expect(slow.isCancelled)
-    #expect(elapsed < .seconds(2))
+    // the limit ended the wait: the lookup was cut off and never ran its 4 s
+    #expect(box.events == ["timeout"])
 }
 
 @MainActor @Test func studio2PlaceLookupWaitReturnsWhenTheLookupAnswersFirst() async {
