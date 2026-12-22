@@ -36,8 +36,8 @@ final class MetricKitDiagnosticsUploadTests: XCTestCase {
     }
 
     func testPayloadDropsAppComposedExceptionText() throws {
-        let reason: [String: Any] = ["composedMessage": "user typed 张三 13800000000", "formatString": "%@ is invalid",
-                                     "arguments": ["张三"], "name": "NSInvalidArgumentException", "type": "NSException",
+        let reason: [String: Any] = ["composedMessage": "user typed SECRET-NAME 555-0100", "formatString": "%@ is invalid",
+                                     "arguments": ["SECRET-NAME"], "name": "NSInvalidArgumentException", "type": "NSException",
                                      "className": "NSException", "exceptionType": 1]
         let json = try JSONSerialization.data(withJSONObject: [
             "crashDiagnostics": [["diagnosticMetaData": ["objectiveCexceptionReason": reason, "exceptionType": 1],
@@ -47,7 +47,7 @@ final class MetricKitDiagnosticsUploadTests: XCTestCase {
         let text = String(decoding: kept, as: UTF8.self)
         XCTAssertFalse(text.contains("composedMessage"))
         XCTAssertFalse(text.contains("arguments"))
-        XCTAssertFalse(text.contains("13800000000"))
+        XCTAssertFalse(text.contains("SECRET-NAME"))
         let crash = try XCTUnwrap((try object(kept))["crashDiagnostics"] as? [[String: Any]]).first
         let meta = try XCTUnwrap(crash?["diagnosticMetaData"] as? [String: Any])
         let exception = try XCTUnwrap(meta["objectiveCexceptionReason"] as? [String: Any])
