@@ -1342,6 +1342,10 @@ struct PhotoKit: View {
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
             .padding(.top, CheinSpace.cardGap / 4)
+            if cameraOff && shots == 0 {
+                // Camera refused: the library photo is judged by the same requirement, so it is not an easier path.
+                Txt("相机未开启 · 可以从相册选一张在这里拍的照片，审核标准相同", en: "Camera is off · Choose a photo you took here; it's checked the same way", style: .footnote, role: .secondary)
+            }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, item: verdict.0 ? "获得 街角明信片" : nil, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(shots * 10 + (verdict.0 ? 1 : 0))
@@ -1788,21 +1792,28 @@ struct CountdownKit: View {
 }
 
 struct WalkKit: View {
+    @Environment(\.cheinLang) private var lang
     @Environment(\.kitForcedDenied) private var forcedDenied
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     private static let goal = 1200
+    /// One step ≈ 0.75 m: the distance path asks for the same walk, 900 m.
+    private static let stride = 0.75
     @StateObject private var pedometer = KitPedometer()
+    @StateObject private var distance = KitDistance()
     /// Fixture steps (prototype `walk-go`: −400 per sync) in CheinHost / previews only.
     @State private var fixtureSteps = 0
     @State private var done = false
 
-    /// Motion & Fitness refused (CheinHost `walk-denied`) or no pedometer: the scripted sync never stands in for a walk.
+    /// Motion & Fitness refused or no pedometer: the walk is measured by location instead (equal distance).
     private var motionOff: Bool {
         forcedDenied || pedometer.denied || (!KitSensors.fixture && (KitSensors.motionDenied || !KitSensors.stepsAvailable))
     }
-    private var live: Bool { pedometer.running }
-    private var walked: Int { live ? pedometer.steps : fixtureSteps }
+    private var live: Bool { pedometer.running || distance.running }
+    private var walked: Int {
+        if distance.running || distance.meters > 0 { return Int(distance.meters / Self.stride) }
+        return pedometer.running ? pedometer.steps : fixtureSteps
+    }
     private var left: Int { max(0, Self.goal - walked) }
 
     @ViewBuilder var body: some View {
@@ -1813,42 +1824,54 @@ struct WalkKit: View {
                 .animation(CheinMotion.push, value: left)
                 .shadow(color: CheinColor.warning.opacity(0.8), radius: CheinSpace.cardGap * 0.75)
                 .background(KitPaint.stepsGround, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityLabel(Text(lang == .en ? "\(left) steps to go" : "还差 \(left) 步"))
             Txt("目标是商家配的，玩家改不得 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
                 KitVerdict(ok: true, title: "走够了", bodyText: "一共走了 1200 步", onContinue: onContinue)
+            } else if motionOff && distance.denied {
+                // Both refused: nothing can measure the walk, so the only way on is to turn one of them on.
+                Txt("计步要用运动与健身权限，或用定位按距离算（900 米）。在设置里开启任一项即可。", en: "Counting needs Motion & Fitness, or Location to measure the distance (900 m). Turn on either in Settings.", style: .footnote, role: .warning)
+                PButton("去设置开启", en: "Turn on in Settings") { KitSettings.open() }
             } else {
-                PButton(live ? "计步中 · 走起来" : "同步微信运动", en: live ? "Counting steps · keep walking" : nil, enabled: left > 0 && !live) { sync() }
+                if motionOff {
+                    Txt("运动与健身未开启 · 改用定位按距离算，走 900 米同样完成", en: "Motion & Fitness is off · Location measures the distance instead; walking 900 m counts the same", style: .footnote, role: .secondary)
+                }
+                PButton(live ? "计步中 · 走起来" : (motionOff ? "开始按距离计步" : "同步微信运动"), en: live ? "Counting steps · keep walking" : (motionOff ? "Start counting by distance" : nil), enabled: left > 0 && !live) { sync() }
             }
         }
         .onChange(of: left) { _, next in
             guard next == 0, !done else { return }
             pedometer.stop()
+            distance.stop()
             Task {
                 try? await Task.sleep(nanoseconds: 650_000_000)
                 done = true
             }
         }
-        .onDisappear { pedometer.stop() }
+        // Motion refused at the prompt: carry on by distance without a second tap.
+        .onChange(of: pedometer.denied) { _, denied in
+            if denied, !KitSensors.fixture { distance.start() }
+        }
+        .onDisappear {
+            pedometer.stop()
+            distance.stop()
+        }
     }
 
     private func sync() {
-        if motionOff {
-            // No scripted +400 in a live build: refused → Settings; no pedometer → say so. (Equal walk-by-distance
-            // path waits for the owner, review-o4-access walk-distance.)
-            if KitSensors.stepsAvailable || forcedDenied {
-                if !KitSensors.fixture { KitSettings.open() }
-            } else {
-                session.report(L20Copy.both("这台设备不能计步", "This device can't count steps"), haptic: .warning)
-            }
-        } else if KitSensors.fixture {
-            // CheinHost / previews: the prototype's scripted sync.
+        if KitSensors.fixture {
+            // CheinHost / previews: the prototype's scripted sync. `walk-denied` shows the distance path only.
+            guard !forcedDenied else { return }
             let next = min(Self.goal, fixtureSteps + 400)
             withAnimation(CheinMotion.push) { fixtureSteps = next }
             if next < Self.goal { session.report("又走了 400 步") }
-        } else {
+        } else if !motionOff {
             // CoreMotion: count real steps from now until the merchant's goal is reached.
             pedometer.start()
+        } else {
+            // No pedometer or Motion & Fitness refused: the same walk, measured by location.
+            distance.start()
         }
     }
 }
