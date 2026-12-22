@@ -102,7 +102,7 @@ struct RoamPage: View {
             let copy = L01Live.failedCopy(text)
             return CheinCopy(zh: copy.zh, en: copy.en)
         }
-        return CheinCopy(zh: "附近路线没有加载出来，检查网络后重试", en: "Nearby routes didn't load. Check your connection and try again.")
+        return CheinCopy(zh: "附近路线加载失败，请重试", en: "Couldn't load nearby routes. Try again.")
     }
 
     private var signedOut: Bool { shown == "signed-out" }
@@ -179,7 +179,7 @@ struct RoamPage: View {
                         L01RoamStateBox(
                             symbol: "person.fill",
                             title: CheinCopy(zh: "登录后查看你的护照", en: "Sign in to see your passport"),
-                            detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
+                            detail: CheinCopy(zh: "同步票夹、俱乐部和城市印记", en: "Sync tickets, clubs and city stamps"),
                             actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                         ) {
                             taps += 1

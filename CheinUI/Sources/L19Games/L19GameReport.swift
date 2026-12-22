@@ -312,7 +312,7 @@ enum L19ReportCopy {
     static let send = CheinCopy(zh: "发送", en: "Send")
     static let sending = CheinCopy(zh: "发送中…", en: "Sending…")
     static let retry = CheinCopy(zh: "再试一次", en: "Try again")
-    static let failed = CheinCopy(zh: "没发出去，内容还在，可以再试一次", en: "Not sent. Your text is still here; try again")
+    static let failed = CheinCopy(zh: "发送失败，请重试", en: "Couldn't send. Try again")
     static let sent = CheinCopy(zh: "已发送", en: "Sent")
     static let done = CheinCopy(zh: "完成", en: "Done")
     static let entry = CheinCopy(zh: "报告游戏问题", en: "Report a game problem")

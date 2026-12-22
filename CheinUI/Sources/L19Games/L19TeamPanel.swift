@@ -154,7 +154,7 @@ enum L19TeamPanelCopy {
     static let noneLeft = CheinCopy(zh: "本场的广播次数用完了", en: "No broadcasts left in this session")
     static let noSender = CheinCopy(zh: "队伍广播暂时不能发送", en: "Team broadcasts can’t be sent yet")
     static let leaderOnly = CheinCopy(zh: "队长可以发队伍广播", en: "The team captain can send team broadcasts")
-    static let unconfirmed = CheinCopy(zh: "还没确认是否发出，可以再发一次", en: "Not confirmed yet. You can send it again.")
+    static let unconfirmed = CheinCopy(zh: "发送未确认，可再发一次", en: "Not confirmed. Send again.")
     static let me = CheinCopy(zh: "我", en: "Me")
     static let teammate = CheinCopy(zh: "队友", en: "Teammate")
     static let captain = CheinCopy(zh: "队长", en: "Captain")
