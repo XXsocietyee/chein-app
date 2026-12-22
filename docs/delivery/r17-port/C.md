@@ -56,6 +56,18 @@ Tried against `71d5f9879` (A and D in): eight files conflict. Every one is "keep
 | `App/PlayExperienceView.swift` station page | C's `teamHelpGap:` argument and A's `.environment(\.playRuntimeGap, …)` after the call. |
 | generated files | re-run `python3 tools/add_r17_port_c_localizations.py` and `python3 tools/generate_project.py`. |
 
+## Corrections to `LAUNCH-DELTA.md` (`76317e7af`)
+
+Three rows say lane C has nothing. It does, on screens players normally reach:
+
+| Row | What lane C has | Where |
+|---|---|---|
+| 18 (L21) | the kept text copy opens read-only when a route has no offline copy; option pictures decoded at 540 px | P1 `CheinDataL19GamesLive.l19Play` → `read(_ archive:)` in `CheinDataL19RunLayerLive.swift`; P2 `NativeGameAnswerKits`, `PlayKitScreen` |
+| 21 (L24) | score shown only from 3 reviews up, with the count | CheinUI `topic-detail`: `CheinDataL17TopicsLive.rating`, `L17Topics/Topics.swift` |
+| 24 (L27) | data catalogue entries for the two new local stores, and a test that diagnostics events stay off until the privacy manifest declares them | `client-data-catalog.json`, `test_privacy_manifest_contract.py` |
+
+If b18 has these only on the old play page, the choice for rows 18 and 21 is **both**. Row 24's entries are needed wherever `PlayNodesOfflineCache` and the L19 run layer are carried over.
+
 ## Checks
 
 | Check | Result |
