@@ -242,6 +242,7 @@
   ${S} .rsn button.on{background:#111;color:#fff;font-weight:600}
   ${S} .own{width:100%;min-height:76px;border:0;border-radius:18px;background:#f3f4f4;font:16px/1.5 -apple-system,"PingFang SC",sans-serif;color:#111;padding:12px 14px;margin:-6px 0 6px;resize:none;outline:none;display:block;box-sizing:border-box}
   ${S} .own:focus{box-shadow:0 0 0 2px #111}
+  ${S} .kep{display:block;color:#6b6b6b;font-size:13px;margin:0 4px 2px}
   ${S} .bad{display:block;color:#111;font-size:13.5px;font-weight:600;margin:0 4px 12px;min-height:20px}
   ${S} .sch{width:100%;height:46px;border:0;border-radius:23px;background:#f0f1f1;font:16px -apple-system,"PingFang SC",sans-serif;color:#111;padding:0 18px;margin:12px 0 4px;outline:none;box-sizing:border-box}
   ${S} .sch:focus{box-shadow:0 0 0 2px #111}
@@ -328,7 +329,7 @@
   const head = (t) => `<div class="hx"><b id="${PG}-sht">${t}</b><button class="rb cl" data-t="close" aria-label="关闭">${svg('x')}</button></div>`;
   function reasonBlock(m, k) {
     const bad = m.own && m.reason.trim() && !E.reasonOK(m.reason);
-    return `<div class="rsn" role="radiogroup" aria-label="原因">${E.reasons(k, m).map((r) => `<button role="radio" data-t="reason" data-r="${esc(r)}" class="${!m.own && m.reason === r ? 'on' : ''}" aria-checked="${!m.own && m.reason === r}">${esc(r)}</button>`).join('')}<button role="radio" data-t="own" class="${m.own ? 'on' : ''}" aria-checked="${m.own}">自己写</button></div>${m.own ? `<textarea class="own" aria-label="原因" aria-describedby="${PG}-bad" placeholder="写给以后的自己">${esc(m.reason)}</textarea><small class="bad" id="${PG}-bad" aria-live="polite">${bad ? badText(m.reason) : ''}</small>` : ''}`;
+    return `<div class="rsn" role="radiogroup" aria-label="原因">${E.reasons(k, m).map((r) => `<button role="radio" data-t="reason" data-r="${esc(r)}" class="${!m.own && m.reason === r ? 'on' : ''}" aria-checked="${!m.own && m.reason === r}">${esc(r)}</button>`).join('')}<button role="radio" data-t="own" class="${m.own ? 'on' : ''}" aria-checked="${m.own}">自己写</button></div>${m.own ? `<textarea class="own" aria-label="原因" aria-describedby="${PG}-kep ${PG}-bad" placeholder="为什么改">${esc(m.reason)}</textarea><small class="kep" id="${PG}-kep">会留在公开记录里</small><small class="bad" id="${PG}-bad" aria-live="polite">${bad ? badText(m.reason) : ''}</small>` : ''}`;
   }
   const need = (m) => (m.own ? '写一个原因' : '选一个原因');
   const badText = (t) => (Array.from(t.trim()).length > 200 ? '最多 200 字' : '不能有链接、电话或微信号');
