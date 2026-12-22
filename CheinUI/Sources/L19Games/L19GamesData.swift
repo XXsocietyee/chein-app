@@ -202,6 +202,9 @@ public struct L19PlayRead: Sendable, Equatable {
     public let retryAllowed: Bool
     /// O5: the play's content version; a change mid-play asks the player before the run goes on.
     public let contentVersion: String?
+    /// r17-L33: the last good read of this play, kept because the server could not be reached (underpass, metro).
+    /// Read-only (`canSubmit` is false); the page says so and offers a retry.
+    public let offline: Bool
 
     public init(
         scope: L19PlayScope,
@@ -216,7 +219,8 @@ public struct L19PlayRead: Sendable, Equatable {
         submission: L19Submission? = nil,
         rollSeed: String? = nil,
         retryAllowed: Bool = false,
-        contentVersion: String? = nil
+        contentVersion: String? = nil,
+        offline: Bool = false
     ) {
         self.scope = scope
         self.title = title
@@ -231,6 +235,7 @@ public struct L19PlayRead: Sendable, Equatable {
         self.rollSeed = rollSeed
         self.retryAllowed = retryAllowed
         self.contentVersion = contentVersion
+        self.offline = offline
     }
 }
 

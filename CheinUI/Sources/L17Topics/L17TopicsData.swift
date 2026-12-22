@@ -434,6 +434,12 @@ enum L17LiveCache {
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
 
+    /// r17-L31: a route's kilometres exactly as the mini program prints `totalMileage` (`String(Number(…))`): 0.85 stays
+    /// 0.85, never 0.9; a whole number has no decimals.
+    nonisolated static func kilometres(_ km: Double) -> String {
+        km == km.rounded() && abs(km) < 1e9 ? String(Int(km)) : String(km)
+    }
+
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
     nonisolated static func serverID(_ laneID: String?) -> Int? {
         guard let laneID else { return nil }

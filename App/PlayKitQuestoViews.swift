@@ -23,6 +23,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     var nodeID: Int? = nil
     /// G5: the `playKit` root, for the `mistakeCooldownSec` fallback (MP `cooldownOf(seg, view)`).
     var playKit: PlayWireValue = .null
+    /// r17-L19 现场观察 / 知识题 / 线索推理, when the author set it.
+    var answerSource: PlayKitAnswerSource? = nil
     @State private var text = ""
     @State private var cooldown = PlayKitCooldownTicker()
     @State private var pool: LetterPoolState?
@@ -54,6 +56,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
 
             VStack(spacing: CYSpacing.xl) {
                 if let stage { PlayGameStageHeader(stage: stage) }
+                if let answerSource { PlayKitAnswerSourceLabel(source: answerSource, key: "hangman") }
                 promptHeroHeader
                 if projection.inputMode != .pool { board }
                 if projection.inputMode == .pool, projection.poolMalformed {

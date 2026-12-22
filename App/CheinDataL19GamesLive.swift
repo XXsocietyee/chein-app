@@ -39,7 +39,7 @@ import QuestifyCore
         if let failed = Self.failure(runtime, stationID: runtime.submitRecovery?.nodeID ?? 0) {
             return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
         }
-        if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
+        if runtime.unresolved || runtime.showsLastGoodRead { return .pending(Self.read(runtime, scope: scope)) }
         return Self.read(runtime, scope: scope).map(L19CommandOutcome.confirmed) ?? .pending(nil)
     }
 
@@ -210,6 +210,8 @@ import QuestifyCore
         if case .rejected(_, let message)? = runtime.issue {
             return .rejected(.server(message ?? ""), read: Self.read(runtime, scope: scope))
         }
+        // r17-L33: the readback could not reach the server; the kept snapshot is from before this command and proves nothing.
+        if runtime.showsLastGoodRead { return .pending(Self.read(runtime, scope: scope)) }
         guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
         let landed = node.map { snapshot.isDone($0) || $0.arrived == true } ?? false
@@ -220,7 +222,8 @@ import QuestifyCore
     private func ready(_ scope: L19PlayScope) async -> PlayExperienceCoordinator? {
         guard let session, scope.id > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
         if runtime.snapshot == nil || runtime.phase != .ready { await runtime.load() }
-        guard runtime.snapshot != nil, Self.writesGranted(runtime) else { return nil }
+        // r17-L33: a snapshot kept through an offline reload is for reading only.
+        guard runtime.snapshot != nil, !runtime.showsLastGoodRead, Self.writesGranted(runtime) else { return nil }
         return runtime
     }
 
@@ -318,10 +321,11 @@ import QuestifyCore
             stations: stations,
             doneCount: done,
             activityID: activityID,
-            canSubmit: runtime.map(Self.writesGranted) ?? false,
+            canSubmit: runtime.map { Self.writesGranted($0) && !$0.showsLastGoodRead } ?? false,
             submission: runtime.flatMap(Self.submission),
             retryAllowed: runtime?.canRetryExactBranch ?? false,
-            contentVersion: runtime?.contentVersion
+            contentVersion: runtime?.contentVersion,
+            offline: runtime?.showsLastGoodRead ?? false
         )
     }
 
