@@ -222,54 +222,52 @@ public struct U3ChatLivePoll: Sendable, Equatable {
     }
 }
 
-/// A place picked on the engine's map (WGS84; the engine coarsens it before sending).
-public struct U3ChatLivePlace: Sendable, Equatable {
-    public let name: String
-    public let address: String
-    public let latitude: Double
-    public let longitude: Double
+/// A theme to send as a route card, from the same topic read as the old screen's route picker.
+public struct U3ChatLiveRoute: Sendable, Equatable, Identifiable {
+    public let topicID: Int
+    public let title: String
+    /// One line under the name (the theme's place name); empty when the server sent none.
+    public let detail: String
+    public var id: Int { topicID }
 
-    public init(name: String, address: String, latitude: Double, longitude: Double) {
-        self.name = name
-        self.address = address
-        self.latitude = latitude
-        self.longitude = longitude
+    public init(topicID: Int, title: String, detail: String = "") {
+        self.topicID = topicID
+        self.title = title
+        self.detail = detail
     }
 }
 
-/// A theme picked in the engine's route picker.
-public struct U3ChatLiveRoute: Sendable, Equatable {
-    public let topicID: Int
-    public let title: String
+/// One page of themes for the route sheet. `nil` from the provider = the read failed.
+public struct U3ChatLiveRoutePage: Sendable, Equatable {
+    public let routes: [U3ChatLiveRoute]
+    public let hasMore: Bool
 
-    public init(topicID: Int, title: String) {
-        self.topicID = topicID
-        self.title = title
+    public init(routes: [U3ChatLiveRoute], hasMore: Bool) {
+        self.routes = routes
+        self.hasMore = hasMore
     }
 }
 
 /// Something other than text to send. A picture is the one the engine's picker returned (its bytes are only the
-/// preview on this device; the engine uploads what it holds).
+/// preview on this device; the engine uploads what it holds). No place: MapKit search gives GCJ-02 in mainland China
+/// and the app has no GCJ-02 → WGS84 conversion, which the engine's static location needs.
 public enum U3ChatLiveAttachment: Sendable, Equatable {
     case picture(Data)
-    case place(U3ChatLivePlace)
     case route(U3ChatLiveRoute)
 }
 
-/// What ＋ can send in this chat. A team's chat never offers places or routes.
+/// What ＋ can send in this chat. A team's chat never offers routes.
 public struct U3ChatLiveAttach: Sendable, Equatable {
     public var picture: Bool
-    public var place: Bool
     public var route: Bool
 
-    public init(picture: Bool, place: Bool, route: Bool) {
+    public init(picture: Bool, route: Bool) {
         self.picture = picture
-        self.place = place
         self.route = route
     }
 
-    public static let none = U3ChatLiveAttach(picture: false, place: false, route: false)
-    var any: Bool { picture || place || route }
+    public static let none = U3ChatLiveAttach(picture: false, route: false)
+    var any: Bool { picture || route }
 }
 
 /// What the engine's attachment owner holds for a chat, by the client id of its request.
@@ -349,15 +347,13 @@ public protocol U3ChatLiveData: AnyObject {
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
 
-    /// What ＋ can send here (the engine's grants). `kind == .team` never offers a place or a route.
+    /// What ＋ can send here (the engine's grants). `kind == .team` never offers a route.
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach
     /// Opens the engine's own photo picker. The picked bytes (for the preview), or nil when cancelled or refused.
     func pickPicture(conversationID: Int) async -> Data?
-    /// The engine's map picker as a page; `done(nil)` when closed without a place. nil when not offered.
-    func placePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLivePlace?) -> Void) -> AnyView?
-    /// The engine's route picker as a page; `done(nil)` when closed without a theme. nil when not offered.
-    func routePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLiveRoute?) -> Void) -> AnyView?
-    /// Sends a picture (the one just picked), a place or a route through the engine.
+    /// Themes for the route sheet (`page` from 1), the same read as the old screen's route picker. nil = failed.
+    func routes(keyword: String, page: Int, conversationID: Int) async -> U3ChatLiveRoutePage?
+    /// Sends a picture (the one just picked) or a route through the engine.
     func send(_ attachment: U3ChatLiveAttachment, conversationID: Int) async -> U3ChatLiveSend
     /// The engine's own retry for an attachment: it checks the receipt first and sends the same request again only
     /// when the server did not get it. `refused`: the row failed. The engine's state counts only for this client id
@@ -528,10 +524,106 @@ struct U3ChatLivePhoto: View {
     }
 }
 
-/// The engine pickers a live chat opens from ＋.
-enum U3ChatLivePicker: String, Identifiable {
-    case picture, place, route
-    var id: String { rawValue }
+/// The lane's route sheet with live rows: search, loading, empty, error with 重试, more. A tap sends and closes.
+struct U3ChatLiveRouteList: View {
+    @Environment(\.cheinLang) private var lang
+    let load: @MainActor (_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage?
+    let choose: (U3ChatLiveRoute) -> Void
+
+    @State private var query = ""
+    @State private var rows: [U3ChatLiveRoute] = []
+    @State private var nextPage = 1
+    @State private var hasMore = false
+    @State private var loading = false
+    @State private var failed = false
+    @State private var loaded = false
+
+    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
+
+    var body: some View {
+        List {
+            ForEach(rows) { row in
+                Button { choose(row) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.title).font(.chein(.body))
+                        if !row.detail.isEmpty {
+                            Text(row.detail).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(t("发送这条路线", "Sends this route"))
+            }
+            if hasMore, !failed {
+                Button { Task { await read(reset: false) } } label: {
+                    HStack(spacing: 6) {
+                        if loading { ProgressView().controlSize(.small) }
+                        Text(t("加载更多", "Load more"))
+                    }
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .disabled(loading)
+            }
+        }
+        .cheinListSkin()
+        .searchable(text: $query, prompt: t("搜索路线", "Search routes"))
+        .overlay {
+            if rows.isEmpty {
+                if loading {
+                    ProgressView()
+                } else if failed {
+                    ContentUnavailableView {
+                        Label(t("路线没有加载", "Routes didn't load"), systemImage: "map")
+                    } actions: {
+                        Button(t("重试", "Try again")) { Task { await read(reset: true) } }
+                            .buttonStyle(CheinButtonStyle(.primary))
+                    }
+                } else if loaded {
+                    if query.isEmpty {
+                        ContentUnavailableView(t("还没有路线", "No routes yet"), systemImage: "map")
+                    } else {
+                        ContentUnavailableView.search(text: query)
+                    }
+                }
+            }
+        }
+        .task(id: query) {
+            // A short pause while typing, then one read from the first page.
+            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
+            guard !Task.isCancelled else { return }
+            await read(reset: true)
+        }
+    }
+
+    private func read(reset: Bool) async {
+        if reset {
+            nextPage = 1
+            hasMore = false
+        }
+        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let page = nextPage
+        loading = true
+        failed = false
+        let answer = await load(keyword, page)
+        // A newer search replaced this one.
+        guard !Task.isCancelled, keyword == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        loading = false
+        loaded = true
+        guard let answer else {
+            failed = true
+            if reset { rows = [] }
+            return
+        }
+        if reset { rows = [] }
+        let known = Set(rows.map(\.topicID))
+        rows += answer.routes.filter { $0.topicID > 0 && !known.contains($0.topicID) }
+        hasMore = answer.hasMore
+        nextPage = page + 1
+    }
 }
 
 /// One picture of the chat for the viewer: the bubble id and its picture path.
@@ -713,7 +805,7 @@ final class U3ChatLiveStore: ObservableObject {
         allowed = data.allowed(conversationID: conversationID, kind: kind)
         var offers = allowed.send ? data.attach(conversationID: conversationID, kind: kind) : .none
         // A team's chat sits beside the game: nothing about places or routes goes out from here.
-        if kind == .team { offers.place = false; offers.route = false }
+        if kind == .team { offers.route = false }
         attach = offers
         let read = await data.latest(conversationID: conversationID, fresh: true)
         guard current() else { return }
@@ -921,13 +1013,12 @@ final class U3ChatLiveStore: ObservableObject {
         return await sendAttachment(.picture(bytes))
     }
 
-    /// A picture, place or route. The same rules as text: one open message, sending until the server answered.
+    /// A picture or a route. The same rules as text: one open message, sending until the server answered.
     @discardableResult
     func sendAttachment(_ attachment: U3ChatLiveAttachment) async -> U3ChatLiveSendResult? {
         guard let data, phase == .ready, allowed.send, !ended, current() else { return nil }
         switch attachment {
         case .picture: guard attach.picture else { return nil }
-        case .place: guard attach.place, kind != .team else { return nil }
         case .route: guard attach.route, kind != .team else { return nil }
         }
         guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
@@ -1231,10 +1322,6 @@ final class U3ChatLiveStore: ObservableObject {
                 bubble.kind = .image
                 bubble.text = CheinCopy(zh: "图片", en: "Photo")
                 bubble.src = U3ChatLive.localPicturePath(row.localID)
-            case .place(let place)?:
-                bubble.kind = .location
-                bubble.text = CheinCopy(zh: place.name, en: place.name)
-                bubble.detail = place.address.isEmpty ? nil : CheinCopy(zh: place.address, en: place.address)
             case .route(let route)?:
                 bubble.kind = .route
                 bubble.text = route.title.isEmpty ? CheinCopy(zh: "路线", en: "Route") : CheinCopy(zh: route.title, en: route.title)

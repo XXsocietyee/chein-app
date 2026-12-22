@@ -680,10 +680,11 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard id > 0, kind != .system, let session, session.account != nil,
               let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return .none }
         let picture = owner.writer.canSendOrdinaryImage && session.imImageUploadCoordinator(for: id)?.isConfigured == true
-        // A team's chat never sends places or routes (the game's clues and places stay in the game).
-        let place = kind != .team && owner.writer.canSendStaticLocation
+        // A team's chat never sends routes (the game's clues and places stay in the game). No places at all: MapKit
+        // search answers in GCJ-02 in mainland China, the engine's static location needs WGS84, and the app has only
+        // WGS84 → GCJ-02 (MapCoordinateObservation.projected(to:)).
         let route = kind != .team && owner.writer.canSendRoute
-        return U3ChatLiveAttach(picture: picture, place: place, route: route)
+        return U3ChatLiveAttach(picture: picture, route: route)
     }
 
     func pickPicture(conversationID id: Int) async -> Data? {
@@ -697,25 +698,20 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return selection.bytes
     }
 
-    func placePicker(conversationID id: Int, done: @escaping @MainActor (U3ChatLivePlace?) -> Void) -> AnyView? {
+    func routes(keyword: String, page: Int, conversationID id: Int) async -> U3ChatLiveRoutePage? {
         sync()
-        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent,
-              owner.writer.canSendStaticLocation else { return nil }
+        guard page > 0, let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent,
+              owner.writer.canSendRoute else { return nil }
         let captured = sessionKey
-        // The map picker (IMStaticPlaceMapPicker) is private to IMExpandedViews.swift, so the place goes out through
-        // the engine's own location page, with its own review, sending and check-again states. The chat re-reads
-        // when this page closes.
-        return AnyView(NavigationStack {
-            IMStaticLocationComposeView(owner: owner, current: { [weak self] in self?.still(captured) ?? false })
-        })
-    }
-
-    func routePicker(conversationID id: Int, done: @escaping @MainActor (U3ChatLiveRoute?) -> Void) -> AnyView? {
-        sync()
-        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.canSendRoute else { return nil }
-        return AnyView(CYIMRoutePickerSheet(reader: session.topicReader) { topic in
-            done(U3ChatLiveRoute(topicID: topic.id, title: topic.name))
-        })
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The same read as CYIMRoutePickerSheet: the session's topic reader, by keyword and page.
+        guard let result = try? await session.topicReader.topicList(query: TopicQuery(keyword: trimmed.isEmpty ? nil : trimmed),
+                                                                      pageNumber: page),
+              still(captured) else { return nil }
+        let rows = result.rows.filter { $0.id > 0 }.map {
+            U3ChatLiveRoute(topicID: $0.id, title: $0.name, detail: $0.addressName ?? "")
+        }
+        return U3ChatLiveRoutePage(routes: rows, hasMore: result.hasMore)
     }
 
     func send(_ attachment: U3ChatLiveAttachment, conversationID id: Int) async -> U3ChatLiveSend {
@@ -742,13 +738,6 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
                 return true
             }
             guard reviewed else { return U3ChatLiveSend(clientID: nil, result: .failed) }
-        case .place(let place):
-            guard owner.writer.canSendStaticLocation,
-                  let value = try? IMStaticLocation(name: place.name, address: place.address, latitude: place.latitude,
-                                                    longitude: place.longitude, datum: "WGS84"),
-                  let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .staticLocation(value)),
-                  owner.review(.send(intent)) else { return U3ChatLiveSend(clientID: nil, result: .failed) }
-            clientID = intent.clientMessageID
         case .route(let route):
             // As MessagingHistoryView.sendPickedRoute: the reviewed share source when the engine reads it, else the plain card.
             if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {

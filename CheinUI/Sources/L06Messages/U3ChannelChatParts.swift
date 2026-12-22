@@ -749,6 +749,8 @@ struct U3ChannelChatSheetBody: View {
     let choose: (Choice) -> Void
     /// The ＋ tiles to show; nil = all (samples). A live chat passes what the engine can send here.
     var offers: Set<U3ChannelChatSheet>? = nil
+    /// A live chat's route rows (the same topic read as the old screen); nil = the sample list.
+    var routes: (@MainActor (_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage?)? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
@@ -828,6 +830,13 @@ struct U3ChannelChatSheetBody: View {
                     }
                 }
                 .padding(.horizontal, 12)
+            }
+        case .routes where routes != nil:
+            if let routes {
+                U3ChatLiveRouteList(load: routes) { route in
+                    choose(.route(L06Named(id: String(route.topicID), title: CheinCopy(zh: route.title, en: route.title),
+                                           detail: CheinCopy(zh: route.detail, en: route.detail))))
+                }
             }
         case .places, .routes:
             let rows = (which == .places ? L06Lists.places : L06Lists.topics).filter { query.isEmpty || $0.title.text(lang).localizedCaseInsensitiveContains(query) }

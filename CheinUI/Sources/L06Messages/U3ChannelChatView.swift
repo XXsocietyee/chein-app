@@ -53,9 +53,8 @@ struct U3ChannelChatView: View {
     @State var closingPollID: String?
     @State var blockAsk = false
     @State var viewerStart: Int?
-    /// A live chat's engine picker (place or route), opened after the ＋ sheet closed.
-    @State var livePicker: U3ChatLivePicker?
-    @State var nextLive: U3ChatLivePicker?
+    /// A live chat's photo picker (the engine's), opened after the ＋ sheet closed.
+    @State var nextLivePicture = false
     /// The live picture the full-screen viewer opens on.
     @State var livePhotoID: String?
     @FocusState var fieldFocused: Bool
@@ -119,7 +118,8 @@ struct U3ChannelChatView: View {
             .overlay { viewerOverlay }
             .sheet(item: $sheet, onDismiss: openNextSheet) { which in
                 U3ChannelChatSheetBody(which: which, isGroup: isGroup, members: model.members, admin: isAdmin, searchable: searchRows, close: { sheet = nil }, choose: choose,
-                                       offers: live.isOn ? liveOffers : nil)
+                                       offers: live.isOn ? liveOffers : nil,
+                                       routes: live.isOn && live.attach.route && !isTeam ? liveRoutes : nil)
                     .environmentObject(session)
             }
             .alert(
@@ -181,8 +181,6 @@ struct U3ChannelChatView: View {
                     Text(session.text(CheinCopy(zh: "还没收到服务器的答复，可能已经发出。再查一次会先确认，不会重复发送。", en: "The server hasn't answered yet; it may already be sent. Checking again confirms first and won't send it twice.")))
                 }
             }
-            // The engine's place page sends by itself: the chat re-reads when it closes.
-            .sheet(item: $livePicker, onDismiss: { Task { @MainActor in await live.refreshLatest() } }) { which in livePickerPage(which) }
             .fullScreenCover(isPresented: Binding(get: { livePhotoID != nil }, set: { if !$0 { livePhotoID = nil } })) {
                 if let start = livePhotoID {
                     U3ChatLiveViewer(paths: live.picturePaths, current: start, close: { livePhotoID = nil })
@@ -907,9 +905,17 @@ struct U3ChannelChatView: View {
 
     func choose(_ choice: U3ChannelChatSheetBody.Choice) {
         switch choice {
-        case .open(let next) where live.isOn && [.photos, .places, .routes].contains(next):
-            // A live chat sends through the engine's own pickers, never the sample lists.
-            nextLive = next == .photos ? .picture : (next == .places ? .place : .route)
+        case .open(let next) where live.isOn && next == .photos:
+            // A live chat's pictures come from the engine's own picker, never the sample grid.
+            nextLivePicture = true
+            sheet = nil
+        case .route(let topic) where live.isOn:
+            sheet = nil
+            guard let id = Int(topic.id), id > 0, !isTeam else { return }
+            let route = U3ChatLiveRoute(topicID: id, title: topic.title.zh, detail: topic.detail.zh)
+            Task { @MainActor in reportLiveSend(await live.sendAttachment(.route(route))) }
+        case .place where live.isOn:
+            // No live places (see U3ChatLiveAttachment).
             sheet = nil
         case .open(let next):
             nextSheet = next
@@ -949,14 +955,10 @@ struct U3ChannelChatView: View {
     }
 
     func openNextSheet() {
-        if let next = nextLive {
-            nextLive = nil
-            if next == .picture {
-                // The engine's photo picker opens from the app's own presenter once this sheet is gone.
-                Task { @MainActor in reportLiveSend(await live.sendPicture()) }
-            } else {
-                livePicker = next
-            }
+        if nextLivePicture {
+            nextLivePicture = false
+            // The engine's photo picker opens from the app's own presenter once this sheet is gone.
+            Task { @MainActor in reportLiveSend(await live.sendPicture()) }
             return
         }
         guard let nextSheet else { return }
@@ -1147,11 +1149,16 @@ struct U3ChannelChatView: View {
         return { sheet = .send }
     }
 
+    /// The route sheet's rows: the provider's topic read.
+    var liveRoutes: @MainActor (_ keyword: String, _ page: Int) async -> U3ChatLiveRoutePage? {
+        let store = live
+        return { keyword, page in await store.data?.routes(keyword: keyword, page: page, conversationID: store.conversationID) }
+    }
+
     /// The ＋ tiles a live chat shows: what the engine can send here. A team's chat has no places or routes.
     var liveOffers: Set<U3ChannelChatSheet> {
         var out: Set<U3ChannelChatSheet> = []
         if live.attach.picture { out.insert(.photos) }
-        if live.attach.place, !isTeam { out.insert(.places) }
         if live.attach.route, !isTeam { out.insert(.routes) }
         if isGroup, live.allowed.poll { out.insert(.poll) }
         return out
@@ -1162,39 +1169,9 @@ struct U3ChannelChatView: View {
         var zh: [String] = [], en: [String] = []
         let offers = liveOffers
         if offers.contains(.photos) { zh.append("图片"); en.append("a photo") }
-        if offers.contains(.places) { zh.append("位置"); en.append("a place") }
         if offers.contains(.routes) { zh.append("路线"); en.append("a route") }
         if offers.contains(.poll) { zh.append("投票"); en.append("a poll") }
         return session.text(CheinCopy(zh: "发送" + zh.joined(separator: "、"), en: "Send " + en.joined(separator: ", ")))
-    }
-
-    /// The engine's place or route picker; the choice is sent like a message.
-    @ViewBuilder
-    func livePickerPage(_ which: U3ChatLivePicker) -> some View {
-        let page: AnyView? = {
-            guard let data = live.data else { return nil }
-            switch which {
-            case .place:
-                return data.placePicker(conversationID: live.conversationID) { place in
-                    livePicker = nil
-                    guard let place else { return }
-                    Task { @MainActor in reportLiveSend(await live.sendAttachment(.place(place))) }
-                }
-            case .route:
-                return data.routePicker(conversationID: live.conversationID) { route in
-                    livePicker = nil
-                    guard let route else { return }
-                    Task { @MainActor in reportLiveSend(await live.sendAttachment(.route(route))) }
-                }
-            case .picture:
-                return nil
-            }
-        }()
-        if let page {
-            page
-        } else {
-            ContentUnavailableView(session.text(CheinCopy(zh: "现在不能发送", en: "Can't send this right now")), systemImage: "exclamationmark.bubble")
-        }
     }
 
     /// Appears at once as sending; sent only with the server's answer.

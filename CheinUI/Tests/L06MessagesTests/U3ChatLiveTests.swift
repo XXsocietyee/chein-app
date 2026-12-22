@@ -86,15 +86,17 @@ private final class FakeChatData: U3ChatLiveData {
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .failed }
     func picture(messageID: Int, conversationID: Int) async -> Data? { nil }
 
-    var offers = U3ChatLiveAttach(picture: true, place: true, route: true)
+    var offers = U3ChatLiveAttach(picture: true, route: true)
     var picked: Data? = Data([1, 2, 3])
     var attachmentAnswers: [U3ChatLiveSend] = []
     private(set) var sentAttachments: [U3ChatLiveAttachment] = []
     private(set) var retriedAttachments: [String] = []
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach { offers }
     func pickPicture(conversationID: Int) async -> Data? { picked }
-    func placePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLivePlace?) -> Void) -> AnyView? { nil }
-    func routePicker(conversationID: Int, done: @escaping @MainActor (U3ChatLiveRoute?) -> Void) -> AnyView? { nil }
+    var routePages: [U3ChatLiveRoutePage?] = []
+    func routes(keyword: String, page: Int, conversationID: Int) async -> U3ChatLiveRoutePage? {
+        routePages.isEmpty ? nil : routePages.removeFirst()
+    }
     func send(_ attachment: U3ChatLiveAttachment, conversationID: Int) async -> U3ChatLiveSend {
         sentAttachments.append(attachment)
         return attachmentAnswers.isEmpty ? U3ChatLiveSend(clientID: nil, result: .failed) : attachmentAnswers.removeFirst()
@@ -656,9 +658,7 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     data.row = U3ChatLiveConversation(id: 7, kind: .team, title: "2 队", peerID: nil, muted: false)
     data.latestPages = [page([])]
     let (store, _) = await openStore(data, kind: .team)
-    #expect(store.attach.place == false)
     #expect(store.attach.route == false)
-    #expect(await store.sendAttachment(.place(U3ChatLivePlace(name: "老码头", address: "", latitude: 31.2, longitude: 121.5))) == nil)
     #expect(await store.sendAttachment(.route(U3ChatLiveRoute(topicID: 3, title: "线索"))) == nil)
     #expect(data.sentAttachments.isEmpty)
 }
