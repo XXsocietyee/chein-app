@@ -36,7 +36,7 @@ private final class ReactiveFakeHTTP: HTTPTransport {
         http.responses = [#"{"code":200,"data":{"slot":"explore_first","line":"慢慢逛"}}"#,
                           #"{"code":200,"data":{"line":"又见面啦。","reactiveLine":{"text":"又见面啦。","speaker":"老张","channel":"companion","concept":"NAV_PROGRESS","ruleId":"r","lineId":"r/a"}}}"#]
         let service = try api(http)
-        let legacy = try await service.companionLine(scope: .topic(3), token: "fixture-token")
+        let legacy = try await service.companionReactiveLine(scope: .topic(3), token: "fixture-token")
         XCTAssertEqual(legacy?.text, "慢慢逛"); XCTAssertNil(legacy?.speaker)
         let text = try await service.companion(scope: .topic(3), token: "fixture-token")
         XCTAssertEqual(text, "老张：又见面啦。")

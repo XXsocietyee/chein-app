@@ -37,10 +37,12 @@ public struct JourneyContentService {
             capability: .journeyChecks, token: review.session.token))
     }
     public func companion(scope: PlaySessionScope, token: String) async throws -> String? {
-        try await companionLine(scope: scope, token: token)?.bubbleText
+        try await companionReactiveLine(scope: scope, token: token)?.bubbleText
     }
     /// L13: same read as `companion`, keeping the reactive speaker / line identity for the renderer.
-    public func companionLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
+    /// Named apart from r17-L10's `companionLine(scope:event:nodeID:castID:token:)` so the two lanes never
+    /// produce an ambiguous overload; after the L10 merge this becomes a parse of that single fetch (see L13.md).
+    public func companionReactiveLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
         guard readsEnabled else { throw PlayExperienceError.disabled }
         guard scope.isValid else { throw APIError.invalidRequest }
         let raw = try await api.request("api/play/companionLine", query: scope.fields, capability: .reads, token: token)

@@ -125,7 +125,7 @@ public struct JourneyAmbientPosition {
         hits.insert(milestone); lineGeneration &+= 1
         let stamp = generation, request = lineGeneration
         do {
-            let fetched = try await service.companionLine(scope: scope, token: session.token)
+            let fetched = try await service.companionReactiveLine(scope: scope, token: session.token)
             guard currentSession() == session, generation == stamp, lineGeneration == request else { synchronize(); return }
             if let fetched { line = fetched.bubbleText; reactiveLine = fetched; lineUntil = now.addingTimeInterval(3.5) }
         } catch { /* Ambient failure never interrupts navigation. */ }
