@@ -78491,13 +78491,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valid until"
+            "value": "Ends"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束时间"
+            "value": "结束"
           }
         }
       }
@@ -79391,13 +79391,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valid from"
+            "value": "Starts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始时间"
+            "value": "开始"
           }
         }
       }
@@ -408327,13 +408327,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdrawal to bank card"
+            "value": "Paid to WeChat"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提现到银行卡"
+            "value": "提现到微信"
           }
         }
       }

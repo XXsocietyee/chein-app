@@ -1022,6 +1022,11 @@ struct L13TicketWalletView: View {
             flipped = false
             live = "signed-out"
             session.pulse(.warning)
+        case .alreadyUsed:
+            liveCode = nil
+            qr = "idle"
+            flipped = false
+            session.toast(L13ReadOnlyRules.alreadyCheckedIn, haptic: .warning)
         case .failed(let message):
             liveCode = nil
             qr = "error"
@@ -1853,6 +1858,9 @@ struct L13TicketDetailView: View {
             // The prototype's signed-out block (入场码暂不可出示 · 登录购票的账号后出示入场码).
             live = "signed-out"
             session.pulse(.warning)
+        case .alreadyUsed:
+            live = "used"
+            session.pulse(.warning)
         case .failed(let message):
             live = "error"
             session.toast(CheinCopy(zh: message, en: message), haptic: .error)
@@ -2043,22 +2051,20 @@ struct L13CoverHost: View {
                 item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) },
                 item(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
             ]
-        case .ticketMenu(let refundOrderID):
-            [
-                item(L13Copy.viewOrder) {
-                    let ticket = session.currentTicket
-                    session.orderID = ticket.orderID
-                    session.go(CheinLink.to("order-detail"))
-                },
-                item(L13Copy.requestTicketRefund, closes: refundOrderID != nil) {
-                    if let refundOrderID {
-                        session.go(CheinLink.to("refund"), params: ["id": refundOrderID])
-                    } else {
-                        stack.append(L13Cover(body: .refund))
+        case .ticketMenu:
+            // O8: the ticket wallet only reads; a refund is asked for from the order (申请退款), not here.
+            L13ReadOnlyRules.ticketMenu.map { (kind) -> L13CoverItem in
+                switch kind {
+                case .viewOrder:
+                    item(L13Copy.viewOrder) {
+                        let ticket = session.currentTicket
+                        session.orderID = ticket.orderID
+                        session.go(CheinLink.to("order-detail"))
                     }
-                },
-                item(L13Copy.contact, closes: false) { stack.append(L13Cover(body: .service)) }
-            ]
+                case .contactSupport:
+                    item(L13Copy.contact, closes: false) { stack.append(L13Cover(body: .service)) }
+                }
+            }
         case .couponMenu:
             [
                 item(L13Copy.couponPrefs) { session.go(CheinLink.to("settings")) },
@@ -2183,7 +2189,7 @@ struct L13CoverHost: View {
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
             L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
-            L13KVRow(label: L13Copy.validUntil.text(lang), value: coupon.date.text(lang))
+            L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
             CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
                 stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
             }

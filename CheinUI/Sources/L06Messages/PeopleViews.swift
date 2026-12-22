@@ -985,7 +985,7 @@ struct SocialPrivacyView: View {
     private let dmOptions: [CheinCopy] = [
         CheinCopy(zh: "所有人", en: "Everyone"),
         CheinCopy(zh: "我关注的人", en: "People I follow"),
-        CheinCopy(zh: "同俱乐部成员", en: "Same-club members"),
+        CheinCopy(zh: "同俱乐部成员", en: "Club members"),
         CheinCopy(zh: "不允许", en: "Don't Allow")
     ]
 

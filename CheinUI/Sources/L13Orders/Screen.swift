@@ -420,7 +420,7 @@ struct L13SheetHost: View {
                     session.orderID = ticket.orderID
                     session.go("order-detail")
                 },
-                row(L13Copy.requestTicketRefund) { confirmTicketRefund() },
+                // O8: read-only ticket wallet (L13ReadOnlyRules.ticketMenu); refunds start from the order.
                 row(L13Copy.contact) { session.sheet = .customerService }
             ]
         case .couponWalletMenu:
@@ -672,7 +672,7 @@ struct L13SheetHost: View {
             L13Group {
                 L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
                 L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
-                L13KVRow(label: L13Copy.validUntil.text(lang), value: coupon.date.text(lang))
+                L13KVRow(label: L13Copy.validUntil.text(lang), value: L13ReadOnlyRules.validityValue(coupon.date).text(lang))
             }
             L13Pill(title: L13Copy.navigateStore.text(lang), role: .secondary) {
                 session.openMap(coupon.shop ?? coupon.merchant)
@@ -754,22 +754,6 @@ struct L13SheetHost: View {
                 session.toast(L13Copy.declined, haptic: .selection)
             }
         }
-    }
-
-    private func confirmTicketRefund() {
-        let ticket = session.currentTicket
-        session.sheet = nil
-        session.ask(L13Dialog(
-            title: L13Copy.refundAsk,
-            message: L13Copy.refundAskDetail,
-            confirm: L13Copy.requestRefund,
-            cancel: L13Copy.notNow,
-            destructive: true,
-            onConfirm: {
-                session.orderID = ticket.orderID
-                session.go("refund")
-            }
-        ))
     }
 }
 
