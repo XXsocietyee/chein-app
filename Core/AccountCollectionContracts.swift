@@ -26,7 +26,7 @@ public struct AccountCollectionCoupon: Decodable, Equatable, Identifiable {
     public static func countText(_ value: Double?) -> String {
         guard let value, value.isFinite else { return unknownCountText }
         if value == 0 { return "0" }
-        if value.rounded() == value, value <= Double(Int.max), value >= Double(Int.min) {
+        if value.rounded() == value, value < Double(Int.max), value >= Double(Int.min) {
             return String(Int(value))
         }
         return String(value)
