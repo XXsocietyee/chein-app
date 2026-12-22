@@ -80,4 +80,23 @@ final class PlayerZoneCoreTests: XCTestCase {
         XCTAssertEqual(PostGameText.beijingDay(at), "2026.12.12")
         XCTAssertEqual(PostGameText.beijingClock(at), "08:40")
     }
+
+    // MARK: submitted day of own media (OwnMediaAsset.uploadDate, 设置 → 隐私 → 我的待审媒体)
+
+    func testMediaSubmittedDayNewYorkEveningIsThePhoneDay() {
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12 08:40:00", zone: newYork), "2026-12-11")
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12T00:40:00Z", zone: newYork), "2026-12-11")
+        let moment = OwnMediaAsset.uploadMoment(milliseconds: nil, text: "2026-12-12 08:40")
+        let asset = OwnMediaAsset(id: 1, reviewState: .hold, reviewReason: "", mediaType: .image, uploadedAt: moment.at, uploadDay: moment.day)
+        XCTAssertEqual(asset.uploadDate(in: newYork), "2026-12-11")
+        // A day without a time stays as sent.
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12", zone: newYork), "2026-12-12")
+    }
+
+    func testMediaSubmittedDayShanghaiIsUnchanged() {
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12 08:40:00", zone: shanghai), "2026-12-12")
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12T00:40:00Z", zone: shanghai), "2026-12-12")
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "2026-12-12 08:40:00.123", zone: shanghai), "2026-12-12")
+        XCTAssertEqual(OwnMediaAsset.uploadDateText(milliseconds: nil, text: "soon", zone: shanghai), "")
+    }
 }
