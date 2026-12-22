@@ -411,3 +411,42 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     #expect(U3ChannelChatNames.display("u43").zh == "用户")
     U3ChatLiveNames.clear()
 }
+
+// MARK: - Review (ui-3, 12-22): requests still running, failed rows
+
+@MainActor
+@Test func aRetryWhileTheFirstRequestRunsChangesNothing() async throws {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.holdSend = true
+    let (store, box) = await openStore(data)
+    store.sendTimeout = .milliseconds(20)
+    let sending = Task { @MainActor in await store.send("在吗") }
+    try await Task.sleep(for: .milliseconds(120))
+    let local = store.pending[0].localID
+    #expect(store.sendState(local) == .notConfirmed)
+    #expect(store.pending[0].clientID == nil)
+    // 再查一次 while the first request still runs: no second send, the row stays.
+    await store.retry(local)
+    #expect(data.sentTexts == ["在吗"])
+    #expect(store.sendState(local) == .notConfirmed)
+    #expect(box.messages.count == 1)
+    data.release(U3ChatLiveSend(clientID: "c9", result: .notConfirmed))
+    _ = await sending.value
+    #expect(store.pending.first?.clientID == "c9")
+    #expect(store.sendState(local) == .notConfirmed)
+}
+
+@MainActor
+@Test func aBusyAnswerToARetryNeverRemovesTheRow() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: nil, result: .failed), U3ChatLiveSend(clientID: nil, result: .busy)]
+    let (store, box) = await openStore(data)
+    _ = await store.send("x")
+    let local = store.pending[0].localID
+    #expect(store.sendState(local) == .failed)
+    await store.retry(local)
+    #expect(store.sendState(local) == .failed)
+    #expect(box.messages.map(\.id) == [local])
+}

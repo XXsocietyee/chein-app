@@ -432,6 +432,8 @@ final class U3ChatLiveStore: ObservableObject {
     private var sessionKey: String?
     private var serial = 0
     private var pollReads: Set<Int> = []
+    /// Local ids whose send or retry request is still running. While one runs, a retry changes nothing.
+    private var inFlight: Set<String> = []
     private weak var box: L06ChatBox?
 
     init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil) {
@@ -664,19 +666,21 @@ final class U3ChatLiveStore: ObservableObject {
     /// A not confirmed or failed message, sent again with the same client message id (the engine checks first).
     func retry(_ localID: String) async {
         guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return }
+        // The first request (or an earlier retry) is still running: it decides. The row stays as it is.
+        guard !inFlight.contains(localID) else { return }
         let row = pending[index]
         pending[index].state = .sending
         push()
+        let answer: U3ChatLiveSend
         if let clientID = row.clientID {
             let result = await withTimeout(localID) { await data.retry(clientID: clientID, conversationID: self.conversationID) }
-            guard current() else { return }
-            settle(localID, clientID: nil, result: result)
+            answer = U3ChatLiveSend(clientID: nil, result: result)
         } else {
             // Nothing left the device the first time: this is the first real send.
-            let answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
-            guard current() else { return }
-            settle(localID, clientID: answer.clientID, result: answer.result)
+            answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
         }
+        guard current() else { return }
+        settle(localID, clientID: answer.clientID, result: answer.result, before: row.state)
     }
 
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive.
@@ -689,6 +693,8 @@ final class U3ChatLiveStore: ObservableObject {
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
 
     private func withTimeout<Value>(_ localID: String, _ work: @escaping @MainActor () async -> Value) async -> Value {
+        inFlight.insert(localID)
+        defer { inFlight.remove(localID) }
         let limit = sendTimeout
         let watch = Task { @MainActor [weak self] in
             try? await Task.sleep(for: limit)
@@ -702,7 +708,8 @@ final class U3ChatLiveStore: ObservableObject {
         return value
     }
 
-    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult) {
+    /// `before`: the row's state before a retry. A retry never removes a row unless the server answered with it.
+    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult, before: SendState? = nil) {
         guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
         if let clientID { pending[index].clientID = clientID }
         switch result {
@@ -717,8 +724,13 @@ final class U3ChatLiveStore: ObservableObject {
             pending[index].state = .failed
             ended = true
         case .busy:
-            // Nothing was sent; the page puts the text back into the field.
-            pending.remove(at: index)
+            if let before {
+                // A retry the engine did not take: the row keeps what it was.
+                pending[index].state = before
+            } else {
+                // A new message that never started; the page puts the text back into the field.
+                pending.remove(at: index)
+            }
         }
         push()
     }
