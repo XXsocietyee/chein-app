@@ -406,7 +406,8 @@ struct MessagingHistoryView: View {
             if let hostBack, !pushedPage {
                 ToolbarItem(placement: .topBarLeading) { CheinBackButton { hostBack() } }
             }
-            if currentHistoryReady, teamViewer == loadedIdentity,
+            // 队伍协作 and its lobby are hard-coded Chinese; they stay behind CityPlaySwitch (off in Release) until translated.
+            if CityPlaySwitch.admits(.teamCollaboration), currentHistoryReady, teamViewer == loadedIdentity,
                teamSource?.conversationID == conversationID, expanded?.teamChannelDestination != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("队伍协作", systemImage: "person.2") { showsTeamPlay = true }
@@ -416,7 +417,7 @@ struct MessagingHistoryView: View {
             ToolbarItem(placement: .topBarTrailing) { moreControls }
         }
         .cySheet(isPresented: $showsTeamPlay) {
-            if currentHistoryReady, let source = teamSource, source.conversationID == conversationID,
+            if CityPlaySwitch.admits(.teamCollaboration), currentHistoryReady, let source = teamSource, source.conversationID == conversationID,
                let viewer = teamViewer, viewer == loadedIdentity,
                let destination = expanded?.teamChannelDestination?(source, viewer) {
                 NavigationStack { destination }
