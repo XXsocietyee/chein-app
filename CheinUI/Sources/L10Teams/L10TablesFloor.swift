@@ -71,7 +71,7 @@ struct L10TablesFloor: View {
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) { startButton }
-        .fullScreenCover(item: $focus) { team in cover(team) }
+        .l10TablesCover(item: $focus) { team in cover(team) }
         .task { await seed() }
         .task(id: waitingKey) { await poll() }
     }
@@ -516,6 +516,16 @@ private struct L10TablesFocus: View {
 // MARK: - zoom from the table (iOS 18), a plain cover otherwise
 
 extension View {
+    /// A full-screen cover on iOS; the package also builds for macOS, where it is a sheet.
+    @ViewBuilder func l10TablesCover<Item: Identifiable, Cover: View>(item: Binding<Item?>,
+                                                                       @ViewBuilder content: @escaping (Item) -> Cover) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: item, content: content)
+        #else
+        sheet(item: item, content: content)
+        #endif
+    }
+
     @ViewBuilder func l10TablesZoomSource(_ id: Int, in namespace: Namespace.ID) -> some View {
         #if os(iOS)
         if #available(iOS 18.0, *) {
