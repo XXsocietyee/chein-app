@@ -43,4 +43,46 @@ import CheinRoute
         let link = try XCTUnwrap(MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: "chein://mp/pages/club/notify/index?clubId=7006"))))
         XCTAssertNil(NativeSessionLinkPage.request(link))
     }
+
+    // MARK: QA-312
+
+    /// The links QA saw with a dead 请登录后继续 sheet; each still resolves to a page that a guest cannot open.
+    private static let gatedLinks = [
+        "chein://mp/pages/publish/activity/index", "chein://mp/pages/publish/topicadd/topicadd",
+        "chein://mp/pages/club/notify/index?clubId=7006", "chein://mp/pages/club/create/index",
+        "chein://mp/subpackageMember/invoice/index", "chein://mp/subpackageMember/invoice-detail/index?id=1",
+        "chein://mp/subpackageMember/invoice-titles/index",
+    ]
+
+    func testEveryAccountLinkIsStillGatedWhenSignedOut() throws {
+        for raw in Self.gatedLinks {
+            let link = try XCTUnwrap(MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: raw))), raw)
+            guard case .screen(let page, _)? = MPParityRoute(link: link) else { return XCTFail("not a reviewed page: \(raw)") }
+            XCTAssertTrue(MPReviewedPageScreen.showsGuestGate(page: page, signedIn: false), raw)
+            XCTAssertFalse(MPReviewedPageScreen.showsGuestGate(page: page, signedIn: true), raw)
+        }
+    }
+
+    /// 我的 and 消息 keep their own signed-out states (QA-215 / MP im/list); they still parse to their reviewed pages.
+    func testMineAndMessagesLinksStillReachTheirOwnSignedOutStates() throws {
+        for raw in ["chein://mp/pages/member/index/index", "chein://mp/subpackageB/pages/im/list/index"] {
+            let link = try XCTUnwrap(MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: raw))), raw)
+            guard case .screen(let page, _)? = MPParityRoute(link: link) else { return XCTFail(raw) }
+            XCTAssertFalse(MPReviewedPageScreen.showsGuestGate(page: page, signedIn: false), raw)
+        }
+    }
+
+    /// The entry sheet's sign-in is available (so the gate draws 登录) and opens over the entry instead of closing it.
+    func testEntrySheetSignInGivesTheGateALoginButton() throws {
+        final class Count { var value = 0 }
+        let asked = Count()
+        let signIn = RootSignIn(presentsOverEntry: true) { _ in asked.value += 1 }
+        XCTAssertTrue(signIn.isAvailable)
+        XCTAssertTrue(signIn.presentsOverEntry)
+        let action = try XCTUnwrap(signIn.signedOutAction(fallback: .unavailable))
+        action()
+        XCTAssertEqual(asked.value, 1)
+        XCTAssertNil(RootSignIn.unavailable.signedOutAction(fallback: .unavailable))
+        XCTAssertFalse(RootSignIn { _ in }.presentsOverEntry)
+    }
 }

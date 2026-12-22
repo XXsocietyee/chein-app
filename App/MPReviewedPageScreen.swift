@@ -35,7 +35,8 @@ import SwiftUI
     /// over the link's entry sheet, so the entry closes first and the sign-in sheet opens once it is gone; a page
     /// pushed on 首页 opens it at once and stays where it is. Pages inside read it from the environment.
     private var entrySignIn: RootSignIn {
-        guard rootSignIn.isAvailable else { return rootSignIn }
+        // QA-312: inside the link's entry sheet the sign-in sheet opens over it; the entry (and this page) stays.
+        guard rootSignIn.isAvailable, !rootSignIn.presentsOverEntry else { return rootSignIn }
         let signIn = rootSignIn
         let session = session
         return RootSignIn { resume in
@@ -52,7 +53,7 @@ import SwiftUI
         Group {
             // Lane G: merchant-center, merchant-onboarding and coop pages are hidden in Release; open player home.
             // QA-214: a guest is asked to sign in before any editor (publish, club create / edit / notify).
-            if session.account == nil, Self.guestSignInPages.contains(page) {
+            if Self.showsGuestGate(page: page, signedIn: session.account != nil) {
                 CYSignInRequiredState(identifier: "mp.deepLink.signIn")
             } else {
                 if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
@@ -62,12 +63,18 @@ import SwiftUI
         .accessibilityIdentifier("mp.deepLink.screen")
     }
 
-    /// Editor pages that write as the signed-in author; a guest never sees the form (QA-214).
-    private static let guestSignInPages: Set<String> = [
+    /// Editor pages that write as the signed-in author; a guest never sees the form (QA-214). QA-312: the account's
+    /// invoice pages join them, so the shared gate (with 登录) shows before any invoice read is built.
+    static let guestSignInPages: Set<String> = [
         "pages/publish/fabu/index", "pages/publish/topicadd/topicadd", "pages/publish/simple/index",
         "pages/publish/activity/index", "pages/publish/templateadd/templateadd",
-        "pages/club/create/index", "pages/club/edit/index", "pages/club/notify/index"
+        "pages/club/create/index", "pages/club/edit/index", "pages/club/notify/index",
+        "subpackageMember/invoice/index", "subpackageMember/invoice-detail/index", "subpackageMember/invoice-apply/index",
+        "subpackageMember/invoice-titles/index", "subpackageMember/invoice-title-edit/index"
     ]
+
+    /// QA-312: true when a signed-out player sees the shared sign-in gate instead of the page.
+    static func showsGuestGate(page: String, signedIn: Bool) -> Bool { !signedIn && guestSignInPages.contains(page) }
 
     /// Lane G fallback for a hidden page: the same handoff as `pages/index/index`.
     @ViewBuilder private var playerHomeFallback: some View {
