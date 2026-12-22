@@ -130,7 +130,11 @@ public final class CheinImagePipeline: @unchecked Sendable {
     }
 
     private func remember(_ source: Source, _ key: String) {
-        lock.withLock { latestKey[source.id] = key }
+        lock.withLock {
+            // Bounded: a long session of remote URLs must not grow the index without limit.
+            if latestKey.count > 2_000 { latestKey.removeAll(keepingCapacity: true) }
+            latestKey[source.id] = key
+        }
     }
 
     // MARK: - Decoding
