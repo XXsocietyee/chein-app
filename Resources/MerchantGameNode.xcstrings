@@ -2678,13 +2678,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry original action"
+            "value": "Submit again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试原操作"
+            "value": "重新提交"
           }
         }
       }
@@ -2902,13 +2902,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original action didn't go through."
+            "value": "The action didn't go through."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原操作未能完成"
+            "value": "操作未能完成"
           }
         }
       }
@@ -2950,13 +2950,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The retry couldn't be saved safely; the original action is still pending."
+            "value": "The retry couldn't be saved safely; the action still isn't confirmed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法安全保存重试状态；原操作仍待确认"
+            "value": "无法安全保存重新提交的状态；操作仍待确认"
           }
         }
       }

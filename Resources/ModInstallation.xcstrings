@@ -1972,13 +1972,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every node, option, edge and fallback is preserved in the native topic draft. Existing host authoring policies apply, including XP configuration. No reward is granted and nothing is published by installation. Review the full saved facts before submitting through the original content review and W02 release flow."
+            "value": "Every node, option, connection and fallback is saved to the topic draft. Existing authoring rules apply, including XP settings. Installing grants no reward and publishes nothing. After saving, check everything, then submit through the usual content review and release flow."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有节点、选项、边与回退均保存到原生主题草稿。沿用现有主机创作规则，包括 XP 配置；安装不发奖、不发布。保存后请回读全部事实，再走原内容审核及 W02 发布流程。"
+            "value": "所有节点、选项、连线与回退都会保存到主题草稿，沿用现有创作规则（包括 XP 配置）；安装不发奖励、不发布。保存后请检查全部内容，再按原有内容审核和发布流程提交。"
           }
         }
       }
@@ -2484,13 +2484,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号、私有草稿状态、事实或编辑权限不可用，请回读。"
+            "value": "当前账号、草稿状态、内容或编辑权限不可用，请刷新。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current account, private draft state, facts or edit permission is unavailable. Reload to verify."
+            "value": "The account, draft state, content or edit permission isn’t available. Refresh to check."
           }
         }
       }

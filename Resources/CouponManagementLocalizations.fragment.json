@@ -124,13 +124,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The result is unknown. Resubmission is locked until the original outcome can be verified."
+          "value": "The result isn’t confirmed yet. You can’t submit again until it’s confirmed."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "结果尚未确认。确认原操作结果前不能重复提交"
+          "value": "结果待确认。确认前不能重新提交"
         }
       }
     }
@@ -1280,13 +1280,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Receipt check finished. Any unresolved operations remain locked."
+          "value": "Result check finished. Unconfirmed actions stay locked."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "回执查询已完成，未确认的操作仍保持锁定。"
+          "value": "结果查询已完成，未确认的操作仍保持锁定。"
         }
       }
     }

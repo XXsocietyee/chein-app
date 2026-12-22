@@ -364,7 +364,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次回执未返回审核操作记录。"
+            "value": "暂无审核步骤。"
           }
         }
       }
@@ -380,7 +380,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次回执未返回关联审核记录。"
+            "value": "暂无审核记录。"
           }
         }
       }
@@ -396,7 +396,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次回执未返回媒体记录。"
+            "value": "暂无媒体检查记录。"
           }
         }
       }
@@ -748,7 +748,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原送检回执已登记"
+            "value": "已送检"
           }
         }
       }

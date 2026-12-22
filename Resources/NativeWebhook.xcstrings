@@ -806,13 +806,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将产生新的签名密钥。入站旧 token 的失效时间以回执为准，新凭据仅显示一次。"
+            "value": "将生成新的签名密钥。旧 token 何时失效以返回结果为准，新凭据仅显示一次。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A new signing secret will be created. The receipt determines when the previous inbound token becomes invalid. New credentials are shown only once."
+            "value": "A new signing secret will be created. The result shows when the old inbound token stops working. New credentials are shown only once."
           }
         }
       }
