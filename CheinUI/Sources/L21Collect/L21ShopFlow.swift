@@ -150,16 +150,47 @@ final class L21ShopFlow: ObservableObject {
     /// Reads the item and picks the first phase. `arSupported`: the device can run world tracking.
     func load(arSupported: Bool) async {
         phase = .loading
+        let run = generation
         do {
             let item = try await source.item(id: itemID)
+            guard run == generation else { return }
             self.item = item
             // The camera only makes sense with a model to place; otherwise the stand.
             phase = Self.firstPhase(for: item, arSupported: arSupported && item.modelFile != nil)
         } catch {
+            guard run == generation else { return }
             retry = .load
             phase = Self.phase(for: error as? L21ShopFailure ?? .server, proof: nil)
         }
     }
+
+    // MARK: account
+
+    /// The account the page was loaded for (`Studio2Account.id()`); nil when signed out or none is registered.
+    private(set) var account: String?
+    /// Bumped on every restart: an answer to a request of the old account is dropped.
+    private var generation = 0
+
+    /// The account changed: forget the item, its find, the tick, the code and the attempt, then load again.
+    func restart(for account: String?) {
+        generation += 1
+        self.account = account
+        item = nil
+        recordPlace = false
+        code = ""
+        wrongCode = nil
+        codeWhy = .asked
+        attempt = L21ShopAttempt()
+        retry = .load
+        busy = false
+        confirmingDelete = false
+        deleteFailed = false
+        deleted = false
+        phase = .loading
+    }
+
+    /// Remembers the account of the first load.
+    func remember(account: String?) { self.account = account }
 
     static func firstPhase(for item: L21ShopItem, arSupported: Bool) -> L21ShopPhase {
         if let found = item.found { return .found(found) }
@@ -274,12 +305,15 @@ final class L21ShopFlow: ObservableObject {
         let requestID = attempt.begin(proof)
         // The tick only goes with a position; a code alone says nothing about where the person is.
         let keepPlace = recordPlace && !proof.isCode
+        let run = generation
         do {
             let answer = try await source.collect(id: itemID, proof: proof, recordPlace: keepPlace, requestID: requestID)
+            guard run == generation else { return }
             attempt.finish(unknown: false)
             phase = .found(answer.found)
             deleted = false
         } catch {
+            guard run == generation else { return }
             let failure = error as? L21ShopFailure ?? .unknownResult
             attempt.finish(unknown: failure == .unknownResult)
             if failure == .unknownResult {
@@ -334,8 +368,10 @@ final class L21ShopFlow: ObservableObject {
         guard case let .found(found) = phase, !busy else { return }
         busy = true
         defer { busy = false }
+        let run = generation
         do {
             try await source.deleteFind(findID: found.findID)
+            guard run == generation else { return }
             deleted = true
             if let item {
                 var gone = item
@@ -346,6 +382,7 @@ final class L21ShopFlow: ObservableObject {
                 phase = .notHere
             }
         } catch {
+            guard run == generation else { return }
             retry = .delete
             let failure = error as? L21ShopFailure ?? .server
             if failure == .notOpen || failure == .signedOut { phase = Self.phase(for: failure, proof: nil) }

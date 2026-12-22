@@ -182,6 +182,33 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(L21ShopScreens.itemID(nil, state: "ended", page: .find, sample: true) == "c2")
 }
 
+// After an account change nothing of the old account stays (review: account change).
+@MainActor @Test func anAccountChangeForgetsTheOldFind() async {
+    let source = L21ShopFake(item: L21ShopFake.sample(found: L21ShopFake.found))
+    let flow = L21ShopFlow(itemID: "42", source: source)
+    flow.remember(account: "a")
+    await flow.loadItem()
+    flow.recordPlace = true
+    #expect(flow.phase == .found(L21ShopFake.found))
+    flow.restart(for: "b")
+    #expect(flow.account == "b")
+    #expect(flow.item == nil)
+    #expect(flow.phase == .loading)
+    #expect(flow.recordPlace == false)
+    #expect(flow.code.isEmpty)
+}
+
+@MainActor @Test func anAnswerForTheOldAccountIsDropped() async {
+    var source = L21ShopFake()
+    source.delay = 50_000_000
+    let flow = await placedFlow(source)
+    async let taking: Void = flow.take(with: goodFix)
+    try? await Task.sleep(nanoseconds: 10_000_000)
+    flow.restart(for: "b")
+    await taking
+    #expect(flow.phase == .loading)
+}
+
 // MARK: the tick
 
 @MainActor @Test func theTickIsOffAtEveryStart() async {
