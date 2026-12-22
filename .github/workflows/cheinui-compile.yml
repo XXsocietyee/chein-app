@@ -10,10 +10,16 @@ on:
     branches: ['crit/**', 'native/launch-*']
     paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**', '.github/workflows/cheinui-compile.yml', '!**/*.md']
   workflow_dispatch:
+    inputs:
+      linux_only:
+        description: 'Only the checks that run on Linux; no Mac, no app build'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # A Linux-only run has its own group, so it never cancels a compile that waits for a Mac.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}${{ inputs.linux_only && '-linux' || '' }}
   cancel-in-progress: true
 jobs:
   gate:
@@ -58,7 +64,7 @@ jobs:
           exit $status
   app:
     needs: [gate, static-checks]
-    if: needs.gate.outputs.mac == 'true'
+    if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
     runs-on: macos-26
     timeout-minutes: 90
     steps:
