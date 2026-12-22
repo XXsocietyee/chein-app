@@ -31,7 +31,8 @@ class GameImportTestFlightOnly(unittest.TestCase):
 
     def test_every_way_in_asks_the_switch(self):
         session = read('CheinUI/Sources/L01Frame/Session.swift')
-        self.assertIn('if CheinSessionPage.gameImportShown {\n            items.append(L01MenuItem(title: CheinCopy(zh: "导入游戏"', session)
+        # Spelled out (test_release_sample_pages pins the sample half); the same expression as `gameImportShown`.
+        self.assertIn('if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {\n            items.append(L01MenuItem(title: CheinCopy(zh: "导入游戏"', session)
         templates = read('CheinUI/Sources/L17Topics/MyTemplates.swift')
         self.assertIn('private static var gameImportShown: Bool {\n        CheinSessionPage.gameImportShown', templates)
         self.assertIn('if Self.gameImportShown { return (L17Copy("导入游戏", "Import a game"), "game-import") }', templates)
