@@ -56,6 +56,22 @@
   /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============ */
   const TAKEN = ['城瘾玩家', '探索者', '城市漫游者', 'admin'];
   const suggest = (base) => { const b = (base || '城瘾玩家').slice(0, 8); return [b + '_沪', b + '2026', '夜行' + b, b + '·漫游'].sort(() => Math.random() - 0.5).slice(0, 3); };
+  /* 手机号绑定 (pages/core/phone-link.js): not linked → the link form as a sheet; linked → the existing menu; joining → status only.
+     The number lives in P.link, so the ticket checkout shows the same one. */
+  const LK = P.link;
+  Object.defineProperty(S.profile, 'phone', { get: () => LK.phone, set: (v) => { LK.phone = v; LK.changed(); }, configurable: true, enumerable: true });
+  const phoneRow = (p, rv) => (LK.joining && !p.phone ? M.rcell({ title: '手机号', right: rv(LK.T.joining()), chev: false })
+    : M.rcell({ title: '手机号', right: rv(p.phone ? LK.mask(p.phone) : '', '未绑定'), on: p.phone
+      ? { asheet: { title: '手机号', items: [{ t: '更换手机号', lk: 'open', host: 'profile' }, { t: '解除绑定', destructive: true, dialog: { title: '解除绑定手机号？', msg: '解绑后将无法通过短信验证注销账号', danger: true, ok: '解除绑定', then: { mact: 'unbindPhone', toast: '已解除绑定' } } }] } }
+      : { lk: 'open', host: 'profile' } }));
+  const profileAgain = () => { const top = document.querySelector('#stack>.screen:last-child'); if (!top || top.dataset.page !== 'profile-edit') return; LK.keep = true; P.nav.setState('normal'); LK.keep = false; };
+  LK.hosts.profile = {
+    pays: false,
+    open: (start) => LK.openSheet(LK.hosts.profile, start),
+    close: () => { P.closeOverlays(); if (LK.joining) profileAgain(); },
+    done: () => { P.closeOverlays(); profileAgain(); },
+    contact: () => LK.contactMenu(),
+  };
   P.page({
     id: 'profile-edit', title: '个人资料', area: '我的', route: '/pages/gerenziliao/gerenziliao',
     bg: () => S.profile.hero || 'assets/member/profile-hero.jpg',
@@ -92,7 +108,7 @@
         </div>
         <div class="group">${M.rcell({ title: '昵称', right: rv(p.name), on: { sheet: 'name' } })}${M.rcell({ title: '个人介绍', right: p.intro ? '' : rv(''), below: p.intro ? `<span class="member-intro">${esc(p.intro)}</span>` : '', on: { sheet: 'intro' } })}</div>
         <div style="height:14px"></div>
-        <div class="group">${M.rcell({ title: '手机号', right: rv(p.phone ? p.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '', '未绑定'), on: { asheet: { title: '手机号', items: p.phone ? [{ t: '更换手机号', push: 'login' }, { t: '解除绑定', destructive: true, dialog: { title: '解除绑定手机号？', msg: '解绑后将无法通过短信验证注销账号', danger: true, ok: '解除绑定', then: { mact: 'unbindPhone', toast: '已解除绑定' } } }] : [{ t: '使用微信绑定的手机号', mact: 'bindPhone' }, { t: '输入其他手机号', push: 'login' }] } } })}</div>
+        <div class="group">${phoneRow(p, rv)}</div>
         <div style="height:14px"></div>
         <div class="group">
           ${M.rcell({ title: '探索作品', right: p.pics.length ? `<span class="member-thumbs">${p.pics.slice(0, 3).map((s) => `<img src="${s}" alt="">`).join('')}</span>` : rv(''), on: { sheet: 'pics' } })}
@@ -149,7 +165,6 @@
     pref: (el) => { const on = el.classList.contains('on'); const n = document.querySelectorAll('#m-prefs button.on').length; if (!on && n >= 3) { P.toast('最多选 3 个'); return; } el.classList.toggle('on'); },
     savePrefs: () => { S.profile.prefs = [...document.querySelectorAll('#m-prefs button.on')].map((b) => b.dataset.v); P.closeOverlays(); M.rerender('normal'); P.toast('路线偏好已更新'); },
     wxAvatar: () => { S.profile.uploading = true; M.rerender(); setTimeout(() => { S.profile.uploading = false; S.profile.avatar = M.img('memoji-2.webp'); S.profile.avatarReview = true; M.rerender(); P.toast('头像已上传，审核中'); }, 1300); },
-    bindPhone: () => { S.profile.phone = '13800008001'; M.rerender(); P.toast('已绑定手机号'); },
     unbindPhone: () => { S.profile.phone = ''; setTimeout(() => M.rerender(), 50); },
     saveProfile: () => { P.nav.setState('submitting'); setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
     retrySave: () => { setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
