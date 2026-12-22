@@ -32,11 +32,8 @@ enum Studio2EditorGames {
         }
     }
 
-    /// What the template editor hands back: only a template the server created (a positive id).
-    static func created(serverID: Int?, title: String) -> Studio2GameRef? {
-        guard let serverID, serverID > 0 else { return nil }
-        return Studio2GameRef(templateID: serverID, title: title, status: .review)
-    }
+    /// What `template-editor` hands back is used only when it carries a server id. It arrives as a draft (草稿).
+    static func accepts(created game: Studio2GameRef) -> Bool { game.templateID > 0 }
 
     static func filter(_ rows: [Studio2GameRef], query: String) -> [Studio2GameRef] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -221,6 +218,8 @@ struct Studio2EditorGamePicker: View {
         .cheinOwnsNavigation()
         // 创建玩法: the games section's editor hands back a template the server created.
         .environment(\.l18TemplateCreated, { created in
+            // The new template goes into the chapter checked (草稿), and the sheet closes.
+            guard Studio2EditorGames.accepts(created: created) else { return }
             pushed = nil
             onDone(created)
             dismiss()
@@ -251,7 +250,7 @@ struct Studio2EditorGamePicker: View {
             let searching = mine.count + saved.count > Studio2EditorGames.searchThreshold
             let lists = List {
                 Section(s2c("我的模板", "My templates").text(lang)) {
-                    Button { pushed = L18Route("template-editor") } label: {
+                    Button { pushed = L18Route("template-editor", params: ["from": "story"]) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "plus")
                             Text(s2c("创建玩法", "Create gameplay").text(lang))
