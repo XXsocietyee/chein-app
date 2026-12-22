@@ -71,8 +71,7 @@ struct Studio2InviteJoinScreen: View {
                 Label(t("无法载入邀请", "Unable to load invitation"), systemImage: "exclamationmark.triangle")
             } actions: {
                 Button(t("重试", "Try again")) { Task { await model.load() } }
-                    .buttonStyle(.borderedProminent) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-                    .tint(Color.primary)
+                    .buttonStyle(.cheinPrimary)
             }
             .background(Color.black)
         }
@@ -85,8 +84,7 @@ struct Studio2InviteJoinScreen: View {
             if let detail { Text(detail) }
         } actions: {
             Button(t("好", "OK")) { leave() }
-                .buttonStyle(.borderedProminent) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-                .tint(Color.primary)
+                .buttonStyle(.cheinPrimary)
         }
         .background(Color.black)
     }
@@ -272,21 +270,14 @@ private struct Studio2InviteCard: View {
                 confirmLeave = true
             } label: {
                 Text(t("等\(invitation.author.name)开始", "Waiting for \(invitation.author.name)"))
-                    .font(.chein(.body, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             }
-            .buttonStyle(.bordered) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-            .buttonBorderShape(.capsule)
-            .tint(Color.gray)
+            .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
             .accessibilityHint(Text(t("轻点可退出", "Tap to leave")))
         case .full:
             Button {} label: {
                 Text(t("人满了", "Full"))
-                    .font(.chein(.body, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             }
-            .buttonStyle(.bordered) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-            .buttonBorderShape(.capsule)
+            .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
             .disabled(true)
         case .signedOut:
             primary(t("登录后加入", "Sign in to join"), action: signIn)
@@ -296,15 +287,11 @@ private struct Studio2InviteCard: View {
     private func primary(_ title: String, busy: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: CheinRadius.xs) {
-                if busy { ProgressView().tint(.black) }
-                Text(title).font(.chein(.body, weight: .semibold))
+                if busy { ProgressView() }
+                Text(title)
             }
-            .foregroundStyle(Color.black)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
         }
-        .buttonStyle(.borderedProminent) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-        .buttonBorderShape(.capsule)
-        .tint(Color.white)
+        .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         .disabled(busy)
     }
 }

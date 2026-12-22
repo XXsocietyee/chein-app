@@ -30,8 +30,6 @@ struct Studio2InviteScreen: View {
             .navigationTitle(t("请人试玩", "Invite"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            // Dark clock, signal and battery on the light ground (design review on #680).
-            .toolbarColorScheme(.light, for: .navigationBar)
             #endif
             .toolbar {
                 if !hasSystemBack {
@@ -40,8 +38,12 @@ struct Studio2InviteScreen: View {
                     }
                 }
             }
-            // Author look: light ground, white round buttons, black primary (AGENT-RULES · Look).
+            // Author look: light ground, white round buttons, black primary (AGENT-RULES · Look). The app is dark by
+            // default, so the page asks for light everywhere: status bar, bar buttons, menus, alerts, keyboard.
             .environment(\.colorScheme, .light)
+            .cheinPageColorScheme(.light)
+            .cheinRoleBoundary(fixed: .light)
+            .preferredColorScheme(.light)
             .l18Push($pushed)
             .task { await model.load() }
             .onDisappear { model.stop() }
@@ -77,8 +79,7 @@ struct Studio2InviteScreen: View {
             Label(title, systemImage: symbol)
         } actions: {
             Button(action, action: run)
-                .buttonStyle(.borderedProminent) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-                .tint(Color.primary)
+                .buttonStyle(.cheinPrimary)
         }
         .background(.background.secondary)
     }
@@ -431,15 +432,11 @@ private struct Studio2InviteAuthorPage: View {
             Task { if await model.start() { leave() } }
         } label: {
             HStack(spacing: CheinRadius.xs) {
-                if model.starting { ProgressView().tint(.white) }
+                if model.starting { ProgressView() }
                 Text(model.starting ? t("正在开始…", "Starting…") : t("开始试玩", "Start"))
-                    .font(.chein(.body, weight: .semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
         }
-        .buttonStyle(.borderedProminent) // default-ok: black/white/grey only (AGENT-RULES Look); the kit palette is warm-tinted
-        .buttonBorderShape(.capsule)
-        .tint(Color.primary)
+        .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         .disabled(!lobby.canStart || model.starting)
         .padding(.horizontal, CheinSpace.side - 2)
         .padding(.top, CheinRadius.xs)
