@@ -29303,7 +29303,7 @@ if (window.Proto.__dtWrap) window.Proto.__dtWrap('member');
   function ticketList(state) {
     const preview = state !== 'app-store';
     const list = [
-      { k: 'roam', t: state === 'continue' ? '继续漫游' : '开始漫游', sub: '城市迷雾', art: TK.route, on: { state: 'map' } },
+      { k: 'roam', t: state === 'continue' ? '继续漫游' : '开始漫游', sub: preview ? '城市迷雾' : '', art: TK.route, on: { state: 'map' } },
       preview && { k: 'orient', t: '城市定向', sub: '5 条步行路线', img: 'assets/gameplay/cover-9914601.jpg', on: { push: 'orienteering' } },
       preview && { k: 'monopoly', t: '城市大富翁', sub: '走到店门口就能买', img: UI1('monopoly-art.jpg'), on: { push: 'monopoly' } },
       { k: 'map', t: '寻找组队', sub: state === 'teams-live' ? '附近 2 支队伍在组队' : '', art: TK.map, on: { push: 'roam-nearby' } },
