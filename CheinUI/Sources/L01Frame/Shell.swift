@@ -119,7 +119,9 @@ struct L01ShellBody: View {
 
     private var chatOnScreen: Bool { dockHiders.hidesDock }
 
-    private var hidesDock: Bool { session.hidesDock || chatOnScreen }
+    /// A pushed page that keeps the bar (R2) hides it again once it goes deeper in its own stack: those inner
+    /// pages are not on `L01Session.pagesKeepingDock`.
+    private var hidesDock: Bool { session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
 
     private var underID: String {
         if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
