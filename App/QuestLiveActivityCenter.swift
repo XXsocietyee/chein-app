@@ -60,7 +60,13 @@ import QuestifyCore
     /// The run's same-team readback (`PlayPlayerTeamState.members`); nil when the player leaves the team view or the run.
     /// Only the count of teammates who finished the current stop and the team size reach the card.
     func team(_ members: [PlayPlayerTeamMember]?) {
-        let next = QuestLiveActivityPolicy.team(members)
+        team(line: QuestLiveActivityPolicy.team(members))
+    }
+
+    /// Any other team source (the new team panel's `PlayLeadProgress`, via `QuestLiveActivityPolicy.team(lead:)`).
+    /// Nil clears the line. The line is also cleared when the play run's card ends.
+    func team(line: (arrived: Int, size: Int)?) {
+        let next = line.flatMap { QuestLiveActivityPolicy.team(arrived: $0.arrived, size: $0.size) }
         if next?.arrived == teamLine?.arrived, next?.size == teamLine?.size { return }
         teamLine = next
         redecoratePlay()
@@ -337,13 +343,18 @@ import QuestifyCore
         // A finished walk or run stays 20 minutes on the Lock Screen with its final values; anything else leaves at once.
         let policy: ActivityUIDismissalPolicy = last == nil ? .immediate : .after(QuestLiveActivityPolicy.dismissal(endedAt: endedAt))
         let final = last.map { decorate($0, kind: kind) } ?? current.content
+        if last != nil { recentlyEnded[kind]?.content = final }
+        // The run is over: its team line does not carry into the next run.
+        if kind == .play { teamLine = nil }
         Task { await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: policy) }
     }
 
     /// Components r1 C1: the score / rank read after completion lands on the ended run's final card.
     private func refreshEnded(kind: QuestLiveActivityKind, key: String?, last: QuestLiveActivityContent?) {
         guard var ended = recentlyEnded[kind], key == nil || key == ended.key, let last else { return }
-        let final = decorate(last, kind: kind)
+        var final = decorate(last, kind: kind)
+        // The final card keeps the team line it ended with (the run's line is cleared at the end).
+        if kind == .play { final.teamArrived = ended.content.teamArrived; final.teamSize = ended.content.teamSize }
         guard final.score != ended.content.score || final.rank != ended.content.rank else { return }
         ended.content = final
         recentlyEnded[kind] = ended
