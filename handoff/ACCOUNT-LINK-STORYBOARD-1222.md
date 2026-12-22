@@ -7,10 +7,9 @@
 - **Owner decisions:** 4, in section 6.
 
 Path prefixes: `MP:` = `chengyinhub-xcx/` in the `chengyin` repo (master). `APP:` = this repo (`ui/preview-1220`).
-"Server draft" = these files on the `chengyin` branch `fix/sales-batch-1222` (not merged):
-- `chengyinhub-system/src/main/java/com/chengyinhub/business/service/MemberLinkService.java`
-- `chengyinhub-admin/src/main/java/com/chengyinhub/web/controller/api/ApiLoginController.java`
-- `chengyinhub-xcx/utils/account-link.js`
+"Server" = `chengyin` pull request #455 (branch `feature/account-link-1222`, off by default, not merged). The owner chose it on 12-22 over the version in `fix/sales-batch-1222`, which has since been removed there. Its rules are in `docs/api/account-link.md` on that branch.
+
+**Changed since the first draft (12-22):** in the mini-program, joining two accounts now needs an SMS code. WeChat confirms which number a person has used, not that they still hold it, and numbers get reassigned. The code goes into the existing dialog, so there is still no new page.
 
 ## What happens today
 
@@ -31,14 +30,14 @@ Buying in the app is still off in Release (`APP:handoff/OWNER-DECISIONS-1219.md`
 ```mermaid
 flowchart LR
   F1["1 MP checkout"] --> F2["2 WeChat step"]
-  F2 -->|"free, or on an empty account"| F3["3 MP checkout, linked"]
-  F2 -->|"other account has content"| F4["4 Switch?"]
+  F2 -->|"free"| F3["3 MP checkout, linked"]
+  F2 -->|"on another account, one of the two is empty"| F4["4 Join? + SMS code"]
   F2 -->|"both have content"| F5["5 Support joins them"]
   F4 --> F3
   F5 --> F3
   F6["6 App profile or checkout"] --> F7["7 Number"] --> F8["8 Code"]
-  F8 -->|"free, or on an empty account"| F9["9 Back where they were"]
-  F8 -->|"other account has content"| F10["10 Switch?"]
+  F8 -->|"free"| F9["9 Back where they were"]
+  F8 -->|"on another account, one of the two is empty"| F10["10 Join?"]
   F8 -->|"both have content"| F11["11 Support joins them"]
   F10 --> F9
   F11 --> F9
@@ -57,7 +56,7 @@ flowchart LR
 
 #### Frame 2 · WeChat step
 - **Wants:** to confirm their number.
-- **Carried by:** WeChat's own phone-number panel. Not redrawn. Any code entry for another number happens inside it.
+- **Carried by:** WeChat's own phone-number panel. Not redrawn.
 - **Change:** none.
 - **Main action:** WeChat's own.
 - **Leads to:** 3, 4 or 5. Refusing returns to frame 1 with 您已取消授权 / Permission declined.
@@ -65,22 +64,25 @@ flowchart LR
 #### Frame 3 · Checkout, phone linked
 - **Wants:** to finish the same purchase.
 - **Carried by:** same screen as frame 1.
-- **Change:** after a switch (frame 4) the checkout **reopens by itself** with the same ticket, name and promo code. The server draft reopens the topic page with the checkout closed.
+- **Change:** if the person stays in this account, the checkout simply continues. After a switch to the other account (frame 4) it should **reopen by itself** with the same ticket, name and promo code. The first build reopens the topic page with the checkout closed.
 - **Text:** 手机号 138\*\*\*\*8001 / Phone 138\*\*\*\*8001 · 支付 ¥39 / Pay ¥39
 - **Main action:** 支付 / Pay.
 - **Leads to:** WeChat step (payment), then the ticket as now.
 - **After a switch:** price and promo code are checked again. The consent box needs a new tick, because consent belongs to an account. If the other account already owns this ticket, the existing 已购买本主题 / Already purchased state shows with 继续游玩 / Keep playing, so nobody pays twice.
 
-#### Frame 4 · Switch to the other account?
-- **Wants:** to use the account that has their tickets.
-- **Carried by:** the existing dialog, `MP:utils/modal.js` + `MP:components/cy/modal-host/index.wxml`, over the checkout.
-- **Change:** text only, compared with the server draft. No nickname, and no "注销".
-- **Text:**
-  - 切换到原账号？ / Switch to your other account?
-  - 138\*\*\*\*8001 的账号里有票和印章。当前账号是空的，会并入原账号。 / The account for 138\*\*\*\*8001 has tickets and stamps. This one is empty and will be joined to it.
-  - 切换并继续 / Switch and continue · 取消 / Cancel
-- **Main action:** 切换并继续 / Switch and continue.
-- **Leads to:** frame 3. 取消 returns to frame 1; both accounts stay as they were.
+#### Frame 4 · Join into one account?
+- **Wants:** to use one account that has their tickets.
+- **Carried by:** the existing dialog, `MP:utils/modal.js` + `MP:components/cy/modal-host/index.wxml`, over the checkout. Two steps in the same dialog.
+- **Change:** text, and a number keyboard for the code. No nickname and no "注销".
+- **Text, step 1:**
+  - 合并到一个账号？ / Join into one account?
+  - 138\*\*\*\*8001 已有一个城瘾账号。验证短信后，两个账号合并成一个：有内容的账号保留，空账号停用。 / 138\*\*\*\*8001 already has an account. After an SMS code, the two become one: the account with content is kept, the empty one is closed.
+  - 获取验证码 / Get code · 取消 / Cancel
+- **Text, step 2:**
+  - 输入验证码 / Enter the code · 验证码已发送到 138\*\*\*\*8001 / Code sent to 138\*\*\*\*8001
+  - 合并账号 / Join accounts · 取消 / Cancel
+- **Main action:** 获取验证码, then 合并账号. The person agrees once, in step 1.
+- **Leads to:** frame 3. 取消 at either step returns to frame 1; both accounts stay as they were.
 
 #### Frame 5 · Both accounts have content
 - **Wants:** to pay now and not lose either side.
@@ -91,6 +93,7 @@ flowchart LR
   - 138\*\*\*\*8001 的账号里也有票或印章。先付款，合并交给客服，两边都会保留。 / The account for 138\*\*\*\*8001 also has tickets or stamps. Pay now; support will join them. Both are kept.
   - 继续支付 / Continue to pay · 联系客服 / Contact support · 取消 / Cancel
 - **Main action:** 继续支付 / Continue to pay. From the profile it is 知道了 / Got it, with no Cancel.
+- **First build:** 知道了 and 联系客服 only, in both places. 继续支付 waits for owner decision 4 and a server change.
 - **Leads to:** frame 3. 联系客服 is a WeChat step (support chat); coming back returns to the same checkout.
 - **Afterwards:** once they contact support, the profile phone row reads 合并处理中 / Joining accounts until it is done. If they only pay, the row stays 未绑定 / Not linked; tapping it brings them back to this choice.
 
@@ -131,13 +134,13 @@ flowchart LR
 - **Main action:** checkout: the existing pay button. Profile: none; the task is done.
 - **Leads to:** Apple step or the existing payment step; or stays on the profile. After a switch, the frame 3 rules apply (price, consent, already owned).
 
-#### Frame 10 · Switch to the other account?
+#### Frame 10 · Join into one account?
 - **Wants:** the same as frame 4.
 - **Carried by:** the existing alert over the form: `hub.ask` in `APP:CheinUI/Sources/L15Account/AccountSupport.swift`; system `.alert` at checkout.
 - **Change:** text only.
-- **Text:** same title and message as frame 4. From checkout: 切换并继续 / Switch and continue. From the profile: 切换 / Switch. Both: 取消 / Cancel.
-- **Main action:** the switch button.
-- **Leads to:** frame 9, signed in to the other account. Cancel returns to frame 6 with nothing changed.
+- **Text:** same title as frame 4. 138\*\*\*\*8001 已有一个城瘾账号。两个账号会合并成一个：有内容的账号保留，空账号停用。 / 138\*\*\*\*8001 already has an account. The two become one: the account with content is kept, the empty one is closed. 合并账号 / Join accounts · 取消 / Cancel. No second code: frame 8 already checked it.
+- **Main action:** 合并账号 / Join accounts.
+- **Leads to:** frame 9, signed in to the account that was kept. Cancel returns to frame 6 with nothing changed.
 
 #### Frame 11 · Both accounts have content
 - **Wants:** the same as frame 5.
@@ -155,21 +158,21 @@ flowchart LR
 
 | Case | Where | What the person sees | What is kept |
 |---|---|---|---|
-| Wrong or expired code | 8 (in the mini-program: inside the WeChat step) | Red line under the boxes: 验证码错误或已过期 / The code is wrong or has expired. 重新发送 / Resend after 60 seconds. | Number, form, checkout |
+| Wrong or expired code | 8; 4 (the dialog opens again with the reason) | Red line under the boxes: 验证码错误或已过期 / The code is wrong or has expired. 重新发送 / Resend after 60 seconds. | Number, form, checkout |
 | Too many tries (5) | 8 | 试了太多次，请 5 分钟后再试 / Too many tries. Try again in 5 minutes. 绑定 and 重新发送 are off until then. | Same; Cancel still works |
-| Too many codes today (10) | 7, 8 | Existing: 今日验证码发送次数已达上限，请明天再试。 / You've reached today's limit for verification codes. Try again tomorrow. | Same |
-| No connection | 2→3, 8 | 网络错误，请重试 / Network error. Try again. Nothing is linked until the server confirms. | Same |
+| Too many codes today (10) | 4, 7, 8 | Existing: 今日验证码发送次数已达上限，请明天再试。 / You've reached today's limit for verification codes. Try again tomorrow. | Same |
+| No connection | 2→3, 4, 8 | 网络错误，请重试 / Network error. Try again. Nothing is linked until the server confirms. | Same |
 | Number is free | 3, 9 | Masked number in the row | Everything |
-| Number on an empty account | 3, 9 | Same as free. Joined at once, no question. | Everything; the person stays in this account |
+| Number on an empty account | 4, 10 | The same question. The person stays in this account. | Everything |
 | This account empty, other has content | 4, 10 | One question, then the other account | Purchase; the other account untouched |
 | Both have content | 5, 11 | Pay now, support joins later | Both accounts untouched until support acts |
-| Switch waited over 5 minutes | 4, 10 | 确认已过期，请重新验证手机号 / This took too long. Confirm your number again. Back to 1 or 6. | Purchase |
+| Join waited over 10 minutes | 4, 10 | 确认已过期，请重新验证手机号 / This took too long. Confirm your number again. Back to 1 or 6. | Purchase |
 | Other account frozen, or both already have their own WeChat or Apple sign-in | 5, 11 | 这个号码需要客服处理 / Support needs to look at this number. Same buttons. No reason shown. | Everything |
 | Cancel at any point | all | Back one step, no warning | Ticket, name, promo code |
 
-**Privacy rule for every frame:** show only the masked number and the kinds of content (票 / tickets, 印章 / stamps, 俱乐部 / clubs). Never a nickname, photo, count, city, date or order. Phone numbers get reassigned, so the other account may belong to a stranger.
+**Privacy rule for every frame:** show only the masked number. Never what the other account holds, a nickname, photo, count, city, date or order. Phone numbers get reassigned, so the other account may belong to a stranger.
 
-**If the number is not their account:** 取消, then link a different number. The switch never happens without the tap in frame 4 or 10.
+**If the number is not their account:** 取消, then link a different number. Accounts are never joined without the tap and the SMS code.
 
 ---
 
@@ -223,12 +226,11 @@ flowchart LR
 
 **New:** none, so no justification or fallback version is needed.
 
-### What the server draft needs before these frames are true
-1. Stop sending the other account's nickname. Send the kinds of content instead.
-2. When both hold content, let this order use the verified number as its contact.
-3. Report "too many tries" separately from "wrong code". Today both give the same message. After 5 misses, even a freshly sent, correct code is refused until the 5 minutes pass (`chengyinhub-framework/src/main/java/com/chengyinhub/framework/web/service/SmsVerificationService.java`), which is why frame 8 turns Resend off.
-4. Count only real content. The draft treats a row in almost any member table as content, so a saved participant or an unpaid order could send someone to support for nothing.
-5. Open a support case when 联系客服 is tapped, so nobody has to explain it twice. The draft has no tool to move tickets or stamps between two accounts; support needs one.
+### What the server still needs before every frame is true
+1. When both hold content, let this order use the verified number as its contact (decision 4).
+2. Report "too many tries" separately from "wrong code". Today both give the same message. After 5 misses, even a freshly sent, correct code is refused until the 5 minutes pass (`chengyinhub-framework/src/main/java/com/chengyinhub/framework/web/service/SmsVerificationService.java`), which is why frame 8 turns Resend off.
+3. Decide which records count as content. #455 counts almost any record on purpose, so a saved participant or an unpaid order sends someone to support. That is safe, but it means more support cases.
+4. Open a support case when 联系客服 is tapped, so nobody has to explain it twice. There is no tool to move tickets or stamps between two accounts; support needs one.
 
 ---
 
@@ -237,7 +239,7 @@ flowchart LR
 - A "manage accounts" or "linked accounts" page. The phone row is enough.
 - A merge progress page, a side-by-side comparison, or a "choose which to keep" screen.
 - A success page. The toast and the masked number are enough.
-- An SMS form in the mini-program. The WeChat step does this.
+- A separate SMS page in the mini-program. The code goes into the existing dialog.
 - 投诉建议 as the support route. It needs a past activity to be chosen first, so it doesn't fit here (`APP:CheinUI/Sources/L16Growth/ComplaintPage.swift`, `MP:subpackageMember/complaint/index.wxml`).
 - A phone request at first launch or on the home page.
 - WeChat sign-in inside the app, and numbers from outside mainland China.
