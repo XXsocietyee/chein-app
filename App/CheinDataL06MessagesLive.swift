@@ -985,6 +985,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private static func card(_ card: MessagingCard, message: MessagingMessage) -> U3ChatLiveCard {
         switch card.kind {
         case .location:
+            // Name and address only. card.latitude / longitude are GCJ-02 unless the card says coordSystem WGS84, which
+            // MessagingCard does not read yet; the chat passes no point on, so nothing treats them as WGS84.
             return U3ChatLiveCard(kind: .place, title: card.title ?? "", lines: [card.address].compactMap { $0 }, topicID: nil)
         case .route:
             let projection = IMRouteCardProjection.read(message)

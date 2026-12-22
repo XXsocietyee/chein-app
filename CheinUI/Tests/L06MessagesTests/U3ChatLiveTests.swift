@@ -908,3 +908,14 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(data.retriedIDs == ["t1"])
     #expect(data.retriedRefused == [false])
 }
+
+@MainActor
+@Test func aReceivedPlaceCarriesNoPoint() {
+    // GCJ-02 unless labelled: the chat keeps the name and address and opens Maps by search, never by a point.
+    let place = U3ChatLiveMessage(id: 60, sender: peer, body: .card(U3ChatLiveCard(kind: .place, title: "老码头", lines: ["中山南路 479 号"], topicID: nil)), sentAt: nil)
+    let bubble = U3ChatLiveStore.bubble(place, conversationID: 7, kind: .group)
+    #expect(bubble.kind == .location)
+    #expect(bubble.text.zh == "老码头")
+    #expect(bubble.detail?.zh == "中山南路 479 号")
+    #expect(bubble.topicID == nil)
+}

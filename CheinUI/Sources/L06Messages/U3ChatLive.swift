@@ -57,6 +57,9 @@ public struct U3ChatLiveSender: Sendable, Equatable {
 }
 
 /// A card carried by a message. Only what the message itself says; nothing is looked up for it.
+/// A place card carries its name and address only, never a point: location cards are GCJ-02 unless they say
+/// `coordSystem: WGS84` (the mini-program stores GCJ-02 without a label), and this page draws no map from them;
+/// 导航过去 hands Maps the name and address as a search.
 public struct U3ChatLiveCard: Sendable, Equatable {
     public enum Kind: Sendable, Equatable { case route, signup, place, other }
 
