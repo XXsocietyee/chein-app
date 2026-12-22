@@ -68,6 +68,15 @@
       "deletion": "Cleared by the roam consent withdraw path (AppSessionRoamConsent); removed with the app"
     },
     {
+      "file": "App/CheinDataL18PublishLive.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Only deletes: L18StudioLocalFiles removes the per-account folders of the studio pages under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos). The stores themselves are in CheinUI (Studio2DraftStore, Studio2ResultsPlanStore, Studio2SiteStore)",
+      "retention": "Device-local, one folder per account id; kept through sign-out because they are unsent work, opened only for the account that is signed in",
+      "deletion": "The three folders of the account are removed when its account deletion is accepted or completed (AppSession.accountComplianceCoordinator), and with the app"
+    },
+    {
       "file": "App/CityIslandModel.swift",
       "kinds": [
         "userDefaults"

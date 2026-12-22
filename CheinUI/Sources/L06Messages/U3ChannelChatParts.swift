@@ -12,20 +12,32 @@ struct U3ChannelChatFace: View {
 
     var body: some View {
         Group {
-            if let path = U3ChannelChatFace.picture(id) {
+            if let url = U3ChatLiveNames.picture(id) {
+                // A live person's picture through the kit's pipeline (cached, downsampled); the letter until it loads
+                // and when it fails.
+                CheinAsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    letter
+                }
+            } else if let path = U3ChannelChatFace.picture(id) {
                 CheinPicture(path)
             } else {
-                ZStack {
-                    Circle().fill(CheinColor.raised)
-                    Text(L06People.letter(id))
-                        .font(.chein(size >= 40 ? .subhead : .footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
+                letter
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+    }
+
+    private var letter: some View {
+        ZStack {
+            Circle().fill(CheinColor.raised)
+            Text(U3ChatLiveNames.letter(id) ?? L06People.letter(id))
+                .font(.chein(size >= 40 ? .subhead : .footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+        }
     }
 
     /// The drawing's sample faces (m1 林野, m2 阿柚, m3 老陈/老周); everyone else keeps the lane's own picture or a letter.
@@ -136,6 +148,12 @@ struct U3ChannelChatRowActions {
     var openPhoto: () -> Void = {}
     /// 导航过去 on a place card.
     var navigate: () -> Void = {}
+    /// 回复 in the menu (a live chat's send call has no reply field).
+    var canReply = true
+    /// 举报 in the menu.
+    var canReport = true
+    /// A live message the server has not answered for: it may still arrive.
+    var unconfirmed = false
 }
 
 /// The long-press menu of both chats (system context menu; destructive in its own last section).
@@ -151,7 +169,9 @@ struct U3ChannelChatMenu: View {
     var body: some View {
         if !queued {
             Section {
-                Button { actions.reply() } label: { Label(t(CheinCopy(zh: "回复", en: "Reply")), systemImage: "arrowshape.turn.up.left") }
+                if actions.canReply {
+                    Button { actions.reply() } label: { Label(t(CheinCopy(zh: "回复", en: "Reply")), systemImage: "arrowshape.turn.up.left") }
+                }
                 if case .bubble(let bubble) = item, [.text, .location, .notice].contains(bubble.kind) {
                     Button { actions.copy() } label: { Label(t(CheinCopy(zh: "复制", en: "Copy")), systemImage: "doc.on.doc") }
                 }
@@ -170,7 +190,7 @@ struct U3ChannelChatMenu: View {
                     if actions.canRecall, case .bubble(let bubble) = item, !bubble.failed {
                         Button(role: .destructive) { actions.recall() } label: { Label(t(CheinCopy(zh: "撤回", en: "Unsend")), systemImage: "arrow.uturn.backward") }
                     }
-                } else if item.author != "sys" {
+                } else if item.author != "sys", actions.canReport {
                     Button(role: .destructive) { actions.report() } label: { Label(t(CheinCopy(zh: "举报", en: "Report")), systemImage: "flag") }
                 }
             }
@@ -240,13 +260,14 @@ struct U3ChannelChatRow: View {
                 }
                 if mine, case .bubble(let bubble) = item, bubble.failed {
                     Button(action: actions.openFailed) {
-                        Image(systemName: "exclamationmark.circle.fill")
+                        // Not confirmed is not a failure: a grey question mark until the receipt is read.
+                        Image(systemName: actions.unconfirmed ? "questionmark.circle.fill" : "exclamationmark.circle.fill")
                             .font(.chein(.title3))
-                            .foregroundStyle(CheinColor.destructive)
+                            .foregroundStyle(actions.unconfirmed ? CheinColor.textSecondary : CheinColor.destructive)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(t(CheinCopy(zh: "没有发出，轻点重新发送", en: "Not sent. Tap to send again")))
+                    .accessibilityLabel(t(actions.unconfirmed ? CheinCopy(zh: "还没确认是否发出，轻点再查一次", en: "Not confirmed yet. Tap to check again") : CheinCopy(zh: "没有发出，轻点重新发送", en: "Not sent. Tap to send again")))
                 }
                 message
                     .modifier(U3ChannelChatFlash(on: flashing, radius: 18))
@@ -285,7 +306,7 @@ struct U3ChannelChatRow: View {
                         U3ChannelChatPhotoStateView(state: photo, path: bubble.src ?? "fe-night.jpg", mine: mine)
                     } else {
                         Button(action: actions.openPhoto) {
-                            L06ChatPhoto(path: bubble.src ?? "fe-night.jpg")
+                            U3ChatLivePhoto(path: bubble.src ?? "fe-night.jpg")
                                 .frame(width: cardWidth, height: cardWidth * 0.75)
                                 .clipShape(U3ChannelChatShape(mine: mine, tail: tail))
                                 .overlay(alignment: .bottomTrailing) { statusMark(bubble).padding(8) }
@@ -468,7 +489,7 @@ struct U3ChannelChatCard: View {
                             .frame(width: 22, height: 22)
                             .accessibilityHidden(true)
                     } else {
-                        L06ChatPhoto(path: L06ChatPhoto.topicCovers[bubble.topicID ?? ""] ?? "fe-night.jpg")
+                        U3ChatLivePhoto(path: U3ChatLive.cover(bubble))
                     }
                 }
                 .frame(width: width, height: width * 0.47)
@@ -625,10 +646,13 @@ struct U3ChannelChatComposer: View {
     let barTitle: (String, String)?
     let isGroup: Bool
     let slowLeft: Int
-    let onPlus: () -> Void
+    /// nil: no ＋ (nothing it could send here).
+    let onPlus: (() -> Void)?
     let onSend: () -> Void
     let onCancelBar: () -> Void
     let onMention: () -> Void
+    /// What ＋ offers, for VoiceOver, when it is not the full set.
+    var plusLabel: String? = nil
 
     var body: some View {
         VStack(spacing: 8) {
@@ -649,7 +673,9 @@ struct U3ChannelChatComposer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: 8) {
-                CheinRoundButton(systemName: "plus", label: lang == .en ? (isGroup ? "Send a photo, place, route or poll" : "Send a photo, place or route") : (isGroup ? "发送图片、位置、路线或投票" : "发送图片、位置或路线"), action: onPlus)
+                if let onPlus {
+                    CheinRoundButton(systemName: "plus", label: plusLabel ?? (lang == .en ? (isGroup ? "Send a photo, place, route or poll" : "Send a photo, place or route") : (isGroup ? "发送图片、位置、路线或投票" : "发送图片、位置或路线")), action: onPlus)
+                }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField(lang == .en ? "Message…" : "发消息…", text: $draft, axis: .vertical)
                         .font(.chein(.body))
