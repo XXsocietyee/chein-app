@@ -154,7 +154,9 @@ import UIKit
             }
             stopObservingRevocation?()
             stopObservingRevocation = tracker.ledger.observeRevocation(Self.key) { [weak self] in self?.revoked = true }
-            tracker.ledger.acquire(Self.key, foregroundOnly: false, isCurrent: { [owner] in owner() == captured })
+            // O5: an iOS revoke (driver failure) marks the walk revoked at once, so no stale hold is re-taken.
+            tracker.ledger.acquire(Self.key, foregroundOnly: false, isCurrent: { [owner] in owner() == captured },
+                                   onFailure: { [weak self] _ in self?.revoked = true })
         }
         let location = try await tracker.nextFix()
         guard !revoked, tracker.ledger.hasOwner(Self.key),

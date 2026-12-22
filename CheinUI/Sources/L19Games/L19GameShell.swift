@@ -105,11 +105,12 @@ struct L19GameShell: View {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
-                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 })
+                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
+                          onFailure: { model.webGameFailed() })
                     // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
-                    .id(model.pageID + ":" + (monopolyNav ?? ""))
+                    .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
             } else {
                 missing
             }
@@ -310,13 +311,40 @@ final class L19WebCommand {
 
 #if canImport(WebKit)
 @MainActor
-final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
+final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var play: (CheinHaptic) -> Void
     var nav: (L19NavLive?) -> Void
+    /// O5: the game's web content crashed or the game file failed to load. Called once per load.
+    var failed: () -> Void = {}
+    private var reported = false
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
         self.play = play
         self.nav = nav
+    }
+
+    private func fail(_ error: Error?) {
+        if let error = error as NSError?, error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
+        guard !reported else { return }
+        reported = true
+        failed()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        reported = false
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        fail(error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        fail(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // A crashed game is never left as a black screen: the shell offers reload or save and exit.
+        fail(nil)
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -362,9 +390,12 @@ private struct L19WebBox: UIViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onFailure: () -> Void = {}
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic, nav: onNav)
+        let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
+        relay.failed = onFailure
+        return relay
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -376,6 +407,7 @@ private struct L19WebBox: UIViewRepresentable {
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
+        web.navigationDelegate = context.coordinator
         l19LoadGame(web, url: url, navPhase: navPhase)
         l19Bind(web, command: command)
         return web
@@ -384,6 +416,7 @@ private struct L19WebBox: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
+        context.coordinator.failed = onFailure
         l19Bind(uiView, command: command)
     }
 
@@ -404,15 +437,19 @@ private struct L19WebBox: NSViewRepresentable {
     var command: L19WebCommand
     var onHaptic: (CheinHaptic) -> Void
     var onNav: (L19NavLive?) -> Void
+    var onFailure: () -> Void = {}
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic, nav: onNav)
+        let relay = L19GameHapticRelay(play: onHaptic, nav: onNav)
+        relay.failed = onFailure
+        return relay
     }
 
     func makeNSView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.setValue(false, forKey: "drawsBackground")
         web.allowsBackForwardNavigationGestures = false
+        web.navigationDelegate = context.coordinator
         l19LoadGame(web, url: url, navPhase: navPhase)
         l19Bind(web, command: command)
         return web
@@ -421,6 +458,7 @@ private struct L19WebBox: NSViewRepresentable {
     func updateNSView(_ nsView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
         context.coordinator.nav = onNav
+        context.coordinator.failed = onFailure
         l19Bind(nsView, command: command)
     }
 
