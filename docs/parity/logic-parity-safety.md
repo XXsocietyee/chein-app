@@ -90,7 +90,7 @@ NOT AUDITED = not examined in this run (see "Coverage gaps").
 | # | Rule | MP source | Native | Status |
 |---|------|-----------|--------|--------|
 | 7.1 | Usage consent versions `privacy_policy v2.1`, `user_service_agreement v2.2`; stale choice re-gates; decline keeps guest browsing | utils/compliance/usage-consent.js:5-8,147-151 | UsageConsentPolicy.swift:13-16 | MATCH |
-| 7.2 | Pending AGREE rows keep a stable requestId until server confirms; version drift -> refuse | usage-consent.js:165-214 | UsageConsentPolicy.swift (UsageConsentRecordRequest) | MATCH in design (per file comment). Live dispatch gated by `liveRecordingApproved = false` (UsageConsentPolicy.swift:47) |
+| 7.2 | Pending AGREE rows keep a stable requestId until server confirms; version drift -> refuse | usage-consent.js:165-214 | UsageConsentPolicy.swift (UsageConsentRecordRequest) | MATCH, sent by UsageConsentRecorder.swift. Differs on version drift: the record stays owed and the choice is kept |
 | 7.3 | Separate consent: voice | utils/compliance/separate-consent.js:6-8 | StoreCharacterContracts.swift:215-232 | MATCH |
 | 7.4 | Separate consent: photo (`photo_model_processing` / `object_photo`) | separate-consent.js:3-5 | SeparateConsentSpecs.swift (new) | MISSING -> added |
 | 7.5 | Separate consent decision: needs signed-in account, owner unchanged after dialog, decline stops only that feature | separate-consent.js:10-35 | SeparateConsentSpecs.swift:33 (new) | MISSING -> added |
