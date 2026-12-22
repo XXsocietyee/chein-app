@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuestifyCore
 
-/// st-update: which responses raise and clear the 「更新后继续玩」 cover (review on #712: marker required, cleared
+/// st-update: which responses raise and clear the 「需要更新」 cover (review on #712: marker required, cleared
 /// only by the refused path).
 final class AppUpdateRequiredSignalTests: XCTestCase {
     private func json(_ text: String) -> Data { Data(text.utf8) }
