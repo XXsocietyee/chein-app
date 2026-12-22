@@ -181,6 +181,8 @@ public struct ProjectEditPending: Codable, Equatable {
     public let identity: ProjectEditDraftIdentity
     public let payload: [String: ProjectEditJSON]
     public var dispatchStarted: Bool? = nil
+    /// ui2 1222: when the request went out (optional: older records have none and count as old).
+    public var dispatchedAt: Date? = nil
     /// Only stamped by the paired technical producer before its exact request is dispatched.
     /// Missing on historical local-only UUIDs: those records cannot be retried or reconciled.
     public var serverRequest: ProjectEditRequestContract.Submit? = nil

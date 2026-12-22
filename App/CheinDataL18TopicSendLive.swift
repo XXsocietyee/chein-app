@@ -127,6 +127,7 @@ extension L18PublishLive {
         guard session.projectEditorIsConfigured else { return .failed }
         if let topicID {
             guard let target = await l18Target(session, topicID: topicID) else { return .failed }
+            if target.isLocked { await target.resolveStaleUpdate() }
             await l18ContinueIfAcknowledged(target)
             guard let baseline = target.snapshot, !target.isReadOnly, !target.isLocked else { return .failed }
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else { return .failed }
@@ -253,6 +254,8 @@ extension L18PublishLive {
             return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text("projectRemote.stale"))
         }
         if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
+        // An update without an answer (production has no request read-back): settled by reading the topic again.
+        if target.isLocked { await target.resolveStaleUpdate() }
         if target.isLocked { return .unconfirmed(step: loaded == nil ? .draft : .publish, topicID: topicID) }
         // 查看结果 after a lost publish-draft answer: look first. Never update over a send that may have arrived.
         if l18PublishRequestID(topicID: topicID, session: session, create: false) != nil {

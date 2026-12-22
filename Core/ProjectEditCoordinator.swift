@@ -320,6 +320,86 @@ public struct ProjectEditContinuation {
             return true
         } catch { return false }
     }
+    /// ui2 1222 (publish-topic only): what a dispatched, unanswered update on a topic with an id turned out to be,
+    /// once the topic's edit detail is read again.
+    public enum StaleUpdateResolution: Equatable {
+        /// Too young (under `minimumAge`), not such an update, or the read failed: stays unknown.
+        case wait
+        /// The stored content is the pending payload: it arrived.
+        case acknowledged
+        /// The stored revision is still the pending baseline's: it did not arrive.
+        case notSent
+        /// Something else changed the topic: the fresh read becomes the baseline.
+        case rebased
+    }
+
+    /// The plain decision (no reads, no writes). `fresh` nil = the read failed.
+    public static func staleUpdateDecision(_ pending: ProjectEditPending, fresh: ProjectEditSnapshot?, now: Date,
+                                           minimumAge: TimeInterval = 60) -> StaleUpdateResolution {
+        guard let topicID = pending.identity.topicID, pending.dispatchStarted == true, pending.completedTopicID == nil,
+              pending.serverAcknowledged != true, pending.serverRequestCommitted != true else { return .wait }
+        if let sent = pending.dispatchedAt, now.timeIntervalSince(sent) < minimumAge { return .wait }
+        guard let fresh, fresh.topicID == topicID else { return .wait }
+        if storedContentMatches(fresh, pending) { return .acknowledged }
+        if let base = pending.baseline, !base.draft.baseRevision.isEmpty, fresh.draft.baseRevision == base.draft.baseRevision { return .notSent }
+        return .rebased
+    }
+
+    /// The topic as stored, built into the same payload, equals what the pending update sent.
+    static func storedContentMatches(_ fresh: ProjectEditSnapshot, _ pending: ProjectEditPending) -> Bool {
+        guard let built = try? ProjectEditContract.payload(fresh.draft, topicID: fresh.topicID, scope: fresh.scope, baseline: fresh,
+                                                          intent: .from(payload: pending.payload)) else { return false }
+        let volatile: Set<String> = ["baseRevision", "contentRevisionNo"]
+        let left = built.filter { !volatile.contains($0.key) }, right = pending.payload.filter { !volatile.contains($0.key) }
+        guard let a = ProjectEditPendingMaterials.exactData(left), let b = ProjectEditPendingMaterials.exactData(right) else { return false }
+        return a == b
+    }
+
+    /// ui2 1222 (publish-topic only): a dispatched update without an answer, older than `minimumAge`, on a topic with an
+    /// id. Production has no request read-back, so the topic's edit detail is read again (the same preflight `load`
+    /// uses) and the pending record is settled by `staleUpdateDecision`. Never for a create; never sends anything.
+    @discardableResult
+    public func resolveStaleUpdate(now: Date = Date(), minimumAge: TimeInterval = 60) async -> StaleUpdateResolution {
+        synchronizeSession()
+        guard let id = initial.topicID, !isBusy, let session = capturedSession, let pending, pending.identity.topicID == id,
+              pending.dispatchStarted == true, pending.completedTopicID == nil, pending.serverAcknowledged != true,
+              pending.serverRequestCommitted != true else { return .wait }
+        if let sent = pending.dispatchedAt, now.timeIntervalSince(sent) < minimumAge { return .wait }
+        generation += 1; let stamp = generation; state = .loading
+        var fresh: ProjectEditSnapshot?
+        do {
+            let value = try await service.preflight(topicID: id, session: session)
+            guard active(session, stamp) else { return .wait }
+            if let remote = value.snapshot, remote.topicID == id, remote.draft.owner == initial.draft.owner { fresh = remote }
+        } catch {
+            guard active(session, stamp) else { return .wait }
+        }
+        let decision = Self.staleUpdateDecision(pending, fresh: fresh, now: now, minimumAge: minimumAge)
+        do {
+            guard decision != .wait, let fresh,
+                  let durable = try store.pending(session: session, identity: pending.identity),
+                  ProjectEditLocalStore.exactPending(durable, pending) else {
+                state = .unknown; messageKey = "projectEdit.unknown"; return .wait
+            }
+            switch decision {
+            case .acknowledged:
+                var completed = pending; completed.completedTopicID = id; completed.serverAcknowledged = true
+                try store.savePending(completed, session: session)
+                self.pending = completed; state = .acknowledged; messageKey = "projectEdit.acknowledged"
+            case .notSent:
+                try store.clearPending(session: session, identity: pending.identity)
+                self.pending = nil; snapshot = fresh; state = .notSent; messageKey = "projectEdit.notSent"
+            case .rebased:
+                try store.clearPending(session: session, identity: pending.identity)
+                self.pending = nil; snapshot = fresh; state = .idle; messageKey = nil
+            case .wait:
+                break
+            }
+            return decision
+        } catch {
+            state = .unknown; messageKey = "projectEdit.unknown"; return .wait
+        }
+    }
     public var canSaveCloudDraft: Bool { snapshot?.scope == .full && (snapshot?.topicID == nil || snapshot?.isServerDraft == true) }
     public var canSubmitServerDraft: Bool { snapshot?.scope == .full && snapshot?.topicID != nil && snapshot?.isServerDraft == true }
     public var savedCloudDraft: Bool { capturedSession == currentSession() && pending?.ownerKey == currentSession()?.ownerKey && pending?.serverRequestCommitted == true && pending?.payload["saveDraft"] == .number(1) }

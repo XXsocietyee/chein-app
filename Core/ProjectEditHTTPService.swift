@@ -175,6 +175,7 @@ public struct ProjectEditCredentials: Equatable {
             try check(credentials)
             guard try store.pending(session: session, identity: operation.identity) == operation else { return .unknown }
             dispatched.dispatchStarted = true
+            dispatched.dispatchedAt = Date()
             try store.savePending(dispatched, session: session)
         } catch { return .notSent }
         do {
