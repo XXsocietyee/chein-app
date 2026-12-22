@@ -73,7 +73,7 @@ struct U3ChannelChatView: View {
                 if isGroup, !embedded {
                     ToolbarItem(placement: .principal) { titlePill }
                     ToolbarItem(placement: .topBarTrailing) { picture }
-                } else if !isGroup, !["missing", "no-permission", "signed-out"].contains(phase) {
+                } else if !isGroup, !embedded, !["missing", "no-permission", "signed-out"].contains(phase) {
                     ToolbarItem(placement: .topBarTrailing) { moreMenu }
                 }
             }
@@ -85,6 +85,14 @@ struct U3ChannelChatView: View {
                     }
                 } else if !["missing", "no-permission", "signed-out"].contains(phase) {
                     nameLine
+                        .overlay(alignment: .trailing) {
+                            // No bar item when embedded: mute, report and block stay in reach beside the name.
+                            if embedded {
+                                moreMenu
+                                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                    .padding(.trailing, CheinSpace.side)
+                            }
+                        }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
