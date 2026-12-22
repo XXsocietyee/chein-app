@@ -1605,7 +1605,8 @@ struct ClubTransferPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
     let state: String
-    @State private var selected = 0
+    /// Nobody is picked in advance (U3 12-22): 转让 stays disabled until the owner chooses someone.
+    @State private var selected: Int?
     @State private var done: Bool
     @State private var pop: L08Dialog?
     @State private var picks = 0
@@ -1626,9 +1627,29 @@ struct ClubTransferPage: View {
         self.state = state
         _done = State(initialValue: state == "done")
         _phase = State(initialValue: state)
+        // The states after a pick (confirm / done / pending) show the person the preview picked.
+        _selected = State(initialValue: Self.preselected(state: state))
     }
 
-    private var chosen: CheinCopy { people[selected].0 }
+    /// Only states that are past the pick carry a person; `normal` and `failed` start with nobody chosen.
+    static func preselected(state: String) -> Int? {
+        ["confirm", "done", "pending"].contains(state) ? 0 : nil
+    }
+
+    static func canTransfer(selected: Int?) -> Bool { selected != nil }
+
+    /// The confirmation names the club, the person and what moves with it, and says withdrawing works until they accept.
+    static func confirmCopy(club: CheinCopy, person: CheinCopy) -> (title: CheinCopy, message: CheinCopy) {
+        (
+            CheinCopy(zh: "把「\(club.zh)」转让给\(person.zh)？", en: "Transfer “\(club.en)” to \(person.en)?"),
+            CheinCopy(
+                zh: "俱乐部的收入与结算账户一并转交。对方确认前可以撤回，确认后不能撤回。",
+                en: "The club's income and payout account move with it. You can withdraw it until they accept. After that it can't be undone."
+            )
+        )
+    }
+
+    private var chosen: CheinCopy { people[selected ?? 0].0 }
     private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
 
     private func reload() {
@@ -1753,6 +1774,7 @@ struct ClubTransferPage: View {
                         .padding(.horizontal, CheinSpace.side)
                     // `.cta` + `btn danger` (red ink on a red wash) right under the list, as on the reference.
                     L08OpDangerPill(title: CheinCopy(zh: "转让", en: "Transfer")) { ask() }
+                        .disabled(!Self.canTransfer(selected: selected))
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.xs / 2)
                         .l08OpRise(2)
@@ -1768,20 +1790,23 @@ struct ClubTransferPage: View {
         .l08Pop($pop)
         .cheinHaptic(.selection, trigger: picks)
         .cheinHaptic(.success, trigger: successes)
-        .onAppear {
-            // `confirm` state: the confirmation dialog is already up.
-            if state == "confirm" && !asked {
-                asked = true
-                ask()
-            }
+        .task {
+            // `confirm` state (also opened by link): the dialog is asked for once the push has finished, so the
+            // system alert is not dropped while the navigation transition is still running.
+            guard state == "confirm", !asked else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled, !asked else { return }
+            asked = true
+            ask()
         }
     }
 
     private func ask() {
-        let name = chosen
+        guard selected != nil else { return }
+        let copy = Self.confirmCopy(club: L08Data.bund.name, person: chosen)
         pop = L08Dialog(
-            title: CheinCopy(zh: "把俱乐部转让给\(name.zh)？", en: "Transfer the club to \(name.en)?"),
-            message: CheinCopy(zh: "对方确认后立即生效，不能撤回。", en: "Takes effect once they confirm. Can't be undone."),
+            title: copy.title,
+            message: copy.message,
             confirmTitle: CheinCopy(zh: "确认转让", en: "Confirm transfer"),
             cancelTitle: L08Strings.cancel,
             destructive: true,
