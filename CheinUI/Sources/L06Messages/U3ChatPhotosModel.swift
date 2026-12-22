@@ -1,17 +1,14 @@
 import Foundation
+import CheinRoute
 
 // u3 · 12-22 chat-photos (照片): every picture of one chat, grouped by the day it was sent.
 // Spec: handoff/u3b/chat-photos.md + chat-photos.html phones 1 and 2 (branch proto/u3-spec-1222).
-// This file is Foundation only (no SwiftUI), so the grouping, mosaic and paging rules are unit-tested.
+// No SwiftUI here, so the grouping, mosaic and paging rules are unit-tested.
 
-/// One switch per feature that has no endpoint yet (handoff/u3 README rule 6): on in DEBUG, off in release.
+/// One switch per feature that has no endpoint yet (handoff/u3 README rule 6): on where samples are allowed, off in every signed-in build.
 enum U3ChatPhotosCapability {
-    #if DEBUG
     /// 撤回 in the viewer's ⋯ menu — needs `api/im/recall` (draft server PR `im-dm-gate-group-extras`).
-    static let recall = true
-    #else
-    static let recall = false
-    #endif
+    static var recall: Bool { CheinData.samplesAllowed }
 }
 
 /// Where a picture comes from: a bundled prototype picture (previews, CheinHost, tests) or the server.
