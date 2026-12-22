@@ -173,6 +173,7 @@
         "G6AccessibilityCopyTests",
         "G6CapabilityGrantTests",
         "G8JourneySTests",
+        "GameReportG6Tests",
         "GrowthAndLeaderboardParitySectionViewTests",
         "GrowthAuditAvatarDefaultsTests",
         "GrowthLeaderboardExploreViewTests",
