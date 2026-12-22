@@ -1194,7 +1194,7 @@ private struct L01SheetStack: ViewModifier {
     }
 }
 
-private struct L01Popups: ViewModifier {
+struct L01Popups: ViewModifier {
     let active: Bool
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang

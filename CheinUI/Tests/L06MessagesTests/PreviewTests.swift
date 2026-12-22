@@ -48,3 +48,15 @@ import Testing
     #expect(parent.stack.count == 1)
     #expect(session.toastText == nil)
 }
+
+/// Over a game the frame's exit belongs to the page under the game: a chat that leaves by itself pops its own page.
+@Test @MainActor func aHostedChatLeavesItsOwnPageNotTheFrame() {
+    let session = L06Session(pageID: "channel-chat", state: "normal")
+    var left = 0
+    session.leave = { left += 1 }
+    session.stack.append(L06Route(pageID: "member-profile", state: "normal"))
+    session.back()
+    #expect(session.stack.count == 1 && left == 0)
+    session.back()
+    #expect(session.stack.count == 1 && left == 1)
+}

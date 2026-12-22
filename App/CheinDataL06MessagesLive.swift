@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CheinRoute
+import L01Frame
 import L06Messages
 
 /// Live data for L06Messages (im-list, post-detail, post-compose), built from the same AppSession readers
@@ -323,6 +324,7 @@ enum L06MessagesLiveRegistration {
         let chat = U3ChatLiveAdapter(session: session)
         CheinData.register((any U3ChatLiveData).self, chat)
         CheinData.register((any U3SendToChatData).self, U3SendToChatLive(chat: chat))
+        CheinData.register((any U3ChannelLiveData).self, U3ChannelLiveAdapter(session: session))
     }
 }
 
@@ -1050,6 +1052,161 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         }
         return .network
     }
+}
+
+// MARK: - Channel page
+
+/// Clubs and chats of the channel page (L01Frame `U3ChannelLivePage`): `clubHome()` as on the clubs page and
+/// `messagingReader` for the chats. Read and mute go through `imExpandedCoordinator`, hide through `imSafetyCoordinator`
+/// (`api/im/delete`, this person's list only), each reviewed and confirmed as in the chat itself.
+@MainActor
+final class U3ChannelLiveAdapter: U3ChannelLiveData {
+    private weak var session: AppSession?
+    /// The rows of the last list, for the rules that need the whole record. Only for the person who read them.
+    private var rows: [Int: MessagingConversation] = [:]
+    private var owner = ""
+
+    init(session: AppSession?) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session?.account != nil }
+    /// Only the account: the read approval is reissued every hour for the same person.
+    var accountKey: String { session?.account.map { String($0.id) } ?? "" }
+
+    private func still(_ captured: String) -> Bool { isSignedIn && accountKey == captured }
+
+    // MARK: Lists
+
+    func clubs() async -> U3ChannelLiveRead<[U3ChannelLiveClub]> {
+        guard let session, isSignedIn else { return .signedOut }
+        let captured = accountKey
+        do {
+            let home = try await session.clubHome()
+            guard still(captured) else { return .signedOut }
+            return .loaded(Self.clubs(home))
+        } catch {
+            return trouble(error)
+        }
+    }
+
+    func chats() async -> U3ChannelLiveRead<[U3ChannelLiveChat]> {
+        guard let session, isSignedIn else { return .signedOut }
+        let captured = accountKey
+        do {
+            let list = try await session.messagingReader.messagingConversations()
+            guard still(captured) else { return .signedOut }
+            owner = captured
+            rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+            return .loaded(rows.isEmpty ? [] : list.map(Self.chat))
+        } catch {
+            return trouble(error)
+        }
+    }
+
+    /// A read refused for an account that is still signed in is a failed read, not a sign-out.
+    private func trouble<Value>(_ error: Error) -> U3ChannelLiveRead<Value> {
+        guard isSignedIn else { return .signedOut }
+        return Self.isOffline(error) ? .offline : .failed
+    }
+
+    static func isOffline(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff].contains(code)
+    }
+
+    /// Own clubs first, then joined ones; a club that is both appears once.
+    static func clubs(_ home: ClubHome) -> [U3ChannelLiveClub] {
+        var seen: Set<Int> = []
+        return (home.owned + home.joined).filter { seen.insert($0.id).inserted }.map {
+            U3ChannelLiveClub(id: String($0.id), name: $0.name, members: $0.memberCount,
+                              logo: IMRemoteAvatar<EmptyView>.url($0.logo), cover: IMRemoteAvatar<EmptyView>.url($0.cover))
+        }
+    }
+
+    static func chat(_ row: MessagingConversation) -> U3ChannelLiveChat {
+        let club = club(row)
+        let kind: U3ChannelLiveChat.Kind
+        switch row.kind {
+        case .system: kind = .system
+        case .merchant: kind = .merchant
+        case .group: kind = row.supportsGroupPolls && (row.counterparty?.bizKey ?? "").hasPrefix("team_") ? .team : .group
+        case .direct, .unknown: kind = .direct
+        }
+        return U3ChannelLiveChat(
+            id: row.id, kind: kind, title: kind == .system ? "" : (row.counterparty?.nickname ?? ""),
+            clubID: club?.id, isClubMain: club?.isMain ?? false, at: L06MessagesLiveTime.date(row.lastMessageAt),
+            unread: row.unread ?? 0, muted: row.muted ?? false,
+            avatar: kind == .direct || kind == .merchant ? IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar) : nil,
+            // A mute state the server did not send is unknown, not off (IMConversationRowAction.available).
+            canMute: row.muted != nil && IMConversationReplyPolicy(conversationID: row.id, conversation: row)
+                .permits(.mute(conversationID: row.id, muted: true)),
+            canRemove: IMSafetyMenu(conversation: row, blockedByMe: nil).items.contains(.hide)
+        )
+    }
+
+    /// `club_<id>` is the club's own group chat; a channel names its club in the directory fields (kind 1 is a club).
+    private static func club(_ row: MessagingConversation) -> (id: String, isMain: Bool)? {
+        guard row.kind == .group else { return nil }
+        if row.supportsGroupPolls, let key = row.counterparty?.bizKey, key.hasPrefix("club_") {
+            return (String(key.dropFirst("club_".count)), true)
+        }
+        if let place = row.directoryContext, place.kind == 1 { return (String(place.spaceID), false) }
+        return nil
+    }
+
+    // MARK: Read, mute, hide
+
+    func markRead(chatID id: Int) async -> Bool {
+        guard id > 0, let session, isSignedIn, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else { return false }
+        let captured = accountKey
+        if owner.canReviewOrdinaryRead {
+            guard owner.reviewOrdinaryRead() else { return false }
+            await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
+            guard still(captured) else { return false }
+            if case .acknowledged(.read) = owner.visibleState { return true }
+            if case .reviewing = owner.visibleState { owner.cancelReview() }
+            return false
+        }
+        // As MessagingHistoryView.markReadAfterFirstPage: the plain read when the reviewed one is not issued.
+        guard let writer = owner.writer as? IMExpandedWriter, writer.canWriteInboxConversationRead else { return false }
+        guard (try? await writer.markInboxConversationRead(conversationID: id)) != nil else { return false }
+        return still(captured)
+    }
+
+    func setMuted(_ muted: Bool, chatID id: Int) async -> Bool {
+        guard id > 0, let session, isSignedIn, let owner = session.imExpandedCoordinator(for: id),
+              owner.isCurrent, owner.writer.isConfigured else { return false }
+        let captured = accountKey
+        let change = IMMutation.mute(conversationID: id, muted: muted)
+        guard IMConversationReplyPolicy(conversationID: id, conversation: row(id)).permits(change), owner.review(change) else { return false }
+        await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return false }
+        if case .acknowledged(.muted(let applied)) = owner.visibleState { return applied == muted }
+        if case .reviewing = owner.visibleState { owner.cancelReview() }
+        return false
+    }
+
+    func remove(chatID id: Int) async -> Bool {
+        guard id > 0, let session, isSignedIn, let owner = session.imSafetyCoordinator(for: id) else { return false }
+        let captured = accountKey
+        let hide = IMSafetyAction.hide(conversationID: id)
+        guard IMSafetyMenu(conversation: row(id), blockedByMe: nil).items.contains(.hide), owner.permits(hide) else { return false }
+        owner.cancelReview()
+        guard owner.review(hide) else { return false }
+        await owner.confirm()
+        guard still(captured) else { return false }
+        if case .outcomeUnknown = owner.visibleState {
+            // Read back (the row is absent), never assumed.
+            await owner.verify()
+            guard still(captured) else { return false }
+        }
+        guard case .acknowledged = owner.visibleState else { return false }
+        rows[id] = nil
+        return true
+    }
+
+    private func row(_ id: Int) -> MessagingConversation? { owner == accountKey ? rows[id] : nil }
 }
 
 // MARK: - 发给朋友
