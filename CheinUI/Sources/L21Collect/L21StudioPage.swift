@@ -477,13 +477,15 @@ struct L21StudioPage: View {
         let item = flow.item
         let status = item?.status ?? L21StudioStatus.allCases.first { $0.page == state } ?? .review
         let face: L21StudioCard.Face = {
-            if status.showsCode, state != "paused", let code = item?.shopCode, code.count == 6 { return .code(code) }
+            if status.showsCode, let code = item?.shopCode, code.count == 6 { return .code(code) }
             if status == .review { return .review }
             return .off
         }()
         return ScrollView {
             VStack(spacing: 9) {
                 L21StudioCard(name: item?.name ?? flow.draft.name, picture: picture, face: face)
+                    .grayscale(status == .paused ? 1 : 0)
+                    .opacity(status == .paused ? 0.45 : 1)
                     .padding(.vertical, 16)
                 switch status {
                 case .review:

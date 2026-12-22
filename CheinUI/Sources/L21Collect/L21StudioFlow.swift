@@ -54,7 +54,7 @@ import Foundation
         loaded = true
         switch await source.list() {
         case .failed(let failure):
-            if let page = failure.page { state = page } else { note = message(failure); if state == "loading" { state = "not-open" } }
+            if let page = failure.page { state = page } else { note = message(failure); if state == "loading" { state = startPage } }
         case .done(let list):
             self.list = list
             item = list.current
@@ -240,7 +240,7 @@ import Foundation
 
     /// Text that has to change after the server's price / offer rule.
     var flaggedStory: [Range<String.Index>] {
-        textRejected == nil ? [] : L21StudioText.flagged(draft.story)
+        textRejected == nil && state != "rejected" ? [] : L21StudioText.flagged(draft.story)
     }
 
     func clearTextFlag() {
