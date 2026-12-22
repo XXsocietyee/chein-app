@@ -1627,6 +1627,11 @@ struct TopicEditorScreen: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .caption, color: CheinColor.textTertiary)
+        case "dialogue", "line":
+            // Only a saved route brings one (the mini-program offers 对白 with a cast; this page has none): shown as
+            // it is and sent back unchanged.
+            L18Label(copy: c(block.speaker, block.speaker), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L18Label(copy: c(block.text, block.text), style: .subhead)
         case "branch":
             // Tap the card to edit the question and options; the rows show the author's own text.
             Button {
@@ -4058,6 +4063,7 @@ struct TopicEditorScreen: View {
         case "image": c("图片", "Image")
         case "audio": c("音频", "Audio")
         case "branch": c("分支任务", "Branch quest")
+        case "dialogue", "line": c("对白", "Dialogue")
         default: c("玩法节点", "Game stop")
         }
     }

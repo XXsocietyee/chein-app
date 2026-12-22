@@ -189,6 +189,9 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(wire.blocks[4].options == [L18TopicStoryBlock.Option(text: "North"), L18TopicStoryBlock.Option(text: "South")])
     #expect(wire.blocks[5].speaker == "Guide")
     #expect(wire.blocks[5].content == "Over here.")
+    let voiced = L18TopicWire.story(chapter(stops, blocks: [block("d1", "line", text: "Hi.", url: "https://img.example/hi.m4a", speaker: "Guide")]), index: 0)
+    #expect(voiced.blocks[0].url == "https://img.example/hi.m4a")
+    #expect(voiced.gaps.isEmpty)
     #expect(L18TopicStoryBlock.Kind.allCases.count == 7)
 
     let sent = L18TopicWire.chapter(chapter(stops, blocks: blocks), index: 0, freeExplore: false)

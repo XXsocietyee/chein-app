@@ -181,7 +181,8 @@ enum L18TopicWire {
                 blocks.append(L18TopicStoryBlock(kind: .branch, content: block.text.trimmingCharacters(in: .whitespacesAndNewlines), options: options))
             case "dialogue", "line":
                 if block.speaker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { gap(.dialogueSpeaker(chapter: index)) }
-                blocks.append(L18TopicStoryBlock(kind: .line, content: block.text, speaker: block.speaker))
+                // `url` is the line's own `audioUrl` when the saved block had one.
+                blocks.append(L18TopicStoryBlock(kind: .line, content: block.text, url: block.url, speaker: block.speaker))
             case "divider":
                 blocks.append(L18TopicStoryBlock(kind: .divider))
             default:

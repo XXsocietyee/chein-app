@@ -928,6 +928,7 @@ enum L18TopicEditWire {
         case .line:
             var block = ProjectEditBlock(kind: .line, content: item.content)
             block.setField("speaker", .string(item.speaker))
+            if !item.url.isEmpty { block.setField("audioUrl", .string(item.url)) }
             return block
         case .divider:
             return ProjectEditBlock(kind: .divider)
