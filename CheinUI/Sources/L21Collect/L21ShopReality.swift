@@ -54,6 +54,9 @@ enum L21ShopDevice {
 final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var waiting: CheckedContinuation<L21ShopFix, Never>?
+    /// Which reading the running timer belongs to, so an old timer never ends a newer reading.
+    private var reading = 0
+    static let timeout: UInt64 = 12_000_000_000
 
     override init() {
         super.init()
@@ -67,13 +70,22 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
             waiting = continuation
             switch manager.authorizationStatus {
             case .denied, .restricted: finish(.denied)
+            // No timer while the system question is on screen: it starts when the reading is asked for.
             case .notDetermined: manager.requestWhenInUseAuthorization()
-            default: manager.requestLocation()
+            default: read()
             }
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 12_000_000_000)
-                self?.finish(.unavailable)
-            }
+        }
+    }
+
+    /// Asks for one reading and starts its timer.
+    private func read() {
+        reading += 1
+        let current = reading
+        manager.requestLocation()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: Self.timeout)
+            guard let self, self.reading == current else { return }
+            self.finish(.unavailable)
         }
     }
 
@@ -90,7 +102,7 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
             switch status {
             case .denied, .restricted: self.finish(.denied)
             case .notDetermined: break
-            default: self.manager.requestLocation()
+            default: self.read()
             }
         }
     }
@@ -103,6 +115,32 @@ final class L21ShopLocator: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in self.finish(.unavailable) }
+    }
+}
+#endif
+
+#if canImport(RealityKit)
+/// Loads the model without blocking the main thread: RealityKit's asynchronous load (`loadModelAsync`, a Combine
+/// publisher that reads and decodes the file in the background and delivers on the main queue).
+@MainActor
+enum L21ShopModelLoader {
+    static func load(_ file: URL) async throws -> ModelEntity {
+        var request: AnyCancellable?
+        return try await withCheckedThrowingContinuation { continuation in
+            var done = false
+            request = Entity.loadModelAsync(contentsOf: file)
+                .sink(receiveCompletion: { completion in
+                    if case let .failure(error) = completion, !done {
+                        done = true
+                        continuation.resume(throwing: error)
+                    }
+                    _ = request
+                }, receiveValue: { model in
+                    guard !done else { return }
+                    done = true
+                    continuation.resume(returning: model)
+                })
+        }
     }
 }
 #endif
@@ -261,7 +299,7 @@ private struct L21ShopStandScene: L21ShopRepresentable {
         coordinator.loading = file
         Task { @MainActor in
             do {
-                let model = try Entity.loadModel(contentsOf: file)
+                let model = try await L21ShopModelLoader.load(file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.3 / longest) }
@@ -298,6 +336,8 @@ struct L21ShopARScene: UIViewRepresentable {
     var onLight: (_ lowLight: Bool) -> Void
     var onDark: () -> Void
     var onFailed: () -> Void
+    /// A tap on the placed object opens it on the stand.
+    var onTapObject: () -> Void
 
     final class Coordinator: NSObject, ARSessionDelegate {
         var parent: L21ShopARScene
@@ -319,6 +359,18 @@ struct L21ShopARScene: UIViewRepresentable {
             if lowLight, !darkSent, Date().timeIntervalSince(started) > 20 {
                 darkSent = true
                 DispatchQueue.main.async { self.parent.onDark() }
+            }
+        }
+
+        @objc func tap(_ gesture: UITapGestureRecognizer) {
+            guard placed, let view = gesture.view as? ARView, let model else { return }
+            var hit = view.entity(at: gesture.location(in: view))
+            while let entity = hit {
+                if entity === model {
+                    parent.onTapObject()
+                    return
+                }
+                hit = entity.parent
             }
         }
 
@@ -356,12 +408,14 @@ struct L21ShopARScene: UIViewRepresentable {
             coordinator.parent.onPlaced()
         }
         view.addGestureRecognizer(UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.turn(_:))))
+        view.addGestureRecognizer(UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tap(_:))))
         Task { @MainActor in
             do {
-                let model = try Entity.loadModel(contentsOf: file)
+                let model = try await L21ShopModelLoader.load(file)
                 let size = model.visualBounds(relativeTo: nil).extents
                 let longest = max(size.x, max(size.y, size.z))
                 if longest > 0 { model.scale = SIMD3(repeating: 0.25 / longest) }
+                model.generateCollisionShapes(recursive: true)
                 anchor.addChild(model)
                 coordinator.model = model
             } catch {

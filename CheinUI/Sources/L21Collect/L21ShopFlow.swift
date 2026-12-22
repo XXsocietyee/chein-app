@@ -9,8 +9,12 @@ enum L21ShopPhase: Equatable, Sendable {
     /// Switch off or no live source: one line and a way back.
     case notOpen
     case signedOut
-    /// No network, or the answer did not arrive: try again (the same request id after an unknown result).
+    /// No network: the request did not leave the phone. 重试.
     case offline
+    /// The server did not answer, answered with an error, or asked to wait: 没收到回答, 重试.
+    case noAnswer
+    /// The item does not exist any more, or the page has no item id: 这件东西不在了.
+    case gone
     /// The system's plane coaching is up. `lowLight`: tracking says there is too little light.
     case seeking(lowLight: Bool)
     /// No table found in the dark: offer the code.
@@ -38,6 +42,8 @@ enum L21ShopPhase: Equatable, Sendable {
         case .notOpen: "not-open"
         case .signedOut: "signed-out"
         case .offline: "offline"
+        case .noAnswer: "no-answer"
+        case .gone: "gone"
         case let .seeking(lowLight): lowLight ? "low-light" : "coaching"
         case .tooDark: "too-dark"
         case .noCamera: "no-camera"
@@ -122,9 +128,16 @@ final class L21ShopFlow: ObservableObject {
     private var wrongCode: String?
     /// Why the code page was opened, restored after a wrong code is changed.
     private var codeWhy: L21ShopCodeWhy = .asked
-    /// What to do on 重试 after `offline`.
+    /// What 重试 does.
     private var retry: Retry = .load
-    private enum Retry { case load, collect(L21ShopProof), delete }
+    private enum Retry {
+        case load
+        /// After an unknown result only: the same proof and the same request id.
+        case resend(L21ShopProof)
+        /// After any other failure: a new position (or the typed code again), with a new request id.
+        case again(code: String?)
+        case delete
+    }
 
     init(itemID: String, source: any L21ShopSource, phase: L21ShopPhase = .loading) {
         self.itemID = itemID
@@ -137,16 +150,47 @@ final class L21ShopFlow: ObservableObject {
     /// Reads the item and picks the first phase. `arSupported`: the device can run world tracking.
     func load(arSupported: Bool) async {
         phase = .loading
+        let run = generation
         do {
             let item = try await source.item(id: itemID)
+            guard run == generation else { return }
             self.item = item
             // The camera only makes sense with a model to place; otherwise the stand.
             phase = Self.firstPhase(for: item, arSupported: arSupported && item.modelFile != nil)
         } catch {
+            guard run == generation else { return }
             retry = .load
             phase = Self.phase(for: error as? L21ShopFailure ?? .server, proof: nil)
         }
     }
+
+    // MARK: account
+
+    /// The account the page was loaded for (`Studio2Account.id()`); nil when signed out or none is registered.
+    private(set) var account: String?
+    /// Bumped on every restart: an answer to a request of the old account is dropped.
+    private var generation = 0
+
+    /// The account changed: forget the item, its find, the tick, the code and the attempt, then load again.
+    func restart(for account: String?) {
+        generation += 1
+        self.account = account
+        item = nil
+        recordPlace = false
+        code = ""
+        wrongCode = nil
+        codeWhy = .asked
+        attempt = L21ShopAttempt()
+        retry = .load
+        busy = false
+        confirmingDelete = false
+        deleteFailed = false
+        deleted = false
+        phase = .loading
+    }
+
+    /// Remembers the account of the first load.
+    func remember(account: String?) { self.account = account }
 
     static func firstPhase(for item: L21ShopItem, arSupported: Bool) -> L21ShopPhase {
         if let found = item.found { return .found(found) }
@@ -170,7 +214,13 @@ final class L21ShopFlow: ObservableObject {
 
     // MARK: camera and AR
 
-    func cameraRefused() { phase = .noCamera }
+    /// A late no to the camera only matters while the camera is in use; it never replaces the code page or an answer.
+    func cameraRefused() {
+        switch phase {
+        case .seeking, .placed, .tooDark: phase = .noCamera
+        default: break
+        }
+    }
     func tracking(lowLight: Bool) {
         if case let .seeking(now) = phase, now != lowLight { phase = .seeking(lowLight: lowLight) }
     }
@@ -178,6 +228,8 @@ final class L21ShopFlow: ObservableObject {
     /// The object stands on a table. Placing it is never a proof.
     func placedOnTable() { if case .seeking = phase { phase = .placed } }
     func seekAgain() { phase = .seeking(lowLight: false) }
+    /// 用相机找 on the code page: back to the camera.
+    func useCamera() { if case .code = phase { phase = .seeking(lowLight: false) } }
     func showStand() { if phase == .placed { phase = .stand(noAR: false) } }
     func backToShop() { if phase == .stand(noAR: false) { phase = .placed } }
     /// The code page. From the menu or the camera pages the line stays empty; after a position that could not be
@@ -205,38 +257,72 @@ final class L21ShopFlow: ObservableObject {
             openCode(.noLocation)
             return
         }
+        busy = true
+        defer { busy = false }
         await collect(proof)
     }
 
     /// 收下 on the code page.
     func takeWithCode() async {
         guard codeReady else { return }
+        busy = true
+        defer { busy = false }
         await collect(.code(code))
     }
 
-    func retryNow(arSupported: Bool) async {
+    /// 重试. `position` reads a new position when the last attempt needs one.
+    func retryNow(arSupported: Bool, position: @escaping () async -> L21ShopFix = { .unavailable }) async {
+        guard !busy else { return }
         switch retry {
-        case .load: await load(arSupported: arSupported)
-        case let .collect(proof): await collect(proof)
-        case .delete: await deleteNow()
+        case .load:
+            busy = true
+            defer { busy = false }
+            await load(arSupported: arSupported)
+        case let .resend(proof):
+            busy = true
+            defer { busy = false }
+            await collect(proof)
+        case let .again(code?):
+            busy = true
+            defer { busy = false }
+            await collect(.code(code))
+        case .again(code: nil):
+            // An old position is never sent again: read a new one.
+            busy = true
+            defer { busy = false }
+            guard let proof = await position().proof else {
+                openCode(.noLocation)
+                return
+            }
+            await collect(proof)
+        case .delete:
+            await deleteNow()
         }
     }
 
+    /// Sends one attempt. Callers hold `busy`, so a second tap cannot send a second request.
     private func collect(_ proof: L21ShopProof) async {
-        busy = true
-        defer { busy = false }
         let requestID = attempt.begin(proof)
         // The tick only goes with a position; a code alone says nothing about where the person is.
         let keepPlace = recordPlace && !proof.isCode
+        let run = generation
         do {
             let answer = try await source.collect(id: itemID, proof: proof, recordPlace: keepPlace, requestID: requestID)
+            guard run == generation else { return }
             attempt.finish(unknown: false)
             phase = .found(answer.found)
             deleted = false
         } catch {
+            guard run == generation else { return }
             let failure = error as? L21ShopFailure ?? .unknownResult
             attempt.finish(unknown: failure == .unknownResult)
-            retry = .collect(proof)
+            if failure == .unknownResult {
+                retry = .resend(proof)
+            } else if case let .code(typed) = proof {
+                retry = .again(code: typed)
+            } else {
+                retry = .again(code: nil)
+            }
             if case .code = proof, failure == .notAtShop || failure == .badRequest { wrongCode = code }
             let next = Self.phase(for: failure, proof: proof)
             if case let .code(why) = next, why != .wrong {
@@ -252,7 +338,7 @@ final class L21ShopFlow: ObservableObject {
         switch failure {
         case .notOpen: return .notOpen
         case .signedOut: return .signedOut
-        case .notFound: return .notOpen
+        case .notFound: return .gone
         case let .notAvailable(availability):
             switch availability {
             case .ended?: return .ended
@@ -263,7 +349,8 @@ final class L21ShopFlow: ObservableObject {
         case .notAtShop: return proof?.isCode == true ? .code(.wrong) : .notHere
         case .locationUnknown: return .code(.noLocation)
         case .badRequest: return proof?.isCode == true ? .code(.wrong) : .code(.noLocation)
-        case .rateLimited, .offline, .unknownResult, .server: return .offline
+        case .offline: return .offline
+        case .rateLimited, .unknownResult, .server: return .noAnswer
         }
     }
 
@@ -281,8 +368,10 @@ final class L21ShopFlow: ObservableObject {
         guard case let .found(found) = phase, !busy else { return }
         busy = true
         defer { busy = false }
+        let run = generation
         do {
             try await source.deleteFind(findID: found.findID)
+            guard run == generation else { return }
             deleted = true
             if let item {
                 var gone = item
@@ -293,6 +382,7 @@ final class L21ShopFlow: ObservableObject {
                 phase = .notHere
             }
         } catch {
+            guard run == generation else { return }
             retry = .delete
             let failure = error as? L21ShopFailure ?? .server
             if failure == .notOpen || failure == .signedOut { phase = Self.phase(for: failure, proof: nil) }
@@ -307,7 +397,7 @@ final class L21ShopFlow: ObservableObject {
     /// The item page reads the item only; it never opens the camera.
     func loadItem() async {
         await load(arSupported: false)
-        if let item, phase != .notOpen, phase != .signedOut, phase != .offline { phase = Self.itemPhase(for: item) }
+        if let item, ![.notOpen, .signedOut, .offline, .noAnswer, .gone].contains(phase) { phase = Self.itemPhase(for: item) }
     }
 
     /// AR could not start (model or session): the stand without the camera.
@@ -326,6 +416,8 @@ final class L21ShopFlow: ObservableObject {
         case "loading": .loading
         case "not-open": .notOpen
         case "offline": .offline
+        case "no-answer": .noAnswer
+        case "gone": .gone
         case "coaching": .seeking(lowLight: false)
         case "low-light": .seeking(lowLight: true)
         case "too-dark": .tooDark
@@ -358,6 +450,8 @@ final class L21ShopFlow: ObservableObject {
         switch state {
         case "loading": phase = .loading
         case "offline": phase = .offline
+        case "no-answer": phase = .noAnswer
+        case "gone": phase = .gone
         case "not-open": phase = .notOpen
         default: phase = Self.itemPhase(for: item)
         }

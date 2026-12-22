@@ -16,6 +16,8 @@ private struct L21ShopFake: L21ShopSource {
     var item: L21ShopItem = L21ShopFake.sample()
     var answer: Result<L21ShopCollectAnswer, L21ShopFailure> = .success(L21ShopFake.yes)
     var deleteResult: Result<Void, L21ShopFailure> = .success(())
+    var itemFailure: L21ShopFailure?
+    var delay: UInt64 = 0
     let recorder = L21ShopRecorder()
 
     static let found = L21ShopFound(findID: "900", collectorNo: 23, foundAt: Date(timeIntervalSince1970: 1_766_043_720), locationRecorded: false)
@@ -27,10 +29,14 @@ private struct L21ShopFake: L21ShopSource {
                     modelFile: URL(fileURLWithPath: "/tmp/kettle.usdz"), found: found)
     }
 
-    func item(id: String) async throws -> L21ShopItem { item }
+    func item(id: String) async throws -> L21ShopItem {
+        if let itemFailure { throw itemFailure }
+        return item
+    }
 
     func collect(id: String, proof: L21ShopProof, recordPlace: Bool, requestID: String) async throws -> L21ShopCollectAnswer {
         await recorder.add(proof, recordPlace, requestID)
+        if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
         return try answer.get()
     }
 
@@ -92,8 +98,10 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(L21ShopFlow.phase(for: .notOpen, proof: nil) == .notOpen)
     #expect(L21ShopFlow.phase(for: .signedOut, proof: nil) == .signedOut)
     #expect(L21ShopFlow.phase(for: .offline, proof: place) == .offline)
-    #expect(L21ShopFlow.phase(for: .unknownResult, proof: place) == .offline)
-    #expect(L21ShopFlow.phase(for: .rateLimited, proof: place) == .offline)
+    #expect(L21ShopFlow.phase(for: .unknownResult, proof: place) == .noAnswer)
+    #expect(L21ShopFlow.phase(for: .rateLimited, proof: place) == .noAnswer)
+    #expect(L21ShopFlow.phase(for: .server, proof: place) == .noAnswer)
+    #expect(L21ShopFlow.phase(for: .notFound, proof: place) == .gone)
 }
 
 @Test func errorCodesOfTheEnvelope() {
@@ -122,6 +130,83 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     await flow.load(arSupported: true)
     #expect(flow.phase == .notOpen)
     #expect(flow.item == nil)
+}
+
+// 没有网络 only when the request did not leave the phone (review point 2).
+@MainActor @Test func noNetworkOnlyForOffline() async {
+    for (failure, expected) in [(L21ShopFailure.offline, L21ShopPhase.offline), (.server, .noAnswer), (.rateLimited, .noAnswer),
+                                (.unknownResult, .noAnswer), (.notFound, .gone)] {
+        var source = L21ShopFake()
+        source.answer = .failure(failure)
+        let flow = await placedFlow(source)
+        await flow.take(with: goodFix)
+        #expect(flow.phase == expected)
+    }
+    var missing = L21ShopFake()
+    missing.itemFailure = .notFound
+    let flow = L21ShopFlow(itemID: "42", source: missing)
+    await flow.load(arSupported: true)
+    #expect(flow.phase == .gone)
+}
+
+// A late no to the camera changes only the camera pages (review point 6).
+@MainActor @Test func aLateCameraNoOnlyStopsTheCamera() async {
+    let seeking = L21ShopFlow(itemID: "42", source: L21ShopFake())
+    await seeking.load(arSupported: true)
+    #expect(seeking.phase == .seeking(lowLight: false))
+    seeking.cameraRefused()
+    #expect(seeking.phase == .noCamera)
+
+    let placed = await placedFlow(L21ShopFake())
+    placed.cameraRefused()
+    #expect(placed.phase == .noCamera)
+
+    let coding = await placedFlow(L21ShopFake())
+    coding.openCode()
+    coding.code = "AB3"
+    coding.cameraRefused()
+    #expect(coding.phase == .code(.asked))
+    #expect(coding.code == "AB3")
+
+    let taken = await placedFlow(L21ShopFake())
+    await taken.take(with: goodFix)
+    taken.cameraRefused()
+    #expect(taken.phase == .found(L21ShopFake.found))
+}
+
+// A live page without an id never asks for a sample item (review point 8).
+@Test func noSampleIDOnALivePage() {
+    #expect(L21ShopScreens.itemID(nil, state: "normal", page: .item, sample: false) == nil)
+    #expect(L21ShopScreens.itemID("", state: "placed", page: .find, sample: false) == nil)
+    #expect(L21ShopScreens.itemID("42", state: "placed", page: .find, sample: false) == "42")
+    #expect(L21ShopScreens.itemID(nil, state: "ended", page: .find, sample: true) == "c2")
+}
+
+// After an account change nothing of the old account stays (review: account change).
+@MainActor @Test func anAccountChangeForgetsTheOldFind() async {
+    let source = L21ShopFake(item: L21ShopFake.sample(found: L21ShopFake.found))
+    let flow = L21ShopFlow(itemID: "42", source: source)
+    flow.remember(account: "a")
+    await flow.loadItem()
+    flow.recordPlace = true
+    #expect(flow.phase == .found(L21ShopFake.found))
+    flow.restart(for: "b")
+    #expect(flow.account == "b")
+    #expect(flow.item == nil)
+    #expect(flow.phase == .loading)
+    #expect(flow.recordPlace == false)
+    #expect(flow.code.isEmpty)
+}
+
+@MainActor @Test func anAnswerForTheOldAccountIsDropped() async {
+    var source = L21ShopFake()
+    source.delay = 50_000_000
+    let flow = await placedFlow(source)
+    async let taking: Void = flow.take(with: goodFix)
+    try? await Task.sleep(nanoseconds: 10_000_000)
+    flow.restart(for: "b")
+    await taking
+    #expect(flow.phase == .loading)
 }
 
 // MARK: the tick
@@ -243,22 +328,74 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     source.answer = .failure(.unknownResult)
     let flow = await placedFlow(source)
     await flow.take(with: goodFix)
-    #expect(flow.phase == .offline)
+    #expect(flow.phase == .noAnswer)
     await flow.retryNow(arSupported: true)
     let calls = await source.recorder.collects
     #expect(calls.count == 2)
     #expect(calls[0].requestID == calls[1].requestID)
 }
 
-@MainActor @Test func retryAfterOfflineStartsAgain() async {
+// After every failure but an unknown result, 重试 reads a new position and starts a new attempt (review point 3).
+@MainActor @Test func retryAfterOfflineReadsANewPosition() async {
+    let later = L21ShopFix.fix(latitude: 31.25, longitude: 121.47, accuracy: 8)
+    for failure in [L21ShopFailure.offline, .server, .rateLimited] {
+        var source = L21ShopFake()
+        source.answer = .failure(failure)
+        let flow = await placedFlow(source)
+        await flow.take(with: goodFix)
+        await flow.retryNow(arSupported: true, position: { later })
+        let calls = await source.recorder.collects
+        #expect(calls.count == 2)
+        #expect(calls[1].proof == later.proof)
+        #expect(calls[0].requestID != calls[1].requestID)
+    }
+}
+
+@MainActor @Test func retryWithoutAUsablePositionOffersTheCode() async {
     var source = L21ShopFake()
     source.answer = .failure(.offline)
     let flow = await placedFlow(source)
     await flow.take(with: goodFix)
-    await flow.retryNow(arSupported: true)
+    await flow.retryNow(arSupported: true, position: { .denied })
+    #expect(await source.recorder.collects.count == 1)
+    #expect(flow.phase == .code(.noLocation))
+}
+
+@MainActor @Test func retryAfterAnUnknownResultNeverReadsAPosition() async {
+    var source = L21ShopFake()
+    source.answer = .failure(.unknownResult)
+    let flow = await placedFlow(source)
+    await flow.take(with: goodFix)
+    var asked = false
+    await flow.retryNow(arSupported: true, position: { asked = true; return .unavailable })
+    #expect(!asked)
     let calls = await source.recorder.collects
-    #expect(calls.count == 2)
-    #expect(calls[0].requestID != calls[1].requestID)
+    #expect(calls[1].proof == goodFix.proof)
+}
+
+// Two taps on 重试 send one request (review point 4).
+@MainActor @Test func twoTapsOnRetrySendOneRequest() async {
+    var source = L21ShopFake()
+    source.answer = .failure(.unknownResult)
+    source.delay = 50_000_000
+    let flow = await placedFlow(source)
+    await flow.take(with: goodFix)
+    let before = await source.recorder.collects.count
+    async let first: Void = flow.retryNow(arSupported: true)
+    async let second: Void = flow.retryNow(arSupported: true)
+    _ = await (first, second)
+    let after = await source.recorder.collects.count
+    #expect(after - before == 1)
+}
+
+@MainActor @Test func twoTapsOnTakeSendOneRequest() async {
+    var source = L21ShopFake()
+    source.delay = 50_000_000
+    let flow = await placedFlow(source)
+    async let first: Void = flow.take(with: goodFix)
+    async let second: Void = flow.take(with: goodFix)
+    _ = await (first, second)
+    #expect(await source.recorder.collects.count == 1)
 }
 
 // MARK: delete

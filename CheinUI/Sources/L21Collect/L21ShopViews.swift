@@ -20,6 +20,9 @@ struct L21ShopFindScreen: View {
     let isRoot: Bool
     @StateObject private var flow: L21ShopFlow
     private let review: Bool
+    /// The page loads once; coming back from 举报 or 登录 keeps what it shows (again only after signed-out).
+    @State private var started = false
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var nav: L21Nav
 
     init(initial: String, itemID: String?, isRoot: Bool) {
@@ -27,18 +30,31 @@ struct L21ShopFindScreen: View {
         self.initial = initial
         self.isRoot = isRoot
         review = source.isSample
-        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: L21ShopScreens.itemID(itemID, state: initial, page: .find), source: source.source))
+        let id = L21ShopScreens.itemID(itemID, state: initial, page: .find, sample: source.isSample)
+        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: id ?? "", source: source.source, phase: id == nil ? .gone : .loading))
     }
 
     var body: some View {
-        L21ShopPage(flow: flow, place: .find, close: { nav.close(rootCover: isRoot) })
+        L21ShopPage(flow: flow, place: .find, review: review, close: { nav.close(rootCover: isRoot) })
             .task {
+                guard L21ShopScreens.shouldLoad(started: started, flow: flow) else { return }
+                started = true
+                flow.remember(account: L21ShopScreens.account())
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .find) {
                     flow.review(initial, item: item)
                 } else {
                     await flow.load(arSupported: L21ShopDevice.arSupported)
                 }
             }
+            .onAppear { checkAccount() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { checkAccount() } }
+    }
+
+    /// Another account signed in (or out) while the page was open or behind another page: start again.
+    private func checkAccount() {
+        guard started, !review, L21ShopScreens.accountChanged(flow) else { return }
+        flow.restart(for: L21ShopScreens.account())
+        Task { await flow.load(arSupported: L21ShopDevice.arSupported) }
     }
 }
 
@@ -47,23 +63,37 @@ struct L21ShopItemScreen: View {
     let initial: String
     @StateObject private var flow: L21ShopFlow
     private let review: Bool
+    @State private var started = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(state: String, itemID: String?) {
         let source = L21ShopSources.resolve(page: "sc-item")
         initial = state
         review = source.isSample
-        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: L21ShopScreens.itemID(itemID, state: state, page: .item), source: source.source))
+        let id = L21ShopScreens.itemID(itemID, state: state, page: .item, sample: source.isSample)
+        _flow = StateObject(wrappedValue: L21ShopFlow(itemID: id ?? "", source: source.source, phase: id == nil ? .gone : .loading))
     }
 
     var body: some View {
-        L21ShopPage(flow: flow, place: .item, close: {})
+        L21ShopPage(flow: flow, place: .item, review: review, close: {})
             .task {
+                guard L21ShopScreens.shouldLoad(started: started, flow: flow) else { return }
+                started = true
+                flow.remember(account: L21ShopScreens.account())
                 if review, let item = await L21ShopScreens.sample(flow.itemID, state: initial, page: .item) {
                     flow.reviewItem(initial, item: item)
                 } else {
                     await flow.loadItem()
                 }
             }
+            .onAppear { checkAccount() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { checkAccount() } }
+    }
+
+    private func checkAccount() {
+        guard started, !review, L21ShopScreens.accountChanged(flow) else { return }
+        flow.restart(for: L21ShopScreens.account())
+        Task { await flow.loadItem() }
     }
 }
 
@@ -71,8 +101,22 @@ enum L21ShopScreens {
     private static let findItems = ["hidden": "c9", "ended": "c2"]
     private static let itemItems = ["normal": "c1", "hidden": "c9", "limited": "c2", "locked": "c8", "locked-hidden": "c9"]
 
-    static func itemID(_ id: String?, state: String, page: L21ShopPlace) -> String {
+    /// The signed-in account, as every page reads it (`Studio2Account`).
+    @MainActor static func account() -> String? { CheinData.resolve(Studio2Account.self)?.id() }
+
+    @MainActor static func accountChanged(_ flow: L21ShopFlow) -> Bool { account() != flow.account }
+
+    /// Load on the first appearance, and again only when the page waits for a sign-in; never without an item id.
+    @MainActor static func shouldLoad(started: Bool, flow: L21ShopFlow) -> Bool {
+        guard !flow.itemID.isEmpty else { return false }
+        return !started || flow.phase == .signedOut
+    }
+
+    /// The route's `id`. Only the Debug sample source falls back to a sample item for the review state; a live page
+    /// without an id has no item (这件东西不在了).
+    static func itemID(_ id: String?, state: String, page: L21ShopPlace, sample: Bool) -> String? {
         if let id, !id.isEmpty { return id }
+        guard sample else { return nil }
         return (page == .find ? findItems[state] : itemItems[state]) ?? "c1"
     }
 
@@ -109,12 +153,15 @@ extension L21ShopSources {
 private struct L21ShopPage: View {
     @ObservedObject var flow: L21ShopFlow
     let place: L21ShopPlace
+    /// Debug samples: no account is registered, the position may be read without the agreement step.
+    let review: Bool
     let close: () -> Void
     @State private var maps = false
     @State private var wherePlace = false
     @State private var toast: String?
     @State private var cameraAsked = false
     @State private var arFailed = false
+    @State private var cameraDenied = false
     @State private var foundTick = 0
     @State private var taking = false
     #if canImport(CoreLocation)
@@ -191,10 +238,12 @@ private struct L21ShopPage: View {
                            onPlaced: { flow.placedOnTable() },
                            onLight: { flow.tracking(lowLight: $0) },
                            onDark: { flow.lostInTheDark() },
-                           onFailed: { arFailed = true; flow.showNoAR() })
+                           onFailed: { arFailed = true; flow.showNoAR() },
+                           onTapObject: { flow.showStand() })
                 .ignoresSafeArea()
                 .accessibilityElement()
                 .accessibilityLabel(Text(t("镜头", "Camera")))
+                .accessibilityAction(named: Text(t("看看它", "Look at it"))) { flow.showStand() }
         } else {
             L21CameraGround(dim: flow.phase == .tooDark || flow.phase == .seeking(lowLight: true))
         }
@@ -216,7 +265,10 @@ private struct L21ShopPage: View {
         guard place == .find, !cameraAsked else { return }
         cameraAsked = true
         Task {
-            if await L21ShopDevice.cameraAccess() == .denied { flow.cameraRefused() }
+            if await L21ShopDevice.cameraAccess() == .denied {
+                cameraDenied = true
+                flow.cameraRefused()
+            }
         }
     }
 
@@ -281,8 +333,12 @@ private struct L21ShopPage: View {
                 primary(t("登录", "Sign in")) { nav.open("login") }
             }
         case .offline:
-            outline(nil, title: t("没有网络", "No connection"), line: nil) {
-                primary(t("重试", "Try again")) { Task { await flow.retryNow(arSupported: L21ShopDevice.arSupported) } }
+            outline(nil, title: t("没有网络", "No connection"), line: nil) { retryButton }
+        case .noAnswer:
+            outline(nil, title: t("没收到回答", "No answer yet"), line: nil) { retryButton }
+        case .gone:
+            outline(nil, title: t("这件东西不在了", "This one is gone"), line: nil) {
+                if place == .find { primary(t("返回", "Back")) { close() } }
             }
         case .noCamera:
             outline(flow.item, title: t("没有相机权限", "No camera access"), line: t("可以打柜台上的码", "You can type the counter code")) {
@@ -413,14 +469,30 @@ private struct L21ShopPage: View {
         taking = true
         Task {
             defer { taking = false }
-            #if canImport(CoreLocation)
-            let current = locator ?? L21ShopLocator()
-            locator = current
-            let fix = await current.fix()
-            #else
-            let fix = L21ShopFix.unavailable
-            #endif
-            await flow.take(with: fix)
+            await flow.take(with: await readPosition())
+        }
+    }
+
+    /// One position, asked the same way as the rest of the app: the user agreement first (`Studio2Account`), then the
+    /// system. A no at either step is `.denied`, and the code page says why.
+    private func readPosition() async -> L21ShopFix {
+        if let gate = CheinData.resolve(Studio2Account.self) {
+            guard await gate.askForLocation() else { return .denied }
+        } else if !review {
+            return .denied
+        }
+        #if canImport(CoreLocation)
+        let current = locator ?? L21ShopLocator()
+        locator = current
+        return await current.fix()
+        #else
+        return .unavailable
+        #endif
+    }
+
+    private var retryButton: some View {
+        primary(flow.busy ? t("正在重试", "Trying again") : t("重试", "Try again"), enabled: !flow.busy) {
+            Task { await flow.retryNow(arSupported: L21ShopDevice.arSupported, position: { await readPosition() }) }
         }
     }
 
@@ -434,7 +506,10 @@ private struct L21ShopPage: View {
             Spacer(minLength: 0)
             if flow.phase == .placed, !arActive, let item = flow.item {
                 // Without the real camera (review, simulator) the object stands over the picture.
-                L21ShopStand(item: item).frame(height: standHeight)
+                L21ShopStand(item: item)
+                    .frame(height: standHeight)
+                    .simultaneousGesture(TapGesture().onEnded { flow.showStand() })
+                    .accessibilityAction(named: Text(t("看看它", "Look at it"))) { flow.showStand() }
                 Spacer(minLength: 0)
             }
             VStack(spacing: 4) {
@@ -516,6 +591,10 @@ private struct L21ShopPage: View {
         } bottom: {
             primary(flow.busy ? t("正在收下", "Collecting") : t("收下", "Collect"), enabled: flow.codeReady) {
                 Task { await flow.takeWithCode() }
+            }
+            // A way back for someone who opened the code by mistake, while the camera can still be used.
+            if place == .find, arActive, !cameraDenied {
+                textButton(t("用相机找", "Use the camera")) { flow.useCamera() }
             }
         }
     }
