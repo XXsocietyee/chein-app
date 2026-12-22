@@ -277,7 +277,8 @@ private struct Studio2PlaceMapPage: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxHeight: 320)
             case .noResults:
-                ContentUnavailableView.search(text: model.query)
+                L18Cuv(icon: "magnifyingglass", title: CheinCopy(zh: "未找到「\(model.query)」", en: "No results for \"\(model.query)\""),
+                       insets: Self.stateInsets)
             case .offline:
                 L18Cuv(icon: "wifi.slash", title: CheinCopy(zh: "网络未连接", en: "No connection"),
                        detail: CheinCopy(zh: "拖动地图来放", en: "Drag the map instead"), insets: Self.stateInsets)
