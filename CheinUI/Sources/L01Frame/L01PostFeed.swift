@@ -887,6 +887,7 @@ struct L01ThreadCard: View {
                     #if canImport(UIKit)
                     UIPasteboard.general.string = link
                     #endif
+                    CheinUsage.data?.postLinkCopied(id: id)
                     session.toast(CheinCopy(zh: "已复制链接", en: "Link copied"))
                 }
             case .edit:

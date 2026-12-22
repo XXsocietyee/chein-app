@@ -31,6 +31,9 @@ import SwiftUI
                 session.setOwnerDraftPresentationActive(false)
                 session.setWorkshopOwnedPresentationActive(false)
             }
+            .onChange(of: session.account?.id, initial: true) { _, id in
+                if id != nil { session.recordUsage(.appOpened) }
+            }
             .usageConsentLaunchGate(signedIn: session.account != nil, market: session.operationalMarket, onDecline: {})
             .sessionExpiryNotice(session: session, onContinueAsGuest: {})
     }

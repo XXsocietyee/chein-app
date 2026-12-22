@@ -273,6 +273,15 @@ enum L02Live {
         }
     }
 
+    /// How many results a search returned; nil when it failed.
+    static func count(_ load: CheinLoad<L02LiveResults>) -> Int? {
+        switch load {
+        case .loaded(let value): return value.results.count
+        case .empty: return 0
+        case .failed, .loading: return nil
+        }
+    }
+
     static func value<Value: Sendable>(_ load: CheinLoad<Value>) -> Value? {
         if case .loaded(let value) = load { return value }
         return nil

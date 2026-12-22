@@ -1,0 +1,97 @@
+import CheinRoute
+import L19Games
+import SwiftUI
+import XCTest
+@testable import Questify
+
+/// The App side of the usage seam: page moments map one to one, and play-session reports only what a read confirms.
+@MainActor final class CheinUsageLiveTests: XCTestCase {
+    private final class Games: L19GamesData {
+        var l19SignedIn = true
+        var reads: [L19PlayRead] = []
+        var refuse = false
+        private func next() -> L19PlayRead { reads.count > 1 ? reads.removeFirst() : reads[0] }
+        func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> { .loaded(next()) }
+        func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome {
+            refuse ? .rejected(.tooFar(meters: 40), read: next()) : .confirmed(next())
+        }
+        func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome { .pending(nil) }
+        func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .confirmed(next()) }
+        func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
+        func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+    }
+
+    private let scope = L19PlayScope.topic(12)
+
+    private func read(done: Set<Int>, completed: Bool = false) -> L19PlayRead {
+        let stations = [1, 2].map {
+            L19PlayStation(id: $0, name: "", address: "", story: "", passed: "", done: done.contains($0), locked: false, lockReason: nil)
+        }
+        return L19PlayRead(scope: scope, title: "", summary: "", mode: .story, availability: completed ? .completed : .active,
+                           stations: stations, doneCount: done.count, activityID: nil)
+    }
+
+    func testPageMomentsMapOneToOne() {
+        var seen: [UsageMoment] = []
+        let live = CheinUsageLive { seen.append($0) }
+        live.topicOpened(id: 12)
+        live.searchSubmitted(results: 3, categoryID: nil)
+        live.topicPosterSaved(id: 12, saved: false)
+        live.postLinkCopied(id: 4021)
+        XCTAssertEqual(seen, [.topicOpened(topicID: 12), .searchSubmitted(resultCount: 3, categoryID: nil),
+                              .topicShared(topicID: 12, channel: "album", done: false), .postShared(postID: 4021)])
+    }
+
+    func testARouteReportsStartStopsAndFinishOnce() async {
+        let games = Games(); var seen: [UsageMoment] = []
+        let usage = L19GamesUsage(games, owner: { 7 }, record: { seen.append($0) })
+        games.reads = [read(done: [])]
+        _ = await usage.l19Play(scope: scope)
+        games.reads = [read(done: [1])]
+        _ = await usage.l19Arrive(scope: scope, stationID: 1)
+        _ = await usage.l19Play(scope: scope) // back and in again
+        XCTAssertEqual(seen, [.routeStarted(.topic(12)), .stopReached(.topic(12), stationID: 1)])
+        games.reads = [read(done: [1, 2], completed: true)]
+        _ = await usage.l19Scan(scope: scope, stationID: 2, code: "synthetic")
+        _ = await usage.l19Play(scope: scope)
+        XCTAssertEqual(seen.suffix(2), [.stopReached(.topic(12), stationID: 2), .routeFinished(.topic(12))])
+        XCTAssertEqual(seen.count, 4)
+    }
+
+    func testRefusedUnsettledAndOtherAccountsReportNothing() async {
+        let games = Games(); var seen: [UsageMoment] = []; var account: Int? = 7
+        let usage = L19GamesUsage(games, owner: { account }, record: { seen.append($0) })
+        games.reads = [read(done: [])]; games.refuse = true
+        _ = await usage.l19Play(scope: scope)
+        _ = await usage.l19Arrive(scope: scope, stationID: 1)
+        _ = await usage.l19Answer(scope: scope, stationID: 1, answer: "synthetic")
+        XCTAssertEqual(seen, [])
+        // Another account on this device starts from its own first read.
+        account = 8; games.reads = [read(done: [1])]
+        _ = await usage.l19Play(scope: scope)
+        account = nil
+        _ = await usage.l19Play(scope: scope)
+        XCTAssertEqual(seen, [])
+        // The unsettled answer counts once its own account's read confirms it.
+        account = 7
+        _ = await usage.l19Play(scope: scope)
+        XCTAssertEqual(seen, [.routeStarted(.topic(12)), .stopReached(.topic(12), stationID: 1)])
+    }
+
+    func testAStationPageCountsAfterTheNextRead() async {
+        let games = Games(); var seen: [UsageMoment] = []
+        let usage = L19GamesUsage(games, owner: { 7 }, record: { seen.append($0) })
+        games.reads = [read(done: [])]
+        _ = await usage.l19Play(scope: scope)
+        XCTAssertNotNil(usage.l19StationPage(scope: scope, stationID: 2))
+        games.reads = [read(done: [2])]
+        _ = await usage.l19Play(scope: scope)
+        XCTAssertEqual(seen, [.routeStarted(.topic(12)), .stopReached(.topic(12), stationID: 2)])
+    }
+
+    func testASignedOutSessionHasNoClientAndRecordsNothing() {
+        let session = AppCompositionRoot(deployment: .unconfigured).makeSession()
+        XCTAssertNil(session.analyticsEventClient)
+        session.recordUsage(.roamStarted)
+    }
+}

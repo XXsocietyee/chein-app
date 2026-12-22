@@ -27,6 +27,7 @@ import CheinRoute
         L15SettingsLiveRegistration.register(session)
         L16GrowthLiveRegistration.register(session)
         L17TopicsLiveRegistration.register(session)
+        CheinUsageLiveRegistration.register(session)
         L18PublishLiveRegistration.register(session)
         L20PlayLiveRegistration.register(session)
         CheinSafetyLiveRegistration.register(session)
