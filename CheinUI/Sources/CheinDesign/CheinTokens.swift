@@ -358,6 +358,37 @@ public enum CheinTopic {
     public static let mapGround = Color(red: 13 / 255, green: 18 / 255, blue: 32 / 255)
 }
 
+/// Colours of the drawn city map. They belong to the picture, not to the app's own colours.
+public enum CheinRoamMap {
+    public static let street = rgb(0x171008)
+    public static let block = rgb(0x1F160D)
+    public static let blockEdge = rgb(0x1A2028)
+    public static let river = rgb(0x071018)
+    public static let riverLine = rgb(0x0C2030)
+    public static let glow = rgb(0xFFC44D).opacity(0.13)
+    public static let fog = rgb(0x161B22)
+    public static let fogDot = rgb(0x3A3E46)
+    public static let fogDotFaint = rgb(0x33363D)
+    public static let fogEdge = rgb(0x2B2F36)
+    public static let litName = rgb(0xFFE296).opacity(0.85)
+    public static let fogName = rgb(0xF2EBDF).opacity(0.22)
+    public static let routeBase = rgb(0xF2EBDF).opacity(0.35)
+    public static let route = rgb(0xFFD60A)
+    public static let pinHalo = rgb(0xF2EBDF).opacity(0.12)
+
+    public static func pin(_ id: String) -> Color {
+        switch id {
+        case "p1": rgb(0xFF9F0A)
+        case "p2": rgb(0x30D158)
+        default: rgb(0x64A8FF)
+        }
+    }
+
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
 public enum CheinRadius {
     public static let xs: CGFloat = 8
     public static let s: CGFloat = 12
