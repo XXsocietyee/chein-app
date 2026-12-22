@@ -610,6 +610,7 @@
         "StoreKit2CloseoutLayoutTests",
         "StoreKit2SubscriptionAndRefundSectionViewTests",
         "StoryWalkingFogAndWorkshopUpgradeViewTests",
+        "StudioLocalFilesDeletionTests",
         "SupportTicketR463HostTests",
         "TeamInviteCopyTests",
         "TeamMeetingHandshakeSectionViewTests",

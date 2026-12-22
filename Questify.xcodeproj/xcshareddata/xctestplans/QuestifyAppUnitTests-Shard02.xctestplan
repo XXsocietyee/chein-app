@@ -609,6 +609,7 @@
         "SquareRouteMapProviderTests",
         "StoreKit2SubscriptionAndRefundSectionViewTests",
         "StoryWalkingFogAndWorkshopUpgradeViewTests",
+        "StudioLocalFilesDeletionTests",
         "SupportTicketR463HostTests",
         "TeamInviteCopyTests",
         "TeamMeetingHandshakeSectionViewTests",

@@ -32,7 +32,7 @@ QUESTIFY_SIGNUP_NOTICE_URL = api/agreement/get?type=activity_host_data_sharing
 QUESTIFY_DEPLOYMENT_ENVIRONMENT = unconfigured
 INFOPLIST_KEY_QuestifyDeploymentEnvironment = $(QUESTIFY_DEPLOYMENT_ENVIRONMENT)
 
-INFOPLIST_KEY_NSCameraUsageDescription = Use the camera only when you choose to scan a QR code, take a photo for a play task, a city stamp, a post, your profile or a place you are claiming, or view an augmented-reality scene. Merchants also use it to photograph aftercare evidence. Nothing is captured in the background.
+INFOPLIST_KEY_NSCameraUsageDescription = Use the camera only when you choose to scan a QR code, take a photo for a play task, a city stamp, a post, your profile, a place you are claiming or a place in a story you are writing, or view an augmented-reality scene. Merchants also use it to photograph aftercare evidence. Nothing is captured in the background.
 
 // Explicit deployment identity for isolated local session persistence; no default realm.
 QUESTIFY_SESSION_REALM =
