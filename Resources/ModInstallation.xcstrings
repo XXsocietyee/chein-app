@@ -432,13 +432,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparation isn't confirmed yet. Check the result; don't start a new request."
+            "value": "Preparation isn't confirmed yet. Check the result first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "准备结果待确认。请查询结果，不要重新提交新的请求。"
+            "value": "准备结果待确认，请先查询结果。"
           }
         }
       }
