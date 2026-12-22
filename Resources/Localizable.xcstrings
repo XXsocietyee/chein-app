@@ -1,6 +1,57 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playkit.qa.keepGoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the right track"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方向对了"
+          }
+        }
+      }
+    },
+    "mp.settle.flawless": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hints"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "零提示"
+          }
+        }
+      }
+    },
+    "mp.settle.flawlessSub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full marks at every stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全站满分"
+          }
+        }
+      }
+    },
     "im.group.more.info": {
       "extractionState": "manual",
       "localizations": {
@@ -249636,13 +249687,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is not accurate. Try again."
+            "value": "Location is not accurate enough. Try again in an open spot, and turn on Precise Location for this app in Settings › Privacy & Security › Location Services."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不准，再试一次"
+            "value": "定位不准，到空旷处再试一次；并在「设置 › 隐私与安全性 › 定位服务」里为本 App 打开「精确位置」。"
           }
         }
       }
