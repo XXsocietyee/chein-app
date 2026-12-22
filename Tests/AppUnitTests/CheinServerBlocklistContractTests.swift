@@ -152,6 +152,14 @@ import XCTest
         XCTAssertTrue(CheinServerBlocklist.rows(server: [], complete: true, local: [], names: [:]).isEmpty)
     }
 
+    func testCompleteListOnlyClearsBlocksMadeBeforeTheRead() {
+        // 9 was blocked here before the read and is not on the server: cleared. 7 was blocked while the list
+        // loaded and is missing from it: kept. 2 is on the server: kept. 5 was unblocked meanwhile: nothing to clear.
+        XCTAssertEqual(CheinServerBlocklist.staleLocalBlocks(beforeRead: [2, 5, 9], current: [2, 7, 9], server: [2]), [9])
+        XCTAssertTrue(CheinServerBlocklist.staleLocalBlocks(beforeRead: [], current: [7], server: []).isEmpty,
+                      "a block made during the read is never undone by it")
+    }
+
     private func receipt(outcome: String, reason: String?, viewer: Int = 1) -> String {
         let reasonField = reason.map { #","reason":"\#($0)""# } ?? ""
         return #"{"code":200,"msg":"操作成功","data":{"viewer_id":\#(viewer),"peer_id":2,"expected_block_id":8,"request_id":"\#(requestID.uuidString.lowercased())","action":"UNBLOCK","payload_hash":"59c9ab0dcdf9d7264dd530fc972fc9cf41b186742378f3575a3b85dd358f32d4","outcome":"\#(outcome)""# + reasonField + "}}"

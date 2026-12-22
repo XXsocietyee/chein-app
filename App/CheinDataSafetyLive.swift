@@ -114,6 +114,10 @@ final class CheinSafetyLive: CheinSafetyData {
         // No approval for this account and host: the route is not allowlisted for it.
         guard flow.isCurrent else { blacklist = nil; return nil }
         blacklist = flow
+        // Who was blocked on this device before the first read. Someone blocked while the list loads may be missing
+        // from it, so the clean-up below only unblocks people from this set.
+        _ = context.isBlocked(memberID: nil)
+        let blockedBeforeRead = context.blockedStore.blockedMemberIDs
         await flow.load()
         // An unblock whose result never arrived: ask for its receipt before showing a list.
         if flow.phase == .unknown, flow.canRecover {
@@ -129,7 +133,8 @@ final class CheinSafetyLive: CheinSafetyData {
             await flow.loadMore()
             pages += 1
         }
-        guard flow.phase == .ready else { blacklist = nil; return deviceBlockedMembers() }
+        // isCurrent: one account's list never changes another account's store on this phone.
+        guard flow.phase == .ready, flow.isCurrent else { blacklist = nil; return deviceBlockedMembers() }
         _ = context.isBlocked(memberID: nil) // scope the device store to this account before reconciling
         let viewer = Int64(viewerID ?? 0)
         let names = storedNames()
@@ -140,7 +145,8 @@ final class CheinSafetyLive: CheinSafetyData {
         let serverIDs = Set(members.map(\.id))
         for id in serverIDs { context.blockedStore.recordLocalBlock(memberID: id) }
         if complete {
-            for id in context.blockedStore.blockedMemberIDs.subtracting(serverIDs) {
+            for id in CheinServerBlocklist.staleLocalBlocks(beforeRead: blockedBeforeRead,
+                                                            current: context.blockedStore.blockedMemberIDs, server: serverIDs) {
                 context.blockedStore.recordLocalUnblock(memberID: id)
             }
         }
@@ -303,6 +309,12 @@ enum CheinServerBlocklist {
         guard !complete else { return server }
         let shown = Set(server.map(\.id))
         return server + local.subtracting(shown).sorted().map { CheinBlockedMember(id: $0, name: names[String($0)] ?? "") }
+    }
+
+    /// The device blocks a complete server list clears: only people blocked here before the first read who are still
+    /// blocked here and not on the server list. A block made while the list loaded stays.
+    static func staleLocalBlocks(beforeRead: Set<Int>, current: Set<Int>, server: Set<Int>) -> Set<Int> {
+        beforeRead.intersection(current).subtracting(server)
     }
 
     /// APPLIED/UNBLOCKED removed the row; REJECTED/BLOCK_ABSENT means it was already gone. BLOCK_CHANGED (re-blocked
