@@ -91,6 +91,7 @@ public enum ChinaReviewedRouteCapability {
         if hostTipSurfaceGrant.contains(key) { return true }
         if playerParityBOwnerGrant.contains(key) { return true }
         if teamSocialOwnerGrant.contains(key) { return true }
+        if teamSignalOwnerGrant.contains(key) { return true }
         if playerGapOwnerGrant.contains(key) { return true }
         if creatorStudioOwnerGrant.contains(key) { return true }
         if clubAndMerchantCoopOwnerGrant.contains(key) { return true }
@@ -164,7 +165,7 @@ public enum ChinaReviewedRouteCapability {
             wp04OwnerGrant, wp06PartialPagesOwnerGrant, imRecipientPreviewGrant, channelsSocialOwnerGrant,
             beGapImOwnerGrant, creatorEditorAndOrderCenterOwnerGrant, socialRoamOwnerGrant, wp09PresetGrant,
             playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
-            playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
+            teamSocialOwnerGrant, teamSignalOwnerGrant, playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
@@ -486,6 +487,16 @@ public enum ChinaReviewedRouteCapability {
         "/api/team/social/vote/cast",
         "/api/team/social/vote/close",
         "/api/team/social/director"
+    ]
+
+    /// r17 L34 (PlayerGapService.teamSignalPaths): directed teammate signals, mute, report and platform team phrases.
+    /// Non-money. The server checks that the caller and the target are in the same team for this activity.
+    private static let teamSignalOwnerGrant: Set<String> = [
+        "/api/team/signal/state",
+        "/api/team/signal/send",
+        "/api/team/signal/mute",
+        "/api/team/signal/report",
+        "/api/team/signal/phrase"
     ]
 
     /// Parity package P-B (PlayerGapService.parityBPaths): organiser shared-run control, the lead's group member
