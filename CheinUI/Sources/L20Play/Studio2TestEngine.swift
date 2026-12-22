@@ -37,7 +37,7 @@ public struct Studio2TestPassage: Sendable, Equatable {
     public let unchecked: Bool
     public let points: Int
     /// Metres walked to this chapter's place (0 without a place).
-    public let legMetres: Int
+    public let legMetres: Double
     /// The leg began at the simulated start, not at a place of the story: it is not part of the route.
     public let fromSimulatedStart: Bool
     /// Estimate: walk at `walkMetresPerMinute`, read, and `puzzleMinutes` for a puzzle.
@@ -52,7 +52,8 @@ public struct Studio2TestClue: Sendable, Equatable {
 public struct Studio2TestReport: Sendable, Equatable {
     public let passed: Int
     public let total: Int
-    public let routeMetres: Int
+    /// `Studio2Place.routeMetres` of the places walked, leaving out legs from the simulated start.
+    public let routeMetres: Double
     public let minutes: Int
     public let problems: [Studio2TestProblem]
     public let passages: [Studio2TestPassage]
@@ -93,7 +94,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
     /// Metres left to the current place.
     public private(set) var distance = 0
     /// Metres from where the walk starts to the current place.
-    public private(set) var leg = 0
+    public private(set) var leg: Double = 0
     public private(set) var hintsShown = 0
     public private(set) var wrongAnswers = 0
     public private(set) var lastAnswerWrong = false
@@ -143,7 +144,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
     public mutating func walk(progress: Double) {
         guard phase == .walking else { return }
         let p = min(max(progress, 0), 1)
-        distance = Int((Double(leg) * (1 - p)).rounded())
+        distance = Int((leg * (1 - p)).rounded())
         if p >= 1 { arrive() }
     }
 
@@ -225,7 +226,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
     }
 
     public var report: Studio2TestReport {
-        let route = passages.filter { !$0.fromSimulatedStart }.reduce(0) { $0 + $1.legMetres }
+        let route = passages.filter { !$0.fromSimulatedStart }.reduce(0.0) { $0 + $1.legMetres }
         return Studio2TestReport(
             passed: passages.count,
             total: draft.chapters.count,
@@ -245,13 +246,14 @@ public struct Studio2TestEngine: Sendable, Equatable {
         unchecked = false
         let chapter = draft.chapters[target]
         if let place = chapter.place {
-            leg = walkFrom.map { Self.metres($0, place) } ?? Self.startMetres
+            // The one studio2 distance (`Studio2Account.swift`), so this route matches the editor's.
+            leg = walkFrom.map { $0.metres(to: place) } ?? Double(Self.startMetres)
             legFromSimulatedStart = walkFrom == nil
         } else {
             leg = 0
             legFromSimulatedStart = false
         }
-        distance = leg
+        distance = Int(leg.rounded())
         let blocked = problems.first { $0.index == target }?.issues.contains { $0.blocksRun } ?? false
         if blocked {
             phase = .finished
@@ -363,21 +365,11 @@ public struct Studio2TestEngine: Sendable, Equatable {
         }
     }
 
-    public static func minutes(_ chapter: Studio2Chapter, leg: Int) -> Int {
+    public static func minutes(_ chapter: Studio2Chapter, leg: Double) -> Int {
         let characters = chapter.blocks.reduce(0) { $0 + text(of: $1).count }
-        let walk = Double(leg) / Double(walkMetresPerMinute)
+        let walk = leg / Double(walkMetresPerMinute)
         let read = Double(characters) / Double(readCharactersPerMinute)
         let solve = Double(puzzle(in: chapter) == nil ? 0 : puzzleMinutes)
         return max(1, Int((walk + read + solve).rounded(.up)))
-    }
-
-    /// Great-circle metres. Both points are GCJ-02; at a walk's scale the offset cancels out.
-    public static func metres(_ a: Studio2Place, _ b: Studio2Place) -> Int {
-        let r = 6_371_000.0
-        let rad = Double.pi / 180
-        let dLat = (b.latitude - a.latitude) * rad
-        let dLon = (b.longitude - a.longitude) * rad
-        let h = sin(dLat / 2) * sin(dLat / 2) + cos(a.latitude * rad) * cos(b.latitude * rad) * sin(dLon / 2) * sin(dLon / 2)
-        return Int((2 * r * asin(min(1, sqrt(h)))).rounded())
     }
 }

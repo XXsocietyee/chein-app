@@ -77,7 +77,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     run.advance()
     #expect(run.index == 1)
     #expect(run.phase == .gate)
-    #expect(run.distance == Studio2TestEngine.metres(story().chapters[0].place!, story().chapters[1].place!))
+    #expect(run.distance == Int(story().chapters[0].place!.metres(to: story().chapters[1].place!).rounded()))
     run.arrive()
     #expect(run.clues == [Studio2TestClue(title: "旧船票", body: "中山东一路 13 号")])
     #expect(run.submit("４"))
@@ -100,6 +100,8 @@ private func story(clean: Bool = false) -> Studio2Draft {
     // The route starts at chapter 1's place: the simulated start is not part of it.
     #expect(report.routeMetres == report.passages[1].legMetres + report.passages[2].legMetres)
     #expect(report.routeMetres > 0)
+    // No story leg left out: the one studio2 route length.
+    #expect(report.routeMetres == Studio2Place.routeMetres(story().chapters.prefix(3).compactMap(\.place)))
     #expect(report.minutes == report.passages.reduce(0) { $0 + $1.minutes })
 }
 
@@ -112,6 +114,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     }
     #expect(run.report.problems.isEmpty)
     #expect(run.report.passed == 4)
+    #expect(run.report.routeMetres == Studio2Place.routeMetres(story(clean: true).chapters.compactMap(\.place)))
 }
 
 @Test func hintsStopAtTheLastOne() {
@@ -129,7 +132,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     #expect(run.index == 2)
     #expect(run.phase == .gate)
     #expect(run.walkFrom == story().chapters[1].place)
-    #expect(run.leg == Studio2TestEngine.metres(story().chapters[1].place!, story().chapters[2].place!))
+    #expect(run.leg == story().chapters[1].place!.metres(to: story().chapters[2].place!))
     run.jump(to: 9)
     #expect(run.index == 2)
 }
@@ -194,7 +197,7 @@ private func story(clean: Bool = false) -> Studio2Draft {
     let report = run.report
     #expect(report.passages.map(\.chapterID) == ["c2", "c1"])
     #expect(report.passages.map(\.fromSimulatedStart) == [false, true])
-    #expect(report.routeMetres == Studio2TestEngine.metres(draft.chapters[0].place!, draft.chapters[1].place!))
+    #expect(report.routeMetres == draft.chapters[0].place!.metres(to: draft.chapters[1].place!))
 }
 
 @Test func forksGoWhereTheChoiceSays() {

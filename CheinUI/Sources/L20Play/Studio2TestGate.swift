@@ -46,7 +46,7 @@ struct Studio2TestGate: View {
                 PButton(Studio2TestCopy.simulate.zh, en: Studio2TestCopy.simulate.en, enabled: engine.phase == .gate) {
                     guard engine.phase == .gate else { return }
                     engine.startWalk()
-                    announce(Studio2TestCopy.distanceLeft(engine.leg))
+                    announce(Studio2TestCopy.distanceLeft(engine.distance))
                     walkRun += 1
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -68,7 +68,7 @@ struct Studio2TestGate: View {
             latitude: start.latitude + (goal.latitude - start.latitude) * progress,
             longitude: start.longitude + (goal.longitude - start.longitude) * progress
         )
-        let span = max(Double(engine.leg) * 2.4, Double(place.radius) * 8)
+        let span = max(engine.leg * 2.4, Double(place.radius) * 8)
         let centre = CLLocationCoordinate2D(latitude: (start.latitude + goal.latitude) / 2, longitude: (start.longitude + goal.longitude) / 2)
         return Map(initialPosition: .region(MKCoordinateRegion(center: centre, latitudinalMeters: span, longitudinalMeters: span))) {
             MapPolyline(coordinates: [start, goal])
@@ -123,10 +123,10 @@ struct Studio2TestGate: View {
     }
 
     /// The last place visited, or a point `leg` metres south-west of the place for the simulated start.
-    static func start(from: Studio2Place?, to place: Studio2Place, leg: Int) -> CLLocationCoordinate2D {
+    static func start(from: Studio2Place?, to place: Studio2Place, leg: Double) -> CLLocationCoordinate2D {
         if let from { return CLLocationCoordinate2D(latitude: from.latitude, longitude: from.longitude) }
         let metresPerDegree = 111_320.0
-        let d = Double(leg) / 2.squareRoot()
+        let d = leg / 2.squareRoot()
         return CLLocationCoordinate2D(
             latitude: place.latitude - d / metresPerDegree,
             longitude: place.longitude - d / (metresPerDegree * cos(place.latitude * Double.pi / 180))
@@ -196,7 +196,7 @@ struct Studio2TestReportView: View {
     @ViewBuilder private func stats(_ report: Studio2TestReport, spread: Bool) -> some View {
         stat("\(report.passed) / \(report.total)", Studio2TestCopy.chaptersPassed)
         if spread { Spacer(minLength: CheinSpace.cardGap) }
-        stat(String(format: "%.1f", Double(report.routeMetres) / 1000), Studio2TestCopy.routeKm)
+        stat(String(format: "%.1f", report.routeMetres / 1000), Studio2TestCopy.routeKm)
         if spread { Spacer(minLength: CheinSpace.cardGap) }
         stat("\(report.minutes)", Studio2TestCopy.minutes)
     }

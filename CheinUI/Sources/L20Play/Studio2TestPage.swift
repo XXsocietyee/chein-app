@@ -12,13 +12,6 @@ import SwiftUI
 // - 回到编辑, which is the system back while a run is in progress (a test has nothing to lose: no confirmation).
 // Everything happens in `Studio2TestEngine` on the device: nothing is sent and the real location is never read.
 
-/// The account whose drafts this device keeps (`Studio2DraftStore` folder). Registered by the app.
-@MainActor
-public protocol Studio2TestData: AnyObject {
-    /// The signed-in account's identifier, nil when signed out.
-    var studio2TestAccountID: String? { get }
-}
-
 enum Studio2TestCopy {
     static let title = CheinCopy(zh: "试玩", en: "Test")
     static let notScored = CheinCopy(zh: "不计分", en: "Not scored")
@@ -173,7 +166,8 @@ struct Studio2TestPage: View {
     @MainActor private func read() async {
         load = .loading
         if let draftID = session.params["draftID"], !draftID.isEmpty {
-            guard let account = CheinData.resolve((any Studio2TestData).self)?.studio2TestAccountID else {
+            // The one account source for every studio2 page (`Studio2Account.swift`); this page never reads the location.
+            guard let account = CheinData.resolve(Studio2Account.self)?.id() else {
                 load = .signedOut
                 return
             }
