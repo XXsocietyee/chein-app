@@ -17,9 +17,12 @@ final class L06MessagesLive: L06MessagesData {
     private var composeReview: SquareWorkspaceReview?
     /// Drafts read for editing, by post id, so the edit keeps its version and lifecycle.
     private var editDrafts: [Int: SquareWorkspaceDraft] = [:]
+    /// u3 消息: read, mute, hide, notices and invitations (see the u3 im-list MARK below).
+    let u3Lists: U3ImListLive
 
     init(session: AppSession) {
         self.session = session
+        self.u3Lists = U3ImListLive(session: session)
     }
 
     var isSignedIn: Bool { session?.account != nil }
@@ -60,9 +63,11 @@ final class L06MessagesLive: L06MessagesData {
         }
         let title: String = row.counterparty?.nickname ?? ""
         let peer: Int? = row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil }
+        // Same address check as the old screen's IMRemoteAvatar; the system account keeps its letter.
+        let avatar: URL? = kind == .system ? nil : IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar)
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
-                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false)
+                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false, avatar: avatar)
     }
 
     // MARK: post-detail
@@ -320,11 +325,662 @@ enum L06MessagesLiveTime {
     }
 }
 
+// MARK: - u3 im-list · live actions, notices, invitations (U3ImListView finds them through `L06Live.data`)
+
+/// The u3 消息 page reads `L06Live.data as? U3ImListActions` (and the live notice / invitation protocols), so the
+/// registered `L06MessagesLive` adopts them and hands each call to `U3ImListLive`.
+extension L06MessagesLive: U3ImListActions, U3ImListLiveNotices, U3ImListLiveInvites {
+    func markRead(conversationID: Int) async -> Bool { await u3Lists.markRead(conversationID) }
+    func setMuted(conversationID: Int, muted: Bool) async -> Bool { await u3Lists.setMuted(muted, conversationID: conversationID) }
+    func delete(conversationID: Int) async -> Bool { await u3Lists.hide(conversationID) }
+
+    func liveNotices() async -> CheinLoad<[U3ImListLiveNotice]> { await u3Lists.notices() }
+    func liveFollowBack(personID: String) async -> Bool { false }
+
+    var answersInvitations: Bool { false }
+    func liveInvitations(sent: Bool) async -> CheinLoad<[U3ImListLiveInvite]> { await u3Lists.invitations(sent: sent) }
+    func answerInvitation(id: Int, accept: Bool) async -> Bool { false }
+}
+
+/// Same engine and the same review-and-confirm ways as `U3ChatLiveAdapter`: `imExpandedCoordinator` for read and mute,
+/// `imSafetyCoordinator` for hide (`api/im/delete`, this person's list only), `messagingReader` for the notices (the
+/// reader `L02DiscoverSocialLive.notices()` uses) and `cooperationReader.inviteList()` (`api/coop/list`) for invitations.
+/// True only when the server's answer proves the change. Everything held is dropped when the session key changes.
+@MainActor
+final class U3ImListLive {
+    private weak var session: AppSession?
+    private var key: String?
+    private var rows: [Int: MessagingConversation] = [:]
+    private var rowsReadAt: Date?
+    private var invites: CooperationInvites?
+    private var invitesReadAt: Date?
+    /// One list read serves the calls of one moment (the page reads received and sent invitations back to back).
+    static let freshFor: TimeInterval = 5
+
+    init(session: AppSession?) {
+        self.session = session
+    }
+
+    private var sessionKey: String { session?.messagingViewIdentity ?? "" }
+
+    private func sync() {
+        let now = sessionKey
+        guard key != now else { return }
+        key = now
+        rows = [:]
+        rowsReadAt = nil
+        invites = nil
+        invitesReadAt = nil
+    }
+
+    private func still(_ captured: String) -> Bool { session?.account != nil && sessionKey == captured }
+
+    private func row(_ id: Int) async -> MessagingConversation? {
+        if let at = rowsReadAt, Date().timeIntervalSince(at) < Self.freshFor, let row = rows[id] { return row }
+        guard let session, session.account != nil else { return nil }
+        let captured = sessionKey
+        guard let list = try? await session.messagingReader.messagingConversations(), still(captured) else { return nil }
+        remember(list)
+        return rows[id]
+    }
+
+    private func remember(_ list: [MessagingConversation]) {
+        rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        rowsReadAt = Date()
+    }
+
+    // MARK: Read, mute, hide
+
+    func markRead(_ id: Int) async -> Bool {
+        sync()
+        guard id > 0, let session, session.account != nil,
+              let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else { return false }
+        let captured = sessionKey
+        if owner.canReviewOrdinaryRead {
+            guard owner.reviewOrdinaryRead() else { return false }
+            await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
+            guard still(captured) else { return false }
+            if case .acknowledged(.read) = owner.visibleState { return true }
+            if case .reviewing = owner.visibleState { owner.cancelReview() }
+            return false
+        }
+        // Same as MessagingHistoryView.markReadAfterFirstPage: the plain read when the reviewed one is not issued.
+        guard let writer = owner.writer as? IMExpandedWriter, writer.canWriteInboxConversationRead else { return false }
+        do {
+            try await writer.markInboxConversationRead(conversationID: id)
+        } catch {
+            return false
+        }
+        return still(captured)
+    }
+
+    func setMuted(_ muted: Bool, conversationID id: Int) async -> Bool {
+        sync()
+        guard id > 0, let session, session.account != nil,
+              let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return false }
+        let captured = sessionKey
+        let current = await row(id)
+        guard still(captured) else { return false }
+        let mutation = IMMutation.mute(conversationID: id, muted: muted)
+        guard IMConversationReplyPolicy(conversationID: id, conversation: current).permits(mutation), owner.review(mutation) else { return false }
+        await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return false }
+        switch owner.visibleState {
+        case .acknowledged(.muted(let applied)):
+            rowsReadAt = nil
+            return applied == muted
+        case .reviewing:
+            owner.cancelReview()
+            return false
+        default:
+            // Unknown or refused: the page puts the old state back; the chat's own screen can read it again.
+            return false
+        }
+    }
+
+    /// `api/im/delete` hides the chat from this person's list only; the next message brings it back.
+    func hide(_ id: Int) async -> Bool {
+        sync()
+        guard id > 0, let session, session.account != nil, let owner = session.imSafetyCoordinator(for: id) else { return false }
+        let captured = sessionKey
+        let current = await row(id)
+        guard still(captured), IMSafetyMenu(conversation: current, blockedByMe: nil).items.contains(.hide),
+              owner.permits(.hide(conversationID: id)) else { return false }
+        owner.cancelReview()
+        guard owner.review(.hide(conversationID: id)) else { return false }
+        await owner.confirm()
+        guard still(captured) else { return false }
+        if case .outcomeUnknown = owner.visibleState {
+            // Read back (the row is absent), never assumed.
+            await owner.verify()
+            guard still(captured) else { return false }
+        }
+        if case .acknowledged = owner.visibleState {
+            rows[id] = nil
+            return true
+        }
+        return false
+    }
+
+    // MARK: Notices (the rows `notifications` shows under 系统: system and merchant conversations)
+
+    func notices() async -> CheinLoad<[U3ImListLiveNotice]> {
+        sync()
+        guard let session, session.account != nil else { return .failed(message: "") }
+        let reader: MessagingSessionReader = session.messagingReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let captured = sessionKey
+        let list: [MessagingConversation]
+        do {
+            list = try await reader.messagingConversations()
+        } catch {
+            return .failed(message: "")
+        }
+        guard still(captured) else { return .failed(message: "") }
+        remember(list)
+        let notes: [U3ImListLiveNotice] = list.compactMap(Self.notice)
+        return notes.isEmpty ? .empty : .loaded(notes)
+    }
+
+    /// The last-message text stays out on purpose (it can hold a recalled message); the page names the kind instead.
+    static func notice(_ row: MessagingConversation) -> U3ImListLiveNotice? {
+        let kind: U3ImListLiveNotice.Kind
+        switch row.kind {
+        case .system, .unknown: kind = .system
+        case .merchant: kind = .merchant
+        case .direct, .group: return nil
+        }
+        return U3ImListLiveNotice(conversationID: row.id, kind: kind, name: row.counterparty?.nickname ?? "",
+                                  at: L06MessagesLiveTime.date(row.lastMessageAt), unread: (row.unread ?? 0) > 0)
+    }
+
+    // MARK: Co-operation invitations (read only: `api/coop/handle` is not dispatched in production)
+
+    func invitations(sent: Bool) async -> CheinLoad<[U3ImListLiveInvite]> {
+        sync()
+        guard let session, session.account != nil else { return .failed(message: "") }
+        let reader = session.cooperationReader
+        guard reader.isConfigured, reader.isAuthenticated else { return .failed(message: "") }
+        let list: CooperationInvites
+        if let invites, let at = invitesReadAt, Date().timeIntervalSince(at) < Self.freshFor {
+            list = invites
+        } else {
+            let captured = sessionKey
+            do {
+                list = try await reader.inviteList()
+            } catch {
+                return .failed(message: "")
+            }
+            guard still(captured) else { return .failed(message: "") }
+            invites = list
+            invitesReadAt = Date()
+        }
+        let mapped: [U3ImListLiveInvite] = list.rows(sent ? .sent : .received).compactMap { Self.invite($0, sent: sent) }
+        return mapped.isEmpty ? .empty : .loaded(mapped)
+    }
+
+    /// Status 0 waiting · 1 accepted · 2 declined · 5 expired. Cancelled (3), replaced (4) and unknown states have no
+    /// label on the page yet and are left out rather than shown as something they are not.
+    static func invite(_ row: CooperationInvite, sent: Bool) -> U3ImListLiveInvite? {
+        let status: U3ImListLiveInvite.Status
+        switch row.status {
+        case 0: status = .waiting
+        case 1: status = .accepted
+        case 2: status = .declined
+        case 5: status = .expired
+        default: return nil
+        }
+        let partner = row.partner?.name ?? row.partner?.leaderName ?? ""
+        return U3ImListLiveInvite(id: row.id, sent: sent, partner: partner, topic: row.topicName ?? "",
+                                  topicID: row.topicId.flatMap { $0 > 0 ? $0 : nil }, status: status,
+                                  at: row.createTime?.date, message: row.message)
+    }
+}
+
+// MARK: - u3 send-to-chat (U3SendToChatData)
+
+/// 发给朋友 on the existing engine: `messagingReader` for the chats and their block flags, `imExpandedCoordinator`
+/// (`reviewRoute` / `review(.send(.route))` + `confirm`, as `MessagingHistoryView.sendPickedRoute`) for the route card,
+/// `messageSender(for:)` (`MessageActionCoordinator`) for text, and `api/im/send-receipt` reads after a timeout.
+/// The page's client id is the route card's `client_message_id` (dashes taken out, as Core requires 32 hex). The text
+/// sender makes its own id; this class remembers it per page id, so a retry asks the engine about that same message
+/// and never starts a new one (see `sendText`).
+@MainActor
+final class U3SendToChatLive: U3SendToChatData {
+    private weak var session: AppSession?
+    private var key: String?
+    private var rows: [Int: MessagingConversation] = [:]
+    private var ledger = IMSendRecoveryLedger()
+    /// Per page client id: which parts the server acknowledged, and the text sender's id once the text started.
+    private struct Progress {
+        var cardDone: Bool
+        var textDone: Bool
+        var text: String
+        var textWireID: String?
+    }
+    private var progress: [String: Progress] = [:]
+    /// Page ids from an earlier session key: their outcome can no longer be read, so they are never sent again.
+    private var retired: Set<String> = []
+    private var inFlight: Set<Int> = []
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session?.account != nil }
+    /// No reachability reader in the app's engine: a send that cannot reach the server comes back not confirmed.
+    var isOffline: Bool { false }
+    var cards: U3SendToChatCards { .routeOnly }
+    var searchesServer: Bool { false }
+
+    private var sessionKey: String { session?.messagingViewIdentity ?? "" }
+
+    private func sync() {
+        let now = sessionKey
+        guard key != now else { return }
+        key = now
+        rows = [:]
+        retired.formUnion(progress.keys)
+        progress = [:]
+        inFlight = []
+        ledger.invalidate()
+        ledger = IMSendRecoveryLedger()
+    }
+
+    private func still(_ captured: String) -> Bool { session?.account != nil && sessionKey == captured }
+
+    private var owner: String { String(session?.account?.id ?? 0) }
+
+    // MARK: Chats
+
+    func recentChats(limit: Int) async throws -> [U3SendToChatChat] {
+        sync()
+        guard let session, session.account != nil else { throw APIError.unauthorized }
+        let reader: MessagingSessionReader = session.messagingReader
+        let captured = sessionKey
+        let list = try await reader.messagingConversations()
+        guard still(captured) else { throw APIError.unauthorized }
+        rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        let open = list.filter { row in
+            guard row.kind != .system, row.kind != .unknown,
+                  IMConversationReplyPolicy(conversationID: row.id, conversation: row).permitsReply else { return false }
+            return session.messageSender(for: row.id) != nil || session.imExpandedCoordinator(for: row.id)?.writer.isConfigured == true
+        }
+        let newest = open.enumerated().sorted { a, b in
+            let x = L06MessagesLiveTime.date(a.element.lastMessageAt), y = L06MessagesLiveTime.date(b.element.lastMessageAt)
+            switch (x, y) {
+            case let (x?, y?): return x != y ? x > y : a.offset < b.offset
+            case (.some, .none): return true
+            case (.none, .some): return false
+            case (.none, .none): return a.offset < b.offset
+            }
+        }.map(\.element).prefix(max(0, limit))
+        // The list carries no block flag: the newest page of each listed chat does. A chat whose page cannot be read
+        // stays listed; its send reads the page again and goes nowhere if it is blocked.
+        let blocked: Set<Int> = await withTaskGroup(of: Int?.self) { group in
+            for row in newest {
+                let id = row.id
+                group.addTask { @MainActor in
+                    guard let page = try? await reader.messagingMessages(conversationID: id, cursor: 0) else { return nil }
+                    return page.blocked == true || page.blockedByMe == true ? id : nil
+                }
+            }
+            var out = Set<Int>()
+            for await id in group { if let id { out.insert(id) } }
+            return out
+        }
+        guard still(captured) else { throw APIError.unauthorized }
+        return newest.filter { !blocked.contains($0.id) }.map(Self.chat)
+    }
+
+    func searchChats(_ query: String) async throws -> [U3SendToChatChat] { [] }
+
+    static func chat(_ row: MessagingConversation) -> U3SendToChatChat {
+        let name = (row.counterparty?.nickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let picture = IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar).map { U3SendToChatPicture.remote($0) }
+        return U3SendToChatChat(id: String(row.id), name: name.isEmpty ? cheinLiveText("chein.live.player.fallbackName") : name,
+                                isGroup: row.kind == .group, picture: picture)
+    }
+
+    /// The only place Core names a team chat: `supportsGroupPolls` with a `team_<id>` bizKey (as `U3ChatLiveAdapter`).
+    static func isTeam(_ row: MessagingConversation?) -> Bool {
+        guard let row, row.kind == .group else { return false }
+        return row.supportsGroupPolls && (row.counterparty?.bizKey ?? "").hasPrefix("team_")
+    }
+
+    /// The page makes a lowercased UUID; Core's `client_message_id` is the same 32 hex digits without dashes.
+    static func wireID(_ pageID: String) -> String? {
+        let raw = pageID.lowercased().replacingOccurrences(of: "-", with: "")
+        guard raw.count == 32, raw.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        return raw
+    }
+
+    // MARK: Sending (one chat at a time; the page sends its chats one after the other)
+
+    func send(_ message: U3SendToChatOutgoing) async -> U3SendToChatOutcome {
+        sync()
+        guard let session, session.account != nil, let id = Int(message.conversationID), id > 0,
+              let wire = Self.wireID(message.clientID) else { return .failed }
+        if retired.contains(message.clientID) { return .timedOut }
+        guard !inFlight.contains(id) else { return .failed }
+        inFlight.insert(id)
+        defer { inFlight.remove(id) }
+        let captured = sessionKey
+
+        let topic: Int?
+        let text: String
+        let note = message.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        switch message.payload {
+        case .route(let raw):
+            guard let value = Int(raw), value > 0 else { return .failed }
+            topic = value
+            text = note
+        case .text(let line):
+            topic = nil
+            text = [line.trimmingCharacters(in: .whitespacesAndNewlines), note].filter { !$0.isEmpty }.joined(separator: "\n")
+        case .card, .picture:
+            // No Core call sends an event / club card, or a picture the page holds (bundled or an earlier URL).
+            return .failed
+        }
+        var state = progress[message.clientID] ?? Progress(cardDone: topic == nil, textDone: text.isEmpty, text: text, textWireID: nil)
+        guard !state.cardDone || !state.textDone else { return .sent }
+
+        if rows[id] == nil, let list = try? await session.messagingReader.messagingConversations() {
+            guard still(captured) else { return .failed }
+            rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        }
+        let row = rows[id]
+        guard let row, IMConversationReplyPolicy(conversationID: id, conversation: row).permitsReply, row.kind != .system else { return .failed }
+        // A route card from inside a game never goes into a team chat; a theme shared by hand from its page may.
+        if topic != nil, message.kind != .theme, Self.isTeam(row) { return .failed }
+
+        // A fresh newest page: the text sender may only send after a current-account history read, and it re-checks
+        // the block flags. Nothing has been sent if this fails.
+        guard let page = try? await session.messagingReader.messagingMessages(conversationID: id, cursor: 0), still(captured) else {
+            return state.textWireID == nil && !state.cardDone ? .failed : .timedOut
+        }
+        if page.blocked == true || page.blockedByMe == true { return .failed }
+
+        // The text sender keeps one open message per chat; if it is busy the card does not go out alone either.
+        if !state.textDone, state.textWireID == nil {
+            guard let sender = session.messageSender(for: id) else { return .failed }
+            switch sender.visibleState {
+            case .sending, .outcomeUnknown, .closed: return .failed
+            default: break
+            }
+        }
+
+        if !state.cardDone, let topic {
+            let outcome = await sendCard(topic: topic, wire: wire, conversationID: id, captured: captured)
+            guard outcome == .sent else { return outcome }
+            state.cardDone = true
+            progress[message.clientID] = state
+        }
+        if !state.textDone {
+            let outcome = await sendText(&state, pageID: message.clientID, conversationID: id, captured: captured)
+            progress[message.clientID] = state
+            guard outcome == .sent else { return outcome }
+            state.textDone = true
+        }
+        progress[message.clientID] = state
+        return .sent
+    }
+
+    private func sendCard(topic: Int, wire: String, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
+        guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return .failed }
+        let authorized: () -> Bool = { [weak self] in self?.still(captured) ?? false }
+        switch owner.visibleState {
+        case .outcomeUnknown(.send(let intent)) where intent.clientMessageID == wire:
+            // A retry of this same card: the receipt first; the same id goes out again only on a miss.
+            if owner.canRecoverRoute { await owner.recoverRoute() }
+            if case .outcomeUnknown = owner.visibleState { await owner.retryUnchanged() }
+            return finishCard(owner, wire: wire, conversationID: id)
+        case .rejected(.send(let intent)) where intent.clientMessageID == wire:
+            await owner.retryUnchanged()
+            return finishCard(owner, wire: wire, conversationID: id)
+        case .idle, .acknowledged:
+            break
+        default:
+            // Something else is open on this chat (its own screen): nothing is sent from here.
+            return .failed
+        }
+        if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {
+            await owner.reviewRoute(topicID: topic)
+            guard authorized(), case .reviewing = owner.visibleState, let source = owner.selectedRouteShareSource,
+                  let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .route(topicID: source.topicID), clientMessageID: wire),
+                  owner.review(.send(intent)) else {
+                owner.cancelReview()
+                return .failed
+            }
+        } else {
+            guard let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .route(topicID: topic), clientMessageID: wire),
+                  owner.review(.send(intent)) else { return .failed }
+        }
+        _ = ledger.begin(owner: self.owner, conversation: String(id), id: wire)
+        await owner.confirm(stillAuthorized: authorized)
+        guard authorized() else { return .timedOut }
+        return finishCard(owner, wire: wire, conversationID: id)
+    }
+
+    private func finishCard(_ owner: IMExpandedCoordinator, wire: String, conversationID id: Int) -> U3SendToChatOutcome {
+        switch owner.visibleState {
+        case .acknowledged(.sent(_)):
+            owner.finishRouteResult()
+            complete(wire, conversationID: id)
+            return .sent
+        case .reviewing:
+            owner.cancelReview()
+            return .failed
+        case .rejected, .closed, .idle:
+            return .failed
+        default:
+            // Submitting or unknown: no answer, so not confirmed (never sent, never failed).
+            return .timedOut
+        }
+    }
+
+    /// `MessageActionCoordinator.sendNew` makes the text's client id itself. Once the text started, that id is kept with
+    /// the page id: a retry uses `retry` (send-receipt first, then the same id), and when the engine no longer holds it the
+    /// receipt is only read. The text is never started a second time for the same page id.
+    private func sendText(_ state: inout Progress, pageID: String, conversationID id: Int, captured: String) async -> U3SendToChatOutcome {
+        guard let session, let sender = session.messageSender(for: id), let identity = session.messagingReader.identity else { return .failed }
+        if let wire = state.textWireID {
+            if sender.pendingClientMessageID == wire {
+                switch sender.visibleState {
+                case .acknowledged:
+                    complete(wire, conversationID: id)
+                    return .sent
+                case .sending:
+                    return .timedOut
+                case .outcomeUnknown, .rejected:
+                    let ok = await sender.retry(conversationReady: true, expectedIdentity: identity)
+                    guard still(captured) else { return .timedOut }
+                    return textOutcome(sender, ok: ok, wire: wire, conversationID: id)
+                case .idle, .closed:
+                    return .failed
+                }
+            }
+            return await readText(state.text, wire: wire, conversationID: id, captured: captured) == true ? .sent : .timedOut
+        }
+        let before = sender.pendingClientMessageID
+        let ok = await sender.sendNew(state.text, conversationReady: true, expectedIdentity: identity)
+        // sendNew makes a new client id only when the message actually started.
+        guard let wire = sender.pendingClientMessageID, wire != before else { return .failed }
+        state.textWireID = wire
+        _ = ledger.begin(owner: owner, conversation: String(id), id: wire)
+        guard still(captured) else { return .timedOut }
+        return textOutcome(sender, ok: ok, wire: wire, conversationID: id)
+    }
+
+    private func textOutcome(_ sender: MessageActionCoordinator, ok: Bool, wire: String, conversationID id: Int) -> U3SendToChatOutcome {
+        switch sender.visibleState {
+        case .acknowledged where ok:
+            complete(wire, conversationID: id)
+            return .sent
+        case .rejected, .closed:
+            return .failed
+        default:
+            return .timedOut
+        }
+    }
+
+    /// Read-only `api/im/send-receipt` for a text. nil when it could not be read.
+    private func readText(_ text: String, wire: String, conversationID id: Int, captured: String) async -> Bool? {
+        guard let session, let identity = session.messagingReader.identity,
+              let intent = try? MessageTextIntent(conversationID: id, content: text, clientMessageID: wire) else { return nil }
+        let found: MessagingMessage?
+        do {
+            found = try await session.messageWriter.readSent(intent, expectedIdentity: identity)
+        } catch {
+            return nil
+        }
+        guard still(captured) else { return nil }
+        if found != nil { complete(wire, conversationID: id) }
+        return found != nil
+    }
+
+    private func complete(_ wire: String, conversationID id: Int) {
+        if let receipt = ledger.pending(owner: owner, conversation: String(id)).first(where: { $0.id == wire }) {
+            _ = ledger.complete(receipt)
+        }
+    }
+
+    /// After a timeout: reads the receipts only. True when every part is on the server, nil when that is not known.
+    func arrived(_ message: U3SendToChatOutgoing) async -> Bool? {
+        sync()
+        guard let session, let id = Int(message.conversationID), let wire = Self.wireID(message.clientID),
+              var state = progress[message.clientID] else { return nil }
+        let captured = sessionKey
+        if !state.cardDone {
+            guard let owner = session.imExpandedCoordinator(for: id), case .outcomeUnknown(.send(let intent)) = owner.visibleState,
+                  intent.clientMessageID == wire, owner.canRecoverRoute else { return nil }
+            await owner.recoverRoute()
+            guard still(captured), case .acknowledged(.sent(_)) = owner.visibleState else { return nil }
+            owner.finishRouteResult()
+            complete(wire, conversationID: id)
+            state.cardDone = true
+            progress[message.clientID] = state
+        }
+        if !state.textDone {
+            guard let textWire = state.textWireID,
+                  await readText(state.text, wire: textWire, conversationID: id, captured: captured) == true else { return nil }
+            state.textDone = true
+            progress[message.clientID] = state
+            // Settle the chat's own sender: its retry reads the same receipt first and does not post again.
+            if let sender = session.messageSender(for: id), sender.pendingClientMessageID == textWire,
+               sender.visibleState == .outcomeUnknown, let identity = session.messagingReader.identity {
+                _ = await sender.retry(conversationReady: true, expectedIdentity: identity)
+            }
+        }
+        return true
+    }
+}
+
+// MARK: - u3 chat-photos (U3ChatPhotosData)
+
+/// 照片 over the message reader: the newest page, then older pages (`MessagingHistory` checks every page and keeps the
+/// cursor). Pictures are read through `socialMessageMediaReader` as `U3ChatLiveAdapter.picture` does. Withheld and
+/// recalled messages carry no picture (`SocialMessageMedia` needs a visible payload); when the newest page says this
+/// account blocked the other person, nothing they sent is shown. No total: the server has no media list.
+@MainActor
+final class U3ChatPhotosLive: U3ChatPhotosData {
+    private weak var session: AppSession?
+    private var key: String?
+    private var histories: [Int: MessagingHistory] = [:]
+    private var peerBlocked: [Int: Bool] = [:]
+    private var blockedSenders: Set<String> = []
+    private var media: [String: SocialMessageMedia] = [:]
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    private var sessionKey: String { session?.messagingViewIdentity ?? "" }
+
+    private func sync() {
+        let now = sessionKey
+        guard key != now else { return }
+        key = now
+        histories = [:]
+        peerBlocked = [:]
+        blockedSenders = []
+        media = [:]
+    }
+
+    private func still(_ captured: String) -> Bool { session?.account != nil && sessionKey == captured }
+
+    func photosSource(conversationID: String) -> (any U3ChatPhotosSource)? {
+        sync()
+        guard let id = Int(conversationID), id > 0, let session, session.account != nil,
+              session.messagingReader.identity != nil else { return nil }
+        let captured = sessionKey
+        return U3ChatPhotosMessagesSource(loaded: [], fetchOlder: { [weak self] before, _ in
+            guard let self else { throw CancellationError() }
+            return try await self.batch(conversationID: id, before: before, captured: captured)
+        })
+    }
+
+    func blockedSenderIDs() -> Set<String> {
+        sync()
+        return blockedSenders
+    }
+
+    func batch(conversationID id: Int, before: String?, captured: String) async throws -> U3ChatPhotosMessageBatch {
+        sync()
+        guard still(captured), let session else { throw APIError.unauthorized }
+        let reader: MessagingSessionReader = session.messagingReader
+        var history: MessagingHistory
+        let page: MessagingPage
+        if let before {
+            guard let cursor = Int(before), let held = histories[id] else { throw APIError.invalidRequest }
+            history = held
+            page = try await reader.messagingMessages(conversationID: id, cursor: cursor)
+            guard still(captured) else { throw APIError.unauthorized }
+            try history.prepend(page, requestedCursor: cursor)
+        } else {
+            history = MessagingHistory(conversationID: id)
+            page = try await reader.messagingMessages(conversationID: id, cursor: 0)
+            guard still(captured) else { throw APIError.unauthorized }
+            try history.replace(with: page)
+            if let blockedByMe = page.blockedByMe { peerBlocked[id] = blockedByMe }
+        }
+        histories[id] = history
+        let accountID = session.account?.id ?? 0
+        let hideOthers = peerBlocked[id] == true
+        let messages: [U3ChatPhotosMessage] = page.messages.map { message in
+            let senderID = message.senderID ?? 0
+            let mine = accountID > 0 && senderID == accountID
+            if hideOthers && !mine && senderID > 0 { blockedSenders.insert(String(senderID)) }
+            var content: U3ChatPhotosMessage.Content = .other
+            let at = L06MessagesLiveTime.date(message.createdAt)
+            if !(hideOthers && !mine), at != nil, let item = try? SocialMessageMedia(message: message) {
+                media["\(id):\(message.id)"] = item
+                content = .picture(.message(conversationID: String(id), messageID: String(message.id)), width: nil, height: nil)
+            }
+            return U3ChatPhotosMessage(id: String(message.id), senderID: String(senderID), senderName: message.senderName ?? "",
+                                       isMine: mine, sentAt: at ?? .distantPast, content: content)
+        }
+        let older: String? = history.hasMore ? history.nextCursor.map(String.init) : nil
+        return U3ChatPhotosMessageBatch(messages: messages, olderCursor: older)
+    }
+
+    func pictureData(conversationID: String, messageID: String) async -> Data? {
+        sync()
+        guard let session, let identity = session.messagingReader.identity,
+              let item = media["\(conversationID):\(messageID)"] else { return nil }
+        let captured = sessionKey
+        guard let bytes = try? await session.socialMessageMediaReader.image(item, expectedIdentity: identity), still(captured) else { return nil }
+        return bytes
+    }
+}
+
 @MainActor
 enum L06MessagesLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any L06MessagesData).self, L06MessagesLive(session: session))
         CheinData.register((any U3ChatLiveData).self, U3ChatLiveAdapter(session: session))
+        CheinData.register((any U3SendToChatData).self, U3SendToChatLive(session: session))
+        CheinData.register((any U3ChatPhotosData).self, U3ChatPhotosLive(session: session))
     }
 }
 
