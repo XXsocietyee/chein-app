@@ -238,13 +238,14 @@ struct MeetupAlbum: Hashable, Sendable {
         photos.contains { ($0.urlExpiresAt ?? .distantFuture) <= now }
     }
 
-    /// The next page appended, without duplicates.
-    func appending(_ rows: [MeetupAlbumPhoto], hasMore: Bool) -> MeetupAlbum {
+    /// The next page appended, without duplicates. `advance: false` re-reads a page already counted (after a removal
+    /// shifted the server's pages) and keeps the page number.
+    func appending(_ rows: [MeetupAlbumPhoto], hasMore: Bool, advance: Bool = true) -> MeetupAlbum {
         var next = self
         let known = Set(photos.map(\.id))
         next.photos += rows.filter { !known.contains($0.id) }
         next.hasMore = hasMore
-        next.nextPage += 1
+        if advance { next.nextPage += 1 }
         return next
     }
 

@@ -41,6 +41,10 @@ struct MeetupAlbumPage: View {
     @State private var adding: MeetupAlbumAddItem?
     @State private var pageSheet: MeetupAlbumPageSheet?
     @State private var loadingMore = false
+    /// A photo tapped while its signed link had run out: opened once the reload is done.
+    @State private var pendingOpen: (id: String, filter: String?)?
+    /// Pages go by number: after a removal the next page starts one photo later, so re-read the last page first.
+    @State private var removedSinceMore = false
     @State private var barTitle = false
     @State private var reloads = 0
     @State private var successTick = 0
@@ -264,12 +268,17 @@ struct MeetupAlbumPage: View {
     // MARK: viewer and add
 
     private func open(_ photo: MeetupAlbumPhoto, in list: [MeetupAlbumPhoto]) {
-        // Signed links last 10 minutes: reload first when they have run out.
+        // Signed links last 10 minutes: reload first when they have run out, then open the same photo.
         if album?.needsReload(now: Date()) == true {
+            pendingOpen = (photo.id, filter)
             reloads += 1
             return
         }
-        let item = MeetupAlbumViewerItem(start: photo.id, ids: list.map(\.id))
+        present(photo.id, ids: list.map(\.id))
+    }
+
+    private func present(_ id: String, ids: [String]) {
+        let item = MeetupAlbumViewerItem(start: id, ids: ids)
         if zoomAvailable {
             viewing = item
         } else {
@@ -300,14 +309,17 @@ struct MeetupAlbumPage: View {
     @ViewBuilder private func addSheet(_ item: MeetupAlbumAddItem) -> some View {
         if let source, let album {
             MeetupAlbumAdd(meetup: item.meetup, source: source, remaining: MeetupAlbumLimits.remaining(alreadyAdded: album.mineCount),
-                           preset: MeetupAlbumAdd.Preset(state: state)) { added in
+                           preset: MeetupAlbumAdd.Preset(state: state), onAdded: { added in
                 guard var next = self.album else { return }
                 next.photos.append(contentsOf: added)
                 self.album = next
                 filter = nil
                 successTick += 1
                 session.say(CheinCopy(zh: "已加 \(added.count) 张", en: "Added \(added.count)"))
-            }
+            }, onInterrupted: {
+                // A photo may have reached the server after the sheet closed: read the album again.
+                reloads += 1
+            })
             .environment(\.cheinLang, lang)
         }
     }
@@ -317,12 +329,26 @@ struct MeetupAlbumPage: View {
     private func load() async {
         let src = source ?? MeetupAlbumSources.current(state: state)
         source = src
+        let hadAlbum = album != nil && phase == .ready
         if album == nil { phase = .loading }
-        switch await src.load(activityID: activityID) {
+        let result = await src.load(activityID: activityID)
+        // A reload that fails keeps the album on screen.
+        if hadAlbum, case .failed = result {
+            pendingOpen = nil
+            session.say(CheinCopy(zh: "没刷新成功，稍后再试", en: "Couldn't refresh. Try again later"))
+            return
+        }
+        switch result {
         case .ready(let value):
             album = value
+            removedSinceMore = false
             phase = .ready
             presetReviewState(value)
+            if let pending = pendingOpen {
+                pendingOpen = nil
+                let list = value.photos(by: pending.filter)
+                if list.contains(where: { $0.id == pending.id }) { present(pending.id, ids: list.map(\.id)) }
+            }
         case .notParticipant(let meetup):
             meetupHint = meetup
             phase = .notParticipant
@@ -336,7 +362,17 @@ struct MeetupAlbumPage: View {
         guard let source, let current = album, current.hasMore, !loadingMore else { return }
         loadingMore = true
         defer { loadingMore = false }
-        if case .rows(let rows, let more) = await source.more(activityID: current.meetup.id, pageNum: current.nextPage) {
+        if removedSinceMore, current.nextPage > 2 {
+            // Removed photos shift every later photo forward: re-read the last page so none is skipped.
+            if case .rows(let rows, _) = await source.more(activityID: current.meetup.id, pageNum: current.nextPage - 1) {
+                album = album?.appending(rows, hasMore: true, advance: false)
+                removedSinceMore = false
+            } else {
+                return
+            }
+        }
+        guard let next = album else { return }
+        if case .rows(let rows, let more) = await source.more(activityID: next.meetup.id, pageNum: next.nextPage) {
             album = album?.appending(rows, hasMore: more)
         }
     }
@@ -372,6 +408,7 @@ struct MeetupAlbumPage: View {
             let next = current.removing(photo.id, filter: filter)
             album = next.album
             filter = next.filter
+            removedSinceMore = true
             viewing = nil
             successTick += 1
             session.say(kind.doneLine)

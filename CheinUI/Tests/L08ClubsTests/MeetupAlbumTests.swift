@@ -386,3 +386,37 @@ private func meetupAlbumJPEGWithLocation() -> Data? {
     let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
     #expect((properties[kCGImagePropertyPixelWidth] as? Int) == 32)
 }
+
+// MARK: review @ d2cd4810c
+
+@Test func meetupAlbumReReadingAPageAfterARemovalKeepsThePageNumber() {
+    var album = MeetupAlbumFixture.album()
+    album.hasMore = true
+    album.nextPage = 3
+    let reread = album.appending([MeetupAlbumFixture.photo("p9", by: "u-a"), MeetupAlbumFixture.photo("p51", by: "u-a")],
+                                 hasMore: true, advance: false)
+    #expect(reread.nextPage == 3)
+    #expect(reread.photos.map(\.id).suffix(1) == ["p51"])
+    #expect(reread.photos.count == 10)
+}
+
+@Test func meetupAlbumStagedCopiesAreDeleted() throws {
+    let jpeg = try #require(meetupAlbumJPEGWithLocation())
+    let first = try MeetupAlbumExport.stage(jpeg, id: "test-a")
+    let second = try MeetupAlbumExport.stage(jpeg, id: "test-b")
+    #expect(FileManager.default.fileExists(atPath: first.path))
+    MeetupAlbumExport.discard(first)
+    #expect(FileManager.default.fileExists(atPath: first.path) == false)
+    #expect(FileManager.default.fileExists(atPath: second.path))
+    MeetupAlbumExport.clearStaged()
+    #expect(FileManager.default.fileExists(atPath: second.path) == false)
+    #expect(FileManager.default.fileExists(atPath: MeetupAlbumExport.stagingFolder.path) == false)
+}
+
+@Test func meetupAlbumDiscardNeverTouchesFilesOutsideTheStagingFolder() throws {
+    let outside = FileManager.default.temporaryDirectory.appendingPathComponent("meetup-album-test-outside.jpg")
+    try Data([1, 2, 3]).write(to: outside)
+    MeetupAlbumExport.discard(outside)
+    #expect(FileManager.default.fileExists(atPath: outside.path))
+    try? FileManager.default.removeItem(at: outside)
+}

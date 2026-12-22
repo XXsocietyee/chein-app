@@ -63,6 +63,8 @@ struct MeetupAlbumAdd: View {
     let remaining: Int
     let preset: Preset
     let onAdded: @MainActor ([MeetupAlbumPhoto]) -> Void
+    /// Closed while a photo was still on its way: it may have reached the server, so the album reloads.
+    var onInterrupted: (@MainActor () -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
@@ -210,6 +212,8 @@ struct MeetupAlbumAdd: View {
                                 .font(.chein(.title3, weight: .semibold))
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(on ? CheinPaper.onPrimary : CheinPaper.ink, on ? CheinPaper.primary : CheinPaper.ink)
+                                // A soft dark edge so the empty circle still shows on a bright photo.
+                                .shadow(color: CheinPaper.ground.opacity(0.55), radius: 1.5)
                                 .padding(10)
                                 .accessibilityHidden(true)
                         }
@@ -382,6 +386,8 @@ struct MeetupAlbumAdd: View {
     private func start() async {
         guard !didStart else { return }
         didStart = true
+        // Leftovers from a sheet the system closed (app killed mid-upload).
+        MeetupAlbumExport.clearStaged()
         #if DEBUG
         if source is MeetupAlbumSample {
             candidates = MeetupAlbumSample.day.enumerated().map { i, d in
@@ -474,6 +480,8 @@ struct MeetupAlbumAdd: View {
                 let result = await source.upload(outgoing, activityID: meetup.id) { p in
                     if case .sending = queue?.items.first(where: { $0.id == id })?.phase { queue?.set(id, .sending(p)) }
                 }
+                // The upload copy is not kept: delete it whatever the result (retry exports again).
+                MeetupAlbumExport.discard(outgoing.file)
                 switch result {
                 case .done(let photo): queue?.set(id, .done(photo))
                 case .tooLarge: queue?.set(id, .tooLarge)
@@ -489,6 +497,7 @@ struct MeetupAlbumAdd: View {
                 resultTick += 1
                 onAdded(q.added)
                 queue = nil
+                MeetupAlbumExport.clearStaged()
                 dismiss()
             }
         }
@@ -525,13 +534,20 @@ struct MeetupAlbumAdd: View {
         guard let size = MeetupAlbumExport.pixelSize(jpeg),
               MeetupAlbumLimits.accepts(bytes: jpeg.count, width: size.width, height: size.height) else { return .tooLarge }
         guard let url = try? MeetupAlbumExport.stage(jpeg, id: "\(meetup.id)-\(id)") else { return .unreadable }
-        staged[id] = url
+        // A small copy for the row's thumbnail; it goes when the sheet closes.
+        if staged[id] == nil, let small = MeetupAlbumExport.cleanJPEG(jpeg, maxPixel: 240),
+           let thumbURL = try? MeetupAlbumExport.stage(small, id: "\(meetup.id)-\(id)-row") {
+            staged[id] = thumbURL
+        }
         return .ready(MeetupAlbumOutgoing(id: "\(id)#\(index)", file: url, takenAt: cleaned.1 ?? item.takenAt))
     }
 
     private func close() {
+        let interrupted = queue?.isRunning == true
         uploadTask?.cancel()
         if let added = queue?.added, !added.isEmpty { onAdded(added) }
+        if interrupted { onInterrupted?() }
+        MeetupAlbumExport.clearStaged()
         dismiss()
     }
 }

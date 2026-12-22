@@ -44,6 +44,18 @@ enum MeetupAlbumExport {
         return (w, h)
     }
 
+    /// Deletes one staged copy (after its upload, whatever the result).
+    static func discard(_ file: URL) {
+        // Only files directly inside the staging folder (a sibling like `meetup-album-x.jpg` shares the prefix).
+        guard file.standardizedFileURL.deletingLastPathComponent().path == stagingFolder.standardizedFileURL.path else { return }
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    /// Deletes every staged copy (sheet closed, or the last upload is done).
+    static func clearStaged() {
+        try? FileManager.default.removeItem(at: stagingFolder)
+    }
+
     /// True when the image data carries a GPS dictionary.
     static func hasLocation(_ data: Data) -> Bool {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -63,9 +75,14 @@ enum MeetupAlbumExport {
         return f.date(from: raw)
     }
 
+    /// Where staged copies live: the app's temporary folder, emptied after each upload and when the sheet closes.
+    static var stagingFolder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("meetup-album", isDirectory: true)
+    }
+
     /// Writes the cleaned JPEG to a private temporary file for the upload task. Nothing goes to Photos.
     static func stage(_ jpeg: Data, id: String) throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("meetup-album", isDirectory: true)
+        let dir = stagingFolder
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let safe = id.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "#", with: "-")
         let url = dir.appendingPathComponent("\(safe).jpg")

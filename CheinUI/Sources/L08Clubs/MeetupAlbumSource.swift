@@ -384,7 +384,10 @@ final class MeetupAlbumSample: MeetupAlbumSource {
             }
             progress(Double(step) / 10)
         }
-        return .done(MeetupAlbumPhoto(id: "up-\(photo.id)", preview: .file(photo.file), original: .file(photo.file), takenBy: Self.me,
+        // The page deletes its staged copy after the upload; the sample keeps its own, as a server would.
+        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("meetup-album-sample-\(UUID().uuidString).jpg")
+        try? FileManager.default.copyItem(at: photo.file, to: kept)
+        return .done(MeetupAlbumPhoto(id: "up-\(photo.id)", preview: .file(kept), original: .file(kept), takenBy: Self.me,
                                       stop: CheinCopy(zh: "聚会那天", en: "Meetup day"), takenAt: photo.takenAt, mine: true, canDelete: true))
     }
 
