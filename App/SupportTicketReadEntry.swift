@@ -47,7 +47,7 @@ import SwiftUI
             let rows = page.list.compactMap(Self.summary)
             return .loaded(SupportRequestPage(items: rows, next: page.has_more ? page.next_cursor : nil))
         } catch {
-            return Self.outcome(error)
+            return SupportRequestsRules.listRead(Self.failure(error))
         }
     }
 
@@ -71,7 +71,8 @@ import SwiftUI
             }
             return .loaded(SupportRequestDetail(summary: summary, texts: texts, steps: steps))
         } catch {
-            return Self.outcome(error)
+            // Review 12-22: a 404 here means this one request is gone (没有找到这条记录), not that the feature is off.
+            return SupportRequestsRules.detailRead(Self.failure(error))
         }
     }
 
@@ -81,10 +82,12 @@ import SwiftUI
                                      createdAt: SupportRequestsRules.date(ticket.create_time, zone: ticket.timezone))
     }
 
-    private static func outcome<T>(_ error: Error) -> SupportRequestsRead<T> {
+    /// `.disabled` is a plain 404 (or a lease that no longer allows the read); `.denied` is 401 / 403 / 409.
+    private static func failure(_ error: Error) -> SupportRequestsFailure {
         switch error as? SupportTicketReadFailure {
-        case .disabled?, .denied?: return .off
-        default: return .failed
+        case .disabled?: return .notOffered
+        case .denied?: return .denied
+        default: return .other
         }
     }
 }

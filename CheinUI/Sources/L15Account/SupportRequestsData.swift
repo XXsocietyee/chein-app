@@ -144,7 +144,19 @@ public enum SupportRequestsRead<Value: Sendable>: Sendable {
     case signedOut
     /// The server does not offer 客服记录 (switch `supportTickets` off → 409, or no read lease): hide, never an error.
     case off
+    /// One request the server does not have (a 404 on the detail read, review 12-22). The list never returns it.
+    case missing
     case failed
+}
+
+/// Why a read failed, from the app's point of view (the adapter maps Core's `SupportTicketReadFailure` onto it).
+public enum SupportRequestsFailure: Sendable, Equatable {
+    /// The route is not there (plain 404 / body code 404) or no lease allows it.
+    case notOffered
+    /// 401 / 403 / 409 `CS_CAPABILITY_NOT_ENABLED`.
+    case denied
+    /// Network, 5xx, malformed answer.
+    case other
 }
 
 @MainActor public protocol SupportRequestsData: AnyObject {
@@ -161,6 +173,21 @@ public enum SupportRequestsRead<Value: Sendable>: Sendable {
 // MARK: Pure rules (tested in CheinUI/Tests/L15AccountTests/SupportRequestsTests.swift)
 
 public enum SupportRequestsRules {
+    /// The list: not offered or denied hides the feature (`.off`, never an error); anything else is an error.
+    public static func listRead<T: Sendable>(_ failure: SupportRequestsFailure) -> SupportRequestsRead<T> {
+        failure == .other ? .failed : .off
+    }
+
+    /// One request, opened from a list that just loaded: a 404 means this request is gone (没有找到这条记录);
+    /// a denial still hides the feature.
+    public static func detailRead<T: Sendable>(_ failure: SupportRequestsFailure) -> SupportRequestsRead<T> {
+        switch failure {
+        case .notOffered: return .missing
+        case .denied: return .off
+        case .other: return .failed
+        }
+    }
+
     /// The same numbers Core accepts (`SupportTicketReadRoute.validNumber`): `CS` or `CK`, then 1–22 of A–Z a–z 0–9 - _.
     static func validNumber(_ value: String) -> Bool {
         guard value.hasPrefix("CS") || value.hasPrefix("CK") else { return false }

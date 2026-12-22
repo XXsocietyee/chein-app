@@ -141,7 +141,7 @@ private struct SupportRequestListScreen: View {
             moreFailed = false
             phase = page.items.isEmpty ? .empty : .normal
         case .signedOut: rows = []; phase = .signedOut
-        case .off: rows = []; phase = .off
+        case .off, .missing: rows = []; phase = .off
         case .failed:
             // A failed refresh keeps the rows already shown.
             if rows.isEmpty { phase = .error } else { hub.say(C("没有刷新，请稍后重试", "Not refreshed. Try again later"), haptic: .warning) }
@@ -159,7 +159,7 @@ private struct SupportRequestListScreen: View {
             rows = SupportRequestsRules.merge(rows, page.items)
             next = page.next
         case .signedOut: phase = .signedOut
-        case .off: phase = .off
+        case .off, .missing: phase = .off
         case .failed: moreFailed = true
         }
     }
@@ -336,6 +336,7 @@ private struct SupportRequestDetailScreen: View {
         case .loaded(let value): detail = value; phase = .normal
         case .signedOut: detail = nil; phase = .signedOut
         case .off: detail = nil; phase = .off
+        case .missing: detail = nil; phase = .missing
         case .failed: if detail == nil { phase = .error } else { hub.say(C("没有刷新，请稍后重试", "Not refreshed. Try again later"), haptic: .warning) }
         }
     }

@@ -65,3 +65,29 @@ import Testing
     #expect(SupportRequestsRules.category("NEW_KIND") == nil)
     #expect(SupportRequestsRules.category(nil) == nil)
 }
+
+/// Review 12-22: a 404 on one request (opened from a list that just loaded) means that request is gone, while on the
+/// list it means the feature is not offered. A denial hides the feature on both.
+@Test func a404OnOneRequestIsMissingButOnTheListItIsOff() {
+    func kind<T>(_ read: SupportRequestsRead<T>) -> String {
+        switch read {
+        case .loaded: "loaded"
+        case .signedOut: "signedOut"
+        case .off: "off"
+        case .missing: "missing"
+        case .failed: "failed"
+        }
+    }
+    let detail404: SupportRequestsRead<SupportRequestDetail> = SupportRequestsRules.detailRead(.notOffered)
+    let detailDenied: SupportRequestsRead<SupportRequestDetail> = SupportRequestsRules.detailRead(.denied)
+    let detailOther: SupportRequestsRead<SupportRequestDetail> = SupportRequestsRules.detailRead(.other)
+    let list404: SupportRequestsRead<SupportRequestPage> = SupportRequestsRules.listRead(.notOffered)
+    let listDenied: SupportRequestsRead<SupportRequestPage> = SupportRequestsRules.listRead(.denied)
+    let listOther: SupportRequestsRead<SupportRequestPage> = SupportRequestsRules.listRead(.other)
+    #expect(kind(detail404) == "missing")
+    #expect(kind(detailDenied) == "off")
+    #expect(kind(detailOther) == "failed")
+    #expect(kind(list404) == "off")
+    #expect(kind(listDenied) == "off")
+    #expect(kind(listOther) == "failed")
+}
