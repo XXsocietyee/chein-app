@@ -27,3 +27,14 @@ import CheinDesign
     #expect(copy.message.zh.contains("对方确认前可以撤回，确认后不能撤回"))
     #expect(copy.message.en.contains("You can withdraw it until they accept. After that it can't be undone."))
 }
+
+// U3 (12-22): club-ai-plan offers 存草稿 only where it does something, and says once that the plans are AI-made.
+
+@Test func aiPlanOffersNoDraftInALiveBuild() {
+    #expect(ClubAIPlanPage.offersDraft(live: true) == false)
+    #expect(ClubAIPlanPage.offersDraft(live: false) == true)
+}
+
+@Test func aiPlanNoteSaysCheckIt() {
+    #expect(ClubAIPlanPage.aiNote.zh == "AI 生成，请核对")
+}

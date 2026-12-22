@@ -2021,23 +2021,51 @@ struct ClubAIPlanPage: View {
         #endif
     }
 
+    /// Results first (U3 12-22): the form collapses to one line (the idea and 换个想法), the plans follow, and one grey
+    /// line says they are AI-made.
     private var result: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08OpGroupTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"), top: CheinSpace.side)
+                collapsedForm
+                    .l08OpRise(0)
+                L08OpGroupTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"), top: CheinRadius.s)
+                L08Foot(copy: Self.aiNote)
                 ForEach(Array(shownPlans.enumerated()), id: \.offset) { index, item in
                     planCard(item)
-                        .l08OpRise(index)
+                        .l08OpRise(index + 1)
                 }
-                L08OpPill(title: CheinCopy(zh: "换个想法", en: "Try another idea"), haptic: .light, outlined: true) {
-                    withAnimation(CheinMotion.push) { phase = "normal" }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
-                .l08OpRise(shownPlans.count)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+    }
+
+    static let aiNote = CheinCopy(zh: "AI 生成，请核对", en: "AI-generated. Please check.")
+
+    /// 存草稿 only without live data (no plan-draft store exists); 用这份发布 opens the real publish flow everywhere.
+    static func offersDraft(live: Bool) -> Bool { !live }
+
+    /// The idea that made these plans on one line, with 换个想法 back to the form (the idea is kept).
+    private var collapsedForm: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Text(idea.trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .truncationMode(.tail)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(Text(CheinCopy(zh: "活动想法：\(idea)", en: "Event idea: \(idea)").text(lang)))
+            L08OpPill(title: CheinCopy(zh: "换个想法", en: "Try another idea"), compact: true, haptic: .light, outlined: true) {
+                withAnimation(CheinMotion.push) { phase = "normal" }
+            }
+            .fixedSize()
+        }
+        .padding(.leading, CheinSpace.side)
+        .padding(.trailing, CheinRadius.s)
+        .padding(.vertical, CheinRadius.xs)
+        .frame(minHeight: CheinHit.minimum)
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
     }
 
     private func planCard(_ item: L08OpPlan) -> some View {
@@ -2061,7 +2089,7 @@ struct ClubAIPlanPage: View {
             }
             HStack(spacing: CheinRadius.xs) {
                 // Live: there is no plan-draft store, so 存草稿 is not offered (it would claim a save).
-                if live == nil {
+                if Self.offersDraft(live: live != nil) {
                     L08OpPill(title: CheinCopy(zh: "存草稿", en: "Save draft"), compact: true, haptic: .light, outlined: true) {
                         session.say(CheinCopy(zh: "已存为草稿", en: "Saved as draft"))
                     }
