@@ -151,7 +151,7 @@ import SwiftUI
     func back(_ original: Opening) {
         guard owns(original), !busy else { return }; review = nil; state = .ready
     }
-    @discardableResult func apply(_ selected: Review, original: Opening, authorization: @escaping @MainActor () -> Bool = { true }) -> Task<Void, Never>? {
+    @discardableResult func apply(_ selected: Review, original: Opening, before: String = "", after: String = "", authorization: @escaping @MainActor () -> Bool = { true }) -> Task<Void, Never>? {
         guard authorization(), owns(original), review?.id == selected.id, [.ready, .saveFailed].contains(state) else { return nil }
         // Claim synchronously before the second owner read. A read never applies by itself.
         let stamp = UUID(); requestID = stamp; state = .applying
@@ -165,7 +165,9 @@ import SwiftUI
                 guard authorization() else { self.close(original); return }
                 let saved: Bool
                 switch original.target {
-                case .storyGap: saved = self.editor.persistExistingStoryChange(selected.draft, lease: original.lease)
+                case .storyGap(let target):
+                    let draft = try target.narrating(selected.draft, before: before, after: after)
+                    saved = self.editor.persistExistingStoryChange(draft, lease: original.lease)
                 case .nodeReference:
                     if ProjectEditPendingMaterials.exactData(selected.draft) == ProjectEditPendingMaterials.exactData(self.editor.draft) { self.close(original); return }
                     saved = self.editor.persistLocalChange(selected.draft, lease: original.lease)

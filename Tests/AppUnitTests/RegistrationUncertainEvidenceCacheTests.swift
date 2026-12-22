@@ -42,6 +42,67 @@ private final class EvidenceCacheReader: ProfileReading {
 }
 
 @MainActor final class RegistrationUncertainEvidenceCacheTests: XCTestCase {
+    private func receipt(_ json: String) throws -> RegistrationCreateResult {
+        try JSONDecoder().decode(RegistrationCreateResult.self, from: Data(json.utf8))
+    }
+
+    private func snapshot(_ json: String) throws -> RegistrationStatusSnapshot {
+        try JSONDecoder().decode(RegistrationStatusSnapshot.self, from: Data(json.utf8))
+    }
+
+    func testZeroDueTicketRequiresMatchingIndependentReadback() throws {
+        let result = try receipt(#"{"registrationId":41,"payableAmount":"0.00","payParams":{}}"#)
+        let confirmed = try snapshot(#"{"id":41,"registrationStatus":2,"paymentStatus":2,"verificationStatus":0}"#)
+        XCTAssertEqual(RegistrationReceiptDisplay(result: result, readback: .received(confirmed)), .zeroDue)
+        XCTAssertEqual(RegistrationReceiptDisplay.statusKey(confirmed), "registration.form.registered")
+        let incomplete: [RegistrationReadbackState] = [
+            .idle, .loading(registrationID: 41), .unavailable(registrationID: 41, issue: .cancelled),
+            .received(try snapshot(#"{"id":42,"registrationStatus":2,"paymentStatus":2}"#)),
+            .received(try snapshot(#"{"id":41,"registrationStatus":1,"paymentStatus":0}"#)),
+            .received(try snapshot(#"{"id":41,"registrationStatus":2}"#)),
+            .received(try snapshot(#"{"id":41,"paymentStatus":2}"#)),
+            .received(try snapshot(#"{"id":41,"registrationStatus":2,"paymentStatus":3}"#)),
+            .received(try snapshot(#"{"id":41,"registrationStatus":99,"paymentStatus":2}"#))
+        ]
+        for state in incomplete {
+            XCTAssertEqual(RegistrationReceiptDisplay(result: result, readback: state), .submitted)
+        }
+    }
+
+    func testTerminalReadbackNeverOffersAnotherTicketOrPaymentHint() throws {
+        let zero = try receipt(#"{"registrationId":41,"payableAmount":0}"#)
+        let priced = try receipt(#"{"registrationId":41,"payableAmount":12}"#)
+        for (json, key) in [
+            (#"{"id":41,"registrationStatus":3,"paymentStatus":2}"#, "registration.form.cancelled"),
+            (#"{"id":41,"registrationStatus":4,"paymentStatus":0}"#, "registration.form.expired"),
+            (#"{"id":41,"registrationStatus":2,"paymentStatus":2,"verificationStatus":1}"#, "orderLifecycle.timeline.verified"),
+            (#"{"id":41,"registrationStatus":2,"paymentStatus":1}"#, "ticketWallet.status.unknown"),
+            (#"{"id":41,"registrationStatus":1,"paymentStatus":2}"#, "ticketWallet.status.unknown")
+        ] {
+            let read = try snapshot(json)
+            XCTAssertEqual(RegistrationReceiptDisplay.statusKey(read), key)
+            for result in [zero, priced] {
+                XCTAssertEqual(RegistrationReceiptDisplay(result: result, readback: .received(read)), .submitted)
+            }
+        }
+    }
+
+    func testPaidOrdersAreDistinctFromMissingAmountAndZeroWithPaymentParameters() throws {
+        let settled = try snapshot(#"{"id":41,"registrationStatus":2,"paymentStatus":2}"#)
+        let pending = try snapshot(#"{"id":41,"registrationStatus":1,"paymentStatus":1}"#)
+        let priced = try receipt(#"{"registrationId":41,"payableAmount":12.5}"#)
+        XCTAssertEqual(RegistrationReceiptDisplay(result: priced, readback: .received(pending)), .awaitingPayment)
+        XCTAssertEqual(RegistrationReceiptDisplay(result: priced, readback: .received(settled)), .paid)
+        for json in [
+            #"{"registrationId":41}"#,
+            #"{"registrationId":41,"payableAmount":null}"#,
+            #"{"registrationId":41,"payableAmount":0,"payParams":{"channel":"APP"}}"#
+        ] {
+            let result = try receipt(json)
+            XCTAssertEqual(RegistrationReceiptDisplay(result: result, readback: .received(settled)), .submitted)
+        }
+    }
+
     private func unknownFlow(_ reader: EvidenceCacheReader) async throws -> (RegistrationUIFlow, EvidenceCacheService) {
         let service = EvidenceCacheService(); service.createError = URLError(.timedOut)
         let coordinator = RegistrationCoordinator(service: service, makeRequestID: { "evidence-fixture-request" })

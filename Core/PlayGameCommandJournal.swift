@@ -17,7 +17,10 @@ public struct PlayPendingGameCommand: Codable, Equatable {
     let payload: Data
     /// The projection session the command was reviewed against.
     public let sessionID: Int
-    init(command: PlayPlayerCommand, session: PlayExperienceSession, sessionID: Int) throws {
+    /// Absent in legacy locks and shared plans. Never infer the old team from a fresh view.
+    public let originalTeamID: Int?
+    init(command: PlayPlayerCommand, session: PlayExperienceSession, sessionID: Int, teamID: Int? = nil) throws {
+        originalTeamID = teamID
         guard sessionID > 0 else { throw PlayExperienceError.persistenceUnavailable }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         authorityEpoch = nil; sharedPlanIdentity = nil

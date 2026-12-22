@@ -142,6 +142,7 @@ extension PlayExperienceService {
     private var journalLease: PlayGameCommandJournalSnapshot?
     private var journalRestored = false
     private var pendingSessionID: Int?
+    private var receiptReads = 0
     private var owner: PlayExperienceSession?
     private var generation: UInt64 = 0
     public init(activityID: Int, service: PlayExperienceService, currentSession: @escaping () -> PlayExperienceSession?,
@@ -164,13 +165,54 @@ extension PlayExperienceService {
                     // its failed projection read; never downgrade it to unknown.
                     try await accept(receipt, session, generation)
                 } else {
-                    try await accept(service.playerReceipt(pending, token: session.token), session, generation)
+                    receiptReads += 1
+                    defer { receiptReads -= 1 }
+                    let result = try await service.playerReceipt(pending, token: session.token)
+                    // A failed overlapping refresh cannot erase proof that this exact write landed.
+                    if generation != self.generation, result.outcome == "APPLIED",
+                       self.pending == pending, session == currentSession(), !Task.isCancelled,
+                       phase == "unknown" || phase == "loading" {
+                        self.receipt = result
+                        if phase == "unknown" { await load() }
+                        return
+                    }
+                    try await accept(result, session, generation)
                 }
                 return
             }
             let value = try await service.playerProjection(activityID: activityID, token: session.token)
-            try check(session, generation); projection = value; phase = "ready"
+            try check(session, generation)
+            if let prior = projection {
+                guard prior.sessionID != value.sessionID || value.revision >= prior.revision else { throw PlayExperienceError.malformed }
+                if prior.sessionID != value.sessionID || prior.teamID != value.teamID { receipt = nil }
+            }
+            projection = value; phase = "ready"
         } catch { fail(error, session, generation) }
+    }
+    /// A foreground read never sends a command, resolves a pending attempt or replaces a different team.
+    private var refreshingTeam = false
+    public func refreshTeam() async {
+        guard !refreshingTeam, !Task.isCancelled, phase == "ready", pending == nil,
+              let session = owner, session == currentSession(), let prior = projection, prior.status == "RUNNING" else { return }
+        refreshingTeam = true
+        defer { refreshingTeam = false }
+        let generation = generation
+        do {
+            let next = try await service.playerProjection(activityID: activityID, token: session.token)
+            try check(session, generation)
+            guard pending == nil, phase == "ready", projection == prior else { return }
+            guard next.sessionID == prior.sessionID, next.teamID == prior.teamID else {
+                projection = nil; receipt = nil; phase = "stale"; issue = .staleSession
+                return
+            }
+            if next.revision > prior.revision { projection = next }
+        } catch {
+            guard self.generation == generation, !Task.isCancelled, phase == "ready", pending == nil else { return }
+            if currentSession() != session || error is PlayExperienceError {
+                projection = nil; receipt = nil
+                fail(error, session, generation)
+            }
+        }
     }
     public func submit(_ command: PlayPlayerCommand) async {
         guard !Task.isCancelled, pending == nil, phase == "ready", projection?.allows(command) == true, owner == currentSession() else { return }
@@ -183,7 +225,7 @@ extension PlayExperienceService {
             // Fence synchronously, then persist the exact envelope before any byte is sent.
             let generation = generation; phase = "submitting"
             do {
-                journalLease = try await journal.recordGameCommand(.init(command: command, session: session, sessionID: sessionID),
+                journalLease = try await journal.recordGameCommand(.init(command: command, session: session, sessionID: sessionID, teamID: projection?.teamID),
                                                                    key: journalKey(session))
             } catch {
                 // Nothing was dispatched. Re-read the journal on next load instead of assuming it is empty.
@@ -203,14 +245,22 @@ extension PlayExperienceService {
         catch { fail(error, session, generation) }
     }
     private func accept(_ receipt: PlayGameReceipt, _ session: PlayExperienceSession, _ generation: UInt64) async throws {
-        try check(session, generation); self.receipt = receipt
+        try check(session, generation)
+        if receipt.outcome != "APPLIED", let applied = self.receipt, applied.outcome == "APPLIED" {
+            try await accept(applied, session, generation)
+            return
+        }
+        self.receipt = receipt
         if receipt.outcome == "PENDING" { phase = "unknown"; return }
         if receipt.outcome == "FAILED" { try await retireJournal(session, generation); pending = nil; pendingSessionID = nil; phase = "rejected"; return }
         // APPLIED receipt alone does not permit subsequent actions against stale revision.
         let value = try await service.playerProjection(activityID: activityID, token: session.token)
         try check(session, generation)
-        guard value.revision >= receipt.revision, value.sessionID == (pendingSessionID ?? projection?.sessionID) else { throw PlayExperienceError.malformed }
+        guard value.revision >= max(receipt.revision, pending?.expectedRevision ?? 0),
+              value.sessionID == (pendingSessionID ?? projection?.sessionID) else { throw PlayExperienceError.malformed }
+        let originalTeam = journalLease?.value.originalTeamID ?? projection?.teamID
         try await retireJournal(session, generation)
+        if originalTeam != value.teamID { self.receipt = nil }
         projection = value; pending = nil; pendingSessionID = nil; phase = "ready"
     }
     private func journalKey(_ session: PlayExperienceSession) -> String { PlayRunStorageKey.make(session: session, scope: .activity(activityID)) }
@@ -243,7 +293,7 @@ extension PlayExperienceService {
     }
     /// Explicit user retry, with frozen command/requestId. No new payload or ID.
     public func retryExact() async {
-        guard phase == "unknown", pending != nil else { return }
+        guard phase == "unknown", pending != nil, receiptReads == 0 else { return }
         // Once applied or failed, only finish the readback/release; there is no command left to send.
         if receipt?.outcome == "APPLIED" || receipt?.outcome == "FAILED" { await recover() }
         else { await sendExact() }

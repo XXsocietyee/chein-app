@@ -75,6 +75,46 @@ import SwiftUI
     }
 }
 
+#if DEBUG
+@MainActor final class StudioIdentityIntakeTests: XCTestCase {
+    func testSeparateConsentAndOnlyTheCanonicalTopicRegistrationWhileSubmitting() throws {
+        let fixture = try IdentityHarness(role: "player")
+        let config = fixture.configuration
+        func make(_ consent: Bool) throws -> URLRequest {
+            try StudioPersonalRegistration.request(name: "演示", card: fixture.syntheticID, consent: consent,
+                configuration: config, token: "unit")
+        }
+        XCTAssertThrowsError(try make(false))
+        let request = try make(true)
+        XCTAssertFalse(StudioPersonalRegistration.accepts(request, configuration: config))
+        XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: config.baseURL))
+        let status = try StudioPersonalRegistration.status(configuration: config, token: "unit")
+        XCTAssertFalse(StudioPersonalRegistration.accepts(status, configuration: config))
+        StudioPersonalRegistration.$intent.withValue(.status) {
+            XCTAssertTrue(StudioPersonalRegistration.accepts(status, configuration: config))
+            XCTAssertFalse(StudioPersonalRegistration.accepts(request, configuration: config))
+            var altered = status
+            altered.httpBody = Data("{ }".utf8)
+            XCTAssertFalse(StudioPersonalRegistration.accepts(altered, configuration: config))
+        }
+        StudioPersonalRegistration.$intent.withValue(.register) {
+            XCTAssertFalse(StudioPersonalRegistration.accepts(status, configuration: config))
+            XCTAssertTrue(StudioPersonalRegistration.accepts(request, configuration: config))
+            var altered = request
+            altered.url = config.baseURL.appendingPathComponent(PublisherIdentityRegistrationWire.statusPath)
+            XCTAssertFalse(StudioPersonalRegistration.accepts(altered, configuration: config))
+            altered = request
+            altered.httpShouldHandleCookies = true
+            XCTAssertFalse(StudioPersonalRegistration.accepts(altered, configuration: config))
+            altered = request
+            altered.httpBody = Data("{}".utf8)
+            XCTAssertFalse(StudioPersonalRegistration.accepts(altered, configuration: config))
+        }
+        XCTAssertFalse(StudioPersonalRegistration.accepts(request, configuration: config))
+    }
+}
+#endif
+
 @MainActor final class PublisherIdentityRegistrationOwnerTests: XCTestCase {
     private func makeOwner(_ h: IdentityHarness) async -> PublisherIdentityRegistrationOwner {
         let owner = PublisherIdentityRegistrationOwner()

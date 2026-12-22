@@ -102,6 +102,47 @@ final class WeatherContextTests: XCTestCase {
         XCTAssertNil(WeatherContext.compose(latitude: 0, longitude: 0, now: now))
     }
 
+    func testRecompositionKeepsOriginalCellAndDoesNotRenewMapReading() throws {
+        let fetched = Date(timeIntervalSince1970: 1_000_000)
+        let later = fetched.addingTimeInterval(WeatherContext.mapFreshFor - 1)
+        let origin = WeatherReadingOrigin(cell: "20:40", fetchedAt: fetched, observedAt: fetched)
+        let context = try XCTUnwrap(WeatherContext.compose(map: ("rain", 0.6), mapOrigin: origin, now: later))
+        XCTAssertEqual(context.observedAt, fetched)
+        XCTAssertEqual(context.recentWeatherCell(at: later), "20:40")
+        XCTAssertNil(context.recentWeatherCell(at: later.addingTimeInterval(1)))
+        XCTAssertNil(context.recentWeatherCell(at: fetched.addingTimeInterval(-1)))
+        XCTAssertFalse(context.guideFacts.values.contains("20:40"))
+        let remote = WeatherReadingOrigin(cell: "21:40", fetchedAt: fetched, observedAt: fetched)
+        XCTAssertNotEqual(context, WeatherContext.compose(map: ("rain", 0.6), mapOrigin: remote, now: later))
+        XCTAssertNil(WeatherContext.compose(map: ("rain", 0.6), now: later)?.recentWeatherCell(at: later))
+        let topic = WeatherContext.compose(environmentWeather: "rain", map: ("rain", 0.6), mapOrigin: origin, now: later)
+        XCTAssertNil(topic?.recentWeatherCell(at: later))
+    }
+
+    func testAppleWeatherNeedsBothFreshTimestampsAndTheSameCellForMixedAttribution() throws {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let old = now.addingTimeInterval(-WeatherContext.mapFreshFor)
+        let future = now.addingTimeInterval(1)
+        let map = WeatherReadingOrigin(cell: "20:40", fetchedAt: now, observedAt: now)
+        func device(_ observed: Date, _ fetched: Date, cell: String = "20:40") -> DeviceWeatherReading {
+            .init(kind: .storm, temperatureCelsius: 18, isDaylight: false,
+                  origin: .init(cell: cell, fetchedAt: fetched, observedAt: observed))
+        }
+        let apple = try XCTUnwrap(WeatherContext.compose(device: device(now.addingTimeInterval(-20), now), now: now))
+        XCTAssertTrue(apple.usesAppleWeather)
+        XCTAssertEqual(apple.observedAt, now.addingTimeInterval(-20))
+        XCTAssertEqual(apple.recentWeatherCell(at: now), "20:40")
+        for sample in [device(now, old), device(old, now), device(future, now), device(now, future)] {
+            XCTAssertNil(WeatherContext.compose(device: sample, now: now)?.recentWeatherCell(at: now))
+        }
+        for sample in [device(now, old), device(now, now, cell: "21:40"),
+                       DeviceWeatherReading(kind: .clear, temperatureCelsius: 20, isDaylight: true)] {
+            let mixed = try XCTUnwrap(WeatherContext.compose(map: ("rain", 0.5), device: sample, mapOrigin: map, now: now))
+            XCTAssertTrue(mixed.usesAppleWeather)
+            XCTAssertNil(mixed.recentWeatherCell(at: now))
+        }
+    }
+
     func testMapWeatherExpiresInTenMinutesAndEnvironmentInThirty() {
         let at = Date(timeIntervalSince1970: 1_000_000)
         let map = WeatherContext(kind: .rain, daypart: .night, source: .mapAmbience, observedAt: at)

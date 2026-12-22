@@ -130,7 +130,10 @@ import QuestifyCore
     }
 
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
-        guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
+        // city-play: a station the live read shows as locked (spectator, ended run, route lock) opens no page.
+        guard let session, stationID > 0, let runtime = session.playExperience(for: Self.core(scope)),
+              runtime.snapshot.map({ QuestRuntime.liveStation(nodeID: stationID, in: $0).map { !$0.locked } ?? false }) ?? true
+        else { return nil }
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
     }
 
@@ -312,30 +315,31 @@ import QuestifyCore
         runtime.snapshot.map { read($0, scope: scope, runtime: runtime) }
     }
 
-    private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
+    static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
-        let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
-            // MP utils/game-shell.js lead: story, then hook, then description. Seed labels stay hidden.
-            let story: String = node.playerLead ?? ""
-            let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
-            let options: [L19PlayOption] = node.validationMethod == 3
+        let stations: [L19PlayStation] = snapshot.visibleNodes.compactMap { (node: PlayNode) -> L19PlayStation? in
+            // city-play: the live read decides lock, story and pass text (QuestRuntime.liveStation). Its story is MP
+            // utils/game-shell.js lead (story, then hook, then description; seed labels hidden), only while readable.
+            guard let live = QuestRuntime.liveStation(nodeID: node.id, in: snapshot) else { return nil }
+            let task: PlayNodeTask = live.task
+            let options: [L19PlayOption] = !live.locked && node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
             return L19PlayStation(
                 id: node.id,
                 name: node.playerName ?? "",
                 address: Self.trimmed(node.address) ?? "",
-                story: story,
-                passed: Self.trimmed(node.passText) ?? "",
-                done: snapshot.isDone(node),
-                locked: snapshot.isLocked(node),
+                story: live.story ?? "",
+                passed: live.passed ?? "",
+                done: live.done,
+                locked: live.locked,
                 lockReason: Self.trimmed(snapshot.lockReason(node)),
                 task: Self.task(task),
-                question: Self.trimmed(node.question) ?? "",
+                question: live.locked ? "" : Self.trimmed(node.question) ?? "",
                 options: options,
                 needsArrival: task == .answer && (node.needScan == true || node.needGPS == true),
                 arrived: node.arrived == true,
-                kit: Self.needsStationPage(node, task: task, mode: result.mode),
+                kit: !live.locked && Self.needsStationPage(node, task: task, mode: result.mode),
                 closed: Self.closedReason(node) != nil,
                 closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),

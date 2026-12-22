@@ -84,11 +84,13 @@ private enum ModelPreviewSynthetic {
             assetID: id, approvedOrigins: ["https://owner-model.example.test"], expiresAt: Date().addingTimeInterval(duration))
         try root.ownMediaModelPreviewSelection.replace(assetID: id, with: value); return value
     }
-    func model(_ s: AppSession) -> OwnMediaModelPreviewModel {
+    func model(_ s: AppSession, waitForDisplayExpiry: OwnMediaModelPreviewModel.DisplayWait? = nil)
+        -> OwnMediaModelPreviewModel {
         let access = OwnMediaModelPreviewAccess(sourceRevision: s.ownMediaModelPreviewAccess.sourceRevision, makeReader: { [unowned self] asset in
             made += 1; return s.makeOwnMediaModelPreviewReader(asset, metadata: metadata, modelReader: bytes)
         })
-        return .init(asset: asset, access: access, currentAsset: { [unowned self] in rowBox.row }, notifications: notes, decode: { [unowned self] _ in
+        return .init(asset: asset, access: access, currentAsset: { [unowned self] in rowBox.row },
+                     notifications: notes, waitForDisplayExpiry: waitForDisplayExpiry, decode: { [unowned self] _ in
             decodes += 1
             if decodeWait { decodeWait = false; return try await withCheckedThrowingContinuation { decodePending = $0 } }
             return SCNScene()
@@ -215,20 +217,53 @@ private enum ModelPreviewSynthetic {
     }
     func testPerAssetExpiryClearsViewportAndDoesNotLogOut() async throws {
         let f = try host(), s = await f.boot(); try f.listGrant(s); let grant = try f.grant(s, duration: 0.5), other = try f.grant(s, id: 10)
-        let model = f.model(s); model.appear(foreground: true); await model.open()?.value; if let id = model.presentation { model.rotate(id, operation: model.controlRevision) }
-        try await Task.sleep(nanoseconds: 600_000_000); XCTAssertTrue(grant.revoked); XCTAssertFalse(other.revoked); XCTAssertNil(model.presentation)
+        var scheduled: ContinuousClock.Instant?
+        let model = f.model(s, waitForDisplayExpiry: { deadline in
+            scheduled = deadline
+            try await ContinuousClock().sleep(until: deadline)
+        })
+        model.appear(foreground: true); await model.open()?.value; if let id = model.presentation { model.rotate(id, operation: model.controlRevision) }
+        try await Task.sleep(nanoseconds: 600_000_000);
+        XCTAssertEqual(scheduled, grant.clientDeadline); XCTAssertTrue(grant.revoked); XCTAssertFalse(other.revoked); XCTAssertNil(model.presentation)
         XCTAssertGreaterThan(f.devices.first?.stops ?? 0, 0); XCTAssertEqual(f.vault.token, "synthetic-model-preview")
         XCTAssertFalse(model.available); XCTAssertEqual(model.phase, .idle)
         XCTAssertNil(model.open()); XCTAssertEqual(s.account?.id, 7)
     }
     func testDisplayWindowExpiryKeepsCurrentPresentationAndRequiresExplicitRetry() async throws {
         let f = try host(), s = await f.boot(); try f.listGrant(s); let grant = try f.grant(s)
-        let model = f.model(s); model.appear(foreground: true); await model.open()?.value
+        // Observe the deadline supplied by the real reader, then wake just its first display timer.
+        // The lease, loading watchdog, expiry handler and explicit retry all use the normal path.
+        let clock = ContinuousClock()
+        let timer = AsyncStream<Void>.makeStream()
+        let scheduled = expectation(description: "Display timer scheduled")
+        var deadline: ContinuousClock.Instant?
+        let model = f.model(s, waitForDisplayExpiry: { limit in
+            if deadline != nil {
+                try await clock.sleep(until: limit)
+                return
+            }
+            deadline = limit
+            scheduled.fulfill()
+            var wake = timer.stream.makeAsyncIterator()
+            _ = await wake.next()
+        })
+        defer { timer.continuation.finish() }
+        model.appear(foreground: true)
+        let before = clock.now
+        await model.open()?.value
+        let after = clock.now
+        await fulfillment(of: [scheduled], timeout: 2)
+        let actual = try XCTUnwrap(deadline)
+        XCTAssertGreaterThanOrEqual(actual, before.advanced(by: .seconds(300)))
+        XCTAssertLessThanOrEqual(actual, after.advanced(by: .seconds(300)))
+        XCTAssertLessThan(actual, grant.clientDeadline)
         XCTAssertEqual(model.phase, .ready)
         let id = try XCTUnwrap(model.presentation), oldRun = model.controlRevision
         let device = try XCTUnwrap(f.devices.first)
-        // Exercise the original Core 300-second display cap without changing its clock or lease.
-        try await ContinuousClock().sleep(for: .seconds(301))
+        let expired = expectation(description: "Display timer retires the active renderer")
+        withObservationTracking { _ = model.phase } onChange: { expired.fulfill() }
+        timer.continuation.yield(())
+        await fulfillment(of: [expired], timeout: 2)
         XCTAssertTrue(model.available); XCTAssertFalse(grant.revoked)
         XCTAssertEqual(model.presentation, id); XCTAssertEqual(model.phase, .expired)
         XCTAssertNil(model.device); XCTAssertGreaterThan(device.stops, 0)

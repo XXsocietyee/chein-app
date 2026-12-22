@@ -95,3 +95,58 @@ import XCTest
         XCTAssertTrue(original.capture.projection.chapters.isEmpty);XCTAssertFalse(controller.select(0,in:original));controller.close(original)
     }
 }
+
+extension ProjectDraftStoryPreviewPresentationTests {
+    func testGuidePreviewKeepsAuthoredSpeechSeparateFromWeatherAndNeverCrossesABranch() async throws {
+        let (controller, _, storage) = try await setup()
+        let model = controller.model
+        model.draft.preserved["castConfig"] = .string(#"{"enabled":true,"cast":[{"id":"c1","name":"A"},{"id":"c2","name":"B"}]}"#)
+        func line(_ speaker: String, _ content: String) -> ProjectEditBlock {
+            var block = ProjectEditStoryAddBar.lineBlock(speaker: speaker)
+            block.content = content
+            return block
+        }
+        model.draft.chapters[0].blocks = [
+            .init(kind: .text, content: "Intro"), line("c1", "First"), line("c2", "Other"), line("c1", "Second"),
+            .init(kind: .branch, content: "Choice"), line("c1", "Secret")
+        ]
+        let original = try open(controller), id = original.capture.projection.chapters[0].id
+        let saved = storage.data, bytes = ProjectEditPendingMaterials.exactData(model.draft)
+        let locale = Locale(identifier: "en")
+        let full = try XCTUnwrap(controller.guidePreview(in: original, chapterID: id, speakerID: "c1",
+                                                        weather: .rain, brief: false, locale: locale))
+        let brief = try XCTUnwrap(controller.guidePreview(in: original, chapterID: id, speakerID: "c1",
+                                                         weather: .rain, brief: true, locale: locale))
+        let plain = try XCTUnwrap(controller.guidePreview(in: original, chapterID: id,
+                                                         weather: nil, brief: false, locale: locale))
+        XCTAssertEqual(full.speaker.en, "A")
+        XCTAssertEqual(full.lines, ["First", "Second"])
+        XCTAssertEqual(brief.lines, full.lines)
+        XCTAssertEqual(plain.lines, ["Intro"])
+        XCTAssertGreaterThan(full.prompts.count, 1)
+        XCTAssertEqual(brief.prompts, Array(full.prompts.prefix(1)))
+        XCTAssertNotEqual(full.prompts.first, plain.prompts.first)
+        XCTAssertNil(controller.guidePreview(in: original, chapterID: id, speakerID: "unknown",
+                                             weather: nil, brief: true, locale: locale))
+        XCTAssertTrue(controller.select(1, in: original))
+        XCTAssertNil(controller.guidePreview(in: original, chapterID: id, weather: nil, brief: true, locale: locale))
+        XCTAssertEqual(bytes, ProjectEditPendingMaterials.exactData(model.draft))
+        XCTAssertEqual(saved, storage.data)
+    }
+
+    func testGuidePreviewRejectsAmbiguousCastAndChangedOrClosedDraft() async throws {
+        let (controller, _, _) = try await setup()
+        controller.model.draft.preserved["castConfig"] = .string(#"{"enabled":true,"cast":[{"id":"a"},{"id":"a"}]}"#)
+        let original = try open(controller), id = original.capture.projection.chapters[0].id
+        func preview(_ speaker: String) -> ProjectDraftStoryPreviewController.GuidePreview? {
+            controller.guidePreview(in: original, chapterID: id, speakerID: speaker, weather: .rain,
+                                    brief: false, locale: Locale(identifier: "zh-Hans"))
+        }
+        XCTAssertNil(preview("a"))
+        XCTAssertNotNil(preview("narrator"))
+        controller.model.draft.name = "Revised"
+        XCTAssertNil(preview("narrator"))
+        controller.close(original)
+        XCTAssertNil(preview("narrator"))
+    }
+}

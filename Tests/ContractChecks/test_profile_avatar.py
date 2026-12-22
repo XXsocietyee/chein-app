@@ -199,11 +199,15 @@ class AvatarContracts(unittest.TestCase):
             self.assertNotIn(token,self.section)
     def test_locale_fragment_covers_all_new_user_labels(self):
         data=json.loads((ROOT/'Resources/ProfileAvatarLocalizations.fragment.json').read_text());self.assertEqual(len(data),18)
-        used=set(re.findall(r'"(profile\.avatar\.[A-Za-z]+)"',self.section+self.view+self.coordinator))
+        # An AX identifier is not a spoken label. Keep accessibilityLabel and all UI text in scope.
+        self.assertIn('.accessibilityIdentifier("profile.avatar.current")',self.view)
+        rendered=re.sub(r'\.accessibilityIdentifier\("[^"]*"\)','',self.section+self.view+self.coordinator)
+        used=set(re.findall(r'"(profile\.avatar\.[A-Za-z]+)"',rendered))
         # Keys added after the fragment live only in the product catalog; they must still carry both languages.
         product=json.loads((ROOT/'Resources/Localizable.xcstrings').read_text())['strings']
-        for key in used-set(data):
-            for lang in ['en','zh-Hans']:self.assertTrue(product[key]['localizations'][lang]['stringUnit']['value'],key)
+        for key in used|set(data):
+            self.assertIn(key,product)
+            for lang in ['en','zh-Hans']:self.assertTrue(product[key]['localizations'][lang]['stringUnit']['value'].strip(),key)
         for item in data.values():
             for lang in ['en','zh-Hans']:self.assertTrue(item['localizations'][lang]['stringUnit']['value'])
     def test_negative_and_lifecycle_xctest_cases_are_authored(self):

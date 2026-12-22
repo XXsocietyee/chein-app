@@ -10,6 +10,8 @@ import SwiftUI
 /// ticket wallet); the prototype values only render without a provider (previews, CheinHost).
 struct HomePage: View {
     let state: String
+    @Environment(\.localEpisode) private var localEpisode
+    @State private var showsEpisode = false
     @Environment(\.l01Account) private var source
     @Environment(\.cheinLoginHost) private var loginHost
     @EnvironmentObject private var session: L01Session
@@ -52,6 +54,7 @@ struct HomePage: View {
                     exploreButton
                         .padding(.bottom, L01A1.gap + 4)
                     ticketRow
+                    if localEpisode != nil { episodeRow }
                     recoSection
                     nearbySection
                     if isSample { seasonSection }
@@ -63,6 +66,7 @@ struct HomePage: View {
             .padding(.top, L01A1.barGap)
         }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .fullScreenCover(isPresented: $showsEpisode) { localEpisode?() }
         .background(CheinPaper.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
             L01HomeCitySheet(isPresented: $citySheet)
@@ -287,6 +291,24 @@ struct HomePage: View {
                 .accessibilityIdentifier("home.tickets")
             }
         }
+    }
+
+    /// city-play: the local radio episode (`\.localEpisode`), opened full screen. Shown only when the app supplies one.
+    private var episodeRow: some View {
+        L01A1Group {
+            L01A1Row(
+                tile: "radio.fill",
+                tint: CheinPaper.seal,
+                title: CheinCopy(zh: "零点以前的回声", en: "Echoes Before Midnight").text(lang),
+                value: "RADIO 23",
+                titleWeight: .regular
+            ) {
+                taps += 1
+                showsEpisode = true
+            }
+            .accessibilityIdentifier("home.radio")
+        }
+        .padding(.top, L01A1.gap)
     }
 
     // MARK: 推荐主题 (`.a1-rail .a1-tcard`)

@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+body{color:#fff9e8;background:#122522;text-align:center;font:18px system-ui;margin:14px}
+button{background:#28524b;border:1px solid #8cc1ad;border-radius:12px;color:inherit;padding:12px 16px;font-size:18px}
+#bank{display:flex;gap:8px;justify-content:center} #bank button{width:29%;font-size:30px}
+#test{background:#ffcc86;color:#112622;margin-top:16px;font-weight:bold} p{margin:12px 0;font-size:16px}
+</style>
+<p>桥墩 · 雨滴 · 灯丝</p><div id="bank"></div>
+<button id="test">接通监听</button>
+<p role="status" id="log">轻点数字，在 1、2、3 之间切换</p>
+<script>
+const bank=document.getElementById('bank'),log=document.getElementById('log');
+const dials=['桥墩','雨滴','灯丝'].map((name,i)=>{
+ const b=document.createElement('button');b.textContent='1';
+ b.onclick=()=>{b.textContent=Number(b.textContent)%3+1;log.textContent='调整完毕后接通监听'};
+ b.setAttribute('title',name);bank.appendChild(b);return b
+});
+document.getElementById('test').onclick=()=>{
+ const signal=dials.map(b=>b.textContent).join('');
+ const n=[...signal].filter((x,i)=>x==='231'[i]).length;
+ log.textContent=n===3?'监听灯亮了，耳机里传来凳子挪动的声音。':n+' 路接通。检查各符号对应的刻度。';
+ if(n===3)window.webkit.messageHandlers.PlayExternalBridge.postMessage({apiVersion:'1.0',action:'submitResult',payload:{passed:'true',digest:signal}});
+};
+</script></html>

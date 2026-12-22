@@ -5,6 +5,7 @@ import Observation
 
 @MainActor @Observable final class OwnMediaModelPreviewModel {
     enum Phase: Equatable { case idle, loading, ready, failed, expired }
+    typealias DisplayWait = @MainActor (ContinuousClock.Instant) async throws -> Void
     let asset: OwnMediaAsset
     private let access: OwnMediaModelPreviewAccess?
     private let currentAsset: () -> OwnMediaAsset?
@@ -12,6 +13,7 @@ import Observation
     @ObservationIgnored private let decode: @MainActor (Data) async throws -> SCNScene
     @ObservationIgnored private let makeDevice: @MainActor () -> any OwnMediaModelPreviewRendering
     @ObservationIgnored private let notifications: NotificationCenter
+    @ObservationIgnored private let waitForDisplayExpiry: DisplayWait
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private(set) var device: (any OwnMediaModelPreviewRendering)?
     private var mounted = false
@@ -27,11 +29,13 @@ import Observation
     private(set) var phase: Phase = .idle
     var controlRevision: UUID { operation }
     init(asset: OwnMediaAsset, access: OwnMediaModelPreviewAccess?, currentAsset: @escaping () -> OwnMediaAsset?,
-         notifications: NotificationCenter = .default,
+         notifications: NotificationCenter = .default, waitForDisplayExpiry: DisplayWait? = nil,
          decode: @escaping @MainActor (Data) async throws -> SCNScene = { try await PlayKitGLBDecoder().scene(from: $0) },
          makeDevice: @escaping @MainActor () -> any OwnMediaModelPreviewRendering = { OwnMediaModelPreviewDevice() }) {
         self.asset = asset; self.access = access; self.currentAsset = currentAsset; self.notifications = notifications
         self.decode = decode; self.makeDevice = makeDevice; source = access?.sourceRevision(asset)
+        // Core owns the deadline. The waiter only schedules retirement, never extends rendering access.
+        self.waitForDisplayExpiry = waitForDisplayExpiry ?? { try await ContinuousClock().sleep(until: $0) }
     }
     deinit { task?.cancel(); expirationTask?.cancel(); loadingTask?.cancel(); for observer in observers { notifications.removeObserver(observer) } }
     var available: Bool {
@@ -104,9 +108,9 @@ import Observation
                 guard ContinuousClock().now < result.displayDeadline else { self.expire(id, run); return }
                 guard ContinuousClock().now < loadLimit else { self.loadingTimedOut(id, run); return }
                 self.deadline = result.displayDeadline
-                let displayLimit = result.displayDeadline
+                let displayLimit = result.displayDeadline, wait = self.waitForDisplayExpiry
                 self.expirationTask = Task { @MainActor [weak self] in
-                    do { try await ContinuousClock().sleep(until: displayLimit) } catch { return }
+                    do { try await wait(displayLimit) } catch { return }
                     guard !Task.isCancelled else { return }; self?.expire(id, run)
                 }
                 // Even injected decoders only receive the bounded, supported static profile.

@@ -486,7 +486,7 @@ struct RoamAnniversaryReadIntent {
     }
     /// A push covers the list before SwiftUI `onDisappear`. Drop the in-flight read now so a held response cannot land.
     private func noteCoveredByPush() { state.suspend() }
-    /// Non-animated return does not always re-fire `onAppear`. Restart only while the page is still empty.
+    /// Non-animated return does not always re-fire `onAppear`.
     private func noteReturnedFromCover() {
         isVisible = true
         // A UIKit pop of the route under a nested push (history/passport → 那年今日 → topic) leaves SwiftUI's
@@ -497,12 +497,12 @@ struct RoamAnniversaryReadIntent {
             guard pageOwner.matches(reader),
                   navigation.completeReturn(presentation: lease, owner: reader?.identity) else { return }
             state.requestRefresh()
-            enqueueRefreshIfNeeded()
-            return
+        } else if state.page == nil && !state.needsRefresh && !state.isLoading {
+            coverReturnQueued = true
+            state.requestRefresh()
         }
-        guard state.page == nil, navigation.openedPresentation == nil, !state.needsRefresh, !state.isLoading else { return }
-        coverReturnQueued = true
-        state.requestRefresh()
+        // The binding can already have consumed the lease while hidden. Its read then failed the visibility
+        // guard, leaving needsRefresh set even when a previous page exists. The first begin consumes it.
         enqueueRefreshIfNeeded()
     }
     private func enqueue(_ offered: RoamAnniversaryReadIntent) {

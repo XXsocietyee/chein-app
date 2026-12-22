@@ -218,7 +218,7 @@ extension PlayPendingGameCommand {
         try command.validate(); guard command.memberID == session.accountID else { throw PlayExperienceError.staleSession }
         owner = .init(session: session); originEpoch = session.epoch; activityID = command.activityID; nodeID = nil
         requestID = command.requestID; expectedRevision = command.revision; action = command.action.rawValue; authorityEpoch = command.authorityEpoch
-        sharedPlanIdentity = command.identity; sessionID = command.sessionID
+        sharedPlanIdentity = command.identity; sessionID = command.sessionID; originalTeamID = nil
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; payload = try encoder.encode(command.payload)
         guard try planCommand() == command else { throw PlayExperienceError.persistenceUnavailable }
     }

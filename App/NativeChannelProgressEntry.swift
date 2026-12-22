@@ -89,13 +89,14 @@ struct NativeChannelProgressEntryIdentity: Hashable {
     let makeFlow: (NativeChannelManagementIntegrationContext, @escaping @MainActor () -> Bool) throws -> NativeChannelProgressCoordinator?
     let teams: (NativeChannelProgressBoard) -> [NativeChannelProgressTeamOption]?
     let routeIsPresented: Binding<Bool>
+    var detail: ((NativeChannelProgressBoard.Detail) -> AnyView)? = nil
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var owner = NativeChannelProgressVisitOwner()
     private var inputIdentity: NativeChannelProgressEntryIdentity { .init(channelID: channelID, provider: provider) }
     var body: some View {
         Group {
             if owner.entryIdentity == inputIdentity, let model = owner.model {
-                NativeChannelProgressLoadedView(model: model, teams: teams, close: close)
+                NativeChannelProgressLoadedView(model: model, teams: teams, close: close, detail: detail)
                     .id(owner.visitID)
             } else if owner.entryIdentity == inputIdentity, owner.attempted {
                 RouteUnavailableState(identifier: "channel.progress.closed", title: Text("d7.channelProgress.closed", tableName: "NativeChannelProgress"))
@@ -133,6 +134,7 @@ struct NativeChannelProgressEntryIdentity: Hashable {
     @Bindable var model: NativeChannelProgressCoordinator
     let teams: (NativeChannelProgressBoard) -> [NativeChannelProgressTeamOption]?
     let close: () -> Void
+    let detail: ((NativeChannelProgressBoard.Detail) -> AnyView)?
     @State private var path = NavigationPath()
     var body: some View {
         NavigationStack(path: $path) {
@@ -178,7 +180,22 @@ struct NativeChannelProgressEntryIdentity: Hashable {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button { close() } label: { Text("done", tableName: "NativeChannelProgress") } } }
             .refreshable { await model.loadDirectory() }
             .navigationDestination(for: String.self) { key in
-                if let board = model.definitions.first(where: { $0.boardKey == key }) { NativeChannelProgressBoardView(model: model, board: board, teamOptions: teams(board)) }
+                if let board = model.definitions.first(where: { $0.boardKey == key }) {
+                    NativeChannelProgressBoardView(model: model, board: board, teamOptions: teams(board))
+                        .toolbar {
+                            if let target = board.linkedDetail, let detail,
+                               model.isCurrent, model.issue("definitions") == nil {
+                                ToolbarItem(placement: .bottomBar) {
+                                    NavigationLink {
+                                        if model.isCurrent, model.definitions.contains(board) { detail(target) }
+                                    } label: {
+                                        Text(board.activityId > 0 ? "查看关联场次" : "查看关联主题")
+                                    }
+                                    .accessibilityIdentifier("channelProgress.linkedDetail")
+                                }
+                            }
+                        }
+                }
                 else { ContentUnavailableView { Label { Text("d7.channelProgress.closed", tableName: "NativeChannelProgress") } icon: { Image(systemName: "chart.bar") } } }
             }
         }.nativeChannelScreen()

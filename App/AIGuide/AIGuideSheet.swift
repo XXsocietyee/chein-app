@@ -39,17 +39,30 @@ struct AIGuideSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var language: StoryContentLanguage { AIStoryContent.language(locale) }
-    private var entries: [AIGuideEntry] { journal?.entries ?? [] }
-    private var weather: StoryGuideWeather? { context.weather ?? AIGuideWeatherMapping.weather(journal?.mapWeather) }
+    @State private var brief = false
+    private var entries: [AIGuideEntry] {
+        let lines = journal?.entries ?? []
+        return brief ? Array(lines.prefix(1)) : lines
+    }
+    private var weather: StoryGuideWeather? {
+        if let weather = context.weather { return weather }
+        if context.surface == .play, let live = AIGuideWeatherMapping.play(journal?.playWeather) { return live }
+        return AIGuideWeatherMapping.weather(journal?.mapWeather)
+    }
     private var prompts: [AIGuideEntry] {
         let lines = AIStoryContent.catalog?.guidePrompts(for: context.surface, weather: weather, node: context.nodeKind, language: language) ?? []
-        return lines.enumerated().map { AIGuideEntry(id: "prompt-\($0.offset)", kind: .prompt, text: $0.element, place: nil) }
+        return lines.prefix(brief ? 1 : lines.count).enumerated().map { AIGuideEntry(id: "prompt-\($0.offset)", kind: .prompt, text: $0.element, place: nil) }
     }
 
     var body: some View {
         NavigationStack {
             List {
                 Section { AIGuideNowSection(context: context, weather: weather, speaking: voice.speakingID != nil) }
+                if context.surface == .play {
+                    Toggle(isOn: $brief) { Text(verbatim: locale.pick("赶时间，只听重点", "Short on time")) }
+                        .onChange(of: brief) { _, _ in voice.stop() }
+                        .accessibilityIdentifier("aiGuide.brief")
+                }
                 if !entries.isEmpty {
                     Section("aiGuide.section.walk") {
                         ForEach(entries) { entry in

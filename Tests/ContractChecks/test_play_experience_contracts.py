@@ -74,7 +74,13 @@ class PlayExperienceSourceChecks(unittest.TestCase):
             self.assertIn(path,text)
         for identity in ['"activityId"','"requestId"','"action"','"revision"','"receiptId"']:
             self.assertIn(identity,text)
-        self.assertIn('value.revision >= receipt.revision',text)
+        accept = text.split('private func accept(_ receipt:', 1)[1].split('private func journalKey(', 1)[0]
+        readback = accept.split('let value = try await service.playerProjection(', 1)[1]
+        before_release = readback.split('try await retireJournal(', 1)[0]
+        self.assertIn('try check(session, generation)', before_release)
+        self.assertIn('guard value.revision >= max(receipt.revision, pending?.expectedRevision ?? 0), '
+                      'value.sessionID == (pendingSessionID ?? projection?.sessionID) '
+                      'else { throw PlayExperienceError.malformed }', ' '.join(before_release.split()))
     def test_player_paths_external_flutter_parity(self):
         source=read_flutter_source(self, 'data/api/game_session_api.dart')
         for path in ['api/game/session/view','api/game/session/command','api/game/session/receipt']:

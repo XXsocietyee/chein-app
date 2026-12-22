@@ -45,11 +45,14 @@ public struct ProjectStoryTemplateDraft: Equatable {
     public let row: ProjectStoryTemplateRow
     public let content: Content
     private let exactSource: Data
+    /// Editor-only rehearsal. Only the template ID is adopted by a gameplay node.
+    public let rehearsal: TemplateAdvancedDraft?
     public static func decode(_ value: ProjectEditJSON, accountID: Int, requestedID: MemberPlayTemplateID) throws -> Self {
         let row = try ProjectStoryTemplateRow.decode(value, accountID: accountID)
         guard row.id == requestedID, let fields = value.object, fields["delFlag"] == .number(0),
               let exact = ProjectEditPendingMaterials.exactData(value) else { throw ProjectStoryTemplateError.invalidResponse }
         let content: Content
+        var rehearsal: TemplateAdvancedDraft?
         switch fields["advancedConfigJson"] {
         case nil, .null?, .string("")?: content = .gameplay
         case .string(let raw)?:
@@ -72,6 +75,12 @@ public struct ProjectStoryTemplateDraft: Equatable {
                 advanced.value["album"] = .object(album)
             }
             guard advanced.issues.isEmpty else { throw ProjectStoryTemplateError.unsupported }
+            for kind in PlayKitScreenKind.allCases where advanced.enabled(kind.rawValue) {
+                guard PlayClientCapabilities.supports(kind, nativeGames: PlayClientCapabilities.nativeGamesEnabled) else {
+                    throw ProjectStoryTemplateError.unsupported
+                }
+            }
+            rehearsal = advanced
             if let album = config["album"] {
                 guard let album = album.object, Set(album.keys).isSubset(of: ["enabled", "images"]),
                       let enabled = album["enabled"], enabled == .bool(true) || enabled == .bool(false) else { throw ProjectStoryTemplateError.unsupported }
@@ -98,7 +107,7 @@ public struct ProjectStoryTemplateDraft: Equatable {
         if case .gameplay = content {
             guard let method = fields["validationMethod"]?.integer, [0, 1, 2, 3, 6, 7].contains(method) else { throw ProjectStoryTemplateError.unsupported }
         }
-        return .init(row: row, content: content, exactSource: exact)
+        return .init(row: row, content: content, exactSource: exact, rehearsal: rehearsal)
     }
     public static func == (lhs: Self, rhs: Self) -> Bool { lhs.exactSource == rhs.exactSource && lhs.row == rhs.row }
 }
@@ -138,6 +147,31 @@ public struct ProjectStoryTemplateTarget: Equatable {
         }
         gap = try .init(draft: draft, identity: identity, session: session, chapterID: chapterID, before: blockID)
     }
+    public func allowsNarration(before: String, after: String) -> Bool {
+        let lines = [before, after].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return lines.allSatisfy { $0.utf16.count <= 5_000 }
+            && gap.orderedBlockIDs.count + 1 + lines.filter { !$0.isEmpty }.count <= 200
+    }
+
+    /// Surround exactly the reviewed block. Both paragraphs and the binding share one local save.
+    public func narrating(_ reviewed: ProjectEditDraft, before: String, after: String) throws -> ProjectEditDraft {
+        let lines = [before, after].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard allowsNarration(before: before, after: after),
+              let ci = reviewed.chapters.firstIndex(where: { $0.id == gap.chapterID }),
+              var blocks = reviewed.chapters[ci].blocks,
+              blocks.count == gap.orderedBlockIDs.count + 1 else { throw ProjectStoryTemplateError.unsupported }
+        let index = gap.beforeBlockID.flatMap { gap.orderedBlockIDs.firstIndex(of: $0) } ?? gap.orderedBlockIDs.count
+        var ids = blocks.map(\.id)
+        let inserted = ids.remove(at: index)
+        guard !gap.orderedBlockIDs.contains(inserted), ids == gap.orderedBlockIDs,
+              blocks[index].kind == .node || blocks[index].kind == .dream else { throw ProjectStoryTemplateError.changedContext }
+        if !lines[1].isEmpty { blocks.insert(.init(kind: .text, content: lines[1]), at: index + 1) }
+        if !lines[0].isEmpty { blocks.insert(.init(kind: .text, content: lines[0]), at: index) }
+        var result = reviewed
+        result.chapters[ci].blocks = blocks
+        return result
+    }
+
     public func applying(_ selected: ProjectStoryTemplateDraft, to draft: ProjectEditDraft,
                          identity: ProjectEditDraftIdentity, session: ProjectEditSession) throws -> ProjectEditDraft {
         guard selected.row.accountID == session.accountID,

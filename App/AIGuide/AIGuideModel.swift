@@ -35,6 +35,7 @@ struct AIGuideEntry: Identifiable, Equatable {
 @MainActor @Observable final class AIGuideJournal {
     private(set) var entries: [AIGuideEntry] = []
     private(set) var mapWeather: MapSearchPlayerService.Weather?
+    var playWeather: WeatherContext?
     private(set) var arrivals = 0
 
     /// Keeps the newest 20 distinct lines; a repeated line is not added twice.
@@ -54,6 +55,7 @@ struct AIGuideEntry: Identifiable, Equatable {
     func reset() {
         entries = []
         mapWeather = nil
+        playWeather = nil
     }
 }
 
@@ -73,6 +75,18 @@ protocol AIGuideWeatherProviding {
 }
 
 enum AIGuideWeatherMapping {
+    static func play(_ reading: WeatherContext?, now: Date = Date()) -> StoryGuideWeather? {
+        guard let reading, reading.observedAt <= now, reading.isFresh(now: now), reading.source != .story else { return nil }
+        if reading.source == .daylightOnly { return reading.daypart == .night ? .night : nil }
+        switch reading.kind {
+        case .rain, .storm: return .rain
+        case .snow: return .snow
+        case .fog, .cloudy: return .cloudy
+        case .wind, .sand: return .wind
+        case .clear: return reading.daypart == .night ? .night : .clear
+        }
+    }
+
     /// MP `cy-map-weather` kinds (rain | snow | fog), then night by the local clock; nil when nothing is known.
     static func weather(_ map: MapSearchPlayerService.Weather?, now: Date = Date(), calendar: Calendar = .current) -> StoryGuideWeather? {
         switch map?.kind ?? "" {
@@ -132,13 +146,48 @@ struct RoamGuideJournalFeed: ViewModifier {
 
 /// Play: the current stop's in-store NPC greeting is the only server line the guide repeats.
 struct PlayGuideJournalFeed: ViewModifier {
+    let scope: String
     let journal: AIGuideJournal
     let stop: String?
     let greeting: String?
 
     func body(content: Content) -> some View {
-        content.onChange(of: greeting, initial: true) { _, line in
-            if let line { journal.record(.hint, text: line, place: stop) }
+        content.onChange(of: [scope, stop, greeting], initial: true) { old, new in
+            if old.first != new.first { journal.reset() }
+            if let greeting { journal.record(.hint, text: greeting, place: stop) }
         }
+    }
+}
+
+extension ProjectDraftStoryPreviewController {
+    /// Local author rehearsal only. Draft speech stays separate from reviewed guide prompts and the live journal.
+    struct GuidePreview {
+        let speaker: ProjectEditStoryAddBar.Speaker
+        let lines: [String]
+        let prompts: [String]
+    }
+
+    func guidePreview(in original: Presentation, chapterID: Data, speakerID: String = "narrator",
+                      weather: StoryGuideWeather?, brief: Bool, locale: Locale) -> GuidePreview? {
+        let chapters = original.capture.projection.chapters
+        guard isCurrent(original), chapters.indices.contains(selectedChapter) else { return nil }
+        let chapter = chapters[selectedChapter]
+        guard chapter.id == chapterID, !chapter.unsupported, chapter.role != .ending,
+              speakerID == "narrator" || ProjectEditStoryAddBar.castOn(model.draft) else { return nil }
+        let matches = ProjectEditStoryAddBar.speakers(model.draft).filter { $0.id == speakerID }
+        guard matches.count == 1, let speaker = matches.first, speaker.id.utf8.elementsEqual(speakerID.utf8) else { return nil }
+
+        // A task, reveal, conditional or branch ends the safe opening. Never assume its outcome.
+        let opening = chapter.rows.prefix { row in
+            !row.conditional && !row.unsupported && [.text, .line, .voice, .divider].contains(row.kind)
+        }
+        let lines = opening.compactMap { row -> String? in
+            guard !row.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            if speaker.isNarrator { return row.kind == .text ? row.text : nil }
+            return row.kind == .line && row.title.utf8.elementsEqual(speaker.id.utf8) ? row.text : nil
+        }
+        let prompts = AIStoryContent.catalog?.guidePrompts(for: .play, weather: weather,
+                                                           language: AIStoryContent.language(locale)) ?? []
+        return GuidePreview(speaker: speaker, lines: lines, prompts: brief ? Array(prompts.prefix(1)) : prompts)
     }
 }

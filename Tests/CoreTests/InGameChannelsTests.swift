@@ -22,6 +22,39 @@ final class InGameChannelsTests: XCTestCase {
         InGameChannelService.summaryPath,
     ]
 
+    func testOnlyExactAuthenticatedTeamLookupsReachTestHistoryLease() async throws {
+        let transport = MockInGameChannelHTTPTransport()
+        let service = InGameChannelService(configuration: config, transport: transport, enabledPaths: allPaths)
+        transport.nextData = Data(#"{"code":200,"data":{"exists":false}}"#.utf8)
+        _ = try await service.summary(token: "tok-valid-1", target: .team(id: 17))
+        _ = try await service.summary(token: "tok-valid-1", target: .activity(id: 17))
+        transport.nextData = Data(#"{"code":200,"data":{"conversationId":88,"type":4,"scope":"team","teamId":17,"bizKey":"team_17"}}"#.utf8)
+        _ = try await service.resolve(token: "tok-valid-1", target: .team(id: 17))
+        let previous = TestHostOnlyRouteAdmission.testHostActive
+        defer { TestHostOnlyRouteAdmission.testHostActive = previous }
+        func accepts(_ request: URLRequest) -> Bool {
+            TestHostOnlyRouteAdmission.admitsTeamChannelRead(request, baseURL: config.baseURL)
+        }
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertFalse(transport.recordedRequests.contains(where: accepts))
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertEqual(transport.recordedRequests.map(accepts), [true, false, true])
+        for request in transport.recordedRequests {
+            var guest = request
+            guest.setValue(nil, forHTTPHeaderField: "Authorization")
+            XCTAssertFalse(accepts(guest))
+            var wrong = request
+            wrong.httpMethod = "DELETE"
+            XCTAssertFalse(accepts(wrong))
+            var extra = request
+            extra.url = URL(string: try XCTUnwrap(request.url).absoluteString + "&team_id=2")
+            XCTAssertFalse(accepts(extra))
+            var mutated = request
+            mutated.httpBody = (request.httpBody ?? Data()) + Data([0])
+            XCTAssertFalse(accepts(mutated))
+        }
+    }
+
     func testScopeFieldsAndValidity() {
         XCTAssertTrue(InGameChannelScope.activity(id: 42).isValid)
         XCTAssertFalse(InGameChannelScope.activity(id: 0).isValid)
@@ -76,6 +109,38 @@ final class InGameChannelsTests: XCTestCase {
         XCTAssertEqual(transport.recordedRequests.first?.httpMethod, "POST")
         XCTAssertEqual(transport.recordedRequests.first?.url?.path, "/api/im/ingame/resolve")
         XCTAssertEqual(transport.recordedRequests.first?.value(forHTTPHeaderField: "Authorization"), "tok-valid-1")
+    }
+
+    func testTeamResolutionRejectsWrongScopeOrMembershipReference() async throws {
+        let transport = MockInGameChannelHTTPTransport()
+        let service = InGameChannelService(configuration: config, transport: transport, enabledPaths: allPaths)
+        for data in [#"{"conversationId":88,"scope":"team","teamId":17,"type":4,"bizKey":"team_18"}"#,
+                     #"{"conversationId":88,"scope":"team","teamId":18}"#,
+                     #"{"conversationId":88,"scope":"activity","teamId":17}"#,
+                     #"{"conversationId":88,"scope":"team"}"#] {
+            transport.nextData = Data((#"{"code":200,"data":"# + data + "}").utf8)
+            do {
+                _ = try await service.resolve(token: "tok-valid-1", target: .team(id: 17))
+                XCTFail("Must not enter another channel")
+            } catch APIError.malformedResponse {}
+        }
+    }
+
+    func testTeamSummaryRejectsAnotherTeamAndClearsUnavailableFields() async throws {
+        let transport = MockInGameChannelHTTPTransport()
+        let service = InGameChannelService(configuration: config, transport: transport, enabledPaths: allPaths)
+        transport.nextData = Data(#"{"code":200,"data":{"exists":true,"conversationId":88,"scope":"team","bizKey":"team_18","unread":5}}"#.utf8)
+        do {
+            _ = try await service.summary(token: "tok-valid-1", target: .team(id: 17))
+            XCTFail("Wrong team summary")
+        } catch APIError.malformedResponse {}
+        transport.nextData = Data(#"{"code":200,"data":{"exists":false,"title":"old","unread":5,"lastMsgText":"old"}}"#.utf8)
+        let absent = try await service.summary(token: "tok-valid-1", target: .team(id: 17))
+        XCTAssertEqual(absent, InGameChannelSummary(exists: false))
+        transport.nextData = Data(#"{"code":200,"data":{"exists":true,"conversationId":88,"scope":"team","bizKey":"team_17","unread":3}}"#.utf8)
+        let current = try await service.summary(token: "tok-valid-1", target: .team(id: 17))
+        XCTAssertEqual(current.unread, 3)
+        XCTAssertEqual(current.conversationId, 88)
     }
 
     func testSummaryEncodesQueryAndHandlesEmptyChannel() async throws {
