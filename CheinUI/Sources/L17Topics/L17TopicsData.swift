@@ -362,6 +362,10 @@ public struct L17LiveThemeDetail: Sendable {
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
+    /// Team page phase 1: the viewer's team on this route (/api/team/my by `topicId`); nil for none or a failed read.
+    func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam?
+    /// Team page phase 1: the expanded card's member rows (/api/team/info).
+    func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]>
     /// Play template detail (`api/template/info`).
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
     /// Public topic template detail.
@@ -417,7 +421,48 @@ public struct L17LiveFunnel: Sendable, Equatable {
     }
 }
 
+/// Team page phase 1 (brief §4): the viewer's team on this route, from /api/team/my (`topicId`).
+public struct L17TopicTeam: Sendable, Equatable {
+    public enum Status: Sendable, Equatable { case recruiting, full, inProgress }
+    public let id: Int
+    /// The team's name, else 「<leaderName>的队伍」, else 队伍.
+    public let title: String
+    public let status: Status
+    public let joined: Int?
+    public let maxMembers: Int?
+    /// The server's own time line (`expireTime`), shown as sent.
+    public let timeText: String?
+
+    public init(id: Int, title: String, status: Status, joined: Int?, maxMembers: Int?, timeText: String?) {
+        self.id = id
+        self.title = title
+        self.status = status
+        self.joined = joined
+        self.maxMembers = maxMembers
+        self.timeText = timeText
+    }
+}
+
+/// One member row of the expanded team card (/api/team/info, read on the first expand only).
+public struct L17TopicTeamMember: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let name: String
+    public let captain: Bool
+    /// https only; nil draws the initial.
+    public let avatar: URL?
+
+    public init(id: Int, name: String, captain: Bool, avatar: URL?) {
+        self.id = id
+        self.name = name
+        self.captain = captain
+        self.avatar = avatar
+    }
+}
+
 public extension L17TopicsData {
+    /// Nil when signed out, the read failed, or the viewer has no recruiting / full / running team on this route.
+    func l17MyTopicTeam(topicID: Int) async -> L17TopicTeam? { nil }
+    func l17TopicTeamMembers(teamID: Int) async -> CheinLoad<[L17TopicTeamMember]> { .failed(message: "") }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
     func l17OffersFunnel(topicID: Int) -> Bool { false }
@@ -451,6 +496,8 @@ enum L17LiveCache {
     static var chaptersKey: String?
     /// Server picture URLs by lane id (topic `live-<id>`, chapter `live-<id>-ch<id>`).
     static var covers: [String: String] = [:]
+    /// Team page phase 1: the server `productType` of a live topic by lane id (1 = city route).
+    static var productTypes: [String: Int] = [:]
     /// Server chapter minutes by chapter lane id.
     static var chapterMinutes: [String: Int] = [:]
     /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
@@ -618,6 +665,7 @@ enum L17LiveCache {
     static func remember(_ live: L17LiveTopic, detail: Bool = false) -> L17Topic {
         let mapped = topic(live)
         L17LiveCache.topics[mapped.id] = mapped
+        L17LiveCache.productTypes[mapped.id] = live.productType
         if let url = live.coverURL, !url.isEmpty { L17LiveCache.covers[mapped.id] = url }
         for chapter in live.chapters {
             let key = "\(mapped.id)-ch\(chapter.id)"
