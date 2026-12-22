@@ -264,3 +264,15 @@ private let drawing: [InviteLogRecord] = [
     let noExpiry = rec(2, station: 101, "B", .pending, sent: at(20, 9))
     #expect(noExpiry.projected(at: late) == noExpiry)
 }
+
+// MARK: Account changes
+
+@Test func anotherAccountOrSessionNeedsAFreshRead() {
+    let mine = InviteLogRules.readKey(topicID: 42, account: "7")
+    #expect(mine == InviteLogRules.readKey(topicID: 42, account: "7"))
+    #expect(mine != InviteLogRules.readKey(topicID: 42, account: "8"))
+    #expect(mine != InviteLogRules.readKey(topicID: 42, account: nil))
+    #expect(mine != InviteLogRules.readKey(topicID: 43, account: "7"))
+    // An empty account id is still a signed-in account, never the signed-out key.
+    #expect(InviteLogRules.readKey(topicID: 42, account: "") != InviteLogRules.readKey(topicID: 42, account: nil))
+}
