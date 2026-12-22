@@ -223,6 +223,13 @@ struct PlayThemeMusicKey: Equatable {
         }
         .cyMotion(.smooth, value: playModeTransitionKey)
         .cyHaptic(.selection, trigger: chapterFilter)
+        // L33 (mp: pages/play loadData keeps the route on an offline refresh): the last good read stays, read-only, with a retry.
+        .safeAreaInset(edge: .top) {
+            if model.showsLastGoodRead {
+                OfflineCapsule(onRetry: { if model.phase != .submitting { Task { await model.load() } } })
+                    .padding(.horizontal, CYSpacing.lg).accessibilityIdentifier("playx.lastGoodRead")
+            }
+        }
         .environment(\.questifyCast, castModel?.context)
         .privacySensitive()
         // N-PLAY-DARK: system Light/Dark and the system accent (player domain) for every play mode.

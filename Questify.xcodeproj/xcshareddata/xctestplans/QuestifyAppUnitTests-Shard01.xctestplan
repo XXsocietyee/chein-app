@@ -602,6 +602,7 @@
         "SearchMapDatePickerDraftTests",
         "SearchMapLayerVisibilityViewTests",
         "SearchMapRefreshPresentationTests",
+        "SessionLocationPowerAccuracyTests",
         "SessionRestorationRetryAppTests",
         "ShopNPCQuestionReuseAppTests",
         "ShopNPCScriptedGuideAppTests",

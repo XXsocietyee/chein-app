@@ -592,6 +592,7 @@
         "SearchMapViewportPresentationTests",
         "SearchRoutePreviewNoteTests",
         "SessionExpiryPresentationAppTests",
+        "SessionLocationPowerAccuracyTests",
         "SessionMessagingHomeReaderLifetimeTests",
         "SessionRestorationRetryAppTests",
         "SessionRestoreUpgradeRequiredTests",
