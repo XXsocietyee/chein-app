@@ -122,7 +122,8 @@ struct U3TopicRecordsRecordView: View {
         .l17BottomBar { replayBar }
         .task { await store.start() }
         // Signed in on the login page, signed out, or another account: read this run again (or show 登录).
-        .onChange(of: me) { _, _ in Task { await store.load() } }
+        // Only the name: the shell drops and reloads `avatarData` each time the app comes back to the front.
+        .onChange(of: me?.nickname) { _, _ in Task { await store.load() } }
         .alert(text(L17Copy("再走一次？", "Play again?")), isPresented: $asksReplay) {
             Button(text(L17Copy("再走一次", "Play again"))) { Task { await replay() } }
             Button(text(L17Copy("取消", "Cancel")), role: .cancel) {}

@@ -149,7 +149,8 @@ struct U3TopicRecordsView: View {
         .onChange(of: opened == nil) { _, back in if back { refreshIfNeeded() } }
         .onAppear { refreshIfNeeded() }
         // Signed in on the login page, signed out, or another account: drop what is shown and read again.
-        .onChange(of: me) { _, _ in Task { await store.reload() } }
+        // Only the name: the shell drops and reloads `avatarData` each time the app comes back to the front.
+        .onChange(of: me?.nickname) { _, _ in Task { await store.reload() } }
         .animation(CheinMotion.push, value: store.list)
         .animation(CheinMotion.glass, value: store.phase)
     }
@@ -492,7 +493,8 @@ struct U3TopicRecordsEntryRow: View {
 
     private struct Key: Equatable {
         let topic: String
-        let me: CheinMe?
+        /// The name only: `avatarData` is dropped and loaded again each time the app comes back to the front.
+        let nickname: String?
     }
 
     var body: some View {
@@ -509,7 +511,7 @@ struct U3TopicRecordsEntryRow: View {
             }
         }
         // Another account (or none) reads its own runs.
-        .task(id: Key(topic: topicLaneID, me: me)) { await load() }
+        .task(id: Key(topic: topicLaneID, nickname: me?.nickname)) { await load() }
     }
 
     private func load() async {
