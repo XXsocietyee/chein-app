@@ -106,4 +106,19 @@ import Testing
     @Test func emptyRefusalIsStillRefused() {
         #expect(L19StoryForkOutcome.settle(sent: false, refusal: "", stale: false, unavailable: false, unsettled: true) == .refused(""))
     }
+
+    // Second round, point 6: an unsettled earlier choice opens with the option that command sent selected, when the
+    // read knows it and it is still offered; otherwise nothing is selected (not even a single option).
+    @Test func unsettledChoiceShowsTheSentOption() {
+        let options = [L19StoryForkOption(id: "a", text: "A"), L19StoryForkOption(id: "b", text: "B")]
+        let known = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true, sentOptionID: "b")
+        #expect(L19StoryForkPresentation.of(known) == .card(locked: true))
+        #expect(L19StoryForkSheet.preselected(known) == "b")
+        let unknown = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true)
+        #expect(L19StoryForkSheet.preselected(unknown) == nil)
+        let gone = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true, sentOptionID: "c")
+        #expect(L19StoryForkSheet.preselected(gone) == nil)
+        let single = L19StoryForkRead(stationID: 1, title: "", body: "", options: Array(options.prefix(1)), unsettled: true)
+        #expect(L19StoryForkSheet.preselected(single) == nil)
+    }
 }

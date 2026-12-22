@@ -35,9 +35,11 @@ public struct L19StoryForkRead: Sendable, Equatable {
     /// The station has other playkit parts besides the branch: the card links to the full station page so they stay
     /// reachable while the branch is open.
     public let otherKits: Bool
+    /// The option the unsettled command sent (its frozen `CHOOSE` payload), when the read knows it; nil otherwise.
+    public let sentOptionID: String?
 
     public init(stationID: Int, title: String, body: String, options: [L19StoryForkOption], ended: Bool = false, unsettled: Bool = false,
-                otherKits: Bool = false) {
+                otherKits: Bool = false, sentOptionID: String? = nil) {
         self.stationID = stationID
         self.title = title
         self.body = body
@@ -45,6 +47,7 @@ public struct L19StoryForkRead: Sendable, Equatable {
         self.ended = ended
         self.unsettled = unsettled
         self.otherKits = otherKits
+        self.sentOptionID = sentOptionID
     }
 }
 
@@ -271,8 +274,10 @@ struct L19StoryForkSheet: View {
                 if let page = model.liveStationPage(stationID) { stationPage = page } else { dismiss() }
                 return
             case .card(locked: true):
-                // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry.
+                // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry. The
+                // option that command sent shows selected when the read knows it; otherwise none is.
                 if note == nil { note = .unknown }
+                pick = Self.preselected(read)
             case .card(locked: false):
                 if let pick, !read.options.contains(where: { $0.id == pick }) { self.pick = nil }
                 // One option is already selected: the player only taps 确认选择 (as the mini-program).
@@ -282,8 +287,14 @@ struct L19StoryForkSheet: View {
         load = next
     }
 
+    /// The option shown selected when the card opens. Unsettled: the one the earlier command sent, if the read knows
+    /// it and it is still among the options (never a guess). Otherwise a single option is selected for the player.
     static func preselected(_ read: L19StoryForkRead) -> String? {
-        read.options.count == 1 ? read.options[0].id : nil
+        if read.unsettled {
+            guard let sent = read.sentOptionID, read.options.contains(where: { $0.id == sent }) else { return nil }
+            return sent
+        }
+        return read.options.count == 1 ? read.options[0].id : nil
     }
 
     private func choose() {
