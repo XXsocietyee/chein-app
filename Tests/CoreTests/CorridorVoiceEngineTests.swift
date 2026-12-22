@@ -25,6 +25,15 @@ final class CorridorVoiceEngineTests: XCTestCase {
         XCTAssertNil(CorridorBeat(.object(["id": .string("empty")]), index: 0))
     }
 
+    func testHugeOrBadNodeNumberNeverTraps() {
+        XCTAssertEqual(beat("big", ["nodeId": .number(1e300)]).nodeID, "")
+        XCTAssertEqual(beat("max", ["nodeId": .number(Double(Int.max))]).nodeID, "")
+        XCTAssertEqual(beat("text", ["nodeId": .string("1e30")]).nodeID, "")
+        XCTAssertEqual(beat("neg", ["nodeId": .integer(-3)]).nodeID, "")
+        XCTAssertEqual(beat("ok", ["nodeId": .string("9913021")]).nodeID, "9913021")
+        XCTAssertEqual(beat("frac", ["nodeId": .number(12.0)]).nodeID, "12")
+    }
+
     func testAccuracyGateDoesNotConsume() {
         var e = CorridorVoiceEngine(beats: [beat("a")])
         XCTAssertNil(e.update(at(1, accuracy: 120)))
