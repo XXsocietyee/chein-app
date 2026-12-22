@@ -30,7 +30,7 @@ import FoundationNetworking
             if pauseWrite { return await withCheckedContinuation { pending = $0 } }
             return (try F.data(["code": 200, "data": F.operation(command, state: "CANCELLED")]), 200)
         }
-        func wait() async { for _ in 0..<1000 { if pending != nil { return }; await Task.yield() }; XCTFail("Expected delayed synthetic response") }
+        func wait() async { await waitUntil("the delayed synthetic response to be pending") { pending != nil } }
         func reject() { let old = pending; pending = nil; old?.resume(returning: (Data(), 401)) }
     }
     @MainActor final class Fixture {

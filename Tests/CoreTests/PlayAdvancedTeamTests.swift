@@ -23,7 +23,7 @@ import XCTest
         transport.responses["/fixture/api/play/advanced/leaderboard"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"[{"rank":1,"ownerType":2,"ownerId":91,"displayName":"Synthetic team","score":7,"completedUnits":2,"elapsedSeconds":60}]"#), 200)
     }
     private func wait(_ transport: PlayRecoveryRecordingTransport) async {
-        for _ in 0..<1000 { if transport.isAwaitingResponse { break }; await Task.yield() }
+        await waitUntil("transport.isAwaitingResponse") { transport.isAwaitingResponse }
         XCTAssertTrue(transport.isAwaitingResponse)
     }
     func testActualLeaderProjectionAndCapacity() throws {

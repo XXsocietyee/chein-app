@@ -259,7 +259,7 @@ import CryptoKit
         let a = Anchors(), b = Blobs(), one = try journal(a, b), two = try journal(a, b), k = key(try session())
         let first = try await one.recordTagRevocation(intent(), key: k)
         await b.pauseRead(); let reading = Task { try await one.readTagRevocation(k) }
-        for _ in 0..<1_000 { if await b.isReadSuspended() { break }; await Task.yield() }
+        await waitUntil("b.isReadSuspended()") { await b.isReadSuspended() }
         let suspended = await b.isReadSuspended(); XCTAssertTrue(suspended)
         try await two.clearTagRevocation(first, key: k)
         let next = try await two.recordTagRevocation(intent(tag: 702), key: k)

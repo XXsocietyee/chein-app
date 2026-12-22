@@ -34,7 +34,7 @@ import XCTest
     private func refresh(_ m: ProfileAuthorPostsRefreshController, _ r: Reader) async { await m.refresh(memberID: 91, accountReader: r, squareReader: r) }
     private func more(_ m: ProfileAuthorPostsRefreshController, _ r: Reader) async { await m.loadMore(memberID: 91, accountReader: r, squareReader: r) }
     private func retry(_ m: ProfileAuthorPostsRefreshController, _ r: Reader) async { await m.retry(memberID: 91, accountReader: r, squareReader: r) }
-    private func waitForPending(_ r: Reader) async { for _ in 0..<100 where r.pending == nil { await Task.yield() }; XCTAssertNotNil(r.pending) }
+    private func waitForPending(_ r: Reader) async { await waitUntil("r.pending is set") { r.pending != nil }; XCTAssertNotNil(r.pending) }
     func testActivatePreservesAllPagesCursorAndGenericRevisionFence() async throws {
         let r = Reader(), m = ProfileAuthorPostsRefreshController()
         r.replies = [.success(try page([1], next: 1)), .success(try page([2], next: 2)), .success(try page([3]))]

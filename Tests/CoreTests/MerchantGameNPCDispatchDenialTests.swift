@@ -191,7 +191,7 @@ import FoundationNetworking
     func testLateDenialCannotMutateReplacementConversation() async throws {
         let h = try Harness(); h.deny(http: 403); h.wire.hold = true
         let original = h.flow!, task = Task { await original.send("Original") }
-        for _ in 0..<100 where h.wire.continuation == nil { await Task.yield() }
+        await waitUntil("h.wire.continuation is set") { h.wire.continuation != nil }
         guard h.wire.continuation != nil else { task.cancel(); return XCTFail("Transport did not start") }
         original.invalidate(); let replacement = h.newFlow()
         h.wire.release(); _ = await task.value

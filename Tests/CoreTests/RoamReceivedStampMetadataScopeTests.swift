@@ -113,8 +113,8 @@ import FoundationNetworking
         catch { XCTAssertEqual(error as? APIError, .notConfigured) }
         XCTAssertEqual(r.wire.requests.count, 1)
     }
-    private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 { if condition() { return }; await Task.yield() }
+    private func waitFor(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        await waitUntil("the memory read to reach the expected state", file: file, line: line) { condition() }
         XCTAssertTrue(condition())
     }
     @MainActor private final class Rig {

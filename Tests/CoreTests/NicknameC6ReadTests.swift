@@ -137,7 +137,7 @@ import FoundationNetworking
     func testDelayedOldReplyCannotBecomeCurrentAfterRetirement() async throws {
         let f=try NickC6Fixture();f.wire.suspend=true
         let task=Task{@MainActor in do{_=try await f.reader.check("城市玩家");XCTFail()}catch{}}
-        for _ in 0..<2000 {if f.wire.waiter != nil {break};await Task.yield()}
+        await waitUntil("f.wire.waiter is set") { f.wire.waiter != nil }
         guard let waiter=f.wire.waiter else{task.cancel();XCTFail();return}
         f.reader.retire();waiter.resume(returning:(Data(NickC6Fixture.check().utf8),200));await task.value;XCTAssertFalse(f.reader.isConfigured)
     }

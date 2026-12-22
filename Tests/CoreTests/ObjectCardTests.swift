@@ -209,7 +209,7 @@ final class ObjectCardTests: XCTestCase {
         let hanging = ObjectCardScriptedReader(next: .success(try ObjectCardSyntheticFixtures.collection()))
         hanging.hold = true
         let task = Task { await model.load(category: .all, reader: hanging) }
-        for _ in 0..<200 where !hanging.parked { await Task.yield() }
+        await waitUntil("hanging.parked") { hanging.parked }
         XCTAssertTrue(hanging.parked)
         XCTAssertEqual(model.phase, .loading)
         XCTAssertEqual(model.totalText, "—")
@@ -378,7 +378,7 @@ final class ObjectCardTests: XCTestCase {
             cards.waits = true
             let reader = try scoped()
             let task = Task { try await reader.list(category: .food) }
-            for _ in 0..<100 where cards.pending == nil { await Task.yield() }
+            await waitUntil("cards.pending is set") { cards.pending != nil }
             guard let pending = cards.pending else { task.cancel(); XCTFail("request not started"); return }
             account.presentationRevision += 1
             cards.pending = nil

@@ -18,13 +18,13 @@ import XCTest
         let c = ParticipantMutationCoordinator(writer: io, reader: io, pendingJournal: journal, pendingOwner: { owner })
         let old = Task { await c.readBackUncertainOutcome() }
         defer { io.finishAll(); old.cancel() }
-        for _ in 0..<1000 { if io.waiting[0] != nil { break }; await Task.yield() }
+        await waitUntil("io.waiting[0] is set") { io.waiting[0] != nil }
         guard io.waiting[0] != nil else { XCTFail("First read did not start"); return }
         owner = "b"; io.identity = .init(accountID: 1, epoch: 2); c.synchronizeSession()
         if returningToSameOwner { owner = "a"; io.identity = .init(accountID: 1, epoch: 3); c.synchronizeSession() }
         let current = Task { await c.readBackUncertainOutcome() }
         defer { io.finishAll(); current.cancel() }
-        for _ in 0..<1000 { if io.waiting[1] != nil { break }; await Task.yield() }
+        await waitUntil("io.waiting[1] is set") { io.waiting[1] != nil }
         guard io.waiting[1] != nil else { XCTFail("Replacement read did not start"); return }
         XCTAssertEqual(c.readbackState, .loading)
         io.finish(0)

@@ -325,7 +325,7 @@ final class HomeSearchTabParityTests: XCTestCase {
                 }
             )
         }
-        await Task.yield()
+        await waitUntil("the older reload to be suspended") { releaseStaleReload != nil }
 
         let joinedRecord = try JSONDecoder().decode(
             ParticipationRecord.self,
@@ -376,7 +376,7 @@ final class HomeSearchTabParityTests: XCTestCase {
                 }
             )
         }
-        await Task.yield()
+        await waitUntil("the pause check to be suspended") { releasePauseCheck != nil }
         _ = await coordinator.reload(
             ownerScope: scopeA,
             isAuthenticated: true,
@@ -406,7 +406,7 @@ final class HomeSearchTabParityTests: XCTestCase {
                 }
             )
         }
-        await Task.yield()
+        await waitUntil("the first tap to be suspended") { releaseFirstTap != nil }
         let secondTapDecision = await coordinator.verifyNavigation(
             for: refreshedCard12,
             currentOwnerScope: { liveOwner },

@@ -108,7 +108,7 @@ enum WP02Fixture {
         await coordinator.confirmStart(ticket: ticket).value
         return coordinator.publishingRequestKey
     }
-    func waitForRevokes(_ count: Int) async { for _ in 0..<200 where service.revokedKeys.count < count { await Task.yield() } }
+    func waitForRevokes(_ count: Int) async { await waitUntil("service.revokedKeys.count reaches \(count)") { service.revokedKeys.count >= count } }
 }
 
 @MainActor final class WP02StopSemanticsTests: XCTestCase {

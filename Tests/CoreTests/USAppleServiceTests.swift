@@ -284,7 +284,7 @@ final class USAppleServiceTests: XCTestCase {
         var continuation: CheckedContinuation<Void, Never>?
         transport.afterRequest = { await withCheckedContinuation { continuation = $0 } }
         let task = Task { try await adapter.currentAccount(token: "synthetic-candidate") }
-        for _ in 0..<1_000 { if continuation != nil { break }; await Task.yield() }
+        await waitUntil("continuation is set") { continuation != nil }
         let pending = try XCTUnwrap(continuation)
         task.cancel(); pending.resume()
         do { _ = try await task.value; XCTFail("Cancelled proof must be discarded") }

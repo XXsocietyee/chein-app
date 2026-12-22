@@ -28,7 +28,7 @@ import XCTest
         try JSONDecoder().decode([ProfileMedal].self,from:JSONSerialization.data(withJSONObject:[["templateId":101,"medalName":name,"kind":"city"],["badgeCode":"walker","medalName":"Achievement","kind":"achievement"]]))
     }
     private func load(_ member:Int=81,current:Bool=true) async { await model.load(memberID:member,accountReader:social,profileReader:reader,isCurrent:{current}) }
-    private func waitForPending() async { for _ in 0..<100 where reader.pending == nil { await Task.yield() };XCTAssertNotNil(reader.pending) }
+    private func waitForPending() async { await waitUntil("reader.pending is set") { reader.pending != nil };XCTAssertNotNil(reader.pending) }
     func testLoadsBothEarnedCityAndAchievementRows() async throws { reader.wall = .init(identities:[],medals:try rows());await load();XCTAssertEqual(model.medals?.count,2);XCTAssertNil(model.issue) }
     func testValidEmptyIsDifferentFromPartial() async { await load();XCTAssertEqual(model.medals,[]);reader.wall = .init(identities:[],medals:nil);await load();XCTAssertEqual(model.issue,.partial) }
     func testInitialPartialDoesNotClaimZeroMedals() async { reader.wall = .init(identities:[],medals:nil);await load();XCTAssertNil(model.medals);XCTAssertEqual(model.issue,.partial) }
