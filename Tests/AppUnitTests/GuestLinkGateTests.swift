@@ -85,4 +85,11 @@ import CheinRoute
         XCTAssertNil(RootSignIn.unavailable.signedOutAction(fallback: .unavailable))
         XCTAssertFalse(RootSignIn { _ in }.presentsOverEntry)
     }
+
+    // MARK: QA-311
+
+    func testMessagesMoreMenuIsForSignedInAccountsOnly() {
+        XCTAssertFalse(SessionMessagingHome.showsMoreMenu(signedIn: false))
+        XCTAssertTrue(SessionMessagingHome.showsMoreMenu(signedIn: true))
+    }
 }
