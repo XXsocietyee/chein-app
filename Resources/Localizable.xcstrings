@@ -170901,13 +170901,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this question"
+            "value": "Skip this stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过本题"
+            "value": "跳过这一站"
           }
         }
       }
@@ -170935,13 +170935,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This question scores 0 and is marked as assisted."
+            "value": "This stop scores 0 and is marked as assisted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本题记 0 分并标辅助完成"
+            "value": "这一站记 0 分并标辅助完成"
           }
         }
       }
@@ -319317,13 +319317,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The start checks your location within 300 m. Later points do not need location."
+            "value": "You can start within 300 m of the start. Later stops don't need location."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开局需在起点 300 米内核验定位，后续各站无需定位"
+            "value": "到起点 300 米内就能开始，后面各站不用再定位"
           }
         }
       }
@@ -327821,6 +327821,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "指定%@为内鬼"
+          }
+        }
+      }
+    },
+    "topicXcx.stat.difficulty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difficulty"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "难度"
+          }
+        }
+      }
+    },
+    "topicXcx.difficulty.easy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Easy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻松"
+          }
+        }
+      }
+    },
+    "topicXcx.difficulty.medium": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medium"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适中"
+          }
+        }
+      }
+    },
+    "topicXcx.difficulty.hard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "烧脑"
+          }
+        }
+      }
+    },
+    "ticketWallet.findRoutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去找路线"
+          }
+        }
+      }
+    },
+    "play.tools.support": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Need help"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遇到问题"
+          }
+        }
+      }
+    },
+    "play.tools.support.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact platform support about barriers, missing stops or entry problems"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "围挡、站点找不到、进不去时联系平台客服"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.locationOffNoCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location is off. Turn it on near the start to begin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位未开启 · 到起点附近开启定位就能开始"
+          }
+        }
+      }
+    },
+    "nativeR2.city.lock.locationOffNoCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位未开启"
+          }
+        }
+      }
+    },
+    "finish.openBadgeWall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge wall"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去徽章墙"
+          }
+        }
+      }
+    },
+    "play.remaining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About this far to go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余路程约"
           }
         }
       }

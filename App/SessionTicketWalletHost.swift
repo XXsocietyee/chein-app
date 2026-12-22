@@ -29,6 +29,8 @@ import SwiftUI
                          makeTeamCoordinator: { session.makeTeamCoordinator() },
                          orderLifecycleCoordinator: session.orderLifecycleCoordinator,
                          onExplore: explore,
+                         // c1-P2-11: MP empty wallet「去找路线」is the same switchTab to 首页 (the city route catalog is a new page awaiting owner approval).
+                         onFindRoutes: explore,
                          focusTopicID: focusTopicID, preferRegistrationID: preferRegistrationID, focusRegistrationID: focusRegistrationID, isPushed: isPushed)
             .environment(\.ticketWalletPlayProvider, SessionTicketWalletProviders.play(session))
             .environment(\.ticketWalletPendingOrderProvider, SessionTicketWalletProviders.pendingOrder(session))

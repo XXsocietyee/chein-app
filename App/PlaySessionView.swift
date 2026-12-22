@@ -85,6 +85,14 @@ struct PlaySessionView: View {
                     if let total = snapshot.result.total, let done = snapshot.displayedDoneCount, total > 0 {
                         ProgressView(value: Double(min(done, total)), total: Double(total))
                         LabeledContent("play.progress") { Text(verbatim: "\(done) / \(total)").cyText(.numericBody).monospacedDigit() }
+                        // c1-IMPROVE-4: MP 剩余路程 (straight-line, so "about").
+                        if let meters = PlayRemainingRoute.meters(in: snapshot) {
+                            LabeledContent("play.remaining") {
+                                Text(Measurement(value: meters, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)))
+                                    .cyText(.numericBody).monospacedDigit()
+                            }
+                            .accessibilityIdentifier("play.remaining")
+                        }
                     } else {
                         // UNKNOWN progress is the em dash (PlayIndexPageReadiness.unknownMark), not a sentence or 0/0.
                         LabeledContent("play.progress") {
