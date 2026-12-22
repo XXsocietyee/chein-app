@@ -1,0 +1,311 @@
+import Foundation
+import Testing
+@testable import L21Collect
+
+// sc-make (L21Studio): the rules the page must keep, checked against the server's own rules
+// (chengyin CollectiblePolicy.java, branch feature/collectible-items).
+
+private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+private let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+
+private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+
+// MARK: text limits, counted the way the server counts
+
+@Test func textIsTrimmedAndSpacesCollapsedLikeJava() {
+    #expect(L21StudioText.normalized("  河畔\t\t铜壶 \n ") == "河畔 铜壶")
+    // Java's \s is ASCII only: the ideographic space stays and counts.
+    #expect(L21StudioText.normalized("河畔\u{3000}铜壶") == "河畔\u{3000}铜壶")
+    #expect(L21StudioText.count("河畔\u{3000}铜壶") == 5)
+}
+
+@Test func countIsCodePointsNotCharacters() {
+    // One emoji with a skin tone = one Character, two code points (the server counts two).
+    #expect("👍🏽".count == 1)
+    #expect(L21StudioText.count("👍🏽") == 2)
+    #expect(L21StudioText.count(String(repeating: "壶", count: 20)) == 20)
+}
+
+@Test func typingStopsAtTheLimit() {
+    let long = String(repeating: "壶", count: 25)
+    #expect(L21StudioText.count(L21StudioText.clipped(long, limit: L21StudioText.nameLimit)) == 20)
+    // Spaces the server collapses do not use up the limit.
+    let spaced = String(repeating: "壶", count: 18) + "    " + "壶"
+    #expect(L21StudioText.clipped(spaced, limit: 20) == spaced)
+    #expect(L21StudioText.count(L21StudioText.clipped(String(repeating: "a", count: 130), limit: L21StudioText.storyLimit)) == 120)
+}
+
+@Test func theCountShowsOnlyNearTheLimit() {
+    #expect(L21StudioText.remaining(String(repeating: "壶", count: 16), limit: L21StudioText.nameLimit) == nil)
+    #expect(L21StudioText.remaining(String(repeating: "壶", count: 17), limit: L21StudioText.nameLimit) == 3)
+    #expect(L21StudioText.remaining(String(repeating: "壶", count: 90), limit: L21StudioText.storyLimit) == nil)
+    #expect(L21StudioText.remaining(String(repeating: "壶", count: 100), limit: L21StudioText.storyLimit) == 20)
+    #expect(L21StudioText.remaining(String(repeating: "壶", count: 40), limit: L21StudioText.hintLimit) == 0)
+}
+
+@Test func thePriceRuleMatchesTheServerPattern() {
+    #expect(L21StudioText.looksPromotional("今天 8 折"))
+    #expect(L21StudioText.looksPromotional("¥39 一杯"))
+    #expect(L21StudioText.looksPromotional("第二杯半价，满减优惠"))
+    #expect(L21StudioText.looksPromotional("20% OFF this week"))
+    #expect(L21StudioText.looksPromotional("Use the COUPON"))
+    #expect(!L21StudioText.looksPromotional("老板从苏州河边的旧货摊淘来，每天第一壶都用它。"))
+    #expect(!L21StudioText.looksPromotional("1998 年开张"))
+    // Java's \d is ASCII: full-width digits do not count as a price.
+    #expect(!L21StudioText.looksPromotional("８折纸"))
+}
+
+@Test func theSentenceTheServerSentBackIsMarked() {
+    let story = "老板从苏州河边的旧货摊淘来。今天 8 折！每天第一壶都用它。"
+    let marks = L21StudioText.flagged(story).map { String(story[$0]) }
+    #expect(marks == ["今天 8 折！"])
+    #expect(L21StudioText.sentences("没有句号").map { String("没有句号"[$0]) } == ["没有句号"])
+}
+
+// MARK: dates and hours
+
+@Test func theseDaysCountBothEndsAndStopAt120() {
+    let start = L21StudioDay(year: 2027, month: 1, day: 1)
+    var when = L21StudioWhen(kind: .days, from: start, to: start.adding(days: 119))
+    let now = date("2026-12-22T00:00:00Z")
+    #expect(when.dayCount == 120)
+    #expect(when.issue(now: now, zone: shanghai) == nil)
+    when.to = start.adding(days: 120)
+    #expect(when.issue(now: now, zone: shanghai) == .tooLong)
+    when.to = start
+    #expect(when.dayCount == 1)
+    #expect(when.issue(now: now, zone: shanghai) == nil)
+    when.to = start.adding(days: -1)
+    #expect(when.issue(now: now, zone: shanghai) == .endBeforeStart)
+}
+
+@Test func theWindowIsShopLocalMidnightToMidnight() {
+    let day = L21StudioDay(year: 2027, month: 1, day: 20)
+    let when = L21StudioWhen(kind: .days, from: day, to: L21StudioDay(year: 2027, month: 2, day: 12))
+    let window = when.window(in: shanghai)
+    #expect(window?.start == date("2027-01-19T16:00:00Z"))
+    #expect(window?.end == date("2027-02-12T16:00:00Z"))
+}
+
+@Test func aWindowOverDaylightSavingIsCheckedInSeconds() {
+    // 120 calendar days across the spring change in Los Angeles are one hour short of 120 × 24 h: fine.
+    let from = L21StudioDay(year: 2027, month: 1, day: 1)
+    let ok = L21StudioWhen(kind: .days, from: from, to: from.adding(days: 119))
+    #expect(ok.issue(now: date("2026-12-22T00:00:00Z"), zone: losAngeles) == nil)
+    // Across the autumn change they are one hour long: the server would refuse it.
+    let autumn = L21StudioDay(year: 2027, month: 9, day: 1)
+    let long = L21StudioWhen(kind: .days, from: autumn, to: autumn.adding(days: 119))
+    #expect(long.issue(now: date("2026-12-22T00:00:00Z"), zone: losAngeles) == .tooLong)
+}
+
+@Test func daysThatAreOverCannotBeSent() {
+    let day = L21StudioDay(year: 2026, month: 12, day: 1)
+    let when = L21StudioWhen(kind: .days, from: day, to: day.adding(days: 3))
+    #expect(when.issue(now: date("2026-12-22T00:00:00Z"), zone: shanghai) == .over)
+}
+
+@Test func hoursMayPassMidnightButNotBeEqual() {
+    let day = L21StudioDay(year: 2027, month: 1, day: 1)
+    var when = L21StudioWhen(kind: .hours, from: day, to: day, fromHour: 23, toHour: 2)
+    #expect(when.passesMidnight)
+    #expect(when.fromMinute == 1380)
+    #expect(when.toMinute == 120)
+    #expect(when.issue(now: Date(), zone: shanghai) == nil)
+    #expect(L21StudioHours.label(from: 23, to: 2, english: false) == "23:00 到 次日 2:00")
+    #expect(L21StudioHours.label(from: 20, to: 24, english: false) == "20:00 到 24:00")
+    when.fromHour = 20; when.toHour = 24
+    #expect(!when.passesMidnight)
+    #expect(when.toMinute == 1440)
+    when.fromHour = 5; when.toHour = 5
+    #expect(when.issue(now: Date(), zone: shanghai) == .sameHour)
+    when.toHour = 6
+    when.hint = String(repeating: "提", count: 41)
+    #expect(when.issue(now: Date(), zone: shanghai) == .hintTooLong)
+}
+
+@Test func whenMapsToTheServersRarity() {
+    let day = L21StudioDay(year: 2027, month: 1, day: 1)
+    #expect(L21StudioWhen(kind: .always, from: day, to: day).rarity == "COMMON")
+    #expect(L21StudioWhen(kind: .days, from: day, to: day).rarity == "LIMITED")
+    #expect(L21StudioWhen(kind: .hours, from: day, to: day).rarity == "HIDDEN")
+}
+
+// MARK: what may be sent
+
+private let shop = L21StudioShop(name: "河畔咖啡", timeZone: "Asia/Shanghai", cityName: "上海", districtName: "静安",
+                                 lat: 31.2421, lng: 121.4605, coordSystem: "WGS84", radiusM: 100)
+
+private func filledDraft() -> L21StudioDraft {
+    var draft = L21StudioDraft(today: L21StudioDay(year: 2026, month: 12, day: 22))
+    draft.name = "  河畔铜壶 "
+    draft.story = "老板从苏州河边的旧货摊淘来，\n每天第一壶都用它。"
+    draft.model = L21StudioModelFile(relativePath: "a/model.usdz", displayName: "河畔铜壶", bytes: 8_000_000, origin: .scan)
+    draft.when = L21StudioWhen(kind: .hours, from: draft.when.from, to: draft.when.to, fromHour: 20, toHour: 24, hint: " 晚上 8 点以后 ")
+    return draft
+}
+
+@Test func sendingNeedsANameAStoryAModelAndAShop() {
+    let now = date("2026-12-22T04:00:00Z")
+    var draft = L21StudioDraft(today: L21StudioDay(year: 2026, month: 12, day: 22))
+    #expect(draft.missing(now: now, zone: shanghai, hasShop: true) == [.name, .story, .model])
+    draft = filledDraft()
+    #expect(draft.missing(now: now, zone: shanghai, hasShop: true).isEmpty)
+    #expect(draft.missing(now: now, zone: shanghai, hasShop: false) == [.shop])
+    draft.story = "   "
+    #expect(draft.missing(now: now, zone: shanghai, hasShop: true) == [.story])
+}
+
+@Test func theBodyCarriesNormalizedTextAndNoPictures() {
+    var draft = filledDraft()
+    _ = draft.beginAttempt()
+    draft.modelAssetID = 100
+    draft.thumbnailAssetID = 101
+    let body = L21StudioBody.make(draft, shop: shop, now: date("2026-12-22T04:00:00Z"))
+    #expect(body?.name == "河畔铜壶")
+    #expect(body?.story == "老板从苏州河边的旧货摊淘来， 每天第一壶都用它。")
+    #expect(body?.rarity == "HIDDEN")
+    #expect(body?.fromMinute == 1200)
+    #expect(body?.toMinute == 1440)
+    #expect(body?.hiddenHint == "晚上 8 点以后")
+    #expect(body?.windowStart == nil)
+    #expect(body?.modelAssetID == 100)
+    #expect(body?.thumbnailAssetID == 101)
+    #expect(body?.requestID == draft.pendingRequestID)
+    #expect(body?.version == nil)
+    #expect(L21StudioBody.make(draft, shop: nil, now: Date()) == nil)
+}
+
+@Test func onlyAModelWithinTheLimitMayGoUp() {
+    #expect(L21StudioFiles.checkModel(name: "kettle.usdz", bytes: 8_000_000) == .fine)
+    #expect(L21StudioFiles.checkModel(name: "kettle.GLB", bytes: 10 * 1024 * 1024) == .fine)
+    #expect(L21StudioFiles.checkModel(name: "kettle.usdz", bytes: 10 * 1024 * 1024 + 1) == .tooLarge(bytes: 10 * 1024 * 1024 + 1))
+    // Capture pictures are never a model.
+    #expect(L21StudioFiles.checkModel(name: "IMG_0001.HEIC", bytes: 3_000_000) == .wrongType)
+    #expect(L21StudioFiles.checkModel(name: "kettle.obj", bytes: 1_000) == .wrongType)
+}
+
+@Test func freeSpaceIsCheckedBeforeScanning() {
+    #expect(!L21StudioFiles.hasRoomForCapture(free: 500 * 1024 * 1024))
+    #expect(L21StudioFiles.hasRoomForCapture(free: 3 * 1024 * 1024 * 1024))
+}
+
+// MARK: one request id per attempt
+
+@Test func oneRequestIDPerAttempt() {
+    var draft = filledDraft()
+    let first = draft.beginAttempt()
+    #expect(L21StudioRequestID.isValid(first))
+    // No answer (network): the same attempt goes again with the same id.
+    draft.ended(.offline)
+    #expect(draft.beginAttempt() == first)
+    // Refused for good (nothing was created): the next attempt is a new one.
+    draft.ended(.textRejected("…"))
+    let second = draft.beginAttempt()
+    #expect(second != first)
+    // Landed: the item exists; later writes are updates with the version, no request id.
+    draft.landed(itemID: 42, version: 0)
+    #expect(draft.pendingRequestID == nil)
+    let body = L21StudioBody.make(draft, shop: shop, now: date("2026-12-22T04:00:00Z"))
+    #expect(body?.requestID == nil)
+    #expect(body?.itemID == 42)
+    #expect(body?.version == 0)
+}
+
+@Test func requestIDsFollowTheServerShape() {
+    #expect(L21StudioRequestID.isValid("6f1c2d9e-make-001"))
+    #expect(!L21StudioRequestID.isValid("short"))
+    #expect(!L21StudioRequestID.isValid("has space in it"))
+    #expect(!L21StudioRequestID.isValid(String(repeating: "a", count: 65)))
+}
+
+// MARK: each status to its page; nothing before the review
+
+@Test func eachStatusOpensItsPage() {
+    #expect(L21StudioStatus.draft.page == "details")
+    #expect(L21StudioStatus.review.page == "submitted")
+    #expect(L21StudioStatus.live.page == "counter")
+    #expect(L21StudioStatus.paused.page == "paused")
+    #expect(L21StudioStatus.rejected.page == "rejected")
+    #expect(L21StudioStatus.retired.page == "retired")
+    let pages = Set(L21StudioStatus.allCases.map(\.page))
+    let declared = Set(L21Collect.pages.first { $0.id == "sc-make" }?.states ?? [])
+    #expect(pages.isSubset(of: declared.union(["counter", "paused", "retired"])))
+}
+
+@Test func noCodeOrNumberBeforeTheReview() {
+    for status in [L21StudioStatus.draft, .review, .rejected] {
+        #expect(!status.showsCode)
+        #expect(!status.showsNumbers)
+    }
+    #expect(L21StudioStatus.live.showsCode)
+    #expect(L21StudioStatus.paused.showsCode)
+    #expect(!L21StudioStatus.retired.showsCode)
+    #expect(L21StudioStatus.retired.showsNumbers)
+}
+
+@Test func failuresOpenTheirPages() {
+    #expect(L21StudioFailure.from(code: 404, errorCode: "COLLECTIBLE_DISABLED", message: "").page == "not-open")
+    #expect(L21StudioFailure.from(code: 401, errorCode: "COLLECTIBLE_LOGIN_REQUIRED", message: "").page == "signed-out")
+    #expect(L21StudioFailure.from(code: 403, errorCode: nil, message: "无权限").page == "no-permission")
+    #expect(L21StudioFailure.from(code: 422, errorCode: "COLLECTIBLE_TEXT_REJECTED", message: "不带价格").page == "f-error")
+    #expect(L21StudioFailure.from(code: 409, errorCode: "COLLECTIBLE_VERSION_CONFLICT", message: "") == .versionConflict)
+    #expect(!L21StudioFailure.offline.refusedForGood)
+    #expect(L21StudioFailure.limitReached.refusedForGood)
+}
+
+// MARK: the draft survives a restart
+
+@Test func theDraftSurvivesARestart() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-" + UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var draft = filledDraft()
+    _ = draft.beginAttempt()
+    L21StudioDraftStore(directory: folder).save(draft)
+    // A new store on the same folder = the app after a restart.
+    let read = L21StudioDraftStore(directory: folder).load()
+    #expect(read == draft)
+    #expect(read?.pendingRequestID == draft.pendingRequestID)
+    L21StudioDraftStore(directory: folder).clear()
+    #expect(L21StudioDraftStore(directory: folder).load() == nil)
+}
+
+@Test func filesStayInsideTheirFolder() {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("l21studio-root-" + UUID().uuidString, isDirectory: true)
+    defer { L21StudioFiles.removeAll(in: root) }
+    let session = L21StudioFiles.newSession(in: root)
+    #expect(FileManager.default.fileExists(atPath: session.appendingPathComponent("Images").path))
+    let model = session.appendingPathComponent("model.usdz")
+    let relative = L21StudioFiles.relativePath(of: model, in: root)
+    #expect(L21StudioFiles.url(for: relative, in: root).standardizedFileURL == model.standardizedFileURL)
+    L21StudioFiles.removeAll(in: root)
+    #expect(!FileManager.default.fileExists(atPath: session.path))
+}
+
+// MARK: the sample follows the server (DEBUG only)
+
+#if DEBUG
+@MainActor @Test func theSampleRefusesAPriceAndReturnsTheSameDraftForTheSameRequest() async {
+    let sample = L21StudioSample()
+    var draft = filledDraft()
+    _ = draft.beginAttempt()
+    var body = L21StudioBody.make(draft, shop: shop, now: date("2026-12-22T04:00:00Z"))!
+    guard case .done(let first) = await sample.create(body) else { Issue.record("create failed"); return }
+    guard case .done(let again) = await sample.create(body) else { Issue.record("repeat failed"); return }
+    #expect(first.id == again.id)
+    #expect(first.shopCode == nil)
+    body.requestID = L21StudioRequestID.make()
+    body.story = "今天 8 折。"
+    guard case .failed(let failure) = await sample.create(body) else { Issue.record("price accepted"); return }
+    #expect(failure.page == "f-error")
+}
+
+@MainActor @Test func aStaleVersionIsAConflict() async {
+    let sample = L21StudioSample()
+    sample.items = [L21StudioSample.item(.live)]
+    guard case .failed(let failure) = await sample.pause(itemID: 42, version: 1) else { Issue.record("stale write accepted"); return }
+    #expect(failure == .versionConflict)
+    guard case .done(let paused) = await sample.pause(itemID: 42, version: 5) else { Issue.record("pause failed"); return }
+    #expect(paused.status == .paused)
+    #expect(paused.version == 6)
+}
+#endif
