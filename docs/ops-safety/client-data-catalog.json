@@ -1133,6 +1133,15 @@
       "purpose": "r17-L16 city orientation offline copy: the last accepted /api/play/nodes payload per account + play session, opened read-only when the nodes read fails offline",
       "retention": "replaced by the next accepted nodes read of the same session; Caches directory (the system may purge it)",
       "deletion": "pending (system Caches purge or app deletion)"
+    },
+    {
+      "file": "Core/JoinedAccountLocalWork.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Moves unsent story work (Studio2Drafts, Studio2Results, Studio2Site) to the kept account's folders after two accounts are joined. Stores nothing of its own",
+      "retention": "As the moved files: unsent work, opened only for the account that is signed in",
+      "deletion": "Deletes nothing. The files go with their account's own clean-up and with the app"
     }
   ]
 }
