@@ -190,6 +190,10 @@ struct PlayThemeMusicKey: Equatable {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         .accessibilityIdentifier("playMode.loading")
+                } else if model.storyArchive?.isEmpty == false {
+                    // r17-L21 (cloud-5 P1-6): offline city orientation shows its read-only copy, not only the error.
+                    PlayOrientationOfflineArchiveList(model: model)
+                        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
                 } else {
                     VStack(spacing: CYSpacing.md) {
                         if model.available, let pass = PlayEmptyKind.failure(model.issue) {
