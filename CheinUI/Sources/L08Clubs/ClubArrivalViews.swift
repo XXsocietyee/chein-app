@@ -735,6 +735,8 @@ struct ClubArrivalPanel: View {
     @State private var seeded = false
     @State private var checking = false
     @State private var codeShown = false
+    /// The prototype's code states open the code page once; coming back (after a yes) must show the stamp fall.
+    @State private var codeOpened = false
 
     private var shown: ClubArrivalAnswer? { seeded ? answer : seed }
 
@@ -758,7 +760,11 @@ struct ClubArrivalPanel: View {
                 return result
             }
         }
-        .onAppear { if startsWithCode { codeShown = true } }
+        .onAppear {
+            guard startsWithCode, !codeOpened else { return }
+            codeOpened = true
+            codeShown = true
+        }
     }
 
     private func hold() {
