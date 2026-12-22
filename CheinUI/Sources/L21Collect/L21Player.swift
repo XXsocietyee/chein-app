@@ -3,7 +3,7 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-// sc-collection (CapWords sticker grid, district chips) and sc-item (IKEA product page) — proto player.js.
+// sc-collection (the cabinet, L21CabinetViews.swift) and sc-item (L21ShopViews.swift) — proto player.js.
 
 extension View {
     func l21LargeTitle(_ large: Bool = true) -> some View {
@@ -51,226 +51,16 @@ private struct L21ToastModifier: ViewModifier {
 // MARK: - sc-collection
 
 struct L21CollectionPage: View {
-    @State var state: String
-    @State var district: Int
-    @State var toast: String?
-    @EnvironmentObject private var nav: L21Nav
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.cheinPalette) private var palette
+    let initial: String
 
     init(initial: String) {
-        _state = State(initialValue: initial)
-        _district = State(initialValue: initial == "district" ? 1 : 0)
+        self.initial = initial
     }
 
-    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
-    private var samples: Bool { L21Live.samples("sc-collection") }
-    private var empty: Bool { state == "empty" }
-
+    // Drawn again in ui2-1222: a dark cabinet, one object under the lamp, one shelf per district
+    // (L21CabinetViews.swift). The district chips are gone; the old `district` state opens at the second shelf.
     var body: some View {
-        ScrollView {
-            content
-                .padding(.bottom, 40)
-        }
-        .background(palette.ground.ignoresSafeArea())
-        .navigationTitle(t("我的城市收藏", "My city collection"))
-        .l21LargeTitle()
-        .toolbar {
-            ToolbarItem(placement: .navigation) { L21RootBackButton() }
-        }
-        .l21Toast($toast)
-    }
-
-    @ViewBuilder private var content: some View {
-        if !samples {
-            CheinUnavailable()
-        } else {
-            switch state {
-            case "loading": skeleton
-            case "error":
-                L21StateBox(symbol: "exclamationmark.triangle.fill", title: t("加载失败", "Couldn't load"),
-                            actionTitle: t("重试", "Try again")) { state = "normal" }
-            case "signed-out":
-                L21StateBox(symbol: "person.fill", title: t("未登录", "Not signed in"),
-                            actionTitle: t("登录", "Sign in")) { nav.open("login") }
-            default: collection
-            }
-        }
-    }
-
-    private var skeleton: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 22) {
-            ForEach(0..<9, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                    .fill(palette.surface)
-                    .frame(height: 120)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 18)
-        .accessibilityLabel(Text(t("正在加载", "Loading")))
-    }
-
-    private var items: [L21Item] { L21Sample.items }
-    private var foundCount: Int { empty ? 0 : items.filter(\.isFound).count }
-
-    private var shown: [L21Item] {
-        guard district > 0, L21Sample.districts.indices.contains(district) else { return items }
-        let name = L21Sample.districts[district].zh
-        return items.filter { $0.district.zh == name }
-    }
-
-    private var collection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            chips.padding(.top, 10)
-            if empty {
-                Text(t("暂无收藏", "No collectibles yet"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .l21Wrap()
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 14)
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 22) {
-                ForEach(shown) { item in
-                    L21CollectionCell(item: item, got: !empty && item.isFound) {
-                        nav.open("sc-item", state: cellState(item), params: ["id": item.id])
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, 18)
-            .padding(.bottom, 30)
-        }
-    }
-
-    private func cellState(_ item: L21Item) -> String {
-        let got = !empty && item.isFound
-        if got { return item.rarity == .hidden ? "hidden" : (item.rarity == .limited ? "limited" : "normal") }
-        return item.rarity == .hidden ? "locked-hidden" : "locked"
-    }
-
-    private var header: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Menu {
-                    Button(t("上海", "Shanghai")) { toast = t("已在上海", "Already in Shanghai") }
-                    Button(t("杭州", "Hangzhou")) { toast = t("杭州 · 已找到 0 / 6", "Hangzhou · 0 / 6 found") }
-                    Button(t("纽约", "New York")) { toast = t("纽约 · 已找到 0 / 9", "New York · 0 / 9 found") }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(t("上海", "Shanghai")).font(.chein(.body, weight: .semibold))
-                        Image(systemName: "chevron.down").font(.chein(.caption, weight: .bold))
-                    }
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(minHeight: CheinHit.minimum)
-                }
-                .accessibilityLabel(Text(t("选择城市，上海", "Choose city, Shanghai")))
-                Spacer(minLength: 8)
-                (Text(t("已找到 ", "Found ")).foregroundStyle(palette.textSecondary)
-                 + Text("\(foundCount)").foregroundStyle(palette.textPrimary).fontWeight(.semibold)
-                 + Text(" / \(items.count)").foregroundStyle(palette.textSecondary))
-                    .font(.chein(.subhead))
-            }
-            L21ProgressBar(fraction: items.isEmpty ? 0 : Double(foundCount) / Double(items.count))
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(L21Sample.districts.indices, id: \.self) { index in
-                    L21DistrictChip(title: L21Sample.districts[index].text(lang), selected: index == district) {
-                        district = index
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-        }
-        .cheinHaptic(.selection, trigger: district)
-    }
-}
-
-struct L21ProgressBar: View {
-    let fraction: Double
-    @Environment(\.cheinPalette) private var palette
-
-    var body: some View {
-        Capsule()
-            .fill(palette.raised)
-            .frame(height: 6)
-            .overlay {
-                Capsule()
-                    .fill(palette.textPrimary)
-                    .scaleEffect(x: max(0.001, min(1, fraction)), y: 1, anchor: .leading)
-            }
-            .accessibilityElement()
-            .accessibilityLabel(Text("\(Int((fraction * 100).rounded()))%"))
-    }
-}
-
-struct L21DistrictChip: View {
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-    @Environment(\.cheinPalette) private var palette
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.chein(.subhead, weight: .medium))
-                .foregroundStyle(selected ? palette.primaryText : palette.textPrimary)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 34)
-                .background(selected ? palette.primaryFill : palette.surface, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.cheinPill)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-struct L21CollectionCell: View {
-    let item: L21Item
-    let got: Bool
-    let action: () -> Void
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.cheinPalette) private var palette
-
-    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                L21Sticker(art: item.art, size: 84, silhouette: !got)
-                    .overlay(alignment: .topTrailing) {
-                        if item.rarity != .common {
-                            L21Chip.rarity(item.rarity, lang: lang).offset(x: 10, y: -6)
-                        }
-                    }
-                Text(got ? item.name.text(lang) : "？？？")
-                    .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(got ? palette.textPrimary : palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .l21Wrap()
-                Text(item.rarity == .hidden && !got ? t("藏在某家店里", "Hidden in a shop") : item.shop.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .l21Wrap()
-                    .padding(.top, -5)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.cheinCard)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(Text(got ? item.name.text(lang) + "，" + item.shop.text(lang) : t("还没找到，", "Not found yet, ") + item.shop.text(lang)))
+        L21CabinetScreen(initial: initial)
     }
 }
 
@@ -332,12 +122,6 @@ private struct L21PreviewStack<Content: View>: View {
     }
 }
 
-#Preview("sc-collection normal") { L21PreviewStack { L21CollectionPage(initial: "normal") } }
-#Preview("sc-collection district") { L21PreviewStack { L21CollectionPage(initial: "district") } }
-#Preview("sc-collection empty") { L21PreviewStack { L21CollectionPage(initial: "empty") } }
-#Preview("sc-collection loading") { L21PreviewStack { L21CollectionPage(initial: "loading") } }
-#Preview("sc-collection error") { L21PreviewStack { L21CollectionPage(initial: "error") } }
-#Preview("sc-collection signed-out") { L21PreviewStack { L21CollectionPage(initial: "signed-out") } }
 #Preview("sc-item normal") { L21PreviewStack { L21ItemPage(state: "normal", itemID: nil) } }
 #Preview("sc-item hidden") { L21PreviewStack { L21ItemPage(state: "hidden", itemID: nil) } }
 #Preview("sc-item limited") { L21PreviewStack { L21ItemPage(state: "limited", itemID: nil) } }
