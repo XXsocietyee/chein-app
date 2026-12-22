@@ -44,11 +44,18 @@ public struct JourneyContentService {
             capability: .journeyChecks, token: review.session.token))
     }
     public func companion(scope: PlaySessionScope, token: String) async throws -> String? {
+        try await companionReactiveLine(scope: scope, token: token)?.bubbleText
+    }
+    /// r17 L13: same read as `companion`, keeping the speaker and line identity for the renderer.
+    public func companionReactiveLine(scope: PlaySessionScope, token: String) async throws -> ReactiveLine? {
         guard readsEnabled else { throw PlayExperienceError.disabled }
-        guard scope.isValid else { throw APIError.invalidRequest }
-        let raw = try await api.request("api/play/companionLine", query: scope.fields, capability: .reads, token: token)
-        let line = (raw["line"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return line.isEmpty ? nil : line
+        return try await api.companionLine(scope: scope, token: token)
+    }
+    /// r17 L13 `POST /api/play/reactive/line`: non-judgement concepts only. `nil` = keep the caller's own copy.
+    public func reactiveLine(scope: PlaySessionScope, concept: String, channel: String, nodeID: Int? = nil,
+                             token: String) async throws -> ReactiveLine? {
+        guard readsEnabled else { throw PlayExperienceError.disabled }
+        return try await api.reactiveLine(scope: scope, concept: concept, channel: channel, nodeID: nodeID, token: token)
     }
     public func collect(topicID: Int?, egg: JourneyEgg, token: String) async throws {
         guard collectEnabled else { throw PlayExperienceError.disabled }

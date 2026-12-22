@@ -2208,6 +2208,9 @@ struct PlayThemeMusicKey: Equatable {
                     .cyErrorShake(trigger: wrongCount)
                     .accessibilityIdentifier("playx.answer.rejected")
                 }
+                // r17 L13: the character's own words about this wrong answer, when the server picked any.
+                if answerPhase == .idle, rejectionText != nil, case .failed(let failedID, let refusal)? = model.submitRecovery,
+                   failedID == nodeID, let line = refusal.reactiveLine { ReactiveLineBubble(line: line).accessibilityIdentifier("playx.answer.line") }
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
                 if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
                 // In place: 提交 → 正在提交 → 已完成 in the same capsule (`CYResultButton`); 确认提交？ stays the dialog title.

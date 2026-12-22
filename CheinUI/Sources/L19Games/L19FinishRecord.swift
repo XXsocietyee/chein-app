@@ -70,6 +70,8 @@ struct L19FinishRecordView: View {
     let ended: Bool
     let summary: String
     @State private var phase: CheinLoad<L19FinishRecord> = .loading
+    /// r17 L13: the run's closing line from its characters.
+    @State private var finale: L19SpokenLine?
 
     var body: some View {
         Group {
@@ -106,6 +108,9 @@ struct L19FinishRecordView: View {
         let next = await data.l19FinishRecord(scope: scope)
         guard !Task.isCancelled, L19PlayScope.from(params: model.routeParams) == scope else { return }
         phase = next
+        guard case .loaded = next, let line = await CheinData.resolve(L19GamesData.self)?.l19FinaleLine(scope: scope),
+              !Task.isCancelled, L19PlayScope.from(params: model.routeParams) == scope else { return }
+        finale = line
     }
 
     private func mask(retry: Bool) -> some View {
@@ -177,6 +182,10 @@ struct L19FinishRecordView: View {
                     L19Card {
                         L19Text(text: quote, style: .body)
                     }
+                }
+                if let finale {
+                    L19SpokenLineCard(line: finale)
+                        .accessibilityIdentifier("play.finish.line")
                 }
                 if !record.stamps.isEmpty {
                     L19SectionTitle(text: lang == .en ? "Stamps from this run" : "这一局的印章")

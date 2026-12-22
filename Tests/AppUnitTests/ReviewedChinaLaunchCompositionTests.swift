@@ -1112,6 +1112,7 @@ import XCTest
             ("api/play/check/roll", ["topicId": "12", "activityId": "0", "sessionId": "41", "nodeId": "34", "checkId": "c_1"]),
             ("api/play/check/reroll", ["topicId": "12", "activityId": "0", "sessionId": "41", "nodeId": "34", "checkId": "c_1"]),
             ("api/play/check/settle", ["topicId": "12", "activityId": "0", "sessionId": "41", "nodeId": "34", "checkId": "c_1"]),
+            ("api/play/reactive/line", ["topicId": "12", "concept": "ARRIVE", "channel": "npc", "nodeId": "34"]),
             ("api/play/run-session/clear", ["savedAt": "1700000000000", "topicId": "12"])
         ]
         for (path, fields) in posts {
@@ -1143,6 +1144,7 @@ import XCTest
             ("api/play/advanced/state", ["sessionId": "41"]),
             ("api/play/advanced/leaderboard", ["activityId": "3", "topicId": "12", "nodeId": "34"]),
             ("api/play/history", ["activityId": "0", "topicId": "12", "routeSessionId": "41"]),
+            ("api/play/companionLine", ["topicId": "12"]),
             ("api/play/setup", ["topicId": "12"]),
             ("api/play/contact", ["topicId": "12", "nodeId": "34"])
         ]

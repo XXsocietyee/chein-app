@@ -133,6 +133,19 @@ import QuestifyCore
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID, opensHelp: true))
     }
 
+    func l19ArrivalLine(scope: L19PlayScope, stationID: Int) async -> L19SpokenLine? {
+        guard stationID > 0, let runtime = session?.playExperience(for: Self.core(scope)) else { return nil }
+        return await runtime.characterLine(concept: "ARRIVE", nodeID: stationID).map(Self.spoken)
+    }
+
+    func l19FinaleLine(scope: L19PlayScope) async -> L19SpokenLine? {
+        await session?.playExperience(for: Self.core(scope))?.finaleLine().map(Self.spoken)
+    }
+
+    nonisolated private static func spoken(_ line: ReactiveLine) -> L19SpokenLine {
+        L19SpokenLine(speaker: line.speaker ?? "", text: line.text)
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -240,7 +253,8 @@ import QuestifyCore
                 answerCost: cost?.line ?? "",
                 answerAfter: task == .answer ? runtime?.answerCooldowns[node.id] : nil,
                 outOfTries: cost?.triesExhausted ?? false,
-                hints: task == .answer && Self.hasHints(node, runtime: runtime)
+                hints: task == .answer && Self.hasHints(node, runtime: runtime),
+                said: runtime.flatMap { Self.said($0, stationID: node.id) }
             )
         }
         let mode: L19PlayMode
@@ -289,6 +303,11 @@ import QuestifyCore
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
         guard mode == 1 else { return false }
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
+    }
+
+    private static func said(_ runtime: PlayExperienceCoordinator, stationID: Int) -> L19SpokenLine? {
+        guard case .failed(let id, let refusal)? = runtime.submitRecovery, id == stationID else { return nil }
+        return refusal.reactiveLine.map(spoken)
     }
 
     /// The same two sources the station page draws hints from: the run's help ladder, else the station's own hint rows.
