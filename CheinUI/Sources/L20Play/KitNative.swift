@@ -2,6 +2,7 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 #if os(iOS)
+import AVFoundation
 import CoreLocation
 import CoreMotion
 import UIKit
@@ -47,6 +48,113 @@ enum KitSensors {
         return CMPedometer.isStepCountingAvailable()
         #else
         return false
+        #endif
+    }
+
+    // Refused permissions (O4): each sensor kit has an equal-difficulty path when its permission is off.
+
+    /// Camera access was refused (or is restricted by Screen Time / MDM).
+    static var cameraDenied: Bool {
+        #if os(iOS)
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        return status == .denied || status == .restricted
+        #else
+        return false
+        #endif
+    }
+
+    /// Camera access is still undecided: ask once before the scanner opens, so a refusal lands on the code entry.
+    static func requestCamera() async -> Bool {
+        #if os(iOS)
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return true
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .video)
+        default: return false
+        }
+        #else
+        return false
+        #endif
+    }
+
+    /// Motion & Fitness access was refused.
+    static var motionDenied: Bool {
+        #if os(iOS)
+        let status = CMPedometer.authorizationStatus()
+        return status == .denied || status == .restricted
+        #else
+        return false
+        #endif
+    }
+
+    /// Location access was refused for this app.
+    @MainActor static var locationDenied: Bool {
+        #if os(iOS)
+        let status = CLLocationManager().authorizationStatus
+        return status == .denied || status == .restricted
+        #else
+        return false
+        #endif
+    }
+}
+
+// MARK: - CheinHost accessibility states (O4)
+
+/// CheinHost `play-kit` states `<kit>-denied` (the kit's sensor permission refused) and `<kit>-ax5`
+/// (Dynamic Type at AX5). Debug fixtures only: a live build never reads a suffix from the state.
+struct KitHostState {
+    let kit: String
+    let denied: Bool
+    let ax5: Bool
+
+    /// Kits that depend on a device sensor or permission and so have a `-denied` state.
+    static let sensorKits: Set<String> = ["photo", "scan", "walk", "compass"]
+
+    init(_ state: String) {
+        var kit = state
+        var denied = false
+        var ax5 = false
+        if KitSensors.fixture, state.hasSuffix("-denied") {
+            kit = String(state.dropLast("-denied".count))
+            denied = Self.sensorKits.contains(kit)
+        } else if KitSensors.fixture, state.hasSuffix("-ax5") {
+            kit = String(state.dropLast("-ax5".count))
+            ax5 = true
+        }
+        self.kit = kit
+        self.denied = denied
+        self.ax5 = ax5
+    }
+}
+
+private struct KitForcedDeniedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// CheinHost `<kit>-denied`: the kit renders as if its sensor permission were refused.
+    var kitForcedDenied: Bool {
+        get { self[KitForcedDeniedKey.self] }
+        set { self[KitForcedDeniedKey.self] = newValue }
+    }
+}
+
+/// Opens this app's page in Settings (permission recovery).
+@MainActor
+enum KitSettings {
+    static func open() {
+        #if os(iOS)
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        #endif
+    }
+}
+
+/// VoiceOver hears what a sighted player sees change (go signals, verdicts, landed dice).
+@MainActor
+enum KitSpeak {
+    static func say(_ text: String) {
+        #if os(iOS)
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
         #endif
     }
 }
@@ -146,6 +254,8 @@ final class KitPedometer: ObservableObject {
     @Published private(set) var steps = 0
     @Published private(set) var meters = 0
     @Published private(set) var running = false
+    /// The first update came back "not authorized" (Motion & Fitness refused at the prompt or in Settings).
+    @Published private(set) var denied = false
     #if os(iOS)
     private let pedometer = CMPedometer()
     #endif
@@ -154,7 +264,16 @@ final class KitPedometer: ObservableObject {
         #if os(iOS)
         guard !running, CMPedometer.isStepCountingAvailable() else { return }
         running = true
-        pedometer.startUpdates(from: Date()) { [weak self] data, _ in
+        pedometer.startUpdates(from: Date()) { [weak self] data, error in
+            if let error = error as NSError?, error.domain == CMErrorDomain,
+               error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue) {
+                Task { @MainActor in
+                    self?.pedometer.stopUpdates()
+                    self?.running = false
+                    self?.denied = true
+                }
+                return
+            }
             guard let data else { return }
             let steps = data.numberOfSteps.intValue
             let meters = data.distance?.intValue ?? 0
