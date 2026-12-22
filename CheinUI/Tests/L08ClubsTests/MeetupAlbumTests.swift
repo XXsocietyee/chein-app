@@ -269,15 +269,22 @@ private enum MeetupAlbumFixture {
     queue.set("c", .sending(0.4))
     #expect(queue.failedIDs == ["b"])
     #expect(queue.isRunning)
-    queue.set("c", .done(MeetupAlbumFixture.photo("up-c", by: MeetupAlbumFixture.me)))
+    let doneC = MeetupAlbumFixture.photo("up-c", by: MeetupAlbumFixture.me)
+    queue.set("c", .done(doneC))
     #expect(queue.isRunning == false)
     #expect(queue.isFinished == false)
     queue.retry()
-    #expect(queue.items.map(\.phase) == [.done(done), .waiting, queue.items[2].phase])
+    // only the failed photo goes back in line; the finished ones keep their result
+    #expect(queue.items.map(\.phase) == [.done(done), .waiting, .done(doneC)])
+    #expect(queue.failedIDs.isEmpty)
     #expect(queue.doneCount == 2)
     queue.set("b", .done(MeetupAlbumFixture.photo("up-b", by: MeetupAlbumFixture.me)))
     #expect(queue.isFinished)
-    #expect(queue.added.map(\.id) == ["up-a", "up-c", "up-b"])
+    // uploads run side by side, so the order is not fixed: compare as a set, and none twice
+    let addedIDs = queue.added.map(\.id)
+    #expect(addedIDs.count == 3)
+    #expect(Set(addedIDs).count == addedIDs.count)
+    #expect(Set(addedIDs) == ["up-a", "up-b", "up-c"])
 }
 
 @Test func meetupAlbumTooLargeIsNotRetried() {
