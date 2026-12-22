@@ -2,9 +2,6 @@ import CheinDesign
 import CheinRoute
 import CoreGraphics
 import Foundation
-#if canImport(UIKit)
-import UIKit
-#endif
 
 // sc-collection drawn again as a cabinet (handoff/ui2-1222/r5-phones.html #co; HTML
 // proto/pages/scan-collectible/zzzzzz-sc-collection.js). What the page needs from the server: chengyin
@@ -252,20 +249,6 @@ enum L21CabinetAlpha {
     }
 }
 
-#if canImport(UIKit)
-struct L21CabinetThumbnail: @unchecked Sendable {
-    let image: UIImage
-    let hasAlpha: Bool
-
-    static func load(_ url: URL) async -> L21CabinetThumbnail? {
-        guard let answer = try? await URLSession.shared.data(from: url) else { return nil }
-        let (data, response) = answer
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
-        guard let image = UIImage(data: data) else { return nil }
-        return L21CabinetThumbnail(image: image, hasAlpha: L21CabinetAlpha.hasAlpha(image.cgImage?.alphaInfo))
-    }
-}
-#endif
 
 /// What the page shows while it loads, after an answer, or when it cannot.
 enum L21CabinetPhase: Equatable, Sendable {

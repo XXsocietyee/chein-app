@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -129,7 +130,7 @@ private struct L21CabinetPage: View {
                 .accessibilityLabel(Text(t("收藏品是什么", "What collectibles are")))
             }
         }
-        .cheinSheet(isPresented: $about) { L21AboutSheet() }
+        .cheinSheet(isPresented: $about) { L21CabinetAboutSheet() }
         .confirmationDialog(t("切换城市", "Change city"), isPresented: $pickingCity, titleVisibility: .visible) {
             cityButtons
         }
@@ -413,6 +414,23 @@ private struct L21CabinetPage: View {
 
 // MARK: - pieces
 
+/// The i: what a collectible is. Short labels only (owner copy rule, 22 Dec); kept here because the lane's shared
+/// about sheet left with #778's copy pass.
+struct L21CabinetAboutSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+
+    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
+
+    var body: some View {
+        L21RowsSheet(title: t("关于收藏品", "About collectibles"), rows: [
+            ("mappin.and.ellipse", t("店内实物", "Real objects in shops"), ""),
+            ("lock", t("不可买卖、不可转让", "Not for sale or transfer"), ""),
+            ("storefront", t("仅限到店收藏", "Collect in the shop only"), "")
+        ], button: t("好", "OK")) { dismiss() }
+    }
+}
+
 /// The light from above: a soft cone and a glow on the stand. Down to a fifth when the object is not found.
 struct L21CabinetLamp: View {
     let up: Bool
@@ -513,29 +531,29 @@ enum L21CabinetDraw {
     }
 }
 
-/// The list's `thumbnailUrl`, read once per address. A not-found picture is drawn as a template only when it has an
-/// alpha channel; otherwise the neutral shape stands in.
+/// The list's `thumbnailUrl` through the shared image reader (`CheinImagePipeline`): decoded off the main thread at the
+/// size it is shown and kept in its cache. A not-found picture is drawn as a template only when the decoded picture
+/// has an alpha channel; otherwise the neutral shape stands in.
 struct L21CabinetRemotePicture: View {
     let url: URL
     let outline: Bool
     let size: CGFloat
-    #if canImport(UIKit)
-    @State private var loaded: L21CabinetThumbnail?
-    #endif
+    @State private var picture: CGImage?
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        #if canImport(UIKit)
         Group {
-            if let loaded, !outline || loaded.hasAlpha {
-                L21CabinetDraw.styled(Image(uiImage: loaded.image), outline: outline)
+            if let picture, !outline || L21CabinetAlpha.hasAlpha(picture.alphaInfo) {
+                L21CabinetDraw.styled(Image(decorative: picture, scale: displayScale), outline: outline)
             } else {
                 L21CabinetDraw.blank(size: size, outline: outline)
             }
         }
-        .task(id: url) { loaded = await L21CabinetThumbnail.load(url) }
-        #else
-        L21CabinetDraw.blank(size: size, outline: outline)
-        #endif
+        .task(id: url) {
+            picture = CheinImagePipeline.shared.latest(.remote(url))
+            picture = await CheinImagePipeline.shared.image(.remote(url), points: CGSize(width: size, height: size), scale: displayScale)
+                ?? picture
+        }
     }
 }
 

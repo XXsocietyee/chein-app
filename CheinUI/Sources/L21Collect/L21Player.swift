@@ -64,22 +64,6 @@ struct L21CollectionPage: View {
     }
 }
 
-/// `scp-about`: what collectibles are.
-struct L21AboutSheet: View {
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
-
-    private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
-
-    var body: some View {
-        L21RowsSheet(title: t("收藏品是什么", "What collectibles are"), rows: [
-            ("mappin.and.ellipse", t("店家扫的真东西", "Real things, scanned by the shop"), t("每一件都是店里真实存在的招牌，到店才能在 AR 里找到", "Each one is a real signature object; you find it in AR in the shop")),
-            ("lock", t("不能买卖，不能转让", "Can't be bought, sold or traded"), t("不是数字藏品，没有区块链，也不能花钱得到", "Not an NFT, no blockchain, and money can't get one")),
-            ("sparkles", t("限时和隐藏款", "Limited and hidden"), t("限时的只在某些日子出现；隐藏款满足条件才出现，不靠抽奖", "Limited ones appear on some days; hidden ones appear when a condition is met — never by lottery"))
-        ], button: t("知道了", "Got it")) { dismiss() }
-    }
-}
-
 /// A C sheet: title, one group of icon rows, one primary button.
 struct L21RowsSheet: View {
     let title: String
