@@ -15,8 +15,8 @@
   const S = M.store;
 
   Object.assign(window.__EN = window.__EN || {}, {
-    '你的数据': 'Your data', '使用数据': 'Usage data', '正在发送': 'Sending', '已停止': 'Stopped', '保存在本机，登录后同步': 'Kept on this phone until you sign in',
-    '我的资料副本': 'Copy of my data', '我同意过的': 'What I agreed to', '原文未保存': 'Original not kept', '使用数据没有改成，请重试': 'Usage data was not changed. Try again.',
+    '你的数据': 'Your data', '使用数据': 'Usage data', '用于改进服务和推荐': 'Improves the app and suggestions',
+    '我的资料副本': 'Copy of my data', '我同意过的': 'What I agreed to', '原文未保存': 'Original not kept', '使用数据设置未更新': 'Usage data setting not updated',
     '重试': 'Try again', '还没有同意记录': 'No agreements yet', '同意记录没有取回': 'Could not load your agreements', '登录后查看同意记录': 'Sign in to see your agreements',
     '没有更早的记录了': 'No earlier records', '正在加载更早的记录': 'Loading earlier records', '原文': 'Original text',
   });
@@ -51,12 +51,11 @@
   }
 
   /* ---- state shared by the two pages (prototype only; the app reads the server) ---- */
-  const D = (M.stp = M.stp || { usageOn: true, failed: false });
+  const D = (M.stp = M.stp || { usageOn: false, failed: false } /* off until the person turns it on */);
 
   const usageCell = (state) => {
-    const signedOut = state === 'signed-out';
-    const on = state === 'usage-off' ? false : D.usageOn;
-    const sub = signedOut ? L('保存在本机，登录后同步', 'Kept on this phone until you sign in') : on ? L('正在发送', 'Sending') : L('已停止', 'Stopped');
+    const on = state === 'usage-on' || D.usageOn;
+    const sub = L('用于改进服务和推荐', 'Improves the app and suggestions');
     return `<div class="cell icon${state === 'usage-saving' ? ' stp-saving' : ''}" id="stp-usage-row"><span class="ic">${I('stp-usage', 18)}</span><div class="tx"><b>${L('使用数据', 'Usage data')}</b><span id="stp-usage-sub">${esc(sub)}</span></div><button class="toggle${on ? ' on' : ''}" id="stp-usage" role="switch" aria-checked="${on}" aria-label="${L('使用数据', 'Usage data')}"></button></div>`;
   };
 
@@ -67,13 +66,13 @@
     const rows = [usageCell(state)];
     if (!signedOut && state !== 'copy-off') rows.push(M.rcell({ icon: 'stp-copy', title: L('我的资料副本', 'Copy of my data'), on: { push: 'my-data-copy' } }));
     if (!signedOut && state !== 'consent-off') rows.push(M.rcell({ icon: 'stp-agreed', title: L('我同意过的', 'What I agreed to'), on: { push: 'consent-record' } }));
-    const fail = state === 'usage-failed' ? `<div class="pad" style="margin-top:10px"><div class="banner err" style="margin:0">${I('warn', 16)}${L('使用数据没有改成，请重试', 'Usage data was not changed. Try again.')}<button class="link" id="stp-retry" style="margin-left:auto">${L('重试', 'Try again')}</button></div></div>` : '';
+    const fail = state === 'usage-failed' ? `<div class="pad" style="margin-top:10px"><div class="banner err" style="margin:0">${I('warn', 16)}${L('使用数据设置未更新', 'Usage data setting not updated')}<button class="link" id="stp-retry" style="margin-left:auto">${L('重试', 'Try again')}</button></div></div>` : '';
     return `<div class="group-title">${L('你的数据', 'Your data')}</div><div class="group">${rows.join('')}</div>${fail}`;
   };
 
   const base = P.pages.privacy;
   const baseRender = base.render;
-  const extra = ['usage-off', 'usage-saving', 'usage-failed', 'copy-off', 'consent-off', 'data-server-off'];
+  const extra = ['usage-on', 'usage-saving', 'usage-failed', 'copy-off', 'consent-off', 'data-server-off'];
   P.page(Object.assign({}, base, {
     states: base.states.concat(extra),
     render: (ctx) => {
@@ -91,9 +90,8 @@
       const sw = root.querySelector('#stp-usage');
       if (!sw) return;
       const row = root.querySelector('#stp-usage-row');
-      const sub = root.querySelector('#stp-usage-sub');
       const signedOut = ctx.state === 'signed-out';
-      const apply = (on) => { sw.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); if (!signedOut) sub.textContent = on ? L('正在发送', 'Sending') : L('已停止', 'Stopped'); };
+      const apply = (on) => { sw.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); };
       const flip = () => {
         const want = !sw.classList.contains('on');
         apply(want);
@@ -102,7 +100,7 @@
         setTimeout(() => {
           if (!root.isConnected) return;
           row.classList.remove('stp-saving');
-          if (ctx.state === 'usage-failed' || ctx.state === 'usage-saving') { apply(!want); P.toast(L('使用数据没有改成，请重试', 'Usage data was not changed. Try again.')); return; }
+          if (ctx.state === 'usage-failed' || ctx.state === 'usage-saving') { apply(!want); P.toast(L('使用数据设置未更新', 'Usage data setting not updated')); return; }
           D.usageOn = want;
         }, 700);
       };
@@ -144,7 +142,7 @@
       return `${head}<div class="stp-cs" id="stp-cs">${months(list)}</div><div class="stp-more" id="stp-more" role="status">${foot}</div>`;
     },
     sheets: {
-      stpDoc: () => `<h4>${esc(D.docT || '')}</h4><div class="pad gap12"><div class="tiny faint">${esc(L('原文', 'Original text'))} · 第 ${esc(String(D.docV || ''))} 版</div><div class="small" style="line-height:1.6">（服务端 /api/compliance/usage-records/request 返回的当时原文。原型里不放正文。）</div><button class="btn secondary" data-close>关闭</button></div>`,
+      stpDoc: () => `<h4>${esc(D.docT || '')}</h4><div class="pad gap12"><div class="tiny faint">${esc(L('原文', 'Original text'))} · 第 ${esc(String(D.docV || ''))} 版</div><div class="small" style="line-height:1.6">（当时同意的原文）</div><button class="btn secondary" data-close>关闭</button></div>`,
     },
     bind: (root, { state }) => {
       root.querySelectorAll('button.e[data-stp-t]').forEach((b) => b.addEventListener('click', () => { D.docT = b.dataset.stpT; D.docV = b.dataset.stpV; }, true));
@@ -164,7 +162,7 @@
 
   P.stateNames = P.stateNames || {};
   Object.assign(P.stateNames, {
-    'usage-off': '使用数据已关', 'usage-saving': '使用数据保存中', 'usage-failed': '使用数据没改成', 'copy-off': '无资料副本',
+    'usage-on': '使用数据已开', 'usage-saving': '使用数据保存中', 'usage-failed': '使用数据未更新', 'copy-off': '无资料副本',
     'consent-off': '无同意记录(403)', 'data-server-off': '服务端都没有', 'loading-more': '加载更多', end: '到底了',
   });
 })(window.Proto);
