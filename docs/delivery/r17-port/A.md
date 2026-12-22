@@ -1,4 +1,4 @@
-STATUS: ready to compile df2c47eaf (round 1 took 8e38f4391, which lacks 3d8699c86; without it the core tests do not compile)
+STATUS: ready to compile df2c47eaf (merged since round 2; no lane A error so far)
 
 # r17 port, lane A (L02 L06 L08 L04 L05 L01 L03 L07)
 
@@ -6,12 +6,14 @@ Branch `ui/r17-port-A`, cut from `ef699b748` (`ui/batch-team-1222`). Reference: 
 
 ## CI
 
-Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **Nothing of this lane has been compiled yet, and none of its Swift tests has run.** New tests are in shards 01, 02 and 03, plus core and cheinui.
+Lanes A-D compile together on `ui/batch-r17-1222` (NOTE.md, 16:20 UTC). **No Swift test of this lane has run yet.** Only the CheinUI part is type-checked (owner's local check, CI.md round 3). New tests are in shards 01, 02 and 03, plus core and cheinui.
 
 | Run | Result |
 |---|---|
 | [51105997212](https://github.com/XXsocietyee/chein-app/actions/runs/51105997212) on this branch, before the note | refused by `gate / gate`; every other job skipped, nothing built |
 | [51107733509](https://github.com/XXsocietyee/chein-app/actions/runs/51107733509) round 1 on `ui/batch-r17-1222` | cancelled from outside, no result |
+| [51120119491](https://github.com/XXsocietyee/chein-app/actions/runs/51120119491) round 2 | cancelled from outside, no result |
+| [51122713090](https://github.com/XXsocietyee/chein-app/actions/runs/51122713090) round 3, contains this lane | failed on one lane C import before Core and App were built; no error for lane A |
 
 ## How a player reaches each screen
 
