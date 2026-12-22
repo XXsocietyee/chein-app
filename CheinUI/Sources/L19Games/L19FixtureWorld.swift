@@ -12,6 +12,8 @@ public enum L19FixtureWorld {
     nonisolated(unsafe) public private(set) static var tickets: [[String: String]] = []
     nonisolated(unsafe) public private(set) static var orders: [[String: String]] = []
     nonisolated(unsafe) public private(set) static var activePlayTitle: String?
+    /// The installed fixture's theme ids, in fixture order (empty when none is installed).
+    public static var themeIDs: [String] { themes?.map(\.id) ?? [] }
     /// The 25 playkit keys the fixture covers.
     nonisolated(unsafe) public private(set) static var kits: [String] = []
 

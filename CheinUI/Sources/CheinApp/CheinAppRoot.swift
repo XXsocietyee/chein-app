@@ -224,7 +224,7 @@ public struct CheinAppRoot: View {
                 .cheinCurrentAccount(account)
                 .environment(\.cheinOpenRequest, open)
                 .environment(\.cheinSessionPage, { path in
-                    AnyView(CheinSessionDestination(content: destination(path)))
+                    AnyView(CheinSessionDestination(path: path, content: destination(path)))
                 })
                 .l11CheckoutOrders {
                     AnyView(CheinOrdersSheet(destination: destination))
@@ -245,25 +245,66 @@ public struct CheinAppRoot: View {
     }
 }
 
+/// QA-257: where an App session page's lane-root back goes. The App host wraps its page in `CheinNavigationRoot`, so
+/// with no stack above (a page the frame pushed itself, e.g. a member 主页 from the feed) the page brings its own
+/// system bar. A hand-made back row above that bar stacked two bars, and the row stayed on screen over a chat the
+/// profile pushed (发消息). These pages put the lane back in their own system bar instead: one bar, and a pushed
+/// chat shows only the system back.
+enum CheinSessionChrome {
+    static func backInSystemBar(path: String, pushed: Bool, hosted: Bool) -> Bool {
+        guard !pushed, !hosted else { return false }
+        return path.hasPrefix(CheinSessionPage.memberProfile(id: "")) || path.hasPrefix(CheinSessionPage.clubChat(id: ""))
+    }
+
+    static var leading: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+}
+
 private struct CheinSessionDestination: View {
+    let path: String
     let content: AnyView
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinPushedPage) private var pushed
+    @Environment(\.cheinStackHost) private var host
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // A pushed App page keeps its system bar (title + back + swipe-back); popping it trims the lane path.
-            if !pushed {
-                if let localBack {
-                    CheinBackButton { localBack() }
-                } else if CheinRoute.hasExit {
-                    CheinBackButton { CheinRoute.exitRoute() }
+        Group {
+            if hasBack, CheinSessionChrome.backInSystemBar(path: path, pushed: pushed, hosted: host != nil) {
+                // One stack, one bar: the App host's own `CheinNavigationRoot` joins this stack instead of nesting one.
+                CheinNavigationRoot {
+                    content
+                        .environment(\.cheinLocalBack, nil)
+                        .toolbar {
+                            ToolbarItem(placement: CheinSessionChrome.leading) { CheinBackButton { goBack() } }
+                        }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    // A pushed App page keeps its system bar (title + back + swipe-back); popping it trims the lane path.
+                    if !pushed, hasBack {
+                        CheinBackButton { goBack() }
+                    }
+                    content.environment(\.cheinLocalBack, nil)
                 }
             }
-            content.environment(\.cheinLocalBack, nil)
         }
         .cheinContentOwnsSystemBar(pushed)
         .cheinRoleBoundary()
+    }
+
+    private var hasBack: Bool { localBack != nil || CheinRoute.hasExit }
+
+    @MainActor private func goBack() {
+        if let localBack {
+            localBack()
+        } else {
+            _ = CheinRoute.exitRoute()
+        }
     }
 }
 

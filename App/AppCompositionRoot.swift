@@ -1048,6 +1048,9 @@ extension KeychainTokenStore: AppTokenStorage {}
 
     private let deployment: ReviewedAppDeployment?
     private let underlying: any HTTPTransport
+    /// QA-273: called with the credential of a request whose admitted, still-current reply says that credential has
+    /// expired (`SessionExpirySignal`). AppSession runs its one expiry path; copies forward to the same host.
+    var onExpiredCredential: @MainActor (String) -> Void = { _ in }
     private let manualMapReadApproval: @MainActor (RuntimeDependencyContext) -> ManualMapReadApproval?
     private let ownedOrderReadApproval: @MainActor (RuntimeDependencyContext) -> OwnedOrderReadApproval?
     private let couponReadApproval: @MainActor (RuntimeDependencyContext) -> CouponManagementReadApproval?
@@ -1823,6 +1826,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         // Retain the identity source across temporary clone chains. Its AppSession
         // callback is weak, so this does not retain or extend the signed-in session.
         transport.current = { self.current() }
+        transport.onExpiredCredential = { self.onExpiredCredential($0) }
         transport.officialPublicEventReadSelection = officialPublicEventReadSelection
         transport.merchantGamePlayerReadGrant = merchantGamePlayerReadGrant
         transport.memberRoleInfoReadApproval = memberRoleInfoReadApproval
@@ -2598,14 +2602,38 @@ extension KeychainTokenStore: AppTokenStorage {}
 
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         #if DEBUG
-        do { return try await guardedSend(request) } catch {
+        do {
+            let result = try await guardedSend(request)
+            return reportingExpiry(request, result)
+        } catch {
             NSLog("[E2E] composition refused or failed %@ %@: %@", request.httpMethod ?? "GET", request.url?.path ?? "", LogFieldRedaction.redacted("\(error)"))
             throw error
         }
         #else
-        return try await guardedSend(request)
+        let result = try await guardedSend(request)
+        return reportingExpiry(request, result)
         #endif
     }
+
+    /// QA-273: one place sees every admitted reply. `guardedSend` has already re-checked the viewer, grants and
+    /// scope after the reply, so only a reply still owned by the current viewer reaches this; a late or retired
+    /// reply was turned into CancellationError above. Readers that map a 401 locally (票夹, 印章, 未读 …) therefore
+    /// no longer leave the account signed in while their own page shows the sign-in gate.
+    /// The report is deferred briefly so the requesting reader finishes first: a reader with its own expiry callback
+    /// keeps its error contract (it expires the session itself and the report then finds no matching token), and
+    /// only a reader that swallowed the 401 is caught here. The host ignores a credential that is no longer current.
+    private func reportingExpiry(_ request: URLRequest, _ result: (Data, Int)) -> (Data, Int) {
+        if let credential = request.value(forHTTPHeaderField: "Authorization"), !credential.isEmpty,
+           SessionExpirySignal.indicatesExpiredCredential(status: result.1, data: result.0) {
+            let report = onExpiredCredential
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: Self.expiryReportDelayNanoseconds)
+                report(credential)
+            }
+        }
+        return result
+    }
+    static let expiryReportDelayNanoseconds: UInt64 = 300_000_000
 
     private func guardedSend(_ request: URLRequest) async throws -> (Data, Int) {
         if merchantDeskAnchorOnly {

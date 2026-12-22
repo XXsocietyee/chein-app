@@ -1358,12 +1358,27 @@ struct L01OffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// QA-259: the 漫游护照 官方活动 play opens `official-detail` with no event id. Hosted, that is the session's roam
+/// official-event entry (`api/official/active-for-roam`, MP onPassportPlayTap('event')), never the checkout lane's
+/// id-less 暂时无法查看此活动 page. An `official-detail` that carries its own id keeps the lane route.
+enum L01HostedPage {
+    static func sessionPath(for id: String, params: [String: String]) -> String? {
+        guard id == "official-detail", (params["id"] ?? "").isEmpty else { return nil }
+        return CheinSessionPage.roamOfficialEvent
+    }
+}
+
 struct L01LinkedPage: View {
     let id: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     var body: some View {
-        CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
+        if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: session.params[id] ?? [:]) {
+            sessionPage(hosted).id(hosted)
+        } else {
+            CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
+        }
     }
 
     @ViewBuilder private var laneFallback: some View {
