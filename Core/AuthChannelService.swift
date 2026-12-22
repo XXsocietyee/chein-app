@@ -16,6 +16,8 @@ public enum AuthChannelError: Error, Equatable {
         case "SMS_RATE_LIMITED": return .rateLimited
         case "SMS_DAILY_LIMIT": return .smsDailyLimit
         case "SMS_INTL_NOT_CONFIGURED": return .smsRegionUnavailable
+        // K2: backend format refusal (`^1\\d{10}$`) is the same user state as the local phone check.
+        case "SMS_INVALID_PHONE": return .invalidPhone
         default: return nil
         }
     }
