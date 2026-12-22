@@ -201,7 +201,8 @@ public enum SignedInDevicesModel {
     public static func leftLine(_ left: Int, because failure: SignedInDevicesRevoke) -> CheinCopy {
         let rest = CheinCopy(zh: "还有 \(left) 个小程序登录未退出", en: "\(left) mini-program sign-in\(left == 1 ? "" : "s") still active")
         guard failure == .rateLimited else { return rest }
-        return CheinCopy(zh: "操作太频繁，\(rest.zh)", en: "Too many tries. \(rest.en)")
+        // Same words as the rest of the app (L01PhoneLink.tooSoon).
+        return CheinCopy(zh: "操作过于频繁，请稍后重试。\(rest.zh)", en: "Too many requests. Try again shortly. \(rest.en)")
     }
 }
 

@@ -47,6 +47,10 @@ struct SignedInDevicesScreen: View {
     }
 
     private var calendar: Calendar { Calendar.current }
+    private var signedIn: Bool {
+        if case .live(let data) = source { return data.isSignedIn }
+        return false
+    }
     private var source: CheinSource<SignedInDevicesData> { CheinData.source(SignedInDevicesData.self, page: "signed-in-devices") }
 
     var body: some View {
@@ -70,7 +74,8 @@ struct SignedInDevicesScreen: View {
         } message: { item in
             if let message = askMessage(item) { Text(hub.text(message)) }
         }
-        .task { await load(first: true) }
+        // Re-runs when the person signs in from the signed-out state (sign-in can be a sheet over this page).
+        .task(id: signedIn) { await load(first: true) }
         .refreshable { await load(first: false) }
     }
 
@@ -386,7 +391,7 @@ struct SignedInDevicesScreen: View {
     }
     #endif
 
-    private static let rateLine = C("操作太频繁", "Too many tries")
+    private static let rateLine = C("操作过于频繁，请稍后重试", "Too many requests. Try again shortly.")
 
     private func apply(_ read: SignedInDevicesRead) {
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
@@ -394,6 +399,8 @@ struct SignedInDevicesScreen: View {
             case .loaded(let list) where SignedInDevicesModel.isUsable(list):
                 devices = list
                 phase = .loaded
+                // A good read clears an older error or "still active" line.
+                setLine(nil, error: false)
             case .loaded:
                 // No entry for this phone (an empty list included): couldn't load, with 重试.
                 if devices.isEmpty { phase = .failed } else { setLine(C("列表未更新", "List not updated"), error: true) }

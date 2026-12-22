@@ -102,3 +102,8 @@ private func device(_ id: String, _ name: String?, _ kind: SignedInDeviceKind, l
     #expect(SignedInDevicesModel.isUsable([device("a", "iPhone 15", .app, last: nil)]) == false)
     #expect(SignedInDevicesModel.isUsable([device("me", "iPhone 17", .app, last: nil, current: true)]))
 }
+
+@Test func rateLimitedMergedLineUsesTheAppsWords() {
+    #expect(SignedInDevicesModel.leftLine(2, because: .rateLimited).zh == "操作过于频繁，请稍后重试。还有 2 个小程序登录未退出")
+    #expect(SignedInDevicesModel.leftLine(1, because: .rateLimited).en == "Too many requests. Try again shortly. 1 mini-program sign-in still active")
+}

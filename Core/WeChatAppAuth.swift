@@ -85,8 +85,6 @@ public protocol WeChatAppExchanging {
     func currentAccount(token: String) async throws -> Account
 }
 
-/// Exact retained App exchange. Injected transport only; no retries, credentials in
-/// diagnostics, code storage, hardcoded host, or mini-program/account-creation route.
 /// Pure check of an `api/login/wechat/app` multipart body for the app's composition transport: exactly `code`, plus
 /// optional `deviceName` / `systemVersion` in the shape `SignInDeviceFields` sends, rebuilt byte for byte. Values are never logged.
 public enum WeChatAppLoginForm {
@@ -104,6 +102,8 @@ public enum WeChatAppLoginForm {
     }
 }
 
+/// Exact retained App exchange. Injected transport only; no retries, credentials in
+/// diagnostics, code storage, hardcoded host, or mini-program/account-creation route.
 public struct WeChatAppAuthService: WeChatAppExchanging {
     /// st-devices: adds `deviceName` / `systemVersion` next to `code` when set (the app passes `SignInDeviceFields.current()`).
     private let builder: SignInFormBuilder
