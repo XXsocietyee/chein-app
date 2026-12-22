@@ -16,6 +16,7 @@ public struct Studio2GamesScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
     private let onFinish: (Studio2GamesPick) -> Void
+    @State private var confirmClose = false
 
     /// `state`: a review state (normal, group, search, none, write, dup, nook, few, try, solved, loading, error).
     public init(state: String = "normal", onFinish: @escaping (Studio2GamesPick) -> Void = { _ in }) {
@@ -25,13 +26,23 @@ public struct Studio2GamesScreen: View {
 
     public var body: some View {
         CheinNavigationRoot {
-            Studio2GamesPickPage(close: close)
+            Studio2GamesPickPage(close: requestClose)
                 .navigationDestination(item: $model.writing) { route in
                     Studio2GamesWritePage(gameID: route.id, done: finish)
                 }
         }
         .cheinOwnsNavigation()
         .environmentObject(model)
+        // Typed content is never dropped silently: no swipe-down while there is some, and Close asks first.
+        .interactiveDismissDisabled(model.hasChanges)
+        .confirmationDialog(
+            s2g("放弃写的内容？", "Discard what you wrote?").text(lang),
+            isPresented: $confirmClose,
+            titleVisibility: .visible
+        ) {
+            Button(s2g("放弃", "Discard").text(lang), role: .destructive) { close() }
+            Button(s2g("继续写", "Keep writing").text(lang), role: .cancel) {}
+        }
         .task {
             model.lang = lang
             await model.load()
@@ -42,6 +53,10 @@ public struct Studio2GamesScreen: View {
         .cheinPageColorScheme(.light)
         .cheinRoleBoundary(fixed: .light)
         .preferredColorScheme(.light)
+    }
+
+    private func requestClose() {
+        if model.hasChanges { confirmClose = true } else { close() }
     }
 
     private func close() {

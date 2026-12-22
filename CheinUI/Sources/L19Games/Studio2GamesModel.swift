@@ -47,6 +47,15 @@ public final class Studio2GamesModel: ObservableObject {
 
     public var visibleGroups: [Studio2GamesGroup] { Studio2GamesCatalog.search(query) }
 
+    /// Something was typed or marked that closing the sheet would lose.
+    public var hasChanges: Bool {
+        if questions.values.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { return true }
+        return contents.contains { id, content in
+            guard let game = Studio2GamesCatalog.game(id) else { return false }
+            return content != Studio2GamesContent.blank(for: game, lang: lang)
+        }
+    }
+
     public var stageGame: Studio2GamesGame { Studio2GamesCatalog.game(selected) ?? Studio2GamesCatalog.all[0] }
 
     public func pick(_ id: String) {
