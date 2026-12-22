@@ -42,6 +42,7 @@ import CheinRoute
         CheinCommunityLiveRegistration.register(session)
         L19FinishLiveRegistration.register(session)
         L19GameReportLiveRegistration.register(session) // G6
+        L19CityPlayLiveRegistration.register(session)
         L19CityPetLiveRegistration.register(session)
         #if DEBUG
         // `--fixture-world`: fixture data sources for the non-game domains replace the live ones (handoff/fixtures).
@@ -53,5 +54,6 @@ import CheinRoute
         current = nil
         CheinData.reset()
         CheinBlocked.shared.replace([])
+        L19CityPlayLiveRegistration.clear()
     }
 }
