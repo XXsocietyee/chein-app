@@ -30,6 +30,14 @@ import CoreLocation
         }
     }
 
+    /// r17-L20: the accent set as small text reads on the card as well as on the ground.
+    func testReadableAccentReadsOnTheCard() {
+        for look in allLooks {
+            let c = look.colors
+            XCTAssertGreaterThanOrEqual(c.readableAccent.contrastRatio(against: c.card), 4.5, "\(look.style.rawValue)/\(look.palette.rawValue)")
+        }
+    }
+
     func testStoryTextReadsOnEachPaperTexture() {
         for palette in CYThemeLook.Palette.allCases where palette != .xmas {
             let look = CYThemeLook(style: .paper, palette: palette)
