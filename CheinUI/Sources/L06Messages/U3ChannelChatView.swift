@@ -1185,7 +1185,8 @@ struct U3ChannelChatView: View {
 
     /// What ＋ offers, for VoiceOver.
     var livePlusLabel: String {
-        var zh: [String] = [], en: [String] = []
+        var zh = [String]()
+        var en = [String]()
         let offers = liveOffers
         if offers.contains(.photos) { zh.append("图片"); en.append("a photo") }
         if offers.contains(.routes) { zh.append("路线"); en.append("a route") }
