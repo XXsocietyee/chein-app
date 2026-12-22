@@ -201,7 +201,7 @@ import XCTest
     func testLostEntitlementIsAFullScreenStateUntilClosedOrReadAgain() async throws {
         let owner = try owner(); let transport = PlayRecoveryRecordingTransport(); prepare(transport)
         let model = try make(transport, current: { owner }); await model.start(); model.beginTeamSurface()
-        transport.responses["/fixture/api/play/advanced/action"] = .reply(#"{"code":400,"msg":"当前报名资格已失效","errorCode":"QUALIFICATION_LOST"}"#, 200)
+        transport.responses["/fixture/api/play/advanced/action"] = .reply(Data(#"{"code":400,"msg":"当前报名资格已失效","errorCode":"QUALIFICATION_LOST"}"#.utf8), 200)
         await model.submitTeamReview(try model.reviewTeamAction(.completeUnit))
         XCTAssertEqual(model.refusal, PlayBusinessRefusal(tip: "当前报名资格已失效", next: .signup))
         XCTAssertEqual(model.issue, .rejected(400, "当前报名资格已失效"))
@@ -211,7 +211,7 @@ import XCTest
     func testAnOrdinaryAdvancedRefusalStaysInline() async throws {
         let owner = try owner(); let transport = PlayRecoveryRecordingTransport(); prepare(transport)
         let model = try make(transport, current: { owner }); await model.start(); model.beginTeamSurface()
-        transport.responses["/fixture/api/play/advanced/action"] = .reply(#"{"code":400,"msg":"再看看","errorCode":"ROUND_CLOSED"}"#, 200)
+        transport.responses["/fixture/api/play/advanced/action"] = .reply(Data(#"{"code":400,"msg":"再看看","errorCode":"ROUND_CLOSED"}"#.utf8), 200)
         await model.submitTeamReview(try model.reviewTeamAction(.completeUnit))
         XCTAssertNil(model.refusal)
         XCTAssertEqual(model.issue, .rejected(400, "再看看"))
