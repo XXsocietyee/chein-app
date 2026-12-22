@@ -643,10 +643,13 @@ struct U3ChannelChatComposer: View {
     let barTitle: (String, String)?
     let isGroup: Bool
     let slowLeft: Int
-    let onPlus: () -> Void
+    /// nil: no ＋ (nothing it could send here).
+    let onPlus: (() -> Void)?
     let onSend: () -> Void
     let onCancelBar: () -> Void
     let onMention: () -> Void
+    /// What ＋ offers, for VoiceOver, when it is not the full set.
+    var plusLabel: String? = nil
 
     var body: some View {
         VStack(spacing: 8) {
@@ -667,7 +670,9 @@ struct U3ChannelChatComposer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: 8) {
-                CheinRoundButton(systemName: "plus", label: lang == .en ? (isGroup ? "Send a photo, place, route or poll" : "Send a photo, place or route") : (isGroup ? "发送图片、位置、路线或投票" : "发送图片、位置或路线"), action: onPlus)
+                if let onPlus {
+                    CheinRoundButton(systemName: "plus", label: plusLabel ?? (lang == .en ? (isGroup ? "Send a photo, place, route or poll" : "Send a photo, place or route") : (isGroup ? "发送图片、位置、路线或投票" : "发送图片、位置或路线")), action: onPlus)
+                }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField(lang == .en ? "Message…" : "发消息…", text: $draft, axis: .vertical)
                         .font(.chein(.body))

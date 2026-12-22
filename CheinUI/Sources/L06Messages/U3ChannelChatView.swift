@@ -796,7 +796,7 @@ struct U3ChannelChatView: View {
                 draft: $model.draft,
                 focused: $fieldFocused,
                 barTitle: barTitle,
-                onPlus: plus,
+                onPlus: plusAction,
                 onSend: send,
                 onCancelBar: {
                     if editingID != nil { model.draft = "" }
@@ -811,14 +811,15 @@ struct U3ChannelChatView: View {
                 barTitle: barTitle,
                 isGroup: isGroup,
                 slowLeft: slowLeft,
-                onPlus: plus,
+                onPlus: plusAction,
                 onSend: send,
                 onCancelBar: {
                     if editingID != nil { model.draft = "" }
                     editingID = nil
                     model.replyID = nil
                 },
-                onMention: { if isGroup, !live.isOn { sheet = .mention } }
+                onMention: { if isGroup, !live.isOn { sheet = .mention } },
+                plusLabel: live.isOn ? session.text(CheinCopy(zh: "发起投票", en: "Start a poll")) : nil
             )
         }
     }
@@ -1082,14 +1083,12 @@ struct U3ChannelChatView: View {
             : CheinCopy(zh: "这条消息没有发出", en: "This message wasn't sent")
     }
 
-    /// `+`: a live chat sends text, and a poll where the group allows one. Pictures and places are not connected yet.
-    func plus() {
-        guard live.isOn else { sheet = .send; return }
-        if isGroup, live.allowed.poll {
-            sheet = .poll
-        } else {
-            session.toast(CheinCopy(zh: "这里暂时只能发文字", en: "Only text can be sent here for now"), haptic: .warning)
-        }
+    /// `+`: in a live chat only where it can do something (a poll in a team or club group); otherwise no `+` at all.
+    /// Pictures, places and routes are not connected yet.
+    var plusAction: (() -> Void)? {
+        guard live.isOn else { return { sheet = .send } }
+        guard isGroup, live.allowed.poll else { return nil }
+        return { sheet = .poll }
     }
 
     /// Appears at once as sending; sent only with the server's answer.

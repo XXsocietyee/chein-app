@@ -454,7 +454,8 @@ struct U3ChannelChatDirectComposer: View {
     @Binding var draft: String
     var focused: FocusState<Bool>.Binding
     let barTitle: (String, String)?
-    let onPlus: () -> Void
+    /// nil: no ＋ (nothing it could send here).
+    let onPlus: (() -> Void)?
     let onSend: () -> Void
     let onCancelBar: () -> Void
 
@@ -479,7 +480,9 @@ struct U3ChannelChatDirectComposer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: 8) {
-                CheinRoundButton(systemName: "plus", label: lang == .en ? "Send a photo, place or route" : "发送图片、位置或路线", action: onPlus)
+                if let onPlus {
+                    CheinRoundButton(systemName: "plus", label: lang == .en ? "Send a photo, place or route" : "发送图片、位置或路线", action: onPlus)
+                }
                 HStack(alignment: .bottom, spacing: 6) {
                     TextField(lang == .en ? "Message…" : "发消息…", text: $draft, axis: .vertical)
                         .font(.chein(.body))
