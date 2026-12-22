@@ -209,6 +209,7 @@
         "InvoiceLaunchNavigationCancellationTests",
         "K40HomeDiscoveryCompositionTests",
         "K40RoamOfficialTasksCompositionTests",
+        "L01ProfileReadTests",
         "LanguageSwitcherTests",
         "MPFirstCMAGrantTests",
         "MPFirstClubWriteRouteR10Tests",

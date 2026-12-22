@@ -51,6 +51,13 @@ enum SessionRestorationRetryPolicy {
         guard case .status(let status)? = error as? KeychainTokenStore.StoreError else { return false }
         return status != errSecInteractionNotAllowed
     }
+    /// No answer (offline, timeout) or a server failure (5xx) says nothing about the session: the saved account stays
+    /// signed in and is read again later. Only a 401 ends it.
+    static func keepsSignedIn(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        if case .httpStatus(let status)? = error as? APIError { return (500..<600).contains(status) }
+        return false
+    }
     static func permits(_ error: Error) -> Bool {
         if error is CancellationError || error is URLError { return true }
         if let storage = error as? KeychainTokenStore.StoreError {
