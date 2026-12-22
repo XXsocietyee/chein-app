@@ -103,7 +103,7 @@ struct U3TopicRecordsRecordView: View {
         .l17NavEdge(titleShown)
         .l17HidesTabBar()
         .toolbar {
-            if store.phase == .loaded {
+            if store.phase == .loaded, canShare {
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: share) {
                         Label(text(L17Copy("分享这个主题", "Share this theme")), systemImage: "square.and.arrow.up")
@@ -296,6 +296,9 @@ struct U3TopicRecordsRecordView: View {
             failTick += 1
         }
     }
+
+    /// Hidden until `send-to-chat` can be opened, so the button never ends on an empty page.
+    private var canShare: Bool { CheinData.samplesAllowed || CheinRoute.canOpen("send-to-chat") }
 
     /// send-to-chat with the theme only (kind theme, id, title, picture), never the ending.
     private func share() {
