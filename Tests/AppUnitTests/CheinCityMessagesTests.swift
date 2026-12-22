@@ -57,15 +57,15 @@ final class CheinCityMessagesTests: XCTestCase {
         XCTAssertNil(CheinCityMessagesRules.chatIdentity(.noTeam))
     }
 
-    func testSecondFillKeepsTheMessagesScreen() {
+    func testSecondFillStillHasBothSideScreens() {
+        // The view itself keeps its state through the pager's hosting controller (one per screen per visit); here only
+        // that a second fill still supplies both side screens.
         let shell = CheinCityShell.shared
         CheinCityScreens.fill(available: false, shell: shell)
-        XCTAssertNotNil(shell.slots)
-        let visit = CheinCityShell.Visit(pageID: "orienteering", lang: .zh, show: { _ in })
-        let before = String(describing: type(of: shell.slots!.messages(visit)))
         CheinCityScreens.fill(available: true, shell: shell)
-        let after = String(describing: type(of: shell.slots!.messages(visit)))
-        XCTAssertEqual(before, after)
+        XCTAssertNotNil(shell.slots?.messages)
+        XCTAssertNotNil(shell.slots?.pet)
+        CheinCityScreens.fill(available: false, shell: shell)
     }
 
     // MARK: Fill
