@@ -217,22 +217,22 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     state.route = JourneyReportLiveMapping.route(report: shown, play: nil, memory: nil)
     let before = state
 
-    #expect(!state.applyRefresh(.failed(message: "error"), account: "7"))
+    #expect(state.applyRefresh(.failed(message: "error"), account: "7") == false)
     #expect(state == before)
-    #expect(!state.applyRefresh(.empty, account: "7"))
+    #expect(state.applyRefresh(.empty, account: "7") == false)
     #expect(state == before)
     // Another account's answer never replaces it.
-    #expect(!state.applyRefresh(.loaded(report(nodes: [node("2", "乙")], account: "8")), account: "7"))
+    #expect(state.applyRefresh(.loaded(report(nodes: [node("2", "乙")], account: "8")), account: "7") == false)
     #expect(state == before)
 
     let next = report(nodes: [node("1", "甲"), node("2", "乙")], nodesText: "3/3")
-    #expect(state.applyRefresh(.loaded(next), account: "7"))
+    #expect(state.applyRefresh(.loaded(next), account: "7") == true)
     #expect(state.report == next)
     #expect(state.route?.stops.count == 2)
 }
 
 @Test func liveReportRefreshNeedsAShownReport() {
     var empty = JourneyReportLiveState()
-    #expect(!empty.applyRefresh(.loaded(report()), account: "7"))
+    #expect(empty.applyRefresh(.loaded(report()), account: "7") == false)
     #expect(empty.report == nil)
 }
