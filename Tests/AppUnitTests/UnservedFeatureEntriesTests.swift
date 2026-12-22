@@ -1,3 +1,4 @@
+import CheinRoute
 import Foundation
 import Testing
 @testable import Questify
@@ -13,7 +14,8 @@ import Testing
 
 @Test func gatedDestinationIsDroppedWhenHidden() {
     let destination: (() -> String)? = { "territory" }
-    #expect(UnservedFeatureEntries.gated(destination, shown: true)?() == "territory")
+    let kept = UnservedFeatureEntries.gated(destination, shown: true).map { open in open() }
+    #expect(kept == "territory")
     let hidden = UnservedFeatureEntries.gated(destination, shown: false)
     #expect(hidden.map { _ in true } == nil)
 }
