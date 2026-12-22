@@ -5,10 +5,8 @@ name: Performance budgets
 # world is Debug only), then runs Tests/AppUITests/PerformanceBudgetUITests. The Debug console lines ([perf] P95 per
 # action, [frames] per scene) are captured from the after run. Results go to the step summary and to the branch
 # perf-results/<branch> (cloud lanes cannot download artifacts).
+# Dispatch only (two full Debug builds per run: about 3 h of a macOS runner).
 on:
-  push:
-    branches: ['qa/fix-o6-*']
-    paths: ['CheinUI/**', 'Tests/AppUITests/PerformanceBudgetUITests.swift', '.github/workflows/perf-budgets.yml']
   workflow_dispatch:
     inputs:
       base:
@@ -25,7 +23,7 @@ env:
 jobs:
   measure:
     runs-on: macos-26
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false, fetch-depth: 0 }
