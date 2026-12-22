@@ -126,6 +126,9 @@ struct U3ChannelInfoHit: Identifiable {
 final class U3ChannelInfoStore: ObservableObject {
     @Published var roomID = "c1"
     @Published var name = CheinCopy(zh: "", en: "")
+    /// Set when this is a team's own chat. Leaving the chat is not leaving the team, so the page offers neither 退出群聊
+    /// nor 管理 for it; both live on team-detail.
+    @Published var teamID: String?
     @Published var clubID: String?
     @Published var clubName: CheinCopy?
     @Published var hubPicture: String?
@@ -150,6 +153,7 @@ final class U3ChannelInfoStore: ObservableObject {
     func person(_ id: String) -> U3ChannelInfoPerson? { people.first { $0.id == id } }
 
     func role(for state: String) -> U3ChannelInfoRole {
+        if teamID != nil { return .member }
         switch state {
         case "owner": return .owner
         case "admin": return .admin
@@ -160,7 +164,9 @@ final class U3ChannelInfoStore: ObservableObject {
     }
 
     func tag(_ id: String) -> CheinCopy? {
-        if id == ownerID { return CheinCopy(zh: "群主", en: "Owner") }
+        if id == ownerID {
+            return teamID == nil ? CheinCopy(zh: "群主", en: "Owner") : CheinCopy(zh: "队长", en: "Captain")
+        }
         if admins.contains(id) { return CheinCopy(zh: "管理员", en: "Admin") }
         return nil
     }
@@ -182,13 +188,14 @@ final class U3ChannelInfoStore: ObservableObject {
     /// Fills the store once. The drawn sample (DEBUG / previews / CheinHost) for the Bund group; otherwise the module's
     /// existing room model (`L06ChatBox.room`, `L06People`). Release builds reach this page only through the catalog,
     /// which keeps it unavailable until a live source exists.
-    func load(roomID: String, small: Bool) {
+    func load(roomID: String, small: Bool, team: Bool = false) {
         guard !loaded else { return }
         loaded = true
         self.roomID = roomID
         #if DEBUG
         if roomID == "c1" {
-            U3ChannelInfoSample.fill(self, small: small)
+            U3ChannelInfoSample.fill(self, small: small || team)
+            if team { U3ChannelInfoSample.makeTeam(self) }
             return
         }
         #endif
@@ -246,6 +253,15 @@ enum U3ChannelInfoSample {
     /// p12 · p8 · p13 · p20 in the drawing. p8 (cover-9914401) is not bundled in CheinAssets; cover-9914301 stands in.
     static let photos = ["fe-night.jpg", "gameplay/cover-9914301.jpg", "shanghai-slice.jpg", "gameplay/xm-sh.jpg",
                          "gameplay/cover-9913601.jpg", "midlife-day.jpg", "treasure-hunter.jpg", "club_apply_hero.jpg"]
+
+    static func makeTeam(_ store: U3ChannelInfoStore) {
+        store.teamID = "1"
+        store.clubID = nil
+        store.clubName = nil
+        store.notice = nil
+        store.name = CheinCopy(zh: "外滩夜行 2 队", en: "Bund Night Walk Team 2")
+        store.admins = ["u3-zhou"]
+    }
 
     static func fill(_ store: U3ChannelInfoStore, small: Bool) {
         store.name = CheinCopy(zh: "外滩夜行", en: "Bund Night Walk")

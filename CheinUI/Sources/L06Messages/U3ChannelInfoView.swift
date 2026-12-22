@@ -4,8 +4,8 @@ import CheinAssets
 import CheinRoute
 
 // channel-info (频道信息): cluster, name + 人数 · club, four actions (静音 搜索 置顶 成员), 公告, 照片, 举报 / 退出群聊.
-// Admins get 管理 (a pushed page) at the top right next to share. States: normal, admin, owner, small-group, loading,
-// error, no-permission, signed-out.
+// Admins get 管理 (a pushed page) at the top right next to share. States: normal, admin, owner, small-group, team,
+// loading, error, no-permission, signed-out.
 
 enum U3ChannelInfoSheet: String, Identifiable {
     case members, search, photos, notice
@@ -76,7 +76,9 @@ struct U3ChannelInfoView: View {
                 Button(CheinCopy(zh: "管理", en: "Manage").text(lang)) { showManage = true }
                     .accessibilityIdentifier("channel-info.manage")
             }
-            if let link = CheinShareLink.link("g/\(store.roomID)"), let url = URL(string: link) {
+            if store.teamID != nil {
+                EmptyView() // a team's chat has no public link; inviting is on team-detail
+            } else if let link = CheinShareLink.link("g/\(store.roomID)"), let url = URL(string: link) {
                 ShareLink(item: url, subject: Text(store.name.text(lang))) {
                     Label(CheinCopy(zh: "分享", en: "Share").text(lang), systemImage: "square.and.arrow.up")
                 }
@@ -142,6 +144,7 @@ struct U3ChannelInfoView: View {
                 }
                 header
                 actions
+                if store.teamID != nil { teamCard }
                 if caps.notice, let notice = store.notice { noticeCard(notice) }
                 if caps.photos && store.photoCount > 0 { photosCard }
                 dangerCard
@@ -174,7 +177,11 @@ struct U3ChannelInfoView: View {
     @ViewBuilder
     private var subtitle: some View {
         let people = CheinCopy(zh: "\(store.count) 人", en: "\(store.count) \(store.count == 1 ? "person" : "people")")
-        if let club = store.clubName, let clubID = store.clubID {
+        if store.teamID != nil {
+            Text(verbatim: "\(people.text(lang)) · \(CheinCopy(zh: "队伍", en: "Team").text(lang))")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+        } else if let club = store.clubName, let clubID = store.clubID {
             Button {
                 session.go("club-detail", context: ["club": clubID])
             } label: {
@@ -301,6 +308,18 @@ struct U3ChannelInfoView: View {
         .u3ChannelInfoCard()
     }
 
+    /// Members, the current game and leaving the team are on team-detail.
+    private var teamCard: some View {
+        Button {
+            session.go("team-detail", state: "member", context: ["teamId": store.teamID ?? "0"])
+        } label: {
+            U3ChannelInfoRow(title: CheinCopy(zh: "队伍详情", en: "Team details"), chevron: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("channel-info.team")
+        .u3ChannelInfoCard()
+    }
+
     private var dangerCard: some View {
         VStack(spacing: 0) {
             Button {
@@ -309,7 +328,7 @@ struct U3ChannelInfoView: View {
                 U3ChannelInfoRow(title: CheinCopy(zh: "举报", en: "Report"), destructive: true)
             }
             .buttonStyle(.plain)
-            if role != .owner && caps.leave {
+            if role != .owner && caps.leave && store.teamID == nil {
                 U3ChannelInfoDivider()
                 Button { askLeave = true } label: {
                     U3ChannelInfoRow(title: CheinCopy(zh: "退出群聊", en: "Leave group"), destructive: true)
@@ -350,7 +369,7 @@ struct U3ChannelInfoView: View {
 
     private func load() {
         let room = session.context["channel"] ?? session.context["id"] ?? "c1"
-        store.load(roomID: room, small: phase == "small-group")
+        store.load(roomID: room, small: phase == "small-group", team: phase == "team")
     }
 
     private func retry() {
@@ -529,6 +548,7 @@ struct U3ChannelInfoPreviewHost: View {
 #Preview("频道信息 · admin") { U3ChannelInfoPreviewHost(state: "admin") }
 #Preview("频道信息 · owner") { U3ChannelInfoPreviewHost(state: "owner") }
 #Preview("频道信息 · small-group") { U3ChannelInfoPreviewHost(state: "small-group") }
+#Preview("频道信息 · team") { U3ChannelInfoPreviewHost(state: "team") }
 #Preview("频道信息 · loading") { U3ChannelInfoPreviewHost(state: "loading") }
 #Preview("频道信息 · error") { U3ChannelInfoPreviewHost(state: "error") }
 #Preview("频道信息 · no-permission") { U3ChannelInfoPreviewHost(state: "no-permission") }
