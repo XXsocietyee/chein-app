@@ -243,9 +243,11 @@ final class L01Session: ObservableObject {
         "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
     ]
 
+    /// The bar shows on a pushed page only when every page in the stack keeps it: a flow further down
+    /// (sign-in, onboarding, checkout, account deletion) keeps it hidden on the pages it opens, like `legal`.
     var hidesDock: Bool {
-        if let top = stack.last { return !Self.pagesKeepingDock.contains(top) }
         if rootID.hasPrefix("onb-") { return true }
+        if !stack.isEmpty { return !stack.allSatisfy(Self.pagesKeepingDock.contains) }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }
@@ -359,8 +361,8 @@ final class L01Session: ObservableObject {
         cardOrigin = fromCard
         self.params[dest] = params
         // The collapsed dock is a root-page scroll state; a pushed page that shows the bar shows it in full.
-        if Self.pagesKeepingDock.contains(dest) { dockCollapsed = false }
         stack.append(dest)
+        if !hidesDock { dockCollapsed = false }
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
     }

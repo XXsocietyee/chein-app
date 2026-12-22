@@ -170,14 +170,33 @@ enum L01FrameContract {
 @MainActor @Test func hiddenPageStaysHiddenAboveAKeptPage() {
     let session = L01Session()
     session.boot(page: "home", state: "normal")
-    session.open("checkout")
-    #expect(session.hidesDock)
     session.open("order-list")
     #expect(!session.hidesDock)
-    session.back()
+    session.open("checkout")
     #expect(session.hidesDock)
     session.back()
     #expect(!session.hidesDock)
+    session.back()
+    #expect(!session.hidesDock)
+}
+
+/// A flow further down the stack keeps the bar hidden on a listed page it opens (no tab tap out of the flow).
+@MainActor @Test func keptPageStaysHiddenInsideAHidingFlow() {
+    for flow in ["checkout", "login", "onb-account"] {
+        let session = L01Session()
+        session.boot(page: "home", state: "normal")
+        session.open(flow)
+        session.open(flow == "checkout" ? "order-list" : "legal")
+        #expect(session.hidesDock, "\(flow) → listed page shows the bar")
+        session.back()
+        #expect(session.hidesDock)
+        session.back()
+        #expect(!session.hidesDock)
+    }
+    let onboarding = L01Session()
+    onboarding.boot(page: "onb-account", state: "normal")
+    onboarding.open("legal")
+    #expect(onboarding.hidesDock)
 }
 
 @MainActor @Test func tabFromAKeptPageReturnsToThatTabsRoot() {
