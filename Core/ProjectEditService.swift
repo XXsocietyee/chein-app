@@ -33,6 +33,8 @@ public enum ProjectEditWriteOutcome: Equatable {
     var supportsRequestReadback: Bool { get }
     var supportsRequestRetry: Bool { get }
     var supportsPostProcessingResume: Bool { get }
+    /// The service can send an unknown original create again with the same `requestId` (the server answers it once).
+    var supportsOriginalRequestReplay: Bool { get }
     func preflight(topicID: Int?, session: ProjectEditSession) async throws -> ProjectEditPreflight
     func submit(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome
     func terminalReceipt(operation: ProjectEditPending, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome?
@@ -44,6 +46,7 @@ public extension ProjectEditServing {
     var supportsRequestReadback: Bool { false }
     var supportsRequestRetry: Bool { false }
     var supportsPostProcessingResume: Bool { false }
+    var supportsOriginalRequestReplay: Bool { false }
     func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { .unknown }
     func terminalReceipt(operation: ProjectEditPending, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome? {
         try await terminalReceipt(operationID: operation.operationID, session: session)

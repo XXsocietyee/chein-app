@@ -78,7 +78,7 @@ enum ProjectEditCompositionRoute {
         // Existing bounded parser rejects duplicate keys, malformed UTF-8 and excessive nesting before decoding.
         guard let fields = try? ApprovedTopicReleaseWire.envelope(bytes), let scope = fields["scope"]?.text,
               ProjectEditOwner(rawValue: scope) != nil else { return nil }
-        let allowed = Set(ProjectEditContract.whitelist + ProjectEditContract.topicCarryOver + ["id", "startDate", "endDate", "productType", "collaboratorIds", "openMerchantPool", "openClubPool", "publishToCreative", "clubId", "recruitDeadline", "chapters", "tickets", "saveDraft"])
+        let allowed = Set(ProjectEditContract.whitelist + ProjectEditContract.topicCarryOver + ["id", "startDate", "endDate", "productType", "collaboratorIds", "openMerchantPool", "openClubPool", "publishToCreative", "clubId", "recruitDeadline", "chapters", "tickets", "saveDraft", "requestId"])
         guard Set(fields.keys).isSubset(of: allowed) else { return nil }
         if let value = fields["saveDraft"] {
             guard value == .number(1) || value == .number(0), fields["publishToCreative"] == .number(0) else { return nil }

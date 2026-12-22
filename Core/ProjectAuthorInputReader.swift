@@ -88,6 +88,7 @@ import FoundationNetworking
     public var supportsRequestReadback: Bool { original.supportsRequestReadback }
     public var supportsRequestRetry: Bool { original.supportsRequestRetry }
     public var supportsPostProcessingResume: Bool { original.supportsPostProcessingResume }
+    public var supportsOriginalRequestReplay: Bool { original.supportsOriginalRequestReplay }
     public func terminalReceipt(operation: ProjectEditPending, session: ProjectEditSession) async throws -> ProjectEditWriteOutcome? { try await original.terminalReceipt(operation: operation, session: session) }
     public func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { await original.retrySameRequest(operation, session: session) }
     public func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome { await original.resumePostProcessing(operation, session: session) }

@@ -251,24 +251,62 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(L18PublishLive.l18Representable(draft) == true)
 }
 
-// MARK: the result comes from the server's facts
+// MARK: the result comes from publish-status
 
-@MainActor @Test func publishedIsNeverReportedAsInReview() throws {
-    let published = try #require(ProjectEditBundleAcknowledgment.decode(
-        .object(["topicId": .number(501), "reviewState": .string("PENDING"), "published": .bool(true), "bundledTemplateIds": .array([])]),
-        expectedTopicID: 501))
-    #expect(L18PublishLive.l18Outcome(published) == .published)
-    let review = try #require(ProjectEditBundleAcknowledgment.decode(
-        .object(["topicId": .number(501), "reviewState": .string("PENDING"), "published": .bool(false), "bundledTemplateIds": .array([])]),
-        expectedTopicID: 501))
-    #expect(L18PublishLive.l18Outcome(review) == .inReview)
-    let live = TopicPublicationStatus(review: .init(state: "APPROVED", passed: true), visibility: .init(visible: true))
+@MainActor @Test func publishedOnlyWhenPublicAndOnSale() {
+    let live = TopicPublicationStatus(review: .init(state: "APPROVED", passed: true), visibility: .init(visible: true), sale: .init(onSale: true))
     #expect(L18PublishLive.l18Outcome(live) == .published)
+    let notOnSale = TopicPublicationStatus(review: .init(state: "APPROVED", passed: true), visibility: .init(visible: true), sale: .init(onSale: false))
+    #expect(L18PublishLive.l18Outcome(notOnSale) == .inReview)
     let pending = TopicPublicationStatus(review: .init(state: "PENDING", pending: true), visibility: .init(visible: false))
     #expect(L18PublishLive.l18Outcome(pending) == .inReview)
-    let hidden = TopicPublicationStatus(review: .init(state: "APPROVED", passed: true), visibility: .init(visible: false))
-    #expect(L18PublishLive.l18Outcome(hidden) == .held)
-    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus()) == nil)
+    // Kept hidden because a text check could not run: still in review.
+    let hidden = TopicPublicationStatus(review: .init(state: "PENDING", pending: true), visibility: .init(visible: false, reason: "TEXT_CHECK_UNAVAILABLE"))
+    #expect(L18PublishLive.l18Outcome(hidden) == .inReview)
+    let refused = TopicPublicationStatus(review: .init(state: "REJECTED", passed: false, detail: "封面需要更换"), visibility: .init(visible: false))
+    #expect(L18PublishLive.l18Outcome(refused) == .refused("封面需要更换"))
+    #expect(L18PublishLive.l18Outcome(TopicPublicationStatus()) == .inReview)
+}
+
+// MARK: dates go with create / update
+
+@Test func missingDatesAreTodayAndOneYearAndSaleEndsWithTheRoute() throws {
+    var wire = ProjectEditDraft(product: .freeExplore)
+    wire.recruitDeadline = "2027-01-01"
+    let now = try #require(ISO8601DateFormatter().date(from: "2026-12-22T10:00:00Z"))
+    L18PublishLive.l18Dates(&wire, now: now)
+    #expect(wire.recruitDeadline.isEmpty)
+    #expect(!wire.startDate.isEmpty)
+    #expect(wire.endDate.hasPrefix("2027-12-2"))
+    let end = try #require(ProjectEditValidation.dateTime(wire.endDate, endOfDay: true))
+    #expect(wire.preserved["saleEndAt"] == .string(end))
+    // A kept sale end that is after now and not after the end stays.
+    var kept = ProjectEditDraft(product: .city)
+    kept.startDate = "2027-01-02 09:00"; kept.endDate = "2027-03-01 21:00"
+    kept.preserved["saleEndAt"] = .string("2027-02-01 12:00:00")
+    L18PublishLive.l18Dates(&kept, now: now)
+    #expect(kept.preserved["saleEndAt"] == .string("2027-02-01 12:00:00"))
+    // One after the route's end is moved to the end.
+    kept.preserved["saleEndAt"] = .string("2027-05-01 12:00:00")
+    L18PublishLive.l18Dates(&kept, now: now)
+    #expect(kept.preserved["saleEndAt"] == .string("2027-03-01 21:00:00"))
+}
+
+// MARK: v2 create carries its own request id
+
+@MainActor @Test func v2CreateCarriesItsRequestIDAndTheBoundaryAdmitsIt() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    editor.prepare(topicSendDraft(), intent: .saveCloudDraft)
+    let confirmation = try #require(editor.confirmation)
+    let path = try ProjectEditStoryContract.path(payload: confirmation.payload, baseline: nil)
+    #expect(path == ProjectEditStoryContract.createPath)
+    #expect(confirmation.payload["requestId"] == .string(confirmation.id.uuidString.lowercased()))
+    let base = URL(string: "https://publish-topic-send.test")!
+    let request = try OperationAdapterHTTP.json(configuration: try APIConfiguration(baseURL: base), path: path,
+                                                body: ProjectEditRequestContract.payloadBytes(confirmation.payload), token: "synthetic-topic-send-7")
+    #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.path == ProjectEditStoryContract.createPath)
 }
 
 // MARK: place-country

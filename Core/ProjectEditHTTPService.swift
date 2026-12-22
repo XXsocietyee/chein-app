@@ -38,6 +38,8 @@ public struct ProjectEditCredentials: Equatable {
     public var supportsRequestReadback: Bool { allows(ProjectEditRequestContract.readPath) }
     public var supportsPostProcessingResume: Bool { allows(ProjectEditRequestContract.resumePostProcessingPath) }
     public var supportsRequestRetry: Bool { allows(ProjectEditRequestContract.submitPath) }
+    /// ui2 1222: production has no request envelope; a v2 create with `requestId` is replayed on the original route.
+    public var supportsOriginalRequestReplay: Bool { !supportsRequestRetry && allows(ProjectEditStoryContract.createPath) }
     /// C-F17 MP-first (owner 2026-11-25): `submit` sends the original topic route when the edit-request
     /// envelope is not granted (China production). A granted original writer is therefore submit authority
     /// too; `submit` still re-checks the exact path selected for each payload.
@@ -239,10 +241,33 @@ public struct ProjectEditCredentials: Equatable {
     /// Explicit rejection still returns to the caller's original edit/review flow.
     /// New submissions and acknowledged post-processing keep their separate paths.
     public func retrySameRequest(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
+        if operation.serverRequest == nil { return await replayOriginalCreate(operation, session: session) }
         do {
             _ = try exactRequest(operation, session: session)
             guard supportsRequestReadback else { return .unknown }
             return try await terminalReceipt(operation: operation, session: session) ?? .unknown
+        } catch { return .unknown }
+    }
+    /// The exact stored v2 create body again, only when it carries its own `requestId` and is still this owner's
+    /// durable, already dispatched, unanswered record. Any doubt answers `.unknown` (the lock stays).
+    private func replayOriginalCreate(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {
+        guard supportsOriginalRequestReplay, let store, let approval, operation.identity.topicID == nil,
+              operation.payload["requestId"]?.text != nil, operation.dispatchStarted == true, operation.completedTopicID == nil,
+              operation.ownerKey == session.ownerKey, operation.payload["scope"] == .string(owner.rawValue),
+              (try? ProjectEditStoryContract.path(payload: operation.payload, baseline: operation.baseline)) == ProjectEditStoryContract.createPath,
+              approval.allows(configuration: configuration, namespace: session.storageNamespace, accountID: session.accountID, path: ProjectEditStoryContract.createPath),
+              let credentials = currentCredentials(), credentials.session == session else { return .unknown }
+        do {
+            try check(credentials)
+            guard let saved = try store.pending(session: session, identity: operation.identity),
+                  ProjectEditLocalStore.exactPending(saved, operation) else { return .unknown }
+            let request = try OperationAdapterHTTP.json(configuration: configuration, path: ProjectEditStoryContract.createPath,
+                                                        body: ProjectEditRequestContract.payloadBytes(operation.payload), token: credentials.token)
+            let (data, status) = try await transport.send(request)
+            try check(credentials)
+            guard let current = try store.pending(session: session, identity: operation.identity),
+                  ProjectEditLocalStore.exactPending(current, operation) else { return .unknown }
+            return Self.decodeAcknowledgment(data, status: status, operation: operation)
         } catch { return .unknown }
     }
     public func resumePostProcessing(_ operation: ProjectEditPending, session: ProjectEditSession) async -> ProjectEditWriteOutcome {

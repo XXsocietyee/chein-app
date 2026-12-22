@@ -46,18 +46,20 @@ public enum L18TopicStep: String, Sendable, Equatable {
     case publish
 }
 
-/// What the server says after publishing.
+/// What `publish-status` says after sending.
 public enum L18TopicOutcome: String, Sendable, Equatable {
-    /// Approved at once and visible to players.
+    /// Public and on sale.
     case published
-    /// Waiting for review.
+    /// Everything else after sending: in review, kept hidden while a check could not run, or public but not on sale yet.
     case inReview
-    /// Accepted but not visible to players (held by the server, or approved and hidden).
-    case held
 }
 
 public enum L18TopicSendResult: Sendable, Equatable {
     case sent(L18TopicOutcome, topicID: Int)
+    /// The review refused the route; `reason` is the server's own text.
+    case refused(reason: String?, topicID: Int)
+    /// `publish-check` listed problems (the server's own lines); nothing was sent.
+    case problems([String], topicID: Int)
     case signedOut
     /// The editor's own validation stopped it; each line names a field (zh).
     case invalid(missing: [String])
@@ -135,15 +137,18 @@ public struct L18TopicEditSeed: Sendable, Equatable {
     public var draft: L18TopicDraft
     /// The route is still a cloud draft (publishing it is the draft's first publish).
     public var isCloudDraft: Bool
+    /// Approved, not on sale, start in the future: only name, subtitle, description, cover, pictures and category change.
+    public var limited: Bool
     /// The page can't edit everything in this route without losing content: it opens view only.
     public var readOnly: Bool
     /// A saved page form for this route (restored instead of `draft` when present).
     public var page: Data?
 
-    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, page: Data? = nil) {
+    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, limited: Bool = false, page: Data? = nil) {
         self.topicID = topicID
         self.draft = draft
         self.isCloudDraft = isCloudDraft
+        self.limited = limited
         self.readOnly = readOnly
         self.page = page
     }
@@ -241,22 +246,25 @@ enum L18TopicSend {
                 CheinCopy(zh: "\(name.zh)结果未确认", en: "\(name.en) result not confirmed"))
     }
 
-    /// The result banner after publishing.
+    /// The result banner after sending.
     static func outcomeWords(_ outcome: L18TopicOutcome) -> (title: CheinCopy, line: CheinCopy, tag: CheinCopy) {
         switch outcome {
         case .published:
             return (CheinCopy(zh: "已发布", en: "Published"),
-                    CheinCopy(zh: "路线已对玩家公开", en: "The route is visible to players"),
+                    CheinCopy(zh: "路线已公开并开售", en: "The route is public and on sale"),
                     CheinCopy(zh: "已发布", en: "Published"))
         case .inReview:
             return (CheinCopy(zh: "审核中", en: "In review"),
-                    CheinCopy(zh: "审核通过后对玩家公开", en: "Visible to players once approved"),
+                    CheinCopy(zh: "审核通过后公开", en: "Public once approved"),
                     CheinCopy(zh: "审核中", en: "In review"))
-        case .held:
-            return (CheinCopy(zh: "未公开", en: "Not public"),
-                    CheinCopy(zh: "路线已提交，暂未对玩家公开", en: "Submitted; not yet visible to players"),
-                    CheinCopy(zh: "未公开", en: "Not public"))
         }
+    }
+
+    /// Refused: 未通过, the server's reason, and one action (修改).
+    static func refusedWords(_ reason: String?) -> (title: CheinCopy, line: CheinCopy, action: CheinCopy) {
+        let line: CheinCopy
+        if let reason, !reason.isEmpty { line = CheinCopy(zh: reason, en: reason) } else { line = CheinCopy(zh: "修改后重新发布", en: "Edit and publish again") }
+        return (CheinCopy(zh: "未通过", en: "Not approved"), line, CheinCopy(zh: "修改", en: "Edit"))
     }
 
     static func identityWords(_ status: L18PublisherIdentityStatus) -> CheinCopy? {
@@ -294,6 +302,10 @@ enum L18TopicSend {
     private(set) var loaded: L18TopicDraft?
     private(set) var place: L18TopicDraftPlace?
     private(set) var outcome: L18TopicOutcome?
+    /// The review's refusal reason (`.some(nil)`: refused without a reason).
+    private(set) var refusal: String??
+    /// Approved route: only its listing fields may change.
+    private(set) var limited = false
     /// A step whose answer is unknown.
     private(set) var unconfirmed: L18TopicStep?
     private(set) var readOnly = false
@@ -322,6 +334,7 @@ enum L18TopicSend {
         if loaded == nil { topicID = nil }
         place = nil
         outcome = nil
+        refusal = nil
         unconfirmed = nil
         identity = nil
         return true
@@ -339,6 +352,7 @@ enum L18TopicSend {
         topicID = seed.topicID
         loaded = echo
         readOnly = seed.readOnly
+        limited = seed.limited
         cloudDraft = seed.isCloudDraft
         place = seed.isCloudDraft ? .cloud : nil
     }
@@ -372,9 +386,19 @@ enum L18TopicSend {
         switch result {
         case .sent(let value, let id):
             outcome = value
+            refusal = nil
             topicID = id
             unconfirmed = nil
             cloudDraft = false
+        case .refused(let reason, let id):
+            outcome = nil
+            refusal = .some(reason)
+            topicID = id
+            unconfirmed = nil
+            cloudDraft = false
+        case .problems(_, let id):
+            topicID = id
+            unconfirmed = nil
         case .failed(_, let id, _, _):
             if let id { topicID = id }
             unconfirmed = nil

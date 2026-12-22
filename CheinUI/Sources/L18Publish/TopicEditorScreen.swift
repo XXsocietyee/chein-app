@@ -96,6 +96,10 @@ struct TopicEditorScreen: View {
     @State private var liveReadOnly = false
     @State private var liveCloudDraft = false
     @State private var liveOffer: L18TopicSavedDraft?
+    /// Refused by the review: the server's reason (`.some(nil)` when it gave none).
+    @State private var liveRefusal: String?? = nil
+    /// An approved route not on sale yet: only its listing fields change.
+    @State private var liveLimited = false
 
     init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "", initialDesc: String = "",
          topicID: Int? = nil) {
@@ -1159,6 +1163,13 @@ struct TopicEditorScreen: View {
                 }
             }
             .l18TopicRise(0)
+        } else if live == "rejected", let refusal = liveRefusal {
+            let words = L18TopicSend.refusedWords(refusal)
+            L18TopicEdResult(tone: .bad, title: words.title, message: words.line) {
+                L18TopicEdPill(title: words.action, kind: .secondary, small: true) { go("normal") }
+            }
+            .padding(.top, 4)
+            .l18TopicRise(0)
         } else if live == "rejected" {
             L18TopicEdResult(
                 tone: .bad,
@@ -1228,7 +1239,7 @@ struct TopicEditorScreen: View {
             .padding(.top, 4)
             .l18TopicRise(0)
         } else if isLocked && (live == "normal" || live == "step3") {
-            L18TopicEdBanner(icon: "lock.fill", copy: c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter and node structure, ticket types and prices are locked"), tint: CheinColor.warning) {
+            L18TopicEdBanner(icon: "lock.fill", copy: liveLimited ? c("已通过审核：仅名称、简介、封面、图片和类别可修改", "Approved: only the name, description, cover, pictures and category can change") : c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter and node structure, ticket types and prices are locked"), tint: CheinColor.warning) {
                 L18TopicEdPill(title: c("为什么", "Why"), kind: .secondary, small: true) { askLock() }
             }
             .padding(.top, 4)
@@ -3569,7 +3580,9 @@ struct TopicEditorScreen: View {
     }
 
     private var dateGaps: Int {
-        (form.startDate.isEmpty ? 1 : 0) + (form.endDate.isEmpty ? 1 : 0) + (form.merchantOpen && form.recruitDate.isEmpty ? 1 : 0)
+        // With live data the dates are filled for the server when the page has none (today, one year).
+        if liveSend != nil { return 0 }
+        return (form.startDate.isEmpty ? 1 : 0) + (form.endDate.isEmpty ? 1 : 0) + (form.merchantOpen && form.recruitDate.isEmpty ? 1 : 0)
     }
 
     private var identityGaps: Int {
@@ -3596,9 +3609,9 @@ struct TopicEditorScreen: View {
             let title = chTitle(chapter, index)
             list.append(Issue(key: "chapters", label: c("\(title.zh) 还没有节点", "\(title.en) has no stops yet"), whereText: c("创作 · 章节", "Create · Chapter")))
         }
-        if form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
-        if form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
-        if form.merchantOpen && form.recruitDate.isEmpty {
+        if liveSend == nil, form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
+        if liveSend == nil, form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
+        if liveSend == nil, form.merchantOpen && form.recruitDate.isEmpty {
             list.append(Issue(key: "dates", label: c("招商截止日期", "Recruitment deadline"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule")))
         }
         if form.tickets.isEmpty {
@@ -5596,6 +5609,9 @@ extension TopicEditorScreen {
                     report(c("已恢复草稿", "Draft restored"))
                 }
                 liveReadOnly = seed.readOnly
+                liveLimited = seed.limited
+                // The server's rule for an approved route: dates, structure and prices are read only here.
+                if seed.limited { soldLocked = true }
                 liveCloudDraft = seed.isCloudDraft
                 livePlace = sender.place
                 live = "normal"
@@ -5653,7 +5669,8 @@ extension TopicEditorScreen {
                 baseline = snapshot
             }
             if thenLeave { return leave() }
-            if !origin.hasPrefix("f-"), live == origin { go("draft") }
+            // A route that is not a draft (opened with its id) stays in its own state.
+            if !origin.hasPrefix("f-"), live == origin, editTopicID == nil || liveCloudDraft { go("draft") }
             report(L18TopicSend.savedWords(place))
         case .signedOut:
             signInResume = live
@@ -5719,12 +5736,23 @@ extension TopicEditorScreen {
         switch result {
         case .sent(let outcome, _):
             liveOutcome = outcome
+            liveRefusal = nil
             form.saved = "saved"
             baseline = form
             live = "review"
             buzz.play(.success)
             report(L18TopicSend.outcomeWords(outcome).title)
             return
+        case .refused(let reason, _):
+            liveOutcome = nil
+            liveRefusal = .some(reason)
+            form.saved = "saved"
+            baseline = form
+            buzz.play(.warning)
+            live = "rejected"
+            return
+        case .problems(let lines, _):
+            liveFail = lines.isEmpty ? c("未成功，请重试", "Didn't go through. Try again.") : c(lines.joined(separator: "、"), lines.joined(separator: "; "))
         case .signedOut:
             signInResume = "step3"
             live = "signed-out"

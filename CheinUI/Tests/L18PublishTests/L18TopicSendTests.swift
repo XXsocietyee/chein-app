@@ -286,4 +286,20 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.outcomeWords(.inReview).title.zh == "审核中")
     #expect(L18TopicSend.outcomeWords(.inReview).title.en == "In review")
     #expect(!L18TopicSend.outcomeWords(.published).line.zh.contains("审核"))
+    #expect(L18TopicSend.refusedWords("封面需要更换").title.zh == "未通过")
+    #expect(L18TopicSend.refusedWords("封面需要更换").line.zh == "封面需要更换")
+    #expect(L18TopicSend.refusedWords(nil).action.zh == "修改")
+}
+
+@MainActor @Test func refusedAndProblemsKeepTheRoute() async {
+    let fake = TopicSendFake()
+    fake.sendAnswers = [.problems(["节点缺少坐标"], topicID: 501), .refused(reason: "封面需要更换", topicID: 501)]
+    let visit = L18TopicLive(data: fake, topicID: nil)
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(visit.topicID == 501)
+    #expect(visit.outcome == nil)
+    _ = await visit.send(topicSendDraft(), form: topicSendForm())
+    #expect(fake.sends == [nil, 501])
+    #expect(visit.refusal == .some("封面需要更换"))
+    #expect(visit.outcome == nil)
 }

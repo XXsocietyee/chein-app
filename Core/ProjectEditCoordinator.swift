@@ -108,7 +108,12 @@ public struct ProjectEditContinuation {
         guard let pending else { return false }
         return canSimulate || (service.supportsRequestReadback && pending.serverRequest != nil && pending.dispatchStarted == true)
     }
-    public var canRetrySameRequest: Bool { !canSimulate && service.supportsRequestRetry && pending?.serverRequest != nil && pending?.dispatchStarted == true && pending?.completedTopicID == nil }
+    public var canRetrySameRequest: Bool {
+        guard !canSimulate, let pending, pending.dispatchStarted == true, pending.completedTopicID == nil else { return false }
+        if service.supportsRequestRetry && pending.serverRequest != nil { return true }
+        // ui2 1222: an original v2 create with its own `requestId` is sent again byte for byte; the server dedupes it.
+        return service.supportsOriginalRequestReplay && pending.serverRequest == nil && pending.payload["requestId"]?.text != nil
+    }
     public var canResumePostProcessing: Bool { service.supportsPostProcessingResume && pending?.serverRequestCommitted == true && pending?.postProcessing?.canResume == true }
     public var hasCommittedRequestReceipt: Bool { pending?.serverRequestCommitted == true }
     public var canSimulate: Bool {
@@ -327,8 +332,13 @@ public struct ProjectEditContinuation {
             messageKey = "projectEdit.lockedFields"; return
         }
         do {
-            let payload = try ProjectEditContract.payload(draft, topicID: baseline.topicID, scope: baseline.scope, baseline: baseline, intent: intent)
-            confirmation = .init(id: UUID(), draft: draft, payload: payload, session: session, baseline: baseline)
+            var payload = try ProjectEditContract.payload(draft, topicID: baseline.topicID, scope: baseline.scope, baseline: baseline, intent: intent)
+            let id = UUID()
+            // ui2 1222: a v2 create carries its own request id; the server answers the same id with the same topic.
+            if baseline.topicID == nil, (try? ProjectEditStoryContract.path(payload: payload, baseline: baseline)) == ProjectEditStoryContract.createPath {
+                payload["requestId"] = .string(id.uuidString.lowercased())
+            }
+            confirmation = .init(id: id, draft: draft, payload: payload, session: session, baseline: baseline)
             messageKey = canSimulate ? "projectEdit.fixtureNotice" : "projectEdit.unconfigured"
         } catch { messageKey = "projectEdit.invalid" }
     }
