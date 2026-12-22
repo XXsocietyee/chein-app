@@ -1,0 +1,329 @@
+import CheinDesign
+import Foundation
+
+// sc-find / sc-item — the page's states and rules, without views (so they can be tested).
+
+/// What the page shows. Each case has the route state id the review panel and the HTML prototype use.
+enum L21ShopPhase: Equatable, Sendable {
+    case loading
+    /// Switch off or no live source: one line and a way back.
+    case notOpen
+    case signedOut
+    /// No network, or the answer did not arrive: try again (the same request id after an unknown result).
+    case offline
+    /// The system's plane coaching is up. `lowLight`: tracking says there is too little light.
+    case seeking(lowLight: Bool)
+    /// No table found in the dark: offer the code.
+    case tooDark
+    /// The camera was refused: the code and the settings.
+    case noCamera
+    /// The object stands on the table in the camera.
+    case placed
+    /// The object on the stand without the camera, before it is taken (`object`; `no-ar` on devices without AR).
+    case stand(noAR: Bool)
+    /// The six characters. `wrong`: the server said the code is not this shop's.
+    case code(wrong: Bool)
+    /// The second form: only from the server's answer (or an item already found).
+    case found(L21ShopFound)
+    /// Outline, shop, address, 去这家店.
+    case notHere
+    /// Outline, hint, days or hours.
+    case notNow
+    /// Outline and the end date.
+    case ended
+
+    var stateID: String {
+        switch self {
+        case .loading: "loading"
+        case .notOpen: "not-open"
+        case .signedOut: "signed-out"
+        case .offline: "offline"
+        case let .seeking(lowLight): lowLight ? "low-light" : "coaching"
+        case .tooDark: "too-dark"
+        case .noCamera: "no-camera"
+        case .placed: "placed"
+        case let .stand(noAR): noAR ? "no-ar" : "object"
+        case let .code(wrong): wrong ? "wrong-code" : "code"
+        case .found: "collected"
+        case .notHere: "not-here"
+        case .notNow: "hidden"
+        case .ended: "ended"
+        }
+    }
+
+    /// Phases in which the object can be taken.
+    var canTake: Bool {
+        switch self {
+        case .placed, .stand: true
+        default: false
+        }
+    }
+}
+
+/// One position reading for the presence check.
+enum L21ShopFix: Equatable, Sendable {
+    case fix(latitude: Double, longitude: Double, accuracy: Double)
+    case denied
+    case unavailable
+
+    static let maximumAccuracy = 100.0
+
+    /// A proof only when the reading is good enough; otherwise the page offers the code.
+    var proof: L21ShopProof? {
+        guard case let .fix(latitude, longitude, accuracy) = self, accuracy.isFinite, accuracy >= 0, accuracy <= Self.maximumAccuracy,
+              (-90...90).contains(latitude), (-180...180).contains(longitude), !(latitude == 0 && longitude == 0) else { return nil }
+        return .position(latitude: latitude, longitude: longitude, accuracy: accuracy)
+    }
+}
+
+@MainActor
+final class L21ShopFlow: ObservableObject {
+    @Published private(set) var phase: L21ShopPhase
+    @Published private(set) var item: L21ShopItem?
+    /// 记下在哪找到的: off at every start, never stored.
+    @Published var recordPlace = false
+    @Published var code = "" {
+        didSet {
+            let clean = L21ShopCode.normalize(code)
+            if clean != code { code = clean; return }
+            if case .code(wrong: true) = phase, clean != wrongCode { phase = .code(wrong: false) }
+        }
+    }
+    /// A request is on its way.
+    @Published private(set) var busy = false
+    /// 删除找到记录 waits for this confirmation.
+    @Published var confirmingDelete = false
+    /// A delete did not go through; the view shows a short note once.
+    @Published var deleteFailed = false
+    /// After a delete: the record is gone.
+    @Published private(set) var deleted = false
+
+    let itemID: String
+    private let source: any L21ShopSource
+    private var attempt = L21ShopAttempt()
+    private var wrongCode: String?
+    /// What to do on 重试 after `offline`.
+    private var retry: Retry = .load
+    private enum Retry { case load, collect(L21ShopProof), delete }
+
+    init(itemID: String, source: any L21ShopSource, phase: L21ShopPhase = .loading) {
+        self.itemID = itemID
+        self.source = source
+        self.phase = phase
+    }
+
+    // MARK: loading
+
+    /// Reads the item and picks the first phase. `arSupported`: the device can run world tracking.
+    func load(arSupported: Bool) async {
+        phase = .loading
+        do {
+            let item = try await source.item(id: itemID)
+            self.item = item
+            phase = Self.firstPhase(for: item, arSupported: arSupported)
+        } catch {
+            retry = .load
+            phase = Self.phase(for: error as? L21ShopFailure ?? .server, proof: nil)
+        }
+    }
+
+    static func firstPhase(for item: L21ShopItem, arSupported: Bool) -> L21ShopPhase {
+        if let found = item.found { return .found(found) }
+        switch item.availability {
+        case .available: return arSupported ? .seeking(lowLight: false) : .stand(noAR: true)
+        case .ended: return .ended
+        case .notStarted, .hiddenNotNow: return .notNow
+        case .notFindable: return .notHere
+        }
+    }
+
+    /// The item page: found → the second form; not found → only the outline.
+    static func itemPhase(for item: L21ShopItem) -> L21ShopPhase {
+        if let found = item.found { return .found(found) }
+        switch item.availability {
+        case .ended: return .ended
+        case .notStarted, .hiddenNotNow: return .notNow
+        case .available, .notFindable: return item.locked ? .notNow : .notHere
+        }
+    }
+
+    // MARK: camera and AR
+
+    func cameraRefused() { phase = .noCamera }
+    func tracking(lowLight: Bool) { if case .seeking = phase { phase = .seeking(lowLight: lowLight) } }
+    func lostInTheDark() { if case .seeking = phase { phase = .tooDark } }
+    /// The object stands on a table. Placing it is never a proof.
+    func placedOnTable() { if case .seeking = phase { phase = .placed } }
+    func seekAgain() { phase = .seeking(lowLight: false) }
+    func showStand() { if phase == .placed { phase = .stand(noAR: false) } }
+    func backToShop() { if phase == .stand(noAR: false) { phase = .placed } }
+    func openCode() {
+        code = ""
+        wrongCode = nil
+        phase = .code(wrong: false)
+    }
+
+    var codeReady: Bool { L21ShopCode.isComplete(code) && phase == .code(wrong: false) && !busy }
+    /// How lit the dark object is on the code page: 0 … 1, one sixth per character.
+    var codeLight: Double { Double(code.count) / Double(L21ShopCode.length) }
+
+    // MARK: 收下
+
+    /// 收下 with the position: the fix decides whether a position proof exists; without one the code is offered.
+    func take(with fix: L21ShopFix) async {
+        guard phase.canTake, !busy else { return }
+        guard let proof = fix.proof else {
+            openCode()
+            return
+        }
+        await collect(proof)
+    }
+
+    /// 收下 on the code page.
+    func takeWithCode() async {
+        guard codeReady else { return }
+        await collect(.code(code))
+    }
+
+    func retryNow(arSupported: Bool) async {
+        switch retry {
+        case .load: await load(arSupported: arSupported)
+        case let .collect(proof): await collect(proof)
+        case .delete: await deleteNow()
+        }
+    }
+
+    private func collect(_ proof: L21ShopProof) async {
+        busy = true
+        defer { busy = false }
+        let requestID = attempt.begin(proof)
+        // The tick only goes with a position; a code alone says nothing about where the person is.
+        let keepPlace = recordPlace && !proof.isCode
+        do {
+            let answer = try await source.collect(id: itemID, proof: proof, recordPlace: keepPlace, requestID: requestID)
+            attempt.finish(unknown: false)
+            phase = .found(answer.found)
+            deleted = false
+        } catch {
+            let failure = error as? L21ShopFailure ?? .unknownResult
+            attempt.finish(unknown: failure == .unknownResult)
+            retry = .collect(proof)
+            if case .code = proof, failure == .notAtShop { wrongCode = code }
+            phase = Self.phase(for: failure, proof: proof)
+        }
+    }
+
+    /// Each answer that is not a yes, to its phase.
+    static func phase(for failure: L21ShopFailure, proof: L21ShopProof?) -> L21ShopPhase {
+        switch failure {
+        case .notOpen: return .notOpen
+        case .signedOut: return .signedOut
+        case .notFound: return .notOpen
+        case let .notAvailable(availability):
+            switch availability {
+            case .ended?: return .ended
+            case .notStarted?, .hiddenNotNow?: return .notNow
+            default: return .notHere
+            }
+        case .notAtShop: return proof?.isCode == true ? .code(wrong: true) : .notHere
+        case .locationUnknown: return .code(wrong: false)
+        case .badRequest: return proof?.isCode == true ? .code(wrong: true) : .code(wrong: false)
+        case .rateLimited, .offline, .unknownResult, .server: return .offline
+        }
+    }
+
+    // MARK: delete
+
+    /// ⋯ → 删除找到记录 only asks.
+    func askDelete() {
+        guard case .found = phase else { return }
+        confirmingDelete = true
+    }
+
+    /// The person confirmed.
+    func deleteNow() async {
+        confirmingDelete = false
+        guard case let .found(found) = phase, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await source.deleteFind(findID: found.findID)
+            deleted = true
+            if let item {
+                var gone = item
+                gone.found = nil
+                self.item = gone
+                phase = Self.itemPhase(for: gone)
+            } else {
+                phase = .notHere
+            }
+        } catch {
+            retry = .delete
+            let failure = error as? L21ShopFailure ?? .server
+            if failure == .notOpen || failure == .signedOut { phase = Self.phase(for: failure, proof: nil) }
+            // Otherwise the record stays and the page says so (the view shows a short note).
+            deleteFailed = true
+        }
+    }
+
+
+    // MARK: item page and fallbacks
+
+    /// The item page reads the item only; it never opens the camera.
+    func loadItem() async {
+        await load(arSupported: false)
+        if let item, phase != .notOpen, phase != .signedOut, phase != .offline { phase = Self.itemPhase(for: item) }
+    }
+
+    /// AR could not start (model or session): the stand without the camera.
+    func showNoAR() {
+        switch phase {
+        case .seeking, .placed, .tooDark: phase = .stand(noAR: true)
+        default: break
+        }
+    }
+
+    // MARK: review states
+
+    /// The route's state id for previews and the review host (Debug samples only).
+    static func reviewPhase(_ state: String, item: L21ShopItem) -> L21ShopPhase {
+        switch state {
+        case "loading": .loading
+        case "not-open": .notOpen
+        case "offline": .offline
+        case "coaching": .seeking(lowLight: false)
+        case "low-light": .seeking(lowLight: true)
+        case "too-dark": .tooDark
+        case "no-camera": .noCamera
+        case "object": .stand(noAR: false)
+        case "no-ar": .stand(noAR: true)
+        case "code": .code(wrong: false)
+        case "wrong-code": .code(wrong: true)
+        case "not-here", "locked": .notHere
+        case "hidden", "locked-hidden": .notNow
+        case "ended": .ended
+        case "collected", "already", "normal", "limited":
+            item.found.map(L21ShopPhase.found) ?? .placed
+        default: .placed // placed, consent
+        }
+    }
+
+    /// Review only: opens a state directly.
+    func review(_ state: String, item: L21ShopItem) {
+        self.item = item
+        phase = Self.reviewPhase(state, item: item)
+        if state == "consent" { recordPlace = true }
+        if state == "wrong-code" { code = "AB3C9E"; wrongCode = code; phase = .code(wrong: true) }
+    }
+
+    /// Review only, item page: found states show the second form, the rest the outline.
+    func reviewItem(_ state: String, item: L21ShopItem) {
+        self.item = item
+        switch state {
+        case "loading": phase = .loading
+        case "offline": phase = .offline
+        case "not-open": phase = .notOpen
+        default: phase = Self.itemPhase(for: item)
+        }
+    }
+}
