@@ -651,7 +651,7 @@ struct Studio2PublicTile<Mark: View>: View {
     var detail: String
     @ViewBuilder var mark: () -> Mark
     var action: () -> Void
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 54
+    @ScaledMetric(relativeTo: .body) var side: CGFloat = 54
 
     var body: some View {
         Button(action: action) {
@@ -748,8 +748,7 @@ struct Studio2PublicTickStyle: ToggleStyle {
         .buttonStyle(.plain)
         .cheinHaptic(.selection, trigger: configuration.isOn)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(configuration.isOn ? Text("1") : Text("0"))
+        .accessibilityAddTraits(configuration.isOn ? [.isToggle, .isSelected] : [.isToggle])
     }
 }
 

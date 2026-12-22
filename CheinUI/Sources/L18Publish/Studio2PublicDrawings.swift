@@ -85,6 +85,11 @@ struct Studio2PublicWhoDisc: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var disc: CGFloat = 236
 
+    init(share: Int, english: Bool) {
+        self.share = share
+        self.english = english
+    }
+
     private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.75) }
 
     var body: some View {

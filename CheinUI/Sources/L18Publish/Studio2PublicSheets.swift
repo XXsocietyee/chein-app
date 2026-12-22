@@ -48,6 +48,15 @@ struct Studio2PublicSheetView: View {
     @State private var height: CGFloat = 360
     @FocusState private var typing: Bool
 
+    init(which: Studio2PublicSheet, store: Studio2PublicStore, english: Bool, title: String,
+         open: @escaping (Studio2PublicSheet?) -> Void) {
+        self.which = which
+        self.store = store
+        self.english = english
+        self.title = title
+        self.open = open
+    }
+
     private func t(_ zh: String, _ en: String) -> String { english ? en : zh }
     private var now: Date { store.date }
 
