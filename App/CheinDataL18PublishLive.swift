@@ -802,6 +802,9 @@ final class Studio2TemplatesLive: Studio2TemplatesData {
         let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
         reader.operationScope = nil
         await reader.refresh()
+        // A shelf that cannot read at all leaves without rows or a message (page stays 0): that is 模板加载失败,
+        // not an empty 我的模板.
+        guard reader.page > 0 else { return .failed(message: "") }
         while reader.hasMore, !Task.isCancelled {
             let page: Int = reader.page
             await reader.loadMore()
