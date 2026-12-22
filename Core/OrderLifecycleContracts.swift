@@ -258,13 +258,14 @@ public enum OrderLifecycleTime {
         }
         return nil
     }
-    /// Beijing time: the default of `display`, for server days and deadlines (validity, refund deadline, pay
-    /// deadline, points and wallet statements).
+    /// Beijing time: the default of `display`, for server days and deadlines (validity, refund deadline, points and
+    /// wallet statements). The pay deadline is the player's (rule 1) and is shown on the phone's clock.
     public static let beijing = TimeZone(secondsFromGMT: 8 * 3600)!
 
     /// `yyyy-MM-dd HH:mm` in `zone`. The default stays Beijing; pass the phone's zone
     /// (`TimeZone.autoupdatingCurrent`) only for what happened to the player: created, paid, scanned, verified,
-    /// refunded. A day without a time (`yyyy-MM-dd`) is a server day and stays in Beijing in every zone.
+    /// refunded, and the pay deadline (until when the player must pay). A day without a time (`yyyy-MM-dd`) is a
+    /// server day and stays in Beijing in every zone.
     public static func display(_ raw: String?, zone: TimeZone = beijing) -> String? {
         guard let date = date(raw) else { return nil }
         let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

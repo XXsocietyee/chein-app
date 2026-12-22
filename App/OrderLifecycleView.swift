@@ -423,7 +423,7 @@ import SwiftUI
                     .accessibilityIdentifier("orderLifecycle.payment.unknown")
             }
             Text("orderLifecycle.payment.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-            OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: civil(detail.payExpireTime) ?? present(detail.payExpireTime))
+            OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: civil(detail.payExpireTime, zone: .autoupdatingCurrent) ?? present(detail.payExpireTime))
         }
     }
     /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / current is spoken as the row value.
@@ -573,7 +573,7 @@ import SwiftUI
     private func statusSub(_ detail: OrderLifecycleDetail) -> Text? {
         let summary = detail.summary()
         let state = summary.state
-        if state == .pendingPayment, let shown = civil(detail.payExpireTime) {
+        if state == .pendingPayment, let shown = civil(detail.payExpireTime, zone: .autoupdatingCurrent) {
             return Text(verbatim: locale.pick("请在 \(shown) 前完成支付", "Pay by \(shown)"))
         }
         if state == .refunding || state == .refunded {
@@ -646,7 +646,8 @@ import SwiftUI
         .accessibilityIdentifier("orderLifecycle.amount")
     }
 
-    /// Beijing by default (event times, refund and pay deadlines); the progress steps pass the phone's zone (rule 1).
+    /// Beijing by default (event times, refund deadline); the progress steps and the pay deadline pass the phone's
+    /// zone (rule 1: when the order was placed or paid, and until when it must be paid).
     private func civil(_ raw: String?, zone: TimeZone = OrderLifecycleTime.beijing) -> String? {
         guard let shown = OrderLifecycleTime.display(raw, locale: locale, zone: zone), !shown.isEmpty else { return nil }
         return shown
