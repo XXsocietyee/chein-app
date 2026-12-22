@@ -257,28 +257,129 @@
   if (!document.getElementById('xcx-roam-css')) {
     const s = document.createElement('style'); s.id = 'xcx-roam-css'; s.textContent = css; document.head.appendChild(s);
   }
+  /* ui-1 roam-tab: own sheet, not in R4.SHEETS, so the warm palette pass leaves it black, white and grey */
+  const u1css = `/* ui-1 roam-tab · A1 + A2 (design/ui1-1222 ui1-roam/index.html) */
+/* black, white and grey only: the warm R4 skin (.screen.r4s) does not apply to the 漫游 tab */
+.screen.screen[data-page="roam"],.screen.screen[data-page="roam"] .xcxr{background:#000!important}
+#phone #stack .screen[data-page="roam"] .xcx-tabs .seg.cyt.cyt-plain,.screen.screen[data-page="roam"] .xcx-tabs .seg{background:none!important;box-shadow:none!important;border:0!important;height:auto!important;padding:0!important;margin:0!important;border-radius:0!important}
+.screen.screen[data-page="roam"] .xcx-tabs .seg .thumb{display:none!important}
+.screen.screen[data-page="roam"] .xcx-tabs .seg button{flex:0 0 auto!important;height:44px!important;margin:-13px 0!important;padding:0 16px 0 0!important;font:600 14.5px var(--sys)!important;color:#8e8e93!important;border-radius:0!important}
+.screen.screen[data-page="roam"] .xcx-tabs .seg button.sel{color:#fff!important}
+.screen.screen[data-page="roam"] .u1-tk .st{background-color:#1c1c1e}
+.screen.screen[data-page="roam"] .xcx-peek{background:none!important}
+.xcxr .xcx-chrome{padding-top:52px}
+.xcxr .xcx-ava{width:32px;height:32px;margin-left:16px;box-shadow:0 0 0 1.5px #fff}
+.xcxr .xcx-title{margin:14px 16px 0;height:auto;font:700 26px/1.2 var(--sysd);letter-spacing:-.01em}
+.xcxr .xcx-tabs{height:auto;padding:14px 16px 0}
+.xcxr .xcx-tabs .cyt-plain button{font:600 14.5px var(--sys);padding:0 16px 0 0;min-height:44px;margin:-13px 0 -13px;color:#8e8e93}
+.xcxr .xcx-tabs .cyt-plain button.sel{color:#fff}
+.u1-stage .map{opacity:1;background-position:center 54%}
+.u1-stage .shade{background:linear-gradient(180deg,#000 0,#000 30%,rgba(0,0,0,.25) 46%,rgba(0,0,0,.25) 56%,#000 78%)}
+.u1-me{position:absolute;left:50%;top:372px;width:16px;height:16px;margin:-8px;border-radius:50%;background:#fff;border:3.5px solid #000;box-shadow:0 0 0 2px #fff,0 0 0 16px rgba(255,255,255,.12);box-sizing:border-box}
+.u1-tks{display:flex;gap:10px;height:auto;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 16px 0;scroll-padding-left:16px;scrollbar-width:none}
+.u1-tks::-webkit-scrollbar{display:none}
+.u1-tk{flex:0 0 238px;height:86px;scroll-snap-align:start;border-radius:12px;background:#fff;color:#000;display:flex;overflow:hidden;position:relative;cursor:pointer;transition:transform .18s var(--spring)}
+.u1-tk:last-child{margin-right:16px}
+.u1-tk:active{transform:scale(.96)}
+.u1-tk .st{width:92px;flex:none;position:relative;background:#1c1c1e center/cover;color:#fff;display:flex;align-items:center;justify-content:center}
+.u1-tk .st i{position:absolute;left:9px;bottom:6px;font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.u1-tk .te{width:0;border-left:2px dashed #cfcfd3;margin:9px 0}
+.u1-tk:before,.u1-tk:after{content:"";position:absolute;left:86px;width:12px;height:12px;border-radius:50%;background:#070707;z-index:2}
+.u1-tk:before{top:-6px}.u1-tk:after{bottom:-6px}
+.u1-tk .bd{flex:1;min-width:0;padding:0 12px;display:flex;flex-direction:column;justify-content:center}
+.u1-tk .bd b{font-size:16.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u1-tk .bd small{font-size:11.5px;color:#6b6b70;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u1-dots{height:auto;display:flex;gap:5px;justify-content:center;padding-top:10px}
+.u1-dots .xcx-dot{width:5px;height:5px;border-radius:3px;background:#48484a;transition:width .3s cubic-bezier(.2,.9,.25,1.05),background .3s}
+.u1-dots .xcx-dot.on{width:14px;background:#fff}
+@media (prefers-reduced-motion:reduce){.u1-dots .xcx-dot{transition:none}.u1-tk{transition:none}}
+.xcxr .xcx-peek-h{height:auto;padding:0 16px 10px;margin:0;font:600 14px var(--sys)}
+.xcxr .xcx-peek-tabs{gap:14px}
+.xcxr .xcx-peek-tabs button{font:600 14px var(--sys);color:#8e8e93;min-height:44px;margin:-13px 0}
+.xcxr .xcx-peek-tabs button.on{color:#fff}
+.xcxr .xcx-h{gap:10px;padding:0 16px;height:132px}
+.xcxr .xcx-ac{width:228px;height:132px;border-radius:14px}
+.xcxr .xcx-ac .sh{background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.82))}
+.xcxr .xcx-ac .tx{left:12px;right:12px;bottom:10px}
+.xcxr .xcx-ac .tag,.xcxr .xcx-ac .tag.free,.xcxr .xcx-ac .tag.place{background:#fff;color:#000;border-radius:5px;font:600 10px var(--sys);padding:1.5px 6px;margin-bottom:4px}
+.xcxr .xcx-ac b{font:700 15px/1.3 var(--sysd)}
+.xcxr .xcx-ac small{margin-top:0;font-size:11px;color:#c7c7cc}
+.xcxr .xcx-locate{color:#fff;text-decoration:underline}
+.xcxr .xcx-empty{height:132px;margin:0 16px;border-radius:14px}
+.u1-pass{flex:1;min-height:0;overflow-y:auto;padding-bottom:110px;scrollbar-width:none;background:#000}
+.u1-pass::-webkit-scrollbar{display:none}
+.u1-pct{display:flex;align-items:baseline;padding:14px 16px 0;font-weight:700;letter-spacing:-.03em}
+.u1-pct b{font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
+.u1-pct i{font-style:normal;font-size:22px;margin-left:3px}
+.u1-sub{padding:5px 16px 0;font-size:12.5px;color:#8e8e93}
+.u1-pct.sk b,.u1-pct.sk i,.u1-sub.sk{color:transparent;background:#1c1c1e;border-radius:8px}
+.u1-sub.sk{margin:5px 16px 0;padding:0;width:60%}
+.u1-let{margin:14px 16px 0;background:#141416;border-radius:16px;padding:12px 14px}
+.u1-let .h{display:flex;gap:10px;align-items:center}
+.u1-let .h b{font-size:14.5px;font-weight:700}
+.u1-let .q{display:flex;gap:10px;border-top:1px solid #232326;padding:9px 0 0;margin-top:9px;font-size:13px;line-height:1.4}
+.u1-let .q em{font-style:normal;color:#8e8e93;width:14px;flex:0 0 auto}
+.u1-st4{display:flex;padding:16px 16px 0}
+.u1-st4 div{flex:1;min-width:0}
+.u1-st4 b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.u1-st4 small{display:block;font-size:11px;color:#8e8e93}
+.u1-sea{display:block;width:calc(100% - 32px);margin:16px 16px 0;background:#141416;border-radius:16px;padding:13px 14px 14px;border:0;color:#fff;text-align:left;cursor:pointer;min-height:44px;font:inherit}
+.u1-sea:active{opacity:.8}
+.u1-sea .h{display:flex;align-items:baseline;font-size:15px;font-weight:600}
+.u1-sea .h em{margin-left:auto;font-style:normal;color:#8e8e93;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
+.u1-sea .m{display:flex;margin-top:11px}
+.u1-sea .med{width:38px;height:38px;flex:none;margin-right:-5px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#2f3236;background:radial-gradient(circle at 32% 26%,#ffffff 0,#e9ebee 18%,#b9bdc3 46%,#8e939a 62%,#d6d9dd 78%,#73787f 100%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 -3px 7px rgba(0,0,0,.35),0 0 0 2.5px #141416}
+.u1-sea .med:before{content:"";position:absolute;inset:9%;border-radius:50%;border:1.5px solid rgba(60,64,70,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+.u1-sea .med span{position:relative;font-family:"Songti SC","STSong",serif;text-shadow:0 1px 0 rgba(255,255,255,.75),0 -1px 0 rgba(0,0,0,.25)}
+.u1-sea .med.out{background:#141416;border:1.5px solid #3a3a3a;color:#4a4a4a;box-shadow:0 0 0 2.5px #141416}
+.u1-sea .med.out:before{border-color:#2c2c2c;box-shadow:none}
+.u1-sea .med.out span{text-shadow:none;color:#4a4a4a}
+.u1-tl3{display:flex;gap:10px;padding:16px 16px 0;overflow-x:auto;scrollbar-width:none}
+.u1-tl3::-webkit-scrollbar{display:none}
+.u1-tile{flex:0 0 122px;font:600 12.5px var(--sys);color:#fff;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.u1-tile img{width:122px;height:122px;border-radius:14px;display:block;margin-bottom:6px;background:#fff;object-fit:cover}
+.u1-tile:active{transform:scale(.96)}
+`;
+  if (!document.getElementById('u1-roam-css')) {
+    const s = document.createElement('style'); s.id = 'u1-roam-css'; s.textContent = u1css; document.head.appendChild(s);
+  }
 
   const btn = (label, on, cls) => `<button class="${cls || 'xcx-pri'}"${ui.attrs(on)}>${esc(label)}</button>`;
   const sheet = (title, body, close) => `<div class="xcx-host"><div class="xcx-dim" data-state="${close}" role="button" aria-label="关闭弹窗"></div><div class="xcx-sheet"><div class="xcx-grab"></div><button class="xcx-x x" data-state="${close}" aria-label="关闭弹窗">${I('xmark', 16)}</button><h3>${esc(title)}</h3>${body}</div></div>`;
   const sw = (on) => `<span class="xcx-sw${on ? ' on' : ''}"><i></i></span>`;
 
-  function cardIdx(state) {
-    if (state === 'card-map') return 1;
-    if (state === 'card-teams') return 2;
-    return 0;
+  /* ui-1 roam-tab (A1, design/ui1-1222): the mini-program's perforated ticket row, black stubs, game covers on the
+     game tickets, page dots that stretch. 城市定向 / 城市大富翁 are TestFlight-only (CheinCityGames.previewBuild);
+     state 'app-store' shows the mini-program's three tickets NO.01–NO.03. */
+  const UI1 = (n) => 'assets/roam-journey/ui1/' + n;
+  const TK = {
+    route: '<svg viewBox="0 0 52 52" width="34" height="34" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="39" r="4.5"/><circle cx="39" cy="13" r="4.5"/><path d="M17.5 39H32a6 6 0 0 0 0-12H20a6 6 0 0 1 0-12h14.5"/></svg>',
+    map: '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></svg>',
+    team: '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5.3a3.3 3.3 0 010 6.4M18.2 14.5c1.9.8 3 2.5 3.3 5"/></svg>',
+  };
+  function ticketList(state) {
+    const preview = state !== 'app-store';
+    const list = [
+      { k: 'roam', t: state === 'continue' ? '继续漫游' : '开始漫游', sub: '城市迷雾', art: TK.route, on: { state: 'map' } },
+      preview && { k: 'orient', t: '城市定向', sub: '5 条步行路线', img: 'assets/gameplay/cover-9914601.jpg', on: { push: 'orienteering' } },
+      preview && { k: 'monopoly', t: '城市大富翁', sub: '走到店门口就能买', img: UI1('monopoly-art.jpg'), on: { push: 'monopoly' } },
+      { k: 'map', t: '寻找组队', sub: state === 'teams-live' ? '附近 2 支队伍在组队' : '', art: TK.map, on: { push: 'roam-nearby' } },
+      { k: 'team', t: '我的队伍', sub: '', art: TK.team, on: { push: 'my-teams' } },
+    ].filter(Boolean);
+    return list.map((x, i) => Object.assign(x, { no: 'NO.' + String(i + 1).padStart(2, '0') }));
+  }
+  function cardIdx(state, list) {
+    const want = { 'card-map': 'map', 'card-teams': 'team' }[state];
+    const i = want ? list.findIndex((x) => x.k === want) : 0;
+    return i < 0 ? 0 : i;
   }
 
   function tickets(state) {
-    const title = state === 'continue' ? '继续漫游' : '开始漫游';
-    const live = state === 'teams-live' ? '<span class="live">附近 2 支队伍在组队</span>' : '';
-    const idx = cardIdx(state);
-    const cards = [
-      ['roam', IC.route, '01', title, '', { state: 'map' }, '开始漫游'],
-      ['map', IC.map, '02', '打开地图', '寻找组队', { push: 'roam-nearby' }, '打开地图，寻找组队'],
-      ['team', IC.team, '03', '我的队伍', '', { push: 'my-teams' }, '我的队伍'],
-    ];
-    const dots = [0, 1, 2].map((n) => `<i class="xcx-dot${n === idx ? ' on' : ''}"></i>`).join('');
-    return `<div class="xcx-cards" data-card="${idx}">${cards.map(([k, svg, no, t, sub, on, aria]) => `<div class="xcx-ticket" role="button" aria-label="${esc(aria)}"${ui.attrs(on)}><div class="stub ${k}">${svg}<small>NO.${no}</small></div><div class="tear"></div><div class="body"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${k === 'map' ? live : ''}</div></div>`).join('')}</div><div class="xcx-dots">${dots}</div>`;
+    const list = ticketList(state);
+    const idx = cardIdx(state, list);
+    const dots = list.map((x, n) => `<i class="xcx-dot${n === idx ? ' on' : ''}"></i>`).join('');
+    const cards = list.map((x) => `<div class="u1-tk" role="button" data-k="${x.k}" aria-label="${esc(x.no + ' ' + x.t + (x.sub ? '，' + x.sub : ''))}"${ui.attrs(x.on)}><div class="st"${x.img ? ` style="background-image:url(${x.img})"` : ''}>${x.art || ''}<i>${x.no}</i></div><div class="te"></div><div class="bd"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div></div>`).join('');
+    return `<div class="xcx-cards u1-tks" data-card="${idx}">${cards}</div><div class="xcx-dots u1-dots" aria-hidden="true">${dots}</div>`;
   }
 
   function acard(a, on) {
@@ -302,36 +403,49 @@
     return `<div class="xcx-peek${fold ? ' fold' : ''}"><div class="xcx-peek-h"><div class="xcx-peek-tabs"><button class="${city ? '' : 'on'}" data-state="${state === 'fold' ? 'fold' : 'normal'}">附近活动</button><button class="${city ? 'on' : ''}" data-state="city">本城推荐</button></div>${located ? '' : '<button class="xcx-locate" data-state="normal">开启定位</button>'}<button class="xcx-fold" data-state="${fold ? 'normal' : 'fold'}" aria-label="${fold ? '展开卡片带' : '收起卡片带'}"><i></i></button></div>${body}</div>`;
   }
 
+  /* ui-1 roam-tab (A2): the mini-program passport — percent, today's letter, four totals, the season strip
+     (earned = silver, open = outline; taps open the season's stamp page), three picture tiles. The old red seal
+     book (R4) is no longer drawn on this tab. */
   const RIDDLES = ['有条路，名字里藏着一个省。把它从头走到尾。', '绕着藏书最多的那栋楼走一整圈。', '找一条没有出口的弄堂，走到底。'];
+  const CAT = '<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2c2c2e"/><path d="M8.5 8l3.8 2.6a9 9 0 015.4 0L21.5 8v8.3a6.5 6.5 0 01-13 0z" fill="#fff"/><circle cx="12.4" cy="15.2" r="1.2"/><circle cx="17.6" cy="15.2" r="1.2"/></svg>';
   function letter() {
-    return `<div class="xcx-letter"><div class="hd"><span class="cat" aria-hidden="true">🐈</span><div><b>今天的信</b><span>三个谜，解哪个都行</span></div></div>${RIDDLES.map((t, i) => `<div class="rd"><i>${'一二三'[i]}</i><p>${esc(t)}</p></div>`).join('')}</div>`;
+    return `<div class="u1-let"><div class="h">${CAT}<b>今天的信</b></div>${RIDDLES.map((t, i) => `<div class="q"><em>${'一二三'[i]}</em><span>${esc(t)}</span></div>`).join('')}</div>`;
   }
   function fogHead(skel) {
-    if (skel) return `<div class="xcx-fogh sk" aria-hidden="true"><b>0.0<i>%</i></b><em>走过的街</em></div>`;
-    return `<div class="xcx-fogh"><b>0.0<i>%</i></b><em>走过的街 · 0 条走完 · 圈住 0 块</em></div>`;
+    if (skel) return `<div class="u1-pct sk" aria-hidden="true"><b>0.0</b><i>%</i></div><div class="u1-sub sk" aria-hidden="true">走过的街</div>`;
+    return `<div class="u1-pct" role="text" aria-label="走过的街 12.4%"><b>12.4</b><i>%</i></div><div class="u1-sub">走过的街 · 6 条走完 · 圈住 2 块</div>`;
+  }
+  /* season strip — from the stamp data the app already reads (bets-passport P.bp.set). No data → no strip. */
+  function season(state) {
+    const bp = P.bp && P.bp.set;
+    if (!bp || state === 'passport-no-stamps') return '';
+    const st = bp.stamps || [];
+    if (!st.length) return '';
+    const got = st.filter((x) => x.got);
+    const open = st.filter((x) => !x.got);
+    const show = got.slice(0, 6).concat(open.slice(0, Math.max(1, 7 - Math.min(6, got.length)))).slice(0, 7);
+    const name = String(bp.name || '').replace('·', ' · ');
+    return `<button class="u1-sea" aria-label="${esc(`${name}，已盖 ${got.length} 枚，共 ${st.length} 枚，打开印章页`)}"${ui.attrs({ push: 'stamp-set' })}><span class="h">${esc(name)}<em>${got.length} / ${st.length} ›</em></span><span class="m" aria-hidden="true">${show.map((x) => `<span class="med${x.got ? '' : ' out'}"><span>${esc(x.g)}</span></span>`).join('')}</span></button>`;
   }
 
   function passport(state) {
+    const tot = (v) => `<div class="u1-st4">${['漫游', '探店', '活跃日', '公里'].map((k, i) => `<div><b>${v[i]}</b><small>${k}</small></div>`).join('')}</div>`;
     if (state === 'passport-loading') {
-      return `<div class="xcx-pass" aria-busy="true">${fogHead(true)}${letter()}<div class="xcx-stats" role="status" aria-label="正在读取漫游护照">${['漫游', '探店', '活跃日', '公里'].map((k) => `<div class="xcx-stat"><b>—</b><span>${k}</span></div>`).join('')}</div></div>`;
+      return `<div class="u1-pass" aria-busy="true">${fogHead(true)}${letter()}<div role="status" aria-label="正在读取漫游护照">${tot(['—', '—', '—', '—'])}</div></div>`;
     }
     if (state === 'passport-error') {
-      return `<div class="xcx-pass">${fogHead(false)}${letter()}<div class="xcx-err"><b>漫游护照读取失败</b>${btn('重试', { busy: '', 'busy-then': { state: 'passport' } })}</div></div>`;
+      return `<div class="u1-pass">${letter()}<div class="xcx-err"><b>漫游护照读取失败</b>${btn('重试', { busy: '', 'busy-then': { state: 'passport' } })}</div></div>`;
     }
     const guest = state === 'signed-out';
-    const stats = guest ? '' : `<div class="xcx-stats"><div class="xcx-stat"><b>3</b><span>漫游</span></div><div class="xcx-stat"><b>—</b><span>探店</span></div><div class="xcx-stat"><b>3</b><span>活跃日</span></div><div class="xcx-stat"><b>0.1</b><span>公里</span></div></div>`;
     const tiles = [
-      ['history', '漫游记录', '3 次已完成旅程', A('history.png'), 'roam-history'],
-      ['stamp', '集邮册', '本机邮票', A('stamp.png'), 'p3-stamp-album'],
-      ['goals', '探索目标', '给自己定个小目标', A('goals.png'), 'tools-goals'],
+      ['漫游记录', UI1('tile-log.jpg'), 'roam-history'],
+      ['集邮册', UI1('tile-album.jpg'), 'p3-stamp-album'],
+      ['探索目标', UI1('tile-goals.jpg'), 'tools-goals'],
     ];
-    const plays = [
-      ['event', '官方活动', A('event.webp'), { state: 'tasks' }],
-      ['discover', '发现附近店铺', A('discover.webp'), { push: 'roam-nearby' }],
-    ];
-    const tileOn = (to) => (guest ? { push: 'login' } : (state === 'passport-tile' && to === 'roam-history' ? { state: 'passport-tile' } : { push: to }));
-    const open = state === 'passport-tile' ? `<div class="xcx-open" aria-hidden="true"><img src="${A('history.png')}" alt=""><b>漫游记录</b><span>3 次已完成旅程</span></div>` : '';
-    return `<div class="xcx-pass">${guest ? '' : fogHead(false)}${letter()}${stats}<div class="xcx-row">${tiles.map(([k, t, v, img, to]) => `<button class="xcx-tile" aria-label="${esc(t + ' ' + (guest ? '' : v))}"${ui.attrs(tileOn(to))}><span class="xcx-box"><img class="${k}" src="${img}" alt=""></span><em>${esc(t)}</em></button>`).join('')}</div><div class="xcx-trips">${plays.map(([k, t, img, on]) => `<button class="xcx-trip" aria-label="${esc(t)}"${ui.attrs(guest && k !== 'discover' ? { push: 'login' } : on)}><img src="${img}" alt=""><span class="sh"></span><b>${esc(t)}</b></button>`).join('')}</div></div>${open}`;
+    const tileOn = (to) => (guest ? { push: 'login' } : { push: to });
+    const head = guest ? '' : fogHead(false);
+    const totals = guest ? '' : tot(['14', '9', '11', '38.2']);
+    return `<div class="u1-pass">${head}${letter()}${totals}${guest ? '' : season(state)}<div class="u1-tl3">${tiles.map(([t, img, to]) => `<button class="u1-tile" aria-label="${esc(t)}"${ui.attrs(tileOn(to))}><img src="${img}" alt="">${esc(t)}</button>`).join('')}</div></div>`;
   }
 
   function banners(state) {
@@ -341,10 +455,10 @@
   }
 
   function intro(state) {
-    const passOn = state === 'passport' || state === 'passport-loading' || state === 'passport-error' || state === 'passport-tile' || state === 'signed-out';
+    const passOn = state === 'passport' || state === 'passport-loading' || state === 'passport-error' || state === 'passport-no-stamps' || state === 'signed-out';
     const sel = passOn ? 1 : 0;
     const tasks = state === 'tasks' ? `<div class="xcx-tasks"><button class="xcx-x" data-state="passport" aria-label="返回">${I('back', 16)}</button><h3>官方活动任务</h3><div class="xcx-search2">${I('search', 16)}<span>搜索活动名称或城市</span></div><div class="xcx-chips"><b class="on">进行中</b><b>即将上线</b><b>已结束</b><b>我的</b></div><div class="sum">进行中 · 共 0 个活动</div><div class="xcx-empty" style="height:180px"><b>暂无进行中的活动</b></div></div>` : '';
-    return `<div class="xcxr${passOn ? ' pp-on' : ''}"><div class="xcx-stage" aria-hidden="true"><div class="map" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)"></div><div class="shade"></div></div><div class="xcx-chrome"><img class="xcx-ava" src="${AV}" alt="" data-tab="me" role="button" aria-label="打开我的"><div class="xcx-title">漫游</div><div class="xcx-tabs">${ui.seg(['开始漫游', '漫游护照'], sel, 'roamseg', 'plain')}</div></div>${banners(state)}${ui.pane('roamseg', 0, `${tickets(state)}<div class="xcx-gap"></div>${peek(state)}`, sel)}${ui.pane('roamseg', 1, passport(passOn ? state : (state === 'signed-out' ? 'signed-out' : 'passport')), sel)}${overlayIntro(state)}${tasks}</div>`;
+    return `<div class="xcxr${passOn ? ' pp-on' : ''}"><div class="xcx-stage u1-stage" aria-hidden="true"><div class="map" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)"></div><div class="shade"></div><span class="u1-me"></span></div><div class="xcx-chrome"><img class="xcx-ava" src="${AV}" alt="" data-tab="me" role="button" aria-label="打开我的"><div class="xcx-title">漫游</div><div class="xcx-tabs">${ui.seg(['开始漫游', '漫游护照'], sel, 'roamseg', 'plain')}</div></div>${banners(state)}${ui.pane('roamseg', 0, `${tickets(state)}<div class="xcx-gap"></div>${peek(state)}`, sel)}${ui.pane('roamseg', 1, passport(passOn ? state : (state === 'signed-out' ? 'signed-out' : 'passport')), sel)}${overlayIntro(state)}${tasks}</div>`;
   }
 
   function overlayIntro(state) {
@@ -460,18 +574,28 @@
     const dots = root.querySelectorAll('.xcx-dot');
     if (sc && dots.length) {
       const idx = +(sc.dataset.card || 0);
-      const jump = () => { const w = sc.querySelector('.xcx-ticket'); if (w && idx) sc.scrollLeft = idx * (w.offsetWidth + 12); };
+      // ui-1 A1: one ticket per stop (238 + 10 gap); at the end of the row the last dot lights
+      const step = () => { const w = sc.querySelector('.u1-tk'); return w ? w.offsetWidth + 10 : 248; };
+      const jump = () => { if (idx) sc.scrollLeft = idx * step(); };
       jump(); requestAnimationFrame(jump);
-      sc.addEventListener('scroll', () => { const w = sc.querySelector('.xcx-ticket'); const i = w ? Math.round(sc.scrollLeft / (w.offsetWidth + 12)) : 0; dots.forEach((d, n) => d.classList.toggle('on', n === Math.max(0, Math.min(dots.length - 1, i)))); }, { passive: true });
+      sc.addEventListener('scroll', () => { const end = sc.scrollLeft >= sc.scrollWidth - sc.clientWidth - 4; const i = end ? dots.length - 1 : Math.round(sc.scrollLeft / step()); dots.forEach((d, n) => d.classList.toggle('on', n === Math.max(0, Math.min(dots.length - 1, i)))); }, { passive: true });
     }
   }
 
-  const states = ['normal', 'passport', 'passport-loading', 'passport-error', 'passport-tile', 'loading', 'empty', 'error', 'city', 'fold', 'locate', 'denied', 'no-permission', 'loc-error', 'recover', 'signed-out', 'continue', 'teams-live', 'card-map', 'card-teams', 'entry-activity', 'entry-joined', 'entry-team', 'entry-place', 'entry-sources', 'tasks', 'map', 'paused', 'hold', 'pace', 'pace-far', 'pace-done', 'pace-err', 'pace-sources', 'nearby', 'event', 'event-paused', 'footprint', 'prompt', 'visit', 'visit-ok', 'multi', 'shops', 'shops-error', 'live', 'map-slow', 'idle', 'map-recover', 'offline', 'pin-count', 'search', 'cam', 'more', 'settings', 'clear', 'rules', 'topic', 'checkin', 'runner', 'place-card', 'reward', 'arrive', 'arrive-err', 'arrive-incomplete', 'share'];
+  const states = ['normal', 'passport', 'passport-loading', 'passport-error', 'passport-no-stamps', 'app-store', 'loading', 'empty', 'error', 'city', 'fold', 'locate', 'denied', 'no-permission', 'loc-error', 'recover', 'signed-out', 'continue', 'teams-live', 'card-map', 'card-teams', 'entry-activity', 'entry-joined', 'entry-team', 'entry-place', 'entry-sources', 'tasks', 'map', 'paused', 'hold', 'pace', 'pace-far', 'pace-done', 'pace-err', 'pace-sources', 'nearby', 'event', 'event-paused', 'footprint', 'prompt', 'visit', 'visit-ok', 'multi', 'shops', 'shops-error', 'live', 'map-slow', 'idle', 'map-recover', 'offline', 'pin-count', 'search', 'cam', 'more', 'settings', 'clear', 'rules', 'topic', 'checkin', 'runner', 'place-card', 'reward', 'arrive', 'arrive-err', 'arrive-incomplete', 'share'];
   Object.assign(P.stateNames, {
-    passport: '漫游护照', 'passport-loading': '护照读取中', 'passport-error': '护照读取失败', 'passport-tile': '护照方卡', city: '本城推荐', fold: '卡片带收起', locate: '未开启定位', 'loc-error': '需要定位', recover: '上次漫游需要确认', continue: '继续漫游', 'teams-live': '有队伍在组队', 'card-map': '打开地图', 'card-teams': '我的队伍', 'entry-activity': '活动弹层', 'entry-joined': '已报名的活动', 'entry-team': '队伍弹层', 'entry-place': '地点弹层', 'entry-sources': '资料来源', tasks: '官方活动任务', paused: '已暂停', hold: '长按结束', pace: '地点卡', 'pace-far': '靠近后确认', 'pace-done': '已到达', 'pace-err': '确认失败', 'pace-sources': '资料来源', nearby: '附近商家', event: '官方活动', 'event-paused': '活动暂停', footprint: '足迹边缘', prompt: '漫游提示', visit: '正在打卡', 'visit-ok': '打卡成功', multi: '附近的人', shops: '商家横滑', 'shops-error': '商家读取失败', live: '地图上的活动', 'map-slow': '地图加载失败', idle: '原地停留', 'map-recover': '点亮未确认', 'pin-count': '附近点数', search: '输入地址', cam: '取景', more: '更多', settings: '设置', clear: '清空缓存', rules: '怎么玩', topic: '主题', checkin: '打卡之后', runner: '别人的漫游', 'place-card': '图钉地点卡', reward: '首次发现', arrive: '结算', 'arrive-err': '结果未保存', 'arrive-incomplete': '记录不完整', share: '分享足迹',
+    passport: '漫游护照', 'passport-loading': '护照读取中', 'passport-error': '护照读取失败', 'passport-no-stamps': '护照 · 没有印章数据', 'app-store': 'App Store 版（三张票根）', city: '本城推荐', fold: '卡片带收起', locate: '未开启定位', 'loc-error': '需要定位', recover: '上次漫游需要确认', continue: '继续漫游', 'teams-live': '有队伍在组队', 'card-map': '打开地图', 'card-teams': '我的队伍', 'entry-activity': '活动弹层', 'entry-joined': '已报名的活动', 'entry-team': '队伍弹层', 'entry-place': '地点弹层', 'entry-sources': '资料来源', tasks: '官方活动任务', paused: '已暂停', hold: '长按结束', pace: '地点卡', 'pace-far': '靠近后确认', 'pace-done': '已到达', 'pace-err': '确认失败', 'pace-sources': '资料来源', nearby: '附近商家', event: '官方活动', 'event-paused': '活动暂停', footprint: '足迹边缘', prompt: '漫游提示', visit: '正在打卡', 'visit-ok': '打卡成功', multi: '附近的人', shops: '商家横滑', 'shops-error': '商家读取失败', live: '地图上的活动', 'map-slow': '地图加载失败', idle: '原地停留', 'map-recover': '点亮未确认', 'pin-count': '附近点数', search: '输入地址', cam: '取景', more: '更多', settings: '设置', clear: '清空缓存', rules: '怎么玩', topic: '主题', checkin: '打卡之后', runner: '别人的漫游', 'place-card': '图钉地点卡', reward: '首次发现', arrive: '结算', 'arrive-err': '结果未保存', 'arrive-incomplete': '记录不完整', share: '分享足迹',
+  });
+
+  // ui-1 roam-tab: English for the strings this change added (i18n.js is shared; pages extend window.__EN)
+  Object.assign(window.__EN = window.__EN || {}, {
+    '5 条步行路线': '5 walking routes', '走到店门口就能买': 'Walk to the door to buy', '冬季 · 老城': 'Winter · Old Town',
+    '走过的街 · 6 条走完 · 圈住 2 块': 'Streets walked · 6 finished · 2 enclosed', '附近 2 支队伍在组队': '2 teams forming nearby',
+    '护照 · 没有印章数据': 'Passport · no stamp data', 'App Store 版（三张票根）': 'App Store build (three tickets)',
   });
 
   const def = P.pages.roam;
+  def.__r4 = true; // ui-1: black, white and grey only — no warm palette pass on the 漫游 tab HTML
   def.states = states;
   def.refs = { normal: 'xcx/roam__start', passport: 'xcx/roam__passport' };
   def.nav = false;
