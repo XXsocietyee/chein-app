@@ -5,11 +5,11 @@ import SwiftUI
 
 extension CheinPaper {
     // `--raised`, `--jade`, `--warn` are CheinPaper.raised / .jade / .warn (CheinPaper.swift).
-    /// `--accent` / `--link` coral: avatar ring, selected tab, links.
+    /// `--accent` / `--link`: avatar ring, selected tab, links (white since U10).
     public static let coral = accent
     /// Destructive row title (`.a1-row.ds`).
     public static let danger = CheinPalette.player.destructive
-    /// Segmented track `rgba(118,104,88,.24)` and its thumb `#5A4E42`.
+    /// Segmented track `rgba(120,120,128,.24)` and its thumb `#636366`.
     public static let segmentTrack = segTrack
     public static let segmentThumb = segThumb
     /// `--ink3` icon wells without their own tint (`.a1-row .li` default). (`well` is the 首页 photo well.)
@@ -19,10 +19,12 @@ extension CheinPaper {
     public static let tintGold = tileOchre
     public static let tintSlate = categoryTints[2]
     /// 漫游 root ticket stubs (`.xcx-ticket .stub.roam / .map / .team`) and the activity chip (`.xcx-ac .tag`).
-    public static let roamGreen = Color(red: 0x5D / 255, green: 0xBE / 255, blue: 0x6E / 255)
-    public static let roamBlue = Color(red: 0x5B / 255, green: 0x8F / 255, blue: 0xE0 / 255)
-    public static let roamOrange = Color(red: 0xDD / 255, green: 0x94 / 255, blue: 0x47 / 255)
-    public static let roamTag = Color(red: 0x5A / 255, green: 0x90 / 255, blue: 0xD6 / 255)
+    /// Neutral since U10 (the stub's label says which kind it is). A map's own-location dot is `location` (blue,
+    /// map artwork), not `roamBlue`.
+    public static let roamGreen = CheinPalette.player.textPrimary
+    public static let roamBlue = CheinPalette.player.textTertiary
+    public static let roamOrange = CheinPalette.player.warning
+    public static let roamTag = CheinPalette.player.textSecondary
     /// The 20 pt page margin of the 朱印 pages (`.a1-list` / `.a1-head` margin).
     public static let side: CGFloat = 20
 }
@@ -89,8 +91,7 @@ public struct CheinStatusDot: View {
 
     public var body: some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(color)
+            mark
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
             Text(word)
@@ -99,17 +100,19 @@ public struct CheinStatusDot: View {
         }
     }
 
-    private var color: Color {
+    /// U10: the tones are greys now, so they also differ by shape — ok a filled dot, warn a ring, red (hot) a filled
+    /// diamond, off a small grey dot. Still never red: `.red` is the `--a1-hot` emphasis, not an error.
+    @ViewBuilder private var mark: some View {
         switch tone {
-        case .ok: CheinPaper.jade
-        case .warn: CheinPaper.warn
-        case .red: CheinPaper.coral
-        case .off: CheinPaper.ink3
+        case .ok: Circle().fill(CheinPaper.jade)
+        case .warn: Circle().strokeBorder(CheinPaper.warn, lineWidth: 1.5)
+        case .red: Rectangle().fill(CheinPaper.coral).rotationEffect(.degrees(45)).scaleEffect(0.8)
+        case .off: Circle().fill(CheinPaper.ink3).scaleEffect(0.75)
         }
     }
 }
 
-/// `.a1-list` is `CheinPaperList(radius: CheinPaperMetric.a1Radius)` (CheinPaper.swift): the inset card (#231D17,
+/// `.a1-list` is `CheinPaperList(radius: CheinPaperMetric.a1Radius)` (CheinPaper.swift): the inset card (#1C1C1E,
 /// 20 pt corners) that holds `CheinPaperA1Row`s.
 
 /// `.a1-row` leading media.

@@ -3,7 +3,7 @@ import SwiftUI
 // Additive kit: the play lane's Direction A parts (proto/integrated-1218 `gameplay/zzzz-r4-1219f.js` seal kit,
 // `.r4-list` inset-grouped rows, `.r4-stats` NRC numbers, `.r4-go` capsules). Colours are `CheinPaper` tokens only.
 
-/// `.r4-seal` states: `on` solid cinnabar with the inner rule, tilted −2°; `next` dashed accent outline;
+/// `.r4-seal` states: `on` solid grey seal with the inner rule, tilted −2°; `next` dashed accent outline;
 /// `todo` an empty square with a hairline ring.
 public enum CheinSealState: Sendable {
     case on, next, todo
@@ -269,7 +269,7 @@ public struct CheinPlayStat: View {
     }
 }
 
-/// `.r4-go`: the 36 pt card capsule — `prominent` cream on ink (继续), otherwise the ink fill (开始).
+/// `.r4-go`: the 36 pt card capsule — `prominent` white on black (继续), otherwise the ink fill (开始).
 public struct CheinPaperCapsuleStyle: ButtonStyle {
     private let prominent: Bool
 
@@ -289,7 +289,7 @@ public struct CheinPaperCapsuleStyle: ButtonStyle {
     }
 }
 
-/// `.btn.primary` / `.btn.secondary` on the play skin: 52 pt capsules, cream prominent or ink-fill secondary.
+/// `.btn.primary` / `.btn.secondary` on the play skin: 52 pt capsules, white prominent or ink-fill secondary.
 public struct CheinPaperButtonStyle: ButtonStyle {
     private let prominent: Bool
 

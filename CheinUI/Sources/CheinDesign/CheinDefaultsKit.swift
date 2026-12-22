@@ -32,7 +32,8 @@ extension CheinPalette {
         #endif
     }
 
-    /// `--accent` for either side (player #FF6F61 on dark, merchant #B3202C on light).
+    /// `--accent` for either side (player #FFFFFF on dark, merchant #000000 on light). A control tinted with it that
+    /// fills itself with the tint (`.borderedProminent`, a selected chip) must draw its label in `primaryText`.
     public static let roleAccent: Color = roleColor(\.accent)
 }
 
@@ -95,7 +96,7 @@ public struct CheinCapsuleField: View {
 
 // MARK: - CheinToggleStyle
 
-/// The system switch, tinted with our token (`--fk-sw-on` = success) instead of system green / blue. Behaviour
+/// The system switch, tinted with our token (`switchOn`: grey on dark, black on light) instead of system green / blue. Behaviour
 /// (drag, haptic, VoiceOver "switch button") is the system's: the style only wraps `Toggle(configuration)`.
 public struct CheinToggleStyle: ToggleStyle {
     public init() {}
@@ -113,7 +114,7 @@ private struct CheinToggleBody: View {
     var body: some View {
         Toggle(configuration)
             .toggleStyle(.switch)
-            .tint(CheinPalette.resolved(palette, scheme: scheme).success)
+            .tint(CheinPalette.resolved(palette, scheme: scheme).switchOn)
     }
 }
 
