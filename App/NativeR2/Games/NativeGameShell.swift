@@ -65,6 +65,9 @@ extension EnvironmentValues {
     let close: (() -> Void)?
     let progress: NativeGameProgress?
     let wrongReply: String?
+    /// r17-L18 (G2 #8): the reply answers an author-marked intermediate answer (`PlayKitWrongReply.isKeepGoing`):
+    /// neutral half-circle, no red, no error haptic (mini program playkit-qa ◐, same contract).
+    let wrongReplyKeepGoing: Bool
     let submit: NativeGameSubmit?
     /// The server verdict (nil until one exists). A fresh `.passed` plays the success feedback (G-007).
     let verdict: PlayGameOutcome?
@@ -93,6 +96,7 @@ extension EnvironmentValues {
          close: (() -> Void)? = nil,
          progress: NativeGameProgress? = nil,
          wrongReply: String? = nil,
+         wrongReplyKeepGoing: Bool = false,
          submit: NativeGameSubmit? = nil,
          verdict: PlayGameOutcome? = nil,
          score: Int? = nil,
@@ -105,7 +109,7 @@ extension EnvironmentValues {
          @ViewBuilder controls: () -> Controls,
          @ViewBuilder outcome: () -> Outcome) {
         self.title = title; self.style = style; self.reorderable = reorderable; self.wrapsInNavigationStack = wrapsInNavigationStack
-        self.close = close; self.progress = progress; self.wrongReply = wrongReply; self.submit = submit
+        self.close = close; self.progress = progress; self.wrongReply = wrongReply; self.wrongReplyKeepGoing = wrongReplyKeepGoing; self.submit = submit
         self.verdict = verdict; self.score = score
         self.help = help; self.analyticsNodeID = analyticsNodeID; self.analyticsKit = analyticsKit
         self.identifier = identifier; self._resultPresented = resultPresented; self.resultActions = resultActions
@@ -150,7 +154,7 @@ extension EnvironmentValues {
         }
         .safeAreaInset(edge: .bottom) { submitBar }
         .animation(reduceMotion ? nil : .smooth, value: wrongReply)
-        .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
+        .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate))
         .cySheet(isPresented: $resultPresented) { resultSheet }
         .cySheet(isPresented: $hintShown) { hintSheet }
         // Native r2 M4: a revealed hint level pops the hint island; "下一条提示" reopens this ladder.
@@ -169,7 +173,7 @@ extension EnvironmentValues {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : .smooth, value: wrongReply)
-        .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
+        .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate))
         .accessibilityIdentifier(identifier)
     }
 
@@ -182,7 +186,18 @@ extension EnvironmentValues {
 
     /// The server's reply to a wrong answer, right under the controls (PlayKitWrongReply).
     @ViewBuilder private var wrongReplySection: some View {
-        if let wrongReply {
+        if let wrongReply, wrongReplyKeepGoing {
+            Section {
+                Label {
+                    Text(verbatim: wrongReply).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "circle.lefthalf.filled")
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(Text("playkit.qa.keepGoing") + Text(verbatim: " \(wrongReply)"))
+                .accessibilityIdentifier("playkit.qa.keepGoing")
+            }
+        } else if let wrongReply {
             Section {
                 Label {
                     Text(verbatim: wrongReply).fixedSize(horizontal: false, vertical: true)

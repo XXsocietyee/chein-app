@@ -216,6 +216,14 @@ private final class PlayRuntimeStubHTTP: HTTPTransport {
         XCTAssertEqual(unknown, .unknown)
     }
 
+    // r17-L18 (cloud-2 IMPROVE-4): team-shared hint cooldown text, only while seconds remain
+    func testSharedHelpCooldownTextReadsOnlyTheServerCount() throws {
+        func wire(_ json: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)) }
+        XCTAssertEqual(PlayCoopHelp.cooldownText(try wire(#"{"helpCooldownSec":30,"helpCooldownLeftSec":12}"#)), "全队冷却 12 秒")
+        XCTAssertEqual(PlayCoopHelp.cooldownText(try wire(#"{"helpCooldownSec":30,"helpCooldownLeftSec":0}"#)), "")
+        XCTAssertEqual(PlayCoopHelp.cooldownText(try wire(#"{"gameSessionId":3}"#)), "")
+    }
+
     // MARK: history
 
     func testHistoryReadIsScopedAndAllOrNothing() async throws {

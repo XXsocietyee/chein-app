@@ -41,6 +41,19 @@ final class PostGameReportTests: XCTestCase {
         XCTAssertEqual(report.backpackItems, 2)
     }
 
+    // r17-L18 (cloud-2 IMPROVE-6): 零提示 · 全站满分, same condition as mini-program reportView.flawless
+    func testFlawlessNeedsALegitimateClearWithThreeFullScoreStops() throws {
+        func report(_ nodes: String, kind: String = "LEGITIMATE_COMPLETION") throws -> PostGameRunReport {
+            try XCTUnwrap(PostGameRunReport.decode(data(#"{"runState":"COMPLETED","scopeKind":"RUN","completionKind":""# + kind + #"","nodes":["# + nodes + "]}")))
+        }
+        let full = #"{"nodeId":1,"scored":true,"score":100},{"nodeId":2,"scored":true,"score":100},{"nodeId":3,"scored":true,"score":100},{"nodeId":4,"scored":false}"#
+        XCTAssertTrue(try report(full).flawless)
+        XCTAssertFalse(try report(full, kind: "ASSISTED_COMPLETION").flawless)
+        XCTAssertFalse(try report(#"{"nodeId":1,"scored":true,"score":100},{"nodeId":2,"scored":true,"score":70},{"nodeId":3,"scored":true,"score":100}"#).flawless)
+        XCTAssertFalse(try report(#"{"nodeId":1,"scored":true,"score":100},{"nodeId":2,"scored":true,"score":100}"#).flawless, "two scored stops are too few")
+        XCTAssertFalse(try report(#"{"nodeId":1,"scored":true,"score":100},{"nodeId":2,"scored":true,"score":100},{"nodeId":3,"scored":true,"score":0,"completionMode":"REVEALED"}"#).flawless)
+    }
+
     func testAssistedCountStartModeAndNodePhoto() throws {
         let desk = try XCTUnwrap(PostGameRunReport.decode(data(#"""
         {"runState":"COMPLETED","scopeKind":"RUN","runId":3,"runStartMode":"DESK","completionKind":"LEGITIMATE_COMPLETION",

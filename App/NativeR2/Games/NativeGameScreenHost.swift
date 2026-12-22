@@ -39,6 +39,7 @@ extension PlayKitScreen {
             close: presentation == .sheet ? { if dirty { leaveReview = true } else { dismiss() } } : nil,
             progress: nativeProgress,
             wrongReply: nativeWrongReply,
+            wrongReplyKeepGoing: nativeWrongReply != nil && PlayKitWrongReply.isKeepGoing(segment: raw),
             submit: nativeBottomAction,
             verdict: nativeVerdict,
             score: nativeScore,
