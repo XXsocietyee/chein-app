@@ -44,6 +44,9 @@ public final class CheinCityShell: ObservableObject {
     }
 
     @Published public private(set) var slots: Slots?
+    /// Swiping off Story from the left or right edge of the screen (owner, 12-22). Off until it is shown on a device that
+    /// no piece of the game gets stuck; the control in the bar works either way.
+    @Published public var storyEdgeSwipe = false
 
     init() {}
 
@@ -65,14 +68,40 @@ public enum CheinCityShellRules {
     }
 
     /// The game drags maps, dice, pictures and the pet, and only some of its pieces recover from a cancelled touch, so no
-    /// swipe starts on Story: the control in the bar changes the screen.
-    public static func swipes(from screen: CheinCityShell.Screen) -> Bool {
-        screen != .story
+    /// swipe starts in the middle of Story: the control in the bar or, when allowed, the edge changes the screen.
+    public static func swipes(from screen: CheinCityShell.Screen, edgeSwipe: Bool = false) -> Bool {
+        screen != .story || edgeSwipe
+    }
+
+    /// How wide the strip at each side of Story is where a swipe may start. The game's own controls begin at 16 pt.
+    public static let edge: CGFloat = 20
+    /// How far a finger moves before an edge touch is a swipe or belongs to the game.
+    public static let slop: CGFloat = 8
+
+    public enum EdgeTouch: Equatable, Sendable {
+        /// Not decided yet: the game has not been told about this touch.
+        case waiting
+        case swipe
+        /// The game gets the touch, from its beginning.
+        case game
+    }
+
+    /// True when a touch at `x` starts in one of the two strips.
+    public static func startsAtEdge(x: CGFloat, width: CGFloat) -> Bool {
+        x <= edge || x >= width - edge
+    }
+
+    /// Whose touch it is, from where it began and how far it has moved. Only a sideways move away from the edge is a swipe.
+    public static func edgeTouch(startX: CGFloat, width: CGFloat, moved: CGSize) -> EdgeTouch {
+        guard startsAtEdge(x: startX, width: width) else { return .game }
+        guard hypot(moved.width, moved.height) >= slop else { return .waiting }
+        let inward = startX <= edge ? moved.width : -moved.width
+        return inward > abs(moved.height) ? .swipe : .game
     }
 
     /// The screen a swipe reaches, in the order of the bar.
-    public static func neighbor(of screen: CheinCityShell.Screen, forward: Bool) -> CheinCityShell.Screen? {
-        guard swipes(from: screen), let at = CheinCityShell.Screen.allCases.firstIndex(of: screen) else { return nil }
+    public static func neighbor(of screen: CheinCityShell.Screen, forward: Bool, edgeSwipe: Bool = false) -> CheinCityShell.Screen? {
+        guard swipes(from: screen, edgeSwipe: edgeSwipe), let at = CheinCityShell.Screen.allCases.firstIndex(of: screen) else { return nil }
         let next = forward ? at + 1 : at - 1
         return CheinCityShell.Screen.allCases.indices.contains(next) ? CheinCityShell.Screen.allCases[next] : nil
     }

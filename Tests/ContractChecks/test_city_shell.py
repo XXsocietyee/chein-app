@@ -44,10 +44,21 @@ class CityShell(unittest.TestCase):
             self.assertNotIn(word, slots)
 
     def test_no_swipe_over_the_game(self):
-        self.assertIn('pager?.dataSource = CheinCityShellRules.swipes(from: screen) ? self : nil', code(PAGER))
-        self.assertIn('screen != .story', body(code(ROUTE), 'public static func swipes('))
-        for word in ['DragGesture', 'UIPanGestureRecognizer', 'UIScreenEdgePanGestureRecognizer']:
-            self.assertNotIn(word, code(PAGER))
+        allow = body(code(PAGER), 'private func allowSwipes(')
+        self.assertIn('pager?.dataSource = swipes ? self : nil', allow)
+        self.assertIn('screen != .story || edgeSwipe', body(code(ROUTE), 'public static func swipes('))
+        self.assertIn('@Published public var storyEdgeSwipe = false', code(ROUTE))
+
+    def test_an_edge_swipe_never_takes_a_touch_away_from_the_game(self):
+        pager = code(PAGER)
+        hold = body(pager, 'final class L19EdgeHold')
+        # held back from the start, so the page never sees a touch that is cancelled later
+        self.assertIn('delaysTouchesBegan = true', hold)
+        # the pager moves only once the hold has decided it is a swipe
+        self.assertIn('scroll.panGestureRecognizer.require(toFail: gate)', pager)
+        self.assertEqual(pager.count('gate?.open()'), 1)
+        self.assertLess(hold.index('case .swipe:'), hold.index('gate?.open()'))
+        self.assertNotIn('DragGesture', pager)
 
     def test_the_game_pauses_once_another_screen_has_settled(self):
         settled = body(code(SHELL), 'private func settled(')

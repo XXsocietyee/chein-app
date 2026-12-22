@@ -157,7 +157,7 @@ struct L19GameShell: View {
             let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, show: { screen = $0 })
             L19CityPager(
                 screen: $screen, messages: slots.messages(visit), story: AnyView(game), pet: slots.pet(visit),
-                animated: !reduceMotion, onSettled: settled
+                animated: !reduceMotion, edgeSwipe: city.storyEdgeSwipe, onSettled: settled
             )
             .ignoresSafeArea()
             .modifier(L19CityBar(screen: $screen, channel: slots.channel?(visit)))
