@@ -19,42 +19,42 @@ private func board() -> L10BuddyBoard {
 
 @Test func joiningFollowsTheRules() {
     var teams = board()
-    #expect(teams.join(2, player: "me", verified: true, hasTicket: true) == .full)
-    #expect(teams.join(1, player: "me", verified: false, hasTicket: true) == .needsVerification)
-    #expect(teams.join(1, player: "me", verified: true, hasTicket: false) == .needsTicket)
-    #expect(teams.join(1, player: "me", verified: true, hasTicket: true) == .joined)
-    #expect(teams.join(1, player: "me", verified: true, hasTicket: true) == .alreadyIn)
-    #expect(teams.join(3, player: "me", verified: true, hasTicket: true) == .onAnotherTeam(teamID: 1))
+    do { let r0 = teams.join(2, player: "me", verified: true, hasTicket: true); #expect(r0 == .full) }
+    do { let r0 = teams.join(1, player: "me", verified: false, hasTicket: true); #expect(r0 == .needsVerification) }
+    do { let r0 = teams.join(1, player: "me", verified: true, hasTicket: false); #expect(r0 == .needsTicket) }
+    do { let r0 = teams.join(1, player: "me", verified: true, hasTicket: true); #expect(r0 == .joined) }
+    do { let r0 = teams.join(1, player: "me", verified: true, hasTicket: true); #expect(r0 == .alreadyIn) }
+    do { let r0 = teams.join(3, player: "me", verified: true, hasTicket: true); #expect(r0 == .onAnotherTeam(teamID: 1)) }
     #expect(teams.team(of: "me")?.id == 1)
     #expect(teams.team(of: "me")?.full == true)
-    #expect(teams.join(42, player: "x", verified: true, hasTicket: true) == .disbanded)
+    do { let r0 = teams.join(42, player: "x", verified: true, hasTicket: true); #expect(r0 == .disbanded) }
 }
 
 @Test func leavingKeepsTheSpotOpenAndAllowsRejoin() {
     var teams = board()
     _ = teams.join(1, player: "me", verified: true, hasTicket: true)
-    #expect(teams.leave(1, player: "me") == .left)
+    do { let r0 = teams.leave(1, player: "me"); #expect(r0 == .left) }
     #expect(teams.left["me"] == 1)
     #expect(teams.team(of: "me") == nil)
-    #expect(teams.leave(1, player: "me") == .notMember)
-    #expect(teams.join(3, player: "me", verified: true, hasTicket: true) == .joined)
+    do { let r0 = teams.leave(1, player: "me"); #expect(r0 == .notMember) }
+    do { let r0 = teams.join(3, player: "me", verified: true, hasTicket: true); #expect(r0 == .joined) }
     #expect(teams.left["me"] == nil)
 }
 
 @Test func theLeadLeavingDisbandsTheTeam() {
     var teams = board()
-    #expect(teams.leave(1, player: "lin") == .disbanded(notified: ["ah"]))
+    do { let r0 = teams.leave(1, player: "lin"); #expect(r0 == .disbanded(notified: ["ah"])) }
     #expect(teams.team(of: "ah") == nil)
-    #expect(teams.join(1, player: "me", verified: true, hasTicket: true) == .disbanded)
-    #expect(teams.join(3, player: "ah", verified: true, hasTicket: true) == .joined)
+    do { let r0 = teams.join(1, player: "me", verified: true, hasTicket: true); #expect(r0 == .disbanded) }
+    do { let r0 = teams.join(3, player: "ah", verified: true, hasTicket: true); #expect(r0 == .joined) }
 }
 
 @Test func theGameEndingDissolvesEveryTeam() {
     var teams = board()
     teams.end()
     #expect(teams.team(of: "zhou") == nil)
-    #expect(teams.join(3, player: "me", verified: true, hasTicket: true) == .ended)
-    #expect(teams.leave(3, player: "mo") == .notMember)
+    do { let r0 = teams.join(3, player: "me", verified: true, hasTicket: true); #expect(r0 == .ended) }
+    do { let r0 = teams.leave(3, player: "mo"); #expect(r0 == .notMember) }
 }
 
 @Test func everyBuddyOutcomeHasCopy() {

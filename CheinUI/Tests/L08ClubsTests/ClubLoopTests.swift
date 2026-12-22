@@ -42,14 +42,14 @@ private func signUp(now: Double, capacity: Int? = 20, taken: Int = 3, registered
 
 @Test func aDoubleTapRegistersOnce() {
     var registration = L08Registration()
-    #expect(registration.register(.open(left: 2)) == .registered)
-    #expect(registration.register(.open(left: 1)) == .alreadyRegistered)
+    do { let r0 = registration.register(.open(left: 2)); #expect(r0 == .registered) }
+    do { let r0 = registration.register(.open(left: 1)); #expect(r0 == .alreadyRegistered) }
     var late = L08Registration()
-    #expect(late.register(.full) == .refused(.full))
-    #expect(late.register(.closed) == .refused(.closed))
+    do { let r0 = late.register(.full); #expect(r0 == .refused(.full)) }
+    do { let r0 = late.register(.closed); #expect(r0 == .refused(.closed)) }
     #expect(late.registered == false)
     var known = L08Registration()
-    #expect(known.register(.registered) == .alreadyRegistered)
+    do { let r0 = known.register(.registered); #expect(r0 == .alreadyRegistered) }
     #expect(known.registered)
 }
 
@@ -82,18 +82,18 @@ private func attempt(now: Double = 125, registered: Bool = true, distance: Doubl
     var stamps = L08StampBook()
     let first = ledger.checkIn(session: "s1", attempt())
     #expect(first == .checkedIn)
-    #expect(stamps.earn(session: "s1", from: first))
+    do { let r0 = stamps.earn(session: "s1", from: first); #expect(r0) }
     let again = ledger.checkIn(session: "s1", attempt(now: 150))
     #expect(again == .duplicate)
-    #expect(stamps.earn(session: "s1", from: again) == false)
-    #expect(stamps.earn(session: "s1", from: .checkedIn) == false)
+    do { let r0 = stamps.earn(session: "s1", from: again); #expect(r0 == false) }
+    do { let r0 = stamps.earn(session: "s1", from: .checkedIn); #expect(r0 == false) }
     #expect(stamps.count == 1)
     // A wrong place leaves the session open for a later, correct check-in.
     let away = ledger.checkIn(session: "s2", attempt(distance: 900))
     #expect(away == .wrongPlace(metres: 700))
     #expect(ledger.hasCheckedIn("s2") == false)
-    #expect(stamps.earn(session: "s2", from: away) == false)
-    #expect(ledger.checkIn(session: "s2", attempt()) == .checkedIn)
+    do { let r0 = stamps.earn(session: "s2", from: away); #expect(r0 == false) }
+    do { let r0 = ledger.checkIn(session: "s2", attempt()); #expect(r0 == .checkedIn) }
 }
 
 @Test func outcomesLandOnExistingCheckinStates() {

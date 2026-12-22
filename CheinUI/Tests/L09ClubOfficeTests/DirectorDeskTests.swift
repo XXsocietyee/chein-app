@@ -25,12 +25,12 @@ private func liveBoard(_ teams: [L09BoardTeam]) -> L09LiveBoard {
     var sequencer = L09BoardSequencer()
     let poll = sequencer.next()
     let manual = sequencer.next()
-    #expect(sequencer.accept(manual))
-    #expect(sequencer.accept(poll) == false)
-    #expect(sequencer.accept(manual) == false)
-    #expect(sequencer.accept(99) == false)
+    do { let r0 = sequencer.accept(manual); #expect(r0) }
+    do { let r0 = sequencer.accept(poll); #expect(r0 == false) }
+    do { let r0 = sequencer.accept(manual); #expect(r0 == false) }
+    do { let r0 = sequencer.accept(99); #expect(r0 == false) }
     let later = sequencer.next()
-    #expect(sequencer.accept(later))
+    do { let r0 = sequencer.accept(later); #expect(r0) }
 }
 
 @Test func boardChangesAreOnePerTeam() {
@@ -57,7 +57,7 @@ private func liveBoard(_ teams: [L09BoardTeam]) -> L09LiveBoard {
     #expect(L09DeskAccess.canDirect([.guideRecommended, .guideCertified, .member]) == false)
     #expect(L09DeskAccess.canDirect([.guideRecommended, .admin(director: false)]) == false)
     var book = L09InviteBook()
-    #expect(failure(book.send(merchant: "m1", stop: "s3", by: "g", grants: [.guideRecommended], at: start)) == .notDirector)
+    do { let r0 = book.send(merchant: "m1", stop: "s3", by: "g", grants: [.guideRecommended], at: start); #expect(failure(r0) == .notDirector) }
     #expect(book.invites.isEmpty && book.audit.isEmpty)
 }
 
@@ -65,14 +65,14 @@ private func liveBoard(_ teams: [L09BoardTeam]) -> L09LiveBoard {
     var book = L09InviteBook()
     let id = try book.send(merchant: "m1", stop: "s3", by: "d1", grants: [.owner], at: start).get()
     #expect(book.invite(id)?.status == .pending)
-    #expect(failure(book.send(merchant: "m1", stop: "s3", by: "d1", grants: [.owner], at: hours(1))) == .alreadyInvited)
-    #expect(failure(book.answer(id, merchant: "m2", accept: true, at: hours(1))) == .notThisMerchant)
-    #expect(failure(book.answer(id, merchant: "m1", accept: true, at: hours(2))) == nil)
+    do { let r0 = book.send(merchant: "m1", stop: "s3", by: "d1", grants: [.owner], at: hours(1)); #expect(failure(r0) == .alreadyInvited) }
+    do { let r0 = book.answer(id, merchant: "m2", accept: true, at: hours(1)); #expect(failure(r0) == .notThisMerchant) }
+    do { let r0 = book.answer(id, merchant: "m1", accept: true, at: hours(2)); #expect(failure(r0) == nil) }
     #expect(book.invite(id)?.status == .accepted)
     // Answered: no revoke, no second answer, the stop is taken.
-    #expect(failure(book.revoke(id, by: "d1", grants: [.owner], at: hours(3))) == .notPending)
-    #expect(failure(book.answer(id, merchant: "m1", accept: false, at: hours(3))) == .notPending)
-    #expect(failure(book.send(merchant: "m2", stop: "s3", by: "d1", grants: [.owner], at: hours(3))) == .stopTaken)
+    do { let r0 = book.revoke(id, by: "d1", grants: [.owner], at: hours(3)); #expect(failure(r0) == .notPending) }
+    do { let r0 = book.answer(id, merchant: "m1", accept: false, at: hours(3)); #expect(failure(r0) == .notPending) }
+    do { let r0 = book.send(merchant: "m2", stop: "s3", by: "d1", grants: [.owner], at: hours(3)); #expect(failure(r0) == .stopTaken) }
     #expect(book.audit.map(\.action) == [.invite, .accept])
     #expect(book.audit.map(\.actor) == [.director("d1"), .merchant("m1")])
     #expect(book.audit.map(\.at) == [start, hours(2)])
@@ -81,11 +81,11 @@ private func liveBoard(_ teams: [L09BoardTeam]) -> L09LiveBoard {
 @Test func revokeIsTheDirectorsAndOnlyWhilePending() throws {
     var book = L09InviteBook()
     let id = try book.send(merchant: "m1", stop: "s4", by: "d1", grants: [.admin(director: true)], at: start).get()
-    #expect(failure(book.revoke(id, by: "g", grants: [.guideRecommended], at: hours(1))) == .notDirector)
-    #expect(failure(book.revoke(id, by: "d1", grants: [.admin(director: true)], at: hours(1), reason: "换店")) == nil)
+    do { let r0 = book.revoke(id, by: "g", grants: [.guideRecommended], at: hours(1)); #expect(failure(r0) == .notDirector) }
+    do { let r0 = book.revoke(id, by: "d1", grants: [.admin(director: true)], at: hours(1), reason: "换店"); #expect(failure(r0) == nil) }
     #expect(book.invite(id)?.status == .revoked)
-    #expect(failure(book.answer(id, merchant: "m1", accept: true, at: hours(2))) == .notPending)
-    #expect(failure(book.revoke("nope", by: "d1", grants: [.owner], at: hours(2))) == .unknownInvite)
+    do { let r0 = book.answer(id, merchant: "m1", accept: true, at: hours(2)); #expect(failure(r0) == .notPending) }
+    do { let r0 = book.revoke("nope", by: "d1", grants: [.owner], at: hours(2)); #expect(failure(r0) == .unknownInvite) }
     // Inviting the same merchant again after a revoke is a re-invite in the log.
     let again = try book.send(merchant: "m1", stop: "s4", by: "d1", grants: [.owner], at: hours(3)).get()
     #expect(again != id)
@@ -96,27 +96,27 @@ private func liveBoard(_ teams: [L09BoardTeam]) -> L09LiveBoard {
 @Test func unansweredInvitationsExpire() throws {
     var book = L09InviteBook()
     let id = try book.send(merchant: "m1", stop: "s1", by: "d1", grants: [.owner], at: start, replyWithin: 3600).get()
-    #expect(book.expireDue(at: hours(0.5)).isEmpty)
-    #expect(failure(book.answer(id, merchant: "m1", accept: true, at: hours(2))) == .notPending)
+    do { let r0 = book.expireDue(at: hours(0.5)); #expect(r0.isEmpty) }
+    do { let r0 = book.answer(id, merchant: "m1", accept: true, at: hours(2)); #expect(failure(r0) == .notPending) }
     #expect(book.invite(id)?.status == .expired)
     #expect(book.audit.last?.action == .expire)
     #expect(book.audit.last?.actor == .system)
-    #expect(book.expireDue(at: hours(5)).isEmpty)
+    do { let r0 = book.expireDue(at: hours(5)); #expect(r0.isEmpty) }
 }
 
 @Test func twoMerchantsCannotBothTakeAStop() throws {
     var book = L09InviteBook()
     let a = try book.send(merchant: "m1", stop: "s2", by: "d1", grants: [.owner], at: start).get()
     let b = try book.send(merchant: "m2", stop: "s2", by: "d1", grants: [.owner], at: start).get()
-    #expect(failure(book.answer(a, merchant: "m1", accept: true, at: hours(1))) == nil)
-    #expect(failure(book.answer(b, merchant: "m2", accept: true, at: hours(1))) == .stopTaken)
-    #expect(failure(book.answer(b, merchant: "m2", accept: false, at: hours(1))) == nil)
+    do { let r0 = book.answer(a, merchant: "m1", accept: true, at: hours(1)); #expect(failure(r0) == nil) }
+    do { let r0 = book.answer(b, merchant: "m2", accept: true, at: hours(1)); #expect(failure(r0) == .stopTaken) }
+    do { let r0 = book.answer(b, merchant: "m2", accept: false, at: hours(1)); #expect(failure(r0) == nil) }
 }
 
 @Test func sheetRowsMapToBookEntries() {
     let row = L09DirInvite(id: "i9", shop: .init(zh: "店", en: "Shop"), detail: .init(zh: "", en: ""), status: .invited)
     #expect(row.bookEntry.status == .pending)
     var book = L09InviteBook(invites: [row.bookEntry])
-    #expect(failure(book.revoke("i9", by: "d", grants: [.owner], at: start)) == nil)
+    do { let r0 = book.revoke("i9", by: "d", grants: [.owner], at: start); #expect(failure(r0) == nil) }
     #expect(book.audit.count == 1)
 }
