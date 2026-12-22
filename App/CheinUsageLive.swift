@@ -36,6 +36,19 @@ extension AppSession {
     }
     func topicPosterSaved(id: Int, saved: Bool) { record(.topicShared(topicID: id, channel: "album", done: saved)) }
     func postLinkCopied(id: Int) { record(.postShared(postID: id)) }
+    /// G7: only the known game keys and failure codes become moments; anything else is dropped.
+    func cityGameStarted(game: String, resumed: Bool) {
+        guard let game = UsageMoment.CityGame(rawValue: game) else { return }
+        record(.cityGameStarted(game, resumed: resumed))
+    }
+    func cityGameFinished(game: String) {
+        guard let game = UsageMoment.CityGame(rawValue: game) else { return }
+        record(.cityGameFinished(game))
+    }
+    func cityGameFailed(game: String, reason: String) {
+        guard let game = UsageMoment.CityGame(rawValue: game), let reason = UsageMoment.CityGameFailure(rawValue: reason) else { return }
+        record(.cityGameFailed(game, reason: reason))
+    }
 }
 
 /// Passes every play-session call through and reports what the server's own reads confirm.
