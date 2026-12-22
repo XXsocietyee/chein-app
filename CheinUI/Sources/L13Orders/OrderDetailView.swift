@@ -570,7 +570,12 @@ struct L13OrderDetailView: View {
                         case .can, .blocked: return CheinColor.textTertiary
                         }
                     }()
-                    kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
+                    // A live order without a server invoice status shows only the apply row, not 未申请 (seeded
+                    // invoice-ing / invoice-blocked are sample-only, see `invoiceMode`).
+                    let statusKnown = session.data == nil || order.invoice != nil
+                    if statusKnown {
+                        kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
+                    }
                     // The invoice number and request rows below point at sample invoices (i1 / i2 / i5); a live
                     // order has no invoice id on it yet, so it shows the status and, when it can apply, 去申请.
                     let sampleRows = session.data == nil
@@ -585,7 +590,7 @@ struct L13OrderDetailView: View {
                             }
                         }
                     case .can:
-                        kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
+                        kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent, first: !statusKnown) {
                             session.orderID = order.id
                             session.go("invoice-apply", params: ["order": order.id])
                         }
