@@ -770,6 +770,10 @@ struct L17TopicDetail: View {
                         Text(String(format: "%.1f", topic.rating))
                             .font(.chein(.subhead))
                             .monospacedDigit()
+                        if topic.reviews > 0 {
+                            Text(L17Copy("· \(topic.reviews) 条评价", "· \(topic.reviews) reviews").text(lang))
+                                .font(.chein(.subhead))
+                        }
                     }
                     .foregroundStyle(CheinPaper.ink2)
                     .accessibilityElement(children: .ignore)

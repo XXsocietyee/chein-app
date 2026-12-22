@@ -552,7 +552,7 @@ enum L17TopicsLiveFormat {
                             // `locationCount` 0 with listed stops is a missing count, not an empty route.
                             stops: max(detail.locationCount ?? 0, visibleStops),
                             sold: sold,
-                            rating: detail.averageRating ?? 0,
+                            rating: rating(detail),
                             author: publisherName(detail),
                             place: trimmed(detail.addressName),
                             chapters: chapters,
@@ -572,6 +572,13 @@ enum L17TopicsLiveFormat {
                             km: detail.totalMileage ?? 0,
                             difficulty: detail.difficulty ?? "",
                             reviews: detail.commentCount ?? 0)
+    }
+
+    /// r17-L24: a score from fewer than three reviews says little, so it is not shown. An older server that sends no
+    /// review count keeps showing its score.
+    static func rating(_ detail: TopicDetail) -> Double {
+        if let count = detail.commentCount, count < 3 { return 0 }
+        return detail.averageRating ?? 0
     }
 
     /// `contentPublisherName`, else the club; a platform topic with none is 城瘾官方.
