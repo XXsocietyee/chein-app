@@ -288,3 +288,96 @@ private func olderFetch(_ older: [U3ChatPhotosMessage], calls: Calls) -> U3ChatP
         _ = try await source.page(before: nil, limit: 10)
     }
 }
+
+// MARK: - Blocks of 12 (a big day loads block by block)
+
+@Test func aDayIsSplitIntoBlocksOfTwelve() {
+    let ids = (0..<30).map { "p\($0)" }
+    let blocks = U3ChatPhotosMosaic.blocks(ids)
+    #expect(blocks.map(\.count) == [12, 12, 6])
+    #expect(blocks.flatMap { $0 } == ids)
+    #expect(U3ChatPhotosMosaic.blocks([String]()).isEmpty)
+    #expect(U3ChatPhotosMosaic.blocks(["a"]).map(\.count) == [1])
+    // The first block of 12: the 2 × 2 picture with two beside it, then three rows (five cell rows).
+    #expect(U3ChatPhotosMosaic.height(width: 304, count: 12) == 508)
+    #expect(U3ChatPhotosMosaic.rowsHeight(width: 304, count: 12) == 406)
+}
+
+@Test func laterBlocksAreRowsOfThree() {
+    let frames = U3ChatPhotosMosaic.rowFrames(width: 304, count: 4)
+    #expect(frames == [CGRect(x: 0, y: 0, width: 100, height: 100),
+                       CGRect(x: 102, y: 0, width: 100, height: 100),
+                       CGRect(x: 204, y: 0, width: 100, height: 100),
+                       CGRect(x: 0, y: 102, width: 100, height: 100)])
+    #expect(U3ChatPhotosMosaic.rowsHeight(width: 304, count: 4) == 202)
+    #expect(U3ChatPhotosMosaic.rowsHeight(width: 304, count: 3) == 100)
+    #expect(U3ChatPhotosMosaic.rowsHeight(width: 304, count: 0) == 0)
+    #expect(U3ChatPhotosMosaic.rowFrames(width: 304, count: 0).isEmpty)
+}
+
+// MARK: - Store: reading on, offline and 重试
+
+@MainActor
+@Test func readsWithoutANewPictureStopAndOfferToLookFurther() async {
+    let calls = Calls()
+    let source = U3ChatPhotosMediaSource { _, _ in
+        await calls.bump()
+        let n = await calls.count
+        return U3ChatPhotosPage(items: [], nextCursor: "c\(n)", total: nil)
+    }
+    let store = U3ChatPhotosStore(source: source, blocked: [])
+    await store.start()
+    #expect(await calls.count == U3ChatPhotosStore.readOnLimit)
+    #expect(store.phase == .loaded) // not 还没有照片: older messages exist
+    #expect(store.stalled)
+    #expect(store.items.isEmpty)
+    await store.loadMore() // 继续找更早的照片
+    #expect(await calls.count == 2 * U3ChatPhotosStore.readOnLimit)
+    #expect(store.stalled)
+}
+
+@MainActor
+@Test func aReadThatFindsAPictureAfterTextClearsTheStall() async {
+    let calls = Calls()
+    let source = U3ChatPhotosMediaSource { _, _ in
+        await calls.bump()
+        let n = await calls.count
+        if n < 3 { return U3ChatPhotosPage(items: [], nextCursor: "c\(n)", total: nil) }
+        return U3ChatPhotosPage(items: [photo("a", date(12, 1, 9, 0))], nextCursor: nil, total: nil)
+    }
+    let store = U3ChatPhotosStore(source: source, blocked: [])
+    await store.start()
+    #expect(store.items.map(\.id) == ["a"])
+    #expect(!store.stalled)
+    #expect(store.phase == .loaded)
+}
+
+@MainActor
+@Test func afterALostConnectionTryAgainLoadsOlderPictures() async {
+    let calls = Calls()
+    let source = U3ChatPhotosMediaSource { before, _ in
+        await calls.bump()
+        if await calls.count == 2 { throw URLError(.notConnectedToInternet) }
+        if before == nil { return U3ChatPhotosPage(items: [photo("a", date(12, 19, 20, 0))], nextCursor: "a", total: nil) }
+        return U3ChatPhotosPage(items: [photo("b", date(12, 12, 20, 0))], nextCursor: nil, total: nil)
+    }
+    let store = U3ChatPhotosStore(source: source, blocked: [])
+    await store.start()
+    #expect(store.items.map(\.id) == ["a"])
+    await store.loadMore()
+    #expect(store.offline)
+    #expect(store.items.map(\.id) == ["a"])
+    await store.loadMore() // the footer's 重试
+    #expect(!store.offline)
+    #expect(!store.moreFailed)
+    #expect(store.items.map(\.id) == ["a", "b"])
+    #expect(!store.pager.canLoadMore)
+}
+
+@MainActor
+@Test func anEmptyChatSaysSo() async {
+    let store = U3ChatPhotosStore(source: U3ChatPhotosMediaSource { _, _ in U3ChatPhotosPage(items: [], nextCursor: nil, total: 0) }, blocked: [])
+    await store.start()
+    #expect(store.phase == .empty)
+    #expect(!store.stalled)
+}
