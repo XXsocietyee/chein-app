@@ -430,6 +430,8 @@ extension PlayExperienceService {
 /// UG-05…UG-09 hint ladder routes. View and receipt are reads; use and skip spend through the reviewed hint grant.
 public enum PlayHelpRoute: Sendable {
     case view, use(level: Int, requestID: String), skip(requestID: String), receipt
+    /// r17 #10: the ANSWER level after the player confirmed "this stop scores 0".
+    case useConfirmed(level: Int, requestID: String)
 }
 
 extension PlayExperienceService {
@@ -446,11 +448,13 @@ extension PlayExperienceService {
             case .receipt:
                 capability = .reads
                 request = try makeRequest("api/play/help/receipt", query: ["runId": String(runID), "nodeId": String(nodeID)], token: token)
-            case .use(let level, let requestID):
+            case .use(let level, let requestID), .useConfirmed(let level, let requestID):
                 guard level > 0, PlayHelpRequestID.valid(requestID) else { return .unknown }
                 capability = .hints
-                request = try makeRequest("api/play/help/use", json: ["runId": .int(runID), "nodeId": .int(nodeID), "level": .int(level),
-                                                                       "action": .string("HELP"), "requestId": .string(requestID)], token: token)
+                var body: [String: PlayWireValue] = ["runId": .int(runID), "nodeId": .int(nodeID), "level": .int(level),
+                                                     "action": .string("HELP"), "requestId": .string(requestID)]
+                if case .useConfirmed = route { body["confirmZeroScore"] = .bool(true) }
+                request = try makeRequest("api/play/help/use", json: body, token: token)
             case .skip(let requestID):
                 guard PlayHelpRequestID.valid(requestID) else { return .unknown }
                 capability = .hints
