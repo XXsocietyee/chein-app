@@ -126,6 +126,8 @@ struct L19ChatLine: Identifiable {
 struct L19Item: Identifiable {
     let id = UUID()
     let name: CheinCopy
+    /// The story rules' item id when the item came from a station rule (`L19StoryRules`).
+    var ruleID: String? = nil
 }
 
 enum L19Prizes {
@@ -227,6 +229,8 @@ final class L19Session: ObservableObject {
     @Published var reminderOn = true
     @Published var musicOn = true
     @Published var narration = false
+    /// The language the narrator reads in (set by the sheet that turns narration on).
+    var narratorLang: CheinLang = .zh
     @Published var motionOn = true
     @Published var chatDraft = ""
     @Published var chat: [L19ChatLine] = []
@@ -324,6 +328,7 @@ final class L19Session: ObservableObject {
         self.chat = []
         if id == "xmas-hunt", let cityID, L19Content.city(cityID) != nil { xmasCityID = cityID }
         gatePlaySession()
+        if id == "play-session" { restoreStory() }
     }
 
     /// play-session waits for the live read instead of drawing the local game for a frame.
@@ -410,6 +415,7 @@ final class L19Session: ObservableObject {
         next.reminderOn = reminderOn
         next.musicOn = musicOn
         next.narration = narration
+        next.narratorLang = narratorLang
         next.motionOn = motionOn
         next.ambientOn = ambientOn
         next.xmasCityID = xmasCityID
@@ -423,6 +429,7 @@ final class L19Session: ObservableObject {
     }
 
     func leaveGame() {
+        L19Narrator.shared.sync(run: nil, enabled: false, lang: narratorLang)
         report(L19Copy.leftGame)
         back(quietly: true)
     }
@@ -457,9 +464,12 @@ final class L19Session: ObservableObject {
             report(CheinCopy(zh: "正在呼叫…", en: "Calling…"), haptic: .light)
         case .pauseRound:
             paused.toggle()
+            if paused { storyRun?.narrationPause() } else { storyRun?.narrationResume() }
+            syncNarrator()
             self.dialog = nil
             report(paused ? L19Copy.pausedToast : L19Copy.resumedToast, haptic: .medium)
         case .replay:
+            storyRun?.reset()
             resetPlay()
             show("intro")
             self.dialog = nil
@@ -477,7 +487,10 @@ final class L19Session: ObservableObject {
             self.dialog = nil
             report(L19Copy.noCode, haptic: .warning)
         case .dropItem:
-            if let itemPrompt, let index = items.firstIndex(where: { $0.id == itemPrompt.id }) {
+            if let itemPrompt, let ruleID = itemPrompt.ruleID, let run = storyRun {
+                run.drop(ruleID)
+                syncStoryItems(run)
+            } else if let itemPrompt, let index = items.firstIndex(where: { $0.id == itemPrompt.id }) {
                 items.remove(at: index)
             }
             itemPrompt = nil
@@ -581,9 +594,82 @@ final class L19Session: ObservableObject {
         chat = []
         seat = 1
         busy = false
+        restoreStory()
+    }
+
+    // MARK: Story rules (backpack, checks, gates, narration)
+
+    /// The theme's story run while this phone scores the play itself (previews, CheinHost, the fixture world).
+    var storyRun: L19StoryRun? {
+        guard localGameAllowed, localScoring else { return nil }
+        return L19StoryRun.run(themeID: theme.id, stopIDs: theme.orderedStops.map(\.id))
+    }
+
+    /// Takes the saved run's backpack, done stations and chapter (resume after a kill).
+    func restoreStory() {
+        guard let run = storyRun, run.hasRules else { return }
+        let progress = run.progress
+        syncStoryItems(run)
+        for id in progress.done {
+            doneStops.insert(id)
+            solved.insert(id)
+            if let result = progress.rolls[id] { kitResults[id] = L19Session.outcomeCopy(result.outcome) }
+        }
+        chapterIndex = max(chapterIndex, progress.chapter)
+    }
+
+    func syncStoryItems(_ run: L19StoryRun) {
+        guard run.hasRules else { return }
+        items = run.progress.backpack.items.map { L19Item(name: run.item($0), ruleID: $0) }
+    }
+
+    static func outcomeCopy(_ outcome: L19CheckOutcome) -> CheinCopy {
+        switch outcome {
+        case .criticalSuccess: return CheinCopy(zh: "大成功", en: "Critical success")
+        case .success: return CheinCopy(zh: "成了", en: "Made it")
+        case .failure: return CheinCopy(zh: "没过", en: "Missed")
+        case .criticalFailure: return CheinCopy(zh: "大失败", en: "Critical failure")
+        }
+    }
+
+    /// Completes a station through its rule. nil when the station has no rule (it keeps the built-in behaviour).
+    private func finishByRule(_ stopID: String, points base: Int) -> (prize: CheinCopy?, result: CheinCopy?)? {
+        guard let run = storyRun, run.rules.stations[stopID] != nil, let done = run.finish(stopID) else { return nil }
+        doneStops.insert(stopID)
+        solved.insert(stopID)
+        var result: CheinCopy?
+        if let check = done.check {
+            result = L19Session.outcomeCopy(check.outcome)
+            kitResults[stopID] = result
+            switch check.outcome {
+            case .criticalSuccess: points += base + base / 2
+            case .success: points += base
+            case .failure: points += base / 3
+            case .criticalFailure: break
+            }
+        } else {
+            points += base
+        }
+        syncStoryItems(run)
+        let names = done.granted.map { run.item($0) }
+        let prize = names.isEmpty ? nil : CheinCopy(zh: names.map(\.zh).joined(separator: "、"), en: names.map(\.en).joined(separator: ", "))
+        return (prize, result)
+    }
+
+    func syncNarrator() {
+        L19Narrator.shared.sync(run: storyRun, enabled: narration, lang: narratorLang)
     }
 
     func openStop(_ id: String, here: Bool) {
+        if let run = storyRun, case .missing(let ids) = run.gate(id) {
+            let names = ids.map { run.item($0) }
+            report(CheinCopy(zh: "需要\(names.map(\.zh).joined(separator: "、"))", en: "Needs \(names.map(\.en).joined(separator: ", "))"), haptic: .warning)
+            return
+        }
+        if let run = storyRun, let stop = theme.stops.first(where: { $0.id == id }) {
+            run.queueNarration(stationID: id, story: stop.story)
+            syncNarrator()
+        }
         currentStopID = id
         arrived = here
         sheet = .stop
@@ -599,6 +685,16 @@ final class L19Session: ObservableObject {
         guard localScoring, let stop = currentStop, !doneStops.contains(stop.id) else {
             shutSheets()
             show("normal")
+            return
+        }
+        if let ruled = finishByRule(stop.id, points: 30) {
+            shutSheets()
+            show("normal")
+            if let prize = ruled.prize {
+                report(CheinCopy(zh: "背包 +1 · \(prize.zh)", en: "Backpack +1 · \(prize.en)"), haptic: .success)
+            } else if let result = ruled.result {
+                report(result, haptic: .warning)
+            }
             return
         }
         doneStops.insert(stop.id)
@@ -640,6 +736,7 @@ final class L19Session: ObservableObject {
 
     func jumpChapter(_ index: Int) {
         chapterIndex = index
+        storyRun?.enterChapter(index)
         shutSheets()
         show("gate")
         let name = chapter.name
@@ -668,6 +765,7 @@ final class L19Session: ObservableObject {
 
     func toggleNarration() {
         narration.toggle()
+        syncNarrator()
         report(narration ? L19Copy.narrationOn : L19Copy.narrationOff)
     }
 
@@ -690,7 +788,17 @@ final class L19Session: ObservableObject {
     func useItem() {
         guard let itemPrompt, let index = items.firstIndex(where: { $0.id == itemPrompt.id }) else { return }
         let name = itemPrompt.name
-        items.remove(at: index)
+        if let ruleID = itemPrompt.ruleID, let run = storyRun {
+            guard run.use(ruleID) else {
+                self.itemPrompt = nil
+                shutSheets()
+                report(CheinCopy(zh: "\(name.zh)现在用不上，先收着", en: "\(name.en) is no use yet. Kept it"), haptic: .warning)
+                return
+            }
+            syncStoryItems(run)
+        } else {
+            items.remove(at: index)
+        }
         self.itemPrompt = nil
         shutSheets()
         report(
@@ -819,6 +927,10 @@ final class L19Session: ObservableObject {
     private func accept(_ read: L19PlayRead) {
         livePlay = read
         doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
+        // Online the dice follow the server's seed (the kit D20 rolls on the active run).
+        if let seed = read.rollSeed, !seed.isEmpty {
+            _ = L19StoryRun.online(themeID: "play.\(read.scope)", seed: seed, stopIDs: read.stations.map { String($0.id) })
+        }
         switch read.availability {
         case .active:
             livePlayGated = false
@@ -1011,6 +1123,11 @@ final class L19Session: ObservableObject {
     /// Marks the stop the way the prototype does when a kit verdict lands, before 继续 closes the sheet.
     func recordKit(stopID: String, result: CheinCopy, points: Int, grantItem: Bool) {
         guard localScoring, !doneStops.contains(stopID) else { return }
+        if let ruled = finishByRule(stopID, points: points) {
+            if kitResults[stopID] == nil { kitResults[stopID] = result }
+            pendingPrize = grantItem ? ruled.prize : nil
+            return
+        }
         doneStops.insert(stopID)
         solved.insert(stopID)
         self.points += points

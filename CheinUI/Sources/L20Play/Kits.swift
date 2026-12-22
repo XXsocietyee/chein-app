@@ -1829,6 +1829,7 @@ struct D20Kit: View {
     @State private var roll: Int?
     @State private var rolling = false
     @State private var verdict: (Bool, String, String, Int)?
+    @State private var detailEn: String?
     @State private var throwID = 0
     @State private var landed = 0
 
@@ -1866,7 +1867,7 @@ struct D20Kit: View {
             .cheinHaptic(verdict?.0 == false ? .warning : .heavy, trigger: landed)
             PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { $0 == 20 ? "Natural 20, automatic success" : $0 == 1 ? "Natural 1, automatic failure" : "Rolled \($0), needs at least \(verdict.3)" }, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: detailEn, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(roll ?? 0)
             }
         }
@@ -1916,14 +1917,22 @@ struct D20Kit: View {
         rolling = true
         throwID += 1
         let dc = levels[picked].1
-        let value = Int.random(in: 1...20)
+        // The story rule (L19StoryRules): seeded, reproducible, with the backpack's and role's bonuses; owner decision
+        // 19: a natural 20 always succeeds and a natural 1 always fails.
+        let result = L19KitDice.roll(checkID: "kit.d20.\(dc)", target: dc)
+        let bonus = L19KitDice.bonusLine(result, lang: .zh)
+        let bonusEn = L19KitDice.bonusLine(result, lang: .en)
         Task {
             try? await Task.sleep(nanoseconds: reduce ? 150_000_000 : 1_200_000_000)
             rolling = false
+            let value = result.natural
             roll = value
-            // Owner decision 19: a natural 20 always succeeds and a natural 1 always fails.
-            let ok = value == 20 || (value != 1 && value >= dc)
-            let detail = value == 20 ? "天然 20，自动成功" : value == 1 ? "天然 1，自动失败" : "掷出 \(value)，需要 ≥ \(dc)"
+            let ok = result.outcome.passed
+            let signed = result.bonus < 0 ? "− \(-result.bonus)" : "+ \(result.bonus)"
+            let rolled = result.bonus == 0 ? "掷出 \(value)" : "掷出 \(value) \(signed)\(bonus.map { "（\($0)）" } ?? "")"
+            let rolledEn = result.bonus == 0 ? "Rolled \(value)" : "Rolled \(value) \(signed)\(bonusEn.map { " (\($0))" } ?? "")"
+            let detail = value == 20 ? "天然 20，自动成功" : value == 1 ? "天然 1，自动失败" : "\(rolled)，需要 ≥ \(dc)"
+            detailEn = value == 20 ? "Natural 20, automatic success" : value == 1 ? "Natural 1, automatic failure" : "\(rolledEn), needs at least \(dc)"
             verdict = (ok, ok ? "成了" : "没过", detail, dc)
             landed += 1
         }

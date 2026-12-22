@@ -173,6 +173,9 @@ public struct L19PlayRead: Sendable, Equatable {
     /// This build holds the reviewed write grant for this play; false shows the stations read-only.
     public let canSubmit: Bool
     public let submission: L19Submission?
+    /// The run's dice seed from the server, when the server sends one: online D20 checks roll on it
+    /// (`L19StoryRun.online`), so a roll is the same on every device and after a reinstall.
+    public let rollSeed: String?
 
     public init(
         scope: L19PlayScope,
@@ -184,7 +187,8 @@ public struct L19PlayRead: Sendable, Equatable {
         doneCount: Int,
         activityID: Int?,
         canSubmit: Bool = false,
-        submission: L19Submission? = nil
+        submission: L19Submission? = nil,
+        rollSeed: String? = nil
     ) {
         self.scope = scope
         self.title = title
@@ -196,6 +200,7 @@ public struct L19PlayRead: Sendable, Equatable {
         self.activityID = activityID
         self.canSubmit = canSubmit
         self.submission = submission
+        self.rollSeed = rollSeed
     }
 }
 
