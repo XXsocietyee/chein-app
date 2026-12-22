@@ -101,6 +101,99 @@ import QuestifyCore
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
     }
 
+    // MARK: Fork (ui-1 play-story)
+    //
+    // The station page (`PlayLiveStationPage` → `PlayKitScreen.branchForm`) already sends `CHOOSE` through the station's
+    // `PlayAdvancedCoordinator`. The fork card uses that same coordinator (same retained instance per scope and
+    // station), so there is one submit path and one frozen idempotency key per command.
+
+    func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> {
+        guard let advanced = forkRuntime(scope, stationID: stationID) else { return .empty }
+        if advanced.state == nil { await advanced.start() }
+        if advanced.phase == "unknown" { await advanced.recover() }
+        guard let state = advanced.state else {
+            return advanced.phase == "disabled" || advanced.issue == .unsupported || advanced.issue == .disabled ? .empty : .failed(message: "")
+        }
+        let segment = Self.branchSegment(state)
+        guard segment.object != nil else { return .empty }
+        let projection = PlayKitScreenProjection(kind: .branch, segment: segment)
+        let step = segment["currentStep"]
+        let options = projection.options.map { option in
+            L19StoryForkOption(
+                id: option.id,
+                text: option.label,
+                imageURL: Self.httpsURL(option.raw["image"].text ?? option.raw["imageUrl"].text),
+                lockReason: option.raw["locked"].bool == true ? (Self.trimmed(option.raw["lockReason"].text) ?? "") : nil
+            )
+        }
+        return .loaded(L19StoryForkRead(
+            stationID: stationID,
+            title: Self.trimmed(step["title"].text) ?? "",
+            body: Self.trimmed(step["body"].text) ?? "",
+            options: options,
+            ended: projection.complete,
+            unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase)
+        ))
+    }
+
+    func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome {
+        guard let advanced = forkRuntime(scope, stationID: stationID), advanced.state != nil else { return .unavailable }
+        // One submit at a time; an unsettled command is only ever retried with its own key.
+        if advanced.pending != nil || ["unknown", "retryable", "submitting"].contains(advanced.phase) { return .unknown }
+        let review: PlayKitActionReview
+        do {
+            review = try advanced.review(kind: "branch", action: "CHOOSE", detail: ["optionId": .string(optionID)])
+        } catch PlayExperienceError.staleSession {
+            await advanced.refreshAuthoritative()
+            return .conflict
+        } catch {
+            return .unavailable
+        }
+        let sent = await advanced.submit(review)
+        return await Self.forkOutcome(advanced, sent: sent)
+    }
+
+    func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome {
+        guard let advanced = forkRuntime(scope, stationID: stationID) else { return .unavailable }
+        if advanced.phase == "unknown" { await advanced.recover() }
+        if advanced.phase == "retryable" { await advanced.retryExact() }
+        return await Self.forkOutcome(advanced, sent: advanced.pending == nil && advanced.phase == "ready")
+    }
+
+    /// The station's retained playkit coordinator, exactly as `PlayLiveStationPage` asks for it.
+    private func forkRuntime(_ scope: L19PlayScope, stationID: Int) -> PlayAdvancedCoordinator? {
+        guard let session, stationID > 0 else { return nil }
+        let core = Self.core(scope)
+        guard let runtime = session.playExperience(for: core) else { return nil }
+        return session.playAdvanced(scope: core, nodeID: stationID, topicID: runtime.snapshot?.result.topicID, lifetime: runtime.makeInteractionLifetime())
+    }
+
+    private static func forkOutcome(_ advanced: PlayAdvancedCoordinator, sent: Bool) async -> L19StoryForkOutcome {
+        if sent { return .moved }
+        if advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase) { return .unknown }
+        switch advanced.issue {
+        case .staleSession?:
+            await advanced.refreshAuthoritative()
+            return .conflict
+        case .rejected(_, let message)?:
+            return .refused(trimmed(message) ?? "")
+        case .disabled?, .unauthorized?, .unsupported?:
+            return .unavailable
+        default:
+            return .unknown
+        }
+    }
+
+    /// Same segment choice as `PlayAdvancedCoordinator.review`: the playkit copy first, else the mechanical branch.
+    private static func branchSegment(_ state: PlayAdvancedState) -> PlayWireValue {
+        state.playKit["branch"].object != nil ? state.playKit["branch"] : state.branch
+    }
+
+    private static func httpsURL(_ raw: String?) -> URL? {
+        guard let raw = trimmed(raw), let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return nil }
+        return url
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -201,7 +294,9 @@ import QuestifyCore
                 options: options,
                 needsArrival: task == .answer && (node.needScan == true || node.needGPS == true),
                 arrived: node.arrived == true,
-                kit: Self.needsStationPage(node, task: task, mode: result.mode)
+                kit: Self.needsStationPage(node, task: task, mode: result.mode),
+                fork: result.mode == 1 && Self.hasBranchKit(node),
+                chapterID: node.chapterID
             )
         }
         let mode: L19PlayMode
@@ -232,8 +327,23 @@ import QuestifyCore
             doneCount: done,
             activityID: activityID,
             canSubmit: runtime.map(Self.writesGranted) ?? false,
-            submission: runtime.flatMap(Self.submission)
+            submission: runtime.flatMap(Self.submission),
+            narrations: result.chapters.compactMap { L19ChapterNarration(id: $0.id, title: Self.trimmed($0.name) ?? "", rawURL: $0.audioURL) },
+            decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
+                L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
+            }
         )
+    }
+
+    /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).
+    static func hasBranchKit(_ node: PlayNode) -> Bool {
+        guard var value = node.advancedConfig else { return false }
+        if case .string(let encoded) = value {
+            guard let decoded = try? JSONDecoder().decode(PlayJSONValue.self, from: Data(encoded.utf8)) else { return false }
+            value = decoded
+        }
+        guard case .object(let fields) = value, case .object(let branch)? = fields["branch"], case .bool(true)? = branch["enabled"] else { return false }
+        return true
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and

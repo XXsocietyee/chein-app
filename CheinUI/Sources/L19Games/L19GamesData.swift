@@ -98,9 +98,14 @@ public struct L19PlayStation: Sendable, Equatable {
     /// The station runs a playkit (qa pick, dice, hint ladder, photo check…) or a task this page does not draw:
     /// it opens the app's full station page (`L19GamesData.l19StationPage`), as MP pages/play opens advanced-game.
     public let kit: Bool
+    /// ui-1 play-story: the station's playkit is a branch (`branch:choose`); it opens the fork card.
+    public let fork: Bool
+    /// The chapter the station belongs to (`chapterId`), for the chapter narration; nil when the server sends none.
+    public let chapterID: Int?
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
-                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false) {
+                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
+                fork: Bool = false, chapterID: Int? = nil) {
         self.id = id
         self.name = name
         self.address = address
@@ -115,6 +120,8 @@ public struct L19PlayStation: Sendable, Equatable {
         self.needsArrival = needsArrival
         self.arrived = arrived
         self.kit = kit
+        self.fork = fork
+        self.chapterID = chapterID
     }
 }
 
@@ -173,6 +180,10 @@ public struct L19PlayRead: Sendable, Equatable {
     /// This build holds the reviewed write grant for this play; false shows the stations read-only.
     public let canSubmit: Bool
     public let submission: L19Submission?
+    /// ui-1 play-story: chapters that have a narration recording (https only). Empty draws no bar.
+    public let narrations: [L19ChapterNarration]
+    /// ui-1 play-story: the server's decision log (own route), as plain data for the run report. Empty when none.
+    public let decisions: [L19StoryDecision]
 
     public init(
         scope: L19PlayScope,
@@ -184,7 +195,9 @@ public struct L19PlayRead: Sendable, Equatable {
         doneCount: Int,
         activityID: Int?,
         canSubmit: Bool = false,
-        submission: L19Submission? = nil
+        submission: L19Submission? = nil,
+        narrations: [L19ChapterNarration] = [],
+        decisions: [L19StoryDecision] = []
     ) {
         self.scope = scope
         self.title = title
@@ -196,6 +209,14 @@ public struct L19PlayRead: Sendable, Equatable {
         self.activityID = activityID
         self.canSubmit = canSubmit
         self.submission = submission
+        self.narrations = narrations
+        self.decisions = decisions
+    }
+
+    /// The narration of a station's chapter, when that chapter has one.
+    public func narration(for station: L19PlayStation) -> L19ChapterNarration? {
+        guard let chapter = station.chapterID else { return nil }
+        return narrations.first { $0.id == chapter }
     }
 }
 
@@ -217,8 +238,18 @@ public protocol L19GamesData: AnyObject {
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
     /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// ui-1 play-story: the branch playkit of a `fork` station, read through the same playkit runtime as the station
+    /// page. `.empty` when the station has no branch kit for this account or build; `.failed` is retryable.
+    func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead>
+    /// `CHOOSE` with the option id, through the station's playkit runtime (one command, one idempotency key).
+    func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
+    /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
+    func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
 }
 
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
+    public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
+    public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
+    public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
 }
