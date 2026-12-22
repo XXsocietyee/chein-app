@@ -227,8 +227,11 @@ public struct U3ChatLivePoll: Sendable, Equatable {
 @MainActor
 public protocol U3ChatLiveData: AnyObject {
     var isSignedIn: Bool { get }
-    /// Changes at every sign-in, sign-out and account switch. A page stops everything when it changes.
+    /// The view identity of the session's reads. It also changes while the same person stays signed in (a renewed
+    /// read approval, every hour): then the page reads again quietly and keeps what it holds.
     var sessionKey: String { get }
+    /// Who is signed in; empty when nobody is. Only a change of this ends the page (signed out or another account).
+    var accountKey: String { get }
 
     /// The conversation row, or nil when the list does not have it (the chat still opens as one to one).
     func conversation(id: Int) async -> U3ChatLiveConversation?
@@ -451,6 +454,9 @@ final class U3ChatLiveStore: ObservableObject {
     var now: () -> Date = { Date() }
 
     private var sessionKey: String?
+    private var accountKey: String?
+    /// A quiet re-open after a renewed session key is running.
+    private var renewing = false
     /// When the newest page was last read (open or re-read).
     private(set) var lastRead: Date?
     /// False while the page is mounted off screen: no re-read and no read mark.
@@ -530,6 +536,7 @@ final class U3ChatLiveStore: ObservableObject {
         guard let data, conversationID > 0 else { return }
         guard data.isSignedIn else { stop(); return }
         sessionKey = data.sessionKey
+        accountKey = data.accountKey
         phase = .loading
         olderFailed = false
         push()
@@ -673,8 +680,10 @@ final class U3ChatLiveStore: ObservableObject {
         case .replace:
             return fresh
         case .latest:
-            guard !fresh.isEmpty else { return existing }
-            return existing.filter { !ids.contains($0.id) } + fresh
+            guard !fresh.isEmpty, let top = fresh.map(\.id).max() else { return existing }
+            // A read that started before a send and ended after it: rows newer than the page stay after it.
+            let rest = existing.filter { !ids.contains($0.id) }
+            return rest.filter { $0.id <= top } + fresh + rest.filter { $0.id > top }
         case .older:
             let known = Set(existing.map(\.id))
             return fresh.filter { !known.contains($0.id) } + existing
@@ -692,11 +701,32 @@ final class U3ChatLiveStore: ObservableObject {
 
     private func current() -> Bool {
         guard let data else { return false }
-        guard data.isSignedIn, sessionKey == nil || data.sessionKey == sessionKey else {
+        // Signed out, or another account: the page ends.
+        guard data.isSignedIn, accountKey == nil || data.accountKey == accountKey else {
             stop()
             return false
         }
+        // The same person with a renewed session key: read again quietly, keep the unsent rows.
+        if let key = sessionKey, data.sessionKey != key {
+            sessionKey = data.sessionKey
+            renewQuietly()
+        }
         return true
+    }
+
+    /// A renewed read approval for the same account: the newest page again, nothing on screen goes away.
+    private func renewQuietly() {
+        guard !renewing, phase == .ready, let data else { return }
+        renewing = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let read = await data.latest(conversationID: self.conversationID, fresh: true)
+            self.renewing = false
+            guard self.current(), case .loaded(let page) = read else { return }
+            self.lastRead = self.now()
+            self.apply(page, mode: .latest)
+            self.push()
+        }
     }
 
     /// Signed out or another account: drop everything this page holds.

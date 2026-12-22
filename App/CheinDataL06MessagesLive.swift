@@ -1007,10 +1007,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
 
     var isSignedIn: Bool { session?.account != nil }
     var sessionKey: String { session?.messagingViewIdentity ?? "" }
+    /// Only the account: the read approval inside `messagingViewIdentity` is reissued every hour for the same person.
+    var accountKey: String { session?.account.map { String($0.id) } ?? "" }
 
     /// A new session key (sign-out, another account, a reissued read lease) drops everything held for the old one.
+    /// Another account (or none) drops everything held for the old one. A renewed read approval for the same account
+    /// keeps the histories and, above all, the send ledger, so a not confirmed message can still be checked.
     private func sync() {
-        let now = sessionKey
+        let now = accountKey
         guard key != now else { return }
         key = now
         histories = [:]
@@ -1020,7 +1024,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         ledger = IMSendRecoveryLedger()
     }
 
-    private func still(_ captured: String) -> Bool { session?.account != nil && sessionKey == captured }
+    private func still(_ captured: String) -> Bool { session?.account != nil && accountKey == captured }
 
     private var accountID: Int { session?.account?.id ?? 0 }
 
@@ -1031,7 +1035,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard id > 0, let session, session.account != nil else { return nil }
         // Unread and muted change while the app runs: read the list again unless it was read a moment ago.
         if let at = rowsReadAt, Date().timeIntervalSince(at) < Self.rowsFreshFor, let row = rows[id] { return Self.conversation(row) }
-        let captured = sessionKey
+        let captured = accountKey
         guard let list = try? await session.messagingReader.messagingConversations(), still(captured) else {
             return nil
         }
@@ -1046,7 +1050,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard id > 0, let session, session.account != nil else { return .failed(.signedOut) }
         let reader = session.messagingReader
         guard reader.identity != nil else { return .failed(.signedOut) }
-        let captured = sessionKey
+        let captured = accountKey
         do {
             let page = try await reader.messagingMessages(conversationID: id, cursor: 0)
             guard still(captured) else { return .failed(.signedOut) }
@@ -1066,7 +1070,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard var history = histories[id], history.hasMore, let cursor = history.nextCursor else {
             return .loaded(U3ChatLivePage(messages: [], hasMore: false, blocked: nil, blockedByMe: nil))
         }
-        let captured = sessionKey
+        let captured = accountKey
         do {
             let page = try await session.messagingReader.messagingMessages(conversationID: id, cursor: cursor)
             guard still(captured) else { return .failed(.signedOut) }
@@ -1112,7 +1116,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .closed: return U3ChatLiveSend(clientID: nil, result: .closed)
         default: break
         }
-        let captured = sessionKey
+        let captured = accountKey
         let before = sender.pendingClientMessageID
         let ok = await sender.sendNew(text, conversationReady: true, expectedIdentity: identity)
         guard still(captured) else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
@@ -1139,7 +1143,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return U3ChatLiveSend(clientID: nil, result: .failed)
         }
         if sender.visibleState == .sending { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
-        let captured = sessionKey
+        let captured = accountKey
         // The coordinator reads `api/im/send-receipt` first and posts the same client id again only on a miss.
         let ok = await sender.retry(conversationReady: true, expectedIdentity: identity)
         guard still(captured) else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
@@ -1170,7 +1174,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func markRead(conversationID id: Int, afterNewMessages: Bool) async {
         sync()
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else { return }
-        let captured = sessionKey
+        let captured = accountKey
         // After a re-read that brought someone else's message the listed count is old: unknown, so the mark goes out.
         let unread: Int? = afterNewMessages ? nil : rows[id]?.unread
         // Same as MessagingHistoryView.markReadAfterFirstPage: the plain read when the reviewed one is not issued.
@@ -1189,7 +1193,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return .unavailable }
         let mutation = IMMutation.mute(conversationID: id, muted: muted)
         guard IMConversationReplyPolicy(conversationID: id, conversation: rows[id]).permits(mutation), owner.review(mutation) else { return .unavailable }
-        let captured = sessionKey
+        let captured = accountKey
         await owner.confirm(stillAuthorized: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return .failed }
         switch owner.visibleState {
@@ -1234,7 +1238,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     }
 
     private func run(_ owner: IMSafetyCoordinator) async -> U3ChatLiveOutcome {
-        let captured = sessionKey
+        let captured = accountKey
         await owner.confirm()
         guard still(captured) else { return .failed }
         switch owner.visibleState {
@@ -1264,7 +1268,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func poll(messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
         sync()
         guard let owner = pollOwner(messageID: messageID, conversationID: id), owner.canRead else { return nil }
-        let captured = sessionKey
+        let captured = accountKey
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
         return Self.poll(owner, messageID: messageID, accountID: accountID)
@@ -1273,7 +1277,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func vote(optionID: Int, messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
         sync()
         guard let owner = pollOwner(messageID: messageID, conversationID: id) else { return nil }
-        let captured = sessionKey
+        let captured = accountKey
         owner.reviewVote(optionID: optionID, sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return nil }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
@@ -1285,7 +1289,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func closePoll(messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
         sync()
         guard let owner = pollOwner(messageID: messageID, conversationID: id) else { return nil }
-        let captured = sessionKey
+        let captured = accountKey
         owner.reviewClose(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return nil }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
@@ -1298,7 +1302,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         sync()
         guard let session, rows[id]?.supportsGroupPolls == true,
               let owner = session.groupPollCoordinator(conversationID: id, reference: nil), owner.canCreate else { return .unavailable }
-        let captured = sessionKey
+        let captured = accountKey
         await owner.reviewCreate(question: question, options: options, deadline: deadline,
                                  sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return .failed }
@@ -1320,7 +1324,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard let session, let identity = session.messagingReader.identity,
               let message = histories[id]?.messages.first(where: { $0.id == messageID }),
               let media = try? SocialMessageMedia(message: message) else { return nil }
-        let captured = sessionKey
+        let captured = accountKey
         guard let bytes = try? await session.socialMessageMediaReader.image(media, expectedIdentity: identity), still(captured) else { return nil }
         return bytes
     }

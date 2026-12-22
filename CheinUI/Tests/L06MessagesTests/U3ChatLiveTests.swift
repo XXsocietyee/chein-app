@@ -9,6 +9,7 @@ import CheinDesign
 private final class FakeChatData: U3ChatLiveData {
     var isSignedIn = true
     var sessionKey = "s1"
+    var accountKey = "a1"
     var row: U3ChatLiveConversation? = U3ChatLiveConversation(id: 7, kind: .direct, title: "阿柚", peerID: 42, muted: false)
     var latestPages: [U3ChatLiveRead] = []
     var olderPages: [U3ChatLiveRead] = []
@@ -197,7 +198,8 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     let data = FakeChatData()
     data.latestPages = [page([text(1, "a")]), page([text(2, "b")])]
     let (store, box) = await openStore(data)
-    data.sessionKey = "s2"
+    // Another account (or none): the page ends.
+    data.accountKey = "a2"
     #expect(await store.refreshLatest() == false)
     #expect(store.phase == .signedOut)
     #expect(box.phase == "signed-out")
@@ -576,7 +578,7 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(U3ChatLiveNames.picture("u42")?.absoluteString == "https://img.invalid/a.jpg")
     // Not https: the letter stays.
     #expect(U3ChatLiveNames.picture("u43") == nil)
-    data.sessionKey = "other"
+    data.accountKey = "other"
     await store.refreshLatest()
     #expect(U3ChatLiveNames.picture("u42") == nil)
 }
@@ -641,4 +643,35 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     for _ in 0..<50 { await Task.yield() }
     #expect(fresh.latestCalls == [true])
     quiet.cancel()
+}
+
+// MARK: - Review of e755bdd19 (ui-3, 12-22)
+
+@MainActor
+@Test func aRenewedKeyForTheSameAccountReadsAgainQuietly() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "a")]), page([text(1, "a"), text(2, "b")]), page([text(1, "a"), text(2, "b")])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "k1", result: .notConfirmed)]
+    let (store, box) = await openStore(data)
+    _ = await store.send("还在吗")
+    // The read approval is reissued (every hour): same person, new key.
+    data.sessionKey = "s1-renewed"
+    #expect(await store.refreshLatest())
+    for _ in 0..<20 { await Task.yield() }
+    #expect(store.phase == .ready)
+    #expect(box.phase == "normal")
+    #expect(store.pending.map(\.text) == ["还在吗"])
+    #expect(store.pending.map(\.state) == [.notConfirmed])
+    #expect(box.messages.map(\.id).prefix(2) == ["live-1", "live-2"])
+    #expect(data.latestCalls.contains(true) && data.latestCalls.filter { $0 }.count == 2)
+    // The not confirmed message can still be checked with its id.
+    await store.retry(store.pending[0].localID)
+    #expect(data.retriedIDs == ["k1"])
+}
+
+@MainActor
+@Test func anOlderNewestPageNeverGoesBehindAMessageJustSent() async {
+    // The re-read started before the send and answers after it, without the new message.
+    let merged = U3ChatLiveStore.merged([text(1, "a"), text(2, "b"), text(9, "刚发的", from: me)], [text(2, "b"), text(3, "c")], mode: .latest)
+    #expect(merged.map(\.id) == [1, 2, 3, 9])
 }
