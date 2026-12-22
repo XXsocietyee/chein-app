@@ -227,6 +227,8 @@ final class L19TeamPanelState: ObservableObject {
     @Published var holdStart: Double = 0
     @Published var focusField = false
     var next: L19TeamPanelNext?
+    /// A message that arrived while the sheet was open: its card shows once the sheet has closed.
+    var held: L19TeamPanelMessage?
     private var hide: Task<Void, Never>?
 
     func receive(_ message: L19TeamPanelMessage, reduceMotion: Bool) {
@@ -344,7 +346,8 @@ struct L19TeamPanelOverlay: View {
         parts.take(load)
         guard !Task.isCancelled, self.scope == scope else { return }
         noTeam = L19TeamPolling.noTeam(after: load, was: noTeam)
-        if !parts.teamFailed { _ = watch.next(parts.team) }
+        // A new captain line first seen here (back from the background, the sheet opening) is shown too.
+        if !parts.teamFailed, let message = watch.next(parts.team) { show(message) }
         guard publish() else { return }
         parts.take(contact: await provider.l19TeamContact(scope: scope))
         guard publish() else { return }
@@ -407,8 +410,12 @@ struct L19TeamPanelOverlay: View {
     }
 
     @MainActor private func show(_ message: L19TeamPanelMessage) {
-        if panel.open { return }
-        panel.receive(message, reduceMotion: reduceMotion)
+        // The sheet covers the card: tell now (haptic, VoiceOver) and show the card when the sheet closes.
+        if panel.open {
+            panel.held = message
+        } else {
+            panel.receive(message, reduceMotion: reduceMotion)
+        }
         model.pulse(.light)
         #if os(iOS)
         let spoken: String = message.from.text(lang) + "：" + message.text
@@ -498,6 +505,10 @@ struct L19TeamPanelOverlay: View {
     private func afterClose() {
         panel.holdStart = 0
         panel.focusField = false
+        if let held = panel.held {
+            panel.held = nil
+            if panel.next == nil { panel.receive(held, reduceMotion: reduceMotion) }
+        }
         guard let next = panel.next else { return }
         panel.next = nil
         switch next {
