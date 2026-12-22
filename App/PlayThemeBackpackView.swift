@@ -414,17 +414,17 @@ import SwiftUI
                 Text(copy("请先确认上一条操作", "Confirm the previous action first"))
                     .accessibilityIdentifier("playx.backpack.action.active")
             case .unknown:
-                Text(copy("操作结果待确认，点击查看结果", "Result not confirmed yet. Tap to check it."))
+                Text(copy("上一次操作待确认", "Your last action isn’t confirmed yet"))
                     .accessibilityIdentifier("playx.backpack.action.unknown")
-                Text(copy("操作结果待确认，请勿重复提交", "Result pending. Don't submit again."))
+                Text(copy("重新提交只会完成这一次操作，不会重复执行。", "Submitting again only completes this action. It won’t run twice."))
                     .cyText(.bodyCompact)
-                Button(copy("查看结果", "Check result")) { Task { await actions.recover() } }
+                Button(copy("重新提交", "Submit again")) { Task { await actions.recover() } }
                     .disabled(!actions.canRecover).accessibilityIdentifier("playx.backpack.action.recover")
             case .storageUnavailable:
                 Text(copy("无法安全保存操作，暂不能提交。请稍后刷新。", "The action cannot be saved safely. Submission is unavailable. Try refreshing later."))
                     .accessibilityIdentifier("playx.backpack.action.storageUnavailable")
             case .unavailable:
-                Text(copy("物资操作尚未接通，请稍后再试。", "Inventory actions are not connected yet. Please try later."))
+                Text(copy("背包操作暂不可用，请稍后再试。", "Backpack actions aren’t available right now. Try again later."))
                     .accessibilityIdentifier("playx.backpack.action.unavailable")
             case .stale:
                 Text(copy("账号或游玩状态已变化，请返回后重新进入。", "Your account or play session changed. Go back and open this page again."))
