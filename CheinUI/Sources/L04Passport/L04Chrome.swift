@@ -950,7 +950,7 @@ struct L04FogMap: View {
                     ForEach(Array(L04Copy.mapDistricts.enumerated()), id: \.offset) { index, name in
                         Text(name.text(lang))
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(lit.contains(index) ? L04MapInk.litName : L04MapInk.fogName)
+                            .foregroundStyle(lit.contains(index) ? CheinRoamMap.litName : CheinRoamMap.fogName)
                             .fixedSize()
                             .position(L04City.project(L04City.center(index), box: box, size: size))
                             .offset(y: -4.3 * scale) // SVG text stands on its baseline
@@ -963,12 +963,12 @@ struct L04FogMap: View {
                     L04City.fit(&context, box: box, size: canvasSize)
                     for key in keys {
                         let full = L04City.route(key)
-                        context.stroke(Self.line(full), with: .color(L04MapInk.routeBase), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 9]))
+                        context.stroke(Self.line(full), with: .color(CheinRoamMap.routeBase), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 9]))
                         let fraction: CGFloat = keys.count == 1 ? walked : 1
                         guard fraction > 0 else { continue }
                         context.drawLayer { layer in
-                            layer.addFilter(.shadow(color: L04MapInk.route.opacity(0.6), radius: 6))
-                            layer.stroke(Self.line(L04City.walked(full, fraction: fraction)), with: .color(L04MapInk.route),
+                            layer.addFilter(.shadow(color: CheinRoamMap.route.opacity(0.6), radius: 6))
+                            layer.stroke(Self.line(L04City.walked(full, fraction: fraction)), with: .color(CheinRoamMap.route),
                                          style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
                         }
                     }
@@ -978,8 +978,8 @@ struct L04FogMap: View {
                     ForEach(L04Data.places) { place in
                         L04Hit(haptic: .light) { onPin?(place.id) } label: {
                             ZStack {
-                                Circle().fill(L04MapInk.pinHalo).frame(width: 34 * scale, height: 34 * scale)
-                                Circle().fill(L04MapInk.pin(place.id)).frame(width: 22 * scale, height: 22 * scale)
+                                Circle().fill(CheinRoamMap.pinHalo).frame(width: 34 * scale, height: 34 * scale)
+                                Circle().fill(CheinRoamMap.pin(place.id)).frame(width: 22 * scale, height: 22 * scale)
                                 Circle().stroke(Color.white, lineWidth: 2.5 * scale).frame(width: 22 * scale, height: 22 * scale)
                                 Circle().fill(Color.white).frame(width: 6.8 * scale, height: 6.8 * scale)
                             }
@@ -992,7 +992,7 @@ struct L04FogMap: View {
                 }
             }
         }
-        .background(L04MapInk.street)
+        .background(CheinRoamMap.street)
         .clipped()
         .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
     }
@@ -1049,24 +1049,24 @@ private struct L04CityGround: View, Equatable {
             L04City.fit(&context, box: box, size: size)
             let districts = (0..<L04Copy.mapDistricts.count).map { Self.polygon(L04City.district($0)) }
             for block in districts {
-                context.fill(block, with: .color(L04MapInk.block))
-                context.stroke(block, with: .color(L04MapInk.blockEdge), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+                context.fill(block, with: .color(CheinRoamMap.block))
+                context.stroke(block, with: .color(CheinRoamMap.blockEdge), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
             }
-            context.stroke(Self.river, with: .color(L04MapInk.river), lineWidth: 24)
-            context.stroke(Self.river, with: .color(L04MapInk.riverLine), style: StrokeStyle(lineWidth: 2, dash: [6, 8]))
+            context.stroke(Self.river, with: .color(CheinRoamMap.river), lineWidth: 24)
+            context.stroke(Self.river, with: .color(CheinRoamMap.riverLine), style: StrokeStyle(lineWidth: 2, dash: [6, 8]))
             var fog = Path()
             for (index, block) in districts.enumerated() {
-                if lit.contains(index) { context.fill(block, with: .color(L04MapInk.glow)) } else { fog.addPath(block) }
+                if lit.contains(index) { context.fill(block, with: .color(CheinRoamMap.glow)) } else { fog.addPath(block) }
             }
             context.drawLayer { layer in
                 layer.opacity = 0.92
-                layer.fill(fog, with: .color(L04MapInk.fog))
+                layer.fill(fog, with: .color(CheinRoamMap.fog))
                 layer.drawLayer { dots in
                     dots.clip(to: fog)
-                    dots.fill(Self.dots(CGPoint(x: 3, y: 4), radius: 1.1), with: .color(L04MapInk.fogDot))
-                    dots.fill(Self.dots(CGPoint(x: 10, y: 10), radius: 1.4), with: .color(L04MapInk.fogDotFaint))
+                    dots.fill(Self.dots(CGPoint(x: 3, y: 4), radius: 1.1), with: .color(CheinRoamMap.fogDot))
+                    dots.fill(Self.dots(CGPoint(x: 10, y: 10), radius: 1.4), with: .color(CheinRoamMap.fogDotFaint))
                 }
-                layer.stroke(fog, with: .color(L04MapInk.fogEdge), lineWidth: 5)
+                layer.stroke(fog, with: .color(CheinRoamMap.fogEdge), lineWidth: 5)
             }
         }
         .accessibilityHidden(true)
@@ -1096,37 +1096,6 @@ private struct L04CityGround: View, Equatable {
             }
         }
         return path
-    }
-}
-
-/// Colours of the drawn city map. They belong to the picture, not to the app's own colours.
-private enum L04MapInk {
-    static let street = rgb(0x171008)
-    static let block = rgb(0x1F160D)
-    static let blockEdge = rgb(0x1A2028)
-    static let river = rgb(0x071018)
-    static let riverLine = rgb(0x0C2030)
-    static let glow = rgb(0xFFC44D).opacity(0.13)
-    static let fog = rgb(0x161B22)
-    static let fogDot = rgb(0x3A3E46)
-    static let fogDotFaint = rgb(0x33363D)
-    static let fogEdge = rgb(0x2B2F36)
-    static let litName = rgb(0xFFE296).opacity(0.85)
-    static let fogName = rgb(0xF2EBDF).opacity(0.22)
-    static let routeBase = rgb(0xF2EBDF).opacity(0.35)
-    static let route = rgb(0xFFD60A)
-    static let pinHalo = rgb(0xF2EBDF).opacity(0.12)
-
-    static func pin(_ id: String) -> Color {
-        switch id {
-        case "p1": rgb(0xFF9F0A)
-        case "p2": rgb(0x30D158)
-        default: rgb(0x64A8FF)
-        }
-    }
-
-    private static func rgb(_ hex: UInt32) -> Color {
-        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }
 
