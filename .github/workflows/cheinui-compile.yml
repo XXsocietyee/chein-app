@@ -44,6 +44,24 @@ jobs:
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
             | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" app.log
+      # QA installs this exact build on its simulators instead of building locally. No secrets reach this job, so the app
+      # holds only what the public repo holds. Unsigned: features that need entitlements (keychain) may not work.
+      - name: Pack the simulator app
+        if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
+        run: |
+          set -euo pipefail
+          mkdir -p sim-app
+          ditto -c -k --keepParent DerivedData-App/Build/Products/Debug-iphonesimulator/Questify.app "sim-app/Questify-sim-arm64-$GITHUB_SHA.zip"
+          ls -lh sim-app
+      - name: Upload the simulator app
+        if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Questify-sim-arm64-${{ github.sha }}
+          path: sim-app/*.zip
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |
