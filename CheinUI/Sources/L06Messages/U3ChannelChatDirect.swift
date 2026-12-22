@@ -108,13 +108,14 @@ struct U3ChannelChatDirectRow: View {
                     Spacer(minLength: 48)
                     if case .bubble(let bubble) = item, bubble.failed {
                         Button(action: actions.openFailed) {
-                            Image(systemName: "exclamationmark.circle.fill")
+                            // Not confirmed is not a failure: a grey question mark until the receipt is read.
+                            Image(systemName: actions.unconfirmed ? "questionmark.circle.fill" : "exclamationmark.circle.fill")
                                 .font(.chein(.title3))
-                                .foregroundStyle(CheinColor.destructive)
+                                .foregroundStyle(actions.unconfirmed ? CheinColor.textSecondary : CheinColor.destructive)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(t(CheinCopy(zh: "没有发出，轻点重新发送", en: "Not sent. Tap to send again")))
+                        .accessibilityLabel(t(actions.unconfirmed ? CheinCopy(zh: "还没确认是否发出，轻点再查一次", en: "Not confirmed yet. Tap to check again") : CheinCopy(zh: "没有发出，轻点重新发送", en: "Not sent. Tap to send again")))
                     }
                 } else if item.author == "sys" {
                     U3ChannelChatFace(id: "sys", size: faceSize)
@@ -172,7 +173,7 @@ struct U3ChannelChatDirectRow: View {
                     U3ChannelChatPhotoStateView(state: photo, path: bubble.src ?? "fe-night.jpg", mine: mine)
                 } else {
                     Button(action: actions.openPhoto) {
-                        L06ChatPhoto(path: bubble.src ?? "fe-night.jpg")
+                        U3ChatLivePhoto(path: bubble.src ?? "fe-night.jpg")
                             .frame(width: cardWidth * 0.85, height: cardWidth * 0.85 * 0.75)
                             .clipShape(U3ChannelChatDirectShape(mine: mine))
                     }
@@ -264,7 +265,7 @@ struct U3ChannelChatThemeCard: View {
                         .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                         .background(CheinColor.primaryFill)
                 } else {
-                    L06ChatPhoto(path: L06ChatPhoto.topicCovers[bubble.topicID ?? ""] ?? "fe-night.jpg")
+                    U3ChatLivePhoto(path: U3ChatLive.cover(bubble))
                         .frame(width: width, height: width * 9 / 16)
                         .clipped()
                 }
@@ -453,7 +454,8 @@ struct U3ChannelChatDirectComposer: View {
     @Binding var draft: String
     var focused: FocusState<Bool>.Binding
     let barTitle: (String, String)?
-    let onPlus: () -> Void
+    /// nil: no ＋ (nothing it could send here).
+    let onPlus: (() -> Void)?
     let onSend: () -> Void
     let onCancelBar: () -> Void
 
@@ -478,7 +480,9 @@ struct U3ChannelChatDirectComposer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: 8) {
-                CheinRoundButton(systemName: "plus", label: lang == .en ? "Send a photo, place or route" : "发送图片、位置或路线", action: onPlus)
+                if let onPlus {
+                    CheinRoundButton(systemName: "plus", label: lang == .en ? "Send a photo, place or route" : "发送图片、位置或路线", action: onPlus)
+                }
                 HStack(alignment: .bottom, spacing: 6) {
                     TextField(lang == .en ? "Message…" : "发消息…", text: $draft, axis: .vertical)
                         .font(.chein(.body))
