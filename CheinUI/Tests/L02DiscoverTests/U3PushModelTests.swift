@@ -94,7 +94,7 @@ import Testing
     #expect(U3PushTap.destination(for: chat) == .chat(conversationID: "9"))
     let start = U3PushPayload(aps: .init(category: U3PushContract.startCategory), page: "pages/activity/detail?id=12")
     #expect(U3PushTap.destination(for: start) == .page("pages/activity/detail?id=12"))
-    // With the id the reminder opens its own event; the server does not send one yet.
+    // With the id the reminder opens its own event.
     let known = U3PushPayload(aps: .init(category: U3PushContract.startCategory), page: "subpackageMember/order/order", activityID: "12")
     #expect(U3PushTap.destination(for: known) == .event(activityID: "12"))
     let refund = U3PushPayload(page: "/subpackageMember/orderinfo/orderinfo?id=5")
@@ -117,6 +117,35 @@ import Testing
     #expect(U3PushTap.threadIdentifier(for: chat) == "im-9")
     let start = U3PushPayload(aps: .init(category: U3PushContract.startCategory, threadID: "event-12"))
     #expect(U3PushTap.threadIdentifier(for: start) == "event-12")
+}
+
+@Test func u3PushStartReminderButtons() throws {
+    // The server's own sample (docs/api/push-notifications.md): both ids are strings.
+    let json = """
+    {"aps":{"alert":{"title":"外滩夜行","body":"今天 19:30 开始 · 外滩观景台"},"sound":"default","category":"event.start"},
+     "page":"subpackageMember/order/order","activityId":"21","ticketId":"31"}
+    """
+    let event = try #require(U3PushPayload.decode(Data(json.utf8)))
+    #expect(U3PushTap.destination(for: event) == .event(activityID: "21"))
+    #expect(U3PushTap.destination(for: event, action: U3PushContract.startNavigateAction) == .directions(activityID: "21"))
+    #expect(U3PushTap.destination(for: event, action: U3PushContract.startTicketAction) == .ticket(ticketID: "31"))
+    // A theme ticket has no event: every way in opens the ticket, whichever category it came with.
+    for category in [U3PushContract.startCategory, U3PushContract.ticketStartCategory] {
+        let theme = U3PushPayload(aps: .init(category: category), page: "subpackageMember/order/order", ticketID: "31")
+        #expect(theme.isStartReminder)
+        #expect(U3PushTap.destination(for: theme) == .ticket(ticketID: "31"))
+        #expect(U3PushTap.destination(for: theme, action: U3PushContract.startNavigateAction) == .ticket(ticketID: "31"))
+        #expect(U3PushTap.destination(for: theme, action: U3PushContract.startTicketAction) == .ticket(ticketID: "31"))
+    }
+    // 打开票 without a ticket id falls back to the page the server named.
+    let bare = U3PushPayload(aps: .init(category: U3PushContract.startCategory), page: "subpackageMember/order/order", activityID: "21")
+    #expect(U3PushTap.destination(for: bare, action: U3PushContract.startTicketAction) == .page("subpackageMember/order/order"))
+}
+
+@Test func u3PushStartSampleUsesTheEventsOwnTime() {
+    #expect(U3PushDisplay.startBody(when: "12月12日 19:30", place: "外滩观景台")?.zh == "今天 19:30 开始 · 外滩观景台")
+    #expect(U3PushDisplay.startBody(when: "Dec 12 9:05", place: " ")?.en == "Starts today at 9:05")
+    #expect(U3PushDisplay.startBody(when: "时间待定", place: "外滩观景台") == nil)
 }
 
 // MARK: a message notification never carries the text

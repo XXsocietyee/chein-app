@@ -175,6 +175,7 @@ struct U3PushAskHost: ViewModifier {
         guard enabled else { return }
         let moment: U3PushAskMoment = (note.userInfo?["moment"] as? String) == "signedUp" ? .signedUp : .bought
         let event = (note.userInfo?["event"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let body = U3PushDisplay.startBody(when: note.userInfo?["when"] as? String ?? "", place: note.userInfo?["detail"] as? String)
         pending?.cancel()
         pending = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(U3PushAskPolicy.delay * 1_000_000_000))
@@ -184,8 +185,10 @@ struct U3PushAskHost: ViewModifier {
                   U3PushAskPolicy.shouldAsk(account: account, moment: moment, system: system, inGame: inGame, store: store),
                   let account else { return }
             U3PushAskPolicy.recordShown(account: account, store: store)
-            sample = event.map {
-                U3PushSamples.start(event: CheinCopy(zh: $0, en: $0))
+            // Its own event and time, or no sample at all.
+            sample = nil
+            if let event, let body {
+                sample = U3PushSamples.start(event: CheinCopy(zh: event, en: event), body: CheinCopy(zh: body.zh, en: body.en))
             }
             show()
         }

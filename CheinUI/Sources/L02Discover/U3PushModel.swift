@@ -23,8 +23,13 @@ enum U3PushContract {
     static let startTicketAction = "event.start.ticket"
     /// Every push: where a tap goes.
     static let pageKey = "page"
-    /// Asked for on the start reminder, not sent yet: without it nobody can tell which event the reminder is about.
+    /// A theme ticket has no event and no meeting place: only 打开票. Asked of the server; until it sends this category
+    /// the reminder arrives as `event.start`, and 导航过去 opens the ticket.
+    static let ticketStartCategory = "ticket.start"
+    /// On the start reminder: the event, only when the ticket belongs to one. A string of digits.
     static let activityKey = "activityId"
+    /// On the start reminder: always, a string of digits.
+    static let ticketKey = "ticketId"
     /// Server-side names of the five kinds. They are never in the payload; listed so the app and the server
     /// agree on what exists. The app tells them apart by `page` and `category` only.
     static let serverKinds = ["BEFORE_START", "WAITLIST_OFFER", "SIGNUP_SUCCESS", "REFUND", "IM_MESSAGE"]
@@ -125,11 +130,15 @@ struct U3PushPayload: Decodable, Equatable {
     var page: String?
     var conversationID: String?
     var activityID: String?
+    var ticketID: String?
 
-    enum CodingKeys: String, CodingKey { case aps, page, conversationID = "conversationId", activityID = "activityId" }
+    enum CodingKeys: String, CodingKey {
+        case aps, page, conversationID = "conversationId", activityID = "activityId", ticketID = "ticketId"
+    }
 
-    init(aps: APS? = nil, page: String? = nil, conversationID: String? = nil, activityID: String? = nil) {
-        self.aps = aps; self.page = page; self.conversationID = conversationID; self.activityID = activityID
+    init(aps: APS? = nil, page: String? = nil, conversationID: String? = nil, activityID: String? = nil, ticketID: String? = nil) {
+        self.aps = aps; self.page = page; self.conversationID = conversationID
+        self.activityID = activityID; self.ticketID = ticketID
     }
 
     init(from decoder: Decoder) throws {
@@ -138,6 +147,7 @@ struct U3PushPayload: Decodable, Equatable {
         page = try? c.decodeIfPresent(String.self, forKey: .page)
         conversationID = Self.id(c, .conversationID)
         activityID = Self.id(c, .activityID)
+        ticketID = Self.id(c, .ticketID)
     }
 
     /// An id may arrive as a number or a string.
@@ -162,7 +172,7 @@ struct U3PushPayload: Decodable, Equatable {
     var isMessage: Bool {
         category == U3PushContract.messageCategory || (conversationID?.isEmpty == false)
     }
-    var isStartReminder: Bool { category == U3PushContract.startCategory }
+    var isStartReminder: Bool { category == U3PushContract.startCategory || category == U3PushContract.ticketStartCategory }
 }
 
 // MARK: - Where a tap goes
@@ -172,6 +182,10 @@ enum U3PushDestination: Equatable {
     case chat(conversationID: String)
     /// The event the start reminder is about; only when the push says which one.
     case event(activityID: String)
+    /// 导航过去: the way to the event's meeting place, which the event page knows (the push carries no coordinates).
+    case directions(activityID: String)
+    /// 打开票, and a tap on a reminder for a theme ticket.
+    case ticket(ticketID: String)
     /// Any other page the existing mini-program tap router knows (orders, the event's sign-up page).
     case page(String)
     /// Nothing usable: the app just opens where it was.
@@ -187,9 +201,16 @@ enum U3PushTap {
         return path.unicodeScalars.allSatisfy { allowed.contains($0) } && path.contains(where: { $0.isLetter })
     }
 
-    static func destination(for payload: U3PushPayload) -> U3PushDestination {
+    /// `action`: the button that was pressed (`UNNotificationResponse.actionIdentifier`); nil for a plain tap.
+    static func destination(for payload: U3PushPayload, action: String? = nil) -> U3PushDestination {
         if payload.isMessage, let id = payload.conversationID, !id.isEmpty { return .chat(conversationID: id) }
-        if payload.isStartReminder, let id = payload.activityID, !id.isEmpty { return .event(activityID: id) }
+        if payload.isStartReminder {
+            let activity = payload.activityID.flatMap { $0.isEmpty ? nil : $0 }
+            let ticket = payload.ticketID.flatMap { $0.isEmpty ? nil : $0 }
+            if action == U3PushContract.startNavigateAction, let activity { return .directions(activityID: activity) }
+            if let ticket, action == U3PushContract.startTicketAction || activity == nil { return .ticket(ticketID: ticket) }
+            if let activity, action != U3PushContract.startTicketAction { return .event(activityID: activity) }
+        }
         guard let page = payload.page?.trimmingCharacters(in: .whitespacesAndNewlines), isMiniProgramPath(page) else { return .none }
         return .page(page)
     }
@@ -213,6 +234,16 @@ enum U3PushDisplay {
     /// The server's own ending of a chat push: `<name>发来一条消息`, body only, no title.
     static let messageBodyZh = "发来一条消息"
     static let messageBodyEn = "sent you a message"
+
+    /// The body of a start reminder on the day, as the server writes it: `今天 19:30 开始 · 外滩观景台`. `when` is any text with
+    /// the start time in it; without a time there is no such line.
+    static func startBody(when: String, place: String?) -> (zh: String, en: String)? {
+        guard let range = when.range(of: #"\b\d{1,2}:\d{2}\b"#, options: .regularExpression) else { return nil }
+        let time = String(when[range])
+        let spot = (place ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let end = spot.isEmpty ? "" : " · " + spot
+        return ("今天 \(time) 开始" + end, "Starts today at \(time)" + end)
+    }
 
     /// Title and body as shown. A message shows who sent it and the fixed line, never the text of the message,
     /// whatever the payload carries.

@@ -10,21 +10,18 @@ import UserNotifications
 // The lock screen itself is the system's: `push-lock` is a prototype-only page, so native has #Previews of the cards and
 // no route. Real notifications are drawn by iOS from the payload; what this file adds:
 //   - `U3PushNotificationCard`: the sample in the ask (and the previews), drawn like a system notification
-//   - `U3PushCategories`: `event.start` with 导航过去 / 打开票 (once the push says which event it is), `im.message.reply` with no actions (no reply from the
-//     lock screen); merged into the categories already registered, never replacing them
+//   - `U3PushCategories`: `event.start` with 导航过去 / 打开票, `ticket.start` with 打开票 only (a theme ticket),
+//     `im.message.reply` with no actions (no reply from the lock screen); merged into the categories already registered, never replacing them
 //   - `U3PushStartExpandedView`: the long-press view for the start reminder (map with the meeting place), for a notification
 //     content extension target that does not exist yet (PR: "Needs project change")
 //   - `U3PushLocalClear`: sign-out / account switch clears delivered notifications and the badge.
 // The words are the server's (docs/api/push-notifications.md in the server repository), Chinese only:
-// 活动即将开始 · <name>发来一条消息 (never the text) · 退款已处理 · 报名成功 · 候补名额通知. No pictures: the server attaches none.
+// <event> / 今天 19:30 开始 · <meeting place> · <name>发来一条消息 (never the text) · 退款已处理 · 报名成功 · 候补名额通知. No pictures: the server attaches none.
 
 /// One switch for the whole server contract: on where samples are allowed (previews, CheinHost), off in every signed-in
 /// build until the server PR is merged and live (u3b README: not live → hidden, not faked).
 enum U3PushCapability {
     static var serverContract: Bool { CheinData.samplesAllowed }
-    /// 导航过去 / 打开票 on the start reminder. Off everywhere until the server sends `activityId` with it (agreed 12-22,
-    /// comes with the server's push draft).
-    static let startActions = false
 }
 
 // MARK: - Sample notifications (DEBUG / #Preview / the ask's sample only)
@@ -46,11 +43,12 @@ enum U3PushSamples {
             : (CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), CheinCopy(zh: "阿柚", en: "Ayou"))
     }
 
-    static func start(state: String) -> U3PushSample { start(event: names(state).event) }
+    static func start(state: String) -> U3PushSample {
+        start(event: names(state).event, body: CheinCopy(zh: "今天 19:30 开始 · 外滩观景台", en: "Starts today at 19:30 · Bund viewing deck"))
+    }
 
-    static func start(event: CheinCopy) -> U3PushSample {
-        U3PushSample(kind: .start, title: CheinCopy(zh: "活动即将开始", en: "Starting soon"), when: U3PushCopy.now,
-                     body: CheinCopy(zh: "\(event.zh) 即将开始，请准时到场", en: "\(event.en) is about to start. Please be on time"))
+    static func start(event: CheinCopy, body: CheinCopy) -> U3PushSample {
+        U3PushSample(kind: .start, title: event, when: U3PushCopy.now, body: body)
     }
 
     /// The lock screen, newest first (drawing order). `waitlist` adds the offered place on top.
@@ -142,12 +140,15 @@ public enum U3PushCategories {
                                           title: english ? "Open Ticket" : "打开票",
                                           options: [.foreground],
                                           icon: UNNotificationActionIcon(systemImageName: "ticket"))
-        let start = UNNotificationCategory(identifier: U3PushContract.startCategory, actions: U3PushCapability.startActions ? [navigate, ticket] : [],
+        let start = UNNotificationCategory(identifier: U3PushContract.startCategory, actions: [navigate, ticket],
                                            intentIdentifiers: [], options: [])
+        // A theme ticket: nowhere to navigate to.
+        let ticketStart = UNNotificationCategory(identifier: U3PushContract.ticketStartCategory, actions: [ticket],
+                                                 intentIdentifiers: [], options: [])
         // No reply from the lock screen: the chat category carries no action.
         let message = UNNotificationCategory(identifier: U3PushContract.messageCategory, actions: [],
                                              intentIdentifiers: [], options: [])
-        return [start, message]
+        return [start, ticketStart, message]
     }
 
     /// Adds ours to what is registered already. `setNotificationCategories` replaces the whole set, so a plain call
@@ -175,21 +176,12 @@ public enum U3PushLocalClear {
 
 // MARK: - Long press on the start reminder (notification content extension)
 
-/// Where to meet. Not in the server contract yet: the start reminder needs it (PR "Endpoints needed").
+/// Where to meet. The push carries the name in its text but no coordinates: the extension reads the event by `activityId`
+/// and shows the notification alone when that fails.
 struct U3PushMeetingPlace: Equatable {
     let name: String
     let latitude: Double
     let longitude: Double
-
-    /// Proposed payload key `meetingPlace: {name, latitude, longitude}`; anything else is ignored.
-    static func decode(userInfo: [AnyHashable: Any]) -> U3PushMeetingPlace? {
-        guard let raw = userInfo["meetingPlace"] as? [String: Any],
-              let name = raw["name"] as? String, !name.isEmpty,
-              let latitude = (raw["latitude"] as? NSNumber)?.doubleValue,
-              let longitude = (raw["longitude"] as? NSNumber)?.doubleValue,
-              (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
-        return U3PushMeetingPlace(name: name, latitude: latitude, longitude: longitude)
-    }
 }
 
 /// The expanded start reminder: the meeting place on a map, then the notification itself. The two actions
@@ -272,7 +264,7 @@ private struct U3PushLockPreview: View {
 private struct U3PushExpandedPreview: View {
     var body: some View {
         U3PushStartExpandedView(sample: U3PushSamples.start(state: "lock"),
-                                place: U3PushMeetingPlace(name: "老码头", latitude: 31.2196, longitude: 121.5005))
+                                place: U3PushMeetingPlace(name: "外滩观景台", latitude: 31.2397, longitude: 121.4903))
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             .padding(12)
             .frame(maxHeight: .infinity, alignment: .top)
