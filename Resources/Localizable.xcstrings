@@ -419411,6 +419411,23 @@
         }
       }
     },
+    "暂未开放": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未开放"
+          }
+        }
+      }
+    },
     "暂不能看可对接的活动": {
       "extractionState": "manual",
       "localizations": {
