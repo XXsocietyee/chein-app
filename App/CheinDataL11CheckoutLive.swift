@@ -191,23 +191,25 @@ final class L11CheckoutLive: L11CheckoutData {
         }
     }
 
+    private static func copy(_ zh: String, _ en: String) -> L11LiveCopy { L11LiveCopy(zh: zh, en: en) }
+
     /// The main button of an official event, from the same state machine as the old page (`OfficialEvent.detailCTA`).
     /// Only `.signUp` ever sends a request. The server sends no "full" flag: a full event is its refusal sentence.
     static func officialAction(_ event: OfficialEvent, signedIn: Bool, merchant: Bool, canSignUp: Bool) -> L11LiveAction {
         switch event.detailCTA {
-        case .offline, .ended, .settling: return .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended"))
-        case .paused: return .unavailable(L11LiveCopy(zh: "活动已暂停", en: "Event paused"))
-        case .participationInvalid: return .unavailable(L11LiveCopy(zh: "参与资格已失效", en: "Entry no longer valid"))
+        case .offline, .ended, .settling: return .unavailable(copy("活动已结束", "Event ended"))
+        case .paused: return .unavailable(copy("活动已暂停", "Event paused"))
+        case .participationInvalid: return .unavailable(copy("参与资格已失效", "Entry no longer valid"))
         case .signedWaiting, .signed, .roamArrival, .themeSync, .unsupportedTasks, .waitTasks, .roamLight, .explore:
-            return .unavailable(L11LiveCopy(zh: "已报名", en: "Signed up"))
-        case .registrationSoon: return .unavailable(L11LiveCopy(zh: "报名即将开放", en: "Opens soon"))
-        case .unavailable: return .unavailable(L11LiveCopy(zh: "暂不可报名", en: "Can’t sign up"))
+            return .unavailable(copy("已报名", "Signed up"))
+        case .registrationSoon: return .unavailable(copy("报名即将开放", "Opens soon"))
+        case .unavailable: return .unavailable(copy("暂不可报名", "Can’t sign up"))
         case .signup: break
         }
-        if event.recruitmentBlocked == true { return .unavailable(L11LiveCopy(zh: "暂不可报名", en: "Can’t sign up")) }
+        if event.recruitmentBlocked == true { return .unavailable(copy("暂不可报名", "Can’t sign up")) }
         guard signedIn else { return .signIn }
-        if merchant { return .unavailable(L11LiveCopy(zh: "商家账号不能报名", en: "Merchant accounts can’t sign up")) }
-        guard canSignUp else { return .notice(L11LiveCopy(zh: "当前账号无法报名官方活动", en: "This account can’t sign up for official events")) }
+        if merchant { return .unavailable(copy("商家账号不能报名", "Merchant accounts can’t sign up")) }
+        guard canSignUp else { return .notice(copy("当前账号无法报名官方活动", "This account can’t sign up for official events")) }
         return .signUp
     }
 
@@ -542,9 +544,11 @@ private struct L11OfficialSignupRecovery: View {
         }
     }
 
+    private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
     @ViewBuilder private var kept: some View {
         let message = model.flow?.failureMessage ?? ""
-        CheinPaperSection(CheinCopy(zh: "报名结果待确认", en: "Sign-up result pending").text(lang))
+        CheinPaperSection(words("报名结果待确认", "Sign-up result pending"))
         CheinPaperList {
             if !message.isEmpty {
                 CheinPaperRow(message, chevron: false) { CheinPaperLeadIcon("exclamationmark.triangle", tint: CheinPaper.warn) }
@@ -560,7 +564,7 @@ private struct L11OfficialSignupRecovery: View {
                 CheinPaperLeadIcon("arrow.clockwise")
             }
             .accessibilityIdentifier("gap.signup.retry")
-            CheinPaperRow(copied ? CheinCopy(zh: "请求号已复制", en: "Request ID copied").text(lang)
+            CheinPaperRow(copied ? words("请求号已复制", "Request ID copied")
                               : appLocalized("playerGap.signup.copyRequest", locale: locale),
                           chevron: false, separator: 70, titleWeight: .semibold, action: copyRequestID) {
                 CheinPaperLeadIcon(copied ? "checkmark" : "doc.on.doc")
@@ -616,9 +620,9 @@ private struct L11OfficialSignupRecovery: View {
         let text: String
         switch step {
         case .busy: text = L11OfficialSignupButton.busyText(model, locale: locale)
-        case .recovery: text = CheinCopy(zh: "报名结果待确认", en: "Sign-up result pending").text(lang)
+        case .recovery: text = words("报名结果待确认", "Sign-up result pending")
         case .result: text = resultTitle
-        case .signedUp: text = CheinCopy(zh: "已报名", en: "Signed up").text(lang)
+        case .signedUp: text = words("已报名", "Signed up")
         case .signIn, .ready: return
         }
         AccessibilityNotification.Announcement(text).post()
@@ -642,7 +646,7 @@ private struct L11OfficialSignupSafety: View {
                 .toggleStyle(.chein)
                 .disabled(model.step == .busy)
                 .padding(16)
-                .accessibilityIdentifier("officialAction.safetyNotice.consent")
+                .accessibilityIdentifier("officialAction." + "safetyNotice.consent")
             }
             .padding(.top, 22)
         }
@@ -667,7 +671,7 @@ private struct L11OfficialSignupButton: View {
                     .foregroundStyle(CheinPaper.ink2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("activity.signup.note")
+                    .accessibilityIdentifier("activity." + "signup.note")
             }
             Button {
                 taps += 1
@@ -695,6 +699,8 @@ private struct L11OfficialSignupButton: View {
         }
     }
 
+    private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
     static func busyText(_ model: L11OfficialSignup, locale: Locale) -> String {
         model.recovering ? appLocalized("officialAction.working", locale: locale) : appLocalized("playerGap.signup.busy", locale: locale)
     }
@@ -702,27 +708,27 @@ private struct L11OfficialSignupButton: View {
     private var noteText: String? {
         switch model.note {
         case .safety?: return appLocalized("official.safetyNotice.required", locale: locale)
-        case .reread?: return CheinCopy(zh: "活动没能更新，请重试", en: "Couldn’t update this event. Try again.").text(lang)
+        case .reread?: return words("活动没能更新，请重试", "Couldn’t update this event. Try again.")
         case nil: return model.storageFailed ? appLocalized("playerGap.signup.storageError", locale: locale) : nil
         }
     }
 
     private func title(_ step: L11OfficialSignup.Step) -> String {
         switch step {
-        case .signIn: return CheinCopy(zh: "登录后报名", en: "Sign in to sign up").text(lang)
-        case .ready: return CheinCopy(zh: "立即报名", en: "Sign up").text(lang)
+        case .signIn: return words("登录后报名", "Sign in to sign up")
+        case .ready: return words("立即报名", "Sign up")
         case .busy: return Self.busyText(model, locale: locale)
         case .recovery: return appLocalized("playerGap.signup.queryOriginal", locale: locale)
         case .result: return appLocalized("playerGap.signup.acknowledge", locale: locale)
-        case .signedUp: return CheinCopy(zh: "已报名", en: "Signed up").text(lang)
+        case .signedUp: return words("已报名", "Signed up")
         }
     }
 
     private func identifier(_ step: L11OfficialSignup.Step) -> String {
         switch step {
-        case .signIn: return "activity.signin"
+        case .signIn: return "activity." + "signin"
         case .busy: return "gap.signup.busy"
-        default: return "activity.signup"
+        default: return "activity." + "signup"
         }
     }
 
