@@ -24,7 +24,7 @@ final class Studio2VersionsStore: ObservableObject {
     @Published var selectedID: String?
     @Published private(set) var restoring = false
     @Published private(set) var restoreFailed = false
-    /// The appeal being written. Kept when the sheet closes and after a withdrawal.
+    /// The appeal being written. Kept when the sheet closes; cleared once sent.
     @Published var appealText = ""
     @Published private(set) var appealBusy = false
     @Published private(set) var appealFailed = false
@@ -107,6 +107,7 @@ final class Studio2VersionsStore: ObservableObject {
             let text = appealText.trimmingCharacters(in: .whitespacesAndNewlines)
             let appeal = try await source.appeal(draftID: draftID, versionID: versionID, text: text)
             set(appeal, on: versionID)
+            appealText = ""
             return true
         } catch {
             appealFailed = true
@@ -114,6 +115,7 @@ final class Studio2VersionsStore: ObservableObject {
         }
     }
 
+    /// Withdraws the sent appeal. This uses up the version's one appeal: afterwards it reads 申诉已撤回.
     func withdrawAppeal(_ versionID: String) async -> Bool {
         guard let appeal = version(versionID)?.appeal, appeal.state == .sent, !appealBusy else { return false }
         appealBusy = true
@@ -121,8 +123,7 @@ final class Studio2VersionsStore: ObservableObject {
         defer { appealBusy = false }
         do {
             try await source.withdrawAppeal(draftID: draftID, versionID: versionID)
-            appealText = appeal.text
-            set(nil, on: versionID)
+            set(Studio2VersionsAppeal(state: .withdrawn, text: appeal.text), on: versionID)
             return true
         } catch {
             appealFailed = true
@@ -154,7 +155,13 @@ final class Studio2VersionsSampleSource: Studio2VersionsSource {
         Studio2VersionsChapterText(id: "c3", title: "靠窗的位子", text: "老板说，那封信是楼上的住客留下的。你翻开登记簿，周德明，四楼 402 室。"),
         Studio2VersionsChapterText(id: "c4", title: "外白渡桥", text: "桥上的风很大。信的最后一行，终于看清了。")
     ]
-    static let note = Studio2VersionsNote(chapterID: "c3", sentence: "周德明，四楼 402 室。", text: "这里像真人的姓名和门牌。换成虚构的，或者删掉。")
+    static let quote = "周德明，四楼 402 室。"
+    static var note: Studio2VersionsNote {
+        let text = chapters[2].text
+        let start = text.range(of: quote).map { text.unicodeScalars[..<$0.lowerBound].count } ?? 0
+        return Studio2VersionsNote(chapterID: "c3", start: start, length: quote.unicodeScalars.count, quote: quote,
+                                   text: "这里像真人的姓名和门牌。换成虚构的，或者删掉。")
+    }
 
     static func day(_ month: Int, _ day: Int) -> Date? {
         DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: month, day: day).date
@@ -166,8 +173,15 @@ final class Studio2VersionsSampleSource: Studio2VersionsSource {
                                         coverURL: "fe-night.jpg", feedback: note.text, notes: [note], chapters: chapters)
         switch state {
         case "note-plain": v4.notes = nil
+        case "note-moved":
+            var moved = chapters
+            moved[2].text = "老板说，那封信是楼上的住客留下的。你翻开登记簿，上面只写着：四楼。"
+            v4.chapters = moved
+        case "appeal-withdrawn": v4.appeal = .init(state: .withdrawn, text: appealText)
         case "appeal-sent": v4.appeal = .init(state: .sent, text: appealText)
-        case "appeal-accepted": v4.appeal = .init(state: .accepted, text: appealText)
+        case "appeal-accepted":
+            v4.appeal = .init(state: .accepted, text: appealText)
+            v4.status = .inReview // accepted: back to review, not approved
         case "appeal-refused": v4.appeal = .init(state: .refused, text: appealText, reply: "门牌和真实的楼一样。换一个门牌号就可以。")
         case "in-review":
             v4.status = .inReview
@@ -214,7 +228,9 @@ final class Studio2VersionsSampleSource: Studio2VersionsSource {
     }
 
     func withdrawAppeal(draftID: String, versionID: String) async throws {
-        if let index = list.versions.firstIndex(where: { $0.id == versionID }) { list.versions[index].appeal = nil }
+        if let index = list.versions.firstIndex(where: { $0.id == versionID }), let sent = list.versions[index].appeal {
+            list.versions[index].appeal = Studio2VersionsAppeal(state: .withdrawn, text: sent.text)
+        }
     }
 }
 #endif

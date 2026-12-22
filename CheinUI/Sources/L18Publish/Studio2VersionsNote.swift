@@ -9,7 +9,8 @@ import AppKit
 
 /// studio2-versions · 审核意见 (spec `#vr` phone 2), pushed from the version list.
 ///
-/// The reviewed text, lighter, with the rejected sentence white on black and the note right under it. Chapters without notes
+/// The reviewed text, lighter, with the marked passage white on black and the note right under it. When the text at the
+/// note's position no longer equals its quote, the quote is shown above the chapter text and nothing is marked. Chapters without notes
 /// sit in one short row. A note without a position (the server today keeps one text per version) goes above the chapters,
 /// and no sentence is marked. The primary button opens that sentence in the editor; 我不同意 opens the appeal.
 struct Studio2VersionsNoteView: View {
@@ -59,7 +60,7 @@ struct Studio2VersionsNoteView: View {
                 if !layout.loose.isEmpty { reply(version) }
                 ForEach(layout.shown, id: \.self) { index in
                     if chapters.indices.contains(index) {
-                        chapter(chapters[index], notes: layout.placed[index] ?? [], version: version)
+                        chapter(chapters[index], note: layout.notes[index], mark: layout.marks[index], version: version)
                     }
                 }
                 if !layout.quiet.isEmpty { quietRow(layout.quiet) }
@@ -82,7 +83,8 @@ struct Studio2VersionsNoteView: View {
     private func heading(_ version: Studio2VersionsVersion) -> String {
         let count = max(1, Studio2VersionsLogic.noteCount(version))
         switch version.appeal?.state {
-        case .accepted: return t("这一处不用改了", "No change needed")
+        // Accepted: the version goes back to review; it is not approved.
+        case .accepted: return t("已接受，重新审核中", "Accepted, back in review")
         case .refused: return t("还是要改 \(count) 处", "Still \(count) to change")
         default: return t("有 \(count) 处要改", "\(count) to change")
         }
@@ -92,49 +94,62 @@ struct Studio2VersionsNoteView: View {
         var parts = [t("第 \(version.number) 版", "Version \(version.number)")]
         let day = Studio2VersionsText.day(version.date, en: en)
         if !day.isEmpty { parts.append(t("\(day)审核", "reviewed \(day)")) }
-        if version.appeal?.state == .sent { parts.append(t("申诉中", "appeal sent")) }
+        switch version.appeal?.state {
+        case .sent: parts.append(t("申诉中", "appeal sent"))
+        case .withdrawn: parts.append(t("申诉已撤回", "appeal withdrawn"))
+        case .accepted: parts.append(t("重新审核中", "back in review"))
+        default: break
+        }
         return parts.joined(separator: " · ")
     }
 
-    private func chapter(_ chapter: Studio2VersionsChapterText, notes: [Studio2VersionsNote], version: Studio2VersionsVersion) -> some View {
-        let accepted = version.appeal?.state == .accepted
-        let sentence = notes.first?.sentence
-        return VStack(alignment: .leading, spacing: 10) {
+    private func chapter(_ chapter: Studio2VersionsChapterText, note: Studio2VersionsNote?, mark: Range<String.Index>?,
+                         version: Studio2VersionsVersion) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             Text(chapter.title)
                 .font(.title2.weight(.bold))
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            Text(marked(chapter.text, sentence: sentence, accepted: accepted))
+            if let note, mark == nil, let quote = note.quote, Studio2VersionsLogic.hasText(quote) {
+                // The text changed since review: quote what was reviewed, mark nothing.
+                quoteBlock(quote)
+                    .accessibilityLabel(t("审核时的原文：", "Reviewed text: ") + quote)
+            }
+            Text(marked(chapter.text, mark: mark))
                 .font(.body)
                 .lineSpacing(6)
-                .accessibilityLabel(markedLabel(chapter.text, sentence: sentence))
-            ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
+                .accessibilityLabel(markedLabel(chapter.text, mark: mark))
+            if let note {
                 bubble(note.text, by: t("审核员", "Reviewer"))
+                reply(version)
             }
-            if !notes.isEmpty { reply(version) }
         }
     }
 
-    /// The chapter text, lighter, with the reviewed sentence white on black (underlined once an appeal is accepted).
-    private func marked(_ text: String, sentence: String?, accepted: Bool) -> AttributedString {
+    private func quoteBlock(_ quote: String) -> some View {
+        Text(quote)
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .padding(.leading, 12)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Color.primary).frame(width: 2)
+            }
+    }
+
+    /// The chapter text, lighter, with the marked passage white on black.
+    private func marked(_ text: String, mark: Range<String.Index>?) -> AttributedString {
         var out = AttributedString(text)
         out.foregroundColor = Color.secondary
-        guard Studio2VersionsLogic.markRange(in: text, sentence: sentence) != nil, let sentence,
-              let mark = out.range(of: sentence) else { return out }
-        out[mark].font = Font.body.weight(.semibold)
-        if accepted {
-            out[mark].foregroundColor = Color.primary
-            out[mark].underlineStyle = Text.LineStyle.single
-        } else {
-            out[mark].foregroundColor = Studio2VersionsInk.inverse
-            out[mark].backgroundColor = Color.primary
-        }
+        guard let mark, let range = Range(mark, in: out) else { return out }
+        out[range].font = Font.body.weight(.semibold)
+        out[range].foregroundColor = Studio2VersionsInk.inverse
+        out[range].backgroundColor = Color.primary
         return out
     }
 
-    private func markedLabel(_ text: String, sentence: String?) -> String {
-        guard Studio2VersionsLogic.markRange(in: text, sentence: sentence) != nil, let sentence else { return text }
-        return text + t("。要改的句子：", ". Sentence to change: ") + sentence
+    private func markedLabel(_ text: String, mark: Range<String.Index>?) -> String {
+        guard let mark else { return text }
+        return text + t("。要改的地方：", ". To change: ") + String(text[mark])
     }
 
     private func bubble(_ text: String, by who: String) -> some View {
@@ -155,8 +170,6 @@ struct Studio2VersionsNoteView: View {
     /// The second reviewer's answer, under the note.
     @ViewBuilder private func reply(_ version: Studio2VersionsVersion) -> some View {
         switch version.appeal?.state {
-        case .accepted:
-            bubble(t("这一句可以留着。", "This sentence can stay."), by: t("另一位审核员", "Second reviewer"))
         case .refused:
             if let text = version.appeal?.reply, Studio2VersionsLogic.hasText(text) {
                 bubble(text, by: t("另一位审核员", "Second reviewer"))
@@ -196,12 +209,13 @@ struct Studio2VersionsNoteView: View {
     @ViewBuilder
     private func buttons(_ version: Studio2VersionsVersion, layout: Studio2VersionsLogic.NoteLayout) -> some View {
         let appeal = version.appeal?.state
+        // Accepted: back in review, nothing to do here. Refused or withdrawn: only 去改这一句.
         if appeal != .accepted {
             VStack(spacing: 4) {
                 Button {
                     openEditor(layout: layout, version: version)
                 } label: {
-                    Text(layout.placed.isEmpty ? t("去改", "Edit") : t("去改这一句", "Edit this sentence"))
+                    Text(layout.notes.isEmpty ? t("去改", "Edit") : t("去改这一句", "Edit this sentence"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -229,20 +243,22 @@ struct Studio2VersionsNoteView: View {
         .foregroundStyle(.secondary)
     }
 
-    /// Opens the editor at the marked sentence's chapter, or at the draft when the note has no position.
+    /// Opens the editor at the note's chapter (with its position and quote), or at the draft when no note has a chapter.
     private func openEditor(layout: Studio2VersionsLogic.NoteLayout, version: Studio2VersionsVersion) {
         var params = ["draftID": store.draftID]
         let chapters = version.chapters ?? []
-        if let index = layout.shown.first(where: { layout.placed[$0] != nil }), chapters.indices.contains(index) {
+        if let index = Studio2VersionsLogic.editTarget(layout), chapters.indices.contains(index), let note = layout.notes[index] {
             params["chapterID"] = chapters[index].id
-            if let sentence = layout.placed[index]?.first?.sentence { params["sentence"] = sentence }
+            if let start = note.start { params["start"] = String(start) }
+            if let length = note.length { params["length"] = String(length) }
+            if let quote = note.quote { params["quote"] = quote }
         }
         route = L18Route("studio2-editor", params: params)
     }
 }
 
-/// 请另一位审核员看: quotes the sentence, takes a reason that must not be empty, then shows 已提交 with 撤回申诉.
-/// Another reviewer decides; no time is promised.
+/// 请另一位审核员看: quotes the passage, takes a reason of 1–1000 code points, then shows 已提交 with 撤回申诉.
+/// Withdrawing asks first, because it uses up the version's one appeal. Another reviewer decides; no time is promised.
 struct Studio2VersionsAppealSheet: View {
     @ObservedObject var store: Studio2VersionsStore
     let versionID: String
@@ -250,6 +266,7 @@ struct Studio2VersionsAppealSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var sentTick = 0
+    @State private var confirmWithdraw = false
 
     private var en: Bool { lang == .en }
     private func t(_ zh: String, _ en: String) -> String { self.en ? en : zh }
@@ -258,7 +275,7 @@ struct Studio2VersionsAppealSheet: View {
     private var quote: String? {
         guard let version else { return nil }
         let layout = Studio2VersionsLogic.noteLayout(version)
-        return layout.shown.compactMap { layout.placed[$0]?.first?.sentence }.first
+        return layout.shown.compactMap { layout.notes[$0]?.quote }.first { Studio2VersionsLogic.hasText($0) }
     }
 
     var body: some View {
@@ -287,6 +304,12 @@ struct Studio2VersionsAppealSheet: View {
         .presentationDetents([.large])
         .interactiveDismissDisabled(store.appealBusy)
         .sensoryFeedback(.success, trigger: sentTick)
+        .alert(t("撤回申诉？", "Withdraw appeal?"), isPresented: $confirmWithdraw) {
+            Button(t("撤回", "Withdraw"), role: .destructive) { withdraw() }
+            Button(t("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(t("撤回后，这一版不能再申诉。", "After withdrawing, this version can't be appealed again."))
+        }
         .environment(\.colorScheme, .light)
     }
 
@@ -301,7 +324,7 @@ struct Studio2VersionsAppealSheet: View {
                         .overlay(alignment: .leading) {
                             Rectangle().fill(Color.primary).frame(width: 2)
                         }
-                        .accessibilityLabel(t("要改的句子：", "Sentence: ") + quote)
+                        .accessibilityLabel(t("要改的地方：", "To change: ") + quote)
                 }
             }
             Section {
@@ -309,8 +332,13 @@ struct Studio2VersionsAppealSheet: View {
                     .lineLimit(4...12)
                     .focused($focused)
             } footer: {
+                let count = Studio2VersionsLogic.appealLength(store.appealText)
                 if store.appealFailed {
                     Text(t("没能提交，再试一次", "Couldn't send. Try again."))
+                } else if count > Studio2VersionsLogic.appealLimit.upperBound {
+                    Text(t("太长了 · \(count)/1000", "Too long · \(count)/1000")).monospacedDigit()
+                } else if count >= 900 {
+                    Text(verbatim: "\(count)/1000").monospacedDigit()
                 }
             }
         }
@@ -337,7 +365,7 @@ struct Studio2VersionsAppealSheet: View {
                     .foregroundStyle(.secondary)
             }
             Button {
-                Task { _ = await store.withdrawAppeal(versionID) }
+                confirmWithdraw = true
             } label: {
                 Text(t("撤回申诉", "Withdraw appeal"))
                     .frame(minHeight: 44)
@@ -348,6 +376,15 @@ struct Studio2VersionsAppealSheet: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func withdraw() {
+        Task {
+            if await store.withdrawAppeal(versionID) {
+                dismiss()
+                AccessibilityNotification.Announcement(t("申诉已撤回", "Appeal withdrawn")).post()
+            }
+        }
     }
 
     private func send() {

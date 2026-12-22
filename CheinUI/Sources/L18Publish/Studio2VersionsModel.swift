@@ -14,16 +14,22 @@ public enum Studio2VersionsStatus: String, Sendable, Equatable {
     case inReview
 }
 
-/// One reviewer note. The server today has ONE feedback text per version and no position; `chapterID` and `sentence`
-/// are for later. A note without both is shown above the chapters, without marking a sentence.
+/// One reviewer note, at most one per chapter (draft server contract, test server only).
+/// `start` and `length` count Unicode code points (`unicodeScalars`) in the chapter's reviewed text; `quote` is the
+/// marked text as it was. A note without a position (the server today keeps ONE feedback text per version) is shown
+/// above the chapters, without marking anything.
 public struct Studio2VersionsNote: Equatable, Sendable {
     public var chapterID: String?
-    public var sentence: String?
+    public var start: Int?
+    public var length: Int?
+    public var quote: String?
     public var text: String
 
-    public init(chapterID: String? = nil, sentence: String? = nil, text: String) {
+    public init(chapterID: String? = nil, start: Int? = nil, length: Int? = nil, quote: String? = nil, text: String) {
         self.chapterID = chapterID
-        self.sentence = sentence
+        self.start = start
+        self.length = length
+        self.quote = quote
         self.text = text
     }
 }
@@ -41,10 +47,13 @@ public struct Studio2VersionsChapterText: Equatable, Sendable, Identifiable {
     }
 }
 
-/// An appeal against a returned version, decided by another reviewer. Not on the server yet: optional.
+/// An appeal against a returned version, decided by another reviewer. One per returned version: withdrawing it uses
+/// up that chance. Accepted means the version goes back to review (its status becomes `.inReview`), not approved.
+/// Not on the main server yet: optional.
 public struct Studio2VersionsAppeal: Equatable, Sendable {
     public enum State: String, Sendable, Equatable {
         case sent
+        case withdrawn
         case accepted
         case refused
     }
@@ -73,7 +82,7 @@ public struct Studio2VersionsVersion: Identifiable, Equatable, Sendable {
     public var coverURL: String?
     /// The one feedback text the server keeps per version.
     public var feedback: String?
-    /// Notes with a chapter and a sentence. Not on the server yet.
+    /// Notes with a position, one per chapter. Not on the main server yet.
     public var notes: [Studio2VersionsNote]?
     /// The reviewed text, per chapter. Not on the server yet.
     public var chapters: [Studio2VersionsChapterText]?
@@ -146,9 +155,9 @@ public protocol Studio2VersionsSource: AnyObject {
     /// Makes an older approved version the default. Groups already playing finish the version they started.
     /// Returns the list as the server now has it. Never touches the author's draft.
     func publish(draftID: String, versionID: String, reason: Studio2VersionsReason) async throws -> Studio2VersionsList
-    /// Sends one appeal for a returned version. Not on the server yet.
+    /// Sends the one appeal of a returned version (1–1000 code points). Not on the main server yet.
     func appeal(draftID: String, versionID: String, text: String) async throws -> Studio2VersionsAppeal
-    /// Withdraws a sent appeal. Not on the server yet.
+    /// Withdraws a sent appeal; the version cannot be appealed again. Not on the main server yet.
     func withdrawAppeal(draftID: String, versionID: String) async throws
 }
 
@@ -233,12 +242,18 @@ enum Studio2VersionsLogic {
         return version.status == .approved && !isLive(version, in: list)
     }
 
-    /// An appeal must say something.
-    static func appealIsValid(_ text: String) -> Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    static let appealLimit = 1...1000
+
+    /// An appeal is 1 to 1000 code points after trimming.
+    static func appealLength(_ text: String) -> Int {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
     }
 
-    /// 我不同意 is offered once per returned version, and only when the server takes appeals.
+    static func appealIsValid(_ text: String) -> Bool {
+        appealLimit.contains(appealLength(text))
+    }
+
+    /// 我不同意 is offered once per returned version (a withdrawn appeal uses it up), and only when the server takes appeals.
     static func canAppeal(_ version: Studio2VersionsVersion, in list: Studio2VersionsList) -> Bool {
         list.appealsOpen && version.status == .returned && version.appeal == nil
     }
@@ -249,55 +264,79 @@ enum Studio2VersionsLogic {
         return hasText(version.feedback) ? 1 : 0
     }
 
+    /// Where a note goes.
+    enum Placement: Equatable {
+        /// The text at `start`/`length` still equals `quote`: mark it.
+        case marked(chapter: Int, range: Range<String.Index>)
+        /// The chapter is known but the text there changed: show the quote above the chapter text, mark nothing.
+        case moved(chapter: Int)
+        /// No position: above the chapters.
+        case loose
+    }
+
+    static func placement(_ note: Studio2VersionsNote, in chapters: [Studio2VersionsChapterText]) -> Placement {
+        guard let chapterID = note.chapterID, let index = chapters.firstIndex(where: { $0.id == chapterID }) else { return .loose }
+        guard let start = note.start, let length = note.length, let quote = note.quote,
+              let range = scalarRange(in: chapters[index].text, start: start, length: length),
+              String(chapters[index].text.unicodeScalars[range]) == quote else { return .moved(chapter: index) }
+        return .marked(chapter: index, range: range)
+    }
+
+    /// `start`/`length` in code points → a range of `text`, or nil when it falls outside or splits a character.
+    static func scalarRange(in text: String, start: Int, length: Int) -> Range<String.Index>? {
+        let scalars = text.unicodeScalars
+        guard start >= 0, length > 0, start + length <= scalars.count else { return nil }
+        let lower = scalars.index(scalars.startIndex, offsetBy: start)
+        let upper = scalars.index(lower, offsetBy: length)
+        // Only mark whole characters.
+        guard lower.samePosition(in: text) != nil, upper.samePosition(in: text) != nil else { return nil }
+        return lower..<upper
+    }
+
     /// How the review note is laid out.
     struct NoteLayout: Equatable {
-        /// Notes without a usable position, shown above the chapters. The server's one feedback text lands here.
+        /// Notes without a position, shown above the chapters. The server's one feedback text lands here.
         var loose: [String]
-        /// Chapter indices whose text is shown: those with a marked sentence, or every chapter when nothing is marked.
+        /// Chapter indices whose text is shown: those with a note, or every chapter when no note has a chapter.
         var shown: [Int]
         /// Chapters without notes, in one short row. Empty when a note has no position (then it is not known).
         var quiet: [Int]
-        /// Placed notes per chapter index, in order.
-        var placed: [Int: [Studio2VersionsNote]]
+        /// The note of each chapter that has one (one per chapter; a second one for the same chapter is loose).
+        var notes: [Int: Studio2VersionsNote]
+        /// Chapters whose note still matches the text, with the range to mark.
+        var marks: [Int: Range<String.Index>]
     }
 
     static func noteLayout(_ version: Studio2VersionsVersion) -> NoteLayout {
         let chapters = version.chapters ?? []
-        var notes = version.notes ?? []
-        if notes.isEmpty, let feedback = version.feedback, hasText(feedback) {
-            notes = [Studio2VersionsNote(text: feedback)]
+        var all = version.notes ?? []
+        if all.isEmpty, let feedback = version.feedback, hasText(feedback) {
+            all = [Studio2VersionsNote(text: feedback)]
         }
-        var placed: [Int: [Studio2VersionsNote]] = [:]
+        var notes: [Int: Studio2VersionsNote] = [:]
+        var marks: [Int: Range<String.Index>] = [:]
         var loose: [String] = []
-        for note in notes {
-            if let index = placement(note, in: chapters) {
-                placed[index, default: []].append(note)
-            } else {
+        for note in all {
+            switch placement(note, in: chapters) {
+            case .marked(let index, let range) where notes[index] == nil:
+                notes[index] = note
+                marks[index] = range
+            case .moved(let index) where notes[index] == nil:
+                notes[index] = note
+            default:
                 loose.append(note.text)
             }
         }
-        let all = Array(chapters.indices)
-        if placed.isEmpty {
-            return NoteLayout(loose: loose, shown: all, quiet: [], placed: [:])
+        let every = Array(chapters.indices)
+        if notes.isEmpty {
+            return NoteLayout(loose: loose, shown: every, quiet: [], notes: [:], marks: [:])
         }
-        let shown = placed.keys.sorted()
-        let quiet = loose.isEmpty ? all.filter { placed[$0] == nil } : []
-        return NoteLayout(loose: loose, shown: shown, quiet: quiet, placed: placed)
+        let quiet = loose.isEmpty ? every.filter { notes[$0] == nil } : []
+        return NoteLayout(loose: loose, shown: notes.keys.sorted(), quiet: quiet, notes: notes, marks: marks)
     }
 
-    /// The chapter a note belongs under: it names a chapter of this version and its sentence is in that chapter's text.
-    static func placement(_ note: Studio2VersionsNote, in chapters: [Studio2VersionsChapterText]) -> Int? {
-        guard let chapterID = note.chapterID, let sentence = note.sentence, hasText(sentence),
-              let index = chapters.firstIndex(where: { $0.id == chapterID }),
-              chapters[index].text.contains(sentence) else { return nil }
-        return index
-    }
-
-    /// The range of `sentence` in `text`, for the white-on-black mark.
-    static func markRange(in text: String, sentence: String?) -> Range<String.Index>? {
-        guard let sentence, hasText(sentence) else { return nil }
-        return text.range(of: sentence)
-    }
+    /// The first chapter with a note: where 去改这一句 opens the editor.
+    static func editTarget(_ layout: NoteLayout) -> Int? { layout.shown.first { layout.notes[$0] != nil } }
 
     static func hasText(_ value: String?) -> Bool {
         guard let value else { return false }

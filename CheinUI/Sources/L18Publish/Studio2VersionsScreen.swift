@@ -281,7 +281,7 @@ struct Studio2VersionsScreen: View {
             restoreTarget = Studio2VersionsTarget(id: "v2")
         case "in-review":
             store.selectedID = "v4"
-        case "returned", "note-plain", "appeal-accepted", "appeal-refused":
+        case "returned", "note-plain", "note-moved", "appeal-withdrawn", "appeal-accepted", "appeal-refused":
             noteTarget = Studio2VersionsTarget(id: "v4")
         case "appeal", "appeal-sent":
             noteTarget = Studio2VersionsTarget(id: "v4", opensAppeal: true)

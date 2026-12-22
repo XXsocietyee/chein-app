@@ -133,6 +133,14 @@ private let chapters = [
     #expect(Studio2VersionsLogic.appealIsValid("周德明是我编的人物。"))
 }
 
+@Test func studio2VersionsAppealIsAtMost1000CodePoints() {
+    #expect(Studio2VersionsLogic.appealIsValid(String(repeating: "字", count: 1000)))
+    #expect(!Studio2VersionsLogic.appealIsValid(String(repeating: "字", count: 1001)))
+    // Counted in code points, not UTF-16 units: 1000 emoji are 2000 UTF-16 units but 1000 code points.
+    #expect(Studio2VersionsLogic.appealIsValid(String(repeating: "😀", count: 1000)))
+    #expect(Studio2VersionsLogic.appealLength("  ab  ") == 2)
+}
+
 @MainActor
 @Test func studio2VersionsStoreDoesNotSendAnEmptyAppeal() async {
     let source = Studio2VersionsTestSource(list: sampleList())
@@ -147,9 +155,24 @@ private let chapters = [
     #expect(store.version("v4")?.appeal?.state == .sent)
     // One appeal per version.
     #expect(!Studio2VersionsLogic.canAppeal(store.version("v4")!, in: store.list))
+    #expect(store.appealText.isEmpty)
+    // Withdrawing uses up the one appeal: the version reads 申诉已撤回 and 我不同意 is gone.
     #expect(await store.withdrawAppeal("v4") == true)
-    #expect(store.version("v4")?.appeal == nil)
-    #expect(store.appealText == "是虚构的。")
+    #expect(store.version("v4")?.appeal?.state == .withdrawn)
+    #expect(!Studio2VersionsLogic.canAppeal(store.version("v4")!, in: store.list))
+    store.appealText = "再试一次"
+    #expect(await store.sendAppeal("v4") == false)
+    #expect(source.appeals.count == 1)
+}
+
+@Test func studio2VersionsAcceptedAppealGoesBackToReview() {
+    // The server moves an accepted version back to review; it is never live and has no put-back.
+    var accepted = version(4, .inReview, appeal: Studio2VersionsAppeal(state: .accepted, text: "是虚构的。"))
+    accepted.feedback = "换成虚构的。"
+    let list = Studio2VersionsList(versions: [accepted, version(3, .approved)], defaultID: "v3", appealsOpen: true)
+    #expect(Studio2VersionsLogic.action(for: accepted, in: list) == .waiting)
+    #expect(Studio2VersionsLogic.badge(accepted, in: list) == .notLive)
+    #expect(!Studio2VersionsLogic.canAppeal(accepted, in: list))
 }
 
 @Test func studio2VersionsNoAppealWhenTheServerHasNone() {
@@ -159,33 +182,67 @@ private let chapters = [
 
 // MARK: the note layout and its fallback
 
-@Test func studio2VersionsPlacesANoteUnderItsSentence() {
-    let note = Studio2VersionsNote(chapterID: "c3", sentence: "周德明，四楼 402 室。", text: "换成虚构的。")
-    let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [note], chapters: chapters))
+private func note(_ chapter: Int, quote: String, text: String = "换成虚构的。") -> Studio2VersionsNote {
+    let body = chapters[chapter].text
+    let start = body.range(of: quote).map { body.unicodeScalars[..<$0.lowerBound].count } ?? 0
+    return Studio2VersionsNote(chapterID: chapters[chapter].id, start: start, length: quote.unicodeScalars.count, quote: quote, text: text)
+}
+
+@Test func studio2VersionsMarksTheNoteByCodePoints() {
+    let n = note(2, quote: "周德明，四楼 402 室。")
+    #expect(n.start == 7) // 你翻开登记簿， is 7 code points
+    let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [n], chapters: chapters))
     #expect(layout.loose.isEmpty)
     #expect(layout.shown == [2])
-    #expect(layout.placed[2] == [note])
+    #expect(layout.notes[2] == n)
     #expect(layout.quiet == [0, 1])
     let text = chapters[2].text
-    let range = Studio2VersionsLogic.markRange(in: text, sentence: note.sentence)
-    #expect(range.map { String(text[$0]) } == "周德明，四楼 402 室。")
+    #expect(layout.marks[2].map { String(text[$0]) } == "周德明，四楼 402 室。")
+    #expect(Studio2VersionsLogic.editTarget(layout) == 2)
+}
+
+@Test func studio2VersionsCountsCodePointsNotUTF16() {
+    // An emoji before the passage is 1 code point but 2 UTF-16 units; the mark must still land on the passage.
+    let text = "😀你好，周德明。"
+    let chapter = [Studio2VersionsChapterText(id: "c1", title: "一", text: text)]
+    let n = Studio2VersionsNote(chapterID: "c1", start: 4, length: 4, quote: "周德明。", text: "改。")
+    let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [n], chapters: chapter))
+    #expect(layout.marks[0].map { String(text[$0]) } == "周德明。")
+}
+
+@Test func studio2VersionsQuotesWhenTheTextMoved() {
+    // The text at the position no longer equals the quote: show the quote above the text and mark nothing.
+    var n = note(2, quote: "周德明，四楼 402 室。")
+    n.start = 3
+    let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [n], chapters: chapters))
+    #expect(layout.shown == [2])
+    #expect(layout.notes[2] == n)
+    #expect(layout.marks[2] == nil)
+    #expect(layout.loose.isEmpty)
+    // Out of range is the same.
+    n.start = 400
+    #expect(Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [n], chapters: chapters)).marks.isEmpty)
+}
+
+@Test func studio2VersionsOneNotePerChapter() {
+    let first = note(2, quote: "周德明，四楼 402 室。", text: "一")
+    let second = note(2, quote: "你翻开登记簿", text: "二")
+    let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [first, second], chapters: chapters))
+    #expect(layout.notes[2] == first)
+    #expect(layout.loose == ["二"])
+    #expect(layout.quiet.isEmpty)
 }
 
 @Test func studio2VersionsFallsBackForOneFeedbackTextWithoutPosition() {
-    // The server today: one text per version, no chapter, no sentence.
+    // The server today: one text per version, no chapter, no position.
     let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, feedback: "这里像真人的姓名。", chapters: chapters))
     #expect(layout.loose == ["这里像真人的姓名。"])
     #expect(layout.shown == [0, 1, 2]) // every chapter, nothing marked
-    #expect(layout.placed.isEmpty)
+    #expect(layout.notes.isEmpty)
+    #expect(layout.marks.isEmpty)
     #expect(layout.quiet.isEmpty) // which chapters have no notes is not known
+    #expect(Studio2VersionsLogic.editTarget(layout) == nil)
     #expect(Studio2VersionsLogic.noteCount(version(4, .returned, feedback: "这里像真人的姓名。")) == 1)
-}
-
-@Test func studio2VersionsFallsBackWhenTheSentenceIsNotInTheText() {
-    let stale = Studio2VersionsNote(chapterID: "c3", sentence: "这句不在正文里。", text: "改一下。")
-    let layout = Studio2VersionsLogic.noteLayout(version(4, .returned, notes: [stale], chapters: chapters))
-    #expect(layout.loose == ["改一下。"])
-    #expect(layout.placed.isEmpty)
     let noChapters = Studio2VersionsLogic.noteLayout(version(4, .returned, feedback: "改一下。"))
     #expect(noChapters.loose == ["改一下。"])
     #expect(noChapters.shown.isEmpty)
@@ -214,5 +271,9 @@ private final class Studio2VersionsTestSource: Studio2VersionsSource {
         return Studio2VersionsAppeal(state: .sent, text: text)
     }
 
-    func withdrawAppeal(draftID: String, versionID: String) async throws {}
+    func withdrawAppeal(draftID: String, versionID: String) async throws {
+        if let index = list.versions.firstIndex(where: { $0.id == versionID }), let sent = list.versions[index].appeal {
+            list.versions[index].appeal = Studio2VersionsAppeal(state: .withdrawn, text: sent.text)
+        }
+    }
 }
