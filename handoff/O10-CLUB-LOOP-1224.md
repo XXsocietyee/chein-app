@@ -25,7 +25,7 @@ Lane O10 · native branch `ui/pg-o10-1224` (PR into `ui/preview-1220`) · HTML p
   team (state → progress → issue, joined / gone) and VoiceOver announces it.
 - **Merchant invitations:** `L09InviteBook` — invite → accept / decline / expire, revoke by the director while
   pending, re-invite after revoke / decline / expiry; two merchants can't both take a stop; every step is appended to
-  an audit trail (actor, action, time, note). The 商家 sheet's 撤回 now goes through it and shows 邀请记录.
+  an audit trail (actor, action, time, note). The 商家 sheet's 撤回 now goes through it; the 邀请记录 section is NOT built natively until the owner approves #595.
 - **Permissions:** `L09DeskAccess.canDirect` — only owner or an admin preset holding 导演台. A guide recommendation
   (`guideRecommended`) or guide certificate never grants it, nor inviting / revoking merchants.
 - **Publishing:** `L08PublishRights` — club publishing (role 发布 permission) and personal author qualification are

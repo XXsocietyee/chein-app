@@ -140,7 +140,8 @@ struct L09DirMerchantsSheet: View {
     @State private var withdrawn: Set<String> = []
     @State private var asking: L09DirInvite?
     @State private var confirmWithdraw = false
-    /// O10: withdrawals go through the invitation rules and land in the 邀请记录 audit trail.
+    /// O10: withdrawals go through the invitation rules (audit kept in the book; the 邀请记录 section waits for
+    /// owner approval of proposal review-o10-club-loop, PR #595).
     @State private var book = L09InviteBook(invites: L09DirMerchantFixture.invites.map(\.bookEntry))
 
     private var stops: [L09DirStop] { L09DirMerchantFixture.stops }
@@ -175,14 +176,6 @@ struct L09DirMerchantsSheet: View {
                         ForEach(L09DirMerchantFixture.invites) { invite in inviteRow(invite) }
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    if !book.audit.isEmpty {
-                        label(CheinCopy(zh: "邀请记录", en: "Invitation log"))
-                        card {
-                            ForEach(Array(book.audit.reversed().enumerated()), id: \.offset) { index, entry in
-                                auditRow(entry, first: index == 0)
-                            }
-                        }
-                    }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -300,19 +293,6 @@ struct L09DirMerchantsSheet: View {
         .overlay(alignment: .top) {
             if !first { Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, CheinSpace.side) }
         }
-    }
-
-    private func auditRow(_ entry: L09InviteAudit, first: Bool) -> some View {
-        let shop = L09DirMerchantFixture.invites.first { $0.id == entry.inviteID }?.shop ?? CheinCopy(zh: "商家", en: "Merchant")
-        let time = entry.at.formatted(date: .omitted, time: .shortened)
-        let who: CheinCopy = switch entry.actor {
-        case .director: CheinCopy(zh: "你", en: "You")
-        case .merchant: shop
-        case .system: CheinCopy(zh: "系统", en: "System")
-        }
-        return row(title: CheinCopy(zh: "\(entry.action.copy.zh) · \(shop.zh)", en: "\(entry.action.copy.en) · \(shop.en)"),
-                   detail: CheinCopy(zh: "\(who.zh) · \(time)", en: "\(who.en) · \(time)"), first: first) { EmptyView() }
-            .accessibilityElement(children: .combine)
     }
 
     private func inviteRow(_ invite: L09DirInvite) -> some View {
