@@ -22,7 +22,7 @@ struct U3ImRequestsPage: View {
         if !U3ImRequestsCapability.messageRequests {
             // Covers `waiting` too: without the endpoint no request can have been sent, so a link must not draw one.
             L06Page(title: CheinCopy(zh: "私信请求", en: "Message requests"), large: false) {
-                ContentUnavailableView(CheinCopy(zh: "暂时无法查看私信请求", en: "Message requests aren't available yet").text(lang), systemImage: "tray")
+                ContentUnavailableView(CheinCopy(zh: "暂时无法查看", en: "Not available").text(lang), systemImage: "tray")
             }
         } else if state == "waiting" || state == "declined-silent" {
             // declined-silent looks exactly like waiting: the sender never learns the request was ignored.
@@ -70,7 +70,7 @@ struct U3ImRequestsInbox: View {
                             .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
                     case "error":
                         ContentUnavailableView {
-                            Label(CheinCopy(zh: "请求没能加载", en: "Couldn't load requests").text(lang), systemImage: "exclamationmark.triangle")
+                            Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "exclamationmark.triangle")
                         } actions: {
                             Button(CheinCopy(zh: "重试", en: "Retry").text(lang), action: retry)
                                 .buttonStyle(CheinButtonStyle(.primary))
@@ -97,7 +97,7 @@ struct U3ImRequestsInbox: View {
             Button(CheinCopy(zh: "举报并拉黑", en: "Report and block").text(lang), role: .destructive) { block(card) }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: { _ in
-            Text(CheinCopy(zh: "对方不会收到通知，也不能再给你发消息。", en: "They won't be notified and can't message you again.").text(lang))
+            Text(CheinCopy(zh: "对方将无法给你发消息。", en: "They won't be able to message you.").text(lang))
         }
         .task {
             guard live else { return }
@@ -134,7 +134,6 @@ struct U3ImRequestsInbox: View {
 
     private var footer: some View {
         VStack(spacing: CheinRadius.s) {
-            L06Label(CheinCopy(zh: "接受之前，对方不知道你看过", en: "They won't know you've seen it until you accept"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             Button(CheinCopy(zh: "谁可以私信我", en: "Who can message me").text(lang)) {
                 session.go("social-privacy")
             }
@@ -166,7 +165,7 @@ struct U3ImRequestsInbox: View {
     private func accept(_ card: U3ImRequestsCard) {
         _ = remove(card)
         acceptTick += 1
-        session.toast(CheinCopy(zh: "可以和\(card.name.zh)聊天了", en: "You can chat with \(card.name.en) now"), haptic: .success)
+        session.toast(CheinCopy(zh: "已接受", en: "Accepted"), haptic: .success)
     }
 
     /// 忽略 removes the request without telling the sender (4 s to take it back).
@@ -337,7 +336,7 @@ private struct U3ImRequestsDeck: View {
             VStack(spacing: CheinRadius.s - 2) {
                 Image(systemName: "checkmark")
                     .font(.chein(.largeTitle))
-                L06Label(CheinCopy(zh: "都处理完了", en: "All caught up"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                L06Label(CheinCopy(zh: "暂无请求", en: "No requests"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             .foregroundStyle(CheinColor.textSecondary)
             .opacity(queue.isEmpty ? 1 : 0)
@@ -469,7 +468,7 @@ private struct U3ImRequestsList: View {
             if cards.isEmpty {
                 VStack(spacing: CheinRadius.s - 2) {
                     Image(systemName: "checkmark").font(.chein(.largeTitle))
-                    L06Label(CheinCopy(zh: "都处理完了", en: "All caught up"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    L06Label(CheinCopy(zh: "暂无请求", en: "No requests"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
                 }
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.vertical, CheinSpace.sectionTop * 3)

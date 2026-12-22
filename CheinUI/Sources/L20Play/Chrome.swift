@@ -378,15 +378,25 @@ struct PButton: View {
         self.action = action
     }
 
+    /// QA-327: CheinButton draws a disabled button at full strength, so PButton and GateButton dim it here
+    /// (the same strength as FidEBusyButton). The reason below stays at full strength so it can be read.
+    static let disabledOpacity = 0.45
+
     @ViewBuilder var body: some View {
-        CheinButton(
-            (en == nil ? L20Copy.s(zh) : L20Copy.both(zh, en ?? zh)).text(lang),
-            kind: kind,
-            enabled: enabled,
-            disabledReason: reason.map { L20Copy.s($0).text(lang) },
-            haptic: haptic,
-            action: action
-        )
+        VStack(spacing: CheinRadius.xs / 2) {
+            CheinButton(
+                (en == nil ? L20Copy.s(zh) : L20Copy.both(zh, en ?? zh)).text(lang),
+                kind: kind,
+                enabled: enabled,
+                haptic: haptic,
+                action: action
+            )
+            .opacity(enabled ? 1 : PButton.disabledOpacity)
+            if !enabled, let reason, !reason.isEmpty {
+                Txt(reason, style: .footnote, role: .secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
 
@@ -400,21 +410,27 @@ struct GateButton: View {
     let action: () -> Void
 
     @ViewBuilder var body: some View {
-        ZStack(alignment: .top) {
-            CheinButton(
-                L20Copy.s(title).text(lang),
-                enabled: ready,
-                disabledReason: ready ? nil : L20Copy.s(missing).text(lang),
-                haptic: haptic,
-                action: action
-            )
-            .accessibilityHint(Text(ready ? "" : L20Copy.s(missing).text(lang)))
+        VStack(spacing: CheinRadius.xs / 2) {
+            ZStack(alignment: .top) {
+                CheinButton(
+                    L20Copy.s(title).text(lang),
+                    enabled: ready,
+                    haptic: haptic,
+                    action: action
+                )
+                .opacity(ready ? 1 : PButton.disabledOpacity)
+                .accessibilityHint(Text(ready ? "" : L20Copy.s(missing).text(lang)))
+                if !ready {
+                    Color.clear
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .contentShape(Rectangle())
+                        .onTapGesture { session.report(missing, haptic: .warning) }
+                        .accessibilityLabel(Text(L20Copy.s(missing).text(lang)))
+                }
+            }
             if !ready {
-                Color.clear
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .contentShape(Rectangle())
-                    .onTapGesture { session.report(missing, haptic: .warning) }
-                    .accessibilityLabel(Text(L20Copy.s(missing).text(lang)))
+                Txt(missing, style: .footnote, role: .secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

@@ -5,7 +5,12 @@ import SwiftUI
     let topic: TopicDetail
     var ticketSource: TopicClubShareLink? = nil
     @State private var countedOpen = false
+    /// Outlasts the rebuild below, so linking a phone keeps the ticket, name and promo code.
+    @StateObject private var phoneLink = TopicCheckoutLinkModel()
     var body: some View {
+        checkout.task(id: session.sessionRevision) { await phoneLink.refresh(session, topicID: topic.id) }
+    }
+    @ViewBuilder private var checkout: some View {
         if let flow = session.topicSelfPlayFlow(topic: topic) {
             TopicSelfPlaySheet(flow: flow,
                 orders: { AnyView(ProfileOrdersView(reader: session.profileReader, lifecycleCoordinator: session.orderLifecycleCoordinator)) },
@@ -24,15 +29,19 @@ import SwiftUI
                     return (try? await TopicPurchaseQuoteClient(configuration: api, transport: session.runtimeHTTPTransport).products(token: token)) ?? []
                 },
                 loadParticipant: {
+                    async let linking = session.phoneLinkOffered()
                     let phone = await session.participantBoundPhone()
                     let rows = (try? await session.participantReader.profileParticipants()) ?? []
                     let chosen = rows.first(where: \.isDefault) ?? rows.first { !$0.fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                     let name = chosen?.fullName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     let bound = phone?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let number = (bound?.isEmpty == false ? bound : nil) ?? chosen?.mobilePhone ?? ""
+                    // Where linking is offered, only the account's own number counts as linked: the server refuses any other.
+                    let saved = await linking ? nil : chosen?.mobilePhone
+                    let number = (bound?.isEmpty == false ? bound : nil) ?? saved ?? ""
                     if name.isEmpty, number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
                     return TopicPurchaseParticipant(name: name, phone: number)
-                })
+                },
+                phoneLink: phoneLink)
                 .id(session.sessionRevision)
                 .onAppear {
                     flow.ticketAttribution = ticketSource?.topicID == topic.id ? ticketSource : nil

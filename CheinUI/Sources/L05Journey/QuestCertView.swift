@@ -56,58 +56,58 @@ struct QuestCertView: View {
 // MARK: - copy
 
 enum QuestCertCopy {
-    static let title = CheinCopy(zh: "通关凭证", en: "Story stub")
-    static let onlyYou = CheinCopy(zh: "收下以后，只有你看得到", en: "Once kept, only you can see it")
-    static let onlyYouList = CheinCopy(zh: "只有你看得到", en: "Only you can see them")
-    static let hold = CheinCopy(zh: "按住收下", en: "Hold to keep")
-    static let keep = CheinCopy(zh: "收下", en: "Keep")
-    static let keepAsk = CheinCopy(zh: "收下这张票根？", en: "Keep this stub?")
-    static let saving = CheinCopy(zh: "正在收", en: "Keeping")
-    static let kept = CheinCopy(zh: "收好了", en: "Kept")
-    static let already = CheinCopy(zh: "这一局已经收过了", en: "Already kept for this run")
-    static let mine = CheinCopy(zh: "看我的票根", en: "My stubs")
-    static let unconfirmed = CheinCopy(zh: "没有确认，刷新看看", en: "Not confirmed. Refresh to check")
-    static let notOpen = CheinCopy(zh: "还没开放", en: "Not open yet")
+    static let title = CheinCopy(zh: "通关凭证", en: "Certificate")
+    static let onlyYou = CheinCopy(zh: "仅自己可见", en: "Only you")
+    static let onlyYouList = CheinCopy(zh: "仅自己可见", en: "Only you")
+    static let hold = CheinCopy(zh: "长按收藏", en: "Hold to collect")
+    static let keep = CheinCopy(zh: "收藏", en: "Collect")
+    static let keepAsk = CheinCopy(zh: "收藏这张凭证？", en: "Collect this certificate?")
+    static let saving = CheinCopy(zh: "正在收藏", en: "Collecting")
+    static let kept = CheinCopy(zh: "已收藏", en: "Collected")
+    static let already = CheinCopy(zh: "已收藏", en: "Collected")
+    static let mine = CheinCopy(zh: "我的凭证", en: "My certificates")
+    static let unconfirmed = CheinCopy(zh: "未确认", en: "Not confirmed")
+    static let notOpen = CheinCopy(zh: "暂未开放", en: "Not available yet")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let signIn = CheinCopy(zh: "登录", en: "Sign in")
-    static let signedOut = CheinCopy(zh: "登录后才能收票根", en: "Sign in to keep stubs")
-    static let failed = CheinCopy(zh: "票根没加载出来", en: "Stubs didn't load")
-    static let notFinished = CheinCopy(zh: "走完这个故事才能收", en: "Finish the story to keep it")
+    static let signedOut = CheinCopy(zh: "请先登录", en: "Sign in first")
+    static let failed = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    static let notFinished = CheinCopy(zh: "故事未完成", en: "Story not finished")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
-    static let noStubs = CheinCopy(zh: "还没有票根", en: "No stubs yet")
-    static let noneDetail = CheinCopy(zh: "走完一个故事，就能收一张", en: "Finish a story to keep one")
-    static let show = CheinCopy(zh: "给人看", en: "Show")
-    static let older = CheinCopy(zh: "看更早的", en: "Older")
-    static let removeDetail = CheinCopy(zh: "删了就找不回来，也不能再收。", en: "It can't be brought back or kept again.")
-    static let remove = CheinCopy(zh: "删掉", en: "Delete")
-    static let removed = CheinCopy(zh: "删掉了", en: "Deleted")
-    static let others = CheinCopy(zh: "别人看到的", en: "What others see")
-    static let brand = CheinCopy(zh: "城瘾 · 一张通关凭证", en: "Chein · A story stub")
-    static let finished = CheinCopy(zh: "走完了一个故事", en: "Finished a story")
-    static let revokedTitle = CheinCopy(zh: "这条链接收回了", en: "This link was taken back")
-    static let revokedLine = CheinCopy(zh: "以前发出去的也打不开了", en: "Links sent before no longer open")
-    static let expiredTitle = CheinCopy(zh: "这条链接过期了", en: "This link expired")
-    static let expiredLine = CheinCopy(zh: "已经打不开了", en: "It no longer opens")
-    static let noLink = CheinCopy(zh: "还没有链接", en: "No link yet")
+    static let noStubs = CheinCopy(zh: "暂无凭证", en: "No certificates")
+    static let show = CheinCopy(zh: "分享", en: "Share")
+    static let older = CheinCopy(zh: "加载更多", en: "Load more")
+    static let removeDetail = CheinCopy(zh: "删除后无法恢复", en: "This can't be undone")
+    static let remove = CheinCopy(zh: "删除", en: "Delete")
+    static let removed = CheinCopy(zh: "已删除", en: "Deleted")
+    static let others = CheinCopy(zh: "分享预览", en: "Preview")
+    static let brand = CheinCopy(zh: "通关凭证", en: "Certificate")
+    static let finished = CheinCopy(zh: "已通关", en: "Completed")
+    static let revokedTitle = CheinCopy(zh: "链接已撤回", en: "Link revoked")
+    static let revokedLine = CheinCopy(zh: "已分享的链接已失效", en: "Shared links no longer work")
+    static let expiredTitle = CheinCopy(zh: "链接已过期", en: "Link expired")
+    static let noLink = CheinCopy(zh: "暂无链接", en: "No link")
     /// Opens the system share sheet (which has Copy in it).
-    static let send = CheinCopy(zh: "发给别人", en: "Share")
-    static let revoke = CheinCopy(zh: "收回链接", en: "Take back link")
-    static let open = CheinCopy(zh: "开一条链接", en: "Open a link")
-    static let renew = CheinCopy(zh: "开一条新的", en: "Open a new one")
-    static let stages = CheinCopy(zh: "章走完", en: "chapters")
-    static let partners = CheinCopy(zh: "题一起解开", en: "solved together")
-    static let decisions = CheinCopy(zh: "个岔路口", en: "forks")
+    static let send = CheinCopy(zh: "发送链接", en: "Send link")
+    static let revoke = CheinCopy(zh: "撤回链接", en: "Revoke link")
+    static let open = CheinCopy(zh: "创建链接", en: "Create link")
+    static let renew = CheinCopy(zh: "重新生成", en: "New link")
+    static let stages = CheinCopy(zh: "章", en: "chapters")
+    static let partners = CheinCopy(zh: "题", en: "puzzles")
+    static let decisions = CheinCopy(zh: "个分支", en: "branches")
 
     /// "N 张票根" only when every stub is loaded; while older pages remain the count would be wrong, so 通关凭证.
     static func heading(ready: Bool, count n: Int, hasMore: Bool) -> CheinCopy {
         ready && n > 0 && !hasMore ? Self.count(n) : title
     }
-    static func count(_ n: Int) -> CheinCopy { CheinCopy(zh: "\(n) 张票根", en: n == 1 ? "1 stub" : "\(n) stubs") }
-    static func hoursLeft(_ h: Int) -> CheinCopy { CheinCopy(zh: "\(h) 小时后自动失效", en: h == 1 ? "Expires in 1 hour" : "Expires in \(h) hours") }
-    static func removeAsk(_ title: String) -> CheinCopy { CheinCopy(zh: "删掉「\(title)」？", en: "Delete “\(title)”?") }
+    static func count(_ n: Int) -> CheinCopy { CheinCopy(zh: "\(n) 张凭证", en: n == 1 ? "1 certificate" : "\(n) certificates") }
+    static func hoursLeft(_ h: Int) -> CheinCopy { CheinCopy(zh: "\(h) 小时后失效", en: h == 1 ? "Expires in 1 hour" : "Expires in \(h) hours") }
+    static func removeAsk(_ title: String) -> CheinCopy { CheinCopy(zh: "删除「\(title)」？", en: "Delete “\(title)”?") }
+    /// `X 章 · X 题 · X 个分支` (VoiceOver and the share text): the server's own numbers only.
     static func numbers(_ s: Int, _ p: Int, _ d: Int) -> CheinCopy {
-        CheinCopy(zh: "走完 \(s) 章，一起解开 \(p) 题，\(d) 个岔路口", en: "\(s) chapters, \(p) solved together, \(d) forks")
+        CheinCopy(zh: "\(s) 章 · \(p) 题 · \(d) 个分支",
+                  en: "\(s) \(s == 1 ? "chapter" : "chapters") · \(p) \(p == 1 ? "puzzle" : "puzzles") · \(d) \(d == 1 ? "branch" : "branches")")
     }
 }
 
@@ -546,8 +546,7 @@ struct QuestCertStubs: View {
             }
         case .ready:
             if store.cards.isEmpty {
-                ContentUnavailableView(QuestCertCopy.noStubs.text(lang), systemImage: "ticket",
-                                       description: Text(QuestCertCopy.noneDetail.text(lang)))
+                ContentUnavailableView(QuestCertCopy.noStubs.text(lang), systemImage: "ticket")
             } else {
                 list
             }
@@ -604,8 +603,8 @@ struct QuestCertStubs: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(Text(open ? (lang == .en ? "Pulled out" : "已抽出") : ""))
-            .accessibilityHint(Text(open ? (lang == .en ? "Push back" : "推回去") : (lang == .en ? "Pull out" : "抽出来")))
+            .accessibilityValue(Text(open ? (lang == .en ? "Expanded" : "已展开") : ""))
+            .accessibilityHint(Text(open ? (lang == .en ? "Collapse" : "收起") : (lang == .en ? "Expand" : "展开")))
 
             if open {
                 VStack(spacing: 24) {
@@ -767,7 +766,7 @@ struct QuestCertShow: View {
         switch state {
         case .open(let hours): QuestCertCopy.hoursLeft(hours)
         case .revoked: QuestCertCopy.revokedLine
-        case .expired: QuestCertCopy.expiredLine
+        case .expired: CheinCopy(zh: "", en: "")
         case .noLink: CheinCopy(zh: "", en: "")
         }
     }

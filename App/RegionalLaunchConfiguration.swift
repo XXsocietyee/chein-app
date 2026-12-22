@@ -13,7 +13,8 @@ enum RegionalLaunchConfiguration {
         if let e2e = E2ETestHostOverride.selected() {
             ReviewedAreaSwitch.installReleaseMoneyDerivation(host: e2e.reviewed?.regional.apiConfiguration?.baseURL.host)
             // F-14: requests are rewritten to TEST, which serves the topic edit-request and publish-status routes.
-            TestHostOnlyRouteAdmission.testHostActive = true
+            // QA-405: `--e2e-release-routes` keeps the TEST address but admits only what a Release build admits.
+            TestHostOnlyRouteAdmission.testHostActive = !ProcessInfo.processInfo.arguments.contains("--e2e-release-routes")
             return selectingOfficialPublicSource(e2e)
         }
         #endif

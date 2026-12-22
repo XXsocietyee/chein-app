@@ -8,7 +8,7 @@ import CheinDesign
 /// No prototype page exists for this flow, so every piece reuses the 消息 row and chat visuals (`.channel-conv`,
 /// `.channel-bubble`, the white primary capsule).
 enum L06IMRequests {
-    static let title = CheinCopy(zh: "消息请求", en: "Message requests")
+    static let title = CheinCopy(zh: "私信请求", en: "Message requests")
 
     /// The inbox entry row: same metrics as a conversation row, tray avatar, sender names as the preview,
     /// grey count badge (requests never notify).
@@ -61,7 +61,7 @@ enum L06IMRequests {
             }
             .buttonStyle(L06PressStyle())
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(CheinCopy(zh: "消息请求，\(requests.count) 条", en: "Message requests, \(requests.count)").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "私信请求，\(requests.count) 条", en: "Message requests, \(requests.count)").text(lang)))
             .accessibilityHint(Text(names))
             .accessibilityIdentifier("im.requests")
         }
@@ -69,18 +69,6 @@ enum L06IMRequests {
         private var names: String {
             let list = requests.prefix(3).map { $0.title.text(lang) }.joined(separator: lang == .zh ? "、" : ", ")
             return lang == .zh ? "\(list) 想给你发消息" : "\(list) want to message you"
-        }
-    }
-
-    /// One secondary line under the large title (R9: a label, not a paragraph).
-    @MainActor
-    struct Caption: View {
-        var body: some View {
-            L06Label(CheinCopy(zh: "接受前，对方看不到你是否已读", en: "They won't see that you've read it until you accept"), style: .subhead, color: CheinColor.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, L06BoxSwitch.top / 2)
-                .padding(.bottom, CheinRadius.s)
         }
     }
 
@@ -99,8 +87,6 @@ enum L06IMRequests {
         var body: some View {
             VStack(spacing: CheinRadius.s) {
                 L06Label(CheinCopy(zh: "\(name) 想给你发消息", en: "\(name) wants to message you"), style: .subhead, weight: .semibold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                L06Label(CheinCopy(zh: "接受后可以互发消息、图片和位置", en: "Accept to chat, share photos and locations"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                     .frame(maxWidth: .infinity)
                 Button(action: accept) {
                     L06Label(CheinCopy(zh: "接受", en: "Accept"), style: .body, weight: .semibold, color: CheinColor.primaryText, alignment: .center)
@@ -151,8 +137,8 @@ enum L06IMRequests {
                     .foregroundStyle(sent ? CheinColor.exploreQueue : CheinColor.textSecondary)
                     .accessibilityHidden(true)
                 L06Label(sent
-                         ? CheinCopy(zh: "已发送请求，对方接受后才能继续聊", en: "Request sent. You can keep chatting once they accept")
-                         : CheinCopy(zh: "你们还不是好友，可先发一条文字消息", en: "You're not connected yet. You can send one text message"),
+                         ? CheinCopy(zh: "等待对方接受", en: "Waiting for a reply")
+                         : CheinCopy(zh: "仅可发送一条文字消息", en: "One text message"),
                          style: .footnote, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .center)

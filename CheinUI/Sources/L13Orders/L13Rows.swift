@@ -61,7 +61,7 @@ enum L13ParityCopy {
     static let batchLive = CheinCopy(zh: "发放中", en: "Live")
     static let claimed = CheinCopy(zh: "已领", en: "claimed")
     static let publishedUnavailable = CheinCopy(zh: "发布的优惠券暂不可查看", en: "Published coupons aren’t available yet")
-    static let publishedUnavailableDetail = CheinCopy(zh: "请在小程序商家后台查看", en: "See them in the mini-program shop console")
+    static let publishedUnavailableDetail = CheinCopy(zh: "请在小程序商家端查看", en: "View them in the mini-program merchant app")
     static let tierTitle = CheinCopy(zh: "退款规则", en: "Refund rules")
     static let deniedTitle = CheinCopy(zh: "无权查看这笔订单", en: "You can’t view this order")
     static let deniedDetail = CheinCopy(zh: "请用下单账号登录", en: "Sign in with the account that placed it")

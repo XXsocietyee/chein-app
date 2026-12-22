@@ -11,8 +11,6 @@ import Foundation
 public enum Studio2TestIssue: String, Sendable, CaseIterable, Equatable {
     case noPlace
     case noText
-    case puzzleNoQuestion
-    case puzzleNoAnswer
     case forkNowhere
     case unreachable
 
@@ -30,19 +28,17 @@ public struct Studio2TestProblem: Sendable, Equatable {
 public struct Studio2TestPassage: Sendable, Equatable {
     public let index: Int
     public let chapterID: String
-    public let hadPuzzle: Bool
-    public let hints: Int
-    public let wrong: Int
-    /// A photo or scan puzzle the author marked as passed: nothing judged it.
-    public let unchecked: Bool
-    public let points: Int
+    /// The chapter has a gameplay template.
+    public let hadGame: Bool
+    /// The author skipped the template in this run (完成 otherwise).
+    public let skipped: Bool
     /// Metres walked to this chapter's place (0 without a place).
     public let legMetres: Double
     /// The same leg along the street grid (`Studio2Place.walkMetres(to:)`): what the route length adds up.
     public let walkMetres: Double
     /// The leg began at the simulated start, not at a place of the story: it is not part of the route.
     public let fromSimulatedStart: Bool
-    /// Estimate: walk at `walkMetresPerMinute`, read, and `puzzleMinutes` for a puzzle.
+    /// Estimate: walk at `walkMetresPerMinute`, read, and the template's minutes (`gameMinutes` when unknown).
     public let minutes: Int
 }
 
@@ -60,6 +56,11 @@ public struct Studio2TestReport: Sendable, Equatable {
     public let problems: [Studio2TestProblem]
     public let passages: [Studio2TestPassage]
 
+    /// 已完成: templates played to the end in this run.
+    public var completed: Int { passages.filter { $0.hadGame && !$0.skipped }.count }
+    /// 已跳过: templates the author skipped.
+    public var skipped: Int { passages.filter { $0.hadGame && $0.skipped }.count }
+
     /// Chapters that still need work before the story can be submitted.
     public var chaptersToFix: Int { problems.count }
 }
@@ -70,24 +71,23 @@ public struct Studio2TestEngine: Sendable, Equatable {
         case gate
         /// 模拟到达 is moving the avatar along the line.
         case walking
-        /// The chapter's text and its puzzle.
+        /// The chapter's text, and its gameplay card with 开始.
         case story
-        /// The puzzle was answered (or marked as passed).
+        /// The template is being played: 完成 or 跳过.
+        case playing
+        /// The template was completed or skipped (or the chapter has none and was read).
         case solved
         /// The chapter ends in a fork: pick a way.
         case choosing
         case finished
     }
 
-    /// Points. The native play code has no points rule (the server scores a real run); these follow the approved
-    /// play page: 当前最高 100 解谜分, 10 fewer for each hint seen.
-    public static let fullPoints = 100
-    public static let hintCost = 10
     /// The simulated start, this far from chapter 1's place. A test never reads the real location.
     public static let startMetres = 320
     public static let walkMetresPerMinute = 80
     public static let readCharactersPerMinute = 300
-    public static let puzzleMinutes = 3
+    /// A template without a known length.
+    public static let gameMinutes = 3
 
     public let draft: Studio2Draft
     public let problems: [Studio2TestProblem]
@@ -97,10 +97,8 @@ public struct Studio2TestEngine: Sendable, Equatable {
     public private(set) var distance = 0
     /// Metres from where the walk starts to the current place.
     public private(set) var leg: Double = 0
-    public private(set) var hintsShown = 0
-    public private(set) var wrongAnswers = 0
-    public private(set) var lastAnswerWrong = false
-    public private(set) var unchecked = false
+    /// The template of this chapter was skipped in this run.
+    public private(set) var skipped = false
     public private(set) var passages: [Studio2TestPassage] = []
     public private(set) var clues: [Studio2TestClue] = []
     /// Where the current walk starts: the last place visited, nil for the simulated start.
@@ -125,13 +123,9 @@ public struct Studio2TestEngine: Sendable, Equatable {
 
     public var isEmpty: Bool { draft.chapters.isEmpty }
     public var chapter: Studio2Chapter? { draft.chapters.indices.contains(index) ? draft.chapters[index] : nil }
-    public var puzzle: Studio2Puzzle? { chapter.flatMap(Self.puzzle(in:)) }
+    /// The chapter's gameplay template (its first one).
+    public var game: Studio2GameRef? { chapter.flatMap(Self.game(in:)) }
     public var fork: [Studio2Choice]? { chapter.flatMap(Self.fork(in:)) }
-    public var maxPoints: Int { Self.maxPoints(hints: hintsShown) }
-    public var shownHints: [String] { Array((puzzle?.hints ?? []).prefix(hintsShown)) }
-    public var hasMoreHints: Bool { hintsShown < (puzzle?.hints.count ?? 0) }
-    /// Photo and scan puzzles cannot be judged on a test run.
-    public var needsMark: Bool { puzzle.map { $0.kind == .photo || $0.kind == .scan } ?? false }
     public func isPassed(_ index: Int) -> Bool { passages.contains { $0.index == index } }
     /// After this chapter, is there another one to go to (without a fork)?
     public var hasNext: Bool { fork == nil && index + 1 < draft.chapters.count }
@@ -164,39 +158,30 @@ public struct Studio2TestEngine: Sendable, Equatable {
         }
     }
 
-    /// 看提示: the next hint, and the highest possible points drop.
-    @discardableResult
-    public mutating func revealHint() -> String? {
-        guard phase == .story, let puzzle, hintsShown < puzzle.hints.count else { return nil }
-        hintsShown += 1
-        return puzzle.hints[hintsShown - 1]
+    /// 开始: the template starts. The template itself is played in the games section's player; a test run only
+    /// records whether the author went through it.
+    public mutating func startGame() {
+        guard phase == .story, game != nil else { return }
+        phase = .playing
     }
 
-    /// Text and choice puzzles. A wrong answer stays on the chapter.
-    @discardableResult
-    public mutating func submit(_ answer: String) -> Bool {
-        guard phase == .story, let puzzle, puzzle.kind == .text || puzzle.kind == .choice else { return false }
-        if Self.accepts(puzzle, answer) {
-            lastAnswerWrong = false
-            phase = .solved
-            return true
-        }
-        wrongAnswers += 1
-        lastAnswerWrong = true
-        return false
+    /// 完成.
+    public mutating func completeGame() {
+        guard phase == .playing else { return }
+        skipped = false
+        phase = .solved
     }
 
-    /// Photo and scan puzzles: the author marks the step as passed; the report counts it as unchecked.
-    public mutating func markPassed() {
-        guard phase == .story, needsMark else { return }
-        unchecked = true
-        lastAnswerWrong = false
+    /// 跳过.
+    public mutating func skipGame() {
+        guard phase == .story || phase == .playing, game != nil else { return }
+        skipped = true
         phase = .solved
     }
 
     /// Leaves the chapter: to its fork, the next chapter, or the report.
     public mutating func advance() {
-        guard phase == .solved || (phase == .story && puzzle == nil) else { return }
+        guard phase == .solved || (phase == .story && game == nil) else { return }
         if fork != nil {
             phase = .choosing
             return
@@ -207,7 +192,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
     }
 
     public mutating func choose(_ choice: Int) {
-        guard phase == .choosing || (phase == .story && puzzle == nil), let fork, fork.indices.contains(choice) else { return }
+        guard phase == .choosing || (phase == .story && game == nil), let fork, fork.indices.contains(choice) else { return }
         finishChapter()
         guard let target = fork[choice].chapterID, let next = draft.chapters.firstIndex(where: { $0.id == target }) else {
             phase = .finished
@@ -244,10 +229,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
     private mutating func enter(_ target: Int) {
         index = target
         entry &+= 1
-        hintsShown = 0
-        wrongAnswers = 0
-        lastAnswerWrong = false
-        unchecked = false
+        skipped = false
         let chapter = draft.chapters[target]
         if let place = chapter.place {
             // The one studio2 distance (`Studio2Account.swift`), so this route matches the editor's.
@@ -270,16 +252,13 @@ public struct Studio2TestEngine: Sendable, Equatable {
 
     private mutating func finishChapter() {
         guard let chapter else { return }
-        let hadPuzzle = puzzle != nil
+        let hadGame = game != nil
         passages.removeAll { $0.index == index }
         passages.append(Studio2TestPassage(
             index: index,
             chapterID: chapter.id,
-            hadPuzzle: hadPuzzle,
-            hints: hintsShown,
-            wrong: wrongAnswers,
-            unchecked: unchecked,
-            points: hadPuzzle && !unchecked ? maxPoints : 0,
+            hadGame: hadGame,
+            skipped: hadGame && skipped,
             legMetres: leg,
             walkMetres: walkLeg,
             fromSimulatedStart: legFromSimulatedStart,
@@ -290,32 +269,8 @@ public struct Studio2TestEngine: Sendable, Equatable {
 
     // MARK: Rules
 
-    public static func maxPoints(hints: Int) -> Int { max(0, fullPoints - hintCost * max(0, hints)) }
-
-    /// Trimmed, inner spaces collapsed, full-width folded to half-width, case ignored.
-    public static func normalized(_ text: String) -> String {
-        var scalars = String.UnicodeScalarView()
-        for scalar in text.unicodeScalars {
-            switch scalar.value {
-            case 0xFF01...0xFF5E: scalars.append(Unicode.Scalar(scalar.value - 0xFEE0) ?? scalar)
-            case 0x3000: scalars.append(" ")
-            default: scalars.append(scalar)
-            }
-        }
-        return String(scalars)
-            .lowercased()
-            .split(whereSeparator: { $0.isWhitespace })
-            .joined(separator: " ")
-    }
-
-    public static func accepts(_ puzzle: Studio2Puzzle, _ answer: String) -> Bool {
-        let given = normalized(answer)
-        guard !given.isEmpty else { return false }
-        return puzzle.answers.contains { normalized($0) == given }
-    }
-
-    public static func puzzle(in chapter: Studio2Chapter) -> Studio2Puzzle? {
-        for case let .puzzle(puzzle) in chapter.blocks { return puzzle }
+    public static func game(in chapter: Studio2Chapter) -> Studio2GameRef? {
+        for case let .game(game) in chapter.blocks { return game }
         return nil
     }
 
@@ -329,6 +284,8 @@ public struct Studio2TestEngine: Sendable, Equatable {
         case .text(let paragraph): return paragraph.runs.map(\.text).joined()
         case .dialogue(_, let line): return line
         case .clue(_, let body): return body
+        // A puzzle saved before 22 Dec reads as its question (nothing writes a puzzle any more).
+        case .puzzle(let puzzle): return puzzle.question
         default: return ""
         }
     }
@@ -357,13 +314,6 @@ public struct Studio2TestEngine: Sendable, Equatable {
             var issues: [Studio2TestIssue] = []
             if chapter.place == nil { issues.append(.noPlace) }
             if !hasText(chapter) { issues.append(.noText) }
-            if let puzzle = puzzle(in: chapter) {
-                if puzzle.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.puzzleNoQuestion) }
-                if puzzle.kind == .text || puzzle.kind == .choice,
-                   !puzzle.answers.contains(where: { !normalized($0).isEmpty }) {
-                    issues.append(.puzzleNoAnswer)
-                }
-            }
             if let fork = fork(in: chapter), fork.isEmpty || fork.contains(where: { $0.chapterID.map { !ids.contains($0) } ?? true }) {
                 issues.append(.forkNowhere)
             }
@@ -376,7 +326,7 @@ public struct Studio2TestEngine: Sendable, Equatable {
         let characters = chapter.blocks.reduce(0) { $0 + text(of: $1).count }
         let walk = leg / Double(walkMetresPerMinute)
         let read = Double(characters) / Double(readCharactersPerMinute)
-        let solve = Double(puzzle(in: chapter) == nil ? 0 : puzzleMinutes)
+        let solve = Double(game(in: chapter).map { $0.minutes ?? gameMinutes } ?? 0)
         return max(1, Int((walk + read + solve).rounded(.up)))
     }
 }

@@ -30,6 +30,8 @@ struct PostComposeView: View {
     @State private var editing = false
     @State private var phase = "normal"
     @State private var signInResume: String?
+    /// Whose text and pictures these are. A draft is saved, read and removed for this account only.
+    @State private var owner: Int?
     @State private var status: String?
     @State private var confirmDiscard = false
     @State private var guideline: L06PostComposeGuideline?
@@ -59,6 +61,8 @@ struct PostComposeView: View {
     private var liveData: (any L06MessagesData)? { L06Live.data }
     private var liveRegistered: Bool { liveData != nil }
     private var signedIn: Bool { liveData?.isSignedIn ?? (me != nil) }
+    /// 0 = the sample pages, which have no account; nil = nobody is signed in, so nothing is saved.
+    private var account: Int? { liveRegistered ? liveData?.accountID : 0 }
     private var dirty: Bool { L06PostComposeRules.isDirty(text: text, photoCount: photos.count) }
     private var canPublish: Bool { L06PostComposeRules.canSubmit(text: text, photoCount: photos.count, editing: editing) }
     private var busy: Bool { phase == "submitting" }
@@ -99,12 +103,11 @@ struct PostComposeView: View {
         ) {
             if !editing {
                 Button(CheinCopy(zh: "存草稿", en: "Save draft").text(lang)) {
-                    L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload))
-                    closeComposer()
+                    if keepDraft() { closeComposer() }
                 }
             }
             Button(CheinCopy(zh: "放弃", en: "Discard").text(lang), role: .destructive) {
-                if !editing { L06PostComposeDraftStore.clear() }
+                if !editing { dropDraft() }
                 closeComposer()
             }
             Button(CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang), role: .cancel) {}
@@ -130,7 +133,11 @@ struct PostComposeView: View {
             matching: .images
         )
         .onAppear(perform: seed)
-        .cheinResumesAfterSignIn($signInResume) { phase = $0 }
+        .cheinResumesAfterSignIn($signInResume) { next in
+            guard claim() else { return }
+            phase = next
+            restoreDraft()
+        }
         .onDisappear {
             submission?.cancel()
             liveData?.cancelPost()
@@ -337,8 +344,46 @@ struct PostComposeView: View {
             session.bump(.warning)
             return
         }
-        L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload))
-        session.toast("已存草稿", "Draft saved")
+        if keepDraft() { session.toast("已存草稿", "Draft saved") }
+    }
+
+    /// False, with the reason on the page, when the draft could not be written.
+    private func keepDraft() -> Bool {
+        if let owner, L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload), account: owner) { return true }
+        status = CheinCopy(zh: "草稿保存失败", en: "Couldn't save the draft").text(lang)
+        session.bump(.warning)
+        return false
+    }
+
+    private func dropDraft() {
+        if let owner { L06PostComposeDraftStore.clear(account: owner) }
+    }
+
+    /// The signed-in account takes the page. What another account wrote is kept as that account's draft and leaves the
+    /// page. False when the page closes, because it was editing the other account's post.
+    private func claim() -> Bool {
+        let now = account
+        let before = owner
+        owner = now
+        guard let before, before != now else { return true }
+        if editing {
+            closeComposer()
+            return false
+        }
+        if dirty { _ = L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload), account: before) }
+        composeAgain()
+        visibility = 0
+        guideline = nil
+        return true
+    }
+
+    /// V17: a saved draft comes back in a fresh composer (never into an edit).
+    private func restoreDraft() {
+        guard !editing, phase == "normal", text.isEmpty, photos.isEmpty, let owner,
+              let draft = L06PostComposeDraftStore.load(account: owner) else { return }
+        text = draft.text
+        photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
+        status = CheinCopy(zh: "已恢复上次保存的草稿", en: "Restored your saved draft").text(lang)
     }
 
     private var done: some View {
@@ -387,6 +432,7 @@ struct PostComposeView: View {
                 phase = "signed-out"
                 return
             }
+            guard claim() else { return }
             if let raw = route.params["edit"], let id = Int(raw), id > 0, let data = liveData {
                 editing = true
                 seedLiveEdit(id, data: data)
@@ -394,18 +440,15 @@ struct PostComposeView: View {
         } else if route.state == "signed-out" {
             phase = "signed-out"
             return
+        } else {
+            owner = account
         }
         // The prototype maps draft → f-filled and submitting → f-loading; those two only seed samples in previews.
         if Self.kitStates.contains(route.state), route.state.hasPrefix("f-") || samples {
             seedKitState(route.state)
             return
         }
-        // V17: a saved draft comes back in a fresh composer (never into an edit).
-        if !editing, phase == "normal", text.isEmpty, photos.isEmpty, let draft = L06PostComposeDraftStore.load() {
-            text = draft.text
-            photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
-            status = CheinCopy(zh: "已恢复上次保存的草稿", en: "Restored your saved draft").text(lang)
-        }
+        restoreDraft()
         if route.params["photo"] == "1", photos.isEmpty {
             photoPickerPresented = true
         }
@@ -596,7 +639,7 @@ struct PostComposeView: View {
             submission = nil
             switch result {
             case .published, .underReview:
-                if !wasEditing { L06PostComposeDraftStore.clear() }
+                if !wasEditing { dropDraft() }
                 if wasEditing {
                     closeComposer()
                     return
@@ -659,9 +702,14 @@ private struct L06ComposePickedPhoto: Identifiable {
     }
 }
 
-/// V17: one saved composer draft (text + picked pictures) per device, kept in Application Support until it is
-/// published, discarded, or replaced by the next 存草稿.
+/// V17: one saved composer draft (text + picked pictures) per account, kept in Application Support until it is
+/// published, discarded, or replaced by the next 存草稿. `PostComposeDrafts/<account id>/draft.json` is the layout
+/// `DeletedAccountLocalData` removes for a deleted account.
 enum L06PostComposeDraftStore {
+    static let folder = "PostComposeDrafts"
+    /// The file of earlier builds held one draft for the whole phone and does not say whose it is. It is removed, never read.
+    static let sharedFile = "chein-post-compose-draft.json"
+
     private struct Stored: Codable {
         var text: String
         var images: [Picture]
@@ -673,32 +721,47 @@ enum L06PostComposeDraftStore {
         let images: [L06PostComposeImage]
     }
 
-    private static var url: URL? {
-        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        return base.appendingPathComponent("chein-post-compose-draft.json")
+    /// `root`: tests only. nil = Application Support.
+    private static func base(_ root: URL?) -> URL? {
+        guard let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        try? FileManager.default.removeItem(at: base.appendingPathComponent(sharedFile))
+        return base
     }
 
-    static func save(text: String, images: [L06PostComposeImage]) {
-        guard let url else { return }
+    private static func file(_ account: Int, _ root: URL?) -> URL? {
+        base(root)?.appendingPathComponent(folder, isDirectory: true)
+            .appendingPathComponent(String(account), isDirectory: true)
+            .appendingPathComponent("draft.json")
+    }
+
+    /// False when the draft is not on the phone.
+    static func save(text: String, images: [L06PostComposeImage], account: Int, root: URL? = nil) -> Bool {
+        guard let url = file(account, root) else { return false }
         let stored = Stored(text: text, images: images.map { Stored.Picture(data: $0.data, mimeType: $0.mimeType) })
-        guard let data = try? JSONEncoder().encode(stored) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        #if os(iOS)
-        try? data.write(to: url, options: [.atomic, .completeFileProtection])
-        #else
-        try? data.write(to: url, options: [.atomic])
-        #endif
+        do {
+            let data = try JSONEncoder().encode(stored)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            #if os(iOS)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            #else
+            try data.write(to: url, options: [.atomic])
+            #endif
+            return true
+        } catch {
+            return false
+        }
     }
 
-    static func load() -> Draft? {
-        guard let url, let data = try? Data(contentsOf: url), let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
+    static func load(account: Int, root: URL? = nil) -> Draft? {
+        guard let url = file(account, root), let data = try? Data(contentsOf: url),
+              let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
         let images = stored.images.prefix(L06PostComposeRules.maxPhotos).map { L06PostComposeImage(data: $0.data, mimeType: $0.mimeType) }
         guard !stored.text.isEmpty || !images.isEmpty else { return nil }
         return Draft(text: stored.text, images: Array(images))
     }
 
-    static func clear() {
-        guard let url else { return }
-        try? FileManager.default.removeItem(at: url)
+    static func clear(account: Int, root: URL? = nil) {
+        guard let url = file(account, root) else { return }
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 }

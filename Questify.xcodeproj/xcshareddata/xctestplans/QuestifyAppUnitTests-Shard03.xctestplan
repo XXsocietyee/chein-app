@@ -41,6 +41,7 @@
         "Adapt5ModerationEndpointTests",
         "Adapt5PasswordLoginOffTests",
         "Adapt6PublisherCancelTests",
+        "AppSessionPhoneLinkTests",
         "AppStoreSubmissionReadinessSectionViewTests",
         "ApplePassAppTests",
         "ApprovedReleaseAuthorPresentationTests",

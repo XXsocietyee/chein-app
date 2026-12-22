@@ -86,14 +86,14 @@ struct LeadGroupStopView: View {
         .cheinHaptic(.heavy, trigger: holdTick)
         .cheinHaptic(stopped ? .success : .error, trigger: resultTick)
         .confirmationDialog(
-            CheinCopy(zh: "让全队停下？", en: "Stop the whole group?").text(lang),
+            CheinCopy(zh: "停止全队？", en: "Stop everyone?").text(lang),
             isPresented: $confirming,
             titleVisibility: .visible
         ) {
-            Button(CheinCopy(zh: "全队停下", en: "Stop everyone").text(lang), role: .destructive) { send() }
+            Button(CheinCopy(zh: "停止全队", en: "Stop everyone").text(lang), role: .destructive) { send() }
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
         } message: {
-            Text(CheinCopy(zh: "「原地等我」会发给 \(store.total) 个人", en: "“Wait where you are” goes to \(store.total) people").text(lang))
+            Text(CheinCopy(zh: "发送给 \(store.total) 人", en: "Sends to \(store.total) people").text(lang))
         }
         .onAppear { if holding { progress = 0.55 } }
         .leadGroupKeepsAwake()
@@ -104,16 +104,15 @@ struct LeadGroupStopView: View {
     private var titles: (String, String) {
         switch store.stop {
         case .ready:
-            return progress > 0
-                ? (CheinCopy(zh: "按住", en: "Hold").text(lang), CheinCopy(zh: "松开就取消", en: "Let go to cancel").text(lang))
-                : (confirmsInstead ? CheinCopy(zh: "全队停下", en: "Stop all").text(lang) : CheinCopy(zh: "按住", en: "Hold").text(lang),
-                   confirmsInstead ? CheinCopy(zh: "轻点确认", en: "Tap to confirm").text(lang) : CheinCopy(zh: "全队停下", en: "Stop everyone").text(lang))
+            // What the circle does stays visible; 长按 is how, as the small line (confirm mode has no hold).
+            return (CheinCopy(zh: "停止全队", en: "Stop everyone").text(lang),
+                    confirmsInstead ? "" : CheinCopy(zh: "长按", en: "Hold").text(lang))
         case .sending:
-            return (CheinCopy(zh: "正在发", en: "Sending").text(lang), "")
+            return (CheinCopy(zh: "发送中", en: "Sending").text(lang), "")
         case .stopped(let at, _):
-            return (CheinCopy(zh: "停下了", en: "Stopped").text(lang), at)
+            return (CheinCopy(zh: "已停止", en: "Stopped").text(lang), at)
         case .failed:
-            return (CheinCopy(zh: "没发出去", en: "Not sent").text(lang), "")
+            return (CheinCopy(zh: "发送失败", en: "Failed to send").text(lang), "")
         }
     }
 
@@ -151,7 +150,7 @@ struct LeadGroupStopView: View {
         } else if confirmsInstead {
             Button { confirming = true } label: { face }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(CheinCopy(zh: "全队停下", en: "Stop everyone").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "停止全队", en: "Stop everyone").text(lang)))
                 .accessibilityHint(Text(CheinCopy(zh: "会先问一次", en: "Asks to confirm first").text(lang)))
         } else {
             face
@@ -172,7 +171,7 @@ struct LeadGroupStopView: View {
                     }
                 })
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(CheinCopy(zh: "按住 0.8 秒，全队停下", en: "Hold 0.8 seconds to stop everyone").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "长按停止全队", en: "Hold to stop everyone").text(lang)))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { confirming = true }
         }
@@ -184,13 +183,13 @@ struct LeadGroupStopView: View {
         let text: String
         switch store.stop {
         case .ready, .sending:
-            text = CheinCopy(zh: "「原地等我」会发给 \(store.total) 个人", en: "“Wait where you are” goes to \(store.total) people").text(lang)
+            text = CheinCopy(zh: "发送给 \(store.total) 人", en: "Sends to \(store.total) people").text(lang)
         case .stopped(_, let recipients):
             text = recipients.map { n in
-                CheinCopy(zh: "「原地等我」已发给 \(n) 个人", en: "“Wait where you are” went to \(n) people").text(lang)
-            } ?? CheinCopy(zh: "「原地等我」已发出", en: "“Wait where you are” was sent").text(lang)
+                CheinCopy(zh: "已发送 \(n) 人", en: "Sent to \(n)").text(lang)
+            } ?? CheinCopy(zh: "已发送", en: "Sent").text(lang)
         case .failed:
-            text = CheinCopy(zh: "消息没发出去\n先大声喊大家停下", en: "The message was not sent.\nCall out to the group now.").text(lang)
+            text = CheinCopy(zh: "请当面通知队员", en: "Tell the group in person").text(lang)
         }
         return Text(text)
             .font(.chein(.body))
@@ -215,7 +214,7 @@ struct LeadGroupStopView: View {
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 .environment(\.colorScheme, .light)
                 if resumeFailed {
-                    Text(CheinCopy(zh: "「继续走」没发出去，再试一次", en: "“Walk on” was not sent. Try again.").text(lang))
+                    Text(CheinCopy(zh: "发送失败，请重试", en: "Failed. Try again").text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(ink2)
                         .multilineTextAlignment(.center)
@@ -225,7 +224,7 @@ struct LeadGroupStopView: View {
             Button {
                 send()
             } label: {
-                Text(CheinCopy(zh: "再发一次", en: "Send again").text(lang))
+                Text(CheinCopy(zh: "重试", en: "Try again").text(lang))
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
         case .ready, .sending:
@@ -265,10 +264,8 @@ struct LeadGroupStopView: View {
                            detail: CheinCopy(zh: "俱乐部值班", en: "Club duty phone").text(lang), phone: phone)
             } else {
                 HStack {
-                    Text(CheinCopy(zh: "没有值班电话", en: "No duty phone").text(lang))
-                    Spacer(minLength: 8)
-                    Text(CheinCopy(zh: "俱乐部没留", en: "Club left none").text(lang))
-                        .font(.chein(.subhead))
+                    Text(CheinCopy(zh: "无值班电话", en: "No duty phone").text(lang))
+                    Spacer(minLength: 0)
                 }
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textTertiary)

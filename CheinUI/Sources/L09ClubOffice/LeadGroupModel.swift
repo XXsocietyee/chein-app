@@ -168,20 +168,17 @@ public struct LeadGroupRoll: Sendable, Equatable {
         !people.isEmpty && missing(count).isEmpty
     }
 
-    /// The one line under the number: 一个个点 · 没到：a、b、c 等 N 人 · 人齐了.
+    /// The one line under the number: 未到：a、b、c 等 N 人 · 已到齐.
     public func missingLine(_ count: LeadGroupCount, lang: CheinLang) -> String {
         let gone = missing(count)
-        if gone.count == people.count, !people.isEmpty {
-            return CheinCopy(zh: "一个个点", en: "Tap each person").text(lang)
-        }
-        if gone.isEmpty { return CheinCopy(zh: "人齐了", en: "Everyone is here").text(lang) }
+        if gone.isEmpty { return CheinCopy(zh: "已到齐", en: "All here").text(lang) }
         let names = gone.prefix(3).map(\.name)
         if lang == .en {
             let list = names.joined(separator: ", ")
-            return gone.count > 3 ? "Missing: \(list) and \(gone.count - 3) more" : "Missing: \(list)"
+            return gone.count > 3 ? "Not here: \(list) and \(gone.count - 3) more" : "Not here: \(list)"
         }
         let list = names.joined(separator: "、")
-        return gone.count > 3 ? "没到：\(list) 等 \(gone.count) 人" : "没到：\(list)"
+        return gone.count > 3 ? "未到：\(list) 等 \(gone.count) 人" : "未到：\(list)"
     }
 }
 

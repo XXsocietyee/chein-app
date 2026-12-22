@@ -70,9 +70,11 @@ struct U3InviteResumePage: View {
                 .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            L01Text(subtitle)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
+            if let subtitle {
+                L01Text(subtitle)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -81,27 +83,26 @@ struct U3InviteResumePage: View {
 
     private var title: CheinCopy {
         switch model.phase {
-        case .empty, .reading: CheinCopy(zh: "有人邀请你吗", en: "Did someone invite you?")
-        case .found, .joining: CheinCopy(zh: "找到了", en: "Found it")
-        case .alreadyJoined: CheinCopy(zh: "你已经在小队里了", en: "You’re already on this team")
-        case .full: CheinCopy(zh: "小队满了", en: "This team is full")
-        case .expired: CheinCopy(zh: "这个邀请过期了", en: "This invitation has expired")
-        case .notOurs: CheinCopy(zh: "这不是城瘾的邀请", en: "That isn’t a Chein invitation")
-        case .error: CheinCopy(zh: "没连上网络", en: "Couldn’t connect")
+        case .empty, .reading: CheinCopy(zh: "粘贴邀请链接", en: "Paste your invitation link")
+        case .found, .joining: CheinCopy(zh: "已找到邀请", en: "Invitation found")
+        case .alreadyJoined: CheinCopy(zh: "已加入该小队", en: "Already on this team")
+        case .full: CheinCopy(zh: "小队已满", en: "Team is full")
+        case .expired: CheinCopy(zh: "邀请已过期", en: "Invitation expired")
+        case .notOurs: CheinCopy(zh: "无效的邀请链接", en: "Invalid invitation link")
+        case .error: CheinCopy(zh: "没有网络连接", en: "No internet connection")
         }
     }
 
-    private var subtitle: CheinCopy {
+    /// What was found, or who to ask for a new invitation. The other states say it all in the title.
+    private var subtitle: CheinCopy? {
         switch model.phase {
-        case .empty, .reading: return CheinCopy(zh: "把收到的链接贴在这里", en: "Paste the link you got here")
+        case .empty, .reading, .notOurs, .error: return nil
         case .found(let invite), .joining(let invite), .alreadyJoined(let invite): return U3InviteResumeCopy.detail(invite.detail)
         case .full(let invite):
-            return CheinCopy(zh: "请\(invite.inviter)再开一队", en: "Ask \(invite.inviter) to start another")
+            return CheinCopy(zh: "请联系\(invite.inviter)", en: "Contact \(invite.inviter)")
         case .expired(let inviter):
-            guard let inviter, !inviter.isEmpty else { return CheinCopy(zh: "请对方再发一个", en: "Ask them to send a new one") }
-            return CheinCopy(zh: "请\(inviter)再发一个", en: "Ask \(inviter) to send a new one")
-        case .notOurs: return CheinCopy(zh: "再贴一次试试", en: "Try pasting again")
-        case .error: return CheinCopy(zh: "贴的内容还在，重试一下", en: "Your paste is kept. Try again.")
+            guard let inviter, !inviter.isEmpty else { return CheinCopy(zh: "请对方重新发送", en: "Ask for a new invitation") }
+            return CheinCopy(zh: "请\(inviter)重新发送", en: "Ask \(inviter) for a new invitation")
         }
     }
 
@@ -122,7 +123,7 @@ struct U3InviteResumePage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(4)
-                    .accessibilityLabel(L01Text.string(CheinCopy(zh: "贴进来的文字", en: "Pasted text"), lang) + ", " + model.pasted)
+                    .accessibilityLabel(L01Text.string(CheinCopy(zh: "已粘贴的内容", en: "Pasted text"), lang) + ", " + model.pasted)
                 Button {
                     Task { await model.retry() }
                 } label: {
@@ -138,7 +139,7 @@ struct U3InviteResumePage: View {
                 .buttonBorderShape(.capsule)
                 .labelStyle(.titleAndIcon)
                 .tint(CheinColor.strong)
-                .accessibilityHint(L01Text.string(CheinCopy(zh: "粘贴收到的邀请链接", en: "Pastes the invitation link you got"), lang))
+                .accessibilityHint(L01Text.string(CheinCopy(zh: "粘贴邀请链接", en: "Pastes the invitation link"), lang))
             }
         }
         .padding(.horizontal, U3InviteResumeMetrics.faceInset)
@@ -180,7 +181,7 @@ struct U3InviteResumePage: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L01Text.string(U3InviteResumeCopy.who(invite), lang) + ", " + U3InviteResumeCopy.what(invite))
-            .accessibilityHint(L01Text.string(CheinCopy(zh: "翻回去，贴另一个链接", en: "Turns the card back to paste another link"), lang))
+            .accessibilityHint(L01Text.string(CheinCopy(zh: "粘贴其他链接", en: "Paste another link"), lang))
         } else {
             CheinColor.surface.clipShape(CheinRadius.continuous(U3InviteResumeMetrics.cardRadius))
         }
@@ -195,7 +196,7 @@ struct U3InviteResumePage: View {
                 L01Button(title: U3InviteResumeCopy.go(invite.link.kind), enabled: !isJoining) { accept() }
                 laterButton
             case .alreadyJoined:
-                L01Button(title: CheinCopy(zh: "进入小队", en: "Open team"), enabled: !isJoining) { accept() }
+                L01Button(title: CheinCopy(zh: "查看小队", en: "View team"), enabled: !isJoining) { accept() }
                 laterButton
             default:
                 L01Button(title: CheinCopy(zh: "没有邀请", en: "No invitation"), kind: .secondary, haptic: .light) { noInvitation() }
@@ -237,7 +238,7 @@ struct U3InviteResumePage: View {
             let before = model.phase
             guard let target = await model.accept() else {
                 if model.phase == before, before.invite != nil, service != nil {
-                    session.toast(CheinCopy(zh: "没能打开，稍后再试", en: "Couldn’t open it. Try again later."))
+                    session.toast(CheinCopy(zh: "打开失败，请稍后重试", en: "Couldn’t open. Try again later."))
                 }
                 return
             }
@@ -253,9 +254,9 @@ struct U3InviteResumePage: View {
             Task { @MainActor in
                 // Say where it is only once the server has it.
                 if await service.keep(invite) {
-                    session.toast(CheinCopy(zh: "邀请在 消息 › 通知 里", en: "Saved in Messages › Notifications"))
+                    session.toast(CheinCopy(zh: "已保存到消息", en: "Saved in Messages"))
                 } else {
-                    session.toast(CheinCopy(zh: "没能保存这个邀请", en: "Couldn’t save this invitation"))
+                    session.toast(CheinCopy(zh: "保存失败", en: "Couldn’t save"))
                 }
             }
         } else {
@@ -384,9 +385,9 @@ enum U3InviteResumeCopy {
 
     static func who(_ invite: U3InviteResumeInvite) -> CheinCopy {
         switch invite.link.kind {
-        case .team: CheinCopy(zh: "\(invite.inviter)叫你一起走", en: "\(invite.inviter) wants you on the team")
-        case .event: CheinCopy(zh: "\(invite.inviter)叫你一起去", en: "\(invite.inviter) invited you")
-        case .theme: CheinCopy(zh: "\(invite.inviter)发给你一个主题", en: "\(invite.inviter) sent you a theme")
+        case .team: CheinCopy(zh: "\(invite.inviter)邀请你加入小队", en: "\(invite.inviter) invited you to a team")
+        case .event: CheinCopy(zh: "\(invite.inviter)邀请你参加活动", en: "\(invite.inviter) invited you to an event")
+        case .theme: CheinCopy(zh: "\(invite.inviter)分享了主题", en: "\(invite.inviter) shared a theme")
         }
     }
 
@@ -399,8 +400,8 @@ enum U3InviteResumeCopy {
     static func go(_ kind: U3InviteResumeLink.Kind) -> CheinCopy {
         switch kind {
         case .team: CheinCopy(zh: "加入小队", en: "Join team")
-        case .event: CheinCopy(zh: "去看活动", en: "See event")
-        case .theme: CheinCopy(zh: "打开主题", en: "Open theme")
+        case .event: CheinCopy(zh: "查看活动", en: "View event")
+        case .theme: CheinCopy(zh: "查看主题", en: "View theme")
         }
     }
 }

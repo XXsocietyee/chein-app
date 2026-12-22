@@ -220,6 +220,14 @@ final class AuthChannelCoordinatorTests: XCTestCase {
         XCTAssertEqual(enabled.state.issue, .appleIncomplete); XCTAssertFalse(enabled.state.isWorking)
         XCTAssertTrue(service.calls.isEmpty)
     }
+    /// QA-343: the sign-in page keeps these off the phone field and the code boxes.
+    func testOnlyAppleIssuesAreMarkedAsApple() {
+        let apple: [AuthChannelIssue] = [.appleNotConfigured, .appleMissingCredential, .appleIncomplete, .appleFailed]
+        for issue in apple { XCTAssertTrue(issue.isApple) }
+        let others: [AuthChannelIssue] = [.invalidPhone, .invalidCode, .codeRejected, .rateLimited, .notConfigured, .rejected,
+                                          .unauthorized, .network, .smsOutcomeUnknown, .storage, .upgradeRequired]
+        for issue in others { XCTAssertFalse(issue.isApple) }
+    }
     func testAppleExchangeReadbackAndDuplicateCompletion() async throws {
         let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service, apple: true)
         let attempt = try XCTUnwrap(coordinator.beginAppleAuthorization())

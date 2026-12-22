@@ -690,6 +690,14 @@ final class L14Session: ObservableObject {
         return invoice.issued ?? L14Copy.fallbackIssued
     }
 
+    /// Support sheet phone row: the system call prompt; where the device cannot call, the number goes on the clipboard.
+    func callSupport() {
+        dismissSheets()
+        CheinSupportLine.call { [weak self] in
+            self?.copyText(CheinSupportLine.digits, outcome: L14Copy.callUnavailable)
+        }
+    }
+
     func copyText(_ text: String, outcome: CheinCopy) {
         #if canImport(UIKit)
         UIPasteboard.general.string = text
