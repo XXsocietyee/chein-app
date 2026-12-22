@@ -71,6 +71,9 @@ struct TemplateEditorScreen: View {
     /// Live, opened from a story: parts the server's template has no place for (优惠券, tools other than 语音讲解,
     /// 备用答案, 题干音频) are not offered; the save's own check stays as a safety net.
     private var storyLive: Bool { liveBuild && fromStory }
+    /// Live: the signed-in account the local copy belongs to.
+    private var account: String? { liveBuild ? CheinData.resolve(Studio2Account.self)?.id() : nil }
+    @State private var restored = false
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -201,6 +204,12 @@ struct TemplateEditorScreen: View {
             await openFreshPicker()
         }
         .task { if liveBuild, serverCats.isEmpty { await loadCategories() } }
+        .onAppear(perform: restoreLocalCopy)
+        .onChange(of: draft) { _, now in
+            // Live: every change is kept on this device until the server confirmed the save.
+            guard storyLive, restored, dirty, let account else { return }
+            EditorLocalCopy.save(now, account: account)
+        }
         .accessibilityIdentifier(opened ?? "template-editor")
         .navigationTitle(kitForm || ["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
         // The kit form draws its own large title (CheinFormHeader); the bar stays inline above it.
@@ -2197,6 +2206,20 @@ struct TemplateEditorScreen: View {
         return form
     }
 
+    /// Live, from a story: the form left on this device by this account (the app closed in the middle) comes back.
+    private func restoreLocalCopy() {
+        guard !restored else { return }
+        restored = true
+        guard storyLive, live == "normal", let account, let kept = EditorLocalCopy.load(account: account) else { return }
+        draft = kept
+        dirty = true
+        gameOpened = true
+    }
+
+    private func clearLocalCopy() {
+        if let account { EditorLocalCopy.clear(account: account) }
+    }
+
     /// Live: opens the system photo picker for one picture slot.
     private func pickPhoto(_ target: EditorPhotoTarget) {
         guard !locked else { return }
@@ -2252,6 +2275,7 @@ struct TemplateEditorScreen: View {
         case let .saved(id, title, cover, _, _, status):
             outcome = nil
             dirty = false
+            clearLocalCopy()
             if mode == .story, !savedOnly, let templateCreated {
                 // Called once, after the server confirmed the save; then the editor leaves.
                 CheinData.resolve(L18PublishData.self)?.l18EndTemplateVisit(visit)
@@ -2434,6 +2458,7 @@ struct TemplateEditorScreen: View {
                     leave()
                 case .discard:
                     // ACTS.discard: ED = freshED(); P.nav.pop()
+                    clearLocalCopy()
                     draft = EditorDraft()
                     dirty = false
                     errors = [:]
@@ -3374,6 +3399,39 @@ private struct PreviewPlay: Equatable {
     }
 }
 
+/// Live: the form kept on this device per account until the server confirmed its save (closing the app in the
+/// middle loses nothing). One file per account in Application Support; photos picked but not yet uploaded are not
+/// kept (their slot comes back empty).
+private enum EditorLocalCopy {
+    private static func file(_ account: String) -> URL? {
+        guard !account.isEmpty, account.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }),
+              let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appendingPathComponent("l18-template-editor", isDirectory: true).appendingPathComponent(account + ".json")
+    }
+
+    static func load(account: String) -> EditorDraft? {
+        guard let url = file(account), let bytes = try? Data(contentsOf: url),
+              var draft = try? JSONDecoder().decode(EditorDraft.self, from: bytes) else { return nil }
+        func kept(_ path: String) -> String { EditorPicked.isPicked(path) ? "" : path }
+        draft.cover = kept(draft.cover)
+        draft.qImg = kept(draft.qImg)
+        draft.medalImg = kept(draft.medalImg)
+        for index in draft.beats.indices { draft.beats[index].images = draft.beats[index].images.filter { !EditorPicked.isPicked($0) } }
+        return draft
+    }
+
+    static func save(_ draft: EditorDraft, account: String) {
+        guard let url = file(account), let bytes = try? JSONEncoder().encode(draft) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? bytes.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    static func clear(account: String) {
+        guard let url = file(account) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
 /// Live: the picture slot the system photo picker fills.
 private enum EditorPhotoTarget: Equatable {
     case cover, question, medal
@@ -3485,25 +3543,25 @@ private enum EditorOverlay: Identifiable, Equatable {
     }
 }
 
-private struct EditorOption: Identifiable, Equatable {
+private struct EditorOption: Identifiable, Equatable, Codable {
     var id = UUID()
     var text = ""
     var ok = false
 }
 
-private struct EditorRule: Identifiable, Equatable {
+private struct EditorRule: Identifiable, Equatable, Codable {
     var id = UUID()
     var text = ""
 }
 
-private struct EditorBeat: Identifiable, Equatable {
+private struct EditorBeat: Identifiable, Equatable, Codable {
     var id = UUID()
     var text = ""
     var tag = ""
     var images: [String] = []
 }
 
-private struct EditorDraft: Equatable {
+private struct EditorDraft: Equatable, Codable {
     var title = ""
     var cover = ""
     var desc = ""
