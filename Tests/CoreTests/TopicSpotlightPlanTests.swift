@@ -46,6 +46,58 @@ final class TopicSpotlightPlanTests: XCTestCase {
         XCTAssertEqual(TopicSpotlightPlan.records(rows, hidden: [2]).map(\.id), [1])
     }
 
+    // MARK: club members-only themes
+
+    func testThemeWithoutClubGoesIn() throws {
+        XCTAssertNotNil(TopicSpotlightPlan.record(try row(#"{"id":1,"name":"A"}"#)))
+        XCTAssertNotNil(TopicSpotlightPlan.record(try row(#"{"id":1,"name":"A","clubId":0}"#)))
+    }
+
+    func testClubThemeWithoutMarkStaysOut() throws {
+        let summary = try row(#"{"id":1,"name":"A","clubId":7}"#)
+        XCTAssertNil(summary.clubMemberOnly, "an absent mark stays nil, never 0")
+        XCTAssertNil(TopicSpotlightPlan.record(summary))
+    }
+
+    func testClubThemeMarkedPublicGoesIn() throws {
+        XCTAssertNotNil(TopicSpotlightPlan.record(try row(#"{"id":1,"name":"A","clubId":7,"clubMemberOnly":0}"#)))
+    }
+
+    func testClubThemeMarkedMembersOnlyStaysOut() throws {
+        XCTAssertNil(TopicSpotlightPlan.record(try row(#"{"id":1,"name":"A","clubId":7,"clubMemberOnly":1}"#)))
+        XCTAssertNil(TopicSpotlightPlan.record(try row(#"{"id":1,"name":"A","clubId":"7","clubMemberOnly":"1"}"#)))
+    }
+
+    func testThemeNowMembersOnlyIsRemovedAtOnceOnPageOneOfThree() throws {
+        // Signed-in read: the member sees the club theme 2, now marked members-only.
+        let member = try [row(#"{"id":1,"name":"A","isLike":1}"#), row(#"{"id":2,"name":"B","clubId":7,"clubMemberOnly":1,"isLike":1}"#)]
+        // Guest read: the server sends the same row with the same mark.
+        let guest = try [row(#"{"id":1,"name":"A"}"#), row(#"{"id":2,"name":"B","clubId":7,"clubMemberOnly":1}"#)]
+        for rows in [member, guest] {
+            let old = TopicSpotlightState(language: "zh", records: [record(1, "A"), record(2, "B"), record(9, "Later page")])
+            var pass = TopicSpotlightPass()
+            pass.accept(page: 1, TopicSpotlightPlan.page(rows), hasMore: true)
+            let change = try XCTUnwrap(TopicSpotlightPlan.change(from: old, pass: pass, language: "zh"))
+            XCTAssertEqual(change.remove, [2])
+            XCTAssertEqual(Set(change.state?.records.map(\.id) ?? []), [1, 9], "a theme not read yet still stays")
+        }
+    }
+
+    func testPageRemembersLeftOutIDs() throws {
+        let rows = try [row(#"{"id":1,"name":"A"}"#), row(#"{"id":2,"name":"B","clubId":7}"#), row(#"{"id":3,"name":"C"}"#)]
+        let page = TopicSpotlightPlan.page(rows, hidden: [3])
+        XCTAssertEqual(page.records.map(\.id), [1])
+        XCTAssertEqual(page.readIDs, [1, 2, 3])
+    }
+
+    func testLeftOutOnOnePageIsNotBroughtBackByALaterPage() throws {
+        var pass = TopicSpotlightPass()
+        pass.accept(page: 1, TopicSpotlightPlan.page(try [row(#"{"id":2,"name":"B","clubId":7,"clubMemberOnly":1}"#)]), hasMore: true)
+        pass.accept(page: 2, TopicSpotlightPlan.page(try [row(#"{"id":2,"name":"B"}"#)]), hasMore: false)
+        XCTAssertEqual(pass.records, [])
+        XCTAssertEqual(pass.readIDs, [2])
+    }
+
     // MARK: identity
 
     func testIdentifierIsTheThemeIDOnly() {

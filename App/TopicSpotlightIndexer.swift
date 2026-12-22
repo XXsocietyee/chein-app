@@ -9,8 +9,10 @@ import UniformTypeIdentifiers
 ///
 /// - Source: only the public theme list pages the app already read (`L02DiscoverLive.l02FeedPage(kind: .topic)` hands
 ///   them over). No request of its own; a cover goes in only when its bytes are already in `URLCache.shared`.
-/// - What: title, city, one short line, cover (`TopicSpotlightPlan.record`). Nothing about the member, so sign-out
-///   and account change leave the index as it is.
+/// - What: title, city, one short line, cover (`TopicSpotlightPlan.record`), and only for themes any visitor may
+///   see: no club, or `clubMemberOnly == 0` from the server. A club's members-only theme (or a club theme without the
+///   mark) never goes in, and one read but left out is removed at once. The rule is the same for every account and
+///   for guests, so what is indexed stays valid after sign-out or an account change.
 /// - One source for both systems: every theme is ONE `CSSearchableItem` whose identifier comes from the theme id
 ///   alone (`TopicSpotlightPlan.identifier`). On iOS 18 the same item also carries the `IndexedEntity`
 ///   (`associateAppEntity`), so an entity and a plain item for one theme can never both exist.
@@ -66,7 +68,7 @@ import UniformTypeIdentifiers
             if case .topic(let topic) = item { return topic }
             return nil
         }
-        pass.accept(page: page, records: TopicSpotlightPlan.records(rows), hasMore: hasMore)
+        pass.accept(page: page, TopicSpotlightPlan.page(rows), hasMore: hasMore)
         let snapshot = pass, language = language
         enqueue { old in TopicSpotlightPlan.change(from: old, pass: snapshot, language: language) }
     }
@@ -189,7 +191,7 @@ enum TopicSpotlightWriter {
     }
 }
 
-/// What the index holds, saved next to the app's other caches (public theme text only, no account data).
+/// What the index holds, saved next to the app's other caches (text of themes any visitor may see, no account data).
 enum TopicSpotlightStore {
     private static var url: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?

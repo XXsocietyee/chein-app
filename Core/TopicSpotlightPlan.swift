@@ -3,8 +3,11 @@ import Foundation
 // sys-spotlight (ui-1, 12-22): which public themes go into iPhone search, and what changes in the index.
 // Pure values only: no CoreSpotlight, no network, no account. `App/TopicSpotlightIndexer.swift` applies the result.
 //
-// Privacy: a record holds only what any visitor sees on the public theme list (title, city, one short line, cover
-// URL). Nothing about the member (likes, tickets, teams, walks, messages) is read here, so sign-out changes nothing.
+// Privacy: the list a signed-in member reads also carries themes a club shows only to its members. Such a theme is
+// never indexed: a row goes in only when it has no club, or the server marks it `clubMemberOnly == 0`. A club theme
+// without that mark stays out (never guessed). So the index holds only what any visitor may see (title, city, one
+// short line, cover URL), the same for every account and for guests; nothing about the member (likes, tickets,
+// teams, walks, messages) is read. A theme read but left out is removed from the index at once.
 
 /// One theme as it appears in iPhone search. The theme id is the only identifier.
 public struct TopicSpotlightRecord: Codable, Equatable, Hashable, Sendable, Identifiable {
@@ -23,10 +26,23 @@ public struct TopicSpotlightRecord: Codable, Equatable, Hashable, Sendable, Iden
     }
 }
 
-/// The themes read from the public list since its last first page. `complete` is true once the server said there is
-/// no further page, so a theme that is not in `records` is really gone from the list.
+/// One list page split into what goes in and every theme id the page held (also the ones left out).
+public struct TopicSpotlightPage: Equatable, Sendable {
+    public let records: [TopicSpotlightRecord]
+    public let readIDs: Set<Int>
+
+    public init(records: [TopicSpotlightRecord], readIDs: Set<Int> = []) {
+        self.records = records
+        self.readIDs = readIDs.union(records.map(\.id))
+    }
+}
+
+/// The themes read from the list since its last first page. `complete` is true once the server said there is
+/// no further page, so a theme that is not in `records` is really gone from the list. `readIDs` holds every theme
+/// id read in this pass, including the ones left out, so a theme now left out is removed at once.
 public struct TopicSpotlightPass: Equatable, Sendable {
     public private(set) var records: [TopicSpotlightRecord] = []
+    public private(set) var readIDs: Set<Int> = []
     public private(set) var complete = false
     public private(set) var started = false
     private var nextPage = 1
@@ -35,15 +51,21 @@ public struct TopicSpotlightPass: Equatable, Sendable {
 
     /// A list page as the app read it. Page 1 starts a new pass; a page out of order is ignored.
     public mutating func accept(page: Int, records rows: [TopicSpotlightRecord], hasMore: Bool) {
+        accept(page: page, TopicSpotlightPage(records: rows), hasMore: hasMore)
+    }
+
+    public mutating func accept(page: Int, _ read: TopicSpotlightPage, hasMore: Bool) {
         if page == 1 {
             records = []
+            readIDs = []
             complete = false
             started = true
             nextPage = 1
         }
         guard started, page == nextPage else { return }
         var seen = Set(records.map(\.id))
-        records += rows.filter { seen.insert($0.id).inserted }
+        records += read.records.filter { !readIDs.contains($0.id) && seen.insert($0.id).inserted }
+        readIDs.formUnion(read.readIDs)
         complete = !hasMore
         nextPage = page + 1
     }
@@ -92,21 +114,38 @@ public enum TopicSpotlightPlan {
 
     // MARK: filter
 
-    /// The record for one public list row, nil when the row has no id or no title.
+    /// True when any visitor may see the theme: no club, or the server marks it not members-only (`0`).
+    /// A club theme without the mark is treated as members-only.
+    public static func isPublic(_ row: TopicSummary) -> Bool {
+        row.clubID == nil || row.clubMemberOnly == 0
+    }
+
+    /// The record for one list row, nil when the row is not public, has no id or has no title.
     public static func record(_ row: TopicSummary) -> TopicSpotlightRecord? {
-        guard row.id > 0, let title = present(row.name) else { return nil }
+        guard row.id > 0, isPublic(row), let title = present(row.name) else { return nil }
         let city = present(row.feedFacts.cityName) ?? present(row.feedFacts.city)
         let line = shortLine(row.introduction) ?? shortLine(row.feedFacts.subtitle)
         return TopicSpotlightRecord(id: row.id, title: title, city: city, line: line, coverURL: webURL(row.imageURL))
     }
 
-    /// Records for one page, in list order, each theme once. `hidden` holds the themes the app does not show.
+    /// Records for one page, in list order, each theme once. `hidden` holds the themes the app does not show
+    /// (nothing passes any yet: the app has no such rule today).
     public static func records(_ rows: [TopicSummary], hidden: Set<Int> = []) -> [TopicSpotlightRecord] {
+        page(rows, hidden: hidden).records
+    }
+
+    /// One page: the records that go in, and every theme id read (left-out ones included, so they are removed).
+    public static func page(_ rows: [TopicSummary], hidden: Set<Int> = []) -> TopicSpotlightPage {
         var seen = Set<Int>()
-        return rows.compactMap { row in
-            guard !hidden.contains(row.id), let record = record(row), seen.insert(record.id).inserted else { return nil }
-            return record
+        var read = Set<Int>()
+        var records: [TopicSpotlightRecord] = []
+        for row in rows where row.id > 0 {
+            read.insert(row.id)
+            // The first row for an id decides; a repeated row cannot bring back a theme left out.
+            guard seen.insert(row.id).inserted, !hidden.contains(row.id), let record = record(row) else { continue }
+            records.append(record)
         }
+        return TopicSpotlightPage(records: records, readIDs: read)
     }
 
     // MARK: digest
@@ -131,14 +170,14 @@ public enum TopicSpotlightPlan {
 
     /// The change after a list read, nil when the index already matches (same digest, nothing to remove).
     /// While the pass is not complete, indexed themes that were not read yet stay: they may be on a later page.
+    /// A theme read in this pass but left out (members-only, hidden) is removed at once.
     public static func change(from old: TopicSpotlightState?, pass: TopicSpotlightPass,
                               language: String) -> TopicSpotlightChange? {
         guard pass.started else { return nil }
         let oldRecords = old?.records ?? []
         var next = pass.records
         if !pass.complete {
-            let read = Set(next.map(\.id))
-            next += oldRecords.filter { !read.contains($0.id) }
+            next += oldRecords.filter { !pass.readIDs.contains($0.id) }
         }
         let state = TopicSpotlightState(language: language, records: next)
         let keep = Set(next.map(\.id))
