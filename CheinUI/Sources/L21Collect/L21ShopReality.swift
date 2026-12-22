@@ -156,6 +156,8 @@ struct L21ShopStand: View {
     let turnable: Bool
     @State private var yaw: Double = -0.45
     @State private var dragStart: Double?
+    /// Decided once per drag: true turns the object, false leaves the drag to the scroll view around the stand.
+    @State private var dragTurns: Bool?
     @State private var loaded = false
     @State private var failed = false
     @Environment(\.cheinLang) private var lang
@@ -178,7 +180,9 @@ struct L21ShopStand: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(turn, including: turnable && !outline ? .all : .subviews)
+        // Simultaneous, so a mostly vertical drag that starts on the stand still scrolls the page around it; only a
+        // mostly horizontal one turns the object.
+        .simultaneousGesture(turn, including: turnable && !outline ? .all : .subviews)
         .accessibilityElement()
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(.isImage)
@@ -190,6 +194,11 @@ struct L21ShopStand: View {
             @unknown default: break
             }
         }
+    }
+
+    /// A drag turns the object only when it is mostly horizontal.
+    static func turns(width: CGFloat, height: CGFloat) -> Bool {
+        abs(width) > abs(height) * 1.2
     }
 
     private var label: String {
@@ -225,14 +234,20 @@ struct L21ShopStand: View {
     }
 
     private var turn: some Gesture {
-        DragGesture(minimumDistance: 2)
+        DragGesture(minimumDistance: 8)
             .onChanged { value in
+                if dragTurns == nil {
+                    dragTurns = L21ShopStand.turns(width: value.translation.width, height: value.translation.height)
+                }
+                guard dragTurns == true else { return }
                 if dragStart == nil { dragStart = yaw }
                 yaw = (dragStart ?? yaw) + value.translation.width * 0.011
             }
             .onEnded { value in
+                let turned = dragTurns == true
                 dragStart = nil
-                guard !reduceMotion else { return }
+                dragTurns = nil
+                guard turned, !reduceMotion else { return }
                 // let go and it runs out a little
                 withAnimation(.easeOut(duration: 0.6)) { yaw += (value.predictedEndTranslation.width - value.translation.width) * 0.004 }
             }
