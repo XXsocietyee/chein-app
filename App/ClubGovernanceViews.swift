@@ -2283,7 +2283,7 @@ struct ClubGovernanceReadView: View {
             // (K8 banner, 准备总览, director tools, 排行榜), only where topic-manage-stats grants canDirect.
             if let activityID = scope.activityID, canDirect {
                 topicOpsTimeRow(activityID: activityID, sessions: value["activityList"].array ?? [], ended: topicDisplay.state == .ended)
-                ClubTopicDirectorEmbeddedMount(activityID: activityID, topicID: scope.topicID)
+                ClubTopicDirectorEmbeddedMount(activityID: activityID, topicID: scope.topicID, clubID: scope.clubID)
             }
             // pp3 (MP topic-detail wxml:311-313): sessionHint (暂无场次 when the primary is 去开场) and the paymentNotice
             // (CLB-r11-topic-detail-02, index.js:465 paidSessionsBlocked) are page notes after the director block.

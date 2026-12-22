@@ -25,6 +25,9 @@ public struct JourneyRoleProjection: Equatable {
     public let otherRoleLabel: String?
     /// Every other role's label for an assigned member (empty for SOLO).
     public let otherRoleLabels: [String]
+    /// r17 L15 complementary clues: present when the node marks each view as a required piece. With fewer members
+    /// than roles the server sends this member several pieces (own role first); others' pieces never arrive.
+    public let fragments: JourneyRoleFragments?
     public init?(encounter: PlayWireValue, expectedNodeID: Int) throws {
         guard encounter.object != nil else { throw PlayExperienceError.malformed }
         guard encounter["roleView"] != .null else { return nil }
@@ -38,10 +41,12 @@ public struct JourneyRoleProjection: Equatable {
         if raw["roleMissing"]?.bool == true {
             // A contradictory response never exposes either side, even when it includes content.
             guard rows.isEmpty, raw["role"] == nil || raw["role"] == .null else { throw PlayExperienceError.malformed }
-            assignment = .missing; views = []; roleLabel = nil; otherRoleLabel = nil; otherRoleLabels = []; return
+            assignment = .missing; views = []; roleLabel = nil; otherRoleLabel = nil; otherRoleLabels = []; fragments = nil; return
         }
         guard let role = raw["role"]?.text, let assignment = Assignment(rawValue: role), assignment != .missing else { throw PlayExperienceError.malformed }
-        guard assignment == .solo ? (2...Self.roleIDs.count).contains(rows.count) : rows.count == 1 else { throw PlayExperienceError.malformed }
+        let pieces = try Self.fragments(raw["requiredFragments"])
+        guard assignment == .solo ? (2...Self.roleIDs.count).contains(rows.count)
+                : rows.count == 1 || (pieces != nil && (1...Self.roleIDs.count).contains(rows.count)) else { throw PlayExperienceError.malformed }
         func text(_ value: PlayWireValue?, required: Bool = false) throws -> String {
             if value == nil || value == .null { guard !required else { throw PlayExperienceError.malformed }; return "" }
             guard let value = value?.text, value.utf16.count <= 200,
@@ -66,8 +71,8 @@ public struct JourneyRoleProjection: Equatable {
             }
             parsed.append(.init(roleID: id, label: try label(fields["label"]), title: try text(fields["title"]), body: try text(fields["body"]), items: details))
         }
-        if assignment != .solo { guard parsed.count == 1, ids == [role] else { throw PlayExperienceError.malformed } }
-        self.assignment = assignment; views = parsed
+        if assignment != .solo { guard parsed.first?.roleID == role, parsed.count == 1 || pieces != nil else { throw PlayExperienceError.malformed } }
+        self.assignment = assignment; views = parsed; fragments = pieces
         if assignment == .solo {
             roleLabel = nil; otherRoleLabel = nil; otherRoleLabels = []
         } else {
@@ -81,4 +86,17 @@ public struct JourneyRoleProjection: Equatable {
             otherRoleLabels = others.isEmpty ? (otherRoleLabel.map { [$0] } ?? []) : others
         }
     }
+    /// `requiredFragments: {total, held}`; absent or null is the legacy shape.
+    static func fragments(_ value: PlayWireValue?) throws -> JourneyRoleFragments? {
+        guard let value, value != .null else { return nil }
+        guard let total = value["total"].integer, let held = value["held"].integer,
+              (2...roleIDs.count).contains(total), (1...total).contains(held) else { throw PlayExperienceError.malformed }
+        return JourneyRoleFragments(total: total, held: held)
+    }
+}
+
+/// One encounter read for the station's team layer: the role card and the meeting point.
+public struct JourneyTeamBeat: Equatable {
+    public let role: JourneyRoleProjection?
+    public let rendezvous: JourneyRendezvous?
 }

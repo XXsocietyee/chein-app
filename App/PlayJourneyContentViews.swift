@@ -11,9 +11,9 @@ import SwiftUI
         }
     }
     @ViewBuilder private var journeyProblem: some View {
-        if model.visible, let problem = model.problem {
+        if model.visible, !model.waitingForTeam, let problem = model.problem {
             journeyCheckSection(problem)
-        } else if model.problem != nil && !model.nodeDone {
+        } else if model.problem != nil && !model.nodeDone && !model.waitingForTeam {
             Button("journey.check.title") { model.reopen() }.accessibilityIdentifier("journey.check.reopen")
         }
     }
