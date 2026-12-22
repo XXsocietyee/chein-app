@@ -47,16 +47,24 @@ public final class URLSessionTransport: HTTPMetadataTransport {
     public func sendWithHeaders(_ request: URLRequest) async throws -> (data: Data, status: Int, headers: [String: String]) {
         let outgoing = ChinaReviewedRouteAdaptation.adapt(request) ?? request
         try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(outgoing)
-        // PERF-1224: identical GETs share one in-flight request and a 2 s memory copy; a write fences them on both sides.
+        // PERF-1224: identical GETs share one in-flight request and a 2 s memory copy; any write drops the copies.
         guard let key = HTTPGetCoalescer.Key(outgoing) else {
-            return try await HTTPWriteFence.around(outgoing) { try await perform(outgoing) }
+            return try await HTTPGetCoalescer.aroundWrite(outgoing) { try await perform(outgoing) }
         }
-        let shared = try await HTTPGetCoalescer.shared.response(
-            for: key, reuseRecent: outgoing.cachePolicy == .useProtocolCachePolicy
-        ) { [self] in
-            let (data, status, headers) = try await self.perform(outgoing)
-            return HTTPGetCoalescer.Response(data: data, status: status, headers: headers)
+        let shared: HTTPGetCoalescer.Response
+        do {
+            shared = try await HTTPGetCoalescer.shared.response(
+                for: key, reuseRecent: outgoing.cachePolicy == .useProtocolCachePolicy
+            ) { [self] in
+                let (data, status, headers) = try await self.perform(outgoing)
+                return HTTPGetCoalescer.Response(data: data, status: status, headers: headers)
+            }
+        } catch is CancellationError {
+            // A caller that leaves a shared request sees the same error a cancelled URLSession request gives.
+            throw URLError(.cancelled)
         }
+        // A caller cancelled while sharing another's request still sees the cancellation it would have seen before.
+        if Task.isCancelled { throw URLError(.cancelled) }
         return (shared.data, shared.status, shared.headers)
     }
 

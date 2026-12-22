@@ -3,56 +3,19 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// PERF-1224: every request that can change server state passes this fence when it starts and again when it ends.
-/// `HTTPGetCoalescer` only shares or reuses a GET that started in the current generation, so a read issued after a
-/// write has completed never receives data fetched before (or during) that write. Synchronous and process-wide, so
-/// any transport can call it (`URLSessionTransport`, `ResponseLimitedHTTPTransport` uploads, the exact-route
-/// services that own their `URLSession`, and the App's direct `URLSession.shared` writers).
-public enum HTTPWriteFence {
-    private final class State: @unchecked Sendable {
-        let lock = NSLock()
-        var generation = 0
-    }
-
-    private static let state = State()
-
-    static var generation: Int {
-        state.lock.lock()
-        defer { state.lock.unlock() }
-        return state.generation
-    }
-
-    /// True for anything other than a body-less GET / HEAD.
-    public static func isWrite(_ request: URLRequest) -> Bool {
-        let method = (request.httpMethod ?? "GET").uppercased()
-        return !(method == "GET" || method == "HEAD") || request.httpBody != nil || request.httpBodyStream != nil
-    }
-
-    /// Drops every shared or recent GET. Call when a write starts and when it ends.
-    public static func bump() {
-        state.lock.lock()
-        state.generation &+= 1
-        state.lock.unlock()
-    }
-
-    /// Runs `body`, fencing it on both sides when `request` is a write.
-    public static func around<T>(_ request: URLRequest, _ body: () async throws -> T) async rethrows -> T {
-        guard isWrite(request) else { return try await body() }
-        bump()
-        defer { bump() }
-        return try await body()
-    }
-}
-
 /// PERF-1224: shares identical GET requests made through `URLSessionTransport`.
 ///
 /// - In-flight de-dup: while a GET for the same URL + headers (so the same account token) is running, later callers
-///   await that one response instead of sending another.
-/// - A short memory cache: a successful response (2xx, and a JSON envelope whose `code` is 200 / `success` is not
-///   false) is reused for `freshFor` seconds. Memory only, never persisted, keyed by the full header set.
-/// - Both are tied to the `HTTPWriteFence` generation: any write anywhere in the process retires them.
-/// - Requests that ask for a non-default `cachePolicy` still share an in-flight request but never read the cache.
-/// - A cancelled caller stops waiting at once; when the last waiter leaves, the shared request is cancelled.
+///   await that one response instead of sending another (pages that read the same endpoint on appear, a tab switched
+///   back to while its read is still running). A GET that started before the last invalidation is never shared with a
+///   caller who asks after it: that caller starts its own request.
+/// - A short memory cache: a successful response (2xx and, for an AjaxResult envelope, `code == 200`) is reused for
+///   `freshFor` seconds, so a page that re-appears straight away does not refetch. Memory only, never persisted, keyed
+///   by the full header set (a different token never matches), and dropped whenever a non-GET request goes out through
+///   `URLSessionTransport` or any other transport wrapped in `aroundWrite` (a write always invalidates).
+///   Requests that ask for a non-default `cachePolicy` still share an in-flight request but never read the cache.
+/// - A caller whose task is cancelled stops waiting at once with `CancellationError`; the shared request goes on for
+///   the others.
 ///
 /// It runs after `ChinaReviewedRouteAdaptation` / `ChinaReviewedRouteCapability`, so host selection is unchanged.
 actor HTTPGetCoalescer {
@@ -85,126 +48,127 @@ actor HTTPGetCoalescer {
 
     private struct Entry {
         let stored: Date
-        let generation: Int
         let response: Response
     }
 
-    private final class Flight {
+    private struct Running {
+        let id: UInt64
         let generation: Int
-        let task: Task<Response, Error>
-        var waiters = 0
-        init(generation: Int, task: Task<Response, Error>) {
-            self.generation = generation
-            self.task = task
-        }
     }
 
-    private var inFlight: [Key: Flight] = [:]
+    private var inFlight: [Key: Running] = [:]
+    /// Callers waiting on each running fetch, by fetch id, then by caller id.
+    private var waiting: [UInt64: [UInt64: CheckedContinuation<Response, Error>]] = [:]
     private var recent: [Key: Entry] = [:]
+    /// Bumped on every invalidation, so a GET that started before a write is neither stored nor handed to a later caller.
+    private var generation = 0
+    private var nextID: UInt64 = 0
 
     func response(for key: Key, reuseRecent: Bool,
                   fetch: @escaping @Sendable () async throws -> Response) async throws -> Response {
-        let generation = HTTPWriteFence.generation
-        if reuseRecent, let hit = recent[key], hit.generation == generation,
-           Date().timeIntervalSince(hit.stored) < Self.freshFor {
+        if reuseRecent, let hit = recent[key], Date().timeIntervalSince(hit.stored) < Self.freshFor {
             return hit.response
         }
-        let flight: Flight
+        try Task.checkCancellation()
+        let run: UInt64
         if let running = inFlight[key], running.generation == generation {
-            flight = running
+            run = running.id
         } else {
-            let started = Flight(generation: generation, task: Task { try await fetch() })
-            inFlight[key] = started
-            flight = started
-            Task { await self.finish(key, started) }
-        }
-        flight.waiters += 1
-        do {
-            let response = try await Self.wait(for: flight.task)
-            flight.waiters -= 1
-            return response
-        } catch {
-            flight.waiters -= 1
-            if Task.isCancelled, flight.waiters == 0 {
-                flight.task.cancel()
-                if inFlight[key] === flight { inFlight[key] = nil }
+            // Replaces a fetch from before the last invalidation; its callers keep waiting on it.
+            run = makeID()
+            inFlight[key] = Running(id: run, generation: generation)
+            waiting[run] = [:]
+            let started = generation
+            // Not tied to any caller: it runs to the end, stores and cleans up even if every caller has left.
+            Task {
+                let result = await Self.capture(fetch)
+                await self.complete(run, key: key, started: started, result: result)
             }
-            throw error
+        }
+        let caller = makeID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Response, Error>) in
+                // Same actor job as the check above, so a cancellation always finds this continuation.
+                waiting[run, default: [:]][caller] = continuation
+            }
+        } onCancel: {
+            Task { await self.leave(caller, from: run) }
         }
     }
 
-    /// Bookkeeping once the shared request ends, whoever is (still) waiting for it.
-    private func finish(_ key: Key, _ flight: Flight) async {
-        let result = try? await flight.task.value
-        if inFlight[key] === flight { inFlight[key] = nil }
-        guard let result, flight.generation == HTTPWriteFence.generation, Self.cacheable(result) else { return }
+    /// How many callers wait on the request that a new caller for `key` would join (tests use it to order steps).
+    func callers(waitingOn key: Key) -> Int {
+        guard let running = inFlight[key], running.generation == generation else { return 0 }
+        return waiting[running.id]?.count ?? 0
+    }
+
+    /// Drops every cached response and stops sharing running GETs with new callers (called around each write).
+    func invalidate() {
+        generation += 1
+        recent.removeAll()
+    }
+
+    /// A body worth reusing: HTTP 2xx, within the size bound, and, when the body is an AjaxResult-style JSON object
+    /// with a numeric `code`, that code is 200 (the success rule Core uses everywhere). Other bodies only need 2xx.
+    static func isReusable(_ response: Response) -> Bool {
+        guard (200..<300).contains(response.status), response.data.count <= maxBody else { return false }
+        struct Status: Decodable { let code: Int }
+        guard response.data.first(where: { !Self.isJSONSpace($0) }) == UInt8(ascii: "{"),
+              let status = try? JSONDecoder().decode(Status.self, from: response.data) else { return true }
+        return status.code == 200
+    }
+
+    private static func isJSONSpace(_ byte: UInt8) -> Bool {
+        byte == 0x20 || byte == 0x0A || byte == 0x0D || byte == 0x09
+    }
+
+    private static func capture(_ fetch: @Sendable () async throws -> Response) async -> Result<Response, Error> {
+        do { return .success(try await fetch()) } catch { return .failure(error) }
+    }
+
+    private func makeID() -> UInt64 {
+        nextID += 1
+        return nextID
+    }
+
+    private func complete(_ run: UInt64, key: Key, started: Int, result: Result<Response, Error>) {
+        // Only the entry this fetch created; a newer fetch for the same key stays in flight.
+        if inFlight[key]?.id == run { inFlight[key] = nil }
+        if started == generation, case .success(let response) = result, Self.isReusable(response) {
+            store(response, for: key)
+        }
+        let callers = waiting.removeValue(forKey: run) ?? [:]
+        for continuation in callers.values { continuation.resume(with: result) }
+    }
+
+    private func leave(_ caller: UInt64, from run: UInt64) {
+        guard let continuation = waiting[run]?.removeValue(forKey: caller) else { return }
+        continuation.resume(throwing: CancellationError())
+    }
+
+    private func store(_ response: Response, for key: Key) {
         let now = Date()
         recent = recent.filter { now.timeIntervalSince($0.value.stored) < Self.freshFor }
         if recent.count >= Self.maxEntries { recent.removeAll() }
-        recent[key] = Entry(stored: now, generation: flight.generation, response: result)
+        recent[key] = Entry(stored: now, response: response)
     }
+}
 
-    /// Only successful bodies: 2xx, at most 1 MB, and when the body is a JSON envelope, `code == 200` and
-    /// `success != false` (an HTTP 200 carrying a business error is never reused).
-    static func cacheable(_ response: Response) -> Bool {
-        guard (200..<300).contains(response.status), response.data.count <= maxBody else { return false }
-        guard let first = response.data.first(where: { !($0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09) }),
-              first == UInt8(ascii: "{") else { return true }
-        guard let object = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any] else { return false }
-        if let code = object["code"] {
-            guard let number = code as? NSNumber, number.intValue == 200 else { return false }
-        }
-        if let success = object["success"] as? Bool, !success { return false }
-        return true
-    }
-
-    /// Awaits a shared task but returns as soon as the caller is cancelled (`URLError(.cancelled)`, as before).
-    private static func wait(for task: Task<Response, Error>) async throws -> Response {
-        let gate = ResumeOnce()
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Response, Error>) in
-                gate.install(continuation)
-                Task {
-                    do { gate.resume(.success(try await task.value)) } catch { gate.resume(.failure(error)) }
-                }
-            }
-        } onCancel: {
-            gate.resume(.failure(URLError(.cancelled)))
-        }
-    }
-
-    /// Resumes a continuation exactly once, whichever of completion or cancellation comes first.
-    private final class ResumeOnce: @unchecked Sendable {
-        private let lock = NSLock()
-        private var continuation: CheckedContinuation<Response, Error>?
-        private var pending: Result<Response, Error>?
-        private var done = false
-
-        func install(_ continuation: CheckedContinuation<Response, Error>) {
-            lock.lock()
-            if let pending {
-                done = true
-                self.pending = nil
-                lock.unlock()
-                continuation.resume(with: pending)
-                return
-            }
-            self.continuation = continuation
-            lock.unlock()
-        }
-
-        func resume(_ result: Result<Response, Error>) {
-            lock.lock()
-            guard !done else { lock.unlock(); return }
-            guard let continuation else {
-                if pending == nil { pending = result }
-                lock.unlock()
-                return
-            }
-            done = true
-            self.continuation = nil
-            lock.unlock()
-            continuation.resume(with: result)
+extension HTTPGetCoalescer {
+    /// For transports that reach the backend outside `URLSessionTransport`: a request that is not a body-less GET drops
+    /// the shared GETs before it is sent and again once it ends, whatever the outcome. GETs pass straight through.
+    static func aroundWrite<T>(_ request: URLRequest, on coalescer: HTTPGetCoalescer = .shared,
+                               isolation: isolated (any Actor)? = #isolation,
+                               _ send: () async throws -> T) async throws -> T {
+        guard Key(request) == nil else { return try await send() }
+        await coalescer.invalidate()
+        do {
+            let result = try await send()
+            await coalescer.invalidate()
+            return result
+        } catch {
+            await coalescer.invalidate()
+            throw error
         }
     }
 }
