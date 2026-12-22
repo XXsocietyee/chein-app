@@ -632,21 +632,21 @@ struct OfficialDetailView: View {
             CheinPaperSection(t("报名结果待确认", "Sign-up result pending"))
             CheinPaperList {
                 CheinPaperRow(t("查询报名结果", "Check sign-up result"), titleWeight: .semibold, action: {
-                    store.toast(t("已查询", "Checked"))
+                    store.toast(t("已查询报名结果", "Checked"))
                 }) { CheinPaperLeadIcon("magnifyingglass") }
                 CheinPaperRow(t("重新提交", "Submit again"), separator: 70, titleWeight: .semibold, action: {
                     store.toast(t("已重新提交", "Submitted again"))
                 }) { CheinPaperLeadIcon("arrow.clockwise") }
-                CheinPaperRow(t("复制编号", "Copy reference"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("编号已复制", "Reference copied"))
+                CheinPaperRow(t("复制编号", "Copy reference number"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("编号已复制", "Reference number copied"))
                 }) { CheinPaperLeadIcon("doc.on.doc") }
-                CheinPaperRow(t("取消报名请求", "Cancel request"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("已取消", "Cancelled"))
+                CheinPaperRow(t("取消请求", "Cancel request"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("请求已取消", "Request canceled"))
                 }) { CheinPaperLeadIcon("stop.circle", tint: CheinPaper.danger) }
             }
             L11PaperNote(
                 title: t("说明", "Details"),
-                text: t("仅可取消未处理的请求，已完成的报名不受影响。", "Only a pending request can be cancelled. Completed sign-ups are not affected.")
+                text: t("填写的内容已保留，已生效的内容不会撤销", "Your input is saved. Changes already made are not undone.")
             )
         }
     }
