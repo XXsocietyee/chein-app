@@ -32,7 +32,7 @@ struct ClubDatesItem: Identifiable, Equatable {
     }
 }
 
-/// A month heading and the events under it. `title` nil: the events without a date, under 时间还没定.
+/// A month heading and the events under it. `title` nil: the events without a date, under 时间待定.
 struct ClubDatesSection: Identifiable, Equatable {
     var id: String
     var title: CheinCopy
@@ -87,7 +87,7 @@ enum ClubDatesRules {
     }
 
     /// Coming events by month, in date order; a new heading at every change of month (also across a year change).
-    /// Events without a start come last, under 时间还没定.
+    /// Events without a start come last, under 时间待定.
     static func sections(_ items: [ClubDatesItem], now: Date) -> [ClubDatesSection] {
         let dated = items.filter { $0.event.start != nil }.sorted { ($0.event.start ?? .distantPast) < ($1.event.start ?? .distantPast) }
         var out: [ClubDatesSection] = []
@@ -114,7 +114,7 @@ enum ClubDatesRules {
         items.sorted { ($0.event.start ?? .distantPast) > ($1.event.start ?? .distantPast) }
     }
 
-    static let notSet = CheinCopy(zh: "时间还没定", en: "Time not set")
+    static let notSet = CheinCopy(zh: "时间待定", en: "Time to be announced")
 
     /// Only something with a fixed time can go to the system calendar; a cancelled or ended event cannot.
     static func canAdd(_ item: ClubDatesItem) -> Bool {
@@ -128,14 +128,14 @@ enum ClubDatesRules {
 
     /// The sheet's button: 加 N 场, or 选一场 (disabled) when nothing is ticked.
     static func addTitle(_ count: Int) -> CheinCopy {
-        if count <= 0 { return CheinCopy(zh: "选一场", en: "Pick one") }
-        return CheinCopy(zh: "加 \(count) 场", en: count == 1 ? "Add 1 event" : "Add \(count) events")
+        if count <= 0 { return CheinCopy(zh: "选择活动", en: "Select events") }
+        return CheinCopy(zh: "添加 \(count) 场", en: count == 1 ? "Add 1 event" : "Add \(count) events")
     }
 
     /// The word beside a coming event. Nil when there is nothing to say.
     static func answerText(_ item: ClubDatesItem) -> CheinCopy? {
-        if item.cancelled { return CheinCopy(zh: "取消了", en: "Cancelled") }
-        if item.unpublished { return CheinCopy(zh: "没发布", en: "Not published") }
+        if item.cancelled { return CheinCopy(zh: "已取消", en: "Cancelled") }
+        if item.unpublished { return CheinCopy(zh: "未发布", en: "Not published") }
         return item.answer == .going ? CheinCopy(zh: "我去", en: "Going") : nil
     }
 
@@ -156,12 +156,12 @@ enum ClubDatesRules {
         item.cancelled || item.unpublished
     }
 
-    /// The past event's word: 去过 only when the server says so. Unknown and not-there say nothing.
+    /// The past event's word: 已参加 only when the server says so. Unknown and not-there say nothing.
     static func pastText(_ item: ClubDatesItem) -> CheinCopy? {
-        item.attended == true ? CheinCopy(zh: "去过", en: "Went") : nil
+        item.attended == true ? CheinCopy(zh: "已参加", en: "Attended") : nil
     }
 
-    /// Weekday and time, or 时间还没定.
+    /// Weekday and time, or 时间待定.
     static func when(_ item: ClubDatesItem) -> CheinCopy {
         guard let start = item.event.start else { return notSet }
         return copy(start, zh: "EEE HH:mm", en: "EEE HH:mm", zone: item.zone)
@@ -202,7 +202,7 @@ enum ClubDatesRules {
         return CheinCopy(zh: zh.joined(separator: "，"), en: en.joined(separator: ", "))
     }
 
-    /// "霓虹拾光，12月18日 周五，去过".
+    /// "霓虹拾光，12月18日 周五，已参加".
     static func pastLabel(_ item: ClubDatesItem) -> CheinCopy {
         let date = pastLine(item)
         var zh = [item.event.title.zh, date.zh]
@@ -217,6 +217,6 @@ enum ClubDatesRules {
     /// The sheet row's sentence when the event cannot be ticked.
     static func cannotAddLabel(_ item: ClubDatesItem) -> CheinCopy {
         let title = item.event.title
-        return CheinCopy(zh: "\(title.zh)，时间还没定，不能加", en: "\(title.en.isEmpty ? title.zh : title.en), time not set, can't be added")
+        return CheinCopy(zh: "\(title.zh)，时间待定，无法添加", en: "\(title.en.isEmpty ? title.zh : title.en), time to be announced, can't be added")
     }
 }

@@ -26,7 +26,7 @@ struct ClubDatesBoard: View {
                 }
             }
             if !past.isEmpty {
-                ClubDatesHeading(title: CheinCopy(zh: "过去的", en: "Past"))
+                ClubDatesHeading(title: CheinCopy(zh: "往期", en: "Past events"))
                     .padding(.top, 8)
                     .padding(.bottom, 12)
                     .id(ClubDatesBoard.pastAnchor)
@@ -240,7 +240,7 @@ struct ClubDatesEmpty: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ClubDatesFrame()
-            Text(CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet").text(lang))
+            Text(CheinCopy(zh: "暂无排期", en: "No events scheduled").text(lang))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
         }
@@ -292,7 +292,7 @@ struct ClubDatesAddSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(CheinPaper.ground.ignoresSafeArea())
-            .navigationTitle(CheinCopy(zh: "加到日历", en: "Add to Calendar").text(lang))
+            .navigationTitle(CheinCopy(zh: "添加到日历", en: "Add to Calendar").text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

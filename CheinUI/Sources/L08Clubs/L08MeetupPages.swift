@@ -625,7 +625,7 @@ struct ClubCalendarPage: View {
                         Button { openAdd() } label: {
                             Image(systemName: "calendar.badge.plus")
                         }
-                        .accessibilityLabel(Text(CheinCopy(zh: "加到日历", en: "Add to Calendar").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加到日历", en: "Add to Calendar").text(lang)))
                     }
                 }
             }
@@ -717,16 +717,16 @@ struct ClubCalendarPage: View {
                         case "loading":
                             L08MeetSkeleton()
                         case "signed-out":
-                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后看俱乐部日历", en: "Log in to see the club calendar"),
+                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
                                         primary: CheinCopy(zh: "登录", en: "Log in"),
                                         onPrimary: { session.open(CheinLink.to("login"), params: ["back": "club-calendar"]) })
                         case "gone":
-                            L08StateBox(symbol: "calendar", title: CheinCopy(zh: "这个俱乐部不在了", en: "This club no longer exists"))
+                            L08StateBox(symbol: "calendar", title: CheinCopy(zh: "俱乐部不存在", en: "Club not found"))
                         case "members-only":
-                            L08StateBox(symbol: "lock", title: CheinCopy(zh: "只对成员开放", en: "Members only"),
-                                        primary: CheinCopy(zh: "看看俱乐部", en: "See the club"), onPrimary: { openClub() })
+                            L08StateBox(symbol: "lock", title: CheinCopy(zh: "仅限成员", en: "Members only"),
+                                        primary: CheinCopy(zh: "查看俱乐部", en: "View club"), onPrimary: { openClub() })
                         case "error":
-                            L08StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "日历没能加载", en: "Couldn't load the calendar"),
+                            L08StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                                         primary: CheinCopy(zh: "重试", en: "Retry"), onPrimary: { Task { await load() } })
                         default:
                             if upcoming.isEmpty && past.isEmpty {
@@ -772,7 +772,7 @@ struct ClubCalendarPage: View {
 
     private func exportICS(_ events: [L08MeetEvent]) {
         guard let url = writeICS(events) else {
-            session.say(CheinCopy(zh: "这些活动还没有确定时间", en: "These events have no time yet"))
+            session.say(CheinCopy(zh: "时间待定", en: "Time to be announced"))
             return
         }
         preview = url

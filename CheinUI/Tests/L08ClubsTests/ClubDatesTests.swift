@@ -43,7 +43,7 @@ private let now = date("2026-12-22 09:41")
         item("undated", start: nil)
     ]
     let sections = ClubDatesRules.sections(list, now: now)
-    #expect(sections.map(\.title.zh) == ["12月", "1月", "2027年12月", "时间还没定"])
+    #expect(sections.map(\.title.zh) == ["12月", "1月", "2027年12月", "时间待定"])
     #expect(sections[0].items.map(\.id) == ["dec25", "dec27"])
     #expect(sections[1].items.map(\.id) == ["jan"])
     #expect(sections[3].items.map(\.id) == ["undated"])
@@ -68,9 +68,9 @@ private let now = date("2026-12-22 09:41")
     #expect(!ClubDatesRules.canAdd(cancelled))
     #expect(!ClubDatesRules.canAdd(ended))
     #expect(ClubDatesRules.initialPicks([fixed, noTime, cancelled]) == ["a"])
-    #expect(ClubDatesRules.addTitle(3).zh == "加 3 场")
-    #expect(ClubDatesRules.addTitle(0).zh == "选一场")
-    #expect(ClubDatesRules.when(noTime).zh == "时间还没定")
+    #expect(ClubDatesRules.addTitle(3).zh == "添加 3 场")
+    #expect(ClubDatesRules.addTitle(0).zh == "选择活动")
+    #expect(ClubDatesRules.when(noTime).zh == "时间待定")
 }
 
 @Test func clubDatesTextForEveryAnswer() {
@@ -78,12 +78,12 @@ private let now = date("2026-12-22 09:41")
     // club-event knows only 我去: interested says nothing and has no colour.
     #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .interested)) == nil)
     #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30")) == nil)
-    #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .going, cancelled: true))?.zh == "取消了")
+    #expect(ClubDatesRules.answerText(item("a", start: "2026-12-25 19:30", reply: .going, cancelled: true))?.zh == "已取消")
     // Only what is certain has colour.
     #expect(ClubDatesRules.inColour(item("a", start: "2026-12-25 19:30", reply: .going)))
     #expect(!ClubDatesRules.inColour(item("a", start: "2026-12-25 19:30", reply: .interested)))
     #expect(!ClubDatesRules.inColour(item("a", start: "2026-12-25 19:30", reply: .going, cancelled: true)))
-    #expect(ClubDatesRules.pastText(item("p", start: "2026-12-18 19:30", ended: true, attended: true))?.zh == "去过")
+    #expect(ClubDatesRules.pastText(item("p", start: "2026-12-18 19:30", ended: true, attended: true))?.zh == "已参加")
     #expect(ClubDatesRules.pastText(item("p", start: "2026-12-18 19:30", ended: true, attended: false)) == nil)
     #expect(ClubDatesRules.pastText(item("p", start: "2026-12-18 19:30", ended: true, attended: nil)) == nil)
 }
@@ -92,7 +92,7 @@ private let now = date("2026-12-22 09:41")
     let going = item("a", start: "2026-12-25 19:30", reply: .going)
     #expect(ClubDatesRules.label(going).zh == "外滩夜行，12月25日，周五 19:30，外白渡桥北堍，我去")
     let past = item("p", start: "2026-12-18 19:30", ended: true, attended: true)
-    #expect(ClubDatesRules.pastLabel(past).zh == "外滩夜行，12月18日 周五，去过")
+    #expect(ClubDatesRules.pastLabel(past).zh == "外滩夜行，12月18日 周五，已参加")
 }
 
 @Test func clubDatesTwoEventsOnOneDayStaySeparate() {
@@ -159,7 +159,7 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     #expect(ClubDatesRules.label(coming).zh == "外滩夜行，12月25日，周五 19:30，外白渡桥北堍，我去")
     #expect(ClubDatesRules.eventState(coming) == "going")
     let past = try #require(ClubDatesSessions.item(row(12, "2026-12-18 19:30:00", attended: true), now: now))
-    #expect(past.event.ended && ClubDatesRules.pastText(past)?.zh == "去过")
+    #expect(past.event.ended && ClubDatesRules.pastText(past)?.zh == "已参加")
 }
 
 @Test func clubDatesSessionMissingMeansNotShown() throws {
@@ -240,7 +240,7 @@ private func sessionsJSON(_ rows: String, clubID: String = "7", month: String = 
     let now = try #require(ClubDatesSessions.parse("2026-12-22 09:41:00", zone: shanghai))
     let draft = try #require(ClubDatesSessions.item(row(41, "2026-12-29 19:00:00", state: .unpublished, reply: "GOING"), now: now))
     #expect(draft.unpublished && ClubDatesRules.isGrey(draft))
-    #expect(ClubDatesRules.answerText(draft)?.zh == "没发布")
+    #expect(ClubDatesRules.answerText(draft)?.zh == "未发布")
     #expect(ClubDatesRules.answerText(draft)?.en == "Not published")
     #expect(!ClubDatesRules.inColour(draft))
     #expect(!ClubDatesRules.canAdd(draft))
