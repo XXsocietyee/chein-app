@@ -529,6 +529,16 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/TopicSpotlightIndexer.swift",
+      "kinds": [
+        "file",
+        "userDefaults"
+      ],
+      "purpose": "sys-spotlight: Application Support 'TopicSpotlight/index-v1.json' holds the public themes written to iPhone search (theme id, title, city, short line, cover URL; no account data); reads the UserDefaults switch 'spotlight.topics.enabled' and the app language",
+      "retention": "until the theme leaves the public list, the language changes or the switch is turned off",
+      "deletion": "switch 'spotlight.topics.enabled' = false deletes the 'topic' search domain and the file; app deletion removes both. Not tied to sign-out (holds no member data)"
+    },
+    {
       "file": "App/UsageConsentGateView.swift",
       "kinds": [
         "userDefaults"
@@ -1077,16 +1087,6 @@
       "purpose": "Caches 'ar-models': staged USDZ/.reality station models (already downloaded from an approved host or imported by the creator) so RealityKit can load them from a file; complete file protection; no account data",
       "retention": "Transient cache; system may purge Caches",
       "deletion": "Not tied to account; deleting the app removes it"
-    },
-    {
-      "file": "App/TopicSpotlightIndexer.swift",
-      "kinds": [
-        "file",
-        "userDefaults"
-      ],
-      "purpose": "sys-spotlight: Application Support 'TopicSpotlight/index-v1.json' holds the public themes written to iPhone search (theme id, title, city, short line, cover URL; no account data); reads the UserDefaults switch 'spotlight.topics.enabled' and the app language",
-      "retention": "until the theme leaves the public list, the language changes or the switch is turned off",
-      "deletion": "switch 'spotlight.topics.enabled' = false deletes the 'topic' search domain and the file; app deletion removes both. Not tied to sign-out (holds no member data)"
     }
   ]
 }
