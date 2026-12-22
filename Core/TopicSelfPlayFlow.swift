@@ -86,6 +86,14 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
             guard stamp == generation, current else { return }
             let observation = OrderPaymentObservation(payment: order.paymentStatus, registration: order.registrationStatus)
             if observation == .paid || observation == .registrationAccepted { showReadback(); return }
+            // r17 L12: the server may lower the price (second route within 48 h, club benefit) but never raise it.
+            // A lower amount is shown for review before paying; a higher or missing amount stays unknown.
+            if observation == .pending, order.registrationStatus == 1, let payable = order.payableAmount,
+               payable >= 0, payable < value.price {
+                if payable == 0 { showReadback(); return }
+                paymentReview = .init(id: UUID(), session: value.session, registrationID: created.registrationID, price: payable, document: value.document)
+                phase = .paymentUnavailable; onChange?(); return
+            }
             guard observation == .pending, order.payableAmount == value.price else {
                 phase = .unknown
                 messageKey = "contextSelfPlay.unknown"
