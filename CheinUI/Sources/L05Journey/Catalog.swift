@@ -6,7 +6,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-report",
             title: "本局战报",
-            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail"]
+            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail", "play-modules"]
         ),
         CheinPageSpec(
             id: "journey-landing",

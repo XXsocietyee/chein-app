@@ -34,6 +34,10 @@ public enum L19Games {
             title: "城市定向",
             states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station", "recover-pending", "recover-resumed", "recover-account", "recover-version", "recover-permission", "recover-model", "recover-web", "station-closed", "sharing-off"]
         ),
+        // ui-1 play-story (proto ui1-play/play-story.js) and play-chapter (ui1-play/play-chapter.js): CheinHost pages on
+        // a Debug-only sample (L19StoryHostPage); the live run opens the same sheet and page from play-session.
+        CheinPageSpec(id: "play-story", title: "故事", states: ["fork", "fork-one", "chapter", "chapter-no-audio"]),
+        CheinPageSpec(id: "play-chapter", title: "章节", states: ["normal", "no-audio"]),
         CheinPageSpec(
             id: "play-nav",
             title: "导航",
