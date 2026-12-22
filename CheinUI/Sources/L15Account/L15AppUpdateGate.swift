@@ -111,6 +111,7 @@ public struct L15AppUpdateCover: View {
     let open: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var viewport: CGFloat = 0
 
     public init(lang: CheinLang, open: @escaping () -> Void) {
         self.lang = lang
@@ -118,33 +119,34 @@ public struct L15AppUpdateCover: View {
     }
 
     public var body: some View {
-        GeometryReader { geo in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: CheinSpace.sectionTop)
-                    VStack(alignment: .leading, spacing: L15AppUpdateMetrics.subtitleGap) {
-                        Text(L15AppUpdateCopy.title.text(lang))
-                            .font(.chein(.largeTitle, weight: .heavy))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(L15AppUpdateCopy.detail.text(lang))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textPrimary.opacity(L15AppUpdateMetrics.detailOpacity))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, L15AppUpdateMetrics.textSide)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    // D1 .ut bottom 122 = the button (52) + the foot's 30 bottom padding + 40 between them.
-                    .padding(.bottom, L15AppUpdateMetrics.textToButton)
-                    CheinButton(L15AppUpdateCopy.action.text(lang), identifier: "appUpdate.openStore", action: open)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, L15AppUpdateMetrics.footBottom)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: CheinSpace.sectionTop)
+                VStack(alignment: .leading, spacing: L15AppUpdateMetrics.subtitleGap) {
+                    Text(L15AppUpdateCopy.title.text(lang))
+                        .font(.chein(.largeTitle, weight: .heavy))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(L15AppUpdateCopy.detail.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(L15AppUpdateMetrics.detailOpacity))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .bottom)
+                .padding(.horizontal, L15AppUpdateMetrics.textSide)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                // D1 .ut bottom 122 = the button (52) + the foot's 30 bottom padding + 40 between them.
+                .padding(.bottom, L15AppUpdateMetrics.textToButton)
+                CheinButton(L15AppUpdateCopy.action.text(lang), identifier: "appUpdate.openStore", action: open)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, L15AppUpdateMetrics.footBottom)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: .infinity, minHeight: viewport, alignment: .bottom)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        // The scroll view's own height (no GeometryReader): content fills it and sits at the bottom; taller
+        // content (accessibility sizes) scrolls.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .background {
             ZStack {
                 CheinColor.ground
