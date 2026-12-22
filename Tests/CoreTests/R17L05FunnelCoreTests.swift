@@ -1,16 +1,17 @@
 import XCTest
 @testable import QuestifyCore
 
-/// r17-L05 funnel fixes: carol reveal rule, quote iPhone flag decode, link rules for `ref` / `pub`.
+/// r17-L05 funnel fixes: reveal wallet focus, quote iPhone flag decode, link rules for `ref` / `pub`.
 final class R17L05FunnelCoreTests: XCTestCase {
-    func testCarolTopicsKeepWalletOnlyReveal() {
-        XCTAssertTrue(CarolTopicIDs.isCarol(9_920_001))
-        XCTAssertTrue(CarolTopicIDs.isCarol(9_920_101))
-        XCTAssertFalse(CarolTopicIDs.isCarol(9_920_002))
-        XCTAssertFalse(CarolTopicIDs.isCarol(9_913_001))
-        XCTAssertTrue(CarolTopicIDs.revealCanPlay(topicID: 9_913_001, hasRegistration: true))
-        XCTAssertFalse(CarolTopicIDs.revealCanPlay(topicID: 9_920_001, hasRegistration: true))
-        XCTAssertFalse(CarolTopicIDs.revealCanPlay(topicID: 9_913_001, hasRegistration: false))
+    /// Self-check 2026-12-22: the reveal keeps 查看票夹 only (owner 2026-12-16); 查看票夹 lands on the ticket just bought.
+    func testRevealWalletPrefersTheNewRegistration() throws {
+        let raw = #"[{"id":70,"ownerType":1,"ownerId":3,"cmsTopic":{"id":11,"name":"Old"}},{"id":81,"ownerType":2,"ownerId":11},{"id":90,"ownerType":1,"ownerId":3,"cmsTopic":{"id":11,"name":"New"}}]"#
+        let tickets = try JSONDecoder().decode([TicketWalletTicket].self, from: Data(raw.utf8))
+        XCTAssertEqual(TicketWalletTopicFocus.index(in: tickets, topicID: 11, registrationID: 90), 2)
+        XCTAssertEqual(TicketWalletTopicFocus.index(in: tickets, topicID: 11, registrationID: 81), 0, "a session ticket id falls back to the topic ticket")
+        XCTAssertEqual(TicketWalletTopicFocus.index(in: tickets, topicID: 11, registrationID: 999), 0, "not listed yet: topic ticket, no error")
+        XCTAssertEqual(TicketWalletTopicFocus.index(in: tickets, topicID: 11), 0, "callers without a registration keep the old behaviour")
+        XCTAssertNil(TicketWalletTopicFocus.index(in: tickets, topicID: 0, registrationID: 90))
     }
 
     func testQuoteDecodesIosBlockedReason() {

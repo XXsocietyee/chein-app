@@ -328,23 +328,18 @@ private struct MerchantLocationMapPickerSheet: View {
 public struct TopicPostPurchaseRevealView: View {
     public let model: TopicPurchaseRevealCardModel
     @Binding public var marketingOptIn: Bool
+    /// MP cy-pass-reveal has one button, 查看票夹 (owner 2026-12-16 removed 开始游戏 from the reveal; it stays off).
+    /// r17-L05 ③: the wallet then opens on the ticket just bought, where its own 开始游戏 is.
     public var onWallet: () -> Void
-    public var onPlay: () -> Void
-    /// r17-L05 ③: 开始游戏 is the primary action after paying; a carol ticket (band picked in the wallet) shows 查看票夹 only.
-    public var canPlay: Bool
 
     public init(
         model: TopicPurchaseRevealCardModel,
         marketingOptIn: Binding<Bool> = .constant(false),
-        canPlay: Bool = true,
-        onWallet: @escaping () -> Void,
-        onPlay: @escaping () -> Void
+        onWallet: @escaping () -> Void
     ) {
         self.model = model
         self._marketingOptIn = marketingOptIn
-        self.canPlay = canPlay
         self.onWallet = onWallet
-        self.onPlay = onPlay
     }
 
     public var body: some View {
@@ -379,18 +374,9 @@ public struct TopicPostPurchaseRevealView: View {
             }
 
             HStack(spacing: CYSpacing.sm) {
-                if canPlay {
-                    Button("topicReveal.addToWallet", action: onWallet)
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                    Button("topicReveal.startGame", action: onPlay)
-                        .buttonStyle(.borderedProminent)
-                        .frame(maxWidth: .infinity)
-                } else {
-                    Button("topicReveal.viewWallet", action: onWallet)
-                        .buttonStyle(.borderedProminent)
-                        .frame(maxWidth: .infinity)
-                }
+                Button("topicReveal.viewWallet", action: onWallet)
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity)
             }
         }
         .padding(CYSpacing.lg)

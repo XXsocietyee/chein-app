@@ -385,8 +385,11 @@ public struct TicketWalletSnapshot: Equatable {
 /// Where a topic page should land in the wallet. Topic tickets only (`ownerType` 1).
 /// The id is `cmsTopic.id`, then `ownerId`. A missing id does not match ticket 0.
 public enum TicketWalletTopicFocus {
-    public static func index(in tickets: [TicketWalletTicket], topicID: Int) -> Int? {
+    /// r17-L05 ③: `registrationID` (MP `topicTicketIndex(list, topicId, regId)`) wins when it is a topic ticket here.
+    public static func index(in tickets: [TicketWalletTicket], topicID: Int, registrationID: Int? = nil) -> Int? {
         guard topicID > 0 else { return nil }
+        if let registrationID, registrationID > 0,
+           let exact = tickets.firstIndex(where: { $0.id == registrationID && $0.ownerType == 1 }) { return exact }
         return tickets.firstIndex { ticket in
             guard ticket.ownerType == 1 else { return false }
             let focused = (ticket.cmsTopicID ?? 0) > 0 ? ticket.cmsTopicID : ticket.ownerID

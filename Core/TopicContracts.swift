@@ -455,12 +455,3 @@ public extension TopicDetail {
 }
 
 private struct TopicCategoryRecord: Decodable { let categoryName: String? }
-
-/// r17-L05 ③: the Christmas carol routes (mini-program `utils/xmas-gate.js` `isCarol`, same id band as
-/// `pages/play/utils/xmas-topics.js`: 9920001…9923100, one route every 100). A carol ticket is one city with a
-/// band chosen in the ticket wallet, where the opening also plays, so the post-purchase reveal offers 查看票夹 only.
-public enum CarolTopicIDs {
-    public static func isCarol(_ id: Int) -> Bool { id >= 9_920_001 && id <= 9_923_100 && (id - 9_920_001) % 100 == 0 }
-    /// 开始游戏 on the reveal: a registration exists and the topic is not a carol route.
-    public static func revealCanPlay(topicID: Int, hasRegistration: Bool) -> Bool { hasRegistration && !isCarol(topicID) }
-}
