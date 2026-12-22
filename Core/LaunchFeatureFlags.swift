@@ -23,7 +23,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    // BRIEF-5 city-channel: City Orienteering's own channel (people here, invites, team); off by default.
                                    "playTogether",
                                    // chengyin docs/api/account-link.md: phone linking. The server does not send it yet, so it is off.
-                                   AccountPhoneLinkContract.featureFlagKey]
+                                   AccountPhoneLinkContract.featureFlagKey,
+                                   // chengyin docs/api/password-sign-in.md: phone number and password. The server does not send it yet, so it is off.
+                                   PasswordSignInContract.featureFlagKey]
     /// Default-on flags (r17-L12): on unless the server sends an exact JSON `false`
     /// (mini-program `finish-route-recommendation.isEnabled`: `!(features && features.finishNextRoute === false)`).
     public static let defaultOnKeys: Set<String> = ["finishNextRoute"]

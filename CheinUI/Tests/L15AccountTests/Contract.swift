@@ -10,6 +10,7 @@ enum L15AccountContract {
         "address-list",
         "address-edit",
         "settings",
+        "login-password",
         "about",
         "marketing",
         "privacy",
