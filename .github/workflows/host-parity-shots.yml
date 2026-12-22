@@ -61,6 +61,16 @@ jobs:
             for l in $lanes; do [ -f "CheinUI/Sources/$l/pages.txt" ] && ids="$ids $(tr '\n' ' ' < CheinUI/Sources/$l/pages.txt)"; done
           fi
           ids=$(echo $ids | xargs)
+          # Native-only host states with no reference yet (e.g. play-kit@compass-denied / @qa-ax5): a lane lists them in
+          # CheinUI/Sources/<lane>/host-states.txt and they are shot whenever their page is (left half stays blank).
+          extra=""
+          for f in CheinUI/Sources/L*/host-states.txt; do
+            [ -f "$f" ] || continue
+            while read -r s; do
+              [ -n "$s" ] || continue
+              echo " $ids " | grep -q " ${s%%@*} " && extra="$extra $s"
+            done < "$f"
+          done
           if [ "${{ github.event.inputs.set }}" = "gameplay" ] || [[ "${{ github.ref_name }}" == ui/gp-* ]]; then
             git fetch --no-tags --depth=1 origin native/launch-1217
             avail=$(git ls-tree --name-only FETCH_HEAD handoff/parity-ref-1220/gameplay/ | sed 's#.*/##' | grep '\.jpg$' | sed 's#\.jpg$##')
@@ -74,6 +84,7 @@ jobs:
             for id in $ids; do specs="$specs $(echo "$avail" | grep "^$id@" | tr '\n' ' ')"; done
             ids=$(echo $specs | xargs)
           fi
+          ids=$(echo $ids $extra | xargs)
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "pages: $(echo $ids | wc -w)"
       - name: Simulator (402x874 pt iPhone, dark)
