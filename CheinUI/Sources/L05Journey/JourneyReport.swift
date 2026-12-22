@@ -798,6 +798,10 @@ struct JourneyReportPage: View {
                 case .failure:
                     L05Text(copy: CheinCopy(zh: "照片暂未加载", en: "Photo hasn't loaded"), style: .footnote, color: CheinColor.textSecondary, align: .center)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                case .empty:
+                    ProgressView()
+                        .tint(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
                 @unknown default:
                     ProgressView()
                         .tint(CheinColor.textPrimary)
