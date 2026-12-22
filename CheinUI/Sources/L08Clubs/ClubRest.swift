@@ -386,7 +386,10 @@ struct ClubMembersPage: View {
     }
 
     private func report(_ person: L08Person, reason: String) {
-        guard let data, let clubID else { return session.say(L08Strings.reported) }
+        guard let data, let clubID else {
+            // Only previews / CheinHost keep the prototype receipt.
+            return session.say(CheinData.samplesAllowed ? L08Strings.reported : CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
+        }
         Task { @MainActor in
             let result: L08WriteResult = await data.reportMember(clubID: clubID, memberID: person.id, reason: reason)
             session.say(result == .done ? L08Strings.reported : L08MembersCopy.writeFailed(result))

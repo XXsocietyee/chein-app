@@ -88,7 +88,7 @@ public struct AppSessionCompositionAuditReport: Equatable, Sendable {
 /// and `AccountSessionGate` fail-closed session admission (`GET /api/userInfo`).
 public enum AppSessionCompositionAndFixtureShortCircuitAudit {
     /// Launch arguments that must short-circuit `AppSessionContainer.init` so `session == nil`.
-    public static let knownShortCircuitFixtureFlags: [String] = [
+    public static let knownShortCircuitFixtureFlags: [String] = [ // release-sample-ok: audit list of launch-flag names, never shown
         "--uitesting",
         "--second-registration-fixture",
         "--merchant-city-template-handoff-fixture",

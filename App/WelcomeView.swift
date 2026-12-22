@@ -298,12 +298,15 @@ struct FirstLaunchPermissionList: View {
 
     func allowLocation() {
         guard location == .notAsked, manager == nil else { return }
-        // The reason is on the row, so the roam primer does not repeat it before the same system prompt.
-        CYPermissionSystemPrompt.notePrimed(.location)
-        let manager = CLLocationManager()
-        self.manager = manager
-        manager.delegate = self
-        manager.requestWhenInUseAuthorization()
+        Task { [weak self] in
+            guard await UsageConsentLocationGate.ensure(), let self, self.location == .notAsked, self.manager == nil else { return }
+            // The reason is on the row, so the roam primer does not repeat it before the same system prompt.
+            CYPermissionSystemPrompt.notePrimed(.location)
+            let manager = CLLocationManager()
+            self.manager = manager
+            manager.delegate = self
+            manager.requestWhenInUseAuthorization()
+        }
     }
 
     func allowNotifications() {

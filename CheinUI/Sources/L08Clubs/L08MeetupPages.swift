@@ -562,7 +562,11 @@ struct ClubCalendarPage: View {
     @AppStorage("l08.calendar.subscribed") private var subscribedClubs: String = ""
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
-    private var current: String { shown.isEmpty ? state : shown }
+    private var current: String {
+        // Live, before the first read lands: the skeleton, never the head with the fixture club.
+        if case .live = source, board == nil, shown.isEmpty { return "loading" }
+        return shown.isEmpty ? state : shown
+    }
 
     private var club: L08MeetClub { board?.club ?? L08MeetFixture.club }
     private var upcoming: [L08MeetEvent] {
@@ -701,9 +705,9 @@ struct ClubCalendarPage: View {
 
     private var headLine: CheinCopy {
         if let cadence = club.cadence {
-            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: "\(club.members) members · \(cadence.en)")
+            return CheinCopy(zh: "\(club.members) 名成员 · \(cadence.zh)", en: (club.members == 1 ? "1 member" : "\(club.members) members") + " · \(cadence.en)")
         }
-        return CheinCopy(zh: "\(club.members) 名成员", en: "\(club.members) members")
+        return CheinCopy(zh: "\(club.members) 名成员", en: club.members == 1 ? "1 member" : "\(club.members) members")
     }
 
     private func rows(_ events: [L08MeetEvent]) -> some View {
@@ -892,6 +896,9 @@ struct MeetupCheckinPage: View {
     @State private var scanning = false
     @State private var stamped = false
     @State private var scanUnsupported = false
+    /// O10: one check-in per session, one stamp per check-in (`L08ArrivalLedger`, `L08StampBook`).
+    @State private var ledger = L08ArrivalLedger()
+    @State private var stamps = L08StampBook()
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var current: String { shown.isEmpty ? state : shown }
@@ -911,7 +918,7 @@ struct MeetupCheckinPage: View {
             #if os(iOS)
             .fullScreenCover(isPresented: $scanning) {
                 L08ScanCover(title: CheinCopy(zh: "扫描现场签到码", en: "Scan the on-site code"),
-                             onCode: { _ in finishScan() },
+                             onCode: { code in finishScan(code: code) },
                              onClose: { scanning = false })
             }
             .fullScreenCover(isPresented: $stamped) { stampCover }
@@ -1001,20 +1008,27 @@ struct MeetupCheckinPage: View {
 
     // MARK: member
 
+    /// Reference meetup-checkin: a locked check-in reads as the greyed primary pill (disabled fill), not a live one.
+    private func lockedButton(_ title: CheinCopy) -> some View {
+        Button(title.text(lang)) {}
+            .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            .disabled(true)
+    }
+
     @ViewBuilder private var member: some View {
         Group {
             switch current {
             case "checked":
                 CheinButton(CheinCopy(zh: "今天已签到", en: "Checked in today").text(lang), kind: .secondary, enabled: false) {}
             case "early":
-                CheinButton(CheinCopy(zh: "19:00 开放签到", en: "Check-in opens at 19:00").text(lang), enabled: false) {}
+                lockedButton(CheinCopy(zh: "19:00 开放签到", en: "Check-in opens at 19:00"))
             case "no-location":
                 CheinButton(CheinCopy(zh: "去设置里打开定位", en: "Turn on location in Settings").text(lang)) { openSettings() }
             default:
                 if near {
                     CheinButton(CheinCopy(zh: "签到", en: "Check in").text(lang), haptic: .medium) { startScan() }
                 } else {
-                    CheinButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point").text(lang), enabled: false) {}
+                    lockedButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point"))
                 }
             }
         }
@@ -1102,14 +1116,34 @@ struct MeetupCheckinPage: View {
             scanning = true
         } else {
             // Review host on the simulator has no scanner: show the result the scan leads to.
-            stamped = true
+            finishScan(code: nil)
         }
     }
 
-    private func finishScan() {
+    /// The sample attempt for the shown state: the prototype's 200 m ring, 1.2 km when away, check-in open.
+    private func attempt(code: String?) -> L08ArrivalAttempt {
+        let now = Date()
+        return L08ArrivalAttempt(
+            now: now,
+            opensAt: current == "early" ? now.addingTimeInterval(1800) : now.addingTimeInterval(-1800),
+            endsAt: now.addingTimeInterval(7200),
+            registered: true,
+            distance: current == "no-location" ? nil : (near ? 60 : 1200),
+            scannedCode: code
+        )
+    }
+
+    private func finishScan(code: String?) {
         scanning = false
+        let outcome = ledger.checkIn(session: event.id, attempt(code: code))
+        guard stamps.earn(session: event.id, from: outcome) else {
+            // Duplicate, wrong place, wrong code…: the status shows inline, no second stamp.
+            if let next = outcome.pageState { shown = next }
+            session.say(outcome.copy)
+            return
+        }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
+            if code != nil { try? await Task.sleep(for: .milliseconds(450)) }
             stamped = true
         }
     }

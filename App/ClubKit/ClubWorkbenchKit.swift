@@ -231,25 +231,6 @@ struct ClubInviteShareLink<LabelContent: View>: View {
     }
 }
 
-/// Share in the navigation bar. `cover` defaults to nil so existing call sites keep compiling;
-/// `ClubDetailView` passes `club.cover` (one argument).
-struct ClubHeaderShareButton: View {
-    let clubID: Int
-    var clubName: String? = nil
-    var cover: String? = nil
-
-    var body: some View {
-        ClubInviteShareLink(clubID: clubID, clubName: clubName ?? "", cover: cover ?? nil) { glyph }
-            .accessibilityLabel(ClubR4Text.text("r4club.header.share"))
-            .accessibilityIdentifier("club.detail.share")
-    }
-
-    private var glyph: some View {
-        Image(systemName: "square.and.arrow.up")
-            .accessibilityHidden(true)
-    }
-}
-
 /// Club cover card. An https cover is drawn on the bitmap; anything else uses the route illustration.
 enum ClubCoverShareCard {
     static func httpsCover(_ raw: String?) -> String? {

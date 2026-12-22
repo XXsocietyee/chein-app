@@ -1,6 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
-/// UserDefaults holds only the agreed document versions and pending request IDs, never tokens.
+/// UserDefaults holds only the agreed or refused document versions and pending request IDs, never tokens.
 final class UserDefaultsUsageConsentStorage: UsageConsentStorage, @unchecked Sendable {
     private let defaults: UserDefaults
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
@@ -115,8 +118,8 @@ struct UsageConsentGateView: View {
             ), id: "authEntry.gate.collect")
             if includesLocation {
                 bullet(locale.pick(
-                    "位置仅用于确定首页城市与漫游记录，不作他用",
-                    "Location is only used to set your home city and roaming record."
+                    "位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到",
+                    "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing."
                 ), id: "authEntry.gate.location")
             }
             bullet(locale.pick(
@@ -211,7 +214,8 @@ struct UsageConsentGateView: View {
 /// Local wrapper so this file never claims a global Identifiable conformance for a Core type.
 struct AuthEntryLegalSheet: Identifiable { let type: SettingsLegalType; var id: String { type.rawValue } }
 
-/// Shown once per launch to a signed-out user who has not agreed to the current versions.
+/// Shown at launch to a signed-out user who has neither agreed to nor refused the current versions.
+/// The refusal is stored by `UsageConsentPolicy`, so later launches do not ask again.
 /// Declining keeps guest browsing (mini-program: no wx.login, public lists still load).
 private struct UsageConsentLaunchGate: ViewModifier {
     let signedIn: Bool
@@ -219,20 +223,19 @@ private struct UsageConsentLaunchGate: ViewModifier {
     var presentation: RootPresentationCoordinator? = nil
     let onDecline: () -> Void
     @State private var presented = false
-    @State private var declinedThisLaunch = false
     private let policy = UsageConsentEnvironment.policy
 
     func body(content: Content) -> some View {
         content
             // The "agreed while signed out" line lives on the privacy page (MP pages/privacy), not app-wide:
             // app-wide it covered the welcome screen's Browse-as-guest button (11-27).
-            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, declinedThisLaunch: declinedThisLaunch); presentation?.consentActive = presented }
+            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, refused: policy.refused); presentation?.consentActive = presented }
             .onChange(of: presented) { _, value in presentation?.consentActive = value }
             .cySheet(isPresented: $presented) { Group {
                 UsageConsentGateView(market: market, includesLocation: true, onAgree: {
                     try? policy.agree(agreementChecked: true); presented = false
                 }, onDecline: {
-                    policy.decline(); declinedThisLaunch = true; presented = false; onDecline()
+                    policy.decline(); presented = false; onDecline()
                 })
                 }
                 .presentationDetents([.large])
@@ -247,30 +250,107 @@ extension View {
     }
 }
 
-/// Sign-in surfaces require the current agreement first; reopening the gate is always explicit.
-struct UsageConsentSignInRequirement: View {
-    let market: RegionalMarket?
-    var policy: UsageConsentPolicy = UsageConsentEnvironment.policy
-    @Binding var granted: Bool
+// MARK: - Location waits for the agreement
+
+/// Owner 2026-12-22: the app reads the phone's position only while the current agreement is in force. After a refusal
+/// or a withdrawal, a location button shows the agreement first.
+///
+/// - A tap calls `ensure()`.
+/// - A read the page starts by itself, or repeats in a loop, checks `allows` first and stays silent, so a refusal is
+///   not asked again on every read.
+///
+/// Two reads do not wait: the SOS sheet's own coordinate (`PlayEmergencyLocationConformer`), and the dot iOS draws on
+/// a map, which the app never receives.
+@MainActor enum UsageConsentLocationGate {
+    /// Posted when the person agrees here, for a page that was waiting to read.
+    static let agreed = Notification.Name("questify.usageConsent.locationAgreed")
+
+    static var allows: Bool { UsageConsentEnvironment.policy.granted }
+
+    /// True when location may be read. Without a window to show the agreement in, the answer is no.
+    static func ensure() async -> Bool {
+        if allows { return true }
+        #if canImport(UIKit)
+        return await UsageConsentLocationWindow.shared.ask()
+        #else
+        return false
+        #endif
+    }
+
+    /// Ends the location sessions that are running now, for a withdrawal. Each one hears that its purpose was revoked,
+    /// so a roam pauses and a city run keeps its walked distance.
+    static func stopSessions() {
+        let ledger = SessionBackgroundLocationTracker.shared.ledger
+        for purpose in ledger.activePurposes { ledger.revoke(purpose) }
+    }
+}
+
+#if canImport(UIKit)
+/// The launch agreement in its own window, so any page or sheet can ask. Everyone who asks while it is open gets the
+/// same answer.
+@MainActor private final class UsageConsentLocationWindow {
+    static let shared = UsageConsentLocationWindow()
+    private var window: UIWindow?
+    private var waiting: [CheckedContinuation<Bool, Never>] = []
+
+    func ask() async -> Bool {
+        await withCheckedContinuation { reply in
+            waiting.append(reply)
+            if window == nil { show() }
+        }
+    }
+
+    private func show() {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else { answer(false); return }
+        let controller = UIHostingController(rootView: UsageConsentLocationSheet { [weak self] in self?.answer($0) })
+        controller.view.backgroundColor = .clear
+        controller.overrideUserInterfaceStyle = .dark
+        controller.view.accessibilityViewIsModal = true
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = controller
+        window.windowLevel = .alert + 1
+        window.backgroundColor = .clear
+        window.isHidden = false
+        self.window = window
+    }
+
+    private func answer(_ granted: Bool) {
+        window?.isHidden = true
+        window?.rootViewController = nil
+        window = nil
+        if granted {
+            // The agreement just named every use of location, so the app's own primer does not repeat it before iOS asks.
+            CYPermissionSystemPrompt.notePrimed(.location)
+            NotificationCenter.default.post(name: UsageConsentLocationGate.agreed, object: nil)
+        }
+        let replies = waiting
+        waiting = []
+        replies.forEach { $0.resume(returning: granted) }
+    }
+}
+
+private struct UsageConsentLocationSheet: View {
+    let onAnswer: (Bool) -> Void
     @State private var presented = false
 
     var body: some View {
-        Section {
-            Text("authEntry.gate.requiredForSignIn", tableName: "AuthEntry")
-                .accessibilityIdentifier("authEntry.gate.requiredForSignIn")
-            Button { presented = true } label: { Text("authEntry.gate.review", tableName: "AuthEntry") }
-                .accessibilityIdentifier("authEntry.gate.review")
-                .accessibilityLabel(Text("authEntry.gate.review", tableName: "AuthEntry"))
-                .accessibilityValue(Text("authEntry.gate.requiredForSignIn", tableName: "AuthEntry"))
-                .accessibilityHint(Text("authEntry.gate.lead", tableName: "AuthEntry"))
-        }
-        .cySheet(isPresented: $presented) { Group {
-            UsageConsentGateView(market: market, onAgree: {
-                try? policy.agree(agreementChecked: true); granted = policy.granted; presented = false
-            }, onDecline: { policy.decline(); granted = false; presented = false })
+        Color.clear
+            .ignoresSafeArea()
+            .onAppear { presented = true }
+            .cySheet(isPresented: $presented, onDismiss: { onAnswer(UsageConsentLocationGate.allows) }) {
+                Group {
+                    UsageConsentGateView(market: RegionalLaunchConfiguration.market, includesLocation: true, onAgree: {
+                        try? UsageConsentEnvironment.policy.agree(agreementChecked: true)
+                        presented = false
+                    }, onDecline: {
+                        UsageConsentEnvironment.policy.decline()
+                        presented = false
+                    })
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.hidden)
-        }
     }
 }
+#endif

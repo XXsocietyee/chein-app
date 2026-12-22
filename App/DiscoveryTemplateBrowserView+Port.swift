@@ -76,14 +76,3 @@ struct DiscoveryTemplateSyncingRow: View {
     }
 }
 
-struct DiscoveryTemplateEmptyRefresh: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Label("discovery.emptyRefresh", systemImage: "arrow.clockwise")
-        }
-        .buttonStyle(.cy(.secondary, fullWidth: false))
-        .accessibilityIdentifier("discovery.emptyRefresh")
-        .accessibilityLabel(Text("discovery.emptyRefresh"))
-    }
-}

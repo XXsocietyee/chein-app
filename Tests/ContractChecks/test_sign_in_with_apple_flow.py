@@ -5,9 +5,12 @@ These read files only. They do not compile Swift, sign a build, or contact a hos
 import pathlib
 import plistlib
 import re
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import forbidden_hosts  # noqa: E402
 
 
 def read(name):
@@ -61,7 +64,9 @@ class SignInWithAppleFlowContract(unittest.TestCase):
         self.assertIn("verifiedCapabilities.contains(.signInWithApple)", flow)
         self.assertIn("!trimmed.isEmpty", flow)
         self.assertIn("market == .china", flow)
-        self.assertIn('private static let deniedHost = "47.103.124.64"', flow)
+        self.assertIn("!ForbiddenProductionHost.occurs(in: trimmed)", flow)
+        self.assertIn("!ForbiddenProductionHost.matches(host.lowercased())", flow)
+        self.assertFalse(forbidden_hosts.contains_forbidden_host(flow))
         self.assertNotIn("https://", flow)
         self.assertNotIn("URLSession(", flow)
         self.assertNotIn("appleConfigurationVerified: true", flow)

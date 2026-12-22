@@ -210,7 +210,8 @@ public struct OfficialRouteReader {
 
 extension RoamService {
     /// Preset rows, then platform city topics. The list fails only when both reads fail.
-    public func officialRoutes(token: String) async throws -> [OfficialRoute] {
+    /// QA-216: `token == nil` is a guest; both reads are public on the backend and go out without Authorization.
+    public func officialRoutes(token: String?) async throws -> [OfficialRoute] {
         let presets = await OfficialRouteSource.capture {
             try OfficialRouteDecoding.list(try await presetRead("api/preset/route/list", query: [:], token: token))
         }
@@ -228,7 +229,7 @@ extension RoamService {
         }
     }
     /// Pages of 50, at most 4. A later page that fails keeps the pages already accepted.
-    private func platformCityTopics(token: String) async throws -> [OfficialRoute] {
+    private func platformCityTopics(token: String?) async throws -> [OfficialRoute] {
         var accumulated: [OfficialRoute] = []
         var page = 1
         while page <= 4 {
@@ -266,7 +267,7 @@ private enum OfficialRouteSource {
 }
 
 extension RoamService {
-    public func officialRoute(id: String, token: String) async throws -> OfficialRouteDetail {
+    public func officialRoute(id: String, token: String?) async throws -> OfficialRouteDetail {
         guard OfficialRouteReader.isValidID(id) else { throw OfficialRouteReader.Failure.notFound }
         do { return try OfficialRouteDecoding.detail(try await presetRead("api/preset/route/info", query: ["id": id], token: token)) }
         // Mini-program: backend business failure on info (missing / delisted) = not found.

@@ -1,12 +1,14 @@
 name: Host parity shots
 # Closes the loop for cloud UI lanes that cannot run a simulator: builds CheinHost on a macOS runner, captures every
-# page of the lanes this branch changed (all pages when CheinDesign changed or on manual dispatch with pages=all),
+# page of the lanes this branch changed (all pages when CheinDesign changed or on manual dispatch with pages=all;
+# lang=en shoots English),
 # and uploads reference | native pairs as an artifact. Lanes download it with:
 #   gh run download <run-id> -n parity-pairs -D pairs/   (or, from a cloud session: git fetch origin parity-pairs/<branch> && git checkout FETCH_HEAD -- . into an empty dir)
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
 on:
   push:
-    branches: ['ui/pg-**', 'ui/new-**', 'ui/u10**', 'ui/preview-**', 'ui/st-**', 'ui/gp-**']
+    # Only the integration branch shoots by itself. Lane branches: label the PR ci-mac and start this by hand.
+    branches: [ui/preview-1220]
     # Negations come last: a push that only touches docs (*.md) or proto/** never starts a macOS runner.
     paths: ['CheinUI/**', 'CheinHost/**', '.github/workflows/host-parity-shots.yml', '!**/*.md', '!proto/**']
   workflow_dispatch:
@@ -19,19 +21,35 @@ on:
         description: 'yes = shoot the key non-normal states that have a reference (handoff/parity-ref-1220/states)'
         required: false
         default: 'no'
+      appearance:
+        description: 'System appearance of the simulator: dark (default) or light. Pages must look the same in both (player dark, merchant light by role); light pairs go to parity-pairs/<branch>-light'
+        required: false
+        default: 'dark'
       set:
         description: 'gameplay = shoot every gameplay reference in handoff/parity-ref-1220/gameplay (states + theme x look matrix) for the chosen lanes'
         required: false
         default: ''
+      lang:
+        description: 'zh (default) or en = launch CheinHost with --en (English copy check)'
+        required: false
+        default: 'zh'
 permissions:
   contents: write
 concurrency:
   # Lane branches: a newer push supersedes the running shoot. ui/preview-1220 (integration) is never cancelled:
   # its runs queue (one running, the newest push pending), so every merge on it still gets a full set of pairs.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The system appearance is part of the group, so a light and a dark dispatch on the same branch run side by side.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/ui/preview-1220' }}
 jobs:
+  gate:
+    uses: ./.github/workflows/mac-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
   shots:
+    needs: gate
+    if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 100
     steps:
@@ -61,6 +79,16 @@ jobs:
             for l in $lanes; do [ -f "CheinUI/Sources/$l/pages.txt" ] && ids="$ids $(tr '\n' ' ' < CheinUI/Sources/$l/pages.txt)"; done
           fi
           ids=$(echo $ids | xargs)
+          # Native-only host states with no reference yet (e.g. play-kit@compass-denied / @qa-ax5): a lane lists them in
+          # CheinUI/Sources/<lane>/host-states.txt and they are shot whenever their page is (left half stays blank).
+          extra=""
+          for f in CheinUI/Sources/L*/host-states.txt; do
+            [ -f "$f" ] || continue
+            while read -r s; do
+              [ -n "$s" ] || continue
+              echo " $ids " | grep -q " ${s%%@*} " && extra="$extra $s"
+            done < "$f"
+          done
           if [ "${{ github.event.inputs.set }}" = "gameplay" ] || [[ "${{ github.ref_name }}" == ui/gp-* ]]; then
             git fetch --no-tags --depth=1 origin native/launch-1217
             avail=$(git ls-tree --name-only FETCH_HEAD handoff/parity-ref-1220/gameplay/ | sed 's#.*/##' | grep '\.jpg$' | sed 's#\.jpg$##')
@@ -74,10 +102,13 @@ jobs:
             for id in $ids; do specs="$specs $(echo "$avail" | grep "^$id@" | tr '\n' ' ')"; done
             ids=$(echo $specs | xargs)
           fi
+          ids=$(echo $ids $extra | xargs)
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "pages: $(echo $ids | wc -w)"
-      - name: Simulator (402x874 pt iPhone, dark)
+      - name: Simulator (402x874 pt iPhone, system appearance from the input, dark by default)
         id: sim
+        env:
+          INPUT_APPEARANCE: ${{ github.event.inputs.appearance }}
         run: |
           udid=$(python3 - <<'EOF'
           import json, subprocess
@@ -92,7 +123,10 @@ jobs:
           )
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl ui "$udid" appearance dark
+          case "$INPUT_APPEARANCE" in light) look=light ;; *) look=dark ;; esac
+          xcrun simctl ui "$udid" appearance "$look"
+          echo "system appearance: $(xcrun simctl ui "$udid" appearance)"
+          echo "appearance=$look" >> "$GITHUB_OUTPUT"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
@@ -114,6 +148,7 @@ jobs:
       - name: Shoot pages
         run: |
           udid=${{ steps.sim.outputs.udid }}
+          langarg=""; [ "${{ github.event.inputs.lang }}" = "en" ] && langarg="--en"
           app=$(ls -d DerivedData-Host/Build/Products/Debug-iphonesimulator/CheinHost.app)
           bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$udid" "$app"
@@ -126,9 +161,9 @@ jobs:
             id=${base%%@*}; st=normal; [[ "$base" == *@* ]] && st=${base#*@}
             xcrun simctl terminate "$udid" "$bid" >/dev/null 2>&1 || true
             if [ -n "$look" ]; then
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" --look "$look" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             else
-              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
+              xcrun simctl launch "$udid" "$bid" --page "$id" --state "$st" $langarg >/dev/null 2>&1 || { echo "launch failed $spec"; continue; }
             fi
             # The embedded games (play-session / orienteering / monopoly / city-fog) load a 1.5 MB page + assets in a WKWebView,
             # and their review sheets present after it: give them longer before the shot.
@@ -168,16 +203,19 @@ jobs:
         run: |
           set -e
           dest="parity-pairs/${{ github.ref_name }}"
+          [ "${{ steps.sim.outputs.appearance }}" = "light" ] && dest="$dest-light"
+          # English runs publish next to the default pairs instead of over them.
+          [ "${{ github.event.inputs.lang }}" = "en" ] && dest="$dest-en"
           rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg /tmp/pp/
           cd /tmp/pp
           git init -q && git checkout -q -b pairs
           git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
-          printf 'Pairs from run %s on %s @ %s\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" > README.txt
+          printf 'Pairs from run %s on %s @ %s (system appearance %s)\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" "${{ steps.sim.outputs.appearance }}" > README.txt
           git add -A && git commit -qm "parity pairs ${{ github.ref_name }} @ ${{ github.sha }} (run ${{ github.run_id }})"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pairs:"refs/heads/$dest"
           echo "pairs on branch $dest" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: parity-pairs
+          name: ${{ steps.sim.outputs.appearance == 'light' && 'parity-pairs-light' || 'parity-pairs' }}
           path: pairs/
           retention-days: 7

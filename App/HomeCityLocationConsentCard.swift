@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Mini-program `v3-locprompt` (pages/index): a non-blocking card at the top of the feed asking consent for the one-time
 /// home-city location read. Layout only: the host owns recording consent and the location request; with no handlers the
-/// card is not shown (capability absent => hidden). Live copy is the title, one sentence, a quiet 暂不定位, and a primary 同意定位.
+/// card is not shown (capability absent => hidden). The mini-program sends the position to name the city; this app matches
+/// it on the phone, so the copy is its own (owner 2026-12-22).
 struct HomeCityLocationConsentCard: View {
-    @Environment(\.locale) private var locale
     let onAgree: () -> Void
     let onDecline: () -> Void
 
@@ -12,11 +12,12 @@ struct HomeCityLocationConsentCard: View {
         // System GroupBox: the platform's own grouped container for a short in-feed prompt.
         GroupBox {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
-                Text(verbatim: ChannelCopy.text(
-                    "精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。",
-                    "Your precise location is sent to Chein to set your home city, then location is automatic, and it is not used to rank nearby results.",
-                    locale: locale))
+                Text("homeCityConsent.body")
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Label("homeCityConsent.privacy", systemImage: "lock.fill")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ViewThatFits(in: .horizontal) {

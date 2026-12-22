@@ -27,7 +27,8 @@ enum L08MeetSource {
 
     @MainActor static func current(hosted: Bool) -> L08MeetSource {
         if let data = CheinData.resolve(L08ClubsData.self) { return .live(data) }
-        return hosted ? .unavailable : .sample
+        // Release never falls back to the fixtures, hosted or not.
+        return hosted || !CheinData.samplesAllowed ? .unavailable : .sample
     }
 }
 

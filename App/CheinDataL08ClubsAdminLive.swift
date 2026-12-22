@@ -390,7 +390,7 @@ extension L08ClubsLive {
             return .empty
         case .ready:
             let rows: [L08LiveBadgeMember] = flow.members.map { (member: ClubMember) -> L08LiveBadgeMember in
-                L08LiveBadgeMember(id: String(member.memberId), name: member.trimmedNickname ?? "成员\(member.memberId)",
+                L08LiveBadgeMember(id: String(member.memberId), name: member.trimmedNickname ?? cheinLiveText("chein.live.member.fallbackName \(member.memberId)"),
                                    avatarURL: member.avatar ?? "", owner: member.isOwner)
             }
             return .loaded(rows)
