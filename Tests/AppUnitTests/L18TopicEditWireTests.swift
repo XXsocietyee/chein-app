@@ -131,4 +131,22 @@ import XCTest
         XCTAssertFalse(ids.contains { $0.hasPrefix("meeting") })
         XCTAssertFalse(ids.contains { $0.hasPrefix("story") })
     }
+
+    func testPassRouteSendsNoTicketsAndThePassFields() {
+        var wire = ProjectEditDraft(product: .city)
+        wire.startDate = "2026-12-22 00:00"
+        wire.endDate = "2027-12-22 23:59"
+        wire.recruitDeadline = "2027-01-01"
+        wire.tickets = [L18TopicEditWire.ticket(L18TopicTicket(name: "标准票", price: "39", stock: "50", saleStart: "", saleEnd: "", note: "",
+                                                              meetingPoint: "Pier"), product: .city)]
+        L18TopicEditWire.applyPass(to: &wire)
+        XCTAssertTrue(wire.tickets.isEmpty)
+        XCTAssertEqual(wire.recruitDeadline, "")
+        XCTAssertEqual(wire.preserved["selfPlay"], .number(1))
+        XCTAssertEqual(wire.preserved["selfPlayPrice"], .number(Decimal(L18TopicEditWire.passSelfPlayPrice)))
+        XCTAssertEqual(L18TopicEditWire.passSelfPlayPrice, 29)
+        XCTAssertNil(wire.preserved["selfPlayQuota"])
+        XCTAssertEqual(wire.preserved["saleEndAt"], .string("2027-12-22 23:59:00"))
+        XCTAssertTrue(ProjectEditContract.topicCarryOver.contains("saleEndAt"))
+    }
 }

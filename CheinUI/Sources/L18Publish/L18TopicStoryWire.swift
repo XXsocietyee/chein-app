@@ -79,11 +79,19 @@ enum L18TopicGap: Equatable {
     /// 自由探索 has no 序章 or 结局.
     case freeExploreBookend(chapter: Int)
     case meetingPoint(ticket: String)
+    /// 通行证 routes are city routes (the server refuses a self-play price on 自由探索).
+    case passCityOnly
+    /// The end of sale is the route's end; it must lie after now.
+    case passSaleEnd
 
     /// The page's issue key (where 去填写 goes).
     var key: String {
-        if case .meetingPoint = self { return "tickets" }
-        return "chapters"
+        switch self {
+        case .meetingPoint: return "tickets"
+        case .passSaleEnd: return "dates"
+        case .passCityOnly: return "detail"
+        default: return "chapters"
+        }
     }
 
     func label(chapterTitle: (Int) -> CheinCopy) -> CheinCopy {
@@ -138,6 +146,10 @@ enum L18TopicGap: Equatable {
             return CheinCopy(zh: "\(t.zh)：自由探索不设序章和结局", en: "\(t.en): free exploration has no prologue or ending")
         case .mixedCountries:
             return CheinCopy(zh: "地点须在同一国家或地区", en: "All locations must be in one country or region")
+        case .passCityOnly:
+            return CheinCopy(zh: "通行证路线须为城市路线", en: "A pass route must be a city route")
+        case .passSaleEnd:
+            return CheinCopy(zh: "结束日期须晚于现在", en: "End date must be later than now")
         case .meetingPoint(let ticket):
             return CheinCopy(zh: "「\(ticket)」缺少集合地点", en: "“\(ticket)”: meeting point missing")
         }
@@ -284,6 +296,12 @@ enum L18TopicWire {
                                opening: chapter.opening && index == 0, ending: chapter.ending && !chapter.opening)
     }
 
+    /// Country codes of the page's picked places, first appearance first (序章 stops carry none).
+    static func placeCountries(_ chapters: [TopicEditorScreen.Chapter]) -> [String] {
+        L18TopicDraft(name: "", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "", end: "", recruitDeadline: "",
+                      chapters: chapters.map { L18TopicChapter(title: "", story: "", stops: stops($0)) }, tickets: []).stopCountryCodes
+    }
+
     static func ticket(_ ticket: TopicEditorScreen.Ticket, freeExplore: Bool) -> L18TopicTicket {
         L18TopicTicket(name: ticket.name, price: String(ticket.price), stock: String(ticket.stock),
                        saleStart: ticket.saleStart, saleEnd: ticket.saleEnd, note: ticket.note,
@@ -291,8 +309,9 @@ enum L18TopicWire {
     }
 
     /// Everything the live page must fix before sending: story blocks, stop locations, templates, country, meeting points.
+    /// `pass`: a 通行证 route (no tickets are sent, so none is checked; `end` must lie after `now`).
     static func gaps(chapters: [TopicEditorScreen.Chapter], tickets: [TopicEditorScreen.Ticket], freeExplore: Bool,
-                     templates: [Int: L18TopicTemplateCheck]) -> [L18TopicGap] {
+                     templates: [Int: L18TopicTemplateCheck], pass: Bool = false, end: String = "", now: Date = Date()) -> [L18TopicGap] {
         var gaps: [L18TopicGap] = []
         func add(_ value: L18TopicGap) { if !gaps.contains(value) { gaps.append(value) } }
         var wireChapters: [L18TopicChapter] = []
@@ -328,7 +347,10 @@ enum L18TopicWire {
                                   start: "", end: "", recruitDeadline: "", chapters: wireChapters, tickets: [])
         if draft.mixedCountries { add(.mixedCountries) }
         if chapters.filter({ $0.ending && !$0.opening }).count > 1 { add(.oneEnding) }
-        if !freeExplore {
+        if pass {
+            if freeExplore { add(.passCityOnly) }
+            if !end.isEmpty, !L18TopicPass.saleEndIsAhead(end: end, now: now) { add(.passSaleEnd) }
+        } else if !freeExplore {
             for ticket in tickets where ticket.meetingPoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 add(.meetingPoint(ticket: ticket.name))
             }

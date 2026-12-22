@@ -11,6 +11,10 @@ public protocol L18PublishData: AnyObject {
     /// True when the app has a signed-in account (the old screens' sign-in gate).
     var l18SignedIn: Bool { get }
 
+    /// The player's market as an ISO code (`RegionalLaunchConfiguration.storefrontMarket`: `CN` / `US`), nil when unknown.
+    /// publish-topic uses it for the route's country until a place is picked.
+    var l18StorefrontCountry: String? { get }
+
     /// `api/activity/publish_precheck` (old `ActivityPublishPrecheckGate`).
     func l18ActivityAccess() async -> L18PublishAccess
 
@@ -273,6 +277,7 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 }
 
 extension L18PublishData {
+    public var l18StorefrontCountry: String? { nil }
     public func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult { .unavailable }
     /// 创建玩法 save (`template-editor`). Conformers without a template write keep the form and send nothing.
     public func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
@@ -591,6 +596,9 @@ public struct L18TopicDraft: Sendable, Equatable {
     public var tickets: [L18TopicTicket]
     /// Uploaded 16:9 cover URLs (`imgArr`), in order.
     public var galleryURLs: [String]
+    /// 通行证 route (country not CN): no tickets; the app sends the pass fields (`selfPlay`, `selfPlayPrice`,
+    /// `saleEndAt` = `end`) and no `recruitDeadline`.
+    public var pass: Bool = false
 
     public init(name: String, about: String, categoryIDs: [Int], coverURL: String?, freeExplore: Bool,
                 start: String, end: String, recruitDeadline: String,

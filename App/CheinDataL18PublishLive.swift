@@ -46,6 +46,8 @@ final class L18PublishLive: L18PublishData {
 
     var l18SignedIn: Bool { session?.isSignedIn ?? false }
 
+    var l18StorefrontCountry: String? { RegionalLaunchConfiguration.storefrontMarket?.rawValue }
+
     func l18ActivityAccess() async -> L18PublishAccess {
         guard let session, session.isSignedIn else { return .signedOut }
         // The old gate showed the form when the player-gap service is not built for this composition.
@@ -285,6 +287,8 @@ extension L18PublishLive {
         }
         wire.chapters = chapters
         wire.tickets = draft.tickets.map { L18TopicEditWire.ticket($0, product: product) }
+        // 通行证 route (country not CN): no tickets, the pass price the server needs, the end of sale, no recruitDeadline.
+        if draft.pass { L18TopicEditWire.applyPass(to: &wire) }
         coordinator.prepare(wire)
         if !coordinator.issues.isEmpty {
             var labels: [String] = []
@@ -958,6 +962,24 @@ enum L18TopicEditWire {
             return block
         case .divider:
             return ProjectEditBlock(kind: .divider)
+        }
+    }
+
+    /// `selfPlayPrice` of a pass route: an internal value the server needs; it is never shown on any page.
+    static let passSelfPlayPrice = 29
+
+    /// A 通行证 route: `tickets` empty, `selfPlay` 1, `selfPlayPrice` 29, `selfPlayQuota` left out, `saleEndAt` = the
+    /// route's end, `recruitDeadline` empty (city routes never send it). Start and end stay as the author set them.
+    static func applyPass(to wire: inout ProjectEditDraft) {
+        wire.tickets = []
+        wire.recruitDeadline = ""
+        wire.preserved["selfPlay"] = .number(1)
+        wire.preserved["selfPlayPrice"] = .number(Decimal(passSelfPlayPrice))
+        wire.preserved.removeValue(forKey: "selfPlayQuota")
+        if let end = ProjectEditValidation.dateTime(wire.endDate, endOfDay: true) {
+            wire.preserved["saleEndAt"] = .string(end)
+        } else {
+            wire.preserved.removeValue(forKey: "saleEndAt")
         }
     }
 

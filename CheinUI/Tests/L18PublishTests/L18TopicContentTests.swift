@@ -345,6 +345,48 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     #expect(free.contains(.freeExploreBookend(chapter: 0)))
 }
 
+// MARK: 通行证 route
+
+@Test func topicPassRouteFollowsThePlacesElseTheMarket() {
+    #expect(L18TopicPass.country(placeCodes: [], storefront: "US") == "US")
+    #expect(L18TopicPass.country(placeCodes: ["CN"], storefront: "US") == "CN")
+    #expect(L18TopicPass.country(placeCodes: ["US"], storefront: "CN") == "US")
+    #expect(L18TopicPass.country(placeCodes: [], storefront: nil) == nil)
+    #expect(L18TopicPass.isPassRoute(country: "US"))
+    #expect(L18TopicPass.isPassRoute(country: "JP"))
+    #expect(!L18TopicPass.isPassRoute(country: "CN"))
+    #expect(!L18TopicPass.isPassRoute(country: nil))
+    let chapters = [chapter([stop("n1", "Pier", lat: 37.8, lng: -122.4, country: "US"), stop("n2", "Typed")], blocks: [])]
+    #expect(L18TopicWire.placeCountries(chapters) == ["US"])
+}
+
+@Test func topicPassDefaultsAndEndOfSale() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 16))!
+    let dates = L18TopicPass.defaultDates(now: now, calendar: calendar)
+    #expect(dates.start == "2026-12-22 00:00")
+    #expect(dates.end == "2027-12-22 23:59")
+    #expect(L18TopicPass.saleEndIsAhead(end: dates.end, now: now))
+    #expect(L18TopicPass.saleEndIsAhead(end: "2026-12-22", now: now))
+    #expect(!L18TopicPass.saleEndIsAhead(end: "2026-12-21 23:59", now: now))
+    #expect(!L18TopicPass.saleEndIsAhead(end: "", now: now))
+}
+
+@Test func topicPassRouteSkipsTicketsAndRefusesFreeExplore() {
+    let pier = stop("n1", "Pier", lat: 37.8, lng: -122.4, country: "US")
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let typed = [ticket("早鸟票", meeting: "")]
+    let city = L18TopicWire.gaps(chapters: [chapter([pier], blocks: [])], tickets: typed, freeExplore: false, templates: [:],
+                                 pass: true, end: "2099-01-01 00:00", now: now)
+    #expect(city.isEmpty)
+    let free = L18TopicWire.gaps(chapters: [chapter([pier], blocks: [])], tickets: [], freeExplore: true, templates: [:],
+                                 pass: true, end: "2000-01-01 00:00", now: now)
+    #expect(free.contains(.passCityOnly))
+    #expect(free.contains(.passSaleEnd))
+    #expect(L18TopicGap.passSaleEnd.key == "dates")
+}
+
 // MARK: meeting point
 
 @Test func topicMeetingPointGoesOnCityTickets() {

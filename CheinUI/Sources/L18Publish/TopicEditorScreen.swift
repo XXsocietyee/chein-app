@@ -332,6 +332,7 @@ struct TopicEditorScreen: View {
         .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task { await loadLive() }
         .task(id: L18TopicTemplates.chosenIDs(form.chapters)) { await checkTemplates() }
+        .task(id: passRoute) { applyPassDefaults() }
         .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
         .onChange(of: mediaItem) { _, item in
             guard let item else { return }
@@ -1041,8 +1042,15 @@ struct TopicEditorScreen: View {
                     }
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
-                    sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty ? 4 : 0, target: "fabu-tickets")
+                    sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 4 : 0, target: "fabu-tickets")
                         .id("fabu-tickets")
+                    if passRoute {
+                        // Players outside mainland China enter with the pass Apple sells: no ticket, no amount, no switch.
+                        group {
+                            staticRow(icon: "ticket", title: c("通行证", "Pass")) { EmptyView() }
+                        }
+                        .l18TopicRise(5)
+                    } else {
                     group {
                         ForEach(Array(form.tickets.enumerated()), id: \.element.id) { index, ticket in
                             VStack(spacing: 0) {
@@ -1065,6 +1073,7 @@ struct TopicEditorScreen: View {
                     }
                     .animation(CheinMotion.pop, value: form.tickets.map(\.id))
                     .l18TopicRise(5)
+                    }
                     sectionHead(c("发布者实名", "Publisher's real name"), missing: identityGaps, target: "fabu-identity")
                         .id("fabu-identity")
                     group {
@@ -2166,8 +2175,10 @@ struct TopicEditorScreen: View {
         let free: Bool = form.playMode == 2
         let ids: [String] = form.chapters.map { $0.id }
         let chapters: [L18TopicChapter] = form.chapters.enumerated().map { L18TopicWire.chapter($0.element, index: $0.offset, freeExplore: free, chapterIDs: ids) }
-        let tickets: [L18TopicTicket] = form.tickets.map { L18TopicWire.ticket($0, freeExplore: free) }
-        return L18TopicDraft(
+        // A 通行证 route sends no tickets (typed ones stay in the draft).
+        let pass: Bool = passRoute
+        let tickets: [L18TopicTicket] = pass ? [] : form.tickets.map { L18TopicWire.ticket($0, freeExplore: free) }
+        var draft = L18TopicDraft(
             name: form.name.trimmingCharacters(in: .whitespacesAndNewlines),
             about: form.desc.trimmingCharacters(in: .whitespacesAndNewlines),
             categoryIDs: catIDs,
@@ -2175,11 +2186,13 @@ struct TopicEditorScreen: View {
             freeExplore: form.playMode == 2,
             start: form.startDate,
             end: form.endDate,
-            recruitDeadline: form.recruitDate,
+            recruitDeadline: pass ? "" : form.recruitDate,
             chapters: chapters,
             tickets: tickets,
             galleryURLs: form.coversH.filter { $0.hasPrefix("http") }
         )
+        draft.pass = pass
+        return draft
     }
 
     private func applyTopicSubmit(_ result: L18TopicSubmitResult) {
@@ -2970,6 +2983,23 @@ struct TopicEditorScreen: View {
 
     private var livePublish: Bool { CheinData.resolve(L18PublishData.self) != nil }
 
+    /// 通行证 route: a live route whose country (the picked places, else the player's market) is not CN. No tickets,
+    /// no ¥; typed tickets stay in the draft and are not sent.
+    private var passRoute: Bool {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return false }
+        let country = L18TopicPass.country(placeCodes: L18TopicWire.placeCountries(form.chapters), storefront: data.l18StorefrontCountry)
+        return L18TopicPass.isPassRoute(country: country)
+    }
+
+    /// Start today, end (and end of sale) one year later, when the dates are still empty.
+    private func applyPassDefaults() {
+        guard passRoute, form.startDate.isEmpty, form.endDate.isEmpty else { return }
+        let dates = L18TopicPass.defaultDates(now: Date())
+        form.startDate = dates.start
+        form.endDate = dates.end
+        markDirty()
+    }
+
     // MARK: 分支任务 (MP fabu index.wxml 分支任务: one question, 2 or 3 options, each with where it leads)
 
     /// The card's rows: the author's options; the prototype keeps its two sample rows.
@@ -3543,7 +3573,7 @@ struct TopicEditorScreen: View {
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.bottom, 6)
                     }
-                    if !form.tickets.isEmpty {
+                    if !form.tickets.isEmpty, !passRoute {
                         previewHead(c("票务", "Tickets"))
                         group {
                             ForEach(Array(form.tickets.enumerated()), id: \.element.id) { order, ticket in
@@ -3986,20 +4016,28 @@ struct TopicEditorScreen: View {
         }
         if form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
         if form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
-        if form.merchantOpen && form.recruitDate.isEmpty {
+        let pass = passRoute
+        if form.merchantOpen && form.recruitDate.isEmpty && !pass {
             list.append(Issue(key: "dates", label: c("招商截止日期", "Recruitment deadline"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule")))
         }
-        if form.tickets.isEmpty {
+        if form.tickets.isEmpty, !pass {
             list.append(Issue(key: "tickets", label: c("至少添加一个票种", "Add at least one ticket type"), whereText: c("票务设置 · 票务", "Ticketing settings · Tickets")))
         }
         if form.realName.isEmpty || form.idNo.isEmpty {
             list.append(Issue(key: "identity", label: c("发布者实名", "Publisher's real name"), whereText: c("票务设置 · 发布者实名", "Ticketing settings · Publisher real name")))
         }
         if livePublish {
-            let gaps = L18TopicWire.gaps(chapters: form.chapters, tickets: form.tickets, freeExplore: form.playMode == 2, templates: templateChecks)
+            let gaps = L18TopicWire.gaps(chapters: form.chapters, tickets: form.tickets, freeExplore: form.playMode == 2, templates: templateChecks,
+                                         pass: pass, end: form.endDate)
             for gap in gaps {
                 let label = gap.label { form.chapters.indices.contains($0) ? chTitle(form.chapters[$0], $0) : c("章节", "Chapter") }
-                let place = gap.key == "tickets" ? c("票务设置 · 票务", "Ticketing settings · Tickets") : c("创作 · 章节", "Create · Chapter")
+                let place: CheinCopy
+                switch gap.key {
+                case "tickets": place = c("票务设置 · 票务", "Ticketing settings · Tickets")
+                case "dates": place = c("票务设置 · 档期", "Ticketing settings · Schedule")
+                case "detail": place = c("主题详情", "Theme details")
+                default: place = c("创作 · 章节", "Create · Chapter")
+                }
                 if !list.contains(where: { $0.label == label }) { list.append(Issue(key: gap.key, label: label, whereText: place)) }
             }
         }
