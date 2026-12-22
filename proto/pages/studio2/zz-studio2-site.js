@@ -1,7 +1,7 @@
 /* studio2-site · 去现场看过: the author checks every place of a story by going there.
    Spec: handoff/ui2-1222/r3-phones.html §st (S1 all places · S2 opening hours · S3 at the door) and briefs/studio2-site.md.
    Changed since the drawing (brief, 12-22): the bottom button goes back to the story (review is studio2-versions);
-   没开门时去 is optional; a chapter with a 现场问题 first asks 答案还看得到吗？; the photo never leaves the phone.
+   备选地点 is optional; the questions at the door are the same for every place; the photo never leaves the phone.
    One door per chapter that has a place. Colour = checked (30 days), black and white = expired, empty frame = never.
    A check belongs to a chapter id AND its place: when the place changes, the check is void.
    The page never reads the phone's position. A photo is redrawn on a canvas before it is kept, so no metadata survives. */
@@ -13,9 +13,9 @@
   const VALID_DAYS = 30;
 
   Object.assign(P.stateNames, {
-    'site-all': '都看过了', 'site-expired': '一处过期', 'site-denied': '相机被拒绝', 'site-hours': '营业时间', 'site-closed': '哪天都没开门',
-    'site-door': '在门口', 'site-ask': '答案还看得到吗', 'site-q1': '问题 1 站人', 'site-q2': '问题 2 开门时间', 'site-q3': '问题 3 轮椅',
-    'site-gone': '答案看不到了', 'site-done': '看过了', 'site-none': '没有地点',
+    'site-all': '全部已到访', 'site-expired': '一处过期', 'site-denied': '无法使用相机', 'site-hours': '营业时间', 'site-closed': '全周未营业',
+    'site-door': '门口照片', 'site-q1': '问题 1 容纳四人', 'site-q2': '问题 2 营业时间标识', 'site-q3': '问题 3 轮椅通行',
+    'site-done': '已到访', 'site-none': '暂无地点',
   });
   P.parents[ID] = 'studio2-editor';
 
@@ -27,10 +27,8 @@
   E.expiry = (at) => { const d = new Date(at); d.setDate(d.getDate() + VALID_DAYS); return d.getTime(); };
   E.status = (ch, rec, now) => {
     if (!ch.place || !rec || rec.chapterID !== ch.id || rec.placeKey !== E.placeKey(ch.place)) return 'no';
-    if (rec.gone) return 'gone';
     return now < E.expiry(rec.at) ? 'ok' : 'old';
   };
-  E.hasSiteQuestion = (ch) => !!(ch.place && ch.blocks.some((b) => b.puzzle && b.puzzle.question.trim()));
   /* opening hours: per weekday (Mon first) null = closed, else {o, c, b} in minutes; c may pass 24:00, b = [start, end] break */
   E.segs = (d) => (!d ? [] : d.b ? [[d.o, d.b[0]], [d.b[1], d.c]] : [[d.o, d.c]]);
   E.isOpen = (days, i, t) => {
@@ -44,14 +42,14 @@
   const W = ['一', '二', '三', '四', '五', '六', '日'];
   E.hoursTitle = (days, t, filled) => {
     const known = filled || ALL;
-    if (!known.length) return '还没填几点开门';
+    if (!known.length) return '未填写营业时间';
     const no = E.closedDays(days, t, known), yes = E.openDays(days, t, known), all = known.length === 7;
     const list = (a) => a.map((i) => W[i]).join('、');
-    if (!yes.length && all) return '哪天都没开门';
-    if (!no.length && all) return '每天都开门';
-    if (!no.length) return '周' + list(yes) + '开门';
-    if (no.length > 3 && all && yes.length) return '只有周' + list(yes) + '开门';
-    return '周' + list(no) + '没开门';
+    if (!yes.length && all) return '全周未营业';
+    if (!no.length && all) return '每天营业';
+    if (!no.length) return '周' + list(yes) + '营业';
+    if (no.length > 3 && all && yes.length) return '仅周' + list(yes) + '营业';
+    return '周' + list(no) + '未营业';
   };
   E.clock = (m) => (m >= 1440 ? '次日 ' : '') + Math.floor((m % 1440) / 60) + ':' + pad(m % 60);
   E.missing = (chs, recs, now) => chs.filter((c) => c.place && E.status(c, recs[c.id], now) !== 'ok').length;
@@ -71,8 +69,8 @@
     if (none) return { id: 'd1', title: '雨夜的来信', chapters: [{ id: 'c1', title: '序章', place: null, blocks: [T('雨停的时候，你捡到一封没有署名的信。')] }] };
     return { id: 'd1', title: '雨夜的来信', chapters: [
       { id: 'c1', title: '外滩源', place: PL.c1, blocks: [{ placeGate: {} }, T('门口捡到一封没有署名的信。')] },
-      { id: 'c2', title: '钟楼下', place: PL.c2, blocks: [{ placeGate: {} }, { puzzle: { kind: 'text', question: '楼顶的大钟有几面？', answers: ['4'], options: [], hints: [] } }] },
-      { id: 'c3', title: '靠窗的位子', place: PL.c3, blocks: [{ placeGate: {} }, T('二楼靠窗的位子上，有人留了一杯茶。'), { puzzle: { kind: 'text', question: '门牌上写的是几号？', answers: ['21'], options: [], hints: [] } }] },
+      { id: 'c2', title: '钟楼下', place: PL.c2, blocks: [{ placeGate: {} }, T('信封里只有一张旧船票。')] },
+      { id: 'c3', title: '靠窗的位子', place: PL.c3, blocks: [{ placeGate: {} }, T('二楼靠窗的位子上，有人留了一杯茶。')] },
       { id: 'c4', title: '外白渡桥', place: PL.c4, blocks: [{ placeGate: {} }, T('桥上的风很大。')] },
     ] };
   }
@@ -87,24 +85,23 @@
     const m = { state, draft: d, recs: {}, hours: {}, view: 'list', cam: null, hv: null, flash: null, sheet: null };
     if (state !== 'site-none') {
       const [c1, c2, c3, c4] = d.chapters;
-      m.recs.c1 = rec(c1, 3); m.recs.c2 = rec(c2, 3, { answers: { visible: true, crowd: true, sign: false, wheel: true } });
-      if (state === 'site-all') { m.recs.c3 = rec(c3, 1, { answers: { visible: true, crowd: true, sign: true, wheel: false } }); m.recs.c4 = rec(c4, 1); }
+      m.recs.c1 = rec(c1, 3); m.recs.c2 = rec(c2, 3, { answers: { crowd: true, sign: false, wheel: true } });
+      if (state === 'site-all') { m.recs.c3 = rec(c3, 1, { answers: { crowd: true, sign: true, wheel: false } }); m.recs.c4 = rec(c4, 1); }
       else if (state === 'site-expired') { m.recs.c3 = rec(c3, VALID_DAYS + 4); m.recs.c4 = rec(c4, 2); }
       else m.recs.c3 = rec(c3, VALID_DAYS + 4);
       d.chapters.forEach((c) => { m.hours[c.id] = defaultHours(); });
-      m.hours.c3 = { days: [null, H(10, 21), H(10, 21), H(10, 21), H(10, 21), H(9, 22), H(9, 18)], filled: [0, 1, 2, 3, 4, 5, 6], arrive: 15 * 60 + 20, rain: '二楼走廊', stand: '门口右手边', wheel: '有一级台阶' };
+      m.hours.c3 = { days: [null, H(10, 21), H(10, 21), H(10, 21), H(10, 21), H(9, 22), H(9, 18)], filled: [0, 1, 2, 3, 4, 5, 6], arrive: 15 * 60 + 20, rain: '二楼走廊', stand: '门口右手边', wheel: '一级台阶' };
       if (state === 'site-closed') m.hours.c3.arrive = 22 * 60 + 40;
       if (state === 'site-hours' || state === 'site-closed') openHours(m, 2, 'list');
-      const camAt = { 'site-door': 0, 'site-denied': 0, 'site-ask': 1, 'site-q1': 2, 'site-q2': 3, 'site-q3': 4, 'site-gone': 1, 'site-done': 5 }[state];
+      const camAt = { 'site-door': 0, 'site-denied': 0, 'site-q1': 1, 'site-q2': 2, 'site-q3': 3, 'site-done': 4 }[state];
       if (camAt !== undefined) {
         openCam(m, 2, state === 'site-denied');
         const c = m.cam;
         if (camAt > 0) { c.photo = PHOTO.c3; c.k = 1; }
-        if (camAt > 1) { c.ans.visible = true; c.k = camAt; }
+        if (camAt > 1) c.k = camAt;
         if (state === 'site-q3' || state === 'site-done') { c.ans.crowd = true; c.ans.sign = true; }
         if (state === 'site-q2') c.ans.crowd = true;
         if (state === 'site-done') c.ans.wheel = false;
-        if (state === 'site-gone') answer(m, false);
       }
     }
     return m;
@@ -112,7 +109,7 @@
   function openCam(m, i, denied) {
     const ch = m.draft.chapters[i];
     m.view = 'cam';
-    m.cam = { i, k: 0, photo: null, denied: !!denied, ans: {}, steps: (E.hasSiteQuestion(ch) ? ['visible'] : []).concat(['crowd', 'sign', 'wheel']), gone: false };
+    m.cam = { i, k: 0, photo: null, denied: !!denied, ans: {}, steps: ['crowd', 'sign', 'wheel'] };
   }
   function openHours(m, i, back) {
     const ch = m.draft.chapters[i];
@@ -121,28 +118,21 @@
     m.hv = { i, back, h: JSON.parse(JSON.stringify(h)) };
   }
   const Q = {
-    visible: ['答案还看得到吗？', '看得到', '看不到了', '现场问题'],
-    crowd: ['门口站得下四个人吗？', '站得下', '站不下', '站人'],
-    sign: ['门上写了开门时间吗？', '写了', '没写', '开门时间'],
-    wheel: ['轮椅进得去吗？', '进得去', '进不去', '轮椅'],
+    crowd: ['可容纳四人？', '可容纳', '不可容纳', '容纳四人'],
+    sign: ['有营业时间标识？', '有标识', '未标注', '营业时间标识'],
+    wheel: ['轮椅可通行？', '可通行', '不可通行', '轮椅通行'],
   };
   function answer(m, yes) {
     const c = m.cam, key = c.steps[c.k - 1];
     c.ans[key] = yes;
-    if (key === 'visible' && !yes) { // the answer is gone: this place does not count as checked
-      c.gone = true;
-      const ch = m.draft.chapters[c.i];
-      m.recs[ch.id] = { chapterID: ch.id, placeKey: E.placeKey(ch.place), at: Date.now(), photo: c.photo, answers: { visible: false }, gone: true };
-      return;
-    }
     c.k += 1;
   }
   function saveCam(m) {
     const c = m.cam, ch = m.draft.chapters[c.i];
     m.recs[ch.id] = { chapterID: ch.id, placeKey: E.placeKey(ch.place), at: Date.now(), photo: c.photo, answers: Object.assign({}, c.ans) };
-    /* 轮椅进得去吗？ fills an empty 轮椅 row; the author can change it */
+    /* 轮椅可通行？ fills an empty 轮椅通行 row; the author can change it */
     const h = m.hours[ch.id] || defaultHours();
-    if (!h.wheel && c.ans.wheel !== undefined) h.wheel = c.ans.wheel ? '能进' : '台阶多，进不去';
+    if (!h.wheel && c.ans.wheel !== undefined) h.wheel = c.ans.wheel ? '可通行' : '不可通行';
     m.hours[ch.id] = h;
     m.flash = ch.id;
   }
@@ -175,7 +165,7 @@ ${R} .btm{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 22px;backg
 ${R} .dr{position:relative;display:block;width:100%;height:98px;border:0;border-radius:24px;margin-top:8px;padding:0;overflow:hidden;text-align:left;color:#fff;background:#fff;cursor:pointer}
 ${R} .dr .ph{position:absolute;inset:0;background-size:cover;background-position:center;transition:filter .7s}
 ${R} .dr .ph:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.12) 78%)}
-${R} .dr.old .ph,${R} .dr.gone .ph{filter:grayscale(1) contrast(.86) brightness(.92)}
+${R} .dr.old .ph{filter:grayscale(1) contrast(.86) brightness(.92)}
 ${R} .dr .tx{position:absolute;left:18px;bottom:14px;right:66px}
 ${R} .dr b{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 ${R} .dr small{font-size:13px;opacity:.92}
@@ -215,7 +205,6 @@ ${R} .vw:after{content:"";position:absolute;inset:0;background:linear-gradient(1
 ${R}.studio2-site-q .vw{left:14px;right:14px;top:104px;height:390px;border-radius:26px}
 ${R}.studio2-site-q.studio2-site-z .vw{height:236px}
 ${R}.studio2-site-q .vw:after{border-radius:26px;background:none}
-${R}.studio2-site-q.studio2-site-gone .vw{filter:grayscale(1)}
 ${R} .fr{position:absolute;left:36px;right:36px;top:150px;height:270px;z-index:2;transition:opacity .2s;pointer-events:none}
 ${R} .fr i{position:absolute;width:34px;height:34px;border:3px solid #fff}
 ${R} .fr i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
@@ -294,13 +283,13 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
 
   /* ---------------- views ---------------- */
   const reduce = () => { const ph = document.getElementById('phone'); return (ph && ph.classList.contains('reduce-motion')) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
-  const doorText = (st, r) => (st === 'ok' ? `看过 · ${md(E.expiry(r.at))}前有效` : { old: '照片过期了，再去一次', no: '还没去过', gone: '答案看不到了，换一个现场问题' }[st]);
+  const doorText = (st, r) => (st === 'ok' ? `已到访 · ${md(E.expiry(r.at))}前有效` : { old: '照片已过期', no: '未到访' }[st]);
 
   function listView(m) {
     const now = Date.now(), chs = m.draft.chapters;
     const placed = chs.map((c, i) => ({ c, i })).filter((x) => x.c.place);
     if (!placed.length) {
-      return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top()}<div class="H">没有要去的地方</div><div class="S">${esc(m.draft.title)} · 还没有一章选了地点</div></div></div>
+      return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top()}<div class="H">暂无地点</div><div class="S">${esc(m.draft.title)}</div></div></div>
         <div class="btm"><button class="kb" data-a="story">回到故事</button></div></div>`;
     }
     const n = E.missing(chs, m.recs, now);
@@ -308,12 +297,12 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
       const r = m.recs[c.id], st = E.status(c, r, now), fl = m.flash === c.id;
       const ph = st === 'no' ? '' : `<span class="ph" style="background-image:url(${r.photo})"></span>`;
       const txt = doorText(st, r);
-      const act = st === 'ok' ? '营业时间' : '去拍';
+      const act = st === 'ok' ? '营业时间' : st === 'old' ? '重新拍摄' : '拍摄';
       // a door that was just checked is drawn grey first and turns to colour (paint() removes .old)
       return `<button class="dr ${st}${fl && st === 'ok' && !reduce() ? ' old fl' : ''}" data-door="${i}" aria-label="第 ${i + 1} 章 ${esc(c.title)}，${esc(c.place.name)}，${txt}，${act}">${ph}<span class="tx"><b>${esc(c.title || c.place.name)}</b><small>第 ${i + 1} 章 · ${txt}</small></span><span class="cam">${ic('cam')}</span></button>`;
     }).join('');
     return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top()}
-      <div class="H" aria-live="polite">${n ? `还差 ${n} 处` : '都看过了'}</div><div class="S">${esc(m.draft.title)} · ${placed.length} 个地点</div>
+      <div class="H" aria-live="polite">${n ? `剩余 ${n} 处` : '全部已到访'}</div><div class="S">${esc(m.draft.title)} · ${placed.length} 个地点</div>
       <div class="drs">${doors}</div></div></div>
       <div class="btm"><button class="kb" data-a="story">回到故事</button></div></div>`;
   }
@@ -323,7 +312,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
     return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in" role="status" aria-label="加载中">${top()}<div class="skd t"></div><div class="skd"></div><div class="skd"></div><div class="skd"></div><div class="skd"></div></div></div></div>`;
   }
   function errorView() {
-    return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top()}<div class="er" role="alert"><div class="H" style="padding:0">读不出这份草稿</div><p>草稿还在本机</p></div></div></div>
+    return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top()}<div class="er" role="alert"><div class="H" style="padding:0">读取失败</div></div></div></div>
       <div class="btm"><button class="kb" data-a="retry">重试</button></div></div>`;
   }
 
@@ -340,20 +329,20 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
       return `<div class="d${segs.length ? '' : ' cl'}">${inner}</div>`;
     }).join('');
   }
-  const dayText = (d) => (!d ? '不开门' : `${E.clock(d.o)} 到 ${E.clock(d.c)}${d.b ? `，${E.clock(d.b[0])} 到 ${E.clock(d.b[1])} 休息` : ''}`);
+  const dayText = (d) => (!d ? '不营业' : `${E.clock(d.o)} 至 ${E.clock(d.c)}${d.b ? `，${E.clock(d.b[0])} 至 ${E.clock(d.b[1])} 休息` : ''}`);
   function hoursView(m) {
     const hv = m.hv, ch = m.draft.chapters[hv.i], h = hv.h;
     const [A, Z] = axis(h.days);
     return `<div class="studio2-site studio2-site-lt"><div class="scroll"><div class="in">${top(true)}
       <div class="H" aria-live="polite">${E.hoursTitle(h.days, h.arrive, h.filled)}</div><div class="S">第 ${hv.i + 1} 章 · ${esc(ch.title)}</div>
-      <div class="hrs"><div class="plot">${bars(h.days, A, Z, h.filled)}<button class="ln" role="slider" aria-label="走到这里的时间" aria-valuemin="${A}" aria-valuemax="${Z}"><span></span></button></div>
-      <div class="dn">${W.map((w, i) => `<button data-day="${i}" aria-label="周${w}，${h.filled.includes(i) ? dayText(h.days[i]) : '未填'}，改营业时间">${w}</button>`).join('')}</div></div>
+      <div class="hrs"><div class="plot">${bars(h.days, A, Z, h.filled)}<button class="ln" role="slider" aria-label="到达时间" aria-valuemin="${A}" aria-valuemax="${Z}"><span></span></button></div>
+      <div class="dn">${W.map((w, i) => `<button data-day="${i}" aria-label="周${w}，${h.filled.includes(i) ? dayText(h.days[i]) : '未填写'}，编辑营业时间">${w}</button>`).join('')}</div></div>
       <div class="lst">
-        <button class="r" data-row="rain">${ic('umb')}没开门时去<em class="${h.rain ? '' : 'e'}">${h.rain ? esc(h.rain) : '可不填'}</em></button>
-        <button class="r" data-row="stand">${ic('foot')}站在哪<em class="${h.stand ? '' : 'e'}">${h.stand ? esc(h.stand) : '未填'}</em></button>
-        <button class="r" data-row="wheel">${ic('whl')}轮椅<em class="${h.wheel ? '' : 'e'}">${h.wheel ? esc(h.wheel) : '未填'}</em></button>
+        <button class="r" data-row="rain">${ic('umb')}备选地点<em class="${h.rain ? '' : 'e'}">${h.rain ? esc(h.rain) : '选填'}</em></button>
+        <button class="r" data-row="stand">${ic('foot')}等候位置<em class="${h.stand ? '' : 'e'}">${h.stand ? esc(h.stand) : '未填写'}</em></button>
+        <button class="r" data-row="wheel">${ic('whl')}轮椅通行<em class="${h.wheel ? '' : 'e'}">${h.wheel ? esc(h.wheel) : '未填写'}</em></button>
       </div></div></div>
-      <div class="btm"><button class="kb" data-a="hsave">存好</button></div>${sheetShell()}</div>`;
+      <div class="btm"><button class="kb" data-a="hsave">保存</button></div>${sheetShell()}</div>`;
   }
   const sheetShell = () => `<button class="dim" data-a="shclose" tabindex="-1" aria-hidden="true"></button><div class="shx" role="dialog" aria-modal="true" aria-label="编辑"></div>`;
 
@@ -362,27 +351,25 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
     const c = m.cam, ch = m.draft.chapters[c.i], n = c.steps.length;
     const done = c.k > n, img = c.photo || PHOTO[ch.id] || 'assets/city-camera.jpg';
     let pn;
-    const bad = c.bad ? '<p role="alert">这张照片打不开</p>' : '';
+    const bad = c.bad ? '<p role="alert">无法读取照片</p>' : '';
     if (c.k === 0 && c.busy) {
-      pn = '<div class="spin" role="status"><i></i>正在处理照片</div>';
+      pn = '<div class="spin" role="status"><i></i>处理中</div>';
     } else if (c.k === 0 && c.denied) {
-      pn = `<h4>相机没打开</h4><p>到 设置 › 隐私与安全性 › 相机 里打开城印</p>${bad}<label class="wb">${ic('img')}从相册选一张<input type="file" accept="image/*" data-a="lib"></label>`;
+      pn = `<h4>无法使用相机</h4>${bad}<label class="wb">${ic('img')}从相册选择<input type="file" accept="image/*" data-a="lib"></label><button class="tb" data-toast="已打开系统设置">设置</button>`;
     } else if (c.k === 0) {
       /* 拍照 stays the main button; the library is the second way */
-      pn = `<h4>拍下整个门口</h4>${bad}<button class="shut" data-a="shoot" aria-label="拍照"></button><label class="tb">从相册选一张<input type="file" accept="image/*" data-a="lib"></label>`;
-    } else if (c.gone) {
-      pn = `<h4>换一个现场问题</h4><p>答案看不到了，这一处不算看过</p><button class="wb" data-a="editch">去改第 ${c.i + 1} 章</button><button class="tb" data-a="list">先回去</button>`;
+      pn = `<h4>门口照片</h4>${bad}<button class="shut" data-a="shoot" aria-label="拍摄"></button><label class="tb">从相册选择<input type="file" accept="image/*" data-a="lib"></label>`;
     } else if (!done) {
       const q = Q[c.steps[c.k - 1]];
-      pn = `<h4>${q[0]}</h4><div class="yn"><button class="wb g" data-ans="0">${q[2]}</button><button class="wb" data-ans="1">${q[1]}</button></div><button class="tb" data-a="retake">重拍</button>`;
+      pn = `<h4>${q[0]}</h4><div class="yn"><button class="wb g" data-ans="0">${q[2]}</button><button class="wb" data-ans="1">${q[1]}</button></div><button class="tb" data-a="retake">重新拍摄</button>`;
     } else {
       const rows = c.steps.map((k) => `<div>${Q[k][3]}<span>${c.ans[k] ? Q[k][1] : Q[k][2]}</span></div>`).join('');
-      pn = `<h4>看过了</h4><div class="sum">${rows}<div>下次来看<span>${md(E.expiry(Date.now()))}前</span></div></div><button class="wb" data-a="csave">存好</button>`;
+      pn = `<h4>已到访</h4><div class="sum">${rows}<div>有效期至<span>${md(E.expiry(Date.now()))}</span></div></div><button class="wb" data-a="csave">保存</button>`;
     }
-    const cls = ['studio2-site', 'studio2-site-dk', c.k > 0 ? 'studio2-site-q' : '', done || c.gone ? 'studio2-site-z' : '', c.gone ? 'studio2-site-gone' : '', c.k === 0 && c.denied ? 'studio2-site-den' : ''].filter(Boolean).join(' ');
-    const vw = c.k === 0 && c.denied ? '' : `<div class="vw" style="background-image:url(${img})" role="img" aria-label="${c.k ? '拍好的门口' : '取景'}"></div>`;
+    const cls = ['studio2-site', 'studio2-site-dk', c.k > 0 ? 'studio2-site-q' : '', done ? 'studio2-site-z' : '', c.k === 0 && c.denied ? 'studio2-site-den' : ''].filter(Boolean).join(' ');
+    const vw = c.k === 0 && c.denied ? '' : `<div class="vw" style="background-image:url(${img})" role="img" aria-label="${c.k ? '门口照片' : '取景'}"></div>`;
     const den = c.k === 0 && c.denied ? `<div class="den" aria-hidden="true">${ic('cam')}</div>` : '';
-    const step = c.gone ? '' : done ? '看过了' : c.k ? `第 ${c.k} 问，共 ${n} 问` : '拍照';
+    const step = done ? '已到访' : c.k ? `第 ${c.k} 项，共 ${n} 项` : '拍摄';
     return `<div class="${cls}">${vw}${den}<div class="fl"></div><div class="xw"><button class="xb" data-a="list" aria-label="关闭">${ic('x')}</button></div>
       <div class="pg" aria-hidden="true">${Array.from({ length: n + 1 }, (_, i) => `<i class="${i < c.k || done ? 'f' : ''}"></i>`).join('')}</div>
       <div class="fr" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="sr" aria-live="polite">${step}</div><div class="pn">${pn}</div></div>`;
@@ -411,7 +398,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
 
   P.page({
     id: ID, title: '去现场看过', area: '主题工作室 · studio2', route: null,
-    states: ['normal', 'site-all', 'site-expired', 'site-denied', 'site-hours', 'site-closed', 'site-door', 'site-ask', 'site-q1', 'site-q2', 'site-q3', 'site-gone', 'site-done', 'site-none', 'loading', 'error'],
+    states: ['normal', 'site-all', 'site-expired', 'site-denied', 'site-hours', 'site-closed', 'site-door', 'site-q1', 'site-q2', 'site-q3', 'site-done', 'site-none', 'loading', 'error'],
     refs: {},
     nav: false, tabbar: false, large: false,
     render: ({ state }) => { M = seed(state || 'normal'); return `<div class="studio2-site-host" style="position:absolute;inset:0">${view(M)}</div>`; },
@@ -435,7 +422,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
         const set = (v) => {
           h.arrive = Math.max(A + 20, Math.min(Z - 20, Math.round(v / 10) * 10));
           ln.style.top = px(h.arrive) + 'px';
-          ln.querySelector('span').textContent = E.clock(h.arrive) + ' 走到';
+          ln.querySelector('span').textContent = E.clock(h.arrive) + ' 到达';
           ln.setAttribute('aria-valuenow', h.arrive); ln.setAttribute('aria-valuetext', E.clock(h.arrive) + '，' + E.hoursTitle(h.days, h.arrive, h.filled));
           const yes = E.openDays(h.days, h.arrive, h.filled);
           host.querySelectorAll('.plot .d').forEach((d, i) => d.classList.toggle('in', yes.includes(i)));
@@ -467,17 +454,17 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
         if (s.kind === 'day') {
           const d = s.d;
           body = `<div class="hx"><b>周${W[s.i]}</b><button class="rb" data-a="shclose" aria-label="关闭">${ic('x')}</button></div>
-            <div class="tr"><span>开门</span><button class="sw" role="switch" aria-checked="${s.on}" data-f="on" aria-label="周${W[s.i]}开门"></button></div>
-            ${s.offerSame ? `<div class="tr"><span>每天都一样</span><button class="sw" role="switch" aria-checked="${s.same}" data-f="same" aria-label="每天都一样"></button></div>` : ''}
-            ${s.on ? `<div class="tr"><span>时间</span>${sel('o', d.o, T30(0, 1410), '开门时间')}<span style="flex:0">到</span>${sel('c', d.c, T30(d.o + 30, 1800), '关门时间')}</div>
-            <div class="tr"><span>中间休息</span><button class="sw" role="switch" aria-checked="${!!d.b}" data-f="br" aria-label="中间休息"></button></div>
-            ${d.b ? `<div class="tr"><span>休息</span>${sel('b0', d.b[0], T30(d.o + 30, d.c - 60), '休息开始')}<span style="flex:0">到</span>${sel('b1', d.b[1], T30(d.b[0] + 30, d.c - 30), '休息结束')}</div>` : ''}` : ''}
-            <button class="kb" data-a="dayok">好</button>`;
+            <div class="tr"><span>营业</span><button class="sw" role="switch" aria-checked="${s.on}" data-f="on" aria-label="周${W[s.i]}营业"></button></div>
+            ${s.offerSame ? `<div class="tr"><span>应用到每天</span><button class="sw" role="switch" aria-checked="${s.same}" data-f="same" aria-label="应用到每天"></button></div>` : ''}
+            ${s.on ? `<div class="tr"><span>时间</span>${sel('o', d.o, T30(0, 1410), '开门时间')}<span style="flex:0">至</span>${sel('c', d.c, T30(d.o + 30, 1800), '关门时间')}</div>
+            <div class="tr"><span>休息时段</span><button class="sw" role="switch" aria-checked="${!!d.b}" data-f="br" aria-label="休息时段"></button></div>
+            ${d.b ? `<div class="tr"><span>休息</span>${sel('b0', d.b[0], T30(d.o + 30, d.c - 60), '休息开始')}<span style="flex:0">至</span>${sel('b1', d.b[1], T30(d.b[0] + 30, d.c - 30), '休息结束')}</div>` : ''}` : ''}
+            <button class="kb" data-a="dayok">完成</button>`;
         } else if (s.kind === 'wheel') {
-          const opts = ['能进', '有一级台阶', '台阶多，进不去', '不知道'];
-          body = `<div class="hx"><b>轮椅</b><button class="rb" data-a="shclose" aria-label="关闭">${ic('x')}</button></div><div role="radiogroup" aria-label="轮椅">${opts.map((o) => `<button class="op1" role="radio" aria-checked="${m.hv.h.wheel === o}" data-pick="${o}">${o}${ic('check')}</button>`).join('')}</div>`;
+          const opts = ['可通行', '一级台阶', '不可通行', '未知'];
+          body = `<div class="hx"><b>轮椅通行</b><button class="rb" data-a="shclose" aria-label="关闭">${ic('x')}</button></div><div role="radiogroup" aria-label="轮椅通行">${opts.map((o) => `<button class="op1" role="radio" aria-checked="${m.hv.h.wheel === o}" data-pick="${o}">${o}${ic('check')}</button>`).join('')}</div>`;
         } else {
-          const t = s.kind === 'rain' ? ['没开门时去', '比如：二楼走廊'] : ['站在哪', '比如：门口右手边'];
+          const t = s.kind === 'rain' ? ['备选地点', '选填'] : ['等候位置', ''];
           body = `<div class="hx"><b>${t[0]}</b><button class="rb" data-a="shclose" aria-label="关闭">${ic('x')}</button></div><input type="text" maxlength="20" value="${esc(m.hv.h[s.kind] || '')}" placeholder="${t[1]}" aria-label="${t[0]}" enterkeyhint="done"><button class="kb" data-a="txtok">好</button>`;
         }
         box.setAttribute('aria-label', s.kind === 'day' ? '周' + W[s.i] : s.kind);
@@ -514,7 +501,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
           if (sw.dataset.f === 'on') s.on = !s.on;
           else if (sw.dataset.f === 'same') s.same = !s.same;
           else if (sw.dataset.f === 'br') s.d.b = s.d.b ? null : (s.d.c - s.d.o >= 180 ? [s.d.o + 120, Math.min(s.d.c - 30, s.d.o + 180)] : null);
-          if (sw.dataset.f === 'br' && !s.d.b && s.d.c - s.d.o < 180 && sw.getAttribute('aria-checked') === 'false') P.toast('开门时间太短，放不下休息');
+          if (sw.dataset.f === 'br' && !s.d.b && s.d.c - s.d.o < 180 && sw.getAttribute('aria-checked') === 'false') P.toast('营业时间过短');
           drawSheet(); const el = host.querySelector(`.shx [data-f="${sw.dataset.f}"]`); if (el) el.focus(); hap('selection'); return;
         }
         const pick = e.target.closest('[data-pick]');
@@ -531,7 +518,7 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
         if (row) { lastFocus = row; m.sheet = { kind: row.dataset.row }; drawSheet(); return; }
         const an = e.target.closest('[data-ans]');
         if (an) {
-          answer(m, an.dataset.ans === '1'); hap('selection'); paint(m.cam.gone ? '[data-a="editch"]' : m.cam.k > m.cam.steps.length ? '[data-a="csave"]' : '[data-ans="1"]');
+          answer(m, an.dataset.ans === '1'); hap('selection'); paint(m.cam.k > m.cam.steps.length ? '[data-a="csave"]' : '[data-ans="1"]');
           const h4 = host.querySelector('.pn h4'); if (h4 && !reduce() && h4.animate) h4.animate([{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.9,.25,1)' });
           return;
         }
@@ -548,7 +535,6 @@ ${R} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 
           m.cam.photo = PHOTO[ch.id] || 'assets/city-camera.jpg'; m.cam.k = 1; paint('[data-ans="1"]'); return;
         }
         if (a === 'retake') { m.cam.k = 0; m.cam.ans = {}; m.cam.photo = null; paint('.shut'); return; }
-        if (a === 'editch') { P.nav.push('studio2-editor', { ch: m.cam.i + 1 }); return; }
         if (a === 'csave') { saveCam(m); hap('success'); const i = m.cam.i; m.cam = null; openHours(m, i, 'cam'); paint('.ln'); return; }
         if (a === 'hsave') { const ch = m.draft.chapters[m.hv.i]; m.hours[ch.id] = m.hv.h; m.view = 'list'; m.hv = null; paint(`[data-door]`); return; }
         if (a === 'shclose') { closeSheet(); return; }
