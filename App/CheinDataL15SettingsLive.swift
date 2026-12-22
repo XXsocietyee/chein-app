@@ -716,6 +716,7 @@ enum MyDataCopyCleanup {
         let statusBody: Data
         do {
             let (data, code) = try await session.runtimeHTTPTransport.send(post(MyDataCopyRoute.statusPath, body: nil, context: context))
+            // A body code 401 (HTTP 200) is decoded below as DATA_COPY_LOGIN_REQUIRED → signed out.
             if code == 401 { return .signedOut }
             if code == 403 || code == 404 || code == 409 { return .unavailable }
             guard code == 200 else { return .failed }
@@ -755,15 +756,23 @@ enum MyDataCopyCleanup {
         return (list, single)
     }
 
+    /// The same tested send as 账号注销: `AuthChannelService.sendBoundDeregistrationCode` reads the HTTP status and the
+    /// body `code` (a refusal arrives as HTTP 200 with a code), so 验证码已发到 is shown only when it was sent.
     func dataCopySendCode() async -> MyDataCopyCodeResult {
         guard let context, let found = await boundPhone(context), let phone = found,
-              let request = try? AccountPublishMPContract.smsSendRequest(baseURL: context.baseURL, phone: phone, token: context.token) else {
-            return .failed(nil)
+              let api = session.regionalConfiguration?.apiConfiguration else {
+            return session.isSignedIn ? .failed(nil) : .signedOut
         }
+        let service = AuthChannelService(configuration: api, transport: session.runtimeHTTPTransport)
         do {
-            let (_, status) = try await session.runtimeHTTPTransport.send(request)
-            guard status == 200 else { return .failed(nil) }
+            try await service.sendBoundDeregistrationCode(phone: phone)
             return .sent(tail: MyDataCopyPhoneHint.tail(phone))
+        } catch AuthChannelError.rateLimited {
+            return .limited(daily: false)
+        } catch AuthChannelError.smsDailyLimit {
+            return .limited(daily: true)
+        } catch let error as APIError where error == .unauthorized {
+            return .signedOut
         } catch {
             return .failed(nil)
         }

@@ -74,8 +74,9 @@ struct MyDataCopyScreen: View {
                     .padding(.bottom, CheinSpace.sectionTop)
             }
             .safeAreaInset(edge: .bottom) { footer }
+            // The black ground sits inside AccountScreen (its paper ground would show a seam at the footer).
+            .background(MyDataCopyInk.ground.ignoresSafeArea())
         }
-        .background(MyDataCopyInk.ground.ignoresSafeArea())
         .task { await load() }
         .sheet(isPresented: $verifying) {
             MyDataCopyVerifySheet(offered: offered) { result in
@@ -478,6 +479,8 @@ struct MyDataCopyVerifySheet: View {
     @State private var noteIsError = false
     @State private var working = false
     @State private var rawNonce: String?
+    /// When 重新发送 opens; nil before the first send and after the daily limit.
+    @State private var resendAt: Date?
     /// One requestId per 申请副本; kept for a retry after a lost answer, replaced after a proof error.
     @State private var requestID = MyDataCopyRequestID.make()
     @FocusState private var focused: Bool
@@ -485,7 +488,7 @@ struct MyDataCopyVerifySheet: View {
     private var method: AccountProofMethod? { offered.first }
 
     var body: some View {
-        NavigationStack {
+        CheinNavigationRoot {
             ScrollView {
                 VStack(spacing: 0) {
                     switch method {
@@ -507,10 +510,12 @@ struct MyDataCopyVerifySheet: View {
                             .padding(.top, 14)
                             .accessibilityAddTraits(.updatesFrequently)
                     }
+                    if method == .sms, let resendAt { resendButton(resendAt) }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinSpace.side)
             }
+            .background(MyDataCopyInk.ground.ignoresSafeArea())
             .navigationTitle(hub.text(C("确认是你", "Confirm it's you")))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -523,8 +528,60 @@ struct MyDataCopyVerifySheet: View {
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(MyDataCopyInk.ground)
+        .preferredColorScheme(.dark)
+        .cheinOwnsNavigation()
         .interactiveDismissDisabled(working)
         .task { await start() }
+    }
+
+    /// 重新发送 after 60 s, so a lost message is not a dead end (and closing the sheet is not the only way out).
+    private func resendButton(_ at: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = max(0, Int(at.timeIntervalSince(context.date).rounded(.up)))
+            Button {
+                Task { await sendCode() }
+            } label: {
+                Text(hub.text(left > 0 ? C("\(left) 秒后可重新发送", "Resend in \(left) s") : C("重新发送", "Resend code")))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(left > 0 ? MyDataCopyInk.ink2 : MyDataCopyInk.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinSpace.side)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+            .disabled(left > 0 || working)
+            .padding(.top, CheinRadius.xs)
+        }
+    }
+
+    private func sendCode() async {
+        guard let data = MyDataCopySource.data else { return }
+        working = true
+        defer { working = false }
+        switch await data.dataCopySendCode() {
+        case .sent(let tail):
+            note = tail.map { C("验证码已发到尾号 \($0)", "Code sent to the number ending \($0)") }
+                ?? C("验证码已发送", "Code sent")
+            noteIsError = false
+            resendAt = Date().addingTimeInterval(60)
+            focused = true
+        case .limited(let daily):
+            note = daily ? C("今天的验证码次数用完了，明天再试", "No more codes today. Try again tomorrow.")
+                : C("验证码发得太频繁，请稍后再试", "Too many codes. Try again in a moment.")
+            noteIsError = true
+            resendAt = daily ? nil : Date().addingTimeInterval(60)
+            hub.pulse(.error)
+        case .signedOut:
+            finish(.failed(MyDataCopyFailure(errorCode: MyDataCopyErrorCode.loginRequired.rawValue)))
+        case .failed(let failure):
+            note = failure?.known.map(MyDataCopyCopy.line) ?? C("验证码没有发出，请稍后再试", "Couldn't send the code. Try again later.")
+            noteIsError = true
+            resendAt = Date().addingTimeInterval(60)
+            hub.pulse(.error)
+        }
     }
 
     @ViewBuilder private var closeButton: some View {
@@ -639,19 +696,7 @@ struct MyDataCopyVerifySheet: View {
         }
         switch method {
         case .sms?:
-            working = true
-            switch await data.dataCopySendCode() {
-            case .sent(let tail):
-                note = tail.map { C("验证码已发到尾号 \($0)", "Code sent to the number ending \($0)") }
-                    ?? C("验证码已发送", "Code sent")
-                noteIsError = false
-                focused = true
-            case .failed(let failure):
-                note = failure?.known.map(MyDataCopyCopy.line) ?? C("验证码没有发出，请稍后再试", "Couldn't send the code. Try again later.")
-                noteIsError = true
-                hub.pulse(.error)
-            }
-            working = false
+            await sendCode()
         case .apple?:
             rawNonce = await data.dataCopyAppleNonce()
             if rawNonce == nil {

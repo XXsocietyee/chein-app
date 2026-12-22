@@ -98,6 +98,13 @@ private func json(_ object: [String: Any]) -> Data {
     }
 }
 
+@Test func bodyCode401IsSignedOutNotAFailedLoad() {
+    #expect(throws: MyDataCopyFailure(errorCode: "DATA_COPY_LOGIN_REQUIRED")) {
+        try MyDataCopyStatus.decode(json(["code": 401, "msg": "login"]))
+    }
+    #expect(MyDataCopyFile.check(json(["code": 401])) == .failure(MyDataCopyFailure(errorCode: "DATA_COPY_LOGIN_REQUIRED")))
+}
+
 @Test func everyErrorHasOneLineAndARemedy() {
     for code in MyDataCopyErrorCode.allCases {
         #expect(!MyDataCopyCopy.line(code).zh.isEmpty && !MyDataCopyCopy.line(code).en.isEmpty)

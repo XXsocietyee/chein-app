@@ -240,6 +240,10 @@ public struct MyDataCopyFailure: Error, Sendable, Equatable {
 
     static func from(_ root: [String: Any]) -> MyDataCopyFailure? {
         if let code = root["errorCode"] as? String, !code.isEmpty { return MyDataCopyFailure(errorCode: code) }
+        // HTTP 200 with a body code 401 is signed out, not "couldn't load".
+        if let number = root["code"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.intValue == 401 {
+            return MyDataCopyFailure(errorCode: MyDataCopyErrorCode.loginRequired.rawValue)
+        }
         if let number = root["code"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.intValue != 200, root["format"] == nil {
             return MyDataCopyFailure(errorCode: "")
         }

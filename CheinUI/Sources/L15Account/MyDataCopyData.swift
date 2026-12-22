@@ -18,6 +18,9 @@ public enum MyDataCopyGate: Sendable, Equatable {
 public enum MyDataCopyCodeResult: Sendable, Equatable {
     /// `tail` = the last four digits of the bound number, when known.
     case sent(tail: String?)
+    /// The server refused the send (HTTP 200 with a body `code`): too many codes now, or the daily limit.
+    case limited(daily: Bool)
+    case signedOut
     case failed(MyDataCopyFailure?)
 }
 
