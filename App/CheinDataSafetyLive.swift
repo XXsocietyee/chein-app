@@ -7,11 +7,19 @@ import CheinRoute
 /// report routes, topics through `api/topic/report`, blocks through `api/im/block` / `api/im/unblock`.
 /// Club posts and their comments go to `api/club/post/report` and `api/club/post/comment/report`, which take a
 /// JSON body `{id}`.
+///
+/// Blocked list: when `api/native/blacklist/list` is offered on this host (route capability + the session's blacklist
+/// approval, chengyin #385) the list is the server's own paged list and unblock goes through the versioned
+/// `api/native/blacklist/unblock` with receipt recovery. When the route is absent (not allowlisted, no approval, or a
+/// 404 from the host) it falls back to the blocks this device made, with the "this device only" footnote.
 @MainActor
 final class CheinSafetyLive: CheinSafetyData {
     private weak var session: AppSession?
     private let context: UGCSafetyContext
     private var sink: AnyCancellable?
+    /// The server list visit that backs the rows on screen, so a row's unblock uses its exact block version.
+    private var blacklist: NativeBlacklistFlow?
+    private var blacklistRouteAbsent = false
 
     init(session: AppSession) {
         self.session = session
@@ -61,6 +69,10 @@ final class CheinSafetyLive: CheinSafetyData {
 
     func unblock(memberID: Int) async -> CheinSafetyResult {
         guard isSignedIn else { return .signedOut }
+        if let flow = blacklist, flow.isCurrent,
+           let item = flow.items.first(where: { $0.peerID == Int64(memberID) }) {
+            return await serverUnblock(item, flow: flow)
+        }
         do {
             try await context.unblockUser(memberID: memberID, authorName: nil)
             return .done
@@ -69,10 +81,14 @@ final class CheinSafetyLive: CheinSafetyData {
         }
     }
 
-    /// The backend stores blocks (`im_block`) but has no route that lists them, so this is the set this device
-    /// blocked or unblocked through the server, newest name first.
     func blockedMembers() async -> CheinLoad<CheinBlockedList> {
         guard isSignedIn else { return .failed(message: "signed-out") }
+        if let server = await serverBlockedMembers() { return server }
+        return deviceBlockedMembers()
+    }
+
+    /// Fallback while the list route is absent: the set this device blocked or unblocked through the server.
+    private func deviceBlockedMembers() -> CheinLoad<CheinBlockedList> {
         _ = context.isBlocked(memberID: nil)
         let names = storedNames()
         let members = context.blockedStore.blockedMemberIDs.sorted().map { id in
@@ -80,6 +96,91 @@ final class CheinSafetyLive: CheinSafetyData {
         }
         if members.isEmpty { return .empty }
         return .loaded(CheinBlockedList(members: members, deviceOnly: true))
+    }
+
+    // MARK: - Server blocked list (chengyin #385)
+
+    /// nil when the route is absent here, so the caller falls back to the device list.
+    private func serverBlockedMembers() async -> CheinLoad<CheinBlockedList>? {
+        guard let session,
+              CheinServerBlocklist.routeOffered(baseURL: session.regionalConfiguration?.apiConfiguration?.baseURL) else {
+            blacklist = nil
+            return nil
+        }
+        blacklistRouteAbsent = false
+        let flow = session.makeNativeBlacklistFlow(observeResponse: { [weak self] body, status in
+            if CheinServerBlocklist.isRouteAbsent(body: body, status: status) { self?.blacklistRouteAbsent = true }
+        })
+        // No approval for this account and host: the route is not allowlisted for it.
+        guard flow.isCurrent else { blacklist = nil; return nil }
+        blacklist = flow
+        await flow.load()
+        // An unblock whose result never arrived: ask for its receipt before showing a list.
+        if flow.phase == .unknown, flow.canRecover {
+            await flow.recover()
+            if flow.phase == .resolved { await flow.load() }
+        }
+        if blacklistRouteAbsent { blacklist = nil; return nil }
+        guard isSignedIn else { blacklist = nil; return .failed(message: "signed-out") }
+        guard flow.phase == .ready else { return .failed(message: flow.issue ?? "blacklist.readFailure") }
+        var pages = 1
+        while flow.nextCursor != nil, pages < CheinServerBlocklist.maxPages, flow.issue == nil, flow.isCurrent {
+            await flow.loadMore()
+            pages += 1
+        }
+        guard flow.phase == .ready else { return .failed(message: flow.issue ?? "blacklist.readFailure") }
+        let viewer = Int64(viewerID ?? 0)
+        let members = CheinServerBlocklist.members(flow.items, viewer: viewer, names: storedNames())
+        for member in members where !member.name.isEmpty { rememberName(member.name, for: member.id) }
+        // The server list is the truth: feeds hide exactly these people.
+        let complete = flow.nextCursor == nil && flow.issue == nil
+        let serverIDs = Set(members.map(\.id))
+        for id in serverIDs { context.blockedStore.recordLocalBlock(memberID: id) }
+        if complete {
+            for id in context.blockedStore.blockedMemberIDs.subtracting(serverIDs) {
+                context.blockedStore.recordLocalUnblock(memberID: id)
+            }
+        }
+        if members.isEmpty { return .empty }
+        return .loaded(CheinBlockedList(members: members, deviceOnly: false))
+    }
+
+    /// Versioned unblock: re-reads the row's current block, sends the original command once, and keeps it in the
+    /// journal when the result is unknown so the next list load recovers it by receipt.
+    private func serverUnblock(_ item: NativeBlacklistItem, flow: NativeBlacklistFlow) async -> CheinSafetyResult {
+        var item = item
+        // After an earlier unblock the visit sits on its result: re-read so this row's current version is reviewed.
+        if flow.phase != .ready {
+            await flow.load()
+            var pages = 1
+            while flow.phase == .ready, !flow.items.contains(where: { $0.peerID == item.peerID }), flow.nextCursor != nil,
+                  pages < CheinServerBlocklist.maxPages, flow.issue == nil {
+                await flow.loadMore()
+                pages += 1
+            }
+            guard let fresh = flow.items.first(where: { $0.peerID == item.peerID }) else {
+                // No longer on the server list: already unblocked.
+                if flow.phase == .ready, flow.nextCursor == nil, flow.issue == nil {
+                    context.blockedStore.recordLocalUnblock(memberID: Int(exactly: item.peerID))
+                    return .done
+                }
+                return isSignedIn ? .failed(message: nil) : .signedOut
+            }
+            item = fresh
+        }
+        await flow.reviewUnblock(item)
+        guard flow.phase == .reviewing, let command = flow.review else {
+            return isSignedIn ? .failed(message: nil) : .signedOut
+        }
+        await flow.confirm(expected: command)
+        switch CheinServerBlocklist.unblockOutcome(phase: flow.phase, receipt: flow.result) {
+        case .removed:
+            context.blockedStore.recordLocalUnblock(memberID: Int(exactly: item.peerID))
+            return .done
+        case .failed:
+            if flow.phase == .failed || flow.phase == .unknown { blacklist = nil }
+            return isSignedIn ? .failed(message: nil) : .signedOut
+        }
     }
 
     // MARK: - Helpers
@@ -153,5 +254,48 @@ final class CheinSafetyLive: CheinSafetyData {
 enum CheinSafetyLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any CheinSafetyData).self, CheinSafetyLive(session: session))
+    }
+}
+
+/// Pure pieces of the server blocked list, kept apart for contract tests.
+enum CheinServerBlocklist {
+    static let listRoute = "/" + NativeBlacklistApproval.listPath
+    /// 50 per page on the server; 20 pages is far beyond any real list and bounds one visit.
+    static let maxPages = 20
+
+    enum UnblockOutcome: Equatable { case removed, failed }
+
+    /// The route capability system decides first: China production offers the route only once it is live there.
+    static func routeOffered(baseURL: URL?) -> Bool {
+        ChinaReviewedRouteCapability.offersFeature(listRoute, baseURL: baseURL)
+    }
+
+    /// The host has no such route: HTTP 404/405/501, or the framework's `{"code":404}` envelope.
+    static func isRouteAbsent(body: Data, status: Int) -> Bool {
+        if [404, 405, 501].contains(status) { return true }
+        guard (200..<300).contains(status),
+              let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return false }
+        let code = (json["code"] as? Int) ?? (json["code"] as? String).flatMap(Int.init)
+        return code == 404
+    }
+
+    /// Rows in server order (newest block first). A blank nickname (deleted or disabled account) falls back to the
+    /// name this device remembered, then to the view's generic label.
+    static func members(_ items: [NativeBlacklistItem], viewer: Int64, names: [String: String]) -> [CheinBlockedMember] {
+        var seen = Set<Int>()
+        return items.compactMap { item in
+            guard item.peerID > 0, item.peerID != viewer, let id = Int(exactly: item.peerID), seen.insert(id).inserted else { return nil }
+            let nickname = item.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+            return CheinBlockedMember(id: id, name: nickname.isEmpty ? (names[String(id)] ?? "") : nickname)
+        }
+    }
+
+    /// APPLIED/UNBLOCKED removed the row; REJECTED/BLOCK_ABSENT means it was already gone. BLOCK_CHANGED (re-blocked
+    /// since the list was read) and FINALIZED_WITHOUT_CHANGE keep the person blocked.
+    static func unblockOutcome(phase: NativeBlacklistFlow.Phase, receipt: NativeBlacklistReceipt?) -> UnblockOutcome {
+        guard phase == .resolved, let receipt else { return .failed }
+        if receipt.outcome == "APPLIED", receipt.reason == "UNBLOCKED" { return .removed }
+        if receipt.outcome == "REJECTED", receipt.reason == "BLOCK_ABSENT" { return .removed }
+        return .failed
     }
 }
