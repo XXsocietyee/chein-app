@@ -877,7 +877,7 @@ private struct PrivacyLocationSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 LaneSheetTitle(title: C("隐私与定位", "Privacy and location"))
-                Text(hub.text(C("定位只在你漫游、游玩或开启首页城市定位时使用；照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used only when you roam, play or turn on home city location; photos, text and recordings go to third-party models only after your separate consent.")))
+                Text(hub.text(C("位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到。照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Photos, text and recordings go to third-party models only after your separate consent.")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

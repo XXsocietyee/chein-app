@@ -162,7 +162,7 @@ struct PrivacyScreen: View {
     private var consentBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountGroup(rise: 0) {
-                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
+                purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or city orienteering run you started keeps recording with the screen locked, until you pause or finish the roam or the run ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
                 purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
                 purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
             }

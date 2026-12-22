@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// UserDefaults holds only the agreed document versions and pending request IDs, never tokens.
+/// UserDefaults holds only the agreed or refused document versions and pending request IDs, never tokens.
 final class UserDefaultsUsageConsentStorage: UsageConsentStorage, @unchecked Sendable {
     private let defaults: UserDefaults
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
@@ -115,8 +115,8 @@ struct UsageConsentGateView: View {
             ), id: "authEntry.gate.collect")
             if includesLocation {
                 bullet(locale.pick(
-                    "位置仅用于确定首页城市与漫游记录，不作他用",
-                    "Location is only used to set your home city and roaming record."
+                    "位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到",
+                    "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing."
                 ), id: "authEntry.gate.location")
             }
             bullet(locale.pick(
@@ -211,7 +211,8 @@ struct UsageConsentGateView: View {
 /// Local wrapper so this file never claims a global Identifiable conformance for a Core type.
 struct AuthEntryLegalSheet: Identifiable { let type: SettingsLegalType; var id: String { type.rawValue } }
 
-/// Shown once per launch to a signed-out user who has not agreed to the current versions.
+/// Shown at launch to a signed-out user who has neither agreed to nor refused the current versions.
+/// The refusal is stored by `UsageConsentPolicy`, so later launches do not ask again.
 /// Declining keeps guest browsing (mini-program: no wx.login, public lists still load).
 private struct UsageConsentLaunchGate: ViewModifier {
     let signedIn: Bool
@@ -219,20 +220,19 @@ private struct UsageConsentLaunchGate: ViewModifier {
     var presentation: RootPresentationCoordinator? = nil
     let onDecline: () -> Void
     @State private var presented = false
-    @State private var declinedThisLaunch = false
     private let policy = UsageConsentEnvironment.policy
 
     func body(content: Content) -> some View {
         content
             // The "agreed while signed out" line lives on the privacy page (MP pages/privacy), not app-wide:
             // app-wide it covered the welcome screen's Browse-as-guest button (11-27).
-            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, declinedThisLaunch: declinedThisLaunch); presentation?.consentActive = presented }
+            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, refused: policy.refused); presentation?.consentActive = presented }
             .onChange(of: presented) { _, value in presentation?.consentActive = value }
             .cySheet(isPresented: $presented) { Group {
                 UsageConsentGateView(market: market, includesLocation: true, onAgree: {
                     try? policy.agree(agreementChecked: true); presented = false
                 }, onDecline: {
-                    policy.decline(); declinedThisLaunch = true; presented = false; onDecline()
+                    policy.decline(); presented = false; onDecline()
                 })
                 }
                 .presentationDetents([.large])

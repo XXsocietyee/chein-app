@@ -949,7 +949,7 @@ struct L01HomePrivacySheet: View {
                 .padding(.top, 24)
                 .padding(.bottom, 14)
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置只用于城市和漫游", "Location is only for your city and roams"),
+                CheinPaperA1Row(lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置用于城市、附近、打卡、玩法和漫游", "Location is for your city, nearby, check-ins, play and roams"),
                                 dense: true, chevron: false)
                 CheinPaperA1Row(lead: .icon("lock.fill", tint: CheinSealTone.tileStone), title: t("只在用到时收集", "Collected only when used"),
                                 dense: true, chevron: false, divider: true)

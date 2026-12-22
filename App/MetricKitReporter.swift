@@ -51,7 +51,8 @@ final class MetricKitReporter: NSObject, MXMetricManagerSubscriber, @unchecked S
 
     /// Runs on `queue`. Sends oldest first, one at a time; stops at the first failure to retry next launch.
     private func flush() {
-        guard let endpoint, !flushing else { return }
+        // Nothing is uploaded before the usage agreement, after a refusal, or after a withdrawal; the queue stays on disk.
+        guard let endpoint, !flushing, UsageConsentEnvironment.policy.granted else { return }
         let files = store.pending()
         guard !files.isEmpty else { return }
         flushing = true
