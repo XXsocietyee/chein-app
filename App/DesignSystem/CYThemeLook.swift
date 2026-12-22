@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// In-theme look tokens: native port of mini-program `pages/play/look-tokens.wxss` (`--lk-*`) and
-/// `pages/play/utils/look-colors.js`. Four looks × five palettes, values copied 1:1 from the resolved
-/// output of `chengyinhub-xcx/scripts/gen-look-palettes.js` (r17-L32: every text pair meets WCAG AA,
-/// ink / mute / dim ≥ 4.5:1 on bg, card, pop and ctl; accent a / b ≥ 4.5:1 on bg, card and pop).
+/// `pages/play/utils/look-colors.js`. Four looks × five palettes plus 星尘 · 圣诞 (XMAS, stardust only).
+/// The table is generated from the mini-program wxss: `python3 tools/check_look_palettes.py --write`;
+/// the same script without `--write` fails on drift. r17-L32: every text pair meets WCAG AA,
+/// ink / mute / dim ≥ 4.5:1 on bg, card, pop and ctl; accent a / b ≥ 4.5:1 on bg, card and pop.
 /// Only applies inside a theme (play / story / chapter gate). Platform pages, the pass and the
 /// settlement keep the regular CYNight palette (mini-program `.lk-plain`).
 /// A topic with no look (or an unreadable one) renders `legacy`, exactly as before.
 struct CYThemeLook: Equatable, Hashable {
     enum Style: String, CaseIterable { case stardust = "STARDUST", paper = "PAPER", survival = "SURVIVAL", cyber = "CYBER" }
-    enum Palette: String, CaseIterable { case black = "DEFAULT", blue = "BLUE", red = "RED", yellow = "YELLOW", white = "WHITE" }
+    /// `xmas` exists only on stardust (`theme-look` XMAS); any other style reads it as `black`.
+    enum Palette: String, CaseIterable { case black = "DEFAULT", blue = "BLUE", red = "RED", yellow = "YELLOW", white = "WHITE", xmas = "XMAS" }
     /// Cyber only (`params.neon`). Explicit non-default palettes still win, as in the wxss order.
     enum Neon: String { case yellowCyan = "YELLOW_CYAN", cyanPink = "CYAN_PINK", redCyan = "RED_CYAN" }
 
@@ -21,12 +23,17 @@ struct CYThemeLook: Equatable, Hashable {
     init?(style raw: String?, palette: String? = nil, neon: String? = nil) {
         guard let raw, let style = Style(rawValue: raw.uppercased()) else { return nil }
         self.style = style
-        self.palette = palette.flatMap { Palette(rawValue: $0.uppercased()) } ?? .black
+        self.palette = Self.allowed(palette.flatMap { Palette(rawValue: $0.uppercased()) } ?? .black, on: style)
         self.neon = neon.flatMap { Neon(rawValue: $0.uppercased()) } ?? .yellowCyan
     }
     init(style: Style, palette: Palette = .black, neon: Neon = .yellowCyan) {
-        self.style = style; self.palette = palette; self.neon = neon
+        self.style = style; self.palette = Self.allowed(palette, on: style); self.neon = neon
     }
+    private static func allowed(_ palette: Palette, on style: Style) -> Palette {
+        palette == .xmas && style != .stardust ? .black : palette
+    }
+    /// 第五种外观「圣诞」(星尘 + XMAS): the Christmas finale card replaces the medal screen.
+    var isXmas: Bool { style == .stardust && palette == .xmas }
 
     /// Mini-program 外观目录 label, e.g. 星尘 · 黑.
     var styleTitleKey: LocalizedStringKey { LocalizedStringKey("mpd.look.style." + style.rawValue.lowercased()) }
@@ -72,11 +79,13 @@ struct CYThemeLook: Equatable, Hashable {
 
     private static func table(_ style: Style, _ palette: Palette) -> CYThemeLookColors {
         switch (style, palette) {
+        // gen:look-palettes BEGIN (tools/check_look_palettes.py --write)
         case (.stardust, .black): return .init(bg: 0x0A0A0A, ink: 0xF2F2F0, mute: 0x9AA0AA, a: 0xE9E2D0, b: 0x9AA0AA, card: 0x1D1D1C, pop: 0x2A2A2A, ctl: 0x343433, dim: 0xB1B1B0)
         case (.stardust, .blue): return .init(bg: 0x0E1914, ink: 0xF2F4EF, mute: 0xA6B4AB, a: 0xDCE8D2, b: 0xA6B4AB, card: 0x202B26, pop: 0x2D3732, ctl: 0x37413C, dim: 0xB5C1B9)
         case (.stardust, .red): return .init(bg: 0x2A0E12, ink: 0xFFF4F5, mute: 0xE0AAB1, a: 0xFFB8AC, b: 0xE0AAB1, card: 0x3B2024, pop: 0x482E32, ctl: 0x50373B, dim: 0xC3B4B5)
         case (.stardust, .yellow): return .init(bg: 0x2A2208, ink: 0xFFFBEF, mute: 0xDFCD9A, a: 0xF2D58A, b: 0xDFCD9A, card: 0x3B331A, pop: 0x484028, ctl: 0x504932, dim: 0xC3BEAE)
         case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x515764, a: 0x111318, b: 0x565D6B, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
+        case (.stardust, .xmas): return .init(bg: 0x1A2550, ink: 0xF4F6FC, mute: 0xAEB8D6, a: 0xF2E6CF, b: 0xDE6C72, card: 0x131D40, pop: 0x1A2650, ctl: 0x22305C, dim: 0xC6CEE6)
         case (.paper, .black): return .init(bg: 0x1C1A18, ink: 0xEEE6D2, mute: 0xBDB299, a: 0xD9A93F, b: 0xA89C80, card: 0x2A2724, pop: 0x302C28, ctl: 0x3A3631, dim: 0xC8BFA8)
         case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x651E15, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
         case (.paper, .red): return .init(bg: 0xF2EAD8, ink: 0x2A2420, mute: 0x5D524C, a: 0xB02C24, b: 0x5D524C, card: 0xF6F0E2, pop: 0xF7F1E4, ctl: 0xE4DCCB, dim: 0x5E554E)
@@ -92,6 +101,8 @@ struct CYThemeLook: Equatable, Hashable {
         case (.cyber, .red): return .init(bg: 0x2A2442, ink: 0xFFF1EC, mute: 0xE4D2D8, a: 0xFF9E7A, b: 0x8FB8FF, card: 0x352E52, pop: 0x3F3860, ctl: 0x352E52, dim: 0xE4D2D8)
         case (.cyber, .yellow): return .init(bg: 0x2A1712, ink: 0xFFEBDD, mute: 0xE9C8B6, a: 0xFFB347, b: 0xFF6583, card: 0x3A231C, pop: 0x462C24, ctl: 0x3A231C, dim: 0xE9C8B6)
         case (.cyber, .white): return .init(bg: 0x1A2230, ink: 0xFFFFFF, mute: 0xE1E6EC, a: 0xFF7481, b: 0x00C2D1, card: 0x243042, pop: 0x2C384B, ctl: 0x243042, dim: 0xE1E6EC)
+        // gen:look-palettes END
+        case (_, .xmas): return table(style, .black)
         }
     }
 }

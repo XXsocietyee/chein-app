@@ -35,7 +35,7 @@ extension CYThemeLook {
     /// Quiet hairline for one chapter card or the locked gate.
     var edge: Color {
         switch palette {
-        case .black: return colors.dim.swiftUIColor
+        case .black, .xmas: return colors.dim.swiftUIColor
         case .white: return colors.mute.swiftUIColor
         case .blue, .red, .yellow: return colors.b.swiftUIColor
         }

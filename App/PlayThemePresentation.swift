@@ -12,6 +12,8 @@ struct PlayThemePresentationFacts: Equatable {
     var productType: Int?
     /// Cover behind the opening title card (`topicCover || chapter.cover`).
     var coverURL: URL?
+    /// The whole normalized `look_json` (story readings, per-chapter time, skins). Nil = legacy look.
+    var lookTokens: PlayThemeLookTokens? = nil
 
     /// Mini-program `skipPack = d.productType !== undefined && d.productType !== 2`.
     var skipsCardPack: Bool { productType.map { $0 != 2 } ?? false }

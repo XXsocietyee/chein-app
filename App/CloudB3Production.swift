@@ -21,7 +21,8 @@ import UIKit
             look: server.look.flatMap { CYThemeLook(style: $0.style, palette: $0.palette, neon: $0.neon) },
             aiGenerated: server.aiGenerated,
             productType: server.productType,
-            coverURL: server.coverURL)
+            coverURL: server.coverURL,
+            lookTokens: server.look)
     }
 
     func facts(topicID: Int) -> PlayThemePresentationFacts? {
