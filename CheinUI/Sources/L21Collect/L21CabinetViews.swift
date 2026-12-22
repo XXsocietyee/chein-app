@@ -197,7 +197,7 @@ private struct L21CabinetPage: View {
         switch flow.phase {
         case .loaded: L21Cabinet.lampUp(flow.selected)
         case .loading, .signedOut: true
-        case .failed, .notOpen: false
+        case .failed, .offline, .notOpen: false
         }
     }
 
@@ -239,6 +239,8 @@ private struct L21CabinetPage: View {
             case .loading:
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             case .failed:
+                heading(t("没有加载出来", "Couldn't load"))
+            case .offline:
                 heading(t("没有加载出来", "Couldn't load"))
                 line(t("检查网络后再试", "Check the network and try again"))
             case .signedOut:
@@ -360,7 +362,7 @@ private struct L21CabinetPage: View {
 
     @ViewBuilder private var bottom: some View {
         switch flow.phase {
-        case .failed:
+        case .failed, .offline:
             primary(t("重试", "Try again")) { Task { await flow.load() } }
         case .signedOut:
             primary(t("登录", "Sign in")) { nav.open("login") }
@@ -642,6 +644,7 @@ private struct L21CabinetPreview: View {
 #Preview("sc-collection no-shops") { L21CabinetPreview(state: "no-shops") }
 #Preview("sc-collection loading") { L21CabinetPreview(state: "loading") }
 #Preview("sc-collection error") { L21CabinetPreview(state: "error") }
+#Preview("sc-collection offline") { L21CabinetPreview(state: "offline") }
 #Preview("sc-collection signed-out") { L21CabinetPreview(state: "signed-out") }
 #Preview("sc-collection not-open") { L21CabinetPreview(state: "not-open") }
 #endif

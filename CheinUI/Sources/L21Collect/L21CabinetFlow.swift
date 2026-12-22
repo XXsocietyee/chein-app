@@ -92,6 +92,7 @@ final class L21CabinetFlow: ObservableObject {
         switch state {
         case "loading": await load(); return
         case "error": phase = .failed; return
+        case "offline": phase = .offline; return
         case "signed-out": phase = .signedOut; return
         case "not-open": phase = .notOpen; return
         case "no-shops":

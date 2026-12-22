@@ -62,12 +62,34 @@ struct L21CabinetEntry: Identifiable, Equatable, Sendable {
         self.sampleArt = covered ? nil : sampleArt
     }
 
+    /// From the server's Item: a hidden object not found takes only `districtName` from `place` (it decides the shelf).
+    /// The shop name, the address and the merchant that `place` may still carry are dropped here, so the page neither
+    /// keeps nor reads them out.
+    init(id: String, locked: Bool, name: String?, hint: String?, thumbnailURL: URL?, place: L21CabinetPlace,
+         found: L21ShopFound?) {
+        let covered = locked && found == nil
+        self.init(id: id, districtName: place.districtName, locked: locked, name: name, hint: hint,
+                  shopName: covered ? nil : place.merchantName, merchantID: covered ? nil : place.merchantID,
+                  thumbnailURL: thumbnailURL, found: found,
+                  timeZone: place.timeZone.flatMap(TimeZone.init(identifier:)) ?? TimeZone(identifier: "Asia/Shanghai") ?? .current)
+    }
+
     var isFound: Bool { found != nil }
 
     var look: Look {
         if found != nil { return .found }
         return locked ? .covered : .outline
     }
+}
+
+/// The Item's `place` as the server sends it. Only `L21CabinetEntry` reads it, and for a hidden object not found
+/// only `districtName`.
+struct L21CabinetPlace: Equatable, Sendable {
+    let merchantID: String?
+    let merchantName: String?
+    let address: String?
+    let districtName: String
+    let timeZone: String?
 }
 
 /// One district as the server sends it.
@@ -207,12 +229,15 @@ enum L21CabinetPhase: Equatable, Sendable {
     case loaded(L21CabinetCollection)
     case notOpen
     case signedOut
+    /// The request did not leave the phone: only then does the page say to check the network.
+    case offline
     case failed
 
     static func phase(for error: Error) -> L21CabinetPhase {
         switch error as? L21ShopFailure {
         case .notOpen?: .notOpen
         case .signedOut?: .signedOut
+        case .offline?: .offline
         default: .failed
         }
     }
@@ -241,7 +266,13 @@ struct L21CabinetSampleSource: L21CabinetSource {
     var delay: UInt64 = 400_000_000
 
     /// The list order as the server sends it: found (newest first), then the rest.
-    static let order = ["c1", "c2", "c3", "c5", "c6", "c7", "c9", "c8", "c12", "c10"]
+    static let order = ["c1", "c2", "c3", "c5", "c6", "c7", "c9", "c8", "x1", "x2", "x3", "c12", "c10"]
+
+    /// Three more not-found objects of 黄浦 (this page's samples only), so a shelf with more than five can be seen.
+    static let extra: [L21CabinetEntry] = [("x1", "紫砂小壶", "老城隍庙茶庄", "teapot"), ("x2", "蟹粉小笼", "南翔馒头店", "steamer"),
+                                           ("x3", "荷花灯", "城隍庙灯笼铺", "lantern")].map { id, name, shop, art in
+        L21CabinetEntry(id: id, districtName: "黄浦", locked: false, name: name, hint: nil, shopName: shop, merchantID: "m-" + id, sampleArt: art)
+    }
     static let shanghai = "上海"
     static let hangzhou = "杭州"
 
@@ -269,8 +300,10 @@ struct L21CabinetSampleSource: L21CabinetSource {
     ]
 
     static func collection(nothingFound: Bool) -> L21CabinetCollection {
-        let items = order.compactMap { id in L21Sample.items.first { $0.id == id } }
-            .map { entry($0, found: !nothingFound && $0.isFound) }
+        let items = order.compactMap { id -> L21CabinetEntry? in
+            if let sample = L21Sample.items.first(where: { $0.id == id }) { return entry(sample, found: !nothingFound && sample.isFound) }
+            return extra.first { $0.id == id }
+        }
         // The sample sends its districts the way the server would; the page shows them as they come.
         var names: [String] = []
         for item in items where !names.contains(item.districtName) { names.append(item.districtName) }

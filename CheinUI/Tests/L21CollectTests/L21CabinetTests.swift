@@ -107,6 +107,22 @@ func fiveObjectsToARow(count: Int, rows: Int) {
     #expect(!label.contains("唱片行") && !label.contains("夜场唱片"))
 }
 
+@Test func aHiddenItemTakesOnlyTheDistrictFromThePlace() {
+    let place = L21CabinetPlace(merchantID: "5", merchantName: "河畔咖啡", address: "静安区南苏州路 1247 号", districtName: "静安",
+                                timeZone: "Asia/Shanghai")
+    let covered = L21CabinetEntry(id: "9", locked: true, name: nil, hint: "晚上 8 点以后", thumbnailURL: nil, place: place, found: nil)
+    #expect(covered.districtName == "静安")
+    #expect(covered.shopName == nil && covered.merchantID == nil)
+    let label = L21Cabinet.label(covered, english: false)
+    #expect(!label.contains("河畔咖啡") && !label.contains("南苏州路"))
+    // Its shelf is still the district's.
+    let shelves = L21Cabinet.shelves(collection([covered], districts: [L21CabinetDistrict(name: "静安", total: 1, found: 0)]))
+    #expect(shelves.first?.entries.map(\.id) == ["9"])
+    // An open one keeps its shop.
+    let open = L21CabinetEntry(id: "1", locked: false, name: "河畔铜壶", hint: nil, thumbnailURL: nil, place: place, found: nil)
+    #expect(open.shopName == "河畔咖啡" && open.merchantID == "5")
+}
+
 @Test func aFoundHiddenItemIsShownLikeAnyFoundOne() {
     let found = L21CabinetEntry(id: "h", districtName: "徐汇", locked: true, name: "夜场唱片", hint: "周五晚上", shopName: "唱片行",
                                 found: L21ShopFound(findID: "f", collectorNo: 4, foundAt: Date(timeIntervalSince1970: 1_766_043_720), locationRecorded: false))
@@ -179,7 +195,7 @@ func fiveObjectsToARow(count: Int, rows: Int) {
     #expect(flow.collection?.found == 0)
 }
 
-@MainActor @Test(arguments: zip([L21ShopFailure.notOpen, .signedOut, .offline, .server], [L21CabinetPhase.notOpen, .signedOut, .failed, .failed]))
+@MainActor @Test(arguments: zip([L21ShopFailure.notOpen, .signedOut, .offline, .server], [L21CabinetPhase.notOpen, .signedOut, .offline, .failed]))
 func failuresBecomeOneHonestState(failure: L21ShopFailure, phase: L21CabinetPhase) async {
     let flow = L21CabinetFlow(source: L21CabinetFake(answer: .failure(failure)), shopSource: L21CabinetShopFake())
     await flow.load()
@@ -209,7 +225,8 @@ func failuresBecomeOneHonestState(failure: L21ShopFailure, phase: L21CabinetPhas
 @Test func samplesExistOnlyInDebug() {
     #if DEBUG
     let sample = L21CabinetSampleSource.collection(nothingFound: false)
-    #expect(sample.items.count == 10)
+    #expect(sample.items.count == 13)
+    #expect(L21Cabinet.shelves(sample).first { $0.name == "黄浦" }?.rows.map(\.count) == [5, 3])
     #expect(L21Cabinet.firstPick(sample.items) == "c1")
     #expect(sample.items.filter { $0.look == .covered }.allSatisfy { $0.name == nil && $0.shopName == nil })
     #expect(L21CabinetSampleSource.collection(nothingFound: true).items.allSatisfy { !$0.isFound })
