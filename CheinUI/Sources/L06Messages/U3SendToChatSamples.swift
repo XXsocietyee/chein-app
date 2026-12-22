@@ -39,6 +39,7 @@ final class U3SendToChatSampleData: U3SendToChatData {
     var isSignedIn: Bool
     var isOffline: Bool
     let cards = U3SendToChatCards.routeOnly
+    let searchesServer = true
     private let chats: [U3SendToChatChat]
     private let stall: Bool
     private var tried: Set<String> = []

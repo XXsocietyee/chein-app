@@ -169,6 +169,9 @@ public protocol U3SendToChatData: AnyObject {
     var isSignedIn: Bool { get }
     var isOffline: Bool { get }
     var cards: U3SendToChatCards { get }
+    /// Capability switch: true once a friend-and-group search endpoint exists. False: search only filters the chats
+    /// already loaded (nothing is asked of the server).
+    var searchesServer: Bool { get }
     /// The last chats, newest first (conversations endpoint).
     func recentChats(limit: Int) async throws -> [U3SendToChatChat]
     /// Friends and groups whose name matches.
@@ -327,7 +330,7 @@ public final class U3SendToChatModel: ObservableObject {
         let local = known.values.filter { $0.name.localizedCaseInsensitiveContains(q) && !$0.requestsOnly }
             .sorted { $0.name < $1.name }
         results = local
-        guard let data else { return }
+        guard let data, data.searchesServer else { return }
         do {
             let found = try await data.searchChats(q)
             guard query.trimmingCharacters(in: .whitespacesAndNewlines) == q else { return } // a newer query is running

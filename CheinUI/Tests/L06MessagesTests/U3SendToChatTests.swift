@@ -10,6 +10,7 @@ private final class FakeSendData: U3SendToChatData {
     var isSignedIn = true
     var isOffline = false
     var cards = U3SendToChatCards.routeOnly
+    var searchesServer = true
     var chats: [U3SendToChatChat]
     var found: [U3SendToChatChat] = []
     var loadFails = false
@@ -155,6 +156,16 @@ private func ready(_ data: FakeSendData, item: U3SendToChatItem = theme) async -
     model.query = ""
     await model.search()
     #expect(model.gridChats.map(\.id) == ["xiaolin", "ayou", "linye"])
+}
+
+@MainActor @Test func withoutASearchEndpointSearchOnlyFiltersLoadedChats() async {
+    let data = FakeSendData(chats: [ayou, linye])
+    data.searchesServer = false
+    data.found = [chat("xiaolin", "小林")]
+    let model = await ready(data)
+    model.query = "林"
+    await model.search()
+    #expect(model.results.map(\.id) == ["linye"])
 }
 
 @MainActor @Test func requestsOnlyChatCannotBePicked() async {
