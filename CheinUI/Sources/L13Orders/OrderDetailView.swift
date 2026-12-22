@@ -533,9 +533,10 @@ struct L13OrderDetailView: View {
         if live == "invoice-ing" { return .issuing }
         if live == "invoice-blocked" { return .blocked }
         if let server = order.invoice { return server }
-        // With a live provider the section shows only a status the server gave; the fallbacks below are the
-        // sample path's (previews / CheinHost), which would otherwise show a sample invoice on a real order.
-        if session.data != nil { return nil }
+        // With a live provider and no server status, a paid order keeps its 申请发票 · 去申请 row (applying for an
+        // order works) but claims no status (`statusKnown`). The fallbacks below are the sample path's (previews /
+        // CheinHost), which would otherwise show a sample invoice on a real order.
+        if session.data != nil { return status == .refunding ? nil : .can }
         if status == .refunding { return .paused }
         if status == .completed { return .issued }
         return .can
@@ -564,7 +565,11 @@ struct L13OrderDetailView: View {
                         case .can, .blocked: return CheinColor.textTertiary
                         }
                     }()
-                    kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
+                    // A live order without a server invoice status shows only the apply row, not 未申请.
+                    let statusKnown = session.data == nil || order.invoice != nil || live == "invoice-ing" || live == "invoice-blocked"
+                    if statusKnown {
+                        kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
+                    }
                     // The invoice number and request rows below point at sample invoices (i1 / i2 / i5); a live
                     // order has no invoice id on it yet, so it shows the status and, when it can apply, 去申请.
                     let sampleRows = session.data == nil
@@ -579,7 +584,7 @@ struct L13OrderDetailView: View {
                             }
                         }
                     case .can:
-                        kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
+                        kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent, first: !statusKnown) {
                             session.orderID = order.id
                             session.go("invoice-apply", params: ["order": order.id])
                         }
