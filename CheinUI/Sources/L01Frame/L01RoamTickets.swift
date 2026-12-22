@@ -7,6 +7,8 @@ import SwiftUI
 // perforated ticket row on 开始漫游. Black stubs, the two games carry their cover on the stub. One ticket per stop,
 // the page dot under it stretches. 城市定向 and 城市大富翁 are TestFlight-only (`CheinCityGames.previewBuild`): an
 // App Store build shows the mini-program's three tickets, numbered NO.01–NO.03.
+// roam-continue (BRIEF-6): while 城市定向 or 城市大富翁 is paused in memory (`CheinPausedGame`), its small label reads
+// 继续 / Continue (before its own line, which stays); a tap on the other game asks first (`CheinPausedGameSwitch`).
 
 /// One ticket on the row.
 struct RoamTicket: Identifiable, Equatable {
@@ -19,6 +21,8 @@ struct RoamTicket: Identifiable, Equatable {
     let number: Int
     let title: CheinCopy
     let sub: CheinCopy?
+    /// The small label while this ticket's game is paused (`继续` / `继续 · <sub>`); nil when it would start anew.
+    let continuing: CheinCopy?
     /// The page id the ticket opens (`roam-start` as today; the two games straight into the game).
     let page: String
     /// UI-test identifiers; the three mini-program tickets keep the ones they had.
@@ -26,6 +30,19 @@ struct RoamTicket: Identifiable, Equatable {
 
     var id: String { kind.rawValue }
     var numberText: String { String(format: "NO.%02d", number) }
+
+    /// The small label shown now: 继续 while paused, else the ticket's own line.
+    var shownSub: CheinCopy? { continuing ?? sub }
+
+    init(kind: Kind, number: Int, title: CheinCopy, sub: CheinCopy?, page: String, identifier: String, continuing: CheinCopy? = nil) {
+        self.kind = kind
+        self.number = number
+        self.title = title
+        self.sub = sub
+        self.page = page
+        self.identifier = identifier
+        self.continuing = continuing
+    }
 }
 
 enum RoamTickets {
@@ -35,43 +52,62 @@ enum RoamTickets {
     ///   - continuing: `tickets('continue')` — 开始漫游 reads 继续漫游 and resumes the walking map.
     ///   - teamsLive: `tickets('teams-live')` — 附近 N 支队伍在组队 under 寻找组队 (prototype state only).
     ///   - routeCount: number of walking routes when known; nil leaves the 城市定向 line out.
-    static func list(preview: Bool, continuing: Bool = false, teamsLive: Bool = false, routeCount: Int? = nil) -> [RoamTicket] {
+    ///   - paused: `CheinPausedGame.shared.pageID`; the game ticket it belongs to says 继续 (`resume(page:kind:sub:paused:)`).
+    static func list(preview: Bool, continuing: Bool = false, teamsLive: Bool = false, routeCount: Int? = nil, paused: String? = nil) -> [RoamTicket] {
         var kinds: [RoamTicket.Kind] = [.roam]
         if preview { kinds += [.orienteering, .monopoly] }
         kinds += [.findTeam, .myTeams]
         return kinds.enumerated().map { index, kind in
-            switch kind {
-            case .roam:
-                return RoamTicket(
-                    kind: kind, number: index + 1,
-                    title: continuing ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : CheinCopy(zh: "开始漫游", en: "Start roaming"),
-                    // 城市迷雾 is a TestFlight-only game; the App Store row is the mini-program's, with no second line.
-                    sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Mist") : nil,
-                    page: "roam-start", identifier: "roam.startPin")
-            case .orienteering:
-                return RoamTicket(
-                    kind: kind, number: index + 1,
-                    title: CheinCopy(zh: "城市定向", en: "City Orienteering"),
-                    sub: routeCount.map { CheinCopy(zh: "\($0) 条步行路线", en: $0 == 1 ? "1 walking route" : "\($0) walking routes") },
-                    page: "orienteering", identifier: "roam.orienteering")
-            case .monopoly:
-                return RoamTicket(
-                    kind: kind, number: index + 1,
-                    title: CheinCopy(zh: "城市大富翁", en: "City Monopoly"),
-                    sub: CheinCopy(zh: "走到店门口就能买", en: "Walk to the door to buy"),
-                    page: "monopoly", identifier: "roam.monopoly")
-            case .findTeam:
-                return RoamTicket(
-                    kind: kind, number: index + 1,
-                    title: CheinCopy(zh: "寻找组队", en: "Find a team"),
-                    sub: teamsLive ? CheinCopy(zh: "附近 2 支队伍在组队", en: "2 teams forming nearby") : nil,
-                    page: "roam-nearby", identifier: "roam.map")
-            case .myTeams:
-                return RoamTicket(
-                    kind: kind, number: index + 1,
-                    title: CheinCopy(zh: "我的队伍", en: "My teams"), sub: nil,
-                    page: "my-teams", identifier: "roam.teams")
-            }
+            let base = makeTicket(kind, number: index + 1, preview: preview, continuing: continuing, teamsLive: teamsLive, routeCount: routeCount)
+            return RoamTicket(
+                kind: base.kind, number: base.number, title: base.title, sub: base.sub,
+                page: base.page, identifier: base.identifier,
+                continuing: resume(page: base.page, kind: kind, sub: base.sub, paused: paused))
+        }
+    }
+
+    /// The paused-game label, pure so that it is testable without a view. Only the two game tickets can continue;
+    /// `CheinGamePause.continues` decides (so `orient-world` continues 城市定向; 城市迷雾 continues neither ticket).
+    /// The ticket's own line stays after it, as 关于 keeps 本地试玩 (owner 12-22).
+    static func resume(page: String, kind: RoamTicket.Kind, sub: CheinCopy?, paused: String?) -> CheinCopy? {
+        guard kind == .orienteering || kind == .monopoly, CheinGamePause.continues(page, paused: paused) else { return nil }
+        let label = CheinGamePause.continueLabel
+        guard let sub else { return label }
+        return CheinCopy(zh: "\(label.zh) · \(sub.zh)", en: "\(label.en) · \(sub.en)")
+    }
+
+    private static func makeTicket(_ kind: RoamTicket.Kind, number: Int, preview: Bool, continuing: Bool, teamsLive: Bool, routeCount: Int?) -> RoamTicket {
+        switch kind {
+        case .roam:
+            return RoamTicket(
+                kind: kind, number: number,
+                title: continuing ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : CheinCopy(zh: "开始漫游", en: "Start roaming"),
+                // 城市迷雾 is a TestFlight-only game; the App Store row is the mini-program's, with no second line.
+                sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Mist") : nil,
+                page: "roam-start", identifier: "roam.startPin")
+        case .orienteering:
+            return RoamTicket(
+                kind: kind, number: number,
+                title: CheinCopy(zh: "城市定向", en: "City Orienteering"),
+                sub: routeCount.map { CheinCopy(zh: "\($0) 条步行路线", en: $0 == 1 ? "1 walking route" : "\($0) walking routes") },
+                page: "orienteering", identifier: "roam.orienteering")
+        case .monopoly:
+            return RoamTicket(
+                kind: kind, number: number,
+                title: CheinCopy(zh: "城市大富翁", en: "City Monopoly"),
+                sub: CheinCopy(zh: "走到店门口就能买", en: "Walk to the door to buy"),
+                page: "monopoly", identifier: "roam.monopoly")
+        case .findTeam:
+            return RoamTicket(
+                kind: kind, number: number,
+                title: CheinCopy(zh: "寻找组队", en: "Find a team"),
+                sub: teamsLive ? CheinCopy(zh: "附近 2 支队伍在组队", en: "2 teams forming nearby") : nil,
+                page: "roam-nearby", identifier: "roam.map")
+        case .myTeams:
+            return RoamTicket(
+                kind: kind, number: number,
+                title: CheinCopy(zh: "我的队伍", en: "My teams"), sub: nil,
+                page: "my-teams", identifier: "roam.teams")
         }
     }
 
@@ -95,6 +131,9 @@ struct RoamTicketRow: View {
     @State private var current: String?
     @State private var atEnd = false
     @State private var taps = 0
+    /// roam-continue: the paused city game (its ticket says 继续) and the game tapped while another one is paused.
+    @ObservedObject private var pausedGame = CheinPausedGame.shared
+    @State private var openingGame: String?
 
     private var tickets: [RoamTicket] {
         #if DEBUG
@@ -107,7 +146,8 @@ struct RoamTicketRow: View {
             preview: CheinCityGames.previewBuild || Self.debugPreview,
             continuing: state == "continue",
             teamsLive: state == "teams-live",
-            routeCount: routes
+            routeCount: routes,
+            paused: pausedGame.pageID
         )
     }
 
@@ -121,7 +161,7 @@ struct RoamTicketRow: View {
     }
 
     private var shownTickets: [RoamTicket] {
-        state == "app-store" ? RoamTickets.list(preview: false, continuing: false) : tickets
+        state == "app-store" ? RoamTickets.list(preview: false, continuing: false, paused: pausedGame.pageID) : tickets
     }
 
     private var selected: String {
@@ -163,9 +203,15 @@ struct RoamTicketRow: View {
             .padding(.top, 10)
             .accessibilityHidden(true)
         }
-        .onAppear { applyFocus() }
+        .onAppear {
+            applyFocus()
+            // A paused game of another account is dropped before its ticket offers 继续.
+            pausedGame.refresh()
+        }
         .onChange(of: state) { _, _ in applyFocus() }
         .cheinHaptic(.light, trigger: taps)
+        // A tap on the other game's ticket asks first (as 关于); today's call keeps the zoom from the card.
+        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0, fromCard: true) })
     }
 
     private func applyFocus() {
@@ -175,7 +221,8 @@ struct RoamTicketRow: View {
 
     private func label(_ ticket: RoamTicket) -> String {
         var text = ticket.title.text(lang)
-        if let sub = ticket.sub { text += "，" + sub.text(lang) }
+        // While paused this is 继续 (· its own line), so VoiceOver says it in both languages.
+        if let sub = ticket.shownSub { text += "，" + sub.text(lang) }
         return text
     }
 
@@ -184,8 +231,11 @@ struct RoamTicketRow: View {
         if ticket.kind == .roam && state == "continue" {
             // `tickets('continue')`: 继续漫游 resumes the walking map.
             session.setState("roam", "map")
+        } else if ticket.kind == .orienteering || ticket.kind == .monopoly {
+            // CheinPausedGameSwitch opens it at once when nothing would end, else after 打开.
+            openingGame = ticket.page
         } else {
-            session.open(ticket.page, fromCard: ticket.kind == .orienteering || ticket.kind == .monopoly)
+            session.open(ticket.page, fromCard: false)
         }
     }
 }
@@ -282,7 +332,9 @@ struct RoamTicketCard: View {
             L01Text(ticket.title)
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(RoamTabTokens.ticketInk)
-            if let sub = ticket.sub {
+            if ticket.kind == .orienteering || ticket.kind == .monopoly {
+                gameLine
+            } else if let sub = ticket.sub {
                 L01Text(sub)
                     .font(.chein(.caption))
                     .foregroundStyle(RoamTabTokens.ticketMute)
@@ -292,6 +344,33 @@ struct RoamTicketCard: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A game ticket with its own line lays out both lines (own line and 继续 · own line) on top of each other and
+    /// shows one, so the ticket keeps its height when the game pauses or ends, at every Dynamic Type size. Without its
+    /// own line no empty line is reserved (owner, #753): 继续 shows only while paused; the 86 pt minimum holds the
+    /// height at normal sizes, at the largest sizes the row may grow by that one line. Same font and grey.
+    @ViewBuilder private var gameLine: some View {
+        let paused = ticket.continuing != nil
+        Group {
+            if let sub = ticket.sub {
+                let resume = ticket.continuing ?? RoamTickets.resume(page: ticket.page, kind: ticket.kind, sub: sub, paused: ticket.page)
+                ZStack(alignment: .topLeading) {
+                    L01Text(sub)
+                        .opacity(paused ? 0 : 1)
+                        .accessibilityHidden(paused)
+                    if let resume {
+                        L01Text(resume)
+                            .opacity(paused ? 1 : 0)
+                            .accessibilityHidden(!paused)
+                    }
+                }
+            } else if let resume = ticket.continuing {
+                L01Text(resume)
+            }
+        }
+        .font(.chein(.caption))
+        .foregroundStyle(RoamTabTokens.ticketMute)
     }
 }
 

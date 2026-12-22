@@ -1361,10 +1361,26 @@ struct FEToolsSheet: View {
         LaneSheetCard(title: "游玩工具") {
             FidCBusyRow(zh: "我的权益", system: "gift", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("free-explore")) }
             FidCBusyRow(zh: "入场码", system: "qrcode", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("citynode-code")) }
-            FidCBusyRow(zh: "旅程手记", system: "pencil", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("journey-report")) }
+            // ui-1 live-report: 本局战报 of this play's scope; hidden in live mode when the page has no id.
+            if let report = L20JourneyReportLink.params(session.params, live: CheinData.isLive) {
+                FidCBusyRow(zh: "旅程手记", system: "pencil", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("journey-report"), params: report) }
+            }
             FidCBusyRow(zh: "漫游记录", system: "point.topleft.down.to.point.bottomright.curvepath", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("roam-history")) }
             FidCBusyRow(zh: "玩法说明", system: "info.circle", busy: false) { laneOpen(session, laneNav, .feRules) }
         }
+    }
+}
+
+/// 旅程手记 → `journey-report` with the play's own `activityId` or `topicId` (the ids this page was opened with).
+/// Live without an id → nil (no row): the report would only show 链接已失效. Samples keep the plain link.
+enum L20JourneyReportLink {
+    static func params(_ params: [String: String], live: Bool) -> [String: String]? {
+        for key in ["activityId", "topicId"] {
+            if let raw = params[key]?.trimmingCharacters(in: .whitespacesAndNewlines), let id = Int(raw), id > 0 {
+                return [key: String(id)]
+            }
+        }
+        return live ? nil : [:]
     }
 }
 

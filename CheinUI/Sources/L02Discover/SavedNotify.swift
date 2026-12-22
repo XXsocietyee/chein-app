@@ -2,6 +2,9 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+#if canImport(ActivityKit) && os(iOS)
+import ActivityKit
+#endif
 
 // MARK: - 我的收藏 (my-likes) — proto/pages/home-search/social.js
 
@@ -1139,6 +1142,18 @@ struct L02NotifySettings: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     topGroup
+                    #if canImport(ActivityKit) && os(iOS)
+                    if !ActivityAuthorizationInfo().areActivitiesEnabled {
+                        L02SNGroup {
+                            L02SNValueCell(
+                                title: CheinCopy(zh: "实时活动", en: "Live Activities").text(lang),
+                                symbol: "iphone",
+                                value: CheinCopy(zh: "已关闭", en: "Off").text(lang),
+                                action: { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                            )
+                        }
+                    }
+                    #endif
                     ForEach(Array(L02NotifyGroups.rows.enumerated()), id: \.offset) { _, group in
                         L02SNGroupTitle(title: group.0.text(lang))
                         groupCard(group.1)

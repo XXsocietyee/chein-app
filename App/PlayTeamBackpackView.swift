@@ -211,6 +211,13 @@ import SwiftUI
         NavigationStack {
             List {
                 if !flow.freeText.isEmpty { Text(verbatim: flow.freeText).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
+                // round-2: count down once a second until the deadline, then the row disappears
+                if let until = flow.cooldownUntil, until > Date() {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let text = flow.cooldownText(at: context.date)
+                        if !text.isEmpty { Text(verbatim: text).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("coopHelp.cooldown") }
+                    }
+                }
                 ForEach(flow.rows) { row in
                     HStack {
                         Text(verbatim: row.title)

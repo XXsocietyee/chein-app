@@ -1848,7 +1848,7 @@ fileprivate struct L01OnbStampCamera: View {
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
                 }
-                .tint(CheinColor.success)
+                .toggleStyle(CheinToggleStyle())
                 .disabled(saving)
                 .padding(.horizontal, CheinRadius.xs)
                 L01Text(CheinCopy(zh: "照片只存在这台手机上，不会上传。", en: "The photo stays on this phone. Nothing is uploaded."))

@@ -52,11 +52,23 @@ public enum L09ClubOffice {
             title: "活动导演台",
             states: DirectorScreen.states
         ),
+        // ui2-1222: `proto/pages/zz-bets-clubs/zz-invite-log.js` (商家邀请记录).
+        CheinPageSpec(
+            id: "invite-log",
+            title: "邀请记录",
+            states: InviteLogScreen.states
+        ),
         // Parity 1220: `proto/pages/clubs-b/club-live-board.js` (owner round 3, 12-19).
         CheinPageSpec(
             id: "club-live-board",
             title: "队伍状态",
             states: LiveBoardScreen.states
+        ),
+        // ui2-1222 round 3: `proto/pages/zz-bets-clubs/zz-lead-group.js` (带队).
+        CheinPageSpec(
+            id: "lead-group",
+            title: "带队",
+            states: LeadGroupScreen.states
         )
     ]
 
@@ -75,6 +87,7 @@ public enum L09ClubOffice {
     static let livePageIDs: Set<String> = [
         "club-workbench", "club-settlement", "club-checkin", "club-customers", "club-customer-detail",
         "club-event-ops", "club-governance", "club-payout", "club-live-board"
+        , "lead-group"
     ]
 
     /// Re-select real records in the host. Only the host may decide whether settlement is available.
@@ -116,8 +129,12 @@ public enum L09ClubOffice {
             GovernanceScreen(state: state)
         case "club-director":
             DirectorScreen(state: state)
+        case "invite-log":
+            InviteLogScreen(state: state, topicID: L09Params.int(params, "topicId"))
         case "club-live-board":
             LiveBoardScreen(state: state, activityID: L09Params.int(params, "activityId"))
+        case "lead-group":
+            LeadGroupScreen(state: state, eventID: L09Params.int(params, "eventId") ?? L09Params.int(params, "activityId"))
         default:
             CheinRoutedPage(id: id, state: state, params: params)
         }
@@ -145,7 +162,11 @@ private struct OfficeEntry: View {
             }
             .environment(\.officeParams, params)
         } else if let sessionPage {
-            if let destination = L09ClubOffice.hostedDestination(for: id),
+            if id == "club-director",
+               let activityID = params["activityId"].flatMap(Int.init), activityID > 0,
+               let desk = CheinData.resolve(CheinDirectorDesk.self) {
+                desk.page(activityID: activityID)
+            } else if let destination = L09ClubOffice.hostedDestination(for: id),
                let path = CheinSessionPage.path(for: destination) {
                 sessionPage(path)
             } else {

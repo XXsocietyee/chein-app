@@ -5,6 +5,11 @@ name: Host parity shots
 # and uploads reference | native pairs as an artifact. Lanes download it with:
 #   gh run download <run-id> -n parity-pairs -D pairs/   (or, from a cloud session: git fetch origin parity-pairs/<branch> && git checkout FETCH_HEAD -- . into an empty dir)
 # References come from handoff/parity-ref-1220/all on native/launch-1217 (rendered from the approved prototype).
+# Blank gate (tools/parity/check_blank.py) runs after every shoot: it fails the run on a missing, near-uniform, red-error,
+# crashed (home screen) or same-as-normal shot, and writes a page/state/verdict table to the job summary + `blank-gate*`
+# artifacts. Dispatch with states=all to shoot every declared CheinPageSpec page x state (8 shards, 2 at a time; ask the
+# build lead before dispatching it); the merged table and
+# thumbnails of failing shots are pushed to the branch parity-blank/<branch> for cloud lanes.
 on:
   push:
     # Only the integration branch shoots by itself. Lane branches: label the PR ci-mac and start this by hand.
@@ -18,7 +23,7 @@ on:
         required: false
         default: ''
       states:
-        description: 'yes = shoot the key non-normal states that have a reference (handoff/parity-ref-1220/states)'
+        description: 'yes = shoot the key non-normal states that have a reference (handoff/parity-ref-1220/states); all = every declared CheinPageSpec state of the chosen pages (sharded, blank gate only, no pairs)'
         required: false
         default: 'no'
       appearance:
@@ -39,7 +44,8 @@ concurrency:
   # Lane branches: a newer push supersedes the running shoot. ui/preview-1220 (integration) is never cancelled:
   # its runs queue (one running, the newest push pending), so every merge on it still gets a full set of pairs.
   # The system appearance is part of the group, so a light and a dark dispatch on the same branch run side by side.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}
+  # The mode suffix keeps a states=all dispatch from cancelling (or being cancelled by) the push run on the same branch.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}-${{ github.event.inputs.states == 'all' && 'all' || 'shots' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/ui/preview-1220' }}
 jobs:
   gate:
@@ -52,6 +58,14 @@ jobs:
     if: needs.gate.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      # states=all: the account runs ~2 macOS jobs at a time, so the 8 shards go two at a time instead of flooding the queue.
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(github.event.inputs.states == 'all' && '[0,1,2,3,4,5,6,7]' || '[0]') }}
+    env:
+      ALL_STATES: ${{ github.event.inputs.states == 'all' && '1' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         # Full history is needed for the merge-base diff in Pick pages; blob:none keeps that history treeless-cheap.
@@ -89,7 +103,9 @@ jobs:
               echo " $ids " | grep -q " ${s%%@*} " && extra="$extra $s"
             done < "$f"
           done
-          if [ "${{ github.event.inputs.set }}" = "gameplay" ] || [[ "${{ github.ref_name }}" == ui/gp-* ]]; then
+          if [ -n "$ALL_STATES" ]; then
+            ids=$(python3 tools/parity/page_states.py --pages $ids --shard "${{ matrix.shard }}/8" | xargs)
+          elif [ "${{ github.event.inputs.set }}" = "gameplay" ] || [[ "${{ github.ref_name }}" == ui/gp-* ]]; then
             git fetch --no-tags --depth=1 origin native/launch-1217
             avail=$(git ls-tree --name-only FETCH_HEAD handoff/parity-ref-1220/gameplay/ | sed 's#.*/##' | grep '\.jpg$' | sed 's#\.jpg$##')
             specs=""
@@ -104,6 +120,7 @@ jobs:
           fi
           ids=$(echo $ids $extra | xargs)
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo $ids | tr ' ' '\n' > specs.txt
           echo "pages: $(echo $ids | wc -w)"
       - name: Simulator (402x874 pt iPhone, system appearance from the input, dark by default)
         id: sim
@@ -152,7 +169,9 @@ jobs:
           app=$(ls -d DerivedData-Host/Build/Products/Debug-iphonesimulator/CheinHost.app)
           bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$udid" "$app"
-          mkdir -p native
+          mkdir -p native gate
+          # The home screen before the first launch: a shot that matches it means the app died (blank gate CRASHED).
+          xcrun simctl io "$udid" screenshot --type=png gate/springboard.png >/dev/null 2>&1 || true
           # Warm-up: the first cold launch renders blank/dimmed, so launch once and discard it.
           xcrun simctl launch "$udid" "$bid" --page home --state normal >/dev/null 2>&1 || true
           sleep 8
@@ -172,6 +191,7 @@ jobs:
           done
           echo "shots: $(ls native | wc -l)"
       - name: Compose pairs (reference | native)
+        if: env.ALL_STATES == ''
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
           git fetch --no-tags --depth=1 origin native/launch-1217
@@ -198,6 +218,7 @@ jobs:
           print('pairs', len(os.listdir('pairs')))
           EOF
       - name: Publish pairs to a git branch (cloud lanes cannot download artifacts)
+        if: env.ALL_STATES == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -215,7 +236,83 @@ jobs:
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pairs:"refs/heads/$dest"
           echo "pairs on branch $dest" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: env.ALL_STATES == ''
         with:
           name: ${{ steps.sim.outputs.appearance == 'light' && 'parity-pairs-light' || 'parity-pairs' }}
           path: pairs/
           retention-days: 7
+      - name: Blank gate (missing / blank / red / crashed / same-as-normal)
+        id: gate
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
+          python3 tools/parity/check_blank.py check --shots native --specs specs.txt --springboard gate/springboard.png \
+            --md gate/blank-gate.md --json gate/blank-gate.json --thumbs gate/fail --no-fail \
+            ${ALL_STATES:+--no-summary}
+          # Fail after the artifact upload below so the table always ships.
+          python3 -c "import json,sys; sys.exit(1 if any(r['fails'] for r in json.load(open('gate/blank-gate.json'))['rows']) else 0)" \
+            && echo "fails=0" >> "$GITHUB_OUTPUT" || echo "fails=1" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outcome == 'success'
+        with:
+          name: blank-gate-${{ matrix.shard }}
+          path: |
+            gate/blank-gate.md
+            gate/blank-gate.json
+            gate/fail/
+          retention-days: 14
+      - name: Blank gate verdict
+        if: steps.gate.outputs.fails == '1' && env.ALL_STATES == ''
+        run: |
+          echo "::error::blank gate: failing page/state shots, see the job summary or the blank-gate-0 artifact"
+          exit 1
+  blank-gate:
+    # states=all: merge the shard tables into one job summary + artifact and publish it for cloud lanes.
+    # Behind the same Mac gate as `shots`: a refused run starts neither the shards nor this merge.
+    needs: [gate, shots]
+    if: always() && needs.gate.outputs.mac == 'true' && github.event.inputs.states == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blank-gate-*
+          path: shards
+      - name: Merge shard reports
+        id: merge
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
+          mkdir -p out/fail
+          for d in shards/*/; do [ -d "$d/fail" ] && cp "$d"/fail/*.jpg out/fail/ 2>/dev/null || true; done
+          n=$(ls shards/*/blank-gate.json 2>/dev/null | wc -l | xargs)
+          echo "shard reports: $n/8"
+          [ "$n" -gt 0 ]
+          set +e
+          python3 tools/parity/check_blank.py merge shards/*/blank-gate.json --md out/blank-gate.md --json out/blank-gate.json
+          rc=$?
+          set -e
+          [ "$n" -eq 8 ] || { echo "::error::only $n/8 shard reports (a shard did not finish)"; echo "**Only $n/8 shards reported.**" >> "$GITHUB_STEP_SUMMARY"; rc=1; }
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blank-gate
+          path: out/
+          retention-days: 14
+      - name: Publish the report to a git branch (cloud lanes cannot download artifacts)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          dest="parity-blank/${{ github.ref_name }}"
+          rm -rf /tmp/pb && cp -R out /tmp/pb && cd /tmp/pb
+          printf 'Blank gate from run %s on %s @ %s\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" > README.txt
+          git init -q && git checkout -q -b blank
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -qm "blank gate ${{ github.ref_name }} @ ${{ github.sha }} (run ${{ github.run_id }})"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" blank:"refs/heads/$dest"
+          echo "report on branch $dest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verdict
+        if: steps.merge.outputs.rc != '0'
+        run: |
+          echo "::error::blank gate: failing page/state shots, see the job summary or the blank-gate artifact"
+          exit 1

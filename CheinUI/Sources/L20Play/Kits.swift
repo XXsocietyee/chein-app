@@ -48,9 +48,8 @@ private struct PlayKitGallery: View {
                     } else if L20Play.needsStation(id, hosted: sessionPage != nil) {
                         StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
                     } else {
-                        KitHost(id: id, onContinue: {
-                            if sessionPage != nil { step(1) } else { session.report("已记在你的收藏里") }
-                        })
+                        // 继续 goes on to the next kit, in the app and in CheinHost alike: nothing is saved here.
+                        KitHost(id: id, onContinue: { step(1) })
                     }
                 }
                 .id(id)
@@ -80,6 +79,8 @@ private struct PlayKitGallery: View {
             }
         }
         .animation(CheinMotion.glass, value: id)
+        // A note about the last kit never covers the next one.
+        .onChange(of: id) { _, _ in session.outcome = nil }
     }
 
     private func step(_ delta: Int) {
@@ -253,6 +254,7 @@ struct KitHead: View {
 }
 
 /// `GP.kitVerdict`: centred mark (green ✓ / red ✗), title, body, reward pills, 继续 or 重新作答.
+/// `onward`: a miss with no tries left still offers 继续 (no reward), so the player is never stuck.
 /// Pops in with the spring; a pass plays the light kit haptic.
 struct KitVerdict: View {
     let ok: Bool
@@ -266,6 +268,7 @@ struct KitVerdict: View {
     var showMark: Bool = true
     var nextTitle: String = "继续"
     var retry: (() -> Void)?
+    var onward: Bool = false
     let onContinue: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var landed = 0
@@ -295,7 +298,7 @@ struct KitVerdict: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            if ok {
+            if ok || onward {
                 PButton(nextTitle, haptic: .light, action: onContinue)
                     .padding(.top, CheinSpace.cardGap / 2)
             } else if let retry {
@@ -420,25 +423,27 @@ struct TypeKit: View {
     @State private var cool = 0
     @State private var revealed = false
     @State private var verdict: (Bool, String, String)?
+    @FocusState private var focused: Bool
     private let hints = ["传统上海民居大门外圈用坚固的条石围框。", "“库”是“箍”的谐音。"]
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "文字问答", title: "石库门的“石库”指的是门框的什么材料？打一个字。", system: "bubble.left")
-            CheinField("把你找到的字填在这里", text: $text)
+            // The return key submits; 提交 and the return key both end editing so the result is not under the keyboard.
+            CheinTextField(L20Copy.s("把你找到的字填在这里").text(lang), text: $text, submitLabel: .done, focus: $focused, onSubmit: submit)
                 .accessibilityLabel(Text(L20Copy.s("答案").text(lang)))
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(L20Copy.s("完成").text(lang)) { focused = false }
+                    }
+                }
             if hintLevel > 0 {
                 FidAHint(text: "提示 \(hintLevel)/\(hints.count)　\(hints[hintLevel - 1])", en: "Hint \(hintLevel)/\(hints.count)  \(L20Copy.s(hints[hintLevel - 1]).en)")
             }
             if verdict?.0 != true {
                 FidAHintRow(level: hintLevel, count: hints.count, action: revealHint)
-                PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) {
-                    let trimmed = text.trimmingCharacters(in: .whitespaces)
-                    guard !trimmed.isEmpty else { session.report("先写下答案"); return }
-                    let ok = trimmed.contains("石")
-                    verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
-                    if !ok { cool = 5 }
-                }
+                PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) { submit() }
             }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (revealed ? "+15 解谜分" : "+90 解谜分") : nil, retry: verdict.0 ? nil : { self.verdict = nil }, onContinue: onContinue)
@@ -452,8 +457,20 @@ struct TypeKit: View {
         }
     }
 
+    /// 提交 and the return key. An empty answer only shows 先写下答案, as before.
+    private func submit() {
+        guard cool == 0, verdict?.0 != true else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { session.report("先写下答案"); return }
+        focused = false
+        let ok = trimmed.contains("石")
+        verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
+        if !ok { cool = 5 }
+    }
+
     private func revealHint() {
         if hintLevel >= hints.count {
+            focused = false
             text = "石"
             revealed = true
             verdict = (true, "看了答案", "这一站记为「看了答案」，解谜分减半。")
@@ -755,7 +772,7 @@ struct ClassifyKit: View {
     private let answers = [0, 1, 0]
     /// `P.ui.chips` selects the first chip of each row.
     @State private var picks = [0, 0, 0]
-    @State private var verdict: (Bool, String, String)?
+    @State private var verdict: (Bool, CheinCopy, CheinCopy)?
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
@@ -769,6 +786,7 @@ struct ClassifyKit: View {
                                 picks[index] = person
                                 if verdict?.0 == false { verdict = nil }
                             }
+                            .accessibilityAddTraits(picks[index] == person ? .isSelected : [])
                         }
                     }
                 }
@@ -783,14 +801,16 @@ struct ClassifyKit: View {
                 }
             }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1.zh, titleEn: verdict.1.en, bodyText: verdict.2.zh, bodyEn: verdict.2.en, retry: { self.verdict = nil }, onContinue: onContinue)
             }
         }
     }
 
+    /// The title counts the wrong rows; the text names only those rows, never a right one or the right person.
     private func grade() {
-        let ok = zip(picks, answers).allSatisfy { $0 == $1 }
-        verdict = (ok, ok ? "分对了" : "有一条分错了", ok ? "折扇和毛笔字都是周伯的笔路。" : "再看看毛笔字的笔路。")
+        let wrong = KitClassify.wrongRows(picks, answers: answers)
+        let copy = KitClassify.verdict(wrong: wrong, clues: clues.map(L20Copy.s))
+        verdict = (wrong.isEmpty, copy.title, copy.body)
     }
 }
 
@@ -875,6 +895,8 @@ private struct FidALCD: View {
     @ViewBuilder var body: some View {
         Text(text)
             .font(.chein(.largeTitle, weight: .bold).monospaced())
+            // Tabular digits in every state, so the reading does not change width when the stopwatch stops.
+            .monospacedDigit()
             .foregroundStyle(role.color)
             .contentTransition(.numericText())
             .scaleEffect(typeSize.isAccessibilitySize ? 1 : 1.6)
@@ -1202,14 +1224,19 @@ struct PrefKit: View {
     @State private var picked: String?
     @State private var done = false
     private let titles = ["今天你更想要哪一种下午？", "你更愿意走哪条路？", "要不要带上一个人？"]
-    private let options = ["安静坐着", "一直在走", "和人聊天"]
+    /// One set of answers per question (the prototype reused the first set for all three).
+    private let options = [
+        ["安静坐着", "一直在走", "和人聊天"],
+        ["林荫小路", "热闹老街", "沿河步道"],
+        ["一个人走", "带上一位朋友", "到时再说"]
+    ]
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "装机校准 \(step) / 3", kickerEn: "Setup calibration \(step) / 3", title: titles[min(step, 3) - 1])
                 .id(step)
                 .transition(.opacity)
-            ForEach(options, id: \.self) { option in
+            ForEach(options[min(step, 3) - 1], id: \.self) { option in
                 FidAOption(label: option, badge: "", mark: picked == option ? .selected : .idle) {
                     guard !done else { return }
                     picked = option
@@ -1339,6 +1366,8 @@ struct PhotoKit: View {
             .animation(CheinMotion.glass, value: shots)
             PhotoKitActions {
                 FidABusyButton(title: shots > 0 ? "重新拍摄" : "拍照上传", kind: .secondary, busy: taking, enabled: !sending && verdict?.0 != true) { take() }
+                    // Anchored here, so the popover points at the button that was tapped, not at the whole kit.
+                    .background { sourceDialog }
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
             .padding(.top, CheinSpace.cardGap / 4)
@@ -1350,18 +1379,6 @@ struct PhotoKit: View {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, item: verdict.0 ? "获得 街角明信片" : nil, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(shots * 10 + (verdict.0 ? 1 : 0))
             }
-        }
-        // 拍照上传: the system camera when the device has one, the photo library otherwise; the prototype's
-        // scripted shot remains only as the CheinHost fixture.
-        .confirmationDialog(L20Copy.s("拍照上传").text(lang), isPresented: $choosing, titleVisibility: .hidden) {
-            if KitSensors.cameraAvailable && !cameraOff {
-                Button(L20Copy.both("拍照", "Take photo").text(lang)) { camera = true }
-            }
-            Button(L20Copy.both("从相册选择", "Choose from library").text(lang)) { library = true }
-            if KitSensors.scriptedFallback {
-                Button(L20Copy.both("使用示例照片", "Use sample photo").text(lang)) { fixtureShot() }
-            }
-            Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
         }
         .photosPicker(isPresented: $library, selection: $item, matching: .images)
         .onChange(of: item) { _, next in
@@ -1389,6 +1406,25 @@ struct PhotoKit: View {
 
     /// Camera refused in Settings (or CheinHost `photo-denied`): 拍照上传 offers the library only.
     private var cameraOff: Bool { forcedDenied || KitSensors.cameraDenied }
+
+    /// 拍照上传: the system camera when the device has one, the photo library otherwise; the prototype's
+    /// scripted shot remains only as the CheinHost fixture. The app's accent (AccentColor, a red) tinted these
+    /// plain actions like destructive ones, so the dialog takes the label colour instead.
+    private var sourceDialog: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .confirmationDialog(L20Copy.s("拍照上传").text(lang), isPresented: $choosing, titleVisibility: .hidden) {
+                if KitSensors.cameraAvailable && !cameraOff {
+                    Button(L20Copy.both("拍照", "Take photo").text(lang)) { camera = true }
+                }
+                Button(L20Copy.both("从相册选择", "Choose from library").text(lang)) { library = true }
+                if KitSensors.scriptedFallback {
+                    Button(L20Copy.both("使用示例照片", "Use sample photo").text(lang)) { fixtureShot() }
+                }
+                Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
+            }
+            .tint(CheinColor.textPrimary)
+    }
 
     private func take() {
         guard !taking else { return }
@@ -1691,7 +1727,11 @@ struct StopwatchKit: View {
             }
             Txt("容差 ±0.20 秒 · 还能停 \(left) 次", en: "Within ±0.20 s · \(left) stops left", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            PButton(running ? "停" : (tried ? "再来" : "开始"), enabled: running || left > 0, reason: left == 0 && !running ? "次数用完了" : nil, haptic: .rigid) { toggle() }
+            // One retry control at a time: 开始 / 停 / 再来 while no result shows, then only the result's own action.
+            let control = KitRetry.control(result: verdict?.0, triesLeft: left)
+            if control == .main {
+                PButton(running ? "停" : (tried ? "再来" : "开始"), enabled: running || left > 0, reason: left == 0 && !running ? "次数用完了" : nil, haptic: .rigid) { toggle() }
+            }
             if let verdict {
                 KitVerdict(
                     ok: verdict.0,
@@ -1699,7 +1739,8 @@ struct StopwatchKit: View {
                     titleEn: verdict.0 ? nil : "Off by \(verdict.3) s",
                     bodyText: verdict.2,
                     bodyEn: verdict.0 ? "\(verdict.3) s" : nil,
-                    retry: left > 0 ? { self.verdict = nil } : nil,
+                    retry: control == .verdict ? { self.verdict = nil } : nil,
+                    onward: control == .onward,
                     onContinue: onContinue
                 )
                 .id(left)
@@ -1739,9 +1780,11 @@ struct CountdownKit: View {
 
     private func left(at date: Date) -> Int {
         guard let startedAt, verdict == nil else { return frozen }
-        let ticks = Int(date.timeIntervalSince(startedAt) / Self.step)
-        return max(0, 60 - ticks * 3)
+        return KitCountdown.left(elapsed: date.timeIntervalSince(startedAt), step: Self.step)
     }
+
+    /// 找到一个 counts only while the countdown runs (not before 开始, not after the result).
+    private var canFind: Bool { KitCountdown.counts(started: startedAt != nil, finished: verdict != nil) }
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
@@ -1753,23 +1796,23 @@ struct CountdownKit: View {
                     .contentTransition(.numericText(countsDown: true))
                     .animation(CheinMotion.glass, value: value)
             }
-            VStack(spacing: CheinSpace.cardGap / 2) {
-                PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary, enabled: verdict == nil, haptic: .light) {
-                    found += 1
-                    if found >= 3 { finish(ok: true) }
+            let control = KitRetry.control(result: verdict?.0, triesLeft: nil)
+            if control == .main {
+                VStack(spacing: CheinSpace.cardGap / 2) {
+                    PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary, enabled: canFind, reason: canFind ? nil : "先点开始", haptic: .light) { findOne() }
+                    PButton("开始", enabled: !running, reason: running ? "倒计时进行中" : nil) {
+                        startedAt = Date()
+                    }
                 }
-                PButton("开始", enabled: !running && verdict == nil, reason: running ? "倒计时进行中" : nil) {
-                    startedAt = Date()
-                }
+                .padding(.top, CheinSpace.cardGap / 4)
             }
-            .padding(.top, CheinSpace.cardGap / 4)
             if let verdict {
                 KitVerdict(
                     ok: verdict.0,
                     title: verdict.1,
                     bodyText: verdict.2,
                     bodyEn: verdict.0 ? "\(frozen) s left" : "Found \(found) / 3",
-                    retry: verdict.0 ? nil : { startedAt = nil; frozen = 60; found = 0; self.verdict = nil },
+                    retry: control == .verdict ? { startedAt = nil; frozen = KitCountdown.start; found = 0; self.verdict = nil } : nil,
                     onContinue: onContinue
                 )
             }
@@ -1783,6 +1826,12 @@ struct CountdownKit: View {
             guard !Task.isCancelled, self.startedAt == startedAt, verdict == nil else { return }
             finish(ok: false)
         }
+    }
+
+    private func findOne() {
+        guard canFind else { return }
+        found += 1
+        if found >= 3 { finish(ok: true) }
     }
 
     private func finish(ok: Bool) {
@@ -1837,7 +1886,7 @@ struct WalkKit: View {
                 if motionOff {
                     Txt("运动与健身未开启 · 改用定位按距离算，走 900 米同样完成", en: "Motion & Fitness is off · Location measures the distance instead; walking 900 m counts the same", style: .footnote, role: .secondary)
                 }
-                PButton(live ? "计步中 · 走起来" : (motionOff ? "开始按距离计步" : "同步微信运动"), en: live ? "Counting steps · keep walking" : (motionOff ? "Start counting by distance" : nil), enabled: left > 0 && !live) { sync() }
+                PButton(live ? "计步中 · 走起来" : (motionOff ? "开始按距离计步" : "同步 iPhone 步数"), en: live ? "Counting steps · keep walking" : (motionOff ? "Start counting by distance" : "Sync iPhone steps"), enabled: left > 0 && !live) { sync() }
             }
         }
         .onChange(of: left) { _, next in
@@ -1962,7 +2011,9 @@ struct CompassKit: View {
                 }
             } else {
                 Txt("转动手机 · 注意脚下和车辆", style: .footnote, role: .secondary, align: .center).frame(maxWidth: .infinity)
-                PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !done && !(started && live), haptic: .rigid) { tap() }
+                if !done {
+                    PButton(started ? (live ? "转向红色指针" : "再转一点") : "开始", en: started ? (live ? "Turn toward the red needle" : nil) : nil, enabled: !(started && live), haptic: .rigid) { tap() }
+                }
             }
             if done {
                 KitVerdict(ok: true, title: "已对准", bodyText: "你已经对准过这个方向了", onContinue: onContinue)
@@ -2086,15 +2137,19 @@ struct D20Kit: View {
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "D20 检定", title: "翻过院墙看一眼（难度 12）", system: "dice")
+            // The difficulty is the chip below, so the title carries no number of its own.
+            KitHead(kicker: "D20 检定", title: "翻过院墙看一眼", system: "dice")
             Flow(spacing: CheinRadius.xs) {
                 ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
                     CheinChip(L20Copy.s(level.0).text(lang), isOn: picked == index) {
+                        guard verdict?.0 != true, !rolling else { return }
                         picked = index
                         verdict = nil
                     }
+                    .accessibilityAddTraits(picked == index ? .isSelected : [])
                 }
             }
+            .disabled(verdict?.0 == true)
             let lost = verdict?.0 == false
             ZStack {
                 if lost {
@@ -2116,9 +2171,12 @@ struct D20Kit: View {
             .padding(.vertical, CheinSpace.cardGap)
             .accessibilityLabel(Text(roll.map(String.init) ?? "20"))
             .cheinHaptic(verdict?.0 == false ? .warning : .heavy, trigger: landed)
-            PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
+            let control = KitRetry.control(result: verdict?.0, triesLeft: nil)
+            if control == .main {
+                PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
+            }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: detailEn, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: detailEn, retry: control == .verdict ? { self.verdict = nil } : nil, onContinue: onContinue)
                     .id(roll ?? 0)
             }
         }
@@ -2357,6 +2415,63 @@ struct CoinKit: View {
     }
 }
 
+// MARK: - Kit rules (pure, tested in L20PlayTests/KitRulesTests)
+
+/// Which retry control a kit shows: the kit's own start / roll button, 重新作答 on a missed result, 继续 on a miss
+/// with no tries left, or nothing but 继续 after a win. Only one of them is on screen at a time.
+enum KitRetry: Equatable {
+    case main
+    case verdict
+    case onward
+    case finished
+
+    /// `result`: nil while no result is shown, true for a win. `triesLeft`: nil when the kit has no limit.
+    static func control(result: Bool?, triesLeft: Int?) -> KitRetry {
+        guard let result else { return .main }
+        if result { return .finished }
+        if let triesLeft, triesLeft <= 0 { return .onward }
+        return .verdict
+    }
+}
+
+/// 倒计时: 60 → 0 in 3-second steps every `step` seconds; 找到一个 only counts while the countdown runs.
+enum KitCountdown {
+    static let start = 60
+
+    static func left(elapsed: TimeInterval, step: TimeInterval) -> Int {
+        guard elapsed > 0, step > 0 else { return start }
+        return max(0, start - Int(elapsed / step) * 3)
+    }
+
+    static func counts(started: Bool, finished: Bool) -> Bool {
+        started && !finished
+    }
+}
+
+/// 分类: the rows whose pick is not the answer, and a result that names only those rows (never the right person).
+enum KitClassify {
+    static func wrongRows(_ picks: [Int], answers: [Int]) -> [Int] {
+        zip(picks, answers).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
+    }
+
+    static func verdict(wrong: [Int], clues: [CheinCopy]) -> (title: CheinCopy, body: CheinCopy) {
+        guard !wrong.isEmpty else {
+            return (L20Copy.s("分对了"), L20Copy.s("折扇和毛笔字都是周伯的笔路。"))
+        }
+        let rows = wrong.filter { clues.indices.contains($0) }.map { clues[$0] }
+        if rows.count == clues.count {
+            return (L20Copy.both("\(rows.count) 条都分错了", "All \(rows.count) are in the wrong group"),
+                    L20Copy.both("每一条都再看看该归谁。", "Look again at who each one belongs to."))
+        }
+        let title = rows.count == 1
+            ? L20Copy.s("有一条分错了")
+            : L20Copy.both("有 \(rows.count) 条分错了", "\(rows.count) are in the wrong group")
+        let zh = rows.map { "「\($0.zh)」" }.joined(separator: "和")
+        let en = rows.map { "“\($0.en)”" }.joined(separator: " and ")
+        return (title, L20Copy.both("再看看\(zh)该归谁。", "Look again at who \(en) \(rows.count == 1 ? "belongs" : "belong") to."))
+    }
+}
+
 /// A square cell below the accessibility text sizes; at AX sizes the cell grows with its text instead of clipping.
 struct KitSquare: ViewModifier {
     let on: Bool
@@ -2372,6 +2487,7 @@ struct KitSquare: ViewModifier {
 
 /// `.gameplay-kv`: bold name (with ` · role` in ink2), the value small in ink2 on the right, a hairline under each row.
 struct KitKV: View {
+    @Environment(\.cheinLang) private var lang
     let name: String
     var role: String?
     let value: String
@@ -2393,7 +2509,16 @@ struct KitKV: View {
         .overlay(alignment: .bottom) {
             if !last { Rectangle().fill(CheinColor.separator).frame(height: 0.5) }
         }
-        .accessibilityElement(children: .combine)
+        // VoiceOver: 我，侦察员 · 已完成本轮, without the visual ` · ` separator read as a pause and a dot.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spokenName))
+        .accessibilityValue(Text(valueEn.map { lang == .en ? $0 : value } ?? L20Copy.s(value).text(lang)))
+    }
+
+    private var spokenName: String {
+        let who = L20Copy.s(name).text(lang)
+        guard let role else { return who }
+        return who + (lang == .en ? ", " : "，") + L20Copy.s(role).text(lang)
     }
 }
 

@@ -320,7 +320,7 @@ struct PlayHUDBar<Team: View>: View {
         }
         let summary = PlayTaskSummaryPresentation(snapshot: snapshot)
         let clues: (done: Int, total: Int)? = summary.completed.flatMap { done in summary.total.map { (done, $0) } }
-        let name = node.name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = node.playerName?.trimmingCharacters(in: .whitespacesAndNewlines)
         return PlayHUDNextStop(
             name: (name?.isEmpty == false ? name : nil) ?? unnamed,
             distanceText: distance.map { PlayHUDGeometry.distanceText($0, chinese: chinese) },

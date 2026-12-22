@@ -1,6 +1,7 @@
 import CheinApp
 import CheinRoute
 import CheinDesign
+import L15Account
 import SwiftUI
 
 @main
@@ -14,6 +15,7 @@ struct QuestifyApp: App {
         MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()
+        MyDataCopyCleanup.purge() // st-data-copy: no data-copy file survives a launch
         CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
@@ -42,6 +44,7 @@ struct QuestifyApp: App {
             }
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
+            .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
             .cheinAccentTint()
         }
@@ -364,8 +367,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
             .modifier(NativeSessionServices(session: session))
+            .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
+            .modifier(QuestAppIntentIntake(open: $open))
             .modifier(PlatformDiagnosticsUploadTrigger(session: session))
             // st-privacy: a 使用数据 choice made while signed out goes out with /set as soon as an account is active.
             .modifier(PrivacyAnalyticsSignInSync(session: session))

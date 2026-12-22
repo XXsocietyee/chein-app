@@ -156,3 +156,95 @@ final class AppleLoginNonceTests: XCTestCase {
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/login/apple/nonce/extra"))
     }
 }
+
+/// Review 1222: the app's own request check (`appleLoginFormFields`, `isAppleNonceRequest`) admits exactly the
+/// forms `AuthChannelService` sends. Synthetic values only.
+@MainActor
+final class AppleLoginFormGateTests: XCTestCase {
+    private let configuration = try! APIConfiguration(baseURL: URL(string: "https://api.example.com/gateway")!)
+    private let nonce = String(repeating: "ab", count: 32)
+    private let success = #"{"code":200,"token":"synthetic-token","data":{"id":7,"nickname":"Fixture"}}"#
+    private var apple: URL { configuration.url(for: .apple) }
+
+    private func fields(of request: URLRequest) -> [String: String]? {
+        let prefix = "multipart/form-data; boundary="
+        guard let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
+              let body = request.httpBody else { return nil }
+        return AuthChannelService.appleLoginFormFields(body, url: request.url!, boundary: String(type.dropFirst(prefix.count)))
+    }
+    private func form(_ fields: [String: String], boundary: String = UUID().uuidString) throws -> URLRequest {
+        try AuthRequestBuilder.makeFormRequest(url: apple, fields: fields, token: nil, boundary: boundary)
+    }
+
+    func testEveryFormTheServiceSendsIsAccepted() async throws {
+        let transport = NonceFixtureTransport([(success, 200), (success, 200), (success, 200), (success, 200)])
+        let service = AuthChannelService(configuration: configuration, transport: transport)
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: "  Synthetic\n",
+                                             familyName: "Fixture", rawNonce: nonce, authorizationCode: " c0de.synthetic ")
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token")
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: String(repeating: "名", count: 40),
+                                             familyName: nil, rawNonce: nil, authorizationCode: String(repeating: "c", count: 2048))
+        XCTAssertEqual(fields(of: transport.requests[0]), ["identityToken": "synthetic.apple.token", "givenName": "Synthetic",
+                                                           "familyName": "Fixture", "rawNonce": nonce, "authorizationCode": "c0de.synthetic"])
+        XCTAssertEqual(fields(of: transport.requests[1]), ["identityToken": "synthetic.apple.token"])
+        XCTAssertEqual(fields(of: transport.requests[2])?["givenName"], String(repeating: "名", count: 30))
+        XCTAssertEqual(fields(of: transport.requests[2])?["authorizationCode"]?.utf8.count, 2048)
+        // The cut at 30 characters lands on a space: the name is trimmed again, so the form still passes.
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: String(repeating: "x", count: 29) + " Synthetic",
+                                             familyName: nil, rawNonce: nil, authorizationCode: nil)
+        XCTAssertEqual(fields(of: transport.requests[3])?["givenName"], String(repeating: "x", count: 29))
+    }
+
+    func testUnknownMalformedOrDuplicateFieldsAreRefused() throws {
+        let token = "synthetic.apple.token"
+        for bad in [
+            ["givenName": "Synthetic"],                                   // no identityToken
+            ["identityToken": " synthetic.apple.token"],                   // untrimmed token
+            ["identityToken": token, "email": "synthetic"],                // unknown field
+            ["identityToken": token, "code": "synthetic"],                 // the WeChat field name
+            ["identityToken": token, "rawNonce": String(repeating: "AB", count: 32)],
+            ["identityToken": token, "rawNonce": String(repeating: "a", count: 63)],
+            ["identityToken": token, "givenName": " Synthetic"],
+            ["identityToken": token, "familyName": String(repeating: "x", count: 31)],
+            ["identityToken": token, "familyName": "Fix\u{7}ture"],
+            ["identityToken": token, "authorizationCode": String(repeating: "c", count: 2049)],
+            ["identityToken": token, "authorizationCode": "synthetic\u{9}code"],
+        ] {
+            XCTAssertNil(fields(of: try form(bad)), "\(bad.keys.sorted())")
+        }
+        // Duplicate part, trailing bytes, a missing close and an unusual boundary.
+        let boundary = UUID().uuidString
+        let good = try form(["identityToken": token, "givenName": "Synthetic"], boundary: boundary)
+        let text = String(decoding: good.httpBody!, as: UTF8.self)
+        let part = "--\(boundary)\r\nContent-Disposition: form-data; name=\"givenName\"\r\n\r\nSynthetic\r\n"
+        XCTAssertNotNil(AuthChannelService.appleLoginFormFields(good.httpBody!, url: apple, boundary: boundary))
+        for body in [part + text, text + "x", String(text.dropLast("--\(boundary)--\r\n".count))] {
+            XCTAssertNil(AuthChannelService.appleLoginFormFields(Data(body.utf8), url: apple, boundary: boundary))
+        }
+        for odd in ["CustomBoundary", boundary.lowercased(), "CoopNative-\(boundary)"] {
+            let request = try form(["identityToken": token], boundary: odd)
+            XCTAssertNil(AuthChannelService.appleLoginFormFields(request.httpBody!, url: apple, boundary: odd), odd)
+        }
+    }
+
+    func testNonceRequestIsAdmittedOnlyInTheBuilderShape() async throws {
+        let transport = NonceFixtureTransport([(#"{"code":200,"data":{"rawNonce":"\#(nonce)"}}"#, 200)])
+        _ = await AuthChannelService(configuration: configuration, transport: transport).appleLoginNonce()
+        let sent = try XCTUnwrap(transport.requests.first)
+        XCTAssertTrue(AuthChannelService.isAppleNonceRequest(sent, configuration: configuration))
+        XCTAssertTrue(AuthChannelService.isAppleNonceRequest(try AccountDeleteAppleNonce.request(baseURL: configuration.baseURL),
+                                                             configuration: configuration))
+        var withToken = sent; withToken.setValue("synthetic-token", forHTTPHeaderField: "Authorization")
+        var withHeader = sent; withHeader.setValue("synthetic", forHTTPHeaderField: "X-Synthetic")
+        var asGet = sent; asGet.httpMethod = "GET"
+        var withQuery = sent; withQuery.url = URL(string: sent.url!.absoluteString + "?a=1")
+        var otherPath = sent; otherPath.url = configuration.url(for: .apple)
+        let boundary = UUID().uuidString
+        let withField = try AuthRequestBuilder(configuration: configuration).make(.appleNonce, fields: ["rawNonce": nonce], boundary: boundary)
+        let oddBoundary = try AuthRequestBuilder(configuration: configuration).make(.appleNonce, boundary: "CustomBoundary")
+        for (label, request) in [("token", withToken), ("header", withHeader), ("GET", asGet), ("query", withQuery),
+                                 ("path", otherPath), ("field", withField), ("boundary", oddBoundary)] {
+            XCTAssertFalse(AuthChannelService.isAppleNonceRequest(request, configuration: configuration), label)
+        }
+    }
+}

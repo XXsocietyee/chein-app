@@ -51,6 +51,7 @@ struct CheckoutSuccessView: View {
         .onAppear {
             if code == nil { code = Self.qr(orderNumber) }
             stamped = true
+            NotificationCenter.default.post(name: Notification.Name("u3.push.ask.success"), object: nil, userInfo: ["moment": free ? "signedUp" : "bought", "event": activity.name.text(lang), "detail": activity.meeting.text(lang), "when": activity.dateShort.text(lang)])
         }
     }
 
