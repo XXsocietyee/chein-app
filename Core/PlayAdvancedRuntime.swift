@@ -571,6 +571,7 @@ extension PlayExperienceService {
             if delay > 0 { do { try await deadlineSleep(delay) } catch { return } }
             guard !Task.isCancelled, PlayAdvancedDeadlineCheck.needsRead(watched: watched, latest: state) else { return }
             await refreshAuthoritative()
+            guard PlayAdvancedDeadlineCheck.needsRead(watched: watched, latest: state) else { return } // The end state is in: nothing left to wait for.
             delay = PlayAdvancedDeadlineCheck.retryIntervalMilliseconds
         }
     }
