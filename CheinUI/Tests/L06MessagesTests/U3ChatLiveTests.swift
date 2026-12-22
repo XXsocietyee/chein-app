@@ -93,7 +93,11 @@ private final class FakeChatData: U3ChatLiveData {
     private(set) var sentAttachments: [U3ChatLiveAttachment] = []
     private(set) var retriedAttachments: [String] = []
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach { offers }
-    func pickPicture(conversationID: Int) async -> Data? { picked }
+    var pickBlocked = false
+    func pickPicture(conversationID: Int) async -> U3ChatLivePick {
+        if pickBlocked { return .unavailable }
+        return picked.map { .picked($0) } ?? .cancelled
+    }
     var routePages: [U3ChatLiveRoutePage?] = []
     var heldRequests: [U3ChatLiveHeld] = []
     var letGoAnswer = true
@@ -918,4 +922,31 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(bubble.text.zh == "老码头")
     #expect(bubble.detail?.zh == "中山南路 479 号")
     #expect(bubble.topicID == nil)
+}
+
+// MARK: - Review of 6822b2831 (ui-3, 12-22): the app's own wiring
+
+@Test func letGoFollowsWhatTheEngineHolds() {
+    // Something else was sent after the refused one: the engine holds nothing for it, the row can go.
+    #expect(U3ChatLiveRetryDecision.letGo(asked: "A", held: .sent(clientID: "B"), uploadHoldsOwn: false) == .nothingHeld)
+    #expect(U3ChatLiveRetryDecision.letGo(asked: "A", held: .nothing, uploadHoldsOwn: false) == .nothingHeld)
+    #expect(U3ChatLiveRetryDecision.letGo(asked: "A", held: .refused(clientID: "B"), uploadHoldsOwn: false) == .nothingHeld)
+    // The app's wiring: the upload owner holds nothing of its own, so the send owner lets go.
+    #expect(U3ChatLiveRetryDecision.letGo(asked: "A", held: .refused(clientID: "A"), uploadHoldsOwn: false) == .sendOwner)
+    #expect(U3ChatLiveRetryDecision.letGo(asked: "A", held: .refused(clientID: "A"), uploadHoldsOwn: true) == .uploadOwner)
+    #expect(U3ChatLiveRetryDecision.letGo(asked: "A", held: .sending(clientID: "A"), uploadHoldsOwn: false) == .busy)
+}
+
+@MainActor
+@Test func aPickerThatCannotOpenIsSaidNotSilent() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.pickBlocked = true
+    let (store, _) = await openStore(data)
+    #expect(await store.sendPicture() == nil)
+    #expect(store.pickUnavailable)
+    data.pickBlocked = false
+    data.picked = nil
+    #expect(await store.sendPicture() == nil)
+    #expect(store.pickUnavailable == false)
 }

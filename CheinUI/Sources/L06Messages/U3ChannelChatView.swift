@@ -155,7 +155,7 @@ struct U3ChannelChatView: View {
                         guard let failedID else { return }
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(350))
-                            reportLiveSend(await live.chooseAgain(failedID))
+                            reportPick(await live.chooseAgain(failedID))
                         }
                     }
                 } else {
@@ -965,7 +965,7 @@ struct U3ChannelChatView: View {
         if nextLivePicture {
             nextLivePicture = false
             // The engine's photo picker opens from the app's own presenter once this sheet is gone.
-            Task { @MainActor in reportLiveSend(await live.sendPicture()) }
+            Task { @MainActor in reportPick(await live.sendPicture()) }
             return
         }
         guard let nextSheet else { return }
@@ -1201,6 +1201,15 @@ struct U3ChannelChatView: View {
             if result == nil || result == .busy, model.draft.isEmpty { model.draft = text }
             reportLiveSend(result)
         }
+    }
+
+    /// A picture send: as `reportLiveSend`, and a line when the picker could not open at all.
+    func reportPick(_ result: U3ChatLiveSendResult?) {
+        if result == nil, live.pickUnavailable {
+            session.toast(CheinCopy(zh: "现在不能选图片，请稍后再试", en: "Photos can't be chosen right now. Try again later"), haptic: .warning)
+            return
+        }
+        reportLiveSend(result)
     }
 
     /// One line about a send that did not go through; nothing for a sent one beyond the tap feedback.

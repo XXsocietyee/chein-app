@@ -286,6 +286,14 @@ public struct U3ChatLiveHeld: Sendable, Equatable {
     }
 }
 
+/// The engine's photo picker: a picked picture, closed without one, or it could not open (an earlier upload still
+/// holds it, or the picker failed).
+public enum U3ChatLivePick: Sendable, Equatable {
+    case picked(Data)
+    case cancelled
+    case unavailable
+}
+
 /// What ＋ can send in this chat. A team's chat never offers routes.
 public struct U3ChatLiveAttach: Sendable, Equatable {
     public var picture: Bool
@@ -324,7 +332,28 @@ public enum U3ChatLiveRetryStep: Sendable, Equatable {
     case notHeld
 }
 
+/// Who lets go of a refused attachment request (`U3ChatLiveData.letGo`).
+public enum U3ChatLiveLetGoStep: Sendable, Equatable {
+    /// The engine does not hold this id any more: nothing to let go, the row can go.
+    case nothingHeld
+    /// This request is still running: not now.
+    case busy
+    /// The send owner lets go (`discardRefusedSend`).
+    case sendOwner
+    /// The upload owner holds its own reservation for it and lets go of both (`discardRefused`).
+    case uploadOwner
+}
+
 public enum U3ChatLiveRetryDecision {
+    public static func letGo(asked: String, held: U3ChatLiveEngineHold, uploadHoldsOwn: Bool) -> U3ChatLiveLetGoStep {
+        switch held {
+        case .sending(let id?) where id == asked: return .busy
+        case .refused(let id) where id == asked, .unknown(let id) where id == asked:
+            return uploadHoldsOwn ? .uploadOwner : .sendOwner
+        default: return .nothingHeld
+        }
+    }
+
     /// `asked`: the row's client id. Never answers with another message as this one.
     public static func step(asked: String, held: U3ChatLiveEngineHold) -> U3ChatLiveRetryStep {
         switch held {
@@ -383,7 +412,7 @@ public protocol U3ChatLiveData: AnyObject {
     /// What ＋ can send here (the engine's grants). `kind == .team` never offers a route.
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach
     /// Opens the engine's own photo picker. The picked bytes (for the preview), or nil when cancelled or refused.
-    func pickPicture(conversationID: Int) async -> Data?
+    func pickPicture(conversationID: Int) async -> U3ChatLivePick
     /// Themes for the route sheet (`page` from 1), the same read as the old screen's route picker. nil = failed.
     func routes(keyword: String, page: Int, conversationID: Int) async -> U3ChatLiveRoutePage?
     /// What the engines still hold for this chat (unanswered or refused requests), read when the page opens.
@@ -1102,7 +1131,10 @@ final class U3ChatLiveStore: ObservableObject {
     func sendPicture() async -> U3ChatLiveSendResult? {
         guard let data, attach.picture, phase == .ready, !ended, current() else { return nil }
         guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
-        guard let bytes = await data.pickPicture(conversationID: conversationID), current() else { return nil }
+        let pick = await data.pickPicture(conversationID: conversationID)
+        guard current() else { return nil }
+        pickUnavailable = pick == .unavailable
+        guard case .picked(let bytes) = pick else { return nil }
         return await sendAttachment(.picture(bytes))
     }
 
@@ -1180,6 +1212,9 @@ final class U3ChatLiveStore: ObservableObject {
         return row.state == .failed
     }
 
+    /// The last photo picker could not open (the page says so; a cancelled one says nothing).
+    private(set) var pickUnavailable = false
+
     /// The server bubble id a local picture became once sent (for the open viewer).
     private(set) var renamed: [String: String] = [:]
 
@@ -1198,7 +1233,10 @@ final class U3ChatLiveStore: ObservableObject {
     func chooseAgain(_ localID: String) async -> U3ChatLiveSendResult? {
         guard needsChoosingAgain(localID), let data, attach.picture, phase == .ready, !ended, current() else { return nil }
         guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
-        guard let bytes = await data.pickPicture(conversationID: conversationID), current() else { return nil }
+        let pick = await data.pickPicture(conversationID: conversationID)
+        guard current() else { return nil }
+        pickUnavailable = pick == .unavailable
+        guard case .picked(let bytes) = pick else { return nil }
         discard(localID)
         return await sendAttachment(.picture(bytes))
     }

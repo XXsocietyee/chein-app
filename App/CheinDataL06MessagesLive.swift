@@ -696,15 +696,22 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveAttach(picture: picture, route: route)
     }
 
-    func pickPicture(conversationID id: Int) async -> Data? {
+    func pickPicture(conversationID id: Int) async -> U3ChatLivePick {
         sync()
-        guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return nil }
+        guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return .unavailable }
         let captured = accountKey
         upload.clear()
+        // A failed or unanswered upload never became a message: record it rejected so a new choice can open.
+        if upload.visibleState == .outcomeUnknown { upload.abandonFailedUpload() }
+        guard upload.visibleState != .outcomeUnknown else { return .unavailable }
         // The engine's picker, presented by the app's retained picker host; tapping 图片 is the selection consent.
         await upload.selectAfterConsent()
-        guard still(captured), case .selected(let selection) = upload.visibleState else { return nil }
-        return selection.bytes
+        guard still(captured) else { return .unavailable }
+        switch upload.visibleState {
+        case .selected(let selection): return .picked(selection.bytes)
+        case .idle: return .cancelled
+        default: return .unavailable
+        }
     }
 
     func routes(keyword: String, page: Int, conversationID id: Int) async -> U3ChatLiveRoutePage? {
@@ -728,8 +735,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured,
               histories[id] != nil else { return U3ChatLiveSend(clientID: nil, result: .failed) }
         if Self.isOpen(owner.visibleState) { return U3ChatLiveSend(clientID: nil, result: .busy) }
-        // With a recovery journal the engine keeps a refused send (review(_:) is refused while it is .rejected,
-        // IMExpandedCoordinator.swift:505) and offers no way to let it go: the refused one has to be dealt with first.
+        // With a recovery journal the engine keeps a refused send (review(_:) is refused while it is .rejected): it is
+        // sent again or let go first (删除 → discardRefusedSend). The app's owners today have no journal, so this only
+        // applies if one is added.
         if owner.usesOriginalRecovery, case .rejected(.send) = owner.visibleState { return U3ChatLiveSend(clientID: nil, result: .busy) }
         let captured = accountKey
         var clientID: String?
@@ -887,11 +895,20 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func letGo(clientID: String, conversationID id: Int) -> Bool {
         sync()
         guard let session, let owner = session.imExpandedCoordinator(for: id), owner.isCurrent else { return false }
-        // A picture: the upload owner lets the send owner go first, then settles its own reservation.
-        if case .image? = Self.heldIntent(owner)?.payload, let upload = session.imImageUploadCoordinator(for: id) {
-            guard upload.discardRefused(clientMessageID: clientID) else { return false }
-        } else {
+        let upload = session.imImageUploadCoordinator(for: id)
+        switch U3ChatLiveRetryDecision.letGo(asked: clientID, held: hold(owner, conversationID: id),
+                                             uploadHoldsOwn: upload?.originalRequestID != nil) {
+        case .nothingHeld:
+            // The engine no longer holds this id (something else was sent after it): there is nothing to let go.
+            if heldAttachment[id] == clientID { heldAttachment[id] = nil }
+            return true
+        case .busy:
+            return false
+        case .sendOwner:
+            // The app's owners have no recovery journal and the upload owner has no send owner: let the send owner go.
             guard owner.discardRefusedSend(clientMessageID: clientID) else { return false }
+        case .uploadOwner:
+            guard let upload, upload.discardRefused(clientMessageID: clientID) else { return false }
         }
         if heldAttachment[id] == clientID { heldAttachment[id] = nil }
         return true
