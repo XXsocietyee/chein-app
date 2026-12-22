@@ -103,8 +103,8 @@
     nav: { title: '《雾港来信》第 3 版' },
     render: ({ state, ui }) => {
       if (state === 'loading') return H.skel(3);
-      if (state === 'error') return ui.error({ title: '审核状态读取失败', label: '刷新' });
-      const st = state === 'offline' || state === 'unconfirmed' ? 'pending' : state;
+      if (state === 'error') return ui.error({ title: '审核状态读取失败', label: '刷新', on: { busy: '', 'busy-then': { state: 'pending' } } });
+      const st = state === 'offline' || state === 'unconfirmed' || !(REVIEW[state] || state === 'unsubmitted') ? 'pending' : state;
       const rv = REVIEW[st];
       const head = `<div class="h9-head"><h2>云端第 3 版</h2><div class="row">${rv ? R.badge(R.tone[rv[0]], rv[1]) : R.badge(R.tone.off, '未送审')}${H.chip('route', '6 场')}${H.chip('st-cloud', '148 KB')}</div></div>`;
       const banner = state === 'offline' ? H.offline() : state === 'unconfirmed' ? H.unconfirmed({ busy: '', 'busy-then': { state: 'pending', toast: '已回读审核状态' } }) : '';

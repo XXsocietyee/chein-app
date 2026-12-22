@@ -123,9 +123,9 @@
     nav: { title: '公开发布资格' },
     render: ({ state, ui }) => {
       if (state === 'loading') return H.skel(3);
-      if (state === 'error') return ui.error({ title: '状态未能核实', label: '刷新本人资格' });
+      if (state === 'error') return ui.error({ title: '状态未能核实', label: '刷新本人资格', on: { busy: '', 'busy-then': { state: 'active' } } });
       const off = state === 'offline';
-      const st = off || state === 'unconfirmed' ? 'pending' : state;
+      const st = off || state === 'unconfirmed' ? 'pending' : PUB[state] ? state : 'active';
       const p = PUB[st];
       const banner = off ? H.offline() : state === 'unconfirmed' ? H.unconfirmed({ busy: '', 'busy-then': { state: 'pending', toast: '已回读最新资格状态' } }) : '';
       const head = `<div class="h9-head"><h2>个人公开发布资格</h2><div class="row">${R.badge(R.tone[p[0]], p[1])}${H.chip('gift', '仅免费作品')}${H.chip('clock', '有效期 30 天')}</div></div>`;
