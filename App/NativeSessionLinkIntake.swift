@@ -26,6 +26,13 @@ import SwiftUI
                 session.receiveNativeURL(url)
                 takeEntry()
             }
+            .onContinueUserActivity(TopicSpotlightIndexer.activityType) { activity in
+                // sys-spotlight: a theme from iPhone search opens topic-detail over the theme list (Back → list).
+                guard let id = TopicSpotlightIndexer.themeID(activity) else { return }
+                if session.nativeEntry != nil { session.dismissNativeEntry() }
+                landing = nil
+                open = CheinOpenRequest(page: "topic-detail", params: ["id": String(id), "openOver": "topic-list"])
+            }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 session.receiveUniversalLink(activity)
                 takeEntry()
