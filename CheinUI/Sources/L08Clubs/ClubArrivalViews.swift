@@ -224,6 +224,14 @@ struct ClubArrivalInvitationView: View {
 
     @ViewBuilder private var actions: some View {
         VStack(spacing: 0) {
+            if rsvp.refused {
+                Text(CheinCopy(zh: "没成，再试一次", en: "That didn't work. Try again.").text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 10)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
             if invite.over != nil {
                 primary(CheinCopy(zh: "看下一场", en: "See the next one"), .next)
                 foot(invite.over == .ended ? CheinCopy(zh: "这场已经结束", en: "This event has ended") : CheinCopy(zh: "已付的钱原路退回", en: "Payments go back the way they came"))

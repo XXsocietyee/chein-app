@@ -260,6 +260,8 @@ struct ClubArrivalRSVP: Equatable {
     private(set) var mine: Bool
     private(set) var queued: Bool
     private(set) var waiting = false
+    /// The last reply was refused: the page says 没成，再试一次 until the next tap.
+    private(set) var refused = false
     /// People on the waitlist, as the server said.
     private(set) var queue: Int
 
@@ -279,12 +281,16 @@ struct ClubArrivalRSVP: Equatable {
     mutating func ask() -> Bool {
         guard !waiting else { return false }
         waiting = true
+        refused = false
         return true
     }
 
     mutating func apply(_ reply: Reply) {
         waiting = false
-        guard case .accepted(let going, let mine, let queued, let queue) = reply else { return }
+        guard case .accepted(let going, let mine, let queued, let queue) = reply else {
+            refused = true
+            return
+        }
         self.going = going
         self.mine = mine
         self.queued = queued

@@ -220,3 +220,17 @@ private func sh(_ text: String) -> Date {
     #expect(ClubArrivalReplyPlace.topicPage.showsTerms == false)
     #expect(ClubArrivalReplyPlace.here.showsTerms)
 }
+
+@Test func aRefusedReplyIsSaidOnce() {
+    var rsvp = ClubArrivalRSVP(going: 12, mine: false)
+    #expect(rsvp.refused == false)
+    _ = rsvp.ask()
+    rsvp.apply(.refused)
+    #expect(rsvp.refused)
+    #expect(rsvp.going == 12)
+    // The next tap clears the line; an accepted answer never shows it.
+    _ = rsvp.ask()
+    #expect(rsvp.refused == false)
+    rsvp.apply(.accepted(going: 13, mine: true, queued: false))
+    #expect(rsvp.refused == false)
+}
