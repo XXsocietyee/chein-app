@@ -1,13 +1,16 @@
 import SwiftUI
 
 /// In-theme look tokens: native port of mini-program `pages/play/look-tokens.wxss` (`--lk-*`) and
-/// `pages/play/utils/look-colors.js`. Four looks × five palettes, values copied 1:1.
+/// `pages/play/utils/look-colors.js`. Four looks × five palettes plus 星尘 · 圣诞 (XMAS, stardust only).
+/// The table is generated from the mini-program wxss: `python3 tools/check_look_palettes.py --write`;
+/// the same script without `--write` fails on drift.
 /// Only applies inside a theme (play / story / chapter gate). Platform pages, the pass and the
 /// settlement keep the regular CYNight palette (mini-program `.lk-plain`).
 /// A topic with no look (or an unreadable one) renders `legacy`, exactly as before.
 struct CYThemeLook: Equatable, Hashable {
     enum Style: String, CaseIterable { case stardust = "STARDUST", paper = "PAPER", survival = "SURVIVAL", cyber = "CYBER" }
-    enum Palette: String, CaseIterable { case black = "DEFAULT", blue = "BLUE", red = "RED", yellow = "YELLOW", white = "WHITE" }
+    /// `xmas` exists only on stardust (`theme-look` XMAS); any other style reads it as `black`.
+    enum Palette: String, CaseIterable { case black = "DEFAULT", blue = "BLUE", red = "RED", yellow = "YELLOW", white = "WHITE", xmas = "XMAS" }
     /// Cyber only (`params.neon`). Explicit non-default palettes still win, as in the wxss order.
     enum Neon: String { case yellowCyan = "YELLOW_CYAN", cyanPink = "CYAN_PINK", redCyan = "RED_CYAN" }
 
@@ -19,12 +22,17 @@ struct CYThemeLook: Equatable, Hashable {
     init?(style raw: String?, palette: String? = nil, neon: String? = nil) {
         guard let raw, let style = Style(rawValue: raw.uppercased()) else { return nil }
         self.style = style
-        self.palette = palette.flatMap { Palette(rawValue: $0.uppercased()) } ?? .black
+        self.palette = Self.allowed(palette.flatMap { Palette(rawValue: $0.uppercased()) } ?? .black, on: style)
         self.neon = neon.flatMap { Neon(rawValue: $0.uppercased()) } ?? .yellowCyan
     }
     init(style: Style, palette: Palette = .black, neon: Neon = .yellowCyan) {
-        self.style = style; self.palette = palette; self.neon = neon
+        self.style = style; self.palette = Self.allowed(palette, on: style); self.neon = neon
     }
+    private static func allowed(_ palette: Palette, on style: Style) -> Palette {
+        palette == .xmas && style != .stardust ? .black : palette
+    }
+    /// 第五种外观「圣诞」(星尘 + XMAS): the Christmas finale card replaces the medal screen.
+    var isXmas: Bool { style == .stardust && palette == .xmas }
 
     /// Mini-program 外观目录 label, e.g. 星尘 · 黑.
     var styleTitleKey: LocalizedStringKey { LocalizedStringKey("mpd.look.style." + style.rawValue.lowercased()) }
@@ -69,26 +77,30 @@ struct CYThemeLook: Equatable, Hashable {
 
     private static func table(_ style: Style, _ palette: Palette) -> CYThemeLookColors {
         switch (style, palette) {
+        // gen:look-palettes BEGIN (tools/check_look_palettes.py --write)
         case (.stardust, .black): return .init(bg: 0x0A0A0A, ink: 0xF2F2F0, mute: 0x9AA0AA, a: 0xE9E2D0, b: 0x9AA0AA, card: 0x1D1D1C, pop: 0x2A2A2A, ctl: 0x343433, dim: 0xB1B1B0)
-        case (.stardust, .blue): return .init(bg: 0x0E1A33, ink: 0xF5F8FF, mute: 0xA9BBE0, a: 0xCFE0FF, b: 0xA9BBE0, card: 0x202C43, pop: 0x2E3950, ctl: 0x384258, dim: 0xB4BAC6)
+        case (.stardust, .blue): return .init(bg: 0x0E1914, ink: 0xF2F4EF, mute: 0xA6B4AB, a: 0xDCE8D2, b: 0xA6B4AB, card: 0x202B26, pop: 0x2D3732, ctl: 0x37413C, dim: 0xB5C1B9)
         case (.stardust, .red): return .init(bg: 0x2A0E12, ink: 0xFFF4F5, mute: 0xE0AAB1, a: 0xFFB8AC, b: 0xE0AAB1, card: 0x3B2024, pop: 0x482E32, ctl: 0x50373B, dim: 0xC3B4B5)
         case (.stardust, .yellow): return .init(bg: 0x2A2208, ink: 0xFFFBEF, mute: 0xDFCD9A, a: 0xF2D58A, b: 0xDFCD9A, card: 0x3B331A, pop: 0x484028, ctl: 0x504932, dim: 0xC3BEAE)
-        case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x5B6270, a: 0x111318, b: 0x5B6270, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
-        case (.paper, .black): return .init(bg: 0x1D1B18, ink: 0xECE6D8, mute: 0x9A927F, a: 0xD0503C, b: 0x9A927F, card: 0x2E2B27, pop: 0x3A3733, ctl: 0x42403B, dim: 0xB2ADA2)
-        case (.paper, .blue): return .init(bg: 0x1C2A44, ink: 0xEEF0EA, mute: 0xA2ADBF, a: 0xE8C66A, b: 0xA2ADBF, card: 0x2D3A51, pop: 0x39465B, ctl: 0x424E62, dim: 0xB3B9BC)
-        case (.paper, .red): return .init(bg: 0x3A1A17, ink: 0xF4E6DC, mute: 0xC9A596, a: 0xE8C66A, b: 0xC9A596, card: 0x492A27, pop: 0x543733, ctl: 0x5B3F3A, dim: 0xC0ADA5)
-        case (.paper, .yellow): return .init(bg: 0xE6DCC4, ink: 0x2B241A, mute: 0x7D715C, a: 0xA3281D, b: 0x7D715C, card: 0xD7CDB6, pop: 0xCCC2AC, ctl: 0xC4BBA5, dim: 0x5F584A)
-        case (.paper, .white): return .init(bg: 0xF4F1EA, ink: 0x1E1C19, mute: 0x7A756C, a: 0xB0302A, b: 0x7A756C, card: 0xE3E0D9, pop: 0xD6D3CD, ctl: 0xCDCBC4, dim: 0x5A5854)
-        case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0x8A9196, a: 0xFF8A3D, b: 0x8A9196, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xA8ABAD)
-        case (.survival, .blue): return .init(bg: 0x0B1626, ink: 0xEAF3FB, mute: 0x8FA6BD, a: 0xFFB35C, b: 0x8FA6BD, card: 0x1D2837, pop: 0x2A3544, ctl: 0x333E4C, dim: 0xACB5BF)
-        case (.survival, .red): return .init(bg: 0x1C0A0A, ink: 0xF3E3E0, mute: 0xB08A86, a: 0x7FE6C4, b: 0xB08A86, card: 0x2D1B1B, pop: 0x3A2828, ctl: 0x433131, dim: 0xB7A6A4)
-        case (.survival, .yellow): return .init(bg: 0x2A1D0C, ink: 0xFFF2DC, mute: 0xCDB38A, a: 0x8FD3FF, b: 0xCDB38A, card: 0x3B2E1D, pop: 0x483B29, ctl: 0x504331, dim: 0xC3B6A2)
-        case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x5D6D7B, a: 0xD4561E, b: 0x5D6D7B, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x4E5862)
-        case (.cyber, .black): return .init(bg: 0x0B0B0F, ink: 0xECEBE4, mute: 0x8A8C96, a: 0xF3E600, b: 0x24E0E8, card: 0x1D1D20, pop: 0x2B2A2D, ctl: 0x343335, dim: 0xADACA8)
-        case (.cyber, .blue): return .init(bg: 0x06101C, ink: 0xE2F1FF, mute: 0x7E93AC, a: 0x2DE2E6, b: 0xFF3B6B, card: 0x18222E, pop: 0x25303C, ctl: 0x2E3945, dim: 0xA4B2BF)
-        case (.cyber, .red): return .init(bg: 0x12060A, ink: 0xFFE8EA, mute: 0xA88088, a: 0xFF2E4C, b: 0x2DE2E6, card: 0x25181C, pop: 0x332629, ctl: 0x3D2F32, dim: 0xBDA9AB)
-        case (.cyber, .yellow): return .init(bg: 0x100E04, ink: 0xFFF6CC, mute: 0xA99E6E, a: 0xFCEE0A, b: 0xFF2E4C, card: 0x232114, pop: 0x312E20, ctl: 0x3B3828, dim: 0xBCB594)
-        case (.cyber, .white): return .init(bg: 0xE6E7EA, ink: 0x101216, mute: 0x5E636E, a: 0xE0002B, b: 0x008C99, card: 0xD5D6D9, pop: 0xC8C9CC, ctl: 0xBFC1C4, dim: 0x4C4E51)
+        case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x565D6B, a: 0x111318, b: 0x575E6C, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
+        case (.stardust, .xmas): return .init(bg: 0x1A2550, ink: 0xF4F6FC, mute: 0xAEB8D6, a: 0xF2E6CF, b: 0xD9545B, card: 0x131D40, pop: 0x1A2650, ctl: 0x22305C, dim: 0xC6CEE6)
+        case (.paper, .black): return .init(bg: 0x1C1A18, ink: 0xEEE6D2, mute: 0xBDB299, a: 0xD9A93F, b: 0xA89C80, card: 0x2A2724, pop: 0x302C28, ctl: 0x3A3631, dim: 0xC8BFA8)
+        case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x81261B, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
+        case (.paper, .red): return .init(bg: 0xF2EAD8, ink: 0x2A2420, mute: 0x5D524C, a: 0xB02C24, b: 0x5D524C, card: 0xF6F0E2, pop: 0xF7F1E4, ctl: 0xE4DCCB, dim: 0x5E554E)
+        case (.paper, .yellow): return .init(bg: 0xE4D0A6, ink: 0x2E2416, mute: 0x47381F, a: 0x8A2B1C, b: 0x55442B, card: 0xEAD8B2, pop: 0xEDDDBA, ctl: 0xD6C196, dim: 0x55462E)
+        case (.paper, .white): return .init(bg: 0xF4F0E6, ink: 0x1F1C18, mute: 0x5F5950, a: 0xB0302A, b: 0x5F5950, card: 0xF8F5EE, pop: 0xFAF7F1, ctl: 0xE6E1D6, dim: 0x5A554D)
+        case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0xCACED2, a: 0xA99BFF, b: 0x8E959A, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xD2D5D7)
+        case (.survival, .blue): return .init(bg: 0x111A14, ink: 0xEAF0E6, mute: 0xD1D9CD, a: 0xF2CF63, b: 0x95A392, card: 0x232B25, pop: 0x2F3831, ctl: 0x38413A, dim: 0xD6DDD2)
+        case (.survival, .red): return .init(bg: 0x1C0A0A, ink: 0xF3E3E0, mute: 0xEAD9D6, a: 0x7FE6C4, b: 0xB08A86, card: 0x2D1B1B, pop: 0x3A2828, ctl: 0x433131, dim: 0xEAD9D6)
+        case (.survival, .yellow): return .init(bg: 0x2A1D0C, ink: 0xFFF2DC, mute: 0xF0DFC3, a: 0x8FD3FF, b: 0xCDB38A, card: 0x3B2E1D, pop: 0x483B29, ctl: 0x504331, dim: 0xEDE0CB)
+        case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x3B4753, a: 0x1F7A8C, b: 0x475663, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x4B555F)
+        case (.cyber, .black): return .init(bg: 0x0B0B0F, ink: 0xECEBE4, mute: 0xBEBEBF, a: 0xF3E600, b: 0x24E0E8, card: 0x1D1D20, pop: 0x2B2A2D, ctl: 0x1D1D20, dim: 0xBEBEBF)
+        case (.cyber, .blue): return .init(bg: 0x1C2128, ink: 0xEEF2F6, mute: 0xC9D0D8, a: 0x9FD0FF, b: 0x99A2AD, card: 0x262C34, pop: 0x2E353E, ctl: 0x262C34, dim: 0xC9D0D8)
+        case (.cyber, .red): return .init(bg: 0x2A2442, ink: 0xFFF1EC, mute: 0xE4D2D8, a: 0xFF9E7A, b: 0x8FB8FF, card: 0x352E52, pop: 0x3F3860, ctl: 0x352E52, dim: 0xE4D2D8)
+        case (.cyber, .yellow): return .init(bg: 0x2A1712, ink: 0xFFEBDD, mute: 0xE9C8B6, a: 0xFFB347, b: 0xFF6583, card: 0x3A231C, pop: 0x462C24, ctl: 0x3A231C, dim: 0xE9C8B6)
+        case (.cyber, .white): return .init(bg: 0x1A2230, ink: 0xFFFFFF, mute: 0xE1E6EC, a: 0xFF3B4E, b: 0x00C2D1, card: 0x243042, pop: 0x2C384B, ctl: 0x243042, dim: 0xE1E6EC)
+        // gen:look-palettes END
+        case (_, .xmas): return table(style, .black)
         }
     }
 }

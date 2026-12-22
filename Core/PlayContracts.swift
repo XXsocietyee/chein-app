@@ -328,13 +328,21 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let playUntil: String?
     /// r17 D8: the activity has ended and this run is inside its grace period.
     public let playUntilInGrace: Bool?
+    /// r17-L31: topic `totalTime` (seconds) and `totalMileage` (km), the same `cms_topic` columns the detail page
+    /// reads. Sent only when positive; a missing, non-positive or malformed value stays nil and never fails the route.
+    public let totalTimeSeconds: Double?
+    public let totalMileageKm: Double?
     private enum CodingKeys: String, CodingKey {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
         case topicAiGenerated, productType, topicCover
         case lookJSON = "look_json"
+        /// `/api/play/nodes` sends the topic look as `look` (PlayNodeQueryApplication `data.put("look", …)`);
+        /// `look_json` is kept for older fixtures.
+        case look
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly
         case playUntil, playUntilInGrace
+        case totalTime, totalMileage
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -358,7 +366,7 @@ public struct PlayNodesResult: Decodable, Equatable {
             aiGenerated: (try? c.decode(Bool.self, forKey: .topicAiGenerated)) == true,
             productType: PlayThemeServerFacts.lenientInt(c, .productType),
             coverURL: PlayThemeServerFacts.coverURL(coverRaw),
-            look: PlayThemeLookTokens.read(c, .lookJSON))
+            look: PlayThemeLookTokens.read(c, .look) ?? PlayThemeLookTokens.read(c, .lookJSON))
         let unlocked = try c.playInt(.storyUnlocked)
         let stories = try c.playInt(.storyTotal)
         if let unlocked, let stories, stories >= 0, (0...stories).contains(unlocked) {
@@ -371,10 +379,22 @@ public struct PlayNodesResult: Decodable, Equatable {
         perkOnly = (try? c.decodeIfPresent(Bool.self, forKey: .perkOnly)) ?? nil
         playUntil = (try? c.decodeIfPresent(String.self, forKey: .playUntil)) ?? nil
         playUntilInGrace = (try? c.decodeIfPresent(Bool.self, forKey: .playUntilInGrace)) ?? nil
+        totalTimeSeconds = Self.positive(c, .totalTime, below: 1e9)
+        totalMileageKm = Self.positive(c, .totalMileage, below: 1e6)
         guard Set(nodes.map(\.id)).count == nodes.count, Set(chapters.map(\.id)).count == chapters.count,
               total.map({ $0 >= 0 }) ?? true, doneCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
     }
     public var allDone: Bool { if let total, let doneCount { return total > 0 && doneCount >= total }; return false }
+
+    /// A finite positive number, or a numeric string (Java `BigDecimal` may arrive either way); anything else is nil.
+    private static func positive(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys, below limit: Double) -> Double? {
+        let value: Double?
+        if let number = try? c.decode(Double.self, forKey: key) { value = number }
+        else if let text = try? c.decode(String.self, forKey: key) { value = Double(text.trimmingCharacters(in: .whitespaces)) }
+        else { value = nil }
+        guard let value, value.isFinite, value > 0, value < limit else { return nil }
+        return value
+    }
 }
 
 public struct PlayAnswerReceipt: Decodable, Equatable {
