@@ -212,7 +212,7 @@ struct L11LiveDetailPage: View {
         case "cancelled":
             L11Status(
                 systemImage: "xmark.circle",
-                title: t("主办方已取消", "Canceled by the host"),
+                title: t("主办方已取消", "Cancelled by the host"),
                 detail: t("这场活动不再开放报名", "This event is no longer open for sign-up")
             )
         case "gate":
@@ -308,7 +308,7 @@ enum L11LiveStageWord {
         case .upcoming: return L11TextPair.text(lang, zh: "即将开始", en: "Starting soon")
         case .full: return L11TextPair.text(lang, zh: "已满员", en: "Full")
         case .ended: return L11TextPair.text(lang, zh: "已结束", en: "Ended")
-        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Canceled")
+        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Cancelled")
         case .paused: return L11TextPair.text(lang, zh: "已暂停", en: "Paused")
         }
     }
@@ -343,7 +343,7 @@ struct L11LiveActivityBody: View {
                 EmptyView()
             }
             if activity.stage == .cancelled {
-                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the host"))
+                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Cancelled by the host"))
                     .padding(.top, 22)
             }
             if !stats.isEmpty {

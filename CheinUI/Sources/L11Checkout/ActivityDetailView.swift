@@ -107,7 +107,7 @@ struct ActivityDetailView: View {
                 L11StatusRow(
                     symbol: "exclamationmark.triangle",
                     tint: CheinPaper.danger,
-                    title: pair("主办方已取消", "Canceled by the host"),
+                    title: pair("主办方已取消", "Cancelled by the host"),
                     sub: pair("原因：场地临时封闭", "Reason: venue closed"),
                     value: pair("退款进度", "Refund"),
                     action: { store.go(CheinLink.to("order-list")) }
@@ -163,7 +163,7 @@ struct ActivityDetailView: View {
         switch state {
         case "joined": pair("已报名", "Signed up")
         case "ended": pair("已结束", "Ended")
-        case "cancelled": pair("已取消", "Canceled")
+        case "cancelled": pair("已取消", "Cancelled")
         case "sold-out": pair("已满员", "Full")
         default: activity.status.text(lang)
         }

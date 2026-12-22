@@ -392,7 +392,7 @@ enum L12Live {
         case "inProgress": return L12Copy.inProgress
         case "completed": return L12Copy.completed
         case "pendingPayment": return CheinCopy(zh: "待支付", en: "Awaiting payment")
-        case "cancelled": return CheinCopy(zh: "已取消", en: "Canceled")
+        case "cancelled": return CheinCopy(zh: "已取消", en: "Cancelled")
         case "expired": return CheinCopy(zh: "已过期", en: "Expired")
         case "refunding": return CheinCopy(zh: "退款中", en: "Refunding")
         case "refunded": return CheinCopy(zh: "已退款", en: "Refunded")
