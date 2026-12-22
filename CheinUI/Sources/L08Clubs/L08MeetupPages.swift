@@ -142,7 +142,7 @@ struct ClubEventPage: View {
             case "signed-out":
                 L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"))
             case "gone", "empty":
-                L08StateBox(symbol: "calendar", title: CheinCopy(zh: "这场活动不在了", en: "This event is no longer available"))
+                L08StateBox(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event not found"))
             case "error":
                 errorBody
             default:
@@ -160,9 +160,8 @@ struct ClubEventPage: View {
     private var errorBody: some View {
         L08StateBox(
             symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "没能打开", en: "Couldn't open the event"),
-            detail: CheinCopy(zh: "检查网络后再试一次", en: "Check your connection and try again."),
-            primary: CheinCopy(zh: "再试一次", en: "Try again"),
+            title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+            primary: CheinCopy(zh: "重试", en: "Try again"),
             onPrimary: {
                 shown = ""
                 Task { await load() }
@@ -401,10 +400,6 @@ struct ClubEventPage: View {
                             }
                         }
                     }
-                    L08Foot(copy: current == "going"
-                            ? CheinCopy(zh: "仅回复过的人可见", en: "Visible to people who replied")
-                            : CheinCopy(zh: "回复后可见完整名单", en: "Reply to see the full list"))
-                        .padding(.top, CheinRadius.s)
                 }
                 .padding(.top, 8)
             }
@@ -808,7 +803,7 @@ struct MeetupCheckinPage: View {
             .alert(CheinCopy(zh: "这台设备不能扫码", en: "This device can't scan codes").text(lang), isPresented: $scanUnsupported) {
                 Button(CheinCopy(zh: "好", en: "OK").text(lang), role: .cancel) {}
             } message: {
-                Text(CheinCopy(zh: "请让主理人在现场为你签到", en: "Ask the host to check you in on site").text(lang))
+                Text(CheinCopy(zh: "由主理人签到", en: "Host checks you in").text(lang))
             }
     }
 
@@ -827,10 +822,11 @@ struct MeetupCheckinPage: View {
                     if current == "no-app" {
                         L08StateBox(
                             symbol: "mappin.and.ellipse",
-                            title: CheinCopy(zh: "在城瘾 App 里签到", en: "Check in with the Chein app"),
-                            detail: CheinCopy(zh: "到场签到，领「亲临现场」印章", en: "Check in on site to earn the Been There seal"),
+                            title: CheinCopy(zh: "打开 App 签到", en: "Open in app"),
+                            detail: CheinCopy(zh: "到场签到", en: "Check in"),
                             primary: CheinCopy(zh: "下载城瘾", en: "Get Chein"),
-                            onPrimary: { session.say(CheinCopy(zh: "正在打开 App Store", en: "Opening the App Store")) }
+                            // No toast: the system App Store page is the confirmation.
+                            onPrimary: { if let url = URL(string: "itms-apps://apps.apple.com") { openURL(url) } }
                         )
                     } else {
                         map
@@ -905,7 +901,7 @@ struct MeetupCheckinPage: View {
 
     private var chip: some View {
         let label: (String, String?) = {
-            if near { return (CheinCopy(zh: "你在集合点 200 米内", en: "You're within 200 m").text(lang), "checkmark") }
+            if near { return (CheinCopy(zh: "已到集合点", en: "At the meeting point").text(lang), "checkmark") }
             if current == "no-location" { return (CheinCopy(zh: "没有位置权限", en: "No location access").text(lang), "exclamationmark.triangle") }
             return (CheinCopy(zh: "距集合点 1.2 公里", en: "1.2 km from the meeting point").text(lang), nil)
         }()
@@ -944,7 +940,7 @@ struct MeetupCheckinPage: View {
                 if near {
                     CheinButton(CheinCopy(zh: "签到", en: "Check in").text(lang), haptic: .medium) { startScan() }
                 } else {
-                    lockedButton(CheinCopy(zh: "到集合点 200 米内可签到", en: "Check in within 200 m of the meeting point"))
+                    lockedButton(CheinCopy(zh: "未到集合点", en: "Not at the meeting point"))
                 }
             }
         }

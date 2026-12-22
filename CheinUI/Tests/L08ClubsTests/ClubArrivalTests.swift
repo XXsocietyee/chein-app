@@ -100,23 +100,24 @@ private func sh(_ text: String) -> Date {
     let start = CheinCopy(zh: "周五 19:30", en: "Fri 19:30")
     func words(_ answer: ClubArrivalAnswer?) -> ClubArrivalWords { ClubArrivalWords.of(answer, place: place, startLine: start, zone: shanghai) }
 
-    #expect(words(nil).title.zh == "到了就按住")
+    #expect(words(nil).title.zh == "按住盖章")
     #expect(words(nil).action == nil)
     let yes = words(.stamped(ClubArrivalStamp(at: sh("2026-12-25 19:12"), visits: 7)))
     #expect(yes.title.zh == "你到了")
     #expect(yes.detail.zh == "19:12 · 第 7 次亲临现场")
-    #expect(words(.tooFar(metres: 1200)).title.zh == "还差 1.2 公里")
+    #expect(words(.tooFar(metres: 1200)).detail.zh == "还差 1.2 公里")
+    #expect(words(.tooFar(metres: 1200)).title.zh == "未到集合点")
     #expect(words(.tooFar(metres: 1200)).action == .meetingPoint)
-    #expect(words(.tooFar(metres: 80)).title.zh == "还差 80 米")
-    #expect(words(.tooEarly(opensAt: sh("2026-12-25 19:00"))).title.zh == "19:00 起可以盖章")
-    #expect(words(.tooEarly(opensAt: nil)).title.zh == "还没开始")
+    #expect(words(.tooFar(metres: 80)).detail.zh == "还差 80 米")
+    #expect(words(.tooEarly(opensAt: sh("2026-12-25 19:00"))).title.zh == "19:00 开放")
+    #expect(words(.tooEarly(opensAt: nil)).title.zh == "未开始")
     #expect(words(.positionUnclear).action == .code)
     #expect(words(.noPermission).action == .code)
     #expect(words(.ended).action == .nextEvent)
     #expect(words(.notSignedUp).action == .invitation)
-    #expect(words(.offline).title.zh == "没连上网")
+    #expect(words(.offline).title.zh == "网络异常")
     #expect(words(.offline).action == .retry)
-    #expect(words(.wrongCode).title.zh == "码不对")
+    #expect(words(.wrongCode).title.zh == "签到码错误")
     #expect(words(.signedOut).action == .login)
     #expect(words(.failed).action == .retry)
 }
@@ -247,7 +248,7 @@ private func sh(_ text: String) -> Date {
     let opens = formatter.date(from: "2026-12-25 19:00")!
     let words = ClubArrivalWords.of(.tooEarly(opensAt: opens), place: CheinCopy(zh: "", en: ""), startLine: CheinCopy(zh: "", en: ""),
                                     zone: ClubArrivalClock.zone(event: newYork))
-    #expect(words.title.zh == "19:00 起可以盖章")
+    #expect(words.title.zh == "19:00 开放")
     #expect(ClubArrivalClock.time(opens, zone: shanghai) == "08:00")
     let stamp = ClubArrivalWords.of(.stamped(ClubArrivalStamp(at: opens, visits: 2)), place: CheinCopy(zh: "", en: ""),
                                     startLine: CheinCopy(zh: "", en: ""), zone: newYork)
@@ -300,9 +301,10 @@ private func say(_ answer: ClubArrivalAnswer) -> ClubArrivalWords {
     #expect(ClubArrivalLoop.answer(.tooFar(distanceM: nil, message: copy)) == .tooFar(metres: nil))
     #expect(ClubArrivalAnswer.from(errorCode: "CHECKIN_TOO_FAR") == .tooFar(metres: nil))
     let words = say(.tooFar(metres: nil))
-    #expect(words.title.zh == "还没到集合点")
-    #expect(words.title.en == "Not at the meeting point yet")
-    #expect(words.detail.zh == "集合点在外白渡桥北堍")
+    #expect(words.title.zh == "未到集合点")
+    #expect(words.title.en == "Not at the meeting point")
+    // No distance, no line: nothing is invented.
+    #expect(words.detail.zh == "")
     #expect(words.action == .meetingPoint)
 }
 
@@ -322,11 +324,10 @@ private func say(_ answer: ClubArrivalAnswer) -> ClubArrivalWords {
 }
 
 @Test func noAnswerIsNotARefusal() {
-    #expect(say(.noAnswer).title.zh == "没收到回答")
-    #expect(say(.noAnswer).detail.zh == "再按一次就知道")
-    #expect(say(.noAnswer).title.en == "No answer yet")
+    #expect(say(.noAnswer).title.zh == "未确认")
+    #expect(say(.noAnswer).title.en == "Not confirmed")
     #expect(say(.noAnswer).action == .retry)
-    #expect(say(.failed).title.zh == "没盖上")
+    #expect(say(.failed).title.zh == "未成功，请重试")
     #expect(ClubArrivalCode.offered(signedUp: true, answer: .noAnswer))
 }
 
