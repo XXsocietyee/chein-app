@@ -204,6 +204,8 @@ private final class FakeSource: Studio2PublicSource {
     var sent: [Studio2PublicWrite] = []
     /// Runs on every write (to change what the next read returns).
     var onWrite: ((Studio2PublicWrite) -> Void)?
+    /// Holds a write open until the test lets it go.
+    var hold: (() async -> Void)?
 
     init(_ reads: [Studio2PublicSnapshot]) { self.reads = reads }
 
@@ -212,17 +214,18 @@ private final class FakeSource: Studio2PublicSource {
         return reads.count > 1 ? reads.removeFirst() : reads[0]
     }
 
-    private func write(_ w: Studio2PublicWrite) throws {
+    private func write(_ w: Studio2PublicWrite) async throws {
         sent.append(w)
         onWrite?(w)
+        if let hold { await hold() }
         if let writeError { throw writeError }
     }
 
-    func ask(_ w: Studio2PublicAsk) async throws { try write(.ask(w)) }
-    func giveBack(_ w: Studio2PublicGiveBack) async throws { try write(.giveBack(w)) }
-    func send(_ w: Studio2PublicSend) async throws { try write(.send(w)) }
-    func takeBack(_ w: Studio2PublicTakeBack) async throws { try write(.takeBack(w)) }
-    func change(_ w: Studio2PublicChange) async throws { try write(.change(w)) }
+    func ask(_ w: Studio2PublicAsk) async throws { try await write(.ask(w)) }
+    func giveBack(_ w: Studio2PublicGiveBack) async throws { try await write(.giveBack(w)) }
+    func send(_ w: Studio2PublicSend) async throws { try await write(.send(w)) }
+    func takeBack(_ w: Studio2PublicTakeBack) async throws { try await write(.takeBack(w)) }
+    func change(_ w: Studio2PublicChange) async throws { try await write(.change(w)) }
 }
 
 @MainActor
@@ -431,6 +434,37 @@ private func store(_ source: FakeSource) async -> Studio2PublicStore {
     await s.load()
     #expect(s.phase == .signedOut)
     #expect(s.snapshot == nil)
+}
+
+@MainActor
+@Test func studio2PublicWriteOnItsWayDoesNotReachTheNextAccount() async {
+    var who: String? = "a"
+    let source = FakeSource([snap(grant(.none, endsIn: nil), .none)])
+    let s = Studio2PublicStore(work: "w", version: 3, source: source, now: { now }, account: { who })
+    await s.load()
+    guard let w = s.makeAsk(consent: true) else { Issue.record("no write"); return }
+    // A's ask waits, then times out.
+    var letGo: CheckedContinuation<Void, Never>?
+    source.hold = { await withCheckedContinuation { letGo = $0 } }
+    source.writeError = .unknown
+    let running = Task { await s.perform(w) }
+    while letGo == nil { await Task.yield() }
+    #expect(s.busy)
+    // The account becomes b and b's page loads, while A's request is still out.
+    who = "b"
+    let bPage = snap(grant(id: 2), review(.approved, id: 3, grant: 2), release: out(revision: 1, rollout: 1))
+    source.reads = [bPage]
+    await s.load()
+    #expect(s.snapshot == bPage)
+    #expect(!s.locked)
+    // A's write fails with a timeout: nothing of it lands on b's page.
+    letGo?.resume()
+    #expect(await running.value == false)
+    #expect(s.snapshot == bPage)
+    #expect(s.note == nil)
+    #expect(s.retry == nil)
+    #expect(s.pending == nil)
+    #expect(!s.locked)
 }
 
 @MainActor

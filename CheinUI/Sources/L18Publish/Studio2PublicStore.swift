@@ -68,6 +68,11 @@ final class Studio2PublicStore: ObservableObject {
     private(set) var retry: Studio2PublicWrite?
     /// Every read and write takes a new number; an answer for an older number is dropped.
     private var generation = 0
+    /// The write and the 再查一次 now running; an account change clears them, so an old one never touches the page.
+    private var writeToken: UUID?
+    private var checkToken: UUID?
+    /// Reads running now (an old write only asks for a read when none is).
+    private var loads = 0
     private var choicesFromRelease = -1
 
     init(work: String, version: Int, source: Studio2PublicSource?, now: @escaping () -> Date = Date.init,
@@ -91,6 +96,8 @@ final class Studio2PublicStore: ObservableObject {
         guard syncAccount() else { phase = .signedOut; return }
         generation += 1
         let mine = generation
+        loads += 1
+        defer { loads -= 1 }
         if snapshot == nil { phase = .loading }
         do {
             let read = try await source.read(work: work, version: version)
@@ -109,15 +116,20 @@ final class Studio2PublicStore: ObservableObject {
         guard syncAccount(), snapshot != nil else { await load(); return }
         guard let held = pending, !checking else { return }
         let (write, base) = (held.write, held.base)
+        let account = shownAccount
+        let token = UUID()
+        checkToken = token
         checking = true
-        defer { checking = false }
+        defer { if checkToken == token { checkToken = nil; checking = false } }
         generation += 1
         let mine = generation
         do {
             let read = try await source.read(work: work, version: version)
+            guard stillOwned(account, check: token) else { await reloadIfIdle(); return }
             guard mine == generation, !Studio2PublicLogic.isOlder(read, than: snapshot) else { return }
             settle(write, base: base, read: read, answered: false)
         } catch {
+            guard stillOwned(account, check: token) else { await reloadIfIdle(); return }
             guard mine == generation else { return }
             if error as? Studio2PublicFailure == .notOpen { phase = .closed }
             // Still unknown: keep the note and the pending write.
@@ -190,6 +202,11 @@ final class Studio2PublicStore: ObservableObject {
             share = 10
             region = "CN"
             choicesFromRelease = -1
+            // A write or check still on its way belongs to the old account: it no longer locks the page.
+            writeToken = nil
+            checkToken = nil
+            busy = false
+            checking = false
         }
         return id != nil
     }
@@ -253,11 +270,17 @@ final class Studio2PublicStore: ObservableObject {
         // Another account (or signed out) since the page read: nothing of the old one is sent; read again.
         guard syncAccount(), let base = snapshot else { await load(); return false }
         guard !locked else { return false }
+        // The account and the write this answer belongs to. After every wait, a different account (or a reset)
+        // means the answer is dropped: no pending, no note, no generation bump; only a read if none is running.
+        let account = shownAccount
+        let token = UUID()
+        writeToken = token
         busy = true
         note = nil
         success = nil
         generation += 1
-        defer { busy = false }
+        defer { if writeToken == token { writeToken = nil; busy = false } }
+        var failure: Error?
         do {
             switch write {
             case .ask(let w): try await source.ask(w)
@@ -266,33 +289,54 @@ final class Studio2PublicStore: ObservableObject {
             case .takeBack(let w): try await source.takeBack(w)
             case .change(let w): try await source.change(w)
             }
-        } catch Studio2PublicFailure.notOpen {
+        } catch {
+            failure = error
+        }
+        guard stillOwned(account, write: token) else { await reloadIfIdle(); return false }
+        switch failure as? Studio2PublicFailure {
+        case nil where failure == nil:
+            await readAfter(write, base: base, refused: false, account: account, token: token)
+            return success != nil
+        case .notOpen?:
             phase = .closed
             return false
-        } catch Studio2PublicFailure.signedOut {
+        case .signedOut?:
             phase = .signedOut
             return false
-        } catch Studio2PublicFailure.refused {
+        case .refused?:
             retry = nil
-            await readAfter(write, base: base, refused: true)
+            await readAfter(write, base: base, refused: true, account: account, token: token)
             return false
-        } catch {
+        default:
             // Timeout, 5xx, lost connection: the write may have landed. Keep it until a read says.
             pending = (write, base)
             note = .unknown
-            await readAfter(write, base: base, refused: false, answered: false)
+            await readAfter(write, base: base, refused: false, answered: false, account: account, token: token)
             return success != nil
         }
-        await readAfter(write, base: base, refused: false)
-        return success != nil
     }
 
-    private func readAfter(_ write: Studio2PublicWrite, base: Studio2PublicSnapshot, refused: Bool, answered: Bool = true) async {
+    /// The page still belongs to `account`, and the write or check `token` was not cleared by an account change.
+    private func stillOwned(_ account: String?, write: UUID? = nil, check: UUID? = nil) -> Bool {
+        guard accountID() == account, shownAccount == account else { return false }
+        if let write, writeToken != write { return false }
+        if let check, checkToken != check { return false }
+        return true
+    }
+
+    /// After an old write's answer is dropped: read the new account's page unless a read is already running.
+    private func reloadIfIdle() async {
+        if loads == 0 { await load() }
+    }
+
+    private func readAfter(_ write: Studio2PublicWrite, base: Studio2PublicSnapshot, refused: Bool, answered: Bool = true,
+                           account: String?, token: UUID) async {
         guard let source else { return }
         generation += 1
         let mine = generation
         do {
             let read = try await source.read(work: work, version: version)
+            guard stillOwned(account, write: token) else { await reloadIfIdle(); return }
             guard mine == generation, !Studio2PublicLogic.isOlder(read, than: snapshot) else {
                 // An older or superseded answer says nothing about this write: same as a failed read.
                 if refused { note = .refused; return }
@@ -307,6 +351,7 @@ final class Studio2PublicStore: ObservableObject {
                 settle(write, base: base, read: read, answered: answered)
             }
         } catch {
+            guard stillOwned(account, write: token) else { await reloadIfIdle(); return }
             guard mine == generation else { return }
             if refused { note = .refused; return }
             // The write was sent but the read failed: the answer is unknown.
