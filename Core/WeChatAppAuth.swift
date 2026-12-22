@@ -72,11 +72,12 @@ public protocol WeChatAppExchanging {
 /// Exact retained App exchange. Injected transport only; no retries, credentials in
 /// diagnostics, code storage, hardcoded host, or mini-program/account-creation route.
 public struct WeChatAppAuthService: WeChatAppExchanging {
-    private let builder: AuthRequestBuilder
+    /// st-devices: adds `deviceName` / `systemVersion` next to `code` when set (the app passes `SignInDeviceFields.current()`).
+    private let builder: SignInFormBuilder
     private let transport: any HTTPTransport
     private let auth: AuthService
-    public init(configuration: APIConfiguration, transport: any HTTPTransport) {
-        builder = AuthRequestBuilder(configuration: configuration)
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, deviceFields: SignInDeviceFields? = nil) {
+        builder = SignInFormBuilder(base: AuthRequestBuilder(configuration: configuration), deviceFields: deviceFields)
         self.transport = transport
         auth = AuthService(configuration: configuration, transport: transport)
     }

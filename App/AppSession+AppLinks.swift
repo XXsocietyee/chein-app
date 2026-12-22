@@ -27,7 +27,7 @@ extension AppSession {
     var weChatExchangeService: WeChatAppAuthService? {
         guard composition.reviewed?.weChatSignInApproved == true,
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
-        return WeChatAppAuthService(configuration: configuration, transport: compositionTransport)
+        return WeChatAppAuthService(configuration: configuration, transport: compositionTransport, deviceFields: SignInDeviceFields.current())
     }
 
     func weChatReleaseGate(sdkLinked: Bool, configured: Bool) -> WeChatAppAuthGate {

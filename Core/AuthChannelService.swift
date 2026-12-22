@@ -21,6 +21,123 @@ public enum AuthChannelError: Error, Equatable {
     }
 }
 
+/// st-devices (BRIEF-3): two optional form fields sent with every sign-in (SMS, Apple, WeChat) so 登录的设备 can name
+/// the phone. `deviceName` is the model's market name (`iPhone 17`, at most 40 characters; an unknown hardware id is
+/// `iPhone`), never the name the person gave the phone. `systemVersion` is digits and dots only. A server that does
+/// not know the fields ignores them (multipart extras); the sign-in allowlists accept them only in this exact shape.
+public struct SignInDeviceFields: Equatable, Sendable {
+    public static let nameKey = "deviceName"
+    public static let versionKey = "systemVersion"
+    public let deviceName: String
+    public let systemVersion: String?
+
+    /// Nil when the name does not survive sanitising; a bad version is dropped on its own.
+    public init?(deviceName: String?, systemVersion: String?) {
+        guard let name = Self.sanitizedName(deviceName) else { return nil }
+        self.deviceName = name
+        self.systemVersion = Self.sanitizedVersion(systemVersion)
+    }
+
+    public var fields: [String: String] {
+        var out = [Self.nameKey: deviceName]
+        if let systemVersion { out[Self.versionKey] = systemVersion }
+        return out
+    }
+
+    /// Adds the device fields to a sign-in form without replacing any field the caller set.
+    public func merged(into fields: [String: String]) -> [String: String] {
+        fields.merging(self.fields) { own, _ in own }
+    }
+
+    /// This phone: hardware id → market name, OS version from ProcessInfo (no UIKit, no user-given name).
+    public static func current() -> SignInDeviceFields? {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let text = version.patchVersion > 0
+            ? "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+            : "\(version.majorVersion).\(version.minorVersion)"
+        return SignInDeviceFields(deviceName: marketName(hardware: hardwareIdentifier()), systemVersion: text)
+    }
+
+    static func hardwareIdentifier() -> String {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"], !simulated.isEmpty { return simulated }
+        #if canImport(Darwin)
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        #else
+        return ""
+        #endif
+    }
+
+    /// iOS 17 runs on iPhone XS / XR and later. Ids from Apple's device list; anything unknown is `iPhone`
+    /// (or `iPad` for an iPad id).
+    public static func marketName(hardware: String) -> String {
+        if let name = marketNames[hardware] { return name }
+        return hardware.hasPrefix("iPad") ? "iPad" : "iPhone"
+    }
+
+    static let marketNames: [String: String] = [
+        "iPhone11,2": "iPhone XS", "iPhone11,4": "iPhone XS Max", "iPhone11,6": "iPhone XS Max", "iPhone11,8": "iPhone XR",
+        "iPhone12,1": "iPhone 11", "iPhone12,3": "iPhone 11 Pro", "iPhone12,5": "iPhone 11 Pro Max", "iPhone12,8": "iPhone SE",
+        "iPhone13,1": "iPhone 12 mini", "iPhone13,2": "iPhone 12", "iPhone13,3": "iPhone 12 Pro", "iPhone13,4": "iPhone 12 Pro Max",
+        "iPhone14,4": "iPhone 13 mini", "iPhone14,5": "iPhone 13", "iPhone14,2": "iPhone 13 Pro", "iPhone14,3": "iPhone 13 Pro Max",
+        "iPhone14,6": "iPhone SE", "iPhone14,7": "iPhone 14", "iPhone14,8": "iPhone 14 Plus",
+        "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max",
+        "iPhone15,4": "iPhone 15", "iPhone15,5": "iPhone 15 Plus", "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
+        "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus", "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max",
+        "iPhone17,5": "iPhone 16e",
+        "iPhone18,3": "iPhone 17", "iPhone18,4": "iPhone Air", "iPhone18,1": "iPhone 17 Pro", "iPhone18,2": "iPhone 17 Pro Max"
+    ]
+
+    /// Letters, digits, spaces and `+ ( ) - .`, trimmed, at most 40 characters.
+    static func sanitizedName(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let allowed = value.unicodeScalars.allSatisfy { scalar in
+            scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar) || " +()-.".unicodeScalars.contains(scalar))
+        }
+        let trimmed = value.trimmingCharacters(in: .whitespaces)
+        guard allowed, !trimmed.isEmpty, trimmed.count <= 40, !trimmed.contains("  ") else { return nil }
+        return trimmed
+    }
+
+    /// Digits and dots only, starting and ending with a digit, at most 16 characters.
+    static func sanitizedVersion(_ value: String?) -> String? {
+        guard let value, !value.isEmpty, value.count <= 16,
+              value.allSatisfy({ $0 == "." || ($0.isASCII && $0.isNumber) }),
+              value.first?.isNumber == true, value.last?.isNumber == true, !value.contains("..") else { return nil }
+        return value
+    }
+
+    /// For the sign-in allowlists: the device fields present in a multipart body, each already in its sanitised form.
+    /// Nil when a present field is not exactly what `SignInDeviceFields` would send (the request is then refused).
+    public static func optionalFields(inMultipart text: String, boundary: String) -> [String: String]? {
+        var out: [String: String] = [:]
+        for key in [nameKey, versionKey] {
+            let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n"
+            guard let range = text.range(of: marker) else { continue }
+            guard let end = text[range.upperBound...].range(of: "\r\n") else { return nil }
+            let value = String(text[range.upperBound..<end.lowerBound])
+            let clean = key == nameKey ? sanitizedName(value) : sanitizedVersion(value)
+            guard clean == value else { return nil }
+            out[key] = value
+        }
+        if out[versionKey] != nil, out[nameKey] == nil { return nil }
+        return out
+    }
+}
+
+/// A sign-in form builder that adds the device fields (when set) to every form it makes.
+struct SignInFormBuilder {
+    let base: AuthRequestBuilder
+    let deviceFields: SignInDeviceFields?
+
+    func make(_ endpoint: AuthEndpoint, fields: [String: String]) throws -> URLRequest {
+        try base.make(endpoint, fields: deviceFields?.merged(into: fields) ?? fields)
+    }
+}
+
 /// CN backend accepts an eleven-digit ASCII phone starting with 1. Its SMS service
 /// generates six-digit one-time codes. Backend validation remains authoritative.
 public enum AuthChannelInput {
@@ -74,11 +191,15 @@ public struct AuthChannelService: AuthChannelServing {
     private let transport: any HTTPTransport
     private let auth: AuthService
     public let allowLoginRoleFallback: Bool
-    public init(configuration: APIConfiguration, transport: any HTTPTransport, allowLoginRoleFallback: Bool = false) {
+    /// st-devices: sent with every sign-in when set (the app passes `SignInDeviceFields.current()`).
+    public let deviceFields: SignInDeviceFields?
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, allowLoginRoleFallback: Bool = false,
+                deviceFields: SignInDeviceFields? = nil) {
         builder = AuthRequestBuilder(configuration: configuration)
         self.transport = transport
         auth = AuthService(configuration: configuration, transport: transport)
         self.allowLoginRoleFallback = allowLoginRoleFallback
+        self.deviceFields = deviceFields
     }
     private struct Envelope: Decodable {
         let code: Int
@@ -151,7 +272,7 @@ public struct AuthChannelService: AuthChannelServing {
         return String(cleaned.prefix(30))
     }
     private func login(_ endpoint: AuthEndpoint, fields: [String: String]) async throws -> LoginResult {
-        let data = try await execute(endpoint, fields: fields)
+        let data = try await execute(endpoint, fields: deviceFields?.merged(into: fields) ?? fields)
         let body: Envelope
         do { body = try JSONDecoder().decode(Envelope.self, from: data) }
         catch { throw APIError.malformedResponse }
