@@ -41,6 +41,7 @@ final class Studio2PublicStore: ObservableObject {
     let version: Int
     let source: Studio2PublicSource?
     private let now: () -> Date
+    private let isSignedIn: @MainActor () -> Bool
 
     @Published private(set) var phase: Phase = .loading
     @Published private(set) var snapshot: Studio2PublicSnapshot?
@@ -65,11 +66,13 @@ final class Studio2PublicStore: ObservableObject {
     private var generation = 0
     private var choicesFromRelease = -1
 
-    init(work: String, version: Int, source: Studio2PublicSource?, now: @escaping () -> Date = Date.init) {
+    init(work: String, version: Int, source: Studio2PublicSource?, now: @escaping () -> Date = Date.init,
+         signedIn: (@MainActor () -> Bool)? = nil) {
         self.work = work
         self.version = version
         self.source = source
         self.now = now
+        self.isSignedIn = signedIn ?? { Studio2PublicStore.signedIn }
     }
 
     var date: Date { now() }
@@ -81,7 +84,7 @@ final class Studio2PublicStore: ObservableObject {
 
     func load() async {
         guard let source else { phase = .closed; return }
-        guard Self.signedIn else { phase = .signedOut; return }
+        guard isSignedIn() else { phase = .signedOut; return }
         generation += 1
         let mine = generation
         if snapshot == nil { phase = .loading }
@@ -144,7 +147,7 @@ final class Studio2PublicStore: ObservableObject {
         }
     }
 
-    private static var signedIn: Bool {
+    static var signedIn: Bool {
         guard let account = CheinData.resolve(Studio2Account.self) else {
             #if DEBUG
             return CheinData.samplesAllowed
