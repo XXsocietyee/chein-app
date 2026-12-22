@@ -145,6 +145,33 @@ enum RecordShareMetric {
     static let buttonHeight: CGFloat = 52
 }
 
+// MARK: - Model (the walk is read once when the sheet opens; each trim step is computed once, then reused)
+
+@MainActor final class RecordShareModel: ObservableObject {
+    @Published private(set) var walk: RecordShareWalk?
+    @Published private(set) var loaded = false
+    private var data: RecordShareData?
+    private var runID = ""
+    /// Not published: filling it while the body is built triggers no new render. The slider only picks a value.
+    private var keptByStep: [Int: RecordShareKept] = [:]
+
+    func load(_ data: RecordShareData?, runID: String) async {
+        self.data = data
+        self.runID = runID
+        keptByStep = [:]
+        walk = await data?.recordShareWalk(runID)
+        loaded = true
+    }
+
+    func kept(_ percent: Int) -> RecordShareKept? {
+        guard let walk, walk.route.count >= 2, let data else { return nil }
+        if let hit = keptByStep[percent] { return hit }
+        let value = data.recordShareKept(runID, percent: percent)
+        keptByStep[percent] = value
+        return value
+    }
+}
+
 // MARK: - Presenting
 
 extension View {
@@ -184,8 +211,9 @@ private struct RecordSharePresenter: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var thumb
 
-    @State private var walk: RecordShareWalk?
-    @State private var loaded = false
+    @StateObject private var model = RecordShareModel()
+    private var walk: RecordShareWalk? { model.walk }
+    private var loaded: Bool { model.loaded }
     @State private var percent: Double = 10
     @State private var audience: RecordShareAudience = .withLink
     @State private var busy = false
@@ -269,8 +297,7 @@ private struct RecordSharePresenter: ViewModifier {
         .cheinHaptic(.success, trigger: succeeded)
         .cheinHaptic(.error, trigger: failedTick)
         .task(id: runID) {
-            walk = await data?.recordShareWalk(runID)
-            loaded = true
+            await model.load(data, runID: runID)
         }
         .onChange(of: step) { _, _ in link = nil; problem = nil }
         .onChange(of: audience) { _, _ in link = nil; problem = nil }
@@ -280,7 +307,7 @@ private struct RecordSharePresenter: ViewModifier {
 
     @ViewBuilder private var map: some View {
         let route = walk?.route ?? []
-        let kept = (walk != nil && route.count >= 2) ? data?.recordShareKept(runID, percent: step) : nil
+        let kept = model.kept(step)
         let shownPlaces = (walk?.places ?? []).enumerated().filter { kept?.placeIndices.contains($0.offset) == true }.map { $0.element }
         ZStack {
             RecordShareInk.mapWell

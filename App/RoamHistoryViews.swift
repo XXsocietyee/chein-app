@@ -691,7 +691,7 @@ struct RoamHexagon: Shape {
         var scan: URL? = nil
         if publishesLink, let publisher = makePublisher?(), record.serverSessionID != nil {
             let reason = await RoamShareRevokeFirst.publish(capabilities) {
-                await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone)
+                await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone, trimPercent: RoamWalkShareTrim.defaultPercent)
             }
             if case .ready(let token) = reason,
                let link = RoamShareSnapshotPublisher.link(token: token), PlayerShareScanLink.accepts(link) {

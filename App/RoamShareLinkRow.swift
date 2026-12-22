@@ -52,7 +52,8 @@ import SwiftUI
         defer { publishing = false }
         // A failed 停止分享 is retried first; while it still fails no new link is made (shows the failed row).
         let result = await RoamShareRevokeFirst.publish(capabilities) {
-            await publisher.publish(record, includeRoute: includeRoute, routeName: routeName)
+            // Same trim rule as 分享这次漫游 at its default (both ends, places in a cut end without coordinates).
+            await publisher.publish(record, includeRoute: includeRoute, routeName: routeName, trimPercent: RoamWalkShareTrim.defaultPercent)
         }
         guard !Task.isCancelled else { return }
         reason = result

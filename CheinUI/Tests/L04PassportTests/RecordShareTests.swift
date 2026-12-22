@@ -27,6 +27,36 @@ import Testing
     #expect(RecordShareText.reason(.trackExpired).zh.contains("存成图片"))
 }
 
+/// Review on #700: the walk is read once when the sheet opens and each trim step is computed once; moving the slider
+/// through every step twice only picks cached values.
+@MainActor final class RecordShareCountingData: RecordShareData {
+    var walkReads = 0
+    var keptReads: [Int: Int] = [:]
+    func recordShareWalk(_ runID: String) async -> RecordShareWalk? {
+        walkReads += 1
+        return RecordShareWalk(route: [.init(lat: 31.21, lng: 121.45), .init(lat: 31.20, lng: 121.44)], places: [], imageOnly: nil)
+    }
+    func recordShareKept(_ runID: String, percent: Int) -> RecordShareKept {
+        keptReads[percent, default: 0] += 1
+        return RecordShareKept(route: [], placeIndices: [])
+    }
+    func recordShareLink(_ runID: String, percent: Int, audience: RecordShareAudience) async -> RecordShareOutcome { .failed }
+    func recordShareStopAll() async -> Bool { false }
+}
+
+@MainActor @Test func recordShareSliderSweepsReadTheWalkOnce() async {
+    let data = RecordShareCountingData()
+    let model = RecordShareModel()
+    await model.load(data, runID: "1700000000000")
+    for _ in 0..<2 {
+        for percent in 10...40 { _ = model.kept(percent) }
+        for percent in (10...40).reversed() { _ = model.kept(percent) }
+    }
+    #expect(data.walkReads == 1)
+    #expect(data.keptReads.count == 31)
+    #expect(data.keptReads.values.allSatisfy { $0 == 1 })
+}
+
 @MainActor @Test func recordShareSampleKeepsTheMiddleAndDropsEndPlaces() {
     let kept = RecordShareSample.shared.recordShareKept("s1", percent: 40)
     #expect(kept.route.count >= 2)

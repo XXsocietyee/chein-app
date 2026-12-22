@@ -537,9 +537,16 @@ import L04Passport
     private weak var session: AppSession?
     init(session: AppSession) { self.session = session }
 
-    private func record(_ runID: String) -> RoamHistoryRecord? {
+    /// The walk read when the sheet opened (review on #700): trims and the link reuse it, so moving the slider never
+    /// reads the stored history again.
+    private var opened: (runID: String, record: RoamHistoryRecord)?
+
+    private func readRecord(_ runID: String) -> RoamHistoryRecord? {
         guard let session, let ts = Int64(runID), ts > 0 else { return nil }
         return (try? session.roamExperienceReader.history())?.first { $0.ts == ts }
+    }
+    private func record(_ runID: String) -> RoamHistoryRecord? {
+        opened?.runID == runID ? opened?.record : nil
     }
     private static func places(_ record: RoamHistoryRecord) -> [RoamHistoryPlace] { record.pois.filter { !$0.isDemoEntry } }
     private static func point(_ p: RoamHistoryPoint) -> RecordSharePoint { RecordSharePoint(lat: p.lat, lng: p.lng) }
@@ -553,7 +560,9 @@ import L04Passport
     }
 
     func recordShareWalk(_ runID: String) async -> RecordShareWalk? {
-        guard let record = record(runID) else { return nil }
+        opened = nil
+        guard let record = readRecord(runID) else { return nil }
+        opened = (runID, record)
         return RecordShareWalk(route: record.track.map(Self.point),
                                places: Self.places(record).map { RecordSharePlace(name: $0.name, point: Self.point($0.point)) },
                                imageOnly: imageOnly(record))

@@ -39,6 +39,20 @@ class WalkShareRevokeFirstTests(unittest.TestCase):
         core = (ROOT / 'Core/RoamShareSnapshotPublisher.swift').read_text()
         self.assertIn('case withLink, onlyMe', core)
 
+    def test_slider_steps_never_read_the_stored_history_again(self):
+        # Review on #700: RecordShareLive reads the history once when the sheet opens; trims and the link reuse it.
+        live = (ROOT / 'App/CheinDataL04PassportLive.swift').read_text()
+        cls = live[live.index('final class RecordShareLive'):]
+        cls = cls[:cls.index('\nextension View')]
+        self.assertEqual(cls.count('roamExperienceReader.history()'), 1)
+        self.assertEqual(cls.count('readRecord('), 2)  # its definition and the one call
+        walk = cls[cls.index('func recordShareWalk'):cls.index('func recordShareKept')]
+        self.assertIn('readRecord(runID)', walk)
+        sheet = (ROOT / 'CheinUI/Sources/L04Passport/RecordShareSheet.swift').read_text()
+        body = sheet[sheet.index('@MainActor public struct RecordShareSheet'):]
+        self.assertNotIn('recordShareKept(', body.split('// MARK: - Samples')[0])
+        self.assertIn('model.kept(step)', body)
+
 
 if __name__ == '__main__':
     unittest.main()
