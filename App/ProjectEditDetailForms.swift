@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 import PhotosUI
@@ -1417,7 +1418,8 @@ import UniformTypeIdentifiers
                                 ProjectNodeTemplateCreationField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
                                     .cyText(.caption)
-                            } else if !(allowExtensions && model.draft.owner == .personal) {
+                            } else if !(allowExtensions && model.draft.owner == .personal),
+                                      CheinUnservedFeature.merchantAuthoring.isShown { // 1.0: merchant drafts are not served
                                 ProjectMerchantDraftField(context: .init(
                                     model: model,
                                     node: node,
@@ -1709,6 +1711,11 @@ import UniformTypeIdentifiers
 @MainActor struct ProjectEditNodeFields: View {
     @Binding var node: ProjectEditNode
     var merchantDraftContext: ProjectMerchantDraftContext? = nil
+    /// 1.0: merchant draft selection is not served (`api/merchant/authoring/draft-selection/*`,
+    /// CheinUnservedFeature.merchantAuthoring); without it the field and its 玩法 header are not drawn.
+    private var shownMerchantDraftContext: ProjectMerchantDraftContext? {
+        UnservedFeatureEntries.gated(merchantDraftContext, shown: CheinUnservedFeature.merchantAuthoring.isShown)
+    }
     var descriptionContext: ProjectEditNodeDescriptionContext? = nil
     /// C-F2: only the new-node sheets without a place picker still take typed coordinates (follow-up: picker there too).
     var typesCoordinates = false
@@ -1762,13 +1769,13 @@ import UniformTypeIdentifiers
             }
             Section {
                 // The template is chosen by the selection field below; its number isn't shown to people.
-                if let merchantDraftContext {
+                if let merchantDraftContext = shownMerchantDraftContext {
                     ProjectMerchantDraftField(context: merchantDraftContext).id(merchantDraftContext.id)
                 } else if node.templateID != nil {
                     Label("projectEdit.gameplayLinked", systemImage: "checkmark.circle").foregroundStyle(.secondary)
                 }
             } header: {
-                if merchantDraftContext != nil || node.templateID != nil { Text("projectEdit.gameplay") }
+                if shownMerchantDraftContext != nil || node.templateID != nil { Text("projectEdit.gameplay") }
             }.id("project-issue-anchor-gameplay")
         }
     }
