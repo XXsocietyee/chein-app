@@ -456,7 +456,7 @@ struct ClubArrivalStampView: View {
     private var footer: some View {
         VStack(spacing: 4) {
             if stamp != nil {
-                Button { onAfterYes() } label: { Text(CheinCopy(zh: "看今晚的安排", en: "See tonight's plan").text(lang)) }
+                Button { onAfterYes() } label: { Text(CheinCopy(zh: "看安排", en: "See the plan").text(lang)) }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 Text(CheinCopy(zh: "放进护照了", en: "Added to your passport").text(lang))
                     .font(.chein(.subhead))
