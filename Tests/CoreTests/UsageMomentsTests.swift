@@ -85,6 +85,35 @@ import XCTest
         }
     }
 
+    /// G7: the city games' moments, built but never sent until the server lists their names.
+    func testCityGameMomentsAreBuiltButWaitForTheServer() {
+        let cases: [(UsageMoment, String)] = [
+            (.cityGameStarted(.monopoly, resumed: false), #"city_game_start|city_game|-|{"game":"monopoly","resumed":false}"#),
+            (.cityGameStarted(.orienteering, resumed: true), #"city_game_start|city_game|-|{"game":"orienteering","resumed":true}"#),
+            (.cityGameFinished(.mist), #"city_game_finish|city_game|-|{"game":"mist"}"#),
+            (.cityGameFailed(.mist, reason: .load), #"city_game_fail|city_game|-|{"game":"mist","reason":"load"}"#),
+            (.cityGameFailed(.monopoly, reason: .crash), #"city_game_fail|city_game|-|{"game":"monopoly","reason":"crash"}"#)
+        ]
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        for (moment, expected) in cases {
+            let events: [UsageEvent] = moment.events
+            XCTAssertEqual(events.count, 1, "\(moment)")
+            guard let event = events.first else { continue }
+            let data: Data? = try? encoder.encode(PlayWireValue.object(event.properties))
+            let json: String = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            XCTAssertEqual("\(event.name)|\(event.bizType)|\(event.bizID.map(String.init) ?? "-")|\(json)", expected)
+            XCTAssertNil(event.once)
+            XCTAssertTrue(UsageMoment.awaitingServer.contains(event.name), event.name)
+            XCTAssertFalse(AnalyticsEventClient.allowedEvents.contains(event.name), event.name)
+            XCTAssertEqual(AnalyticsEventClient.sanitize(event.properties), event.properties)
+            // Nothing reaches the queue while the server lacks the name, also with consent and an account.
+            let rig = Rig()
+            rig.recorder.record(moment)
+            XCTAssertTrue(rig.memory.queue.isEmpty, "\(moment)")
+        }
+    }
+
     func testSanitizerKeepsEveryPropertyBecauseNoneIsSensitive() {
         for (moment, _) in expected {
             for event in moment.events { XCTAssertEqual(AnalyticsEventClient.sanitize(event.properties), event.properties) }
