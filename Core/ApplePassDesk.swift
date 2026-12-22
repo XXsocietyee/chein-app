@@ -96,6 +96,8 @@ public struct ApplePassSnapshot: Equatable, Sendable {
     private var offer: ApplePassOffer?
     private var listener: Task<Void, Never>?
     private var generation = 0
+    /// The read that is running, so the app root and a page that open together share one.
+    private var reading: (person: ApplePassViewer, task: Task<Void, Never>)?
     /// The member the current snapshot belongs to.
     private var shownViewer: ApplePassViewer?
     /// The member whose purchase waits for approval; kept while the app runs.
@@ -154,6 +156,15 @@ public struct ApplePassSnapshot: Equatable, Sendable {
 
     /// Reads the storefront, the server and Apple's prices, and sends what is still unfinished.
     public func refresh() async {
+        let person = viewer()
+        if let reading, reading.person == person { return await reading.task.value }
+        let task = Task { await self.readAll() }
+        reading = (person, task)
+        await task.value
+        if reading?.task == task { reading = nil }
+    }
+
+    private func readAll() async {
         let person = viewer()
         if person != shownViewer { reset(for: person) } else if busy { return }
         generation += 1
@@ -297,7 +308,7 @@ public struct ApplePassSnapshot: Equatable, Sendable {
             snapshot.refundable = await ownTransaction() != nil
             return
         }
-        await refresh()
+        await readAll()
     }
 
     /// One request per transaction. Finishes a transaction only after the server gave one of the three states.

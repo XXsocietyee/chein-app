@@ -7,7 +7,7 @@ public enum L12Passes {
         CheinPageSpec(id: "market", title: "通行证", states: ["normal", "loading", "error", "empty", "signed-out"]),
         CheinPageSpec(id: "market-pass", title: "通行证详情", states: ["normal", "gift", "signed-out", "unavailable", "requote", "checkout", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "market-pass-order", title: "通行证订单", states: ["normal", "pending", "refund-form", "refunding", "refunded", "refund-rejected", "loading", "error", "missing-param", "signed-out"]),
-        CheinPageSpec(id: "market-membership", title: "城瘾30天通行证", states: ["normal", "active", "not-open", "merchant", "loading", "error"]),
+        CheinPageSpec(id: "market-membership", title: "城瘾30天通行证", states: ["normal", "active", "not-open", "merchant", "loading", "error"] + L12PassShop.sampleStates),
         CheinPageSpec(id: "market-library", title: "游戏主题库", states: ["normal", "loading", "empty", "error"]),
         CheinPageSpec(id: "market-gift", title: "领取礼品", states: ["normal", "claimed", "failed", "unknown", "code", "missing-param"]),
         CheinPageSpec(id: "pass-reveal", title: "通行证", states: ["normal", "active", "merchant"]),

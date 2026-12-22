@@ -545,6 +545,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "E4A556D695D3C5056FFF5D28";
 		};
+		"8AAF95586C4CADA345F72E9E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/ApplePassStoreKitStore.swift";
+			"sourceTree" = "<group>";
+		};
+		"433CCBD810E04B6B38B0748A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8AAF95586C4CADA345F72E9E";
+		};
+		"0D7B30241999766618100D96" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/AppSession+ApplePass.swift";
+			"sourceTree" = "<group>";
+		};
+		"7B88ED7A44AE869C0A449482" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0D7B30241999766618100D96";
+		};
 		"115C25DFEC7F72AC1F39DF52" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -43347,6 +43367,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A5982C4643AB55FD6A887484";
 		};
+		"FF5126DD7045AF77C936A636" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/ApplePass.swift";
+			"sourceTree" = "<group>";
+		};
+		"E4DC14780460CCDC8474A1B3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "FF5126DD7045AF77C936A636";
+		};
+		"43802120583EEE965284C02D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/ApplePassDesk.swift";
+			"sourceTree" = "<group>";
+		};
+		"1643B2F907E2154DDCC691C9" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "43802120583EEE965284C02D";
+		};
 		"28BA77BA01D98AE9EFF6B955" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -46118,6 +46158,8 @@
 				"C72F00EC6273D3F1D949214A",
 				"5EB3A07DF6D0092D915A520A",
 				"E4A556D695D3C5056FFF5D28",
+				"8AAF95586C4CADA345F72E9E",
+				"0D7B30241999766618100D96",
 				"115C25DFEC7F72AC1F39DF52",
 				"8FF09E0B046FC2A0EA21FAAB",
 				"BEA80DC9740825FEA3E3264C",
@@ -50397,6 +50439,8 @@
 				"03E0D820E9312EC41927741E",
 				"9BA4B2B4DA9F4E903CC14A87",
 				"A5982C4643AB55FD6A887484",
+				"FF5126DD7045AF77C936A636",
+				"43802120583EEE965284C02D",
 				"28BA77BA01D98AE9EFF6B955",
 				"4C8710312D5D181017B52A28",
 				"32D11EDC31E47446795200F7",
@@ -51282,6 +51326,7 @@
 				"BD150DAA6659DADE88518104",
 				"F92838D28953FB7AF79762B1",
 				"BC18A3EE139676150A026DB8",
+				"16F0ADD681515D79AD5019F8",
 				"CE37526100C122A03B54F458",
 				"AD213A9B0ECC39FC6C53E6BF",
 				"D91C0BD0865E8F168C12FE7A",
@@ -51575,6 +51620,8 @@
 				"33E096726DB61E7014BF0E98",
 				"05EFA7BA68A026505FCC379B",
 				"2D2CD094CE98AC78B2ABC185",
+				"433CCBD810E04B6B38B0748A",
+				"7B88ED7A44AE869C0A449482",
 				"CB6BC0B66D5D1C663CD8C71E",
 				"4A68ACBF64C0E5225FAE4F5F",
 				"33E2B2C7D4D0B77855D63993",
@@ -55854,6 +55901,8 @@
 				"C9B1BE3F8FD1F6BEC6119DDC",
 				"DB62867E7140390FD6160B22",
 				"153C479832ED7E0FC147B101",
+				"E4DC14780460CCDC8474A1B3",
+				"1643B2F907E2154DDCC691C9",
 				"CD176C4B10CB092141A3A246",
 				"44991F4F9953587EB62C1998",
 				"78AC472F497EC9F85AC5A265",
@@ -62644,6 +62693,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "BC18A3EE139676150A026DB8";
 		};
+		"16F0ADD681515D79AD5019F8" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUnitTests/ApplePassAppTests.swift";
+			"sourceTree" = "<group>";
+		};
+		"060A607A81A562165987775F" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "16F0ADD681515D79AD5019F8";
+		};
 		"CE37526100C122A03B54F458" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -65602,6 +65661,7 @@
 				"AF9ABEB1BC1D015D5988ACB7",
 				"6B5CFFF06ACC156F18DEBC89",
 				"93640BEE54C6D19440F43820",
+				"060A607A81A562165987775F",
 				"0CA8B414E03E7CAED805D501",
 				"E953F4682F9F15306E17521B",
 				"53F8CD40040F205C2279C387",
