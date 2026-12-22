@@ -89,7 +89,7 @@ struct T2LegalCatalogTests {
         let phone = "15229020419"
         for document in Self.documents {
             #expect(document.sections.contains { $0.body.contains(phone) }, "\(document.type)")
-            #expect((document.intro + document.sections.map(\.body).joined()).contains("西安吾令文化传媒有限公司"))
+            #expect((document.intro + document.sections.map(\.body).joined()).contains("【公司中文全称待填】"))
         }
     }
 

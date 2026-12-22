@@ -126,7 +126,7 @@ The description names features by what the voice table and the shipped screens c
 | Support contact (email or phone, for App Review) | OWNER-TO-PROVIDE. PROPOSED: 客服电话 15229020419, the number the MP privacy/agreement texts and the app's About page already publish (`Core/SettingsSourceLegalCatalog.swift:27`, `Core/SettingsAboutContracts.swift:36`). |
 | Terms of use / EULA link | OWNER-TO-PROVIDE. PROPOSED: Apple's standard EULA, unless the owner hosts the MP `pages/agreement` 用户服务协议 text and links it. |
 | China ICP filing number | OWNER-TO-PROVIDE. No public evidence; never invented. |
-| Copyright line | OWNER-TO-PROVIDE. PROPOSED: `2026 西安吾令文化传媒有限公司`, the operator named in the MP agreement and privacy texts (运营主体). |
+| Copyright line | OWNER-TO-PROVIDE. PROPOSED: `2026 Shanghai Chengyin Technology Co., Ltd.`, the operator (owner, 2026-12-22) and the App Store seller. |
 | Demo account for App Review (if the reviewer must sign in) | OWNER-TO-PROVIDE, created outside this repo; never committed |
 
 `https://www.chengyinhub.com/prod-api/` is the reviewed China API base URL (`Config/China.Production.xcconfig`). It is an API build input, not a privacy-policy or support URL.
