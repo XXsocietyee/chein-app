@@ -509,10 +509,10 @@ private func tempRoot() -> URL {
 }
 
 private final class Studio2EditorFakeTemplates: Studio2TemplatesData {
-    var calls: [Studio2TemplateList] = []
-    func studio2Templates(_ list: Studio2TemplateList) async -> CheinLoad<[Studio2GameRef]> {
-        calls.append(list)
-        return .loaded(list == .mine ? [Studio2GameRef(templateID: 1, title: "我的")] : [])
+    var calls = 0
+    func studio2Templates() async -> CheinLoad<[Studio2GameRef]> {
+        calls += 1
+        return .loaded([Studio2GameRef(templateID: 1, title: "我的")])
     }
 }
 

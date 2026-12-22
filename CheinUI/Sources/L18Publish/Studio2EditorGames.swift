@@ -3,7 +3,7 @@ import CheinRoute
 import SwiftUI
 
 // studio2-editor · the 玩法 block. A story never edits a gameplay template (owner, 22 Dec): a chapter picks one of
-// the author's own or saved templates, and 创建玩法 opens the games section's own editor.
+// the author's own templates (我的模板), and 创建玩法 opens the games section's own editor.
 
 private func s2c(_ zh: String, _ en: String) -> CheinCopy { CheinCopy(zh: zh, en: en) }
 
@@ -53,11 +53,10 @@ enum Studio2EditorGames {
     }
 }
 
-/// The two lists for the sheet, per account. An account change drops both lists and any running request.
+/// 我的模板 for the sheet, per account. An account change drops the list and any running request.
 @MainActor
 final class Studio2EditorGameList: ObservableObject {
     @Published private(set) var mine: CheinLoad<[Studio2GameRef]> = .loading
-    @Published private(set) var saved: CheinLoad<[Studio2GameRef]> = .loading
     @Published private(set) var signedOut = false
     private(set) var account: String?
     private var task: Task<Void, Never>?
@@ -68,7 +67,6 @@ final class Studio2EditorGameList: ObservableObject {
             task?.cancel()
             task = nil
             mine = .loading
-            saved = .loading
             self.account = account
         }
         guard let account else {
@@ -78,36 +76,24 @@ final class Studio2EditorGameList: ObservableObject {
         signedOut = false
         task?.cancel()
         guard let source else {
-            if let sample {
-                mine = .loaded(sample)
-                saved = .empty
-            } else {
-                mine = .failed(message: "")
-                saved = .failed(message: "")
-            }
+            mine = sample.map { CheinLoad.loaded($0) } ?? .failed(message: "")
             return
         }
         mine = .loading
-        saved = .loading
         task = Task { [weak self] in
-            let mine = await source.studio2Templates(.mine)
+            let mine = await source.studio2Templates()
             guard !Task.isCancelled, let self, self.account == account else { return }
             self.mine = mine
-            let saved = await source.studio2Templates(.saved)
-            guard !Task.isCancelled, self.account == account else { return }
-            self.saved = saved
         }
     }
 
     var failed: Bool {
         if case .failed = mine { return true }
-        if case .failed = saved { return true }
         return false
     }
 
     var loading: Bool {
         if case .loading = mine { return true }
-        if case .loading = saved { return true }
         return false
     }
 
@@ -187,7 +173,7 @@ struct Studio2EditorGameRow: View {
     }
 }
 
-/// 玩法模板: 我的模板 (with 创建玩法 first) and 收藏. 取消 leading, 确定 trailing and off until a new choice.
+/// 玩法模板: one list, 我的模板, with 创建玩法 first. 取消 leading, 确定 trailing and off until a new choice.
 struct Studio2EditorGamePicker: View {
     var pick: Studio2EditorGamePick
     @ObservedObject var list: Studio2EditorGameList
@@ -251,8 +237,7 @@ struct Studio2EditorGamePicker: View {
             }
         } else {
             let mine = Studio2EditorGameList.rows(list.mine)
-            let saved = Studio2EditorGameList.rows(list.saved)
-            let searching = mine.count + saved.count > Studio2EditorGames.searchThreshold
+            let searching = mine.count > Studio2EditorGames.searchThreshold
             let lists = List {
                 Section(s2c("我的模板", "My templates").text(lang)) {
                     Button { pushed = L18Route("template-editor", params: ["from": "story"]) } label: {
@@ -269,9 +254,6 @@ struct Studio2EditorGamePicker: View {
                     }
                     .buttonStyle(.plain)
                     rows(list.mine, Studio2EditorGames.filter(mine, query: query))
-                }
-                Section(s2c("收藏", "Saved").text(lang)) {
-                    rows(list.saved, Studio2EditorGames.filter(saved, query: query))
                 }
             }
             .listStyle(.insetGrouped)
