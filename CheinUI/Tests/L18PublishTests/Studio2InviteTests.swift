@@ -270,6 +270,48 @@ private final class Studio2InviteCountingSource: Studio2InviteSource {
     #expect(valid.phase == .unusable) // the server's one answer for wrong, expired or withdrawn
 }
 
+// MARK: a slow refresh never puts an old code back
+
+@MainActor
+private final class Studio2InviteSlowSource: Studio2InviteSource {
+    var reads = 0
+    var code = "7K2M9Q"
+    let ends = Date().addingTimeInterval(86_400)
+    func lobby(draftID: String) async -> Studio2InviteLoad<Studio2InviteLobby> {
+        reads += 1
+        let answer = Studio2InviteLobby(storyTitle: "雨夜的来信", version: 4, author: author, code: code, expiresAt: ends, friends: [qiao])
+        if reads > 1 { try? await Task.sleep(for: .milliseconds(300)) } // the refresh is slow and answers with what it read
+        return .loaded(answer)
+    }
+    func arrivals(code: String) -> AsyncStream<Studio2InviteFriend> { AsyncStream { $0.finish() } }
+    func withdraw(code: String) async -> Bool { true }
+    func renew(draftID: String) async -> Studio2InviteRenewal? {
+        code = "4XT8PN"
+        return Studio2InviteRenewal(code: code, expiresAt: ends.addingTimeInterval(60))
+    }
+    func start(draftID: String) async -> Bool { false }
+    func invitation(code: String) async -> Studio2InviteLoad<Studio2InviteInvitation> { .notOpen }
+    func join(code: String) async -> Studio2InviteJoinResult { .notOpen }
+    func leave(code: String) async -> Bool { false }
+}
+
+@MainActor
+@Test func studio2InviteSlowRefreshDoesNotUndoANewCode() async {
+    let source = Studio2InviteSlowSource()
+    let model = Studio2InviteModel(draftID: "d1", state: "iv-one", source: source)
+    await model.load()
+    #expect(model.lobby?.code == "7K2M9Q")
+    let refresh = Task { await model.refresh() } // reads 7K2M9Q, answers late
+    try? await Task.sleep(for: .milliseconds(50))
+    await model.withdraw()
+    await model.renew() // 换一个新码 while the read is on its way
+    #expect(model.lobby?.code == "4XT8PN")
+    await refresh.value
+    #expect(model.lobby?.code == "4XT8PN") // the older answer is dropped
+    #expect(model.lobby?.withdrawn == false)
+    model.stop()
+}
+
 // MARK: the real build shows nothing made up
 
 @MainActor

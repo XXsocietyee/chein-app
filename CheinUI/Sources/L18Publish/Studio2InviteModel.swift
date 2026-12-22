@@ -443,6 +443,9 @@ final class Studio2InviteModel: ObservableObject {
     private let source: any Studio2InviteSource
     private var listening: Task<Void, Never>?
     private var clock: Task<Void, Never>?
+    /// Bumped by every change the author makes to the code (收回, 延长, 换一个新码), so an older read cannot put
+    /// the old code back on the card.
+    private var edits = 0
 
     /// Withdrawn or run out: copy, QR and share are off, and the one action is 换一个新码.
     var isDead: Bool { lobby?.isDead(now: now) ?? false }
@@ -474,7 +477,8 @@ final class Studio2InviteModel: ObservableObject {
     /// the group is read again (quietly: the card stays on screen; a failed read keeps what is shown).
     func refresh() async {
         guard phase == .ready, !working, !starting else { return }
-        if case .loaded(let value) = await source.lobby(draftID: draftID) {
+        let asked = edits
+        if case .loaded(let value) = await source.lobby(draftID: draftID), asked == edits, !working {
             lobby = value
             now = Date()
             if isDead { flipped = false }
@@ -533,6 +537,7 @@ final class Studio2InviteModel: ObservableObject {
     func withdraw() async {
         guard let code = lobby?.code, lobby?.withdrawn == false, !working else { return }
         working = true
+        edits += 1
         defer { working = false }
         if await source.withdraw(code: code) {
             lobby?.withdraw()
@@ -547,6 +552,7 @@ final class Studio2InviteModel: ObservableObject {
     func renew() async {
         guard let before = lobby, !working else { return }
         working = true
+        edits += 1
         defer { working = false }
         let dead = before.isDead(now: Date())
         if let renewal = await source.renew(draftID: draftID), lobby?.apply(renewal, now: Date()) == true {
