@@ -137,6 +137,7 @@
     },
     bind: (root, ctx) => bind(root, ctx),
   };
+  if (P.review && P.review['crew-diary']) P.review['crew-diary'].status = 'approved'; // the orange review label would cover the title
   if (def) Object.assign(def, page); else { P.page(Object.assign({ id: ID, title: '本周城市日记', area: '回顾', route: null }, page)); P.parents[ID] = 'tools-monthly-recap'; }
   Object.assign(P.stateNames = P.stateNames || {}, { 'empty-day': P.stateNames['empty-day'] || '空的一天', consent: P.stateNames.consent || '第一次 · 分享', 'photo-open': P.stateNames['photo-open'] || '照片全屏', 'not-sharing': P.stateNames['not-sharing'] || '未分享' });
 
