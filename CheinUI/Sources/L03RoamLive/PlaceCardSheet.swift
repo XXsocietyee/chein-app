@@ -36,6 +36,7 @@ public struct PlaceCardSheet: View {
     @State private var favouriteBusy = false
     @State private var favouriteHaptic = 0
     @State private var favouriteFailed = 0
+    @State private var favouriteError = false
     @State private var routeMenu = false
     @State private var amapInstalled = false
     @State private var camera: MapCameraPosition
@@ -157,7 +158,7 @@ public struct PlaceCardSheet: View {
             : AnyLayout(HStackLayout(spacing: PlaceCardMetric.buttonGap))
     }
 
-    private var buttons: some View {
+    @ViewBuilder private var buttons: some View {
         stackLayout {
             Button { routeMenu = true } label: {
                 PlaceCardButtonLabel(symbol: "arrow.turn.up.right", title: PlaceCardText.route.text(lang), primary: true)
@@ -183,6 +184,15 @@ public struct PlaceCardSheet: View {
         .buttonStyle(PlaceCardPressStyle(reduceMotion: reduceMotion))
         .padding(.horizontal, PlaceCardMetric.side)
         .padding(.top, PlaceCardMetric.buttonTop)
+        if favouriteError {
+            // Status next to its button (R10); red only for errors.
+            Text(PlaceCardText.saveFailed.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.destructive)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, PlaceCardMetric.side)
+                .padding(.top, PlaceCardMetric.buttonGap)
+        }
     }
 
     private var showsFavourite: Bool {
@@ -199,13 +209,16 @@ public struct PlaceCardSheet: View {
         }
         guard let poi = place.poiID, let data = CheinData.resolve(PlaceCardFavouriteData.self), !favouriteBusy else { return }
         favouriteBusy = true
+        favouriteError = false
         Task { @MainActor in
             defer { favouriteBusy = false }
             do {
                 favourited = try await data.toggle(poiID: poi)
                 if favourited { favouriteHaptic += 1 }
             } catch {
+                favouriteError = true
                 favouriteFailed += 1
+                AccessibilityNotification.Announcement(PlaceCardText.saveFailed.text(lang)).post()
             }
         }
     }

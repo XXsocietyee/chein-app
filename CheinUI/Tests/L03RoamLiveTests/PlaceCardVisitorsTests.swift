@@ -11,7 +11,7 @@ import Testing
 }
 
 @Test func visitorsKeepAtMostFiveWebFaces() {
-    let urls = (1...7).compactMap { URL(string: "https://example.invalid/\($0).jpg") } + [URL(string: "file:///tmp/x.jpg")!]
+    let urls = (1...7).compactMap { URL(string: "https://example.invalid/\($0).jpg") } + [URL(string: "file:///tmp/x.jpg")!, URL(string: "http://example.invalid/plain.jpg")!]
     let visitors = PlaceCardVisitors(faces: urls.reversed(), total: 12)
     #expect(visitors?.faces.count == 5)
     #expect(visitors?.faces.allSatisfy { $0.scheme == "https" } == true)

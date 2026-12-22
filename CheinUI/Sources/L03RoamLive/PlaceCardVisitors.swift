@@ -13,7 +13,7 @@ extension PlaceCardPlace.Key {
     public static let roam = "roam"
 }
 
-/// What the module draws: http(s) faces (at most five) and the server's total.
+/// What the module draws: https faces (at most five; iOS blocks plain http) and the server's total.
 public struct PlaceCardVisitors: Equatable, Sendable {
     public static let faceMax = 5
     public let faces: [URL]
@@ -22,7 +22,7 @@ public struct PlaceCardVisitors: Equatable, Sendable {
     /// Nil for 0 people (or a negative total): no module.
     public init?(faces: [URL], total: Int) {
         guard total > 0 else { return nil }
-        self.faces = Array(faces.filter { $0.scheme == "https" || $0.scheme == "http" }.prefix(Self.faceMax))
+        self.faces = Array(faces.filter { $0.scheme == "https" }.prefix(Self.faceMax))
         self.total = total
     }
 
