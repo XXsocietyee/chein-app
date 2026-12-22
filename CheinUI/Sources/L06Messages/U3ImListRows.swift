@@ -416,7 +416,8 @@ struct U3ImListInviteSheet: View {
                     if canAnswer && !invite.sent && invite.status == .pending {
                         HStack(spacing: 10) {
                             CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary, haptic: .light) { answer(false); dismiss() }
-                            CheinButton(CheinCopy(zh: "接受合作", en: "Accept").text(lang), haptic: .success) { answer(true); dismiss() }
+                            // Light at the tap; the success haptic comes with the confirmed answer (`finish` in the page).
+                            CheinButton(CheinCopy(zh: "接受合作", en: "Accept").text(lang), haptic: .light) { answer(true); dismiss() }
                         }
                     }
                 }
