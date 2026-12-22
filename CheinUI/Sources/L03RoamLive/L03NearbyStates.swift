@@ -138,9 +138,10 @@ struct L03NearbyDropdown: View {
             ForEach(options.indices, id: \.self) { index in
                 Button { onPick(index) } label: {
                     HStack(spacing: L03Measure.tight) {
+                        // Reference roam-nearby@filter: muted footnote options (rows keep the 44 pt hit height).
                         Text(options[index].0.text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .l03Fit()
                         Spacer(minLength: L03Measure.tight)
                         Text("\(options[index].1)")
@@ -215,8 +216,23 @@ struct L03NearbyViewfinder: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, 18)
         }
-        .clipShape(CheinRadius.continuous(full ? 0 : 22))
-        .shadow(color: CheinColor.ground.opacity(full ? 0 : 0.7), radius: 22, y: 18)
+        .modifier(L03ViewfinderFrame(full: full))
+    }
+}
+
+/// The inset viewfinder is a rounded card with a shadow; `.xcxn-cam.full` is full-bleed, so nothing clips it to the
+/// safe area (reference roam-nearby@cam-full).
+private struct L03ViewfinderFrame: ViewModifier {
+    let full: Bool
+
+    func body(content: Content) -> some View {
+        if full {
+            content
+        } else {
+            content
+                .clipShape(CheinRadius.continuous(22))
+                .shadow(color: CheinColor.ground.opacity(0.7), radius: 22, y: 18)
+        }
     }
 }
 

@@ -464,9 +464,17 @@ struct RoamNearbyPage: View {
     }
 
     private var corners: some View {
-        HStack(spacing: L03Measure.tight) {
-            corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
-            // `.xcxn-head`: the result count beside the range control.
+        VStack(alignment: .leading, spacing: L03Measure.tight) {
+            HStack(spacing: L03Measure.tight) {
+                corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
+                Spacer(minLength: 0)
+                corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
+                Spacer(minLength: 0)
+                corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
+                    chrome.go(CheinLink.to("my-teams"))
+                }
+            }
+            // `.xcxn-head`: the result count on its own row under the corner buttons (reference roam-nearby@teams).
             Text(stripHeader)
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -474,12 +482,6 @@ struct RoamNearbyPage: View {
                 .padding(.horizontal, CheinRadius.s)
                 .frame(minHeight: 29)
                 .background(CheinColor.ground.opacity(0.88), in: Capsule())
-            Spacer(minLength: 0)
-            corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-            Spacer(minLength: 0)
-            corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
-                chrome.go(CheinLink.to("my-teams"))
-            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -543,15 +545,17 @@ struct RoamNearbyPage: View {
 
     private func teamCard(_ team: L03Team) -> some View {
         L03Picture(team.cover)
-            .frame(width: 320, height: 139)
+            .frame(width: 350, height: 139)
             .overlay {
                 LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: CheinColor.ground.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L03Text.themeTeam.text(lang))
+                    // Reference `.xcxn-card b`: the seats badge (3/4); a team without a known capacity keeps 主题队伍.
+                    Text(team.capacity.map { "\(team.faces)/\($0)" } ?? L03Text.themeTeam.text(lang))
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(L03MapInk.teamBadge)
+                        .monospacedDigit()
                     Text(team.name.text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -593,11 +597,14 @@ struct RoamNearbyPage: View {
                     Capsule()
                         .fill(CheinColor.textTertiary)
                         .frame(width: CheinSpace.sectionTop, height: L03Measure.tight / 2)
-                    Text(expanded ? L03Text.pullDown.text(lang) : L03Text.swipeUp.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .l03Fit()
+                    // Reference roam-nearby@list-empty: the open list shows the grabber only.
+                    if !expanded {
+                        Text(L03Text.swipeUp.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .l03Fit()
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
@@ -610,9 +617,18 @@ struct RoamNearbyPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
-        .padding(.horizontal, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
+        .background {
+            // The open list is an opaque full-bleed panel (reference roam-nearby@list-empty); the peek stays glass.
+            if expanded {
+                UnevenRoundedRectangle(topLeadingRadius: CheinRadius.l, topTrailingRadius: CheinRadius.l, style: .continuous)
+                    .fill(CheinColor.ground)
+                    .ignoresSafeArea(edges: .bottom)
+            } else {
+                CheinRadius.continuous(CheinRadius.l).fill(.ultraThinMaterial)
+            }
+        }
+        .padding(.horizontal, expanded ? 0 : CheinRadius.s)
+        .padding(.bottom, expanded ? 0 : CheinSpace.side)
     }
 
     /// The dock follows the finger between 40 % and 62 % and snaps by velocity (prototype grabber).
@@ -988,6 +1004,7 @@ struct RoamNearbyPage: View {
         )
         if full {
             finder
+                .ignoresSafeArea()
         } else {
             finder
                 .frame(height: 360)
