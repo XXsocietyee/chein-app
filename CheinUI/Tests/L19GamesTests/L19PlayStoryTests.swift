@@ -11,6 +11,16 @@ import Testing
         #expect(L19ChapterNarration(id: 1, title: "", rawURL: nil) == nil)
     }
 
+    /// The length, when known before playing, lets the bar show 2:40 and the position line at once (phone A2 `.nar`).
+    @Test @MainActor func narrationKeepsAUsableLength() throws {
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a")?.seconds == nil)
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: 160)?.seconds == 160)
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: 0)?.seconds == nil)
+        #expect(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: .nan)?.seconds == nil)
+        let narration = try #require(L19ChapterNarration(id: 1, title: "", rawURL: "https://example.com/a.m4a", seconds: 160))
+        #expect(L19NarrationPlayer(narration: narration).duration == 160)
+    }
+
     @Test func stationFindsItsChapterNarration() throws {
         let narration = try #require(L19ChapterNarration(id: 7, title: "第二章", rawURL: "https://example.com/7.m4a"))
         let inChapter = L19PlayStation(id: 1, name: "", address: "", story: "", passed: "", done: false, locked: false, lockReason: nil, chapterID: 7)
