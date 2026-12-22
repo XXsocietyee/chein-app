@@ -213,7 +213,9 @@ struct L17TopicsPage: View {
         case "topic-tickets":
             L17TopicTickets(session: $session)
         case "my-templates":
+            if U3MyProjectsTemplatesGate.enabled { U3MyProjectsTemplatesRedirect(session: $session) } else {
             L17MyTemplates(session: $session)
+            }
         default:
             CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
         }

@@ -1,0 +1,335 @@
+import AVFoundation
+import CheinDesign
+import Combine
+import SwiftUI
+#if os(iOS)
+import MediaPlayer
+import UIKit
+#endif
+
+// ui-1 play-story, phone A2 (design/ui1-1222 `ui1-play/index.html` · 这一章的旁白).
+// The chapter's own recording (`audioUrl`). The bar exists only when the chapter has a URL. It starts only when the
+// player taps (owner: never autoplay, no background music). AVPlayer, `.playback` + `.spokenAudio`; an interruption
+// pauses and never resumes by itself; lock screen play / pause / position; speeds 1×, 1.25×, 1.5×; it stops when the
+// chapter closes; one player at a time. No sentence highlighting: the server sends no sentence times.
+// No background audio mode is added to Info.plist (listed in the PR under "Needs a decision").
+
+/// One chapter recording as the page needs it. Only an https URL is kept; anything else means "no bar".
+public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let title: String
+    public let url: URL
+
+    public init?(id: Int, title: String, rawURL: String?) {
+        guard let raw = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+              let url = URL(string: raw), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
+        self.id = id
+        self.title = title
+        self.url = url
+    }
+}
+
+/// The one narration player of the app. A new chapter's `play` stops the previous one first.
+@MainActor final class L19NarrationPlayer: ObservableObject {
+    static let rates: [Float] = [1, 1.25, 1.5]
+    /// One player at a time.
+    private static weak var current: L19NarrationPlayer?
+
+    @Published private(set) var playing = false
+    @Published private(set) var position: Double = 0
+    @Published private(set) var duration: Double?
+    @Published private(set) var rate: Float = 1
+    @Published private(set) var failed = false
+
+    let narration: L19ChapterNarration
+    private var player: AVPlayer?
+    private var timeObserver: Any?
+    /// Observers of the current item; dropped with it.
+    private var itemObservers: [NSObjectProtocol] = []
+    private var statusObservation: NSKeyValueObservation?
+    /// The audio session interruption observer and the lock screen commands; kept until `stop`.
+    private var sessionObservers: [NSObjectProtocol] = []
+    private var commandTargets: [Any] = []
+
+    init(narration: L19ChapterNarration) {
+        self.narration = narration
+    }
+
+    func toggle() { playing ? pause() : play() }
+
+    func play() {
+        if Self.current !== self { Self.current?.stop() }
+        Self.current = self
+        // A failed item never plays again: start over with a new one. `failed` also covers an item that failed while
+        // playing (FailedToPlayToEndTime), whose status can still read .readyToPlay.
+        let wasFailed = failed
+        failed = false
+        activateSession()
+        if wasFailed || player?.currentItem?.status == .failed { discardPlayer() }
+        installSessionObservers()
+        let player = self.player ?? makePlayer()
+        player.playImmediately(atRate: rate)
+        playing = true
+        publishNowPlaying()
+    }
+
+    func pause() {
+        player?.pause()
+        playing = false
+        publishNowPlaying()
+    }
+
+    func seek(to seconds: Double) {
+        let target = max(0, min(seconds, duration ?? seconds))
+        position = target
+        player?.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        publishNowPlaying()
+    }
+
+    func cycleRate() {
+        let index = Self.rates.firstIndex(of: rate) ?? 0
+        rate = Self.rates[(index + 1) % Self.rates.count]
+        if playing { player?.rate = rate }
+        publishNowPlaying()
+    }
+
+    /// The chapter closed: release everything, the lock screen controls included.
+    func stop() {
+        discardPlayer()
+        playing = false
+        position = 0
+        sessionObservers.forEach(NotificationCenter.default.removeObserver)
+        sessionObservers.removeAll()
+        removeRemoteCommands()
+        #if os(iOS)
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
+        if Self.current === self { Self.current = nil }
+    }
+
+    private func makePlayer() -> AVPlayer {
+        let item = AVPlayerItem(url: narration.url)
+        let player = AVPlayer(playerItem: item)
+        self.player = player
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
+            Task { @MainActor in self?.tick(time, item: item) }
+        }
+        let center = NotificationCenter.default
+        itemObservers.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.playing = false
+                self?.seek(to: 0)
+            }
+        })
+        itemObservers.append(center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.fail() }
+        })
+        // An item that never loads (404, unreadable file) only reports through its status.
+        statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in self?.fail() }
+        }
+        return player
+    }
+
+    private func fail() {
+        failed = true
+        playing = false
+        player?.pause()
+        publishNowPlaying()
+    }
+
+    /// Drops the player and its item (and their observers); the next `play` builds a new item.
+    private func discardPlayer() {
+        player?.pause()
+        if let timeObserver { player?.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        statusObservation?.invalidate()
+        statusObservation = nil
+        itemObservers.forEach(NotificationCenter.default.removeObserver)
+        itemObservers.removeAll()
+        player = nil
+        duration = nil
+        position = 0
+    }
+
+    private func installSessionObservers() {
+        guard sessionObservers.isEmpty else { return }
+        #if os(iOS)
+        // An interruption (a call, another app) pauses. We never resume by ourselves, even with `.shouldResume`.
+        sessionObservers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
+            guard began else { return }
+            Task { @MainActor in self?.pause() }
+        })
+        #endif
+        if commandTargets.isEmpty { installRemoteCommands() }
+    }
+
+    private func tick(_ time: CMTime, item: AVPlayerItem) {
+        // A tick queued before `stop()` / a new item must not put the chapter back on the lock screen.
+        guard player?.currentItem === item else { return }
+        let seconds = time.seconds
+        if seconds.isFinite { position = seconds }
+        let total = item.duration.seconds
+        if total.isFinite, total > 0, duration != total {
+            duration = total
+            publishNowPlaying()
+        }
+        if playing, player?.rate == 0, player?.timeControlStatus == .paused { playing = false }
+    }
+
+    private func activateSession() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio)
+        try? session.setActive(true)
+        #endif
+    }
+
+    private func installRemoteCommands() {
+        #if os(iOS)
+        let center = MPRemoteCommandCenter.shared()
+        commandTargets.append(center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.play() }
+            return .success
+        })
+        commandTargets.append(center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        })
+        commandTargets.append(center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.toggle() }
+            return .success
+        })
+        commandTargets.append(center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            let target = event.positionTime
+            Task { @MainActor in self?.seek(to: target) }
+            return .success
+        })
+        #endif
+    }
+
+    private func removeRemoteCommands() {
+        #if os(iOS)
+        let center = MPRemoteCommandCenter.shared()
+        for target in commandTargets {
+            center.playCommand.removeTarget(target)
+            center.pauseCommand.removeTarget(target)
+            center.togglePlayPauseCommand.removeTarget(target)
+            center.changePlaybackPositionCommand.removeTarget(target)
+        }
+        #endif
+        commandTargets.removeAll()
+    }
+
+    private func publishNowPlaying() {
+        #if os(iOS)
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: narration.title,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? Double(rate) : 0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+        ]
+        if let duration { info[MPMediaItemPropertyPlaybackDuration] = duration }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        #endif
+    }
+}
+
+/// The bar at the bottom of a chapter (phone A2 `.nar`): play / pause, 听这一章 + time, a position slider, speed.
+/// Draw it only when the chapter has a narration; the caller passes nil otherwise and nothing is drawn.
+struct L19NarrationBar: View {
+    let narration: L19ChapterNarration
+    @StateObject private var player: L19NarrationPlayer
+    @Environment(\.cheinLang) private var lang
+    @State private var scrub: Double?
+
+    init(narration: L19ChapterNarration) {
+        self.narration = narration
+        _player = StateObject(wrappedValue: L19NarrationPlayer(narration: narration))
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: player.toggle) {
+                Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: 48, height: 48)
+                    .background(CheinColor.primaryFill, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(player.playing ? L19NarrationCopy.pause.text(lang) : L19NarrationCopy.play.text(lang))
+            .sensoryFeedback(.selection, trigger: player.playing)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    L19Text(text: L19NarrationCopy.listen.text(lang), style: .subhead, weight: .semibold)
+                    Spacer(minLength: 8)
+                    Text(timeText)
+                        .font(.chein(.caption))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                if let duration = player.duration {
+                    Slider(value: Binding(get: { scrub ?? player.position }, set: { scrub = $0 }), in: 0...duration) { editing in
+                        if !editing, let value = scrub {
+                            player.seek(to: value)
+                            scrub = nil
+                        }
+                    }
+                    .tint(CheinColor.textPrimary)
+                    .accessibilityLabel(L19NarrationCopy.position.text(lang))
+                    .accessibilityValue("\(Self.clock(player.position)) / \(Self.clock(duration))")
+                }
+                if player.failed {
+                    L19Text(text: L19NarrationCopy.failed.text(lang), style: .caption, color: CheinColor.destructive)
+                }
+            }
+            Button(action: player.cycleRate) {
+                Text(Self.rateText(player.rate))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L19NarrationCopy.speed.text(lang))
+            .accessibilityValue(Self.rateText(player.rate))
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 16)
+        .padding(.vertical, 9)
+        .background(CheinColor.raised, in: Capsule())
+        .padding(.horizontal, 12)
+        .onDisappear { player.stop() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("play.story.narration")
+    }
+
+    private var timeText: String {
+        guard let duration = player.duration else { return "" }
+        return player.position > 0 ? "\(Self.clock(player.position)) / \(Self.clock(duration))" : Self.clock(duration)
+    }
+
+    static func clock(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        return "\(total / 60):" + String(format: "%02d", total % 60)
+    }
+
+    static func rateText(_ rate: Float) -> String {
+        rate == 1 ? "1×" : (rate == 1.5 ? "1.5×" : "1.25×")
+    }
+}
+
+enum L19NarrationCopy {
+    static let listen = CheinCopy(zh: "听这一章", en: "Listen to this chapter")
+    static let play = CheinCopy(zh: "播放旁白", en: "Play narration")
+    static let pause = CheinCopy(zh: "暂停旁白", en: "Pause narration")
+    static let speed = CheinCopy(zh: "播放速度", en: "Playback speed")
+    static let position = CheinCopy(zh: "播放位置", en: "Position")
+    static let failed = CheinCopy(zh: "录音暂时放不了", en: "The recording can’t play right now")
+}

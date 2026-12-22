@@ -27,8 +27,11 @@ class WidgetSignOutClearTests(unittest.TestCase):
     def test_the_owner_change_clears_widgets_and_cards(self):
         publisher = read('App/QuestWidgetBoardPublisher.swift').split('static func ownerChanged', 1)[1].split('// MARK:', 1)[0]
         for call in ('QuestWidgetStore.clearAccountValues()', 'QuestLiveActivityCenter.shared.accountChanged()',
-                     'QuestPlanActivityCenter.shared.accountChanged()'):
+                     'QuestPlanActivityCenter.shared.accountChanged()', 'CityIslandModel.shared.accountChanged()'):
             self.assertIn(call, publisher)
+        island = read('App/CityIslandModel.swift').split('func accountChanged()', 1)[1].split('\n    }\n', 1)[0]
+        for call in ('alert = nil', 'endRoute()', 'endGuide()', 'refresh()'):
+            self.assertIn(call, island)
 
     def test_every_stored_section_is_cleared(self):
         board = read('Core/QuestWidgetBoard.swift')

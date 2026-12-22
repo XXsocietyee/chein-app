@@ -243,17 +243,19 @@ struct RoamSessionPage: View {
                 .buttonStyle(L03PressStyle())
                 .accessibilityLabel((live.challengeAccepted || shown == "challenge" ? L03Text.challengeOn : L03Text.challenge).text(lang))
                 .disabled(shown == "approx")
-                Button { mode = "event" } label: {
-                    Text(L03Text.festival.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinRadius.s)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background { chipBackground }
+                if CheinData.samplesAllowed {
+                    Button { mode = "event" } label: {
+                        Text(L03Text.festival.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinRadius.s)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background { chipBackground }
+                    }
+                    .buttonStyle(L03PressStyle())
+                    .disabled(shown == "approx")
                 }
-                .buttonStyle(L03PressStyle())
-                .disabled(shown == "approx")
                 Button { openSheet(.list) } label: {
                     Label(L03Text.list.text(lang), systemImage: "line.3.horizontal.decrease")
                         .font(.chein(.footnote, weight: .semibold))
@@ -328,7 +330,8 @@ struct RoamSessionPage: View {
         case "bg-denied": backgroundCard
         case "approx": approxCard
         case "challenge": challengeCard
-        case "event": eventCard
+        case "event":
+            if CheinData.samplesAllowed { eventCard }
         case "reward": rewardCard
         case "nearby": nearbyCard
         default: EmptyView()

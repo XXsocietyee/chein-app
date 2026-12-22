@@ -483,7 +483,6 @@ enum L13Copy {
     static let visitOff = CheinCopy(zh: "到店立减10元", en: "10 off when you visit")
     static let coffeeCoupon = CheinCopy(zh: "外滩夜行咖啡券", en: "Bund night-walk coffee coupon")
     static let newCustomerOff = CheinCopy(zh: "新客立减", en: "New-customer discount")
-    static let overFifty = CheinCopy(zh: "满 50 元可用", en: "Usable on orders over ¥50")
     static let noDescription = CheinCopy(zh: "未填写说明", en: "No description")
     static let platformVoided = CheinCopy(zh: "平台已手动失效", en: "Manually voided by the platform")
     static let inStock = CheinCopy(zh: "库存数", en: "In stock")

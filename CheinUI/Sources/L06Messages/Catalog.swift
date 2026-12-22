@@ -14,7 +14,7 @@ public enum L06Messages {
         CheinPageSpec(id: "social-privacy", title: "私信与帖文隐私", states: ["normal"]),
         CheinPageSpec(id: "channel-create", title: "新建群聊", states: ["normal", "empty", "submitting", "success", "failed", "signed-out"]),
         CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out"]),
-        CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "loading", "error", "no-permission", "signed-out"]),
+        CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "admin", "small-group", "loading", "error", "no-permission", "signed-out"]),
         CheinPageSpec(id: "post-detail", title: "帖文", states: ["normal", "no-media", "long-value", "loading", "error", "gone", "missing", "closed", "empty", "comments-empty", "comments-error", "signed-out"]),
         CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"])
     ]
@@ -223,8 +223,8 @@ private struct L06RouteStack: View {
         case "blocked-users": BlockedUsersView(state: route.state)
         case "social-privacy": SocialPrivacyView()
         case "channel-create": ChannelCreateView(state: route.state)
+        case "channel-info": U3ChannelInfoView(state: route.state)
         case "channel-chat": L06ChatView(kind: .room, route: route)
-        case "channel-info": ChannelInfoView(state: route.state)
         case "post-detail": PostDetailView(state: route.state, context: route.params)
         case "post-compose": PostComposeView(route: route)
         default:

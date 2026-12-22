@@ -453,7 +453,7 @@
     },
     "App/MPGap/PlayRoam/PlayToolsAndLeadSheetView.swift": {
       "default_list_form": 2,
-      "untinted_toggle": 3
+      "untinted_toggle": 1
     },
     "App/MPGap/PlayRoam/RoamSessionToolsSheetView.swift": {
       "default_list_form": 3,
@@ -1406,13 +1406,13 @@
       "bordered_button": 1
     }
   },
-  "files_scanned": 2724,
+  "files_scanned": 2776,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 722,
+  "total": 720,
   "totals": {
     "bordered_button": 5,
     "default_list_form": 447,
@@ -1420,6 +1420,6 @@
     "segmented_picker": 10,
     "system_blue": 13,
     "unstyled_link": 20,
-    "untinted_toggle": 212
+    "untinted_toggle": 210
   }
 }

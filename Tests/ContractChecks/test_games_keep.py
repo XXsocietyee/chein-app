@@ -72,10 +72,13 @@ class GamesKeep(unittest.TestCase):
 
     def test_parked_relay_reaches_nothing(self):
         block = body(self.keeper, 'func park(')
-        for mute in ['relay.play = { _ in }', 'relay.nav = { _ in }', 'relay.failed = {}', 'relay.giveUp = {}']:
+        for mute in ['relay.play = { _ in }', 'relay.nav = { _ in }', 'relay.failed = {}', 'relay.giveUp = {}',
+                     'relay.counter?.paused()']:
             self.assertIn(mute, block)
-        self.assertIn('L19GamePause.pauseCall', block)
-        self.assertIn('setAllMediaPlaybackSuspended(true', block)
+        self.assertIn('pause(web)', block)
+        # closing and covering (the three-screen shell) stop the page the same way: page first, then WebKit's media
+        pause = body(self.keeper, 'private func pause(')
+        self.assertLess(pause.index('L19GamePause.pauseCall'), pause.index('setAllMediaPlaybackSuspended(true'))
 
     def test_never_play_session(self):
         pages = re.search(r'static let pages: Set<String> = \[([^\]]*)\]', self.keeper).group(1)

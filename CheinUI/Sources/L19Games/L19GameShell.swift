@@ -68,9 +68,16 @@ struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
     @State private var gaveUp = false
+    /// City Orienteering only: 消息 · 故事 · 宠物 (CheinCityShell). Every visit starts on the game.
+    @ObservedObject private var city = CheinCityShell.shared
+    @State private var screen: CheinCityShell.Screen = .story
+    /// The screen that came to rest last; `screen` changes when the move starts.
+    @State private var resting: CheinCityShell.Screen = .story
+    @State private var story: CheinCityStory?
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -126,7 +133,95 @@ struct L19GameShell: View {
         """
     }
 
+    /// The two side screens, once another lane supplies them; nil keeps the game a single screen, as before.
+    /// Never depends on the page state: it changes during a visit, and leaving the pager then would rebuild the game's web view.
+    private var slots: CheinCityShell.Slots? {
+        #if os(iOS)
+        guard sessionPage != nil, CheinCityShellRules.hosts(model.pageID) else { return nil }
+        return city.slots
+        #else
+        return nil
+        #endif
+    }
+
+    /// Room for the navigation bar above a page that draws its own first row under it.
+    private var barInset: CGFloat { CheinHit.minimum + CheinRadius.s }
+
     private var frame: some View {
+        stage
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cheinGround(.settings)
+            .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
+                                  asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
+            // zzz-1219c-play-menu.js: team-pos / board / station open their sheet on arrival (the 队伍 sheet owns the rest).
+            .task(id: model.state) { model.openPlayMenuState() }
+            // A game that gave up must not keep the next game of the same shell on the "missing" page.
+            .onChange(of: model.pageID) { gaveUp = false }
+    }
+
+    @ViewBuilder private var stage: some View {
+        #if os(iOS)
+        if let slots {
+            let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, story: story, show: { screen = $0 })
+            ZStack(alignment: .top) {
+                L19CityPager(
+                    screen: $screen, messages: slots.messages(visit), story: AnyView(game), pet: slots.pet(visit),
+                    animated: !reduceMotion, edgeSwipe: city.storyEdgeSwipe, onSettled: settled
+                )
+                .ignoresSafeArea()
+                // Right under the bar, over whichever screen is showing.
+                if let notice = slots.notice { notice(visit) }
+            }
+            .modifier(L19CityBar(screen: $screen, channel: slots.channel?(visit)))
+            .onChange(of: screen) { readStory() }
+            .onChange(of: city.held) { runGame() }
+        } else {
+            game
+        }
+        #else
+        game
+        #endif
+    }
+
+    #if os(iOS)
+    /// Where an edge swipe starts, on top of the game page and under the app's own controls; the page gets no touches there.
+    @ViewBuilder private var storyEdges: some View {
+        if slots != nil, city.storyEdgeSwipe {
+            HStack(spacing: 0) {
+                L19StoryEdge().frame(width: CheinCityShellRules.edge)
+                Spacer(minLength: 0)
+                L19StoryEdge().frame(width: CheinCityShellRules.edge)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+    #endif
+
+    /// The game pauses behind the messages and pet screens and goes on when its own screen is back.
+    private func settled(on screen: CheinCityShell.Screen) {
+        resting = screen
+        runGame()
+        readStory()
+    }
+
+    /// Also when the channel sheet opens or closes in front of the game (`CheinCityShell.hold`).
+    private func runGame() {
+        #if canImport(WebKit)
+        if CheinCityShellRules.gameRuns(settled: resting, held: city.held) {
+            L19GameKeeper.shared.uncover()
+        } else {
+            L19GameKeeper.shared.cover()
+        }
+        #endif
+    }
+
+    private func readStory() {
+        #if canImport(WebKit)
+        L19GameKeeper.shared.readStory { story = $0 }
+        #endif
+    }
+
+    private var game: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
@@ -134,8 +229,9 @@ struct L19GameShell: View {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
                           onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
                           pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
-                    // Both maps draw their first counter under the navigation bar's Close.
-                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
+                    // Both maps draw their first counter under the navigation bar's Close; in the three-screen shell the bar
+                    // holds the screen control, so Orienteering's own title row goes under it too.
+                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" || slots != nil ? barInset : 0)
                     .ignoresSafeArea()
                     .cheinFrameMeter(.web)
                     .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
@@ -144,6 +240,9 @@ struct L19GameShell: View {
             }
             #else
             missing
+            #endif
+            #if os(iOS)
+            storyEdges
             #endif
             if let reviewPhase, !orientGame, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
                 let preset = L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase)
@@ -169,17 +268,12 @@ struct L19GameShell: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.leading, CheinRadius.s)
+                    // Below the game's own title row, which starts under the bar in the three-screen shell.
+                    .padding(.top, slots == nil ? 0 : barInset)
                     .allowsHitTesting(false)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cheinGround(.settings)
-        .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
-                              asks: gaveUp || L19GameKeep.asksBeforeClose(pageID: model.pageID, navPhase: monopolyNav)))
-        // zzz-1219c-play-menu.js: team-pos / board / station open their sheet on arrival (the 队伍 sheet owns the rest).
-        .task(id: model.state) { model.openPlayMenuState() }
-        // A game that gave up must not keep the next game of the same shell on the "missing" page.
-        .onChange(of: model.pageID) { gaveUp = false }
     }
 
     private func endNav() {
@@ -296,6 +390,8 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     private(set) var broken = false
     /// G1/G2: share or save a game picture (L19GamePicture.swift); nil where the page gets no picture script.
     var picture: L19GamePictureRelay?
+    /// G7: counts starts, finishes and failures (L19GameCount.swift); nil where the page is not counted.
+    var counter: L19GameCounter?
     private var reported = false
 
     init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
@@ -306,6 +402,7 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     private func fail(_ error: Error?) {
         if let error = error as NSError?, error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         broken = true
+        counter?.failed(crash: error == nil)
         guard !reported else { return }
         reported = true
         failed()
@@ -314,6 +411,8 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         reported = false
         started?.end()
+        counter?.loaded()
+        L19GameKeeper.shared.loaded(webView)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -412,6 +511,10 @@ private struct L19WebBox: UIViewRepresentable {
         relay.nav = onNav
         relay.failed = onFailure
         relay.giveUp = onGiveUp
+        // G7: a continued game keeps its own counter.
+        if relay.counter == nil, let game = L19GameCount.game(pageID: pageID, navPhase: navPhase, fixture: L19FixtureWorld.active) {
+            relay.counter = L19GameCounter(game: game)
+        }
         // A continued game keeps its own picture relay: that one is wired into its web view.
         if let pictureGame, relay.picture == nil { relay.picture = L19GamePictureRelay(game: pictureGame, report: onPicture) }
         relay.picture?.report = onPicture
@@ -465,6 +568,7 @@ private struct L19WebBox: UIViewRepresentable {
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
         L19GameMapsRelay.detach(from: controller)
         if coordinator.picture != nil { controller.removeScriptMessageHandler(forName: L19GamePicture.channel) }
+        coordinator.counter?.detach(from: controller)
     }
 }
 #elseif os(macOS)
@@ -490,6 +594,9 @@ private struct L19WebBox: NSViewRepresentable {
         relay.nav = onNav
         relay.failed = onFailure
         relay.giveUp = onGiveUp
+        if relay.counter == nil, let game = L19GameCount.game(pageID: pageID, navPhase: navPhase, fixture: L19FixtureWorld.active) {
+            relay.counter = L19GameCounter(game: game)
+        }
         return relay
     }
 
@@ -527,6 +634,7 @@ private struct L19WebBox: NSViewRepresentable {
         controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
         controller.removeScriptMessageHandler(forName: L19GameNav.channel)
         L19GameMapsRelay.detach(from: controller)
+        coordinator.counter?.detach(from: controller)
     }
 }
 #endif
@@ -574,6 +682,7 @@ private extension L19WebBox {
         configuration.userContentController.add(relay, name: L19GameHaptic.channel)
         configuration.userContentController.add(relay, name: L19GameNav.channel)
         relay.picture?.attach(to: configuration)
+        relay.counter?.attach(to: configuration)
         return configuration
     }
 }

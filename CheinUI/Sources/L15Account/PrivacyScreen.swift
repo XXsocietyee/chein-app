@@ -96,7 +96,8 @@ struct PrivacyScreen: View {
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
                 AccountLargeTitle(
-                    title: C("隐私保护", "Privacy protection"),
+                    // st-privacy: the approved phone (ui1-settings A1) titles the page like its settings row.
+                    title: consent ? C("隐私保护", "Privacy protection") : C("隐私与定位", "Privacy & location"),
                     subtitle: consent ? C("我们只在你使用相关功能时处理必要信息。", "We only process necessary information when you use the related features.") : nil
                 )
                 .padding(.bottom, -AccountMetrics.hair)
@@ -125,6 +126,8 @@ struct PrivacyScreen: View {
                     if L15SettingsSource.data?.privacyConsentGranted == true {
                         AccountGroup(rise: 1) { withdrawRow }
                     }
+                    // st-privacy: a signed-out choice for 使用数据 is kept on the phone.
+                    PrivacyYourDataGroup(state: phase)
                 } else if showsManage {
                     manageBody
                 }
@@ -253,18 +256,17 @@ struct PrivacyScreen: View {
                     title: C("附近的人与位置模糊", "Nearby & location blur"),
                     subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
                     systemImage: "person.2.fill",
-                    tint: CheinPaper.discBlue,
                     action: { hub.go(CheinLink.to("privacy-nearby")) }
                 )
                 .padding(.vertical, AccountMetrics.stackGap)
             }
             .padding(.bottom, CheinRadius.s + 2)
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue)
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() })
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen)
+                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
@@ -281,6 +283,7 @@ struct PrivacyScreen: View {
             // proto privacy `.group-foot`.
             AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
                 .padding(.top, -CheinSpace.cardGap)
+            PrivacyYourDataGroup(state: phase)
             AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
                 .padding(.vertical, -CheinSpace.cardGap)
             if phase == "media-error" {
