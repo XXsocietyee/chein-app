@@ -140,7 +140,9 @@ struct L13OrderDetailView: View {
                     kv(L13Copy.orderNumber, order.number, first: true) {
                         session.copyOutcome(order.number, L13Copy.orderCopied)
                     }
-                    kv(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
+                    if let ticketLine = order.ticketTypeLine(lang) {
+                        kv(L13Copy.ticketType, ticketLine)
+                    }
                     kv(L13ParityCopy.time, order.when.text(lang))
                     if let address = order.address {
                         kv(L13Copy.meeting, address.text(lang)) {

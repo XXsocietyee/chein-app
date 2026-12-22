@@ -193,7 +193,8 @@ struct PostFeedPage: View {
                 if signedOut {
                     L01ClubsSignedOut(
                         title: CheinCopy(zh: "登录后查看帖文", en: "Sign in to view posts"),
-                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts")
+                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"),
+                        halo: true
                     )
                 } else {
                     // threads.js: the feed opens straight on the compose row (no store card above it).
@@ -208,7 +209,8 @@ struct PostFeedPage: View {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
-                            actionTitle: CheinCopy(zh: "发帖", en: "Post")
+                            actionTitle: CheinCopy(zh: "发帖", en: "Post"),
+                            halo: true
                         ) { session.open("post-compose") }
                     } else {
                         feed
@@ -236,7 +238,8 @@ struct PostFeedPage: View {
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "动态加载失败", en: "Couldn't load posts"),
                 detail: CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again."),
-                actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                halo: true
             ) {
                 session.setState("post-feed", "normal")
             }
@@ -253,7 +256,8 @@ struct PostFeedPage: View {
             symbol: "wifi.exclamationmark",
             title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load posts"),
             detail: CheinCopy(zh: copy.zh, en: copy.en),
-            actionTitle: CheinCopy(zh: "重试", en: "Retry")
+            actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+            halo: true
         ) { reloads += 1 }
     }
 

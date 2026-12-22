@@ -73,6 +73,11 @@ import FoundationNetworking
         XCTAssertEqual(IMSafetyMenu(conversation: rows[0], blockedByMe: nil).items, [.hide])
         XCTAssertEqual(IMSafetyMenu(conversation: rows[1], blockedByMe: false).items, [.report, .block, .hide])
         XCTAssertEqual(IMSafetyMenu(conversation: rows[1], blockedByMe: true).items, [.report, .unblock, .hide])
+        // QA-244: a group (type 4) keeps 举报 only; it has no single peer to block or report.
+        let group = try JSONDecoder().decode(MessagingConversation.self, from: Data(#"{"conversationId":3,"type":4}"#.utf8))
+        XCTAssertEqual(IMSafetyMenu(conversation: group, blockedByMe: nil).items, [.report])
+        XCTAssertFalse(IMSafetyMenu.offersPeerReport(conversation: group))
+        XCTAssertTrue(IMSafetyMenu.offersPeerReport(conversation: rows[1]))
         XCTAssertEqual(IMReplyBlock.from(conversation: rows[0], page: nil, blockedByMe: nil), .systemNotice)
         XCTAssertNil(IMReplyBlock.from(conversation: rows[1], page: false, blockedByMe: false))
         XCTAssertNil(IMReplyBlock.from(conversation: rows[1], page: nil, blockedByMe: true))

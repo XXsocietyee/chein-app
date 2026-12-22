@@ -4,7 +4,7 @@ import CheinRoute
 import CheinAssets
 
 struct L06Bubble: Identifiable, Equatable {
-    enum Kind: Equatable { case text, image, voice, location, route, card, notice, system, recalled }
+    enum Kind: Equatable { case text, image, voice, location, route, card, notice, system, recalled, invite }
     var id: String
     var author: String
     var kind: Kind
@@ -23,6 +23,8 @@ struct L06Bubble: Identifiable, Equatable {
     var expanded = false
     /// Prototype `m.src` (path under `assets/`) for image bubbles.
     var src: String? = nil
+    /// `.invite` bubbles: the team invitation the message carries (zz-invite-1219d.js `type: 'invite'`).
+    var invite: L06TeamInvite? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -472,6 +474,8 @@ struct L06ChatView: View {
             noticeRow(bubble)
         case .card:
             cardRow(bubble)
+        case .invite:
+            inviteRow(bubble)
         default:
             VStack(spacing: CheinRadius.xs) {
                 timeStamp(bubble)
@@ -877,6 +881,9 @@ struct L06ChatView: View {
         case .location: return CheinCopy(zh: "[位置]", en: "[Location]")
         case .route: return CheinCopy(zh: "[路线]", en: "[Route]")
         case .card: return bubble.text.zh.isEmpty ? CheinCopy(zh: "[报名卡]", en: "[Sign-up card]") : bubble.text
+        case .invite:
+            let team = bubble.invite?.teamName ?? ""
+            return CheinCopy(zh: "[组队邀请] \(team)", en: "[Team invite] \(team)")
         default: return bubble.text
         }
     }
@@ -2170,9 +2177,12 @@ final class L06ChatBox: ObservableObject {
     private var replies: [(String, CheinCopy)] = []
     private var replyCursor = 0
 
+    /// zz-invite-1219d.js im-chat `invite` / `invite-open`: 林夏's chat in its normal state (the sheet opens on top).
+    static func isInviteState(_ state: String) -> Bool { state == "invite" || state == "invite-open" }
+
     init(kind: L06ChatView.Kind, state: String) {
         self.kind = kind
-        phase = state
+        phase = Self.isInviteState(state) ? "normal" : state
         if state == "voice" { voice = true }
         if state == "muted" { muted = true }
     }
@@ -2208,10 +2218,12 @@ final class L06ChatBox: ObservableObject {
         return admins.contains(id) ? "admin" : "member"
     }
 
-    func bootstrap(session: L06Session, catalogState: String, params: [String: String]) {
+    func bootstrap(session: L06Session, catalogState rawState: String, params: [String: String]) {
+        let invite = Self.isInviteState(rawState)
+        let catalogState = invite ? "normal" : rawState
         phase = catalogState
         if kind == .direct {
-            let id = params["id"] ?? "you"
+            let id = params["id"] ?? (invite ? "xia" : "you")
             let target = id == "hubdm" ? "hub" : (id.hasPrefix("dm-") ? String(id.dropFirst(3)) : id)
             peer = catalogState == "system" ? "sys" : (params["peer"] ?? target)
             official = peer == "hub"
@@ -2270,6 +2282,8 @@ final class L06ChatBox: ObservableObject {
             return
         }
         messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID) + logLines(session, room: roomID)
+        // zz-invite-1219d.js: 林夏's chat is the whole history (no 加载更早消息).
+        if kind == .direct, peer == "xia" { noMore = true }
         replies = Self.replies(for: kind == .direct ? peer : serverID)
     }
 
@@ -2431,6 +2445,13 @@ final class L06ChatBox: ObservableObject {
 
     static func direct(_ id: String) -> [L06Bubble] {
         switch id {
+        case "xia":
+            // zz-invite-1219d.js CH.convs.xia: two texts, then her team invitation card.
+            return [
+                L06Bubble(id: "xia1", author: "xia", kind: .text, text: CheinCopy(zh: "周六那场你有票吗？", en: "Got a ticket for Saturday?"), time: CheinCopy(zh: "昨天 22:10", en: "Yesterday 22:10")),
+                L06Bubble(id: "xia2", author: "me", kind: .text, text: CheinCopy(zh: "有！第二章那场", en: "Yes! The chapter 2 one"), read: true),
+                L06Bubble(id: "xia3", author: "xia", kind: .invite, text: CheinCopy(zh: "组队邀请", en: "Team invite"), time: CheinCopy(zh: "19:02", en: "19:02"), invite: L06TeamInvite.sample)
+            ]
         case "sys":
             return [
                 L06Bubble(id: "sys-1", author: "sys", kind: .notice, text: CheinCopy(zh: "你报名的「外滩夜行」将于 12月12日 19:30 开始，请提前 15 分钟到老码头集合。活动开始前 2 小时会推送最新集合点，届时请留意消息。", en: "Your \"Bund Night Walk\" starts Dec 12 at 19:30. Please meet at Old Dock 15 minutes early. The latest meeting point will be pushed 2 hours before start, so watch for notifications."), time: CheinCopy(zh: "12月10日 18:20", en: "Dec 10 18:20")),
@@ -2541,6 +2562,11 @@ final class L06ChatBox: ObservableObject {
             (author, CheinCopy(zh: zh, en: en))
         }
         switch id {
+        case "xia":
+            return [
+                line("xia", "那就这么定了！", "Deal!"),
+                line("xia", "周六 19:15 外白渡桥北见", "See you 19:15 Saturday, Garden Bridge north")
+            ]
         case "you":
             return [
                 line("you", "好呀，那我们 14:00 在四行仓库门口见", "Sure, see you at the Sihang Warehouse gate at 14:00"),

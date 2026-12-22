@@ -1,0 +1,90 @@
+import CheinDesign
+import SwiftUI
+
+/// Prototype `zzzzz-forms-1219g` login states (`P.fk.wrap('login', …)`): sample input for the CheinHost / #Preview
+/// state path only — the host's live form never reads these.
+/// normal → f-empty, submitting → f-loading, error → f-error; code / code-filled / code-error / code-loading are the
+/// 输入验证码 step drawn as f-focused / f-filled / f-error / f-loading; consent is the 开始之前 page.
+enum L01LoginFixture {
+    static func phone(for state: String) -> String {
+        switch state {
+        case "f-focused": return "138 0000"
+        case "f-error", "error": return "138 0000 00"
+        case "f-filled", "f-loading", "submitting": return "138 0000 0000"
+        case _ where isCodeStep(state): return "138 0000 0000"
+        default: return ""
+        }
+    }
+
+    static func code(for state: String) -> String {
+        switch state {
+        case "code": return "48"
+        case "code-filled", "code-error", "code-loading": return "482913"
+        default: return ""
+        }
+    }
+
+    static func isCodeStep(_ state: String) -> Bool {
+        ["code", "code-filled", "code-error", "code-loading"].contains(state)
+    }
+
+    /// `FK.otp({ wait })`: 57 s left while typing, 0 (重新发送 live) once the code is in; a real send restarts 60 s.
+    static func resendWait(for state: String) -> Int {
+        switch state {
+        case "code": return 57
+        case "code-filled", "code-error", "code-loading": return 0
+        default: return 60
+        }
+    }
+}
+
+/// `login@consent` (`consentHtml`): 开始之前 — what Chein uses and why, the three documents, 同意并继续 → the phone step.
+struct L01LoginConsent: View {
+    @Environment(\.cheinLang) private var lang
+    let onBack: () -> Void
+    let onDocument: (String) -> Void
+    let onAgree: () -> Void
+
+    var body: some View {
+        CheinConsentPage(
+            title: CheinCopy(zh: "开始之前", en: "Before you start").text(lang),
+            subtitle: CheinCopy(zh: "城瘾需要你的同意才能使用这些信息", en: "Chein needs your consent to use this information").text(lang),
+            items: [
+                CheinConsentItem(
+                    id: "location", systemImage: "mappin", tint: CheinPaper.seal,
+                    title: CheinCopy(zh: "位置", en: "Location").text(lang),
+                    body: CheinCopy(zh: "到站核验和附近活动。只在游戏中使用，可随时关闭。", en: "Checking in at stops and nearby events. Only used in play; turn it off any time.").text(lang)
+                ),
+                CheinConsentItem(
+                    id: "phone", systemImage: "iphone", tint: CheinPaper.tileGreen,
+                    title: CheinCopy(zh: "手机号", en: "Phone number").text(lang),
+                    body: CheinCopy(zh: "登录和活动当天联系。不会展示给其他玩家。", en: "Sign-in and contact on event day. Never shown to other players.").text(lang)
+                ),
+                CheinConsentItem(
+                    id: "minor", systemImage: "checkmark.shield.fill", tint: CheinPaper.tileOchre,
+                    title: CheinCopy(zh: "未成年人保护", en: "Protecting minors").text(lang),
+                    body: CheinCopy(zh: "不满 18 周岁需要监护人授权后报名。", en: "Under 18s need a guardian's permission to sign up.").text(lang)
+                )
+            ],
+            documents: [
+                CheinConsentDocument(id: "legal", title: CheinCopy(zh: "用户服务协议", en: "Terms of Service").text(lang)),
+                CheinConsentDocument(id: "privacy", title: CheinCopy(zh: "隐私政策", en: "Privacy Policy").text(lang)),
+                CheinConsentDocument(id: "minor-mode", title: CheinCopy(zh: "儿童个人信息保护规则", en: "Children's Personal Information Rules").text(lang))
+            ],
+            legal: CheinCopy(zh: "点「同意并继续」即表示你已阅读并同意以上文件", en: "Tapping Agree and continue means you have read and agree to the documents above").text(lang),
+            agree: CheinCopy(zh: "同意并继续", en: "Agree and continue").text(lang),
+            decline: CheinCopy(zh: "暂不同意", en: "Not now").text(lang),
+            onDocument: { onDocument($0.id) },
+            onAgree: onAgree,
+            onDecline: onBack
+        )
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                CheinBackButton(action: onBack)
+                Spacer()
+            }
+            .padding(.horizontal, CheinRadius.xs)
+        }
+        .accessibilityIdentifier("auth.consent")
+    }
+}

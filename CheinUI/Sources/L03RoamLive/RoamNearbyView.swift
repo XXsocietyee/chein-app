@@ -5,7 +5,7 @@ import CheinRoute
 import MapKit
 
 enum NearbySheet: Identifiable {
-    case team(String), range, style, pin(String), apply(String)
+    case team(String), range, style, pin(String), apply(String), fail(String)
     var id: String {
         switch self {
         case .team(let id): "team-\(id)"
@@ -13,6 +13,7 @@ enum NearbySheet: Identifiable {
         case .style: "style"
         case .pin(let id): "pin-\(id)"
         case .apply(let id): "apply-\(id)"
+        case .fail(let id): "fail-\(id)"
         }
     }
 }
@@ -47,6 +48,19 @@ struct RoamNearbyPage: View {
     @State private var failureReason: String?
     @State private var liveSeq = 0
     @State private var liveStarted = false
+    /// The place card (prototype `poi*` state) while it is open; nil = closed.
+    @State private var placeStage: String?
+    @State private var placeGame = false
+    @State private var placeDetent: PresentationDetent = .medium
+    /// The fallback viewfinder (`cam` / `cam-full`) where there is no camera; nil = closed.
+    @State private var camStage: String?
+    @State private var cameraOpen = false
+    /// Sample teams' join state (prototype `team-*`); live teams use their server status.
+    @State private var sampleJoin: [String: String] = [:]
+    /// The strip lists every sample result behind the `cam` / `fail` states.
+    @State private var stripAll = false
+    @State private var withdrawing = false
+    @State private var appliedState: String?
 
     private var shown: String { mode ?? state }
     private var isLive: Bool { L03Wire.data != nil }
@@ -64,9 +78,11 @@ struct RoamNearbyPage: View {
     }
     private var nearbyRadius: Double {
         if let live, live.radiusMeters > 0 { return Double(live.radiusMeters) }
+        // `wide`: 全部距离, the zoomed-out map.
+        if shown == "wide" { return 30_000 }
         return Double(Self.radii[min(max(range, 0), Self.radii.count - 1)])
     }
-    private var expanded: Bool { shown == "list" }
+    private var expanded: Bool { shown == "list" || shown == "list-empty" }
     /// Leader docks use the tall height; only `list` flips the grabber label.
     private var tallDock: Bool { expanded || shown == "leader" || shown == "leader-empty" }
     private var showTeams: Bool { shown == "normal" || shown == "list" }
@@ -81,12 +97,13 @@ struct RoamNearbyPage: View {
                     // The empty strip (prototype `normal`) leaves the map empty around the viewer.
                     pins: isLive || (usesStrip && stripTeams.isEmpty) ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
                     showDot: shown != "no-permission" && shown != "signed-out",
+                    systemDot: isLive,
                     teams: usesStrip ? stripTeams : (showTeams ? teams : []),
                     liveCoordinate: { id in
                         guard let team = liveTeam(id), let lat = team.latitude, let lng = team.longitude else { return nil }
                         return CLLocationCoordinate2D(latitude: lat, longitude: lng)
                     },
-                    onPin: { sheet = .pin($0.id) },
+                    onPin: { _ in openPlace(game: false, stage: "poi") },
                     onTeam: { sheet = .team($0.id) }
                 )
                 .ignoresSafeArea()
@@ -97,10 +114,27 @@ struct RoamNearbyPage: View {
                     .ignoresSafeArea(edges: .top)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                if shown == "filter" || shown == "filter-shop" {
+                    Button { mode = "normal" } label: {
+                        Color.clear.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .ignoresSafeArea()
+                    .accessibilityLabel(L03NearbyStateCopy.foldOptions.text(lang))
+                }
                 VStack(spacing: CheinSpace.cardGap) {
                     // R4 reference: the filter row sits directly under the back control.
                     Color.clear.frame(height: CheinHit.minimum - CheinSpace.cardGap)
                     topRow
+                        .opacity(placeStage == nil ? 1 : 0)
+                        .allowsHitTesting(placeStage == nil)
+                    if shown == "filter" || shown == "filter-shop" {
+                        HStack {
+                            filterDropdown
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                    }
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.needNearby.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
@@ -114,11 +148,50 @@ struct RoamNearbyPage: View {
                             }
                         }
                     }
+                    if shown == "error" {
+                        // Reference roam-nearby@error: one dark card under the filters, the map stays clear below.
+                        VStack(spacing: CheinSpace.cardGap) {
+                            Text(L03Text.nearbyFail.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .l03Fit()
+                            CheinButton(L03Text.retry.text(lang)) {
+                                if isLive {
+                                    Task { await loadLive() }
+                                } else {
+                                    mode = "loading"
+                                }
+                            }
+                        }
+                        .padding(CheinSpace.side)
+                        .frame(maxWidth: .infinity)
+                        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                        .padding(.horizontal, CheinSpace.side)
+                    }
                     Spacer(minLength: 0)
-                    if usesStrip {
+                    if shown == "loading" || shown == "error" {
+                        // Reference roam-nearby@loading / @error: no dock, only the 附近 corner pill over the map.
+                        corners
+                            .task(id: mode) {
+                                // Live reads leave `loading` themselves.
+                                guard mode == "loading", !isLive else { return }
+                                try? await Task.sleep(for: .milliseconds(700))
+                                guard !Task.isCancelled, mode == "loading" else { return }
+                                mode = "normal"
+                            }
+                    } else if usesStrip {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip
+                    } else if usesStatusCard {
+                        // QA-194: a status box (重试 / 登录 / 返回) is sized to its content, so its pill is never cut off
+                        // by the 40 % dock once the failure reason adds a line; it scrolls only if it can't fit at all.
+                        ViewThatFits(in: .vertical) {
+                            statusCard
+                            ScrollView { statusCard }
+                                .scrollBounceBehavior(.basedOnSize)
+                        }
                     } else {
                         panel
                             .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
@@ -134,7 +207,8 @@ struct RoamNearbyPage: View {
         .l03HideSystemBack()
         .cheinSystemSwipeBack(isRoot ? nil : true)
         .overlay {
-            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("team") }, onPop: { sheet = nil }) { item in
+            // Team, fail and picker sheets open at medium; the apply form is tall.
+            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
             } above: {
                 if let menu {
@@ -145,11 +219,47 @@ struct RoamNearbyPage: View {
                 }
             }
         }
+        .overlay(alignment: .top) {
+            if let camStage {
+                viewfinder(full: camStage == "cam-full")
+            }
+        }
+        .sheet(isPresented: Binding(get: { placeStage != nil }, set: { if !$0 { placeStage = nil } })) {
+            L03SheetNav {
+                L03NearbyPlaceCard(
+                    place: L03NearbyPlace.sample,
+                    stage: placeStage ?? "poi",
+                    game: placeGame,
+                    hint: isLive && !(L03Wire.data?.locationAllowed ?? true),
+                    onStage: { setPlace($0) },
+                    onGoHere: { placeStage = nil },
+                    onStart: startChallenge,
+                    say: { chrome.say($0, lang) },
+                    onClose: { placeStage = nil }
+                )
+            }
+            .modifier(L03NearbyPlaceDetents(selection: $placeDetent))
+        }
+        .cheinCover(isPresented: $cameraOpen, showsClose: false, onDismiss: { openPlace(game: true, stage: "poi-game") }) {
+            L03NearbyCameraScreen { _ in cameraOpen = false }
+        }
+        .onChange(of: placeDetent) { _, detent in
+            guard let stage = placeStage else { return }
+            let front = stage == "poi" || stage == "poi-back"
+            if detent == .large && front { placeStage = placeGame ? "poi-game" : "poi-expand" }
+            if detent == .medium && !front { placeStage = "poi-back" }
+        }
         .cheinHaptic(.selection, trigger: filter)
         .cheinHaptic(.light, trigger: snapTaps)
         .onChange(of: state) { _, _ in
             mode = nil
             zoomTarget = nil
+        }
+        .task(id: state) {
+            // Sheet, card and camera states open their surface once the page is on screen.
+            guard appliedState != state else { return }
+            appliedState = state
+            openFromState(state)
         }
         .onChange(of: filter) { _, _ in zoomTarget = nil }
         .onChange(of: sheet?.id) { _, _ in zoomTarget = nil }
@@ -206,7 +316,7 @@ struct RoamNearbyPage: View {
     private func applyLive(_ team: L03Team) {
         guard let data = L03Wire.data else { return }
         if let status = liveTeam(team.id)?.status, status == .needsTicket {
-            chrome.say(L03NearbyLive.needsTicket, lang)
+            sheet = .fail(team.id)
             return
         }
         joining = true
@@ -219,7 +329,7 @@ struct RoamNearbyPage: View {
                 chrome.say(L03Text.joined, lang)
                 await loadLive()
             case .needsTicket:
-                chrome.say(L03NearbyLive.needsTicket, lang)
+                sheet = .fail(team.id)
             case .signIn:
                 sheet = nil
                 chrome.go(CheinLink.to("login"))
@@ -259,12 +369,19 @@ struct RoamNearbyPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// 主题队伍 is the `teams` state; 全部 goes back to `normal` (prototype chips' `data-state`).
+    private var activeFilter: Int { shown == "teams" ? 1 : filter }
+
     private func chip(_ title: String, index: Int) -> some View {
-        Button { filter = index } label: {
-            chipFace(title, on: filter == index, caret: false)
+        Button {
+            filter = index
+            stripAll = false
+            if !isLive && usesStrip { mode = index == 1 ? "teams" : "normal" }
+        } label: {
+            chipFace(title, on: activeFilter == index, caret: false)
         }
         .buttonStyle(L03L03MapPressStyle())
-        .accessibilityAddTraits(filter == index ? .isSelected : [])
+        .accessibilityAddTraits(activeFilter == index ? .isSelected : [])
     }
 
     /// The two dropdown chips are system menus (prototype `.xcxn-mdd` listbox).
@@ -274,21 +391,21 @@ struct RoamNearbyPage: View {
                 Button(option.text(lang)) { filter = index }
             }
         } label: {
-            chipFace(title, on: filter == index, caret: true)
+            chipFace(title, on: activeFilter == index, caret: true, open: shown == (index == 2 ? "filter" : "filter-shop"))
         }
         .menuStyle(.button)
         .buttonStyle(L03L03MapPressStyle())
-        .accessibilityAddTraits(filter == index ? .isSelected : [])
+        .accessibilityAddTraits(activeFilter == index ? .isSelected : [])
     }
 
     /// `.xcxn-chip`: 35 tall, 11 pt sides, dark glass; selected is the white pill.
-    private func chipFace(_ title: String, on: Bool, caret: Bool) -> some View {
+    private func chipFace(_ title: String, on: Bool, caret: Bool, open: Bool = false) -> some View {
         HStack(spacing: 4) {
             Text(title)
                 .font(.chein(.footnote, weight: on ? .semibold : .regular))
                 .lineLimit(1)
             if caret {
-                Image(systemName: "chevron.down")
+                Image(systemName: open ? "chevron.up" : "chevron.down")
                     .font(.chein(.caption, weight: .semibold))
                     .accessibilityHidden(true)
             }
@@ -343,12 +460,12 @@ struct RoamNearbyPage: View {
     private var stripTeams: [L03Team] {
         guard filter == 0 || filter == 1 else { return [] }
         if isLive { return teams }
-        return shown == "teams" ? teams : []
+        return shown == "teams" || stripAll ? teams : []
     }
 
     private var corners: some View {
         HStack(spacing: L03Measure.tight) {
-            corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + L03Data.ranges[min(range, L03Data.ranges.count - 1)].text(lang)) { sheet = .range }
+            corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
             // `.xcxn-head`: the result count beside the range control.
             Text(stripHeader)
                 .font(.chein(.footnote, weight: .semibold))
@@ -452,6 +569,20 @@ struct RoamNearbyPage: View {
             }
             .clipShape(CheinRadius.continuous(14))
             .contentShape(CheinRadius.continuous(14))
+    }
+
+    /// QA-194: the status states have nothing to drag between; they get a content-sized card instead of the dock.
+    private var usesStatusCard: Bool {
+        ["error", "signed-out", "denied"].contains(shown)
+    }
+
+    private var statusCard: some View {
+        panelBody
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.bottom, CheinSpace.side)
     }
 
     private var panel: some View {
@@ -574,6 +705,8 @@ struct RoamNearbyPage: View {
             L03StateBox(symbol: "lock", title: L03Text.cantView.text(lang), actionTitle: L03Text.back.text(lang)) {
                 chrome.pop()
             }
+        case "list-empty":
+            L03NearbyListEmpty(header: listHeader(count: 0))
         case "leader":
             leaderPanel(empty: false)
         case "leader-empty":
@@ -592,6 +725,9 @@ struct RoamNearbyPage: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
+            if isLive && teams.isEmpty && (filter == 0 || filter == 1) {
+                L03NearbyListEmpty(header: listHeader(count: 0))
+            }
             if isLive && (filter == 2 || filter == 3) {
                 // Live: the 地点玩法 layer has no reader on this page yet; one honest empty box.
                 L03StateBox(symbol: "mappin", title: L03Text.noNodes.text(lang), detail: L03Text.noNodesSub.text(lang))
@@ -604,7 +740,8 @@ struct RoamNearbyPage: View {
             }
             if (filter == 0 || filter == 2) && !isLive {
                 Button {
-                    zoomTarget = "poi-detail"
+                    // Prototype list row `data-state="poi"`: the place card, with its 地点玩法.
+                    openPlace(game: true, stage: "poi")
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "mappin")
@@ -710,6 +847,8 @@ struct RoamNearbyPage: View {
                 range = index
                 chrome.say(L03Text.radiusPrefix.text(lang) + L03Data.ranges[index].text(lang))
                 if changed && isLive { Task { await loadLive() } }
+                // Sample: 全城 zooms the map out to the prototype `wide` state (全部距离).
+                if !isLive && usesStrip { mode = index == L03Data.ranges.count - 1 ? "wide" : "normal" }
             }
         case .style:
             pickSheet(L03Text.mapStyle.text(lang), options: L03Data.styles, selected: style) { index in
@@ -720,66 +859,165 @@ struct RoamNearbyPage: View {
             if let team = teams.first(where: { $0.id == id }) ?? (isLive ? nil : L03Data.teams.first) {
                 applySheet(team)
             }
+        case .fail:
+            L03NearbyFailSheet(onBuy: {
+                sheet = nil
+                chrome.go(CheinLink.to("activity-detail"))
+            }, onClose: { sheet = nil })
         }
     }
 
+    /// Prototype team sheet (`TEAM_MODES`): the join note and action follow the viewer's join state.
     private func teamSheet(_ team: L03Team) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: team.name.text(lang)) { sheet = nil }
-                HStack(spacing: -CheinRadius.s) {
-                    ForEach(0..<team.faces, id: \.self) { index in
-                        // Prototype: RJ.memoji faces, 44 pt, white fill, 2 pt black ring, overlapping by 12.
-                        L03Face(
-                            path: facePath(team, index),
-                            size: CheinHit.minimum,
-                            ring: CheinColor.ground,
-                            ringWidth: L03Measure.tight / 4,
-                            fill: CheinColor.primaryFill
-                        )
-                    }
-                }
-                Text(team.sub.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                Text(team.blurb.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    CheinButton(L03Text.more.text(lang), kind: .secondary) {
-                        menu = L03Menu(title: nil, items: [
-                            .init(title: L03Text.reportTeam, destructive: false) {
-                                sheet = nil
-                                chrome.go(CheinLink.to("report"))
-                            },
-                            .init(title: L03Text.copyPlace, destructive: false) {
-                                sheet = nil
-                                chrome.say(L03Text.copied, lang)
-                            }
-                        ])
-                    }
-                    CheinButton(joinTitle(team), enabled: !joining && canJoin(team)) {
-                        if isLive, liveTeam(team.id)?.status == .needsTicket {
-                            chrome.say(L03NearbyLive.needsTicket, lang)
-                            return
-                        }
-                        applyNote = ""
-                        sheet = .apply(team.id)
-                    }
-                }
-                CheinButton(L03Text.viewTeam.text(lang), kind: .secondary) {
-                    sheet = nil
-                    chrome.go(CheinLink.to("team-detail"), params: ["id": team.id])
-                }
-            }
-            .padding(CheinSpace.side)
+        let mode = joinMode(team)
+        return L03NearbyTeamSheet(
+            title: isLive ? team.name.text(lang) : (L03NearbyStateCopy.sampleNames[team.id] ?? team.name).text(lang),
+            faces: (0..<team.faces).map { facePath(team, $0) },
+            members: isLive ? team.sub.text(lang) : (L03NearbyStateCopy.sampleMembers[team.id] ?? team.sub).text(lang),
+            mode: mode,
+            busy: joining || withdrawing,
+            // Live has no withdraw call on this page yet; the pending note and its foot line still show.
+            canWithdraw: !isLive,
+            onPrimary: { joinPrimary(team, mode: mode) },
+            onWithdraw: { withdraw(team) },
+            onReport: {
+                sheet = nil
+                chrome.go(CheinLink.to("report"))
+            },
+            onClose: { sheet = nil }
+        )
+    }
+
+    /// `team` 去买这场的票 · `team-ticket` 申请加入 · `team-joined` 进入队伍.
+    private func joinPrimary(_ team: L03Team, mode: String) {
+        switch mode {
+        case "team-ticket":
+            applyNote = ""
+            sheet = .apply(team.id)
+        case "team-joined":
+            sheet = nil
+            chrome.go(CheinLink.to("team-detail"), params: ["id": team.id])
+        default:
+            sheet = nil
+            chrome.go(CheinLink.to("activity-detail"))
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    /// 撤回申请 (`data-busy`, then the sheet closes).
+    private func withdraw(_ team: L03Team) {
+        withdrawing = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            withdrawing = false
+            sampleJoin[team.id] = "team-ticket"
+            sheet = nil
+        }
+    }
+
+    private func joinMode(_ team: L03Team) -> String {
+        if let status = liveTeam(team.id)?.status {
+            switch status {
+            case .needsTicket: return "team"
+            case .open: return "team-ticket"
+            case .pending: return "team-pending"
+            case .joined, .leader: return "team-joined"
+            case .rejected: return "team-rejected"
+            case .unknown: return "team-unknown"
+            }
+        }
+        return sampleJoin[team.id] ?? "team"
+    }
+
+    // MARK: State surfaces (team sheet, place card, fail sheet, camera)
+
+    /// Opens what a sheet / card / camera state shows, over the map strip (prototype `data-state` targets).
+    private func openFromState(_ name: String) {
+        stripAll = name == "cam" || name == "cam-full" || name == "fail"
+        if name.hasPrefix("team-") || name == "team" {
+            let id = teams.first?.id ?? "tm1"
+            sampleJoin[id] = name
+            mode = "normal"
+            sheet = .team(id)
+        } else if name.hasPrefix("poi") {
+            mode = "normal"
+            openPlace(game: name == "poi-game" || name == "poi-hint", stage: name)
+        } else if name == "fail" {
+            mode = "normal"
+            sheet = .fail(teams.first?.id ?? "tm1")
+        } else if name == "cam" || name == "cam-full" {
+            mode = "normal"
+            openCamera(full: name == "cam-full")
+        }
+    }
+
+    private func openPlace(game: Bool, stage: String) {
+        placeGame = game
+        setPlace(stage)
+    }
+
+    /// The card's face follows the prototype state; medium for the front and back faces, large when expanded.
+    private func setPlace(_ stage: String) {
+        placeStage = stage
+        placeDetent = stage == "poi" || stage == "poi-back" ? .medium : .large
+    }
+
+    /// 开始挑战 → the camera (prototype `data-state="cam"`), once the card has gone down.
+    private func startChallenge() {
+        placeStage = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            openCamera(full: false)
+        }
+    }
+
+    /// The system camera where there is one; the prototype's viewfinder otherwise (simulator, no camera).
+    private func openCamera(full: Bool) {
+        if L03NearbyCamera.available {
+            cameraOpen = true
+        } else {
+            camStage = full ? "cam-full" : "cam"
+        }
+    }
+
+    @ViewBuilder private func viewfinder(full: Bool) -> some View {
+        let finder = L03NearbyViewfinder(
+            full: full,
+            onClose: {
+                // Prototype × → `poi-game`.
+                camStage = nil
+                openPlace(game: true, stage: "poi-game")
+            },
+            onToggle: { camStage = full ? "cam" : "cam-full" }
+        )
+        if full {
+            finder
+        } else {
+            finder
+                .frame(height: 360)
+                .padding(.horizontal, 14)
+                .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
+        }
+    }
+
+    /// `filter` / `filter-shop`: the open dropdown under the chips.
+    private var filterDropdown: some View {
+        let shop = shown == "filter-shop"
+        let options: [(CheinCopy, Int)] = shop ? [(L03NearbyCopy.allShops, 0)] : L03NearbyCopy.placeKinds.map { ($0, 1) }
+        return L03NearbyDropdown(options: options) { _ in
+            filter = shop ? 3 : 2
+            mode = "normal"
+        }
+    }
+
+    private var rangeLabel: String {
+        if shown == "wide" { return L03NearbyStateCopy.allDistance.text(lang) }
+        return L03Data.ranges[min(range, L03Data.ranges.count - 1)].text(lang)
+    }
+
+    private func listHeader(count: Int) -> String {
+        let wide = shown == "wide"
+        let label = wide ? L03NearbyStateCopy.allDistance.text(lang) : (isLive ? rangeLabel : L03NearbyStateCopy.sampleRange.text(lang))
+        return L03NearbyStateCopy.listHeader(label, all: wide, count: count, lang: lang)
     }
 
     private func leaderPanel(empty: Bool) -> some View {
@@ -888,6 +1126,7 @@ struct RoamNearbyPage: View {
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             joining = false
+            sampleJoin[team.id] = "team-pending"
             sheet = .team(team.id)
             chrome.say(L03Text.joined, lang)
         }
@@ -896,22 +1135,6 @@ struct RoamNearbyPage: View {
     private func facePath(_ team: L03Team, _ index: Int) -> String {
         if let faces = liveTeam(team.id)?.faces, index < faces.count { return faces[index] }
         return L03Data.memoji[index % L03Data.memoji.count]
-    }
-
-    private func canJoin(_ team: L03Team) -> Bool {
-        guard let status = liveTeam(team.id)?.status else { return true }
-        return status == .open || status == .needsTicket
-    }
-
-    private func joinTitle(_ team: L03Team) -> String {
-        guard let status = liveTeam(team.id)?.status else { return L03Text.join.text(lang) }
-        switch status {
-        case .pending: return L03NearbyLive.pending.text(lang)
-        case .joined, .leader: return L03NearbyLive.inTeam.text(lang)
-        case .rejected: return L03NearbyLive.rejected.text(lang)
-        case .unknown: return L03NearbyLive.unavailable.text(lang)
-        case .open, .needsTicket: return L03Text.join.text(lang)
-        }
     }
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
@@ -943,7 +1166,7 @@ struct RoamNearbyPage: View {
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            CheinButton(L03Text.done.text(lang)) { sheet = nil }
+            // QA-240: Done is the header's system `.confirmationAction` only; no second 完成 under the options.
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1044,6 +1267,11 @@ struct L03NearbyMap: View {
     let radiusMeters: Double
     var pins: [L03POI] = []
     var showDot = true
+    /// QA-241: live maps show the viewer with the system user location. MapKit draws it in the map's own datum
+    /// (GCJ-02 inside mainland China), the datum the server's team and place coordinates are already in, so every point
+    /// on this map lines up. The drawn dot sat on `area`, the search centre (a GCJ-02 fix, a picked area or the
+    /// fallback point), which is not where the viewer is. Previews keep the drawn dot at the sample centre.
+    var systemDot = false
     var teams: [L03Team] = []
     /// A live team's own coordinate; teams without one are placed from their drawing position.
     var liveCoordinate: (String) -> CLLocationCoordinate2D? = { _ in nil }
@@ -1090,7 +1318,10 @@ struct L03NearbyMap: View {
                 }
                 .annotationTitles(.hidden)
             }
-            ForEach(showDot ? [0] : [], id: \.self) { _ in
+            if showDot && systemDot {
+                UserAnnotation()
+            }
+            ForEach(showDot && !systemDot ? [0] : [], id: \.self) { _ in
                 Annotation(L03NearbyCopy.nearby.text(lang), coordinate: area, anchor: .center) {
                     L03MapDot(scale: 1)
                         .allowsHitTesting(false)

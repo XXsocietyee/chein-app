@@ -56,12 +56,18 @@ enum L03WalkText {
     static let medal = CheinCopy(zh: "本次勋章", en: "Medal")
     static let background = CheinCopy(zh: "后台持续记录中", en: "Recording in the background")
 
-    static func away(_ meters: Int, _ lang: CheinLang) -> String {
+    /// V54: MP pages/roam/index.wxml `.zc-far` 「还差 N 米才能打卡」 under a too-far (greyed) 打卡.
+    static func farHint(_ meters: Int, _ lang: CheinLang) -> String {
         if meters >= 1000 {
             let km = String(format: "%.1f", Double(meters) / 1000)
-            return lang == .en ? "\(km) km away" : "还差 \(km) 公里"
+            return lang == .en ? "\(km) km to go before you can check in" : "还差 \(km) 公里才能打卡"
         }
-        return lang == .en ? "\(meters) m away" : "还差 \(meters) 米"
+        return lang == .en ? "\(meters) m to go before you can check in" : "还差 \(meters) 米才能打卡"
+    }
+
+    /// V54: the greyed button's spoken label (MP aria-label 「还差 N 米才能打卡，走近后再试」).
+    static func farLabel(_ meters: Int, _ lang: CheinLang) -> String {
+        farHint(meters, lang) + (lang == .en ? ". Move closer and try again" : "，走近后再试")
     }
 }
 
@@ -496,6 +502,13 @@ struct L03WalkLivePage: View {
                 Text(placeLine(place))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
+                if let gap = farGap(place) {
+                    // V54: a too-far 打卡 says how far is left (MP `.zc-far`), never just greys out.
+                    Text(L03WalkText.farHint(gap, lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: L03Measure.tight)
             if place.confirmed {
@@ -509,7 +522,10 @@ struct L03WalkLivePage: View {
             } else if visiting == place.id {
                 ProgressView()
             } else {
-                let blocked = snap.phase != .active || snap.busy || place.gapMeters != 0 || visiting != nil
+                // V54: like the MP `_checkinGap`, an unknown distance (no fix yet) does not block — the visit takes a
+                // fresh fix and the recorder decides; only a known gap greys the button.
+                let far = farGap(place)
+                let blocked = snap.phase != .active || snap.busy || far != nil || visiting != nil
                 Button { visit(place) } label: {
                     Text(L03WalkText.checkIn.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -522,16 +538,21 @@ struct L03WalkLivePage: View {
                 }
                 .buttonStyle(L03PressStyle())
                 .disabled(blocked)
+                .accessibilityLabel(far.map { L03WalkText.farLabel($0, lang) } ?? L03WalkText.checkIn.text(lang))
             }
         }
         .frame(minHeight: CheinHit.minimum)
     }
 
+    /// Metres still to walk before this place's 打卡 counts; nil when in range, unknown, or already settled.
+    private func farGap(_ place: L03WalkPlace) -> Int? {
+        guard !place.confirmed, !place.unresolved, let gap = place.gapMeters, gap > 0 else { return nil }
+        return gap
+    }
+
     private func placeLine(_ place: L03WalkPlace) -> String {
-        let kind: String = (place.isShop ? L03WalkText.shop : L03WalkText.spot).text(lang)
-        guard let gap = place.gapMeters, !place.confirmed else { return kind }
-        if gap == 0 { return kind }
-        return kind + " · " + L03WalkText.away(gap, lang)
+        // V54: the distance left is its own 「还差 N 米才能打卡」 line under this one.
+        (place.isShop ? L03WalkText.shop : L03WalkText.spot).text(lang)
     }
 
     // MARK: recap (settled)
@@ -641,7 +662,7 @@ struct L03WalkLivePage: View {
                 stampTaps += 1
                 chrome.say(L03WalkText.stampDone.text(lang) + " · " + place.name)
             case .tooFar(let meters):
-                if let meters { chrome.say(L03WalkText.away(meters, lang)) } else { chrome.say(L03Text.approxMsg, lang) }
+                if let meters { chrome.say(L03WalkText.farLabel(meters, lang)) } else { chrome.say(L03Text.approxMsg, lang) }
             case .unresolved:
                 chrome.say(L03WalkText.unresolvedMsg, lang)
             case .failed:

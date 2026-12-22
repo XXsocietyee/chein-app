@@ -101,9 +101,10 @@ struct ClubsPage: View {
                     }
                 }
                 if shown == "signed-out" {
+                    // Reference clubs@signed-out: the people glyph, the title and 登录 only.
                     L01ClubsSignedOut(
                         title: CheinCopy(zh: "登录后查看俱乐部", en: "Log in to view clubs"),
-                        detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Log in to view my clubs")
+                        symbol: "person.2.fill"
                     )
                 } else if shown == "denied" {
                     L01ClubsStateBox(
@@ -117,7 +118,7 @@ struct ClubsPage: View {
                         failed
                     } else {
                         L01ClubsStateBox(
-                            symbol: "exclamationmark.triangle",
+                            symbol: "wifi.slash",
                             title: CheinCopy(zh: "俱乐部没有加载出来", en: "Clubs didn't load"),
                             detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                             actionTitle: CheinCopy(zh: "重试", en: "Retry")
@@ -232,7 +233,7 @@ struct ClubsPage: View {
                     detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Log in to view my clubs")
                 )
             } else if shown == "loading" {
-                L01ClubsSkeleton(kind: .cards)
+                L01ClubsSkeleton(kind: .clubCards)
                     .padding(.top, CheinSpace.side)
             } else if shown == "error" {
                 failed
@@ -314,7 +315,7 @@ struct ClubsPage: View {
 
     private var empty: some View {
         let titles = [
-            CheinCopy(zh: "还没有推荐的俱乐部", en: "No recommended clubs yet"),
+            CheinCopy(zh: "还没有俱乐部", en: "No clubs yet"),
             CheinCopy(zh: "你还没加入俱乐部", en: "You haven't joined a club yet"),
             CheinCopy(zh: "附近还没有俱乐部", en: "No clubs nearby yet")
         ]
@@ -325,9 +326,10 @@ struct ClubsPage: View {
         ]
         let current = tab
         return L01ClubsStateBox(
-            symbol: "person.2",
+            symbol: "person.2.fill",
             title: titles[current],
-            detail: details[current],
+            // Reference clubs@empty (推荐): title and 创建俱乐部 only.
+            detail: current == 0 ? nil : details[current],
             actionTitle: current == 1 ? CheinCopy(zh: "去看推荐", en: "See recommended") : CheinCopy(zh: "创建俱乐部", en: "Create club")
         ) {
             if current == 1 {

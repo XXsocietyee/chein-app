@@ -16,6 +16,11 @@ struct TeamCreateView: View {
     @State private var showsPoster = false
     @State private var showsHelp = false
     @State private var showsPosterShare = false
+    /// Form kit `f-focused`: the 队名 field takes focus (keyboard up) when the page appears.
+    @FocusState private var nameFocused: Bool
+    private let focusesName: Bool
+    /// Form kit `f-loading`: the primary holds its spinner (the preview does not advance to success).
+    private let holdsLoading: Bool
 
     private let tickets: [Ticket] = [
         Ticket(
@@ -33,11 +38,34 @@ struct TeamCreateView: View {
     ]
 
     init(state: String) {
-        _phase = State(initialValue: state)
-        _activity = State(initialValue: state == "started" ? 1 : 0)
-        _inviteOnly = State(initialValue: state == "started")
+        let phase = Self.phase(for: state)
+        _phase = State(initialValue: phase)
+        _activity = State(initialValue: phase == "started" ? 1 : 0)
+        _inviteOnly = State(initialValue: phase == "started")
         _size = State(initialValue: 4)
-        _name = State(initialValue: state == "error" ? "老" : (["submitting", "success"].contains(state) ? "老码头夜行队" : ""))
+        _name = State(initialValue: Self.name(for: state))
+        focusesName = state == "f-focused"
+        holdsLoading = state == "f-loading"
+    }
+
+    /// zzzzz-forms-1219g `team-create` map: f-empty/f-focused/f-filled = the form, f-error = error, f-loading = submitting.
+    private static func phase(for state: String) -> String {
+        switch state {
+        case "f-empty", "f-focused", "f-filled": "normal"
+        case "f-error": "error"
+        case "f-loading": "submitting"
+        default: state
+        }
+    }
+
+    /// 队名 per kit state: `st.v(st.error ? '老' : '老码头夜行队', '老码头')`.
+    private static func name(for state: String) -> String {
+        switch state {
+        case "error", "f-error": "老"
+        case "f-focused": "老码头"
+        case "f-filled", "f-loading", "submitting", "success": "老码头夜行队"
+        default: ""
+        }
     }
 
     var body: some View {
@@ -89,6 +117,7 @@ struct TeamCreateView: View {
             }
         }
         .task(id: phase) { await advanceIfNeeded() }
+        .onAppear { if focusesName { nameFocused = true } }
     }
 
     @ViewBuilder
@@ -143,7 +172,8 @@ struct TeamCreateView: View {
                 started: started,
                 busy: phase == "submitting",
                 name: $name,
-                nameError: phase == "error" ? L10TeamCreateFields.nameRule.error(for: name)?.text(lang) : nil
+                nameError: phase == "error" ? L10TeamCreateFields.nameRule.error(for: name)?.text(lang) : nil,
+                nameFocus: $nameFocused
             ) {
                 sheet = .activity
             }
@@ -264,7 +294,7 @@ struct TeamCreateView: View {
     }
 
     private func advanceIfNeeded() async {
-        guard phase == "submitting" else { return }
+        guard phase == "submitting", !holdsLoading else { return }
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         guard !Task.isCancelled, phase == "submitting" else { return }
         withAnimation(CheinMotion.push) { phase = "success" }
@@ -343,6 +373,8 @@ struct L10TeamCreateFields: View {
     /// 队名 field; nil on the live page (/api/team/create takes no name yet).
     var name: Binding<String>?
     var nameError: String?
+    /// Focus of the 队名 field (form kit `f-focused`); nil lets the field own its focus.
+    var nameFocus: FocusState<Bool>.Binding?
     let onPickSession: () -> Void
 
     static let nameLimit = 12
@@ -377,7 +409,8 @@ struct L10TeamCreateFields: View {
                     limit: Self.nameLimit,
                     rule: Self.nameRule,
                     error: nameError,
-                    submitLabel: .done
+                    submitLabel: .done,
+                    focus: nameFocus
                 )
                 .disabled(busy)
             }

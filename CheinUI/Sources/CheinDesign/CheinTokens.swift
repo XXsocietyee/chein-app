@@ -179,9 +179,16 @@ extension EnvironmentValues {
 
 extension View {
     /// Merchant pages: the light palette for every kit component below, light system chrome, light ground.
+    /// U10d: the page root is also a role boundary (`CheinRoleAppearance`): while it is on screen its presentation is
+    /// light — status bar, bar titles and items, menus, alerts, keyboard — and its navigation bar takes the paper ground.
+    /// The window's own `.preferredColorScheme` used to win over this page's, which kept a white status bar (QA-193).
     public func cheinMerchantSide() -> some View {
         environment(\.cheinPalette, .merchant)
+            .environment(\.colorScheme, .light)
             .tint(CheinPalette.merchant.accent)
+            .cheinPageColorScheme(.light)
+            .cheinRoleBoundary(fixed: .light)
+            // Sets the scheme of a presentation that has no role root of its own (a plain sheet).
             .preferredColorScheme(.light)
     }
 }

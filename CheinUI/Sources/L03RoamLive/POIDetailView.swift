@@ -82,15 +82,17 @@ struct POIDetailPage: View {
         Group {
             switch shown {
             case "loading":
-                L03Skeleton(rows: 4)
+                L03Skeleton(kind: .detail)
             case "error":
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang), actionTitle: L03Text.retry.text(lang), icon: false) {
                     mode = "loading"
                     Task {
                         try? await Task.sleep(for: .milliseconds(700))
                         mode = "normal"
                     }
                 }
+                // Reference poi-detail@error: the box is centred on the page.
+                .padding(.top, CheinSpace.rowHeight * 2)
             case "unavailable":
                 L03StateBox(symbol: "lock", title: L03Text.offlineStop.text(lang), actionTitle: L03Text.backMap.text(lang)) { chrome.pop() }
             case "missing-param":

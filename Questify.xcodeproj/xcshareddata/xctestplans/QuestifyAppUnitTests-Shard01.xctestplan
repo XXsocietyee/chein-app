@@ -564,6 +564,7 @@
         "RoamNearbyVisibilityViewTests",
         "RoamOfficialTasksLifetimeTests",
         "RoamPOIActionTests",
+        "RoamPassportHistoryRowSourceTests",
         "RoamPassportHomeScopeRecoveryTests",
         "RoamPassportServerHistoryHostTests",
         "RoamPauseRouteOverviewViewTests",

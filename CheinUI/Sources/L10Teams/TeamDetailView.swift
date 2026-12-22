@@ -19,10 +19,21 @@ struct TeamDetailView: View {
     @State private var reloading = false
     @State private var qrCopied = false
     @State private var leaving: Set<Int> = []
+    /// The SENT invitation sheet (zz-invite-1219d.js `teamInviteSend`): opened from the toolbar ＋ / ⋯ only.
+    @State private var inviteStart: L10InviteSendStart?
+    /// The prototype invite-* state's sheet, presented once on appear without the slide-up animation so the page
+    /// is captured settled (an animated presentation with a pre-pushed profile was shot mid-slide).
+    private let previewInvite: L10InviteSendStart?
+    @State private var openedPreviewInvite = false
 
     init(state: String) {
-        _phase = State(initialValue: state)
-        _team = State(initialValue: TeamBoard.make(full: state == "full"))
+        // invite-send / invite-send-2 / invite-profile / invite-sent: the leader's open team with the send sheet up.
+        let base = L10InviteSendStart.preview(state) == nil ? state : "normal"
+        _phase = State(initialValue: base)
+        // Prototype: a full team and every running / ended team show all four members.
+        let fourSeats = ["full", "running", "running-member", "board-error", "board-empty", "ended"].contains(base)
+        _team = State(initialValue: TeamBoard.make(full: fourSeats))
+        previewInvite = L10InviteSendStart.preview(state)
     }
 
     var body: some View {
@@ -73,7 +84,27 @@ struct TeamDetailView: View {
                 posterLayers
             }
         }
+        .sheet(item: $inviteStart) { start in
+            L10InviteSendSheet(
+                start: start,
+                data: .sample,
+                onShareLink: { presentLater(.invite) },
+                onSent: { count in
+                    session.feel(.success)
+                    session.say(CheinCopy(zh: "已发出 \(count) 份邀请", en: "\(count) invitation\(count > 1 ? "s" : "") sent"), lang)
+                },
+                onOpenClub: { _ in router.to(CheinLink.to("club-detail")) },
+                onFullProfile: { person in router.to(CheinLink.to("user-profile"), params: ["name": person.name.zh]) }
+            )
+        }
         .task(id: phase) { await refreshIfNeeded() }
+        .onAppear {
+            guard let previewInvite, !openedPreviewInvite else { return }
+            openedPreviewInvite = true
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { inviteStart = previewInvite }
+        }
     }
 
     @ViewBuilder
@@ -165,10 +196,13 @@ struct TeamDetailView: View {
 
     private var joined: Bool { phase != "visitor" }
 
+    /// Prototype `meId`: the leader views are 探索者's; the member views (member, running-member) are 林夏's.
+    private var meID: Int { isLeader ? 1 : 2 }
+
     private var status: Int {
         switch phase {
         case "full": return 1
-        case "running", "board-error", "board-empty": return 2
+        case "running", "running-member", "board-error", "board-empty": return 2
         case "ended": return 3
         default: return 0
         }
@@ -189,14 +223,25 @@ struct TeamDetailView: View {
     private var toolbarCircles: some View {
         HStack(spacing: 8) {
             if status == 0 {
-                Button { present(.invite) } label: { Image(systemName: "plus") }
+                Button { openInviteSend(.people) } label: { Image(systemName: "plus") }
                     .buttonStyle(CheinPaperCircleStyle())
                     .accessibilityLabel(Text(L10Word.invite.text(lang)))
             }
             Menu {
                 if joined && status == 0 {
+                    Button { present(.invite) } label: {
+                        Label(CheinCopy(zh: "分享队伍", en: "Share team").text(lang), systemImage: "square.and.arrow.up")
+                    }
                     Button { present(.qr) } label: {
                         Label(CheinCopy(zh: "二维码与加入码", en: "QR and join code").text(lang), systemImage: "qrcode")
+                    }
+                }
+                if isLeader && status == 0 {
+                    Button { openInviteSend(.sentList) } label: {
+                        Label(
+                            CheinCopy(zh: "已发出的邀请 · \(L10InviteSendData.sample.pendingCount) 待回复", en: "Sent invites · \(L10InviteSendData.sample.pendingCount) pending").text(lang),
+                            systemImage: "paperplane"
+                        )
                     }
                 }
                 if !joined {
@@ -237,7 +282,8 @@ struct TeamDetailView: View {
                 title: CheinCopy(zh: "探索者的队伍", en: "Explorer's team").text(lang),
                 status: statusCopy,
                 live: status < 2,
-                policy: team.publicJoin ? CheinCopy(zh: "公开招募", en: "Open recruitment") : CheinCopy(zh: "仅邀请", en: "Invite only")
+                policy: team.publicJoin ? CheinCopy(zh: "公开招募", en: "Open recruitment") : CheinCopy(zh: "仅邀请", en: "Invite only"),
+                dot: status == 2 ? CheinPaper.accent : nil
             )
             L10TeamTopicCard(
                 cover: "fe-night.jpg",
@@ -274,10 +320,11 @@ struct TeamDetailView: View {
             stats: [
                 L10TeamStat(id: "ticket", value: "\(team.members.count)", label: CheinCopy(zh: "持有效票", en: "Valid tickets")),
                 L10TeamStat(id: "pending", value: "\(team.applicants.count)", label: CheinCopy(zh: "待审申请", en: "Pending requests")),
-                L10TeamStat(id: "open", value: "\(openSeats)", label: CheinCopy(zh: "还可加入", en: "Seats left"), meter: Double(openSeats) / 4)
+                L10TeamStat(id: "open", value: "\(openSeats)", label: CheinCopy(zh: "还可加入", en: "Seats left"), meter: Double(team.members.count) / 4)
             ],
-            caption: status == 0 ? CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days") : nil,
-            onOpenSeat: status == 0 ? { present(.invite) } : nil,
+            // Prototype `.tdx-cap`: the expiry caption sits under the seats in every team state.
+            caption: CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"),
+            onOpenSeat: status == 0 && isLeader ? { openInviteSend(.people) } : nil,
             onSeat: { seat in router.to(CheinLink.to("friend-profile"), params: ["name": seat.name]) }
         )
         .padding(.top, 16)
@@ -443,7 +490,7 @@ struct TeamDetailView: View {
                     L10TeamPersonRow(name: member.name.text(lang), avatar: member.avatar, under: {
                         HStack(spacing: 8) {
                             L10TeamTag(title: member.leader ? CheinCopy(zh: "队长", en: "Captain") : CheinCopy(zh: "队员", en: "Member"))
-                            if member.id == 1 { L10TeamTag(title: CheinCopy(zh: "我", en: "Me")) }
+                            if joined && member.id == meID { L10TeamTag(title: CheinCopy(zh: "我", en: "Me")) }
                         }
                     }, trailing: {
                         if isLeader && !member.leader && status < 2 {
@@ -680,7 +727,24 @@ struct TeamDetailView: View {
     private func present(_ item: DetailSheet) {
         showsPoster = false
         showsPosterShare = false
+        inviteStart = nil
         sheets = [item]
+    }
+
+    /// One sheet at a time: the send flow replaces whatever sheet is up.
+    private func openInviteSend(_ start: L10InviteSendStart) {
+        sheets = []
+        showsPoster = false
+        showsPosterShare = false
+        inviteStart = start
+    }
+
+    /// Opens a sheet once the send sheet has finished going away.
+    private func presentLater(_ item: DetailSheet) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            present(item)
+        }
     }
 
     private func dismissSheet(_ item: DetailSheet) {

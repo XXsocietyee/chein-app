@@ -1167,8 +1167,11 @@ enum ReviewedPlayerReadRoute {
         return issued
     }
 
+    /// QA-258: `api/club/post/list` is `@Anonymous` on the backend (ApiClubController.postList), so every signed-in
+    /// role reads a club's 帖文 — a merchant account opening a club page included. Gating the read on the player/club
+    /// social role left the merchant on the dormant service: 帖文加载失败 with no request, and 重试 sent nothing.
     func clubCommunityRead(_ context: RuntimeDependencyContext) -> ClubCommunityReadApproval? {
-        guard socialRole(context) else { return nil }
+        guard playerWritesEnabled, context.market == .china, ["player", "club", "merchant"].contains(context.role) else { return nil }
         let key = contextKey(context)
         if let existing = clubCommunityReadByContext[key], !existing.isRevoked, Date() < existing.expiresAt { return existing }
         guard let issued = try? ClubCommunityReadApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }

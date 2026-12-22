@@ -204,8 +204,6 @@ struct L19TurnSheet: View {
     /// Pause and hint live in the Live Activity in the prototype; in-app they are the card's context menu.
     var onPause: (() -> Void)? = nil
     var onHint: (() -> Void)? = nil
-    /// The native game boards (monopoly, orienteering) pass their MapKit route map; nil keeps the drawn stand-in.
-    var mapLayer: AnyView? = nil
 
     @State private var follow = true
     @State private var heading = false
@@ -253,11 +251,7 @@ struct L19TurnSheet: View {
 
     private var map: some View {
         ZStack {
-            if let mapLayer {
-                mapLayer
-            } else {
-                L19Photo(name: L19Media.map)
-            }
+            L19Photo(name: L19Media.map)
             // nav-turn.js .tn-map::after: radial-gradient(ellipse at 50% 46%, transparent 42%, rgba(0,0,0,.38))
             EllipticalGradient(
                 stops: [
@@ -269,9 +263,7 @@ struct L19TurnSheet: View {
                 endRadiusFraction: 0.71
             )
             .allowsHitTesting(false)
-            if mapLayer == nil {
-                L19NavRoute(follow: follow, phase: phase)
-            }
+            L19NavRoute(follow: follow, phase: phase)
         }
         .contentShape(Rectangle())
         .onTapGesture { follow.toggle() }

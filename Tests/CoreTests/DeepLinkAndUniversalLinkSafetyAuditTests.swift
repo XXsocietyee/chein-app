@@ -213,4 +213,21 @@ final class DeepLinkAndUniversalLinkSafetyAuditTests: XCTestCase {
         XCTAssertNil(PlayerCode.read(.object(["qr": .string("http://example.com/qr")])))
         XCTAssertNotNil(PlayerCode.read(.object(["qr": .string("https://example.com/qr")])))
     }
+
+    /// QA-163: the MP withdrawal links open the display-only 提现 page; every other withdraw route stays closed.
+    func testOnlyTheMiniProgramWithdrawalPagesAreDisplayOnlyLinks() throws {
+        for raw in ["chein://mp/pages/coop/withdraw/index", "chein://mp/pages/coop/withdraw/records/index",
+                    "chengyin://mp/pages/coop/withdraw/index"] {
+            let url = try XCTUnwrap(URL(string: raw))
+            XCTAssertTrue(DeepLinkAndUniversalLinkSafetyAudit.isPaymentOrPasswordRoute(url), raw)
+            XCTAssertTrue(DeepLinkAndUniversalLinkSafetyAudit.isDisplayOnlyWithdrawalLink(url), raw)
+            XCTAssertNotNil(MiniProgramPageLink(cheinURL: CheinDeepLink.canonicalURL(url)), raw)
+        }
+        for raw in ["chein://mp/pages/coop/withdraw/index?amount=1", "chein://mp/pages/coop/withdraw/apply",
+                    "chein://withdraw", "chein://mp/pages/coop/withdraw/index#x", "https://chengyinhub.com/app/mp/pages/coop/withdraw/index",
+                    "chein://mp/subpackageMember/pay/index"] {
+            let url = try XCTUnwrap(URL(string: raw))
+            XCTAssertFalse(DeepLinkAndUniversalLinkSafetyAudit.isDisplayOnlyWithdrawalLink(url), raw)
+        }
+    }
 }

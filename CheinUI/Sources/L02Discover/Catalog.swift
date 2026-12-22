@@ -74,7 +74,7 @@ public enum L02Discover {
         CheinPageSpec(
             id: "notifications",
             title: "通知",
-            states: ["normal", "loading", "empty", "error", "signed-out", "offline"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "offline", "invite"]
         ),
         CheinPageSpec(
             id: "notify-settings",
@@ -149,11 +149,9 @@ public struct L02DiscoverScreen: View {
         case "official-mine": L02OfficialMine(state: frame.state)
         case "official-organizer": L02OfficialOrganizer(state: frame.state)
         case "merchant-intro":
-            // QA-182 (OD #12, merchant side light): wherever it is pushed (设置 → 成为商家, 首页, 消息), the bar the
-            // page sits under draws its title and back in dark ink on the cream page; the window's status bar follows
-            // the page's cheinPageColorScheme(.light) (QA-193 mechanism, declared inside L02MerchantIntro).
+            // QA-182 / QA-193 (OD #12, merchant side light): wherever it is pushed (设置 → 成为商家, 首页, 消息), the page's
+            // `cheinMerchantSide()` is a role boundary: light presentation, dark status bar and bar items (U10d).
             L02MerchantIntro(state: frame.state)
-                .toolbarColorScheme(.light, for: .navigationBar)
         case "search": L02Search(state: frame.state)
         case "search-results": L02SearchResults(state: frame.state)
         case "search-map": L02SearchMap(state: frame.state)

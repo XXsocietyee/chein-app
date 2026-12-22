@@ -58,6 +58,9 @@ enum L08ClubCopy {
         CheinCopy(zh: "苏州", en: "Suzhou"),
         CheinCopy(zh: "成都", en: "Chengdu")
     ]
+    /// forms-1219g club-create name errors (taken after the name check / too short after the first blur).
+    static let nameTaken = CheinCopy(zh: "这个名字已被使用，换一个试试", en: "This name is taken. Try another one")
+    static let minTwo = CheinCopy(zh: "至少 2 个字", en: "At least 2 characters")
     static let taken = ["外滩夜行俱乐部", "苏州河摄影社", "Bund Night Walk Club", "Suzhou Creek Photo Club"]
     static let pictures: [CheinCopy] = [
         CheinCopy(zh: "夜色", en: "Dusk"),
@@ -66,6 +69,11 @@ enum L08ClubCopy {
         CheinCopy(zh: "寻宝", en: "Treasure"),
         CheinCopy(zh: "寻味", en: "Flavor")
     ]
+    /// forms-1219g club-edit 俱乐部介绍 (first sentence of the profile intro).
+    static let profileIntroShort = CheinCopy(
+        zh: "每周五晚在外滩、北外滩和老码头之间走一条夜行路线：解谜、拍照、在江边吃一碗面。",
+        en: "Every Friday night, walk a night route between the Bund, the North Bund, and Old Dock: solve puzzles, take photos, and eat a bowl of noodles by the river."
+    )
     static let profileIntro = CheinCopy(
         zh: "每周五晚在外滩、北外滩和老码头之间走一条夜行路线：解谜、拍照、在江边吃一碗面。新人跟着走一次就熟了。",
         en: "Every Friday night, walk a night route between the Bund, the North Bund, and Old Dock: solve puzzles, take photos, and eat a bowl of noodles by the river. Newcomers get the hang of it after one walk."
@@ -334,7 +342,7 @@ struct L08FmMediaTile: View {
                             VStack(spacing: 6) {
                                 Image(systemName: "plus")
                                     .font(.chein(.title3))
-                                L08Text(copy: title, style: .caption, color: CheinPaper.ink2)
+                                L08Text(copy: title, style: .footnote, color: CheinPaper.ink2)
                                     .multilineTextAlignment(.center)
                             }
                             .foregroundStyle(CheinPaper.ink2)
@@ -345,7 +353,7 @@ struct L08FmMediaTile: View {
                             L08Photo(path: path)
                                 .id(path)
                                 .transition(.opacity)
-                            L08Text(copy: title, style: .caption, weight: .medium, color: CheinPaper.ink)
+                            L08Text(copy: title, style: .footnote, weight: .medium, color: CheinPaper.ink)
                                 .padding(.horizontal, CheinRadius.xs)
                                 .padding(.vertical, 3)
                                 .background(CheinPaper.ground.opacity(0.6), in: Capsule())
@@ -1241,9 +1249,8 @@ struct ClubApplyPage: View {
         }
         .l08FmClearBar(mode == "intro")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            if mode == "form" { CheinPaper.ground } else { CheinPaper.ground }
-        }
+        // The ground runs under the bars: without it the safe areas showed black bands (club-apply/create states).
+        .background { CheinPaper.ground.ignoresSafeArea() }
         .onAppear {
             localize()
             if state == "submitting", !seededSubmit, data == nil {
@@ -1856,7 +1863,8 @@ struct ClubCreatePage: View {
     @State private var submitError: CheinCopy?
     @State private var nameTaken: Bool
     @State private var review: Bool
-    @State private var submitting = false
+    @State private var submitting: Bool
+    @State private var cityPicking = false
     @State private var sheet: String?
     @State private var heldSheet = "cover"
     @State private var pop: L08Dialog?
@@ -1882,21 +1890,34 @@ struct ClubCreatePage: View {
 
     init(state: String) {
         self.state = state
-        let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "name-taken": 4, "submit-failed": 4][state] ?? 1
+        // forms-1219g kit states (f-empty … f-loading) seed step 3 资料; the live form reaches each by typing.
+        let kit = ["f-empty", "f-focused", "f-filled", "f-error", "f-loading"].contains(state)
+        let kitFilled = ["f-filled", "f-error", "f-loading"].contains(state)
+        let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "name-taken": 4, "submit-failed": 4][state] ?? (kit ? 3 : 1)
         let past1 = step > 1
-        let past2 = step > 2 || state == "name-taken"
+        let past2 = (step > 2 || state == "name-taken") && !kit
         let blocked = ["loading", "error", "signed-out", "no-permission", "limit", "redirecting"].contains(state)
         _mode = State(initialValue: state == "success" || state == "review" ? "done" : (state == "normal" || blocked ? "intro" : "form"))
         _step = State(initialValue: step)
         _clubType = State(initialValue: past1 ? "兴趣社群" : "")
         _prefs = State(initialValue: past1 ? ["城市定向", "解谜路线"] : [])
-        _name = State(initialValue: state == "name-taken" ? "外滩夜行俱乐部" : (past2 || state == "success" || state == "review" ? "北外滩夜走团" : ""))
-        _about = State(initialValue: past2 ? "周末夜里一起走一条新路线" : "")
-        _city = State(initialValue: state == "name-taken" || state == "success" || state == "review" || state == "submit-failed" ? "上海" : "")
+        if kit {
+            _name = State(initialValue: kitFilled ? "外滩夜行俱乐部" : (state == "f-focused" ? "外滩夜行" : ""))
+            _about = State(initialValue: kitFilled ? "每周五晚，从外滩走到老码头" : "")
+            _city = State(initialValue: kitFilled ? "上海" : "")
+            _cover = State(initialValue: kitFilled ? "fe-night.jpg" : "")
+            _logo = State(initialValue: kitFilled ? "club_apply_hero.jpg" : "")
+        } else {
+            _name = State(initialValue: state == "name-taken" ? "外滩夜行俱乐部" : (past2 || state == "success" || state == "review" ? "北外滩夜走团" : ""))
+            _about = State(initialValue: past2 ? "周末夜里一起走一条新路线" : "")
+            _city = State(initialValue: state == "name-taken" || state == "success" || state == "review" || state == "submit-failed" ? "上海" : "")
+            _cover = State(initialValue: past2 ? "fe-night.jpg" : "")
+            _logo = State(initialValue: past2 ? "city-camera.jpg" : "")
+        }
         _keywords = State(initialValue: "")
         _style = State(initialValue: "")
-        _cover = State(initialValue: past2 ? "fe-night.jpg" : "")
-        _logo = State(initialValue: past2 ? "city-camera.jpg" : "")
+        _nameError = State(initialValue: state == "f-error" ? L08ClubCopy.nameTaken : nil)
+        _submitting = State(initialValue: state == "f-loading")
         _submitError = State(initialValue: state == "submit-failed"
             ? CheinCopy(zh: "创建没有完成，请稍后重试", en: "The club wasn't created. Try again shortly.")
             : nil)
@@ -1914,10 +1935,14 @@ struct ClubCreatePage: View {
         case 3:
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             return trimmed.count >= 2 && trimmed.count <= 20 && about.count <= 200 && nameError == nil
+                && !city.trimmingCharacters(in: .whitespaces).isEmpty
         case 4: return !city.trimmingCharacters(in: .whitespaces).isEmpty
         default: return true
         }
     }
+
+    /// Step 3 draws as the kit form (forms-1219g club-create): bottom-docked primary, no progress bar or step count.
+    private var kitStep: Bool { mode == "form" && step == 3 }
 
     private var questions: [CheinCopy] {
         [
@@ -1990,15 +2015,20 @@ struct ClubCreatePage: View {
         }
         .l08FormChrome(CheinCopy(zh: "创建俱乐部", en: "Create a club"), guarded: (mode == "form" && step > 1) || (mode != "done" && dirty) || submitting, hidesTitle: true, back: goBack)
         .toolbar {
-            if mode == "form" { L08FmStepCount(step: step) }
+            if mode == "form" && !kitStep { L08FmStepCount(step: step) }
         }
         .l08FmClearBar(mode == "intro")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            if mode == "form" { CheinPaper.ground } else { CheinPaper.ground }
-        }
+        // The ground runs under the bars: without it the safe areas showed black bands (club-apply/create states).
+        .background { CheinPaper.ground.ignoresSafeArea() }
         .onAppear {
             localize()
+            if state == "f-focused" {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    nameFocused = true
+                }
+            }
             guard state == "redirecting", data == nil else { return }
             let ticket = token
             Task { @MainActor in
@@ -2027,6 +2057,17 @@ struct ClubCreatePage: View {
                 imageSheet(heldSheet)
             }
         }
+        .sheet(isPresented: $cityPicking) {
+            CheinSearchSheet(
+                title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
+                options: L08ClubCopy.cities.map { CheinPickerOption(title: $0.text(lang)) },
+                selectedID: city,
+                searchable: false
+            ) { option in
+                city = option.title
+                withAnimation(CheinMotion.pop) { cityError = nil }
+            }
+        }
     }
 
     private func blocked(_ box: L08FmStateBox) -> some View {
@@ -2048,13 +2089,24 @@ struct ClubCreatePage: View {
                         } else if mode == "done" {
                             done
                         } else {
-                            progress
-                            L08Text(copy: questions[step - 1], style: .title1, weight: .bold)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.bottom, 2)
+                            if kitStep {
+                                // Step 3 资料 is the forms-1219g kit form: large title + "3 / 4 · …" subtitle, no progress.
+                                CheinFormHeader(
+                                    questions[2].text(lang),
+                                    subtitle: CheinCopy(zh: "3 / 4 · 之后可以在「编辑资料」里修改", en: "3 / 4 · You can change this later in Edit profile").text(lang)
+                                )
+                                .padding(.bottom, CheinFormMetrics.titleToFirstField - CheinSpace.side)
                                 .l08FmRise()
                                 .id("q-\(step)")
-                            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                            } else {
+                                progress
+                                L08Text(copy: questions[step - 1], style: .title1, weight: .bold)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.bottom, 2)
+                                    .l08FmRise()
+                                    .id("q-\(step)")
+                            }
+                            VStack(alignment: .leading, spacing: kitStep ? CheinFormMetrics.fieldGap : CheinSpace.side) {
                                 stepBody
                             }
                             .frame(minHeight: 440, alignment: .topLeading)
@@ -2090,7 +2142,7 @@ struct ClubCreatePage: View {
                     .padding(.bottom, mode == "form" ? 0 : CheinSpace.cta + CheinSpace.sectionTop)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { formHeight = $0 }
                 }
-                .frame(maxHeight: mode == "form" ? formHeight : nil)
+                .frame(maxHeight: mode == "form" && !kitStep ? formHeight : nil)
                 .scrollDismissesKeyboard(.interactively)
                 .ignoresSafeArea(.container, edges: mode == "intro" ? Edge.Set.top : Edge.Set())
                 .onChange(of: step) { _, _ in
@@ -2200,9 +2252,6 @@ struct ClubCreatePage: View {
         } else if step == 3 {
             // Live mode hides the cover / logo pickers: their pictures are prototype art and the native page has no
             // reviewed media upload yet (`ClubCreatePageModel.mediaUploadVisible == false`); set them later in 编辑资料.
-            L08Text(copy: CheinCopy(zh: "之后可以在「编辑资料」里修改", en: "You can change this later in Edit profile"), style: .subhead, color: CheinPaper.ink2)
-                .padding(.top, -CheinRadius.xs)
-                .l08FmRise(1)
             if data == nil {
                 HStack(alignment: .top, spacing: CheinFormMetrics.fieldGap) {
                     L08FmMediaTile(title: CheinCopy(zh: "封面 · 16:9", en: "Cover · 16:9"), path: cover, label: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover")) { openSheet("cover") }
@@ -2215,7 +2264,7 @@ struct ClubCreatePage: View {
                 CheinCopy(zh: "俱乐部名称", en: "Club name").text(lang),
                 text: $name,
                 limit: 20,
-                rule: CheinFieldRule(required: true, minLength: 2, maxLength: 20),
+                rule: CheinFieldRule(required: true, minLength: 2, maxLength: 20, message: L08ClubCopy.minTwo),
                 error: nameError?.text(lang),
                 focus: $nameFocused
             )
@@ -2235,6 +2284,11 @@ struct ClubCreatePage: View {
                 submitLabel: .done
             )
             .l08FmRise(3)
+            CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: city, error: cityError?.text(lang)) {
+                nameFocused = false
+                cityPicking = true
+            }
+            .l08FmRise(4)
         } else {
             L08FmLabeled(label: CheinCopy(zh: "城市", en: "City"), text: $city, placeholder: CheinCopy(zh: "如 上海", en: "e.g. Shanghai"), required: true, error: cityError, limit: 20, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
@@ -2344,6 +2398,8 @@ struct ClubCreatePage: View {
         if name == "北外滩夜走团" { name = "North Bund night walk group" }
         if name == "外滩夜行俱乐部" { name = "Bund Night Walk Club" }
         if about == "周末夜里一起走一条新路线" { about = "Walk a new route together on weekend nights" }
+        if name == "外滩夜行" { name = "Bund Night" }
+        if about == "每周五晚，从外滩走到老码头" { about = "Every Friday night, from the Bund to Old Dock" }
         if city == "上海" { city = "Shanghai" }
     }
 
@@ -2397,7 +2453,7 @@ struct ClubCreatePage: View {
         if data != nil { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let taken = L08ClubCopy.taken.contains { $0.compare(trimmed, options: .caseInsensitive) == .orderedSame }
-        nameError = taken ? CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another") : nil
+        nameError = taken ? L08ClubCopy.nameTaken : nil
     }
 
     private func advance() {
@@ -2416,6 +2472,7 @@ struct ClubCreatePage: View {
                         nameError = CheinCopy(zh: "最多 20 个字", en: "At most 20 characters")
                     }
                 }
+                if step == 3 && city.trimmingCharacters(in: .whitespaces).isEmpty { cityError = CheinCopy(zh: "请选择所在城市", en: "Choose your city") }
                 if step == 4 { cityError = CheinCopy(zh: "请填写所在城市", en: "Enter your city") }
             }
             return
@@ -2434,6 +2491,19 @@ struct ClubCreatePage: View {
                     withAnimation(CheinMotion.pop) { nameError = CheinCopy(zh: message, en: message) }
                     return
                 }
+                withAnimation(CheinMotion.push) { step = 4 }
+            }
+            return
+        }
+        if step == 3 {
+            // Fixture: the kit's 1.1 s busy pill (f-loading) before step 4, like the live name check.
+            nameFocused = false
+            submitting = true
+            let ticket = token
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1100))
+                guard ticket == token else { return }
+                submitting = false
                 withAnimation(CheinMotion.push) { step = 4 }
             }
             return
@@ -2626,6 +2696,9 @@ struct ClubEditPage: View {
     @State private var liveBlockers: [L08DissolveBlocker]?
     @State private var blockersLoading = false
     @State private var blockersFailed = false
+    /// forms-1219g f-empty: the media tiles show their empty ＋ instead of the default club art.
+    @State private var blankMedia = false
+    @FocusState private var nameFocused: Bool
 
     init(state: String, live: L08EditLive? = nil, onReload: (() -> Void)? = nil) {
         self.state = state
@@ -2654,6 +2727,19 @@ struct ClubEditPage: View {
             _clubType = State(initialValue: club.type.zh)
             _prefs = State(initialValue: ["城市定向", "解谜路线"])
             _needsReview = State(initialValue: club.joinPolicy == 1)
+            // forms-1219g kit states seed the values only; validation, focus and the busy pill are the live form's.
+            if ["f-empty", "f-focused", "f-filled", "f-error", "f-loading"].contains(state) {
+                let empty = state == "f-empty"
+                _name = State(initialValue: empty ? "" : (state == "f-error" ? "外" : club.name.zh))
+                _city = State(initialValue: empty ? "" : club.city.zh)
+                _keywords = State(initialValue: empty ? "" : "城市探索")
+                _styleName = State(initialValue: empty ? "" : "轻松")
+                _intro = State(initialValue: empty ? "" : L08ClubCopy.profileIntroShort.zh)
+                _logo = State(initialValue: empty ? "" : "club_apply_hero.jpg")
+                _cover = State(initialValue: empty ? "" : "fe-night.jpg")
+                _blankMedia = State(initialValue: empty)
+                _nameError = State(initialValue: state == "f-error" ? L08ClubCopy.minTwo : nil)
+            }
         }
         _forcedDirty = State(initialValue: state == "save-failed")
         _showDraft = State(initialValue: state == "draft")
@@ -2674,6 +2760,13 @@ struct ClubEditPage: View {
     private var dirty: Bool {
         guard let baseline else { return forcedDirty }
         return forcedDirty || snapshot != baseline
+    }
+
+    /// Revolut rule: 保存修改 is enabled while the fields are valid (an unchanged form still answers 还没有修改).
+    private var formValid: Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count >= 2 && trimmed.count <= 20 && nameError == nil && cityError == nil
+            && !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var prefsLabel: CheinCopy {
@@ -2701,6 +2794,14 @@ struct ClubEditPage: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+        if !showsForm {
+            // Reference club-edit@loading / @error / @no-permission / @offline: the large 编辑资料 title stays.
+            L08Text(copy: CheinCopy(zh: "编辑资料", en: "Edit profile"), style: .largeTitle, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.s)
+                .accessibilityAddTraits(.isHeader)
+        }
         Group {
             if !recovered && state == "loading" {
                 VStack(alignment: .leading, spacing: 0) {
@@ -2765,7 +2866,8 @@ struct ClubEditPage: View {
                     .allowsHitTesting(sheet?.id != "dissolve")
             }
         }
-        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), hidesTitle: showsForm || (!recovered && state == "loading"), back: goBack)
+        }
+        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), hidesTitle: true, back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
         .onAppear {
@@ -2788,6 +2890,23 @@ struct ClubEditPage: View {
                 }
             }
             if live == nil && state == "save-failed" { showSaveFailure() }
+            if live == nil && state == "f-loading" {
+                // Seed the busy pill once the push-in has settled, so the page fade is never caught mid-way.
+                let ticket = token
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    guard ticket == token else { return }
+                    saving = true
+                }
+            }
+            if live == nil && state == "f-focused" {
+                let ticket = token
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard ticket == token else { return }
+                    nameFocused = true
+                }
+            }
         }
         .l08FmLeave {
             token = UUID()
@@ -2837,8 +2956,10 @@ struct ClubEditPage: View {
             .animation(CheinMotion.pop, value: cityError)
         }
         .scrollDismissesKeyboard(.interactively)
+        // While saving the form stays at full brightness but takes no edits (kit f-loading).
+        .allowsHitTesting(!saving)
         .cheinFormDock {
-            L08ReadyButton(title: CheinCopy(zh: "保存修改", en: "Save changes"), ready: dirty, busy: saving) { save() }
+            L08ReadyButton(title: CheinCopy(zh: "保存修改", en: "Save changes"), ready: formValid, busy: saving) { save() }
         }
         .sheet(isPresented: $cityPicking) {
             CheinSearchSheet(
@@ -2867,8 +2988,9 @@ struct ClubEditPage: View {
             CheinCopy(zh: "名称", en: "Name").text(lang),
             text: $name,
             limit: 20,
-            rule: CheinFieldRule(required: true, minLength: 2, maxLength: 20, message: nil),
-            error: nameError?.text(lang)
+            rule: CheinFieldRule(required: true, minLength: 2, maxLength: 20, message: L08ClubCopy.minTwo),
+            error: nameError?.text(lang),
+            focus: $nameFocused
         )
         .onChange(of: name) { _, _ in
             if nameError != nil { withAnimation(CheinMotion.pop) { nameError = nil } }
@@ -2933,6 +3055,7 @@ struct ClubEditPage: View {
     /// The club's own logo / cover, or the prototype's d_logo.png / club_cover_default.jpg when it has none.
     private func picturePath(_ value: String, square: Bool) -> String {
         guard value.isEmpty else { return value }
+        if blankMedia { return "" }
         let club = L08Data.bund
         return square
             ? (club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo)
@@ -3074,6 +3197,8 @@ struct ClubEditPage: View {
         if name == L08Data.bund.name.zh { name = L08Data.bund.name.en }
         if city == L08Data.bund.city.zh { city = L08Data.bund.city.en }
         if keywords == "城市探索、解谜" { keywords = "City exploration, puzzles" }
+        if keywords == "城市探索" { keywords = "City exploration" }
+        if intro == L08ClubCopy.profileIntroShort.zh { intro = L08ClubCopy.profileIntroShort.en }
         if styleName == "轻松" { styleName = "Easy" }
         if intro == L08ClubCopy.profileIntro.zh { intro = L08ClubCopy.profileIntro.en }
     }
@@ -3717,3 +3842,16 @@ enum L08EditSheet: Identifiable {
         }
     }
 }
+
+// MARK: forms-1219g kit states (review host and #Preview)
+
+#Preview("club-create f-empty") { L08Screen(pageID: "club-create", state: "f-empty") }
+#Preview("club-create f-focused") { L08Screen(pageID: "club-create", state: "f-focused") }
+#Preview("club-create f-filled") { L08Screen(pageID: "club-create", state: "f-filled") }
+#Preview("club-create f-error") { L08Screen(pageID: "club-create", state: "f-error") }
+#Preview("club-create f-loading") { L08Screen(pageID: "club-create", state: "f-loading") }
+#Preview("club-edit f-empty") { L08Screen(pageID: "club-edit", state: "f-empty") }
+#Preview("club-edit f-focused") { L08Screen(pageID: "club-edit", state: "f-focused") }
+#Preview("club-edit f-filled") { L08Screen(pageID: "club-edit", state: "f-filled") }
+#Preview("club-edit f-error") { L08Screen(pageID: "club-edit", state: "f-error") }
+#Preview("club-edit f-loading") { L08Screen(pageID: "club-edit", state: "f-loading") }

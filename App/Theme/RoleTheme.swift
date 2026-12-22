@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -84,6 +85,9 @@ private struct RoleThemeRootModifier: ViewModifier {
             .environment(\.cyInsideRoleRoot, true)
             .environment(\.colorScheme, scheme)
             .preferredColorScheme(scheme)
+            // U10d: under the CheinUI shell the shell's scheme wins over this one; declare the role to the nearest
+            // role boundary (`CheinRoleAppearance`) so the window follows this root while it is on screen.
+            .cheinPageColorScheme(scheme)
             .toggleStyle(CYNativeSwitchToggleStyle())
             #if canImport(UIKit)
             // G11: the player is always dark and the merchant always light. `preferredColorScheme` stops at this

@@ -22,9 +22,9 @@ struct OfficialRoutesPage: View {
     var body: some View {
         Group {
             if shown == "loading" {
-                L03Skeleton(rows: 3)
+                L03Skeleton(rows: 3, kind: .routeCards)
             } else if shown == "error" {
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
                     mode = "loading"
                     Task {
                         if L03Wire.data != nil {
@@ -266,12 +266,12 @@ struct OfficialRoutePage: View {
             if shown == "loading" {
                 VStack(spacing: 0) {
                     head
-                    L03Skeleton()
+                    L03Skeleton(rows: 2, kind: .routeCards)
                 }
             } else if shown == "error" {
                 VStack(spacing: 0) {
                     head
-                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
                         mode = "loading"
                         Task {
                             if L03Wire.data != nil {

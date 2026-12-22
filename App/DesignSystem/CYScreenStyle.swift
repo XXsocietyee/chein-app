@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
@@ -338,9 +339,11 @@ private struct CYPushedChromeModifier: ViewModifier {
                 // verify-r2 N-01: the navigation bar belongs to the NavigationStack, which inherits the shell's scheme.
                 // While this page is on top, the bar (and its back button) takes the page's scheme.
                 .toolbarColorScheme(effectiveScheme, for: .navigationBar)
-                // QA-193: the shell's root scheme replaces a page's own preferredColorScheme; ask the shell instead, so
-                // the status bar and bar items are dark on the light merchant side.
+                // QA-193 / U10d: the shell's root scheme replaces a page's own preferredColorScheme; this page is a role
+                // boundary instead (`CheinRoleAppearance`), so while it is on top the window, status bar and bar items
+                // take its scheme (dark ink on the light merchant side, back to dark on a player page).
                 .cheinPageColorScheme(effectiveScheme)
+                .cheinRoleBoundary()
         } else {
             base
         }

@@ -110,8 +110,11 @@ extension View {
     func offlineCapsule(_ reachability: NetworkReachability) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
             if reachability.isOffline {
+                // QA-247: the root banner sits over every page and cannot tell whether that page shows cached content;
+                // `lastConnectedAt` is when the network was last up, not a cache time. A cache time is shown only by a
+                // page that renders cached content (it passes its own `cachedAt`).
                 OfflineCapsule(
-                    cachedAt: reachability.lastConnectedAt,
+                    cachedAt: nil,
                     stillOffline: reachability.stillOfflineAfterRecheck,
                     onRetry: { _ = reachability.recheck() }
                 )

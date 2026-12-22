@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct RecordPage: View {
     let state: String
@@ -81,6 +82,7 @@ struct RecordPage: View {
             }
         }
         .animation(CheinMotion.pop, value: askPhotos)
+        .onAppear { checkFound() }
         .onChange(of: session.overlayTick) { _, _ in
             showCard = false
             pinID = nil
@@ -104,7 +106,7 @@ struct RecordPage: View {
             status(L04Copy.openingShared)
             detailSkeleton
         case "error":
-            L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.cannotOpenRoam, detail: L04Copy.networkAgain, actionTitle: L04Copy.retry) {
+            L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.cannotOpenRoam, detail: L04Copy.networkAgain, actionTitle: L04Copy.retry, style: .plain) {
                 recover()
             }
         case "share-open-error":
@@ -113,6 +115,11 @@ struct RecordPage: View {
             }
         case "missing-param":
             L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+                session.pop()
+            }
+        case "notfound":
+            // roam.js `notfound`: ui.empty with the info glyph, 找不到这次漫游, 返回漫游历史 (back).
+            L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
                 session.pop()
             }
         case "gone":
@@ -158,6 +165,15 @@ struct RecordPage: View {
         default:
             EmptyView()
         }
+    }
+
+    /// Live data registered but this page is not hosted by the app's run detail: a `ts` that names none of the runs
+    /// this page can draw is a record the read did not find, so the page shows `notfound` instead of a sample run.
+    private func checkFound() {
+        guard mode == "normal", CheinData.resolve(L04PassportData.self) != nil else { return }
+        guard let ts = params["ts"], ts.isEmpty == false else { return }
+        let known: Bool = L04Data.runs.contains { $0.id == ts } || L04Data.extraRun.id == ts
+        if known == false { mode = "notfound" }
     }
 
     private func recover() {

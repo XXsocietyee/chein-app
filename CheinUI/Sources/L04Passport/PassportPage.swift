@@ -58,18 +58,21 @@ struct PassportPage: View {
                 case "loading":
                     loading.padding(.top, 6)
                 case "error":
-                    CheinPaperUnavailable(
+                    // Reference roam-passport@error / @signed-out: the halo box, no card.
+                    L04StateBox(
                         symbol: "exclamationmark.triangle",
-                        title: L04Copy.passportFailed.text(lang),
-                        detail: L04Copy.networkAgain.text(lang),
-                        actionTitle: L04Copy.retry.text(lang)
+                        title: L04Copy.passportFailed,
+                        detail: L04Copy.networkAgain,
+                        actionTitle: L04Copy.retry,
+                        style: .halo
                     ) { retry() }
                 case "signed-out":
-                    CheinPaperUnavailable(
-                        symbol: "person.crop.circle",
-                        title: L04Copy.loginPassport.text(lang),
-                        detail: L04Copy.loginSync.text(lang),
-                        actionTitle: L04Copy.login.text(lang)
+                    L04StateBox(
+                        symbol: "person",
+                        title: L04Copy.loginPassport,
+                        detail: L04Copy.loginSync,
+                        actionTitle: L04Copy.login,
+                        style: .halo
                     ) { session.open(CheinLink.to("login")) }
                 case "mist":
                     streak.padding(.top, 4)

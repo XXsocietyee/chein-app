@@ -127,8 +127,9 @@ public enum CouponValidityTime {
               let date = value.date(from: raw), value.string(from: date) == raw else { return nil }
         return date
     }
+    /// QA-255: the mini-program's coupon `dayText` — `yyyy.MM.dd HH:mm` in China time, never seconds.
     public static func display(_ date: Date) -> String {
-        formatter("yyyy.MM.dd HH:mm:ss").string(from: date)
+        formatter("yyyy.MM.dd HH:mm").string(from: date)
     }
     public static func display(_ raw: String?) -> String? {
         guard let raw, let date = parse(raw) else { return nil }

@@ -40,6 +40,11 @@ struct HomePage: View {
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
+                } else if phase == "loading" {
+                    // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
+                    L01ClubsSkeleton(kind: .home)
+                        .padding(.horizontal, -L01A1.side)
+                        .padding(.top, -CheinSpace.side)
                 } else {
                     passCard
                         .padding(.bottom, L01A1.gap)
@@ -55,7 +60,6 @@ struct HomePage: View {
             }
             .padding(.horizontal, L01A1.side)
             .padding(.top, L01A1.barGap)
-            .redacted(reason: phase == "loading" ? .placeholder : [])
         }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .background(CheinPaper.ground.ignoresSafeArea())
@@ -70,6 +74,8 @@ struct HomePage: View {
                 .environment(\.cheinLang, lang)
         }
         .onAppear { if isSample && state == "privacy" { privacySheet = true } }
+        // `invite-banner`: 林夏's push banner over home (fixture only — L01 has no live invite source).
+        .l01InviteBanner(isActive: isSample && state == "invite-banner")
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: retries)
         .task { if !isSample { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) } }

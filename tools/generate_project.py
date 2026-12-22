@@ -25,6 +25,10 @@ design_fixture_names = ' '.join(path.name for path in design_fixture_sources)
 release_excluded_names = release_test_fixture_names or 'AppStoreReviewDemoAccountAndFixtureSectionView.swift'
 if design_fixture_names:
     release_excluded_names += ' '+design_fixture_names
+# Debug-only test fixtures (the gameplay fixture world behind DEBUG `--fixture-world`): bundled in Debug, never in Release.
+debug_fixture_resources = sorted(ROOT.glob('Resources/DebugFixtures/*.json'))
+if debug_fixture_resources:
+    release_excluded_names += ' '+' '.join(path.name for path in debug_fixture_resources)
 unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *release_test_fixture_sources])
 # Live Activity widget extension (roam walk / play session). It compiles its own folder plus the one shared,
 # Foundation/ActivityKit-only Core file that declares the ActivityAttributes; that file stays in the app too.
@@ -53,7 +57,7 @@ for target_name, paths in [('Questify', sources), ('QuestifyUITests', ui_source_
                            ('QuestifyAppUnitTests', unit_source_paths), ('QuestifyLiveActivity', live_activity_sources)]:
     validate_swift_basenames(target_name, paths)
 headers = sorted(ROOT.glob('App/*.h'))
-resources = sorted([*ROOT.glob('Resources/*.xcstrings'), *ROOT.glob('Resources/*Notices.txt'), *ROOT.glob('Resources/PrivacyInfo.xcprivacy'), *ROOT.glob('Resources/SettingsBrandMark.png'), *ROOT.glob('Resources/Story/*.json'), *ROOT.glob('Resources/XmasHuntCatalog.json'), *ROOT.glob('Resources/Fonts/*.otf'), *ROOT.glob('Resources/Fonts/*.ttf'), *ROOT.glob('Resources/Fonts/LICENSES/*.txt'), *ROOT.glob('App/Assets.xcassets')])
+resources = sorted([*ROOT.glob('Resources/*.xcstrings'), *ROOT.glob('Resources/*Notices.txt'), *ROOT.glob('Resources/PrivacyInfo.xcprivacy'), *ROOT.glob('Resources/SettingsBrandMark.png'), *ROOT.glob('Resources/Story/*.json'), *ROOT.glob('Resources/XmasHuntCatalog.json'), *debug_fixture_resources, *ROOT.glob('Resources/Fonts/*.otf'), *ROOT.glob('Resources/Fonts/*.ttf'), *ROOT.glob('Resources/Fonts/LICENSES/*.txt'), *ROOT.glob('App/Assets.xcassets')])
 refs, source_builds, resource_builds = [], [], []
 for path in sources + resources + headers:
     relative = str(path.relative_to(ROOT))

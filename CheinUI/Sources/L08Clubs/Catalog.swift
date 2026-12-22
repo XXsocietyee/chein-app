@@ -56,12 +56,12 @@ public enum L08Clubs {
         CheinPageSpec(
             id: "club-create",
             title: "创建俱乐部",
-            states: ["normal", "step1", "step2", "step3", "step4", "name-taken", "success", "review", "loading", "error", "signed-out", "no-permission", "limit", "submit-failed", "redirecting"]
+            states: ["normal", "step1", "step2", "step3", "step4", "name-taken", "success", "review", "loading", "error", "signed-out", "no-permission", "limit", "submit-failed", "redirecting", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "club-edit",
             title: "编辑资料",
-            states: ["normal", "draft", "save-failed", "dissolve", "loading", "error", "offline", "no-permission", "missing-param", "gate-login", "gate-deny"]
+            states: ["normal", "draft", "save-failed", "dissolve", "loading", "error", "offline", "no-permission", "missing-param", "gate-login", "gate-deny", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "club-enroll",

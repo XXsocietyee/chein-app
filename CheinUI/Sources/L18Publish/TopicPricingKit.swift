@@ -46,27 +46,10 @@ enum L18TpmInk {
 private typealias CheinColor = L18TpmInk
 
 extension View {
-    /// The merchant page root: light palette, light system chrome, light ground.
+    /// The merchant page root: light palette, light system chrome, light ground. U10d: `cheinMerchantSide()` is the
+    /// role boundary that turns the presentation light and pins the bar to the paper ground with dark ink.
     func l18TpmMerchant() -> some View {
-        // 12-20 parity: a page pushed inside the player stack kept the stack's dark appearance (white large title,
-        // white status bar, dark-skinned segmented control and slider on the light ground). Pin this page's own
-        // environment and its navigation bar to light as well; the preferred scheme alone loses to the dark root.
         cheinMerchantSide()
-            .environment(\.colorScheme, .light)
-            .l18TpmLightBar()
-    }
-
-    @ViewBuilder fileprivate func l18TpmLightBar() -> some View {
-        #if os(iOS)
-        // 12-21 parity: the bar's scheme only takes effect with a visible bar background (the round-1 shots still
-        // had a white large title, white back chevron and white status bar). The bar is painted in the page's own
-        // ground, so it reads as the same paper while the title, back button and status bar switch to dark ink.
-        toolbarBackground(L18TpmInk.ground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.light, for: .navigationBar)
-        #else
-        self
-        #endif
     }
 
     /// A merchant sheet's own light ground (the lane stage host paints the player ground underneath).
@@ -429,9 +412,8 @@ struct L18TpmNavBar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // 12-21 pairs: under the app's dark root the system large title of a merchant (light) page rendered in the
-            // player ink — invisible on the light ground. The heading is drawn in the page's own ink under the bar
-            // (same 34 pt bold position as the large title); the bar keeps only back / ··· and an empty title.
+            // The large heading is drawn in the page's own ink under the bar (same 34 pt bold position as the large
+            // title; the host stack shows no system large title here); the bar keeps only back / ··· and an empty title.
             .safeAreaInset(edge: .top, spacing: 0) {
                 if large, let title {
                     L18TpmLabel(copy: title, style: .largeTitle, weight: .bold)
@@ -447,11 +429,8 @@ struct L18TpmNavBar: ViewModifier {
             .toolbar {
                 if !hasSystemBack {
                     ToolbarItem(placement: .l18Lead) {
-                        // The kit chevron is fixed to the player ink (cream); multiplying it by the merchant ink draws
-                        // it in the light side's dark ink on the light bar. Same kit button, behaviour and label.
-                        // Kit request: `CheinBackButton` should read `cheinPalette`.
+                        // The kit chevron reads `cheinPalette`: the merchant ink on this page.
                         CheinBackButton(action: onBack)
-                            .colorMultiply(L18TpmInk.textPrimary)
                     }
                 }
                 if let onMore {

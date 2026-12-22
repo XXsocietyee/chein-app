@@ -213,6 +213,7 @@ public struct WalletIncomeDetailSelection: Identifiable {
     public private(set) var hasMore = true
     public private(set) var isLoading = false
     public private(set) var failed = false
+    public private(set) var firstPageCount = 0 // QA-150: rows the first page brought; later pages never change it.
     public private(set) var requiresLogin = false
     public private(set) var unavailable = false
     public private(set) var hasLoadedPage = false
@@ -226,7 +227,7 @@ public struct WalletIncomeDetailSelection: Identifiable {
     public init() {}
     public func cancel() { generation = UUID(); snapshotID = UUID(); isLoading = false }
     public func reset() {
-        generation = UUID(); snapshotID = UUID(); rows = []; nextPage = 1; hasMore = true
+        generation = UUID(); snapshotID = UUID(); rows = []; nextPage = 1; hasMore = true; firstPageCount = 0
         isLoading = false; failed = false; requiresLogin = false; unavailable = false
         hasLoadedPage = false; loadedScope = nil; requestedScope = nil; requestedKind = nil; requestedReaderID = nil
     }
@@ -272,9 +273,8 @@ public struct WalletIncomeDetailSelection: Identifiable {
             guard generation == captured else { return }
             guard reader.scope == scope else { reset(); return }
             var seen = Set(rows.map(\.id)); let additional = page.rows.filter { seen.insert($0.id).inserted }
-            if pageNumber > 1 && !page.rows.isEmpty && additional.isEmpty { throw APIError.malformedResponse }
-            rows += additional
-            nextPage += 1; hasMore = page.hasMore(loadedCount: rows.count)
+            rows += additional; if pageNumber == 1 { firstPageCount = rows.count } // QA-150: a page repeating loaded rows (unpaged server) ends the list, not a failure.
+            nextPage += 1; hasMore = page.hasMore(loadedCount: rows.count) && !(pageNumber > 1 && !page.rows.isEmpty && additional.isEmpty)
             loadedScope = scope; hasLoadedPage = true
         } catch {
             guard generation == captured else { return }
@@ -287,7 +287,7 @@ public struct WalletIncomeDetailSelection: Identifiable {
             // Authorization failure invalidates the displayed snapshot. A retryable
             // network/business failure keeps earlier pages and the failed page number.
             if requiresLogin || unavailable {
-                rows = []; loadedScope = nil; hasLoadedPage = false; nextPage = 1
+                rows = []; loadedScope = nil; hasLoadedPage = false; nextPage = 1; firstPageCount = 0
             }
         }
     }

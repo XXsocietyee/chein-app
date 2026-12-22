@@ -77,14 +77,11 @@ struct ChannelRoot: View {
         if selection == "dm" && state != "signed-out" && state != "loading" {
             CheinAmbientGround()
         } else if state == "signed-out" || state == "loading" {
-            LinearGradient(
-                colors: [CheinColor.accent.opacity(0.34), CheinColor.accent.opacity(0.08), CheinColor.ground.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .transition(.opacity)
+            // Reference channel@signed-out / @loading: the plain page ground, no accent wash.
+            CheinColor.ground
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .transition(.opacity)
         } else {
             // zz-bg.js hookChannel: the page's blurred photo backdrop follows the selected server's banner.
             ZStack {
@@ -1708,48 +1705,10 @@ fileprivate struct L01ChanStateBox: View {
     let detail: CheinCopy
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
 
+    /// Reference channel@empty / @signed-out: the proto.js halo box, no card.
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 56, height: 56)
-                .background(CheinColor.secondaryFill, in: Circle())
-            L01Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-            L01Text(detail)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-            if let actionTitle, let action {
-                Button {
-                    taps += 1
-                    action()
-                } label: {
-                    Text(actionTitle.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 22)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L01PressStyle(scale: 0.96))
-                .padding(.top, 4)
-                .cheinHaptic(.medium, trigger: taps)
-            }
-        }
-        .padding(.horizontal, 22)
-        .padding(.vertical, CheinSpace.sectionTop)
-        .frame(maxWidth: .infinity)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, 28)
+        L01ClubsStateBox(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, halo: true, action: action)
     }
 }
 

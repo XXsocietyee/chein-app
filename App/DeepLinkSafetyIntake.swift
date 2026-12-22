@@ -7,7 +7,10 @@ extension AppSession {
     /// Unsafe, unknown, cross-realm, unauthenticated, payment, and password URLs do not navigate.
     func consumeDeepLinkSafetyAudit(_ url: URL) -> Bool {
         let scheme = url.scheme?.lowercased() ?? ""
+        // QA-163: chein://mp/pages/coop/withdraw/index (and /records) matched the closed `withdraw` segment and was
+        // dropped here without a word, so the player stayed on 首页. Those two pages are display-only in the app.
         let closed = DeepLinkAndUniversalLinkSafetyAudit.isPaymentOrPasswordRoute(url)
+            && !DeepLinkAndUniversalLinkSafetyAudit.isDisplayOnlyWithdrawalLink(url)
         if !closed, CheinDeepLink.isPlayerScheme(scheme) || scheme.hasPrefix("wx") {
             return false
         }

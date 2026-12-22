@@ -502,6 +502,9 @@ struct L02Notifications: View {
     @State private var askPush = false
     @State private var successTaps = 0
     @State private var selectTaps = 0
+    /// zz-invite-1219d.js: the received team invitation, a centred card over the list (`invite` opens it on arrival).
+    @State private var inviteOpen = false
+    @State private var inviteSeeded = false
 
     private var live: String { phase.isEmpty ? state : phase }
     private var tabs: [String] {
@@ -511,7 +514,8 @@ struct L02Notifications: View {
         session.notices.filter { merchantAccess.showsNotice(page: $0.page) && (tab == 0 || $0.kind == tab) }
     }
     /// zz-discover.js: the card shows on `normal` until 打开 is tapped once (`pushOn = true` whatever the answer).
-    private var showPushCard: Bool { live == "normal" && !session.pushOn }
+    /// `invite` renders the `normal` list underneath the invitation card.
+    private var showPushCard: Bool { (live == "normal" || live == "invite") && !session.pushOn }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -523,9 +527,27 @@ struct L02Notifications: View {
             // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
         }
+        .overlay {
+            L02InviteCardLayer(
+                invite: .sample,
+                isPresented: $inviteOpen,
+                onDecline: { session.say(CheinCopy(zh: "已婉拒", en: "Declined"), lang) },
+                onViewTeam: { session.open(CheinLink.to("team-detail"), state: "member", params: ["teamId": "31"]) },
+                onProfile: { session.open(CheinLink.to("user-profile"), params: ["name": L02TeamInvite.sample.inviterName.zh]) },
+                onMute: { session.say(CheinCopy(zh: "已静音", en: "Muted"), lang) },
+                onReport: { session.open(CheinLink.to("report")) }
+            )
+        }
         .cheinHaptic(.success, trigger: successTaps)
         .cheinHaptic(.selection, trigger: selectTaps)
         .task { await loadLive(first: true) }
+        .task {
+            // Prototype `later(root, openReceived)`: the list settles, then the card arrives over it (fixture state only).
+            guard state == "invite", !inviteSeeded, L02SocialLive.data == nil else { return }
+            inviteSeeded = true
+            try? await Task.sleep(nanoseconds: L02Timing.beat / 2)
+            inviteOpen = true
+        }
     }
 
     private var scroll: some View {
@@ -742,6 +764,11 @@ struct L02Notifications: View {
     private func open(_ item: L02Notice) {
         // Opening a live conversation reads it in the chat itself; only the row's dot clears here.
         withAnimation(CheinMotion.glass) { session.markRead(item.id) }
+        if L02SocialLive.data == nil, L02TeamInvite.carries(item) {
+            // The sample 林夏 row: the invitation card opens over the list (the list stays behind it).
+            inviteOpen = true
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat / 4)
             if item.page == "friend-profile" {
@@ -1138,7 +1165,7 @@ struct L02NotifySettings: View {
     private var gapState: some View {
         if live == "signed-out" {
             L02SNStateBox(
-                symbol: "lock",
+                symbol: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
                 detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Log in to choose which reminders you get").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
@@ -1154,9 +1181,20 @@ struct L02NotifySettings: View {
                 action: retry
             )
         } else {
+            // Reference notify-settings@loading: proto.js `ui.skeleton('list')`, a 112×70 block and two lines per row.
             VStack(spacing: CheinRadius.s) {
-                ForEach(0..<6, id: \.self) { _ in
-                    L02SNShimmer(height: CheinHit.minimum, radius: CheinRadius.s)
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(alignment: .top, spacing: CheinRadius.s) {
+                        L02SNShimmer(height: CheinSpace.rowHeight + 8, radius: CheinRadius.s)
+                            .frame(width: CheinSpace.rowHeight * 1.8)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            L02SNShimmer(height: CheinSpace.side, radius: CheinRadius.s)
+                                .padding(.trailing, CheinSpace.side * 3)
+                            L02SNShimmer(height: CheinRadius.s, radius: CheinRadius.s)
+                                .padding(.trailing, CheinSpace.rowHeight * 1.6)
+                        }
+                        .padding(.top, CheinRadius.s + 2)
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)

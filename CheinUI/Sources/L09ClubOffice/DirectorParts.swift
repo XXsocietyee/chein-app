@@ -11,14 +11,164 @@ enum L09DirTone {
     case plain
     case ok
     case warn
+    /// `tone: 'hi'` — an action value (编辑): primary ink.
+    case hi
+    /// `tone: 'bad'` — 本场已取消.
+    case bad
 
     var color: Color {
         switch self {
         case .plain: CheinColor.textSecondary
         case .ok: CheinColor.success
         case .warn: CheinColor.warning
+        case .hi: CheinColor.textPrimary
+        case .bad: CheinColor.destructive
         }
     }
+}
+
+/// One `row({ title, sub, value, tone })` on the D1 / D9 / E1 pages.
+struct L09DirLine: Identifiable {
+    let id: Int
+    let title: CheinCopy
+    var subtitle: CheinCopy?
+    let value: CheinCopy
+    var tone: L09DirTone = .plain
+}
+
+/// `kicker(…)` on the D1 / D9 / E1 pages: a bold section title at the side margin.
+struct L09DirKicker: View {
+    let copy: CheinCopy
+
+    var body: some View {
+        OfficeText(copy: copy, style: .title2, weight: .bold)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.titleToContent)
+            .padding(.bottom, CheinRadius.s)
+    }
+}
+
+/// A card of `L09DirLine` rows (`.cdirect-row`: 52 pt, hairlines between them, no chevron — the value is the action).
+struct L09DirLines: View {
+    let lines: [L09DirLine]
+    var onTap: ((L09DirLine) -> Void)?
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        OfficeCard {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                item(line)
+                    .overlay(alignment: .top) {
+                        if index > 0 {
+                            Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, CheinSpace.side)
+                        }
+                    }
+            }
+        }
+    }
+
+    @ViewBuilder private func item(_ line: L09DirLine) -> some View {
+        if let onTap {
+            Button { onTap(line) } label: { row(line) }
+                .buttonStyle(OfficePressStyle())
+        } else {
+            row(line)
+        }
+    }
+
+    private func row(_ line: L09DirLine) -> some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.title.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle = line.subtitle {
+                    Text(subtitle.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(line.value.text(lang))
+                .font(.chein(.body, weight: line.tone == .hi ? .semibold : nil))
+                .foregroundStyle(line.tone.color)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension L09DirFixture {
+    private static func line(_ id: Int, _ zh: String, _ en: String, sub: (String, String)? = nil, _ vzh: String, _ ven: String, _ tone: L09DirTone = .plain) -> L09DirLine {
+        L09DirLine(id: id, title: CheinCopy(zh: zh, en: en), subtitle: sub.map { CheinCopy(zh: $0.0, en: $0.1) },
+                   value: CheinCopy(zh: vzh, en: ven), tone: tone)
+    }
+
+    #if DEBUG
+    /// D1 站点准备.
+    static let prepStops: [L09DirLine] = [
+        line(0, "第 1 站 幸会咖啡", "Stop 1 Xinghui Coffee", "已准备", "Ready", .ok),
+        line(1, "第 2 站 老码头补给站", "Stop 2 Old Wharf supply stop", "已准备", "Ready", .ok),
+        line(2, "第 3 站 旧钟楼", "Stop 3 Old Clock Tower", "未准备", "Not ready", .warn)
+    ]
+    /// D1 队伍与角色.
+    static let prepTeams: [L09DirLine] = [
+        line(0, "已组队", "Teams formed", "4 队 / 18 人", "4 teams / 18 people"),
+        line(1, "角色已分配", "Roles assigned", "16 人", "16 people"),
+        line(2, "待分配", "Unassigned", "2 人", "2 people", .warn),
+        line(3, "成员待同步", "Members to sync", "0 人", "0 people")
+    ]
+    static let prepWarn = CheinCopy(zh: "还有 1 个站点未准备", en: "1 stop isn't ready yet")
+
+    /// D9 活动漏斗 · 完成情况.
+    static let funnel: [(String, CheinCopy)] = [
+        ("24", CheinCopy(zh: "付费", en: "Paid")), ("18", CheinCopy(zh: "到场", en: "Arrived")), ("16", CheinCopy(zh: "提交", en: "Submitted"))
+    ]
+    static let completion: [L09DirLine] = [
+        line(0, "完成队伍 / 可统计队伍", "Finished / countable teams", "3 / 4", "3 / 4"),
+        line(1, "正常完成", "Finished normally", "2 队", "2 teams", .ok),
+        line(2, "兜底完成", "Finished by fallback", "1 队", "1 team", .warn),
+        line(3, "未完成", "Unfinished", sub: ("三队第 3 站未提交", "Team 3 didn't submit stop 3"), "1 队", "1 team")
+    ]
+
+    /// E1 场次系列.
+    static let seriesDates: [L09DirLine] = [
+        line(0, "8月29日 周四 18:30", "Thu Aug 29 18:30", sub: ("12 人已报名 · 不可编辑", "12 signed up · locked"), "已锁定", "Locked"),
+        line(1, "8月31日 周六 14:00", "Sat Aug 31 14:00", sub: ("3 人已报名", "3 signed up"), "编辑", "Edit", .hi),
+        line(2, "9月5日 周四 18:30", "Thu Sep 5 18:30", sub: ("未开售", "Not on sale"), "编辑", "Edit", .hi),
+        line(3, "9月7日 周六 14:00", "Sat Sep 7 14:00", sub: ("已退款 4 单", "4 orders refunded"), "本场已取消", "Session cancelled", .bad),
+        line(4, "添加日期", "Add a date", "+", "+", .hi)
+    ]
+    static let seriesRepeat: [L09DirLine] = [
+        line(0, "首次日期", "First date", "8月29日", "Aug 29"),
+        line(1, "重复", "Repeat", "每周四、周六", "Thu and Sat weekly"),
+        line(2, "场次数", "Sessions", "6 场", "6"),
+        line(3, "默认负责人", "Default host", "林岸", "Lin An")
+    ]
+    static let seriesCapacity: [L09DirLine] = [
+        line(0, "容量", "Capacity", "24 人 / 场", "24 per session"),
+        line(1, "满员后开启候补", "Waitlist when full", "已开", "On", .ok),
+        line(2, "候补认领窗口", "Waitlist claim window", "30 分钟", "30 min")
+    ]
+    static let seriesRoster = CheinCopy(zh: "12 人", en: "12 people")
+    #else
+    static let prepStops: [L09DirLine] = []
+    static let prepTeams: [L09DirLine] = []
+    static let prepWarn = CheinCopy(zh: "", en: "")
+    static let funnel: [(String, CheinCopy)] = []
+    static let completion: [L09DirLine] = []
+    static let seriesDates: [L09DirLine] = []
+    static let seriesRepeat: [L09DirLine] = []
+    static let seriesCapacity: [L09DirLine] = []
+    static let seriesRoster = CheinCopy(zh: "", en: "")
+    #endif
 }
 
 struct L09DirTeam: Identifiable {
@@ -171,7 +321,7 @@ enum L09DirFixture {
 
 /// Every director sheet: the 现场 tools, the four hero shortcuts and J8 rules. Disabled while offline.
 enum L09DirPill: String, CaseIterable, Identifiable {
-    case unlock, teams, roles, incidents, broadcast, pauseStation, members, merchants, code, more, rules
+    case unlock, teams, roles, incidents, broadcast, pauseStation, members, merchants, invite, code, more, rules
 
     var id: String { rawValue }
 
@@ -185,6 +335,7 @@ enum L09DirPill: String, CaseIterable, Identifiable {
         case .pauseStation: CheinCopy(zh: "暂停本站", en: "Pause this station")
         case .members: CheinCopy(zh: "成员", en: "Members")
         case .merchants: CheinCopy(zh: "商家", en: "Merchants")
+        case .invite: CheinCopy(zh: "邀请商家", en: "Invite a merchant")
         case .code: CheinCopy(zh: "出示团码", en: "Show group code")
         case .more: CheinCopy(zh: "更多", en: "More")
         case .rules: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")
@@ -198,13 +349,13 @@ enum L09DirPill: String, CaseIterable, Identifiable {
 
     /// D tall sheets without a textarea (`{ tall: true }` in the prototype).
     var tall: Bool {
-        self == .roles || self == .members || self == .merchants || self == .more || self == .rules
+        self == .roles || self == .members || self == .merchants || self == .invite || self == .more || self == .rules
     }
 }
 
 /// A centred confirm (`P.openDialog`) and what its primary does.
 enum L09DirAsk: String, Identifiable {
-    case prepare, start, pauseRun, resume, end, hideBoard, showBoard, offline
+    case prepare, start, pauseRun, resume, end, hideBoard, showBoard, offline, cancelSession
 
     var id: String { rawValue }
 
@@ -218,6 +369,7 @@ enum L09DirAsk: String, Identifiable {
         case .hideBoard: CheinCopy(zh: "隐藏榜单", en: "Hide leaderboard")
         case .showBoard: CheinCopy(zh: "显示榜单", en: "Show leaderboard")
         case .offline: CheinCopy(zh: "开始离线记录", en: "Start offline notes")
+        case .cancelSession: CheinCopy(zh: "取消本场？", en: "Cancel this session?")
         }
     }
 
@@ -235,6 +387,8 @@ enum L09DirAsk: String, Identifiable {
                 zh: "结束后不能再核销、不能再改队伍与角色；已产生的结算事实会保留。此操作不可撤销。",
                 en: "After it ends, you can no longer redeem, or change teams and roles; settlement facts already generated are kept. This can’t be undone."
             )
+        case .cancelSession:
+            return CheinCopy(zh: "本场会下架、退款并终止候补，已报名的订单原价退回。", en: "The session is taken down, refunded and its waitlist closed; sign-ups are refunded in full.")
         case .hideBoard: return CheinCopy(zh: "隐藏后玩家将暂时看不到榜单。", en: "Players won't see the leaderboard until you show it again.")
         case .showBoard: return CheinCopy(zh: "确认对玩家显示当前榜单？", en: "Show the current leaderboard to players?")
         case .offline:
@@ -253,18 +407,19 @@ enum L09DirAsk: String, Identifiable {
         case .end: CheinCopy(zh: "结束活动", en: "End event")
         case .hideBoard, .showBoard: CheinCopy(zh: "确认", en: "Confirm")
         case .offline: CheinCopy(zh: "开始记录", en: "Start notes")
+        case .cancelSession: CheinCopy(zh: "取消本场", en: "Cancel session")
         }
     }
 
     var cancel: CheinCopy {
         switch self {
-        case .end: CheinCopy(zh: "再想想", en: "Not now")
+        case .end, .cancelSession: CheinCopy(zh: "再想想", en: "Not now")
         case .offline: CheinCopy(zh: "暂不开始", en: "Not now")
         default: CheinCopy(zh: "取消", en: "Cancel")
         }
     }
 
-    var destructive: Bool { self == .end }
+    var destructive: Bool { self == .end || self == .cancelSession }
 }
 
 /// `B.row({ title, sub, value, tone })` — a team / station row; tapping a team opens 队伍进度.
