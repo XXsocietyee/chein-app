@@ -68,13 +68,16 @@ extension PlayKitScreen {
     @ViewBuilder var wrongReply: some View {
         if let reply = PlayKitWrongReply.text(segment: raw) {
             if PlayKitWrongReply.isKeepGoing(segment: raw) {
-                // r17-L18: an intermediate answer, neutral half-circle instead of a miss
+                // r17-L18: an intermediate answer, neutral half-circle instead of a miss (r17-L32 AA text token, Dynamic Type)
                 Label { Text(verbatim: reply) } icon: { Image(systemName: "circle.lefthalf.filled") }
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .cyText(.body).foregroundStyle(CYColor.textSecondary)
                     .accessibilityLabel(Text("playkit.qa.keepGoing") + Text(verbatim: " \(reply)"))
                     .accessibilityIdentifier("playkit.qa.keepGoing")
             } else {
-                Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
+                // r17-L32: outdoors the reply must read in sunlight and not rely on grey alone. Same ✗ cue as
+                // the mini program's gk-mark; CY text token (AA) instead of system secondary; body size scales with Dynamic Type.
+                Label { Text(verbatim: reply) } icon: { Image(systemName: "xmark.circle").accessibilityHidden(true) }
+                    .cyText(.body).foregroundStyle(CYColor.textSecondary)
                     .accessibilityIdentifier("playkit.qa.wrongReply")
             }
         }
