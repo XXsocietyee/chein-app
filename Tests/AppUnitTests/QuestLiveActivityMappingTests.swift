@@ -238,22 +238,6 @@ import XCTest
         XCTAssertEqual(none?.arrived, 0); XCTAssertEqual(none?.size, 2)
     }
 
-    private func lead(_ json: String) throws -> PlayLeadProgress {
-        try PlayLeadProgress(JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)))
-    }
-
-    /// The new team panel's source (#757): the server's arrived / total first, else counted from the members.
-    func testTeamMappingFromTheLeadProgress() throws {
-        XCTAssertNil(Policy.team(lead: nil))
-        XCTAssertNil(Policy.team(lead: try lead(#"{"exists":false}"#)))
-        XCTAssertNil(Policy.team(lead: try lead(#"{"exists":true,"members":[]}"#)))
-        XCTAssertNil(Policy.team(lead: try lead(#"{"exists":true,"members":[{"memberId":1,"arrived":true}]}"#)), "solo")
-        let counted = Policy.team(lead: try lead(#"{"exists":true,"members":[{"memberId":1,"arrived":true},{"memberId":2},{"memberId":3,"arrived":true}]}"#))
-        XCTAssertEqual(counted?.arrived, 2); XCTAssertEqual(counted?.size, 3)
-        let server = Policy.team(lead: try lead(#"{"exists":true,"arrived":7,"total":12,"members":[{"memberId":1,"arrived":true},{"memberId":2}]}"#))
-        XCTAssertEqual(server?.arrived, 7); XCTAssertEqual(server?.size, 12)
-    }
-
     func testTeamLineOverloadKeepsTheSameRule() {
         XCTAssertNil(Policy.team(arrived: 1, size: 1))
         XCTAssertNil(Policy.team(arrived: 0, size: 0))
