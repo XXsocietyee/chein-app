@@ -98,6 +98,10 @@ enum QuestCertCopy {
     static let partners = CheinCopy(zh: "题一起解开", en: "solved together")
     static let decisions = CheinCopy(zh: "个岔路口", en: "forks")
 
+    /// "N 张票根" only when every stub is loaded; while older pages remain the count would be wrong, so 通关凭证.
+    static func heading(ready: Bool, count n: Int, hasMore: Bool) -> CheinCopy {
+        ready && n > 0 && !hasMore ? Self.count(n) : title
+    }
     static func count(_ n: Int) -> CheinCopy { CheinCopy(zh: "\(n) 张票根", en: n == 1 ? "1 stub" : "\(n) stubs") }
     static func hoursLeft(_ h: Int) -> CheinCopy { CheinCopy(zh: "\(h) 小时后自动失效", en: h == 1 ? "Expires in 1 hour" : "Expires in \(h) hours") }
     static func removeAsk(_ title: String) -> CheinCopy { CheinCopy(zh: "删掉「\(title)」？", en: "Delete “\(title)”?") }
@@ -455,7 +459,7 @@ struct QuestCertStubs: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: CheinCopy {
-        store.phase == .ready && !store.cards.isEmpty ? QuestCertCopy.count(store.cards.count) : QuestCertCopy.title
+        QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore)
     }
 
     var body: some View {

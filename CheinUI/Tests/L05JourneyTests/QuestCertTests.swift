@@ -283,3 +283,18 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(QuestCertHold(seed: 3).progress == 1)
 }
 #endif
+
+@MainActor @Test func questCertTitleCountsOnlyWhenAllLoaded() async {
+    #expect(QuestCertCopy.heading(ready: true, count: 20, hasMore: true) == QuestCertCopy.title)
+    #expect(QuestCertCopy.heading(ready: true, count: 4, hasMore: false).zh == "4 张票根")
+    #expect(QuestCertCopy.heading(ready: true, count: 0, hasMore: false) == QuestCertCopy.title)
+    #expect(QuestCertCopy.heading(ready: false, count: 4, hasMore: false) == QuestCertCopy.title)
+
+    #if DEBUG
+    let store = QuestCertStore(source: QuestCertSample(state: "many"), labels: labels())
+    await store.load()
+    #expect(QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore) == QuestCertCopy.title)
+    await store.loadOlder()
+    #expect(QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore).zh == "26 张票根")
+    #endif
+}
