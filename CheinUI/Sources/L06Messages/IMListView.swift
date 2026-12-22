@@ -57,7 +57,8 @@ struct IMListView: View {
                 }
                 // QA-167: a system pull-down menu in the bar. The state-driven action sheet never presented from here.
                 Menu {
-                    ForEach(moreItems) { item in
+                    // O6: keyed by title; the items are rebuilt with fresh UUIDs on every body of this list.
+                    ForEach(moreItems, id: \.title) { item in
                         Button(item.title.text(lang), role: item.destructive ? .destructive : nil, action: item.action)
                     }
                 } label: {

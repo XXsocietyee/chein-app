@@ -293,6 +293,23 @@ final class L19Session: ObservableObject {
     @Published var liveBusy: Int?
     /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
     @Published var liveNotice: L19LiveNotice?
+    /// O5: the account key and content version the live read was made for (memory only).
+    private(set) var liveAccount: String?
+    private(set) var liveVersion: String?
+    /// O5: the newer version the player has not accepted yet (recover-version).
+    private(set) var offeredVersion: String?
+    /// O5: when the app went to the background with this page open.
+    private(set) var backgroundedAt: Date?
+    /// O5: the run's clock and on-site actions are held until the player continues (never resumed silently).
+    @Published private(set) var clockHeld = false
+    /// O5: stations already reported done this run; a re-read receipt never reports (or rewards) twice.
+    private(set) var ledger = L19RewardLedger()
+    /// O5: the closed / unsafe station behind station-closed.
+    private(set) var closedStationID: Int?
+    /// O5: the last save-and-exit could not be confirmed; the next tap leaves anyway (never trapped).
+    private(set) var saveFailed = false
+    /// O5: bumping it re-creates the embedded web game (recover-web → reload).
+    @Published private(set) var webReloadTick = 0
     /// A live provider is registered (the signed-in app).
     var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
     /// A creator's 本地试玩 of a theme: no real play behind it, nothing reaches the server.
@@ -302,6 +319,9 @@ final class L19Session: ObservableObject {
     /// The embedded local game may run: a theme's 本地试玩, or previews / CheinHost (Debug without a live session).
     /// Release and the signed-in TEST app never run it for a real play.
     var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed || L19FixtureWorld.active }
+    /// 城市大富翁 / 城市迷雾 / 城市定向 opened as themselves: also for a signed-in player in a TestFlight build, under the
+    /// 本地试玩 label (owner 12-22). Never used by play-session: a real play does not fall back to a local game.
+    var cityGameAllowed: Bool { localGameAllowed || CheinCityGames.previewBuild }
     /// play-session shows the server-driven run instead of the embedded local game.
     var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
@@ -799,6 +819,12 @@ final class L19Session: ObservableObject {
         }
         livePlayGated = true
         show("loading")
+        let account = data.l19AccountKey
+        if L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
+            // Another account: forget the old run's view before reading for the new one.
+            livePlay = nil; liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil
+        }
+        liveAccount = account
         let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
         guard pageID == "play-session", L19PlayScope.from(params: routeParams) == scope else { return }
         switch result {
@@ -817,7 +843,18 @@ final class L19Session: ObservableObject {
 
     /// Progress on the live run changes only here, from a server read or a receipt's readback.
     private func accept(_ read: L19PlayRead) {
+        if read.availability == .active, L19ResumePolicy.versionChanged(from: liveVersion, to: read.contentVersion) {
+            // Never mix versions: keep the old view until the player chooses.
+            offeredVersion = read.contentVersion
+            liveStop = nil
+            livePlayGated = true
+            livePlay = read
+            show(L19Recovery.version.rawValue)
+            return
+        }
+        if liveVersion == nil { liveVersion = read.contentVersion }
         livePlay = read
+        ledger.adopt(read)
         doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
         switch read.availability {
         case .active:
@@ -859,7 +896,10 @@ final class L19Session: ObservableObject {
             report(L19LiveCopy.needAnswer, haptic: .warning)
             return
         }
-        await liveCommand(stationID) { data, scope in await data.l19Answer(scope: scope, stationID: stationID, answer: text) }
+        // O6 `answer.submit`: the request out → its result applied.
+        await CheinPerf.measure(.submitAnswer) {
+            await liveCommand(stationID) { data, scope in await data.l19Answer(scope: scope, stationID: stationID, answer: text) }
+        }
     }
 
     func liveScan(_ stationID: Int, code: String) async {
@@ -882,17 +922,39 @@ final class L19Session: ObservableObject {
 
     private func liveCommand(_ stationID: Int, _ send: (L19GamesData, L19PlayScope) async -> L19CommandOutcome) async {
         guard liveBusy == nil, let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }
+        // O5: nothing is sent while a recovery screen waits for the player, or as an account the run was not read for.
+        guard L19Recovery.of(state) == nil || state == L19Recovery.pending.rawValue || state == L19Recovery.closed.rawValue else { return }
+        if L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) {
+            accountSwitched()
+            return
+        }
+        if let station = liveStation(stationID), station.closed, !station.done {
+            showClosed(stationID)
+            return
+        }
         liveBusy = stationID
         let outcome = await send(data, scope)
         liveBusy = nil
         guard pageID == "play-session", livePlay?.scope == scope else { return }
+        settle(outcome, stationID: stationID)
+    }
+
+    /// One command's outcome. A station is reported done once per run (`ledger`), however often it is read back.
+    private func settle(_ outcome: L19CommandOutcome, stationID: Int) {
         switch outcome {
         case .confirmed(let read):
+            let wasDone = liveStation(stationID)?.done == true
+            let fresh = !ledger.has(stationID)
             accept(read)
+            guard L19Recovery.of(state) == nil else { return }
             let done = read.stations.first { $0.id == stationID }?.done == true
             if done, liveStop?.id == stationID { liveStop = nil }
             liveNotice = done ? nil : L19LiveNotice(text: L19LiveCopy.confirmedArrived, failed: false)
-            report(done ? L19LiveCopy.confirmedDone : L19LiveCopy.confirmedArrived, haptic: .success)
+            if done {
+                if fresh, !wasDone { report(L19LiveCopy.confirmedDone, haptic: .success) }
+            } else {
+                report(L19LiveCopy.confirmedArrived, haptic: .success)
+            }
         case .rejected(let refusal, let read):
             if let read { accept(read) }
             notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected))
@@ -900,8 +962,194 @@ final class L19Session: ObservableObject {
             if let read { accept(read) }
             notify(L19LiveCopy.pending)
         case .unavailable(let refusal):
-            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
+            switch refusal {
+            case .locationOff where liveStation(stationID)?.task == .arrive || liveStation(stationID)?.needsArrival == true:
+                liveStop = nil
+                closedStationID = stationID
+                show(L19Recovery.permission.rawValue)
+                pulse(.warning)
+            case .modelUnavailable:
+                liveStop = nil
+                closedStationID = stationID
+                show(L19Recovery.model.rawValue)
+                pulse(.warning)
+            case .placeClosed:
+                showClosed(stationID)
+            default:
+                notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
+            }
         }
+    }
+
+    // MARK: O5 resilience
+
+    /// Back from the background / a relaunch / the network: read the server first, never replay, hold the clock.
+    func resumeLive(_ trigger: L19ResumeTrigger) async {
+        guard pageID == "play-session", let data = CheinData.resolve(L19GamesData.self), L19PlayScope.from(params: routeParams) != nil else { return }
+        let plan = L19ResumePolicy.plan(trigger)
+        if plan.holdClock { clockHeld = true }
+        if plan.closeStation { liveStop = nil; liveNotice = nil }
+        liveBusy = nil
+        if L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) {
+            accountSwitched()
+            return
+        }
+        let previousVersion = liveVersion
+        await loadLivePlay()
+        guard pageID == "play-session", let read = livePlay, L19Recovery.of(state) == nil, !livePlayGated else { return }
+        if let screen = L19ResumePolicy.screen(after: read, plan: plan, previousVersion: previousVersion) {
+            livePlayGated = true
+            show(screen.rawValue)
+        } else if !plan.askToContinue {
+            clockHeld = false
+        }
+    }
+
+    /// The app went to the background (scene phase). Local embedded games are paused by the system.
+    func didEnterBackground(at now: Date = Date()) {
+        guard pageID == "play-session" || L19Recovery.webPages.contains(pageID) else { return }
+        backgroundedAt = now
+        clockHeld = true
+    }
+
+    /// Back to the foreground. Short trips keep the open station; anything else re-reads first.
+    func didBecomeActive(at now: Date = Date()) async {
+        guard let since = backgroundedAt else { return }
+        backgroundedAt = nil
+        guard liveRegistered, L19PlayScope.from(params: routeParams) != nil else { clockHeld = false; return }
+        await resumeLive(.foreground(seconds: now.timeIntervalSince(since)))
+    }
+
+    private func accountSwitched() {
+        livePlay = nil; liveStop = nil; liveNotice = nil; liveBusy = nil
+        liveVersion = nil; offeredVersion = nil; ledger.reset(); clockHeld = true
+        livePlayGated = true
+        show(L19Recovery.account.rawValue)
+        pulse(.warning)
+    }
+
+    private func showClosed(_ stationID: Int) {
+        liveStop = nil
+        closedStationID = stationID
+        livePlayGated = true
+        show(L19Recovery.closed.rawValue)
+        pulse(.warning)
+    }
+
+    var closedStationSkippable: Bool {
+        guard let id = closedStationID else { return false }
+        return liveStation(id)?.skippable == true
+    }
+
+    /// The player chose to go on: back to the run, with the stop they were on reopened when asked.
+    func continueRun(reopenStop: Bool = false) {
+        clockHeld = false
+        let reopen = reopenStop ? closedStationID : nil
+        closedStationID = nil
+        if let read = livePlay, read.availability == .active {
+            livePlayGated = false
+            show("normal")
+            if let reopen { openLiveStop(reopen) }
+        } else if liveRegistered, L19PlayScope.from(params: routeParams) != nil {
+            Task { await loadLivePlay() }
+        } else {
+            show("normal")
+        }
+        pulse(.light)
+    }
+
+    /// recover-version: continue on the new version (the server's progress is kept; the old view is dropped).
+    func acceptVersion() {
+        liveVersion = offeredVersion
+        offeredVersion = nil
+        clockHeld = false
+        if let read = livePlay {
+            accept(read)
+        } else {
+            Task { await loadLivePlay() }
+        }
+    }
+
+    /// recover-pending: the player asked to send the same journaled command again. Never called by the page itself.
+    func liveRetryPending() async {
+        guard liveBusy == nil, let data = CheinData.resolve(L19GamesData.self), let read = livePlay, read.retryAllowed else { return }
+        if L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) { accountSwitched(); return }
+        let stationID = read.submission?.stationID ?? 0
+        liveBusy = stationID
+        let outcome = await data.l19RetryPending(scope: read.scope)
+        liveBusy = nil
+        guard pageID == "play-session", livePlay?.scope == read.scope else { return }
+        show("normal")
+        livePlayGated = false
+        clockHeld = false
+        settle(outcome, stationID: stationID)
+        if case .pending = outcome { report(L19RecoveryCopy.sameSent, haptic: .light) }
+    }
+
+    /// station-closed: skip the station where the server allows it.
+    func liveSkipClosed() async {
+        guard liveBusy == nil, let id = closedStationID, liveStation(id)?.skippable == true,
+              let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }
+        liveBusy = id
+        let outcome = await data.l19SkipClosed(scope: scope, stationID: id)
+        liveBusy = nil
+        guard pageID == "play-session", livePlay?.scope == scope else { return }
+        closedStationID = nil
+        show("normal")
+        livePlayGated = false
+        settle(outcome, stationID: id)
+    }
+
+    /// The embedded web game crashed or failed to load: never a black screen.
+    func webGameFailed() {
+        guard L19Recovery.webPages.contains(pageID) else { return }
+        shutSheets()
+        clockHeld = true
+        show(L19Recovery.web.rawValue)
+        pulse(.error)
+    }
+
+    /// recover-web: re-create the embedded game (its own progress is in its local storage).
+    func reloadGame() {
+        webReloadTick += 1
+        clockHeld = false
+        show("normal")
+        pulse(.light)
+    }
+
+    /// Every recovery screen's way out: hold the clock, keep the journal, leave. Nothing unsettled is dropped.
+    /// The copy says only what is true: saved on the server, saved on this phone (local game), or not confirmed.
+    /// A failed save never traps the player: the first failure says so and stays; the next tap leaves anyway.
+    func saveAndExit() async {
+        liveStop = nil; liveNotice = nil; clockHeld = true
+        guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope ?? L19PlayScope.from(params: routeParams) else {
+            report(L19RecoveryCopy.savedLocal, haptic: .success)
+            back(quietly: true)
+            return
+        }
+        liveBusy = 0
+        let saved = await data.l19SaveAndExit(scope: scope)
+        liveBusy = nil
+        if saved {
+            saveFailed = false
+            report(L19RecoveryCopy.saved, haptic: .success)
+            back(quietly: true)
+        } else if !saveFailed {
+            saveFailed = true
+            report(L19RecoveryCopy.saveFailed, haptic: .warning)
+        } else {
+            saveFailed = false
+            report(L19RecoveryCopy.leftUnsaved, haptic: .warning)
+            back(quietly: true)
+        }
+    }
+
+    /// Team left / location revoked while playing: this phone stopped sharing; the player chooses how to go on.
+    func sharingStopped() {
+        guard pageID == "play-session" else { return }
+        sheet = nil
+        show(L19Recovery.sharingOff.rawValue)
+        pulse(.warning)
     }
 
     private func notify(_ copy: CheinCopy) {

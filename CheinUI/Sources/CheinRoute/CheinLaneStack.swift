@@ -13,7 +13,10 @@ import os
 /// own: it pushes its typed routes into this type-erased path instead.
 @MainActor
 public final class CheinStackHost: ObservableObject {
-    @Published public var path = NavigationPath()
+    /// A push starts the `page.open` interval; the pushed page's first committed frame ends it (O6).
+    @Published public var path = NavigationPath() {
+        didSet { if path.count > oldValue.count { CheinPerf.beginPending(.openPage) } }
+    }
     private var pages: [UUID: (Any) -> AnyView] = [:]
 
     public init() {}
@@ -257,6 +260,7 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
                     .environment(\.cheinPushedPage, true)
                     // U10d: each pushed page sets the window's scheme by its own role while it is on top.
                     .cheinRoleBoundary()
+                    .onAppear { CheinPerf.endPendingAfterCommit(.openPage) }
             }
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)

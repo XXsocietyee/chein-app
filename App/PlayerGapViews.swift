@@ -387,7 +387,9 @@ struct TeamTrailSection: View {
     /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
     @State private var consentDecided = false
     /// L01-039: never upload for a player who has not decided, even when the server's default says share.
-    private var recording: Bool { scenePhase == .active && model?.canRun == true && model?.needsConsent == false }
+    private var recording: Bool { scenePhase == .active && !left && model?.canRun == true && model?.needsConsent == false }
+    /// O5: the player left the team; nothing more is uploaded from this section.
+    @State private var left = false
 
     var body: some View {
         Group {
@@ -428,7 +430,8 @@ struct TeamTrailSection: View {
             var wait = TeamTrailModel.interval
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled, trail.canRun, !trail.needsConsent, scenePhase == .active, TeamTrailForegroundRecorder.isAuthorized else { continue }
+                // O5: nothing more after leaving the team. (A location revoke is handled by O9's guard, #592.)
+                guard !Task.isCancelled, !left, trail.canRun, !trail.needsConsent, scenePhase == .active, TeamTrailForegroundRecorder.isAuthorized else { continue }
                 let ok = await trail.tick(points: recorder.points, done: done())
                 wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
             }
@@ -451,6 +454,12 @@ struct TeamTrailSection: View {
         .onChange(of: recording, initial: true) { _, on in if on { recorder.start() } else { recorder.stop() } }
         .onChange(of: model?.state.share == true ? (model?.teams ?? []) : [], initial: true) { _, teams in teamsSink?(teams) }
         .onDisappear {
+            recorder.stop()
+            if let model { Task { await model.finish() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cheinTeamLeft)) { _ in
+            guard !left else { return }
+            left = true
             recorder.stop()
             if let model { Task { await model.finish() } }
         }

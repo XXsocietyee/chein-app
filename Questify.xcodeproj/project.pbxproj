@@ -49820,6 +49820,7 @@
 				"1B7C150D2B71A8D73F2D7F12",
 				"D7BF3021926E81B5AEDBC2E4",
 				"49394545579FE6400A90A8A5",
+				"0F23DAEC2F909551391DDAEA",
 				"4A57125287F6AEF51C738309",
 				"B17A481181035FFB1FA47F46",
 				"29024BD8708826BB742D6B8A",
@@ -55579,6 +55580,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "49394545579FE6400A90A8A5";
 		};
+		"0F23DAEC2F909551391DDAEA" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUITests/PerformanceBudgetUITests.swift";
+			"sourceTree" = "<group>";
+		};
+		"EC76B714649D8130D85E041D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0F23DAEC2F909551391DDAEA";
+		};
 		"93E46A602338E07A8524AEF6" = {
 			"isa" = "PBXFileReference";
 			"explicitFileType" = "wrapper.cfbundle";
@@ -55624,6 +55635,7 @@
 			"buildActionMask" = 2147483647;
 			"files" = (
 				"8FAFD3E543C81095768AE07D",
+				"EC76B714649D8130D85E041D",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
