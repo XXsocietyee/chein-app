@@ -1272,7 +1272,7 @@ struct ProfileKitForm: View {
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    AccountLargeTitle(title: C("编辑资料", "Edit profile"), subtitle: C("其他玩家在你的主页看到", "Other players see this on your profile"))
+                    AccountLargeTitle(title: C("编辑资料", "Edit profile"))
                     VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
                         fields
                     }
@@ -1304,7 +1304,7 @@ struct ProfileKitForm: View {
         CheinTextField(
             hub.text(C("昵称", "Nickname")),
             text: $nick,
-            helper: hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")),
+            helper: hub.text(C("30 天内限改 3 次", "3 changes per 30 days")),
             limit: nickCap,
             rule: CheinFieldRule(minLength: 2, maxLength: nickCap),
             error: nickError.map(hub.text),
