@@ -125,7 +125,7 @@
   /* ---------------- hang the groups into the approved panel ---------------- */
   function decorate(root) {
     const dc = root && root.querySelector('[data-dc]'); if (!dc) return;
-    const btn = [...dc.querySelectorAll('.dc-rail .dc-sv')].find((b) => /"city"/.test(b.getAttribute('data-chanarg') || ''));
+    const btn = [...dc.querySelectorAll('.dc-rail .dc-sv')].find((b) => /^"?city"?$/.test(b.getAttribute('data-chanarg') || ''));
     if (btn) btn.querySelector('.ic').innerHTML = `<img src="${ICON}" alt="">`;
     if (DC.sel !== 'city') return;
     const pn = dc.querySelector('.dc-panel'); if (!pn || pn.querySelector('.lb')) return;
