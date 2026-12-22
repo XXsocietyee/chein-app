@@ -1,0 +1,156 @@
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+/// Phone C4: an invite that just came in, as a pill under the bar over all three city screens, for 8 seconds. Then it
+/// lives on as the number on the channel button and as the first row of the channel. ✓ accepts, ✕ declines, both 44 pt
+/// with a haptic. Accepting while in another team asks once whether to leave that one. Supplied as `notice` in
+/// `CheinCityShell.fill`; it takes touches only where it draws.
+public struct L19CityInviteNotice: View {
+    let visit: CheinCityShell.Visit
+    @ObservedObject private var play = L19CityPlay.shared
+    @State private var askLeave: L19CityInvite?
+    /// "你在木木的队里了" for a moment after ✓.
+    @State private var joinedWith: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(visit: CheinCityShell.Visit) {
+        self.visit = visit
+    }
+
+    private var lang: CheinLang { visit.lang }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            if play.available, let invite = play.arriving {
+                L19CityInviteRow(invite: invite, lang: lang, floating: true) {
+                    if play.team != nil {
+                        askLeave = invite
+                    } else {
+                        joinedWith = invite.fromNickname
+                        play.accept(invite)
+                    }
+                } decline: {
+                    play.decline(invite)
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                .id(invite.inviteID)
+                .task(id: invite.inviteID) {
+                    AccessibilityNotification.Announcement(L19CityChannelCopy.invitedBy(invite.fromNickname).text(lang)).post()
+                    try? await Task.sleep(nanoseconds: UInt64(L19CityPlayRules.noticeSeconds * 1_000_000_000))
+                    guard !Task.isCancelled, askLeave == nil else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { play.noticeShown() }
+                }
+            } else if let name = joinedWith, play.team != nil {
+                L19CityJoinedPill(name: name, lang: lang)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 4)
+                    .transition(.opacity)
+                    .task {
+                        try? await Task.sleep(nanoseconds: 3_000_000_000)
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { joinedWith = nil }
+                    }
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: play.arriving?.inviteID)
+        .onChange(of: play.notice) { _, notice in if notice != nil { joinedWith = nil } }
+        .confirmationDialog(L19CityChannelCopy.leaveForInvite.text(lang),
+                            isPresented: Binding(get: { askLeave != nil }, set: { if !$0 { askLeave = nil } }),
+                            titleVisibility: .visible, presenting: askLeave) { invite in
+            Button(L19CityChannelCopy.leaveAndJoin.text(lang), role: .destructive) {
+                joinedWith = invite.fromNickname
+                play.accept(invite, leavingCurrent: true)
+            }
+            Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) {}
+        } message: { _ in
+            Text(L19CityChannelCopy.leaveForInviteDetail.text(lang))
+        }
+        .cheinHoldsCityGame(while: askLeave != nil)
+    }
+}
+
+/// `.inv`: face, "木木邀请你一起玩", time left, ✕ and ✓. Used by the pill and as the first rows of the channel.
+struct L19CityInviteRow: View {
+    let invite: L19CityInvite
+    let lang: CheinLang
+    var floating = false
+    let accept: () -> Void
+    let decline: () -> Void
+
+    var body: some View {
+        HStack(spacing: 11) {
+            L19CityFace(name: invite.fromNickname, avatar: invite.fromAvatar, key: invite.inviteID, size: 44)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L19CityChannelCopy.invitedBy(invite.fromNickname).text(lang))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    let minutes = max(1, Int((invite.expiresAt.timeIntervalSince(context.date) / 60).rounded(.up)))
+                    Text(L19CityChannelCopy.validFor(minutes).text(lang))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(L19CityChannelPalette.name)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 4)
+            Button(action: decline) {
+                Image(systemName: "xmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(L19CityChannelPalette.decline))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L19CityChannelCopy.decline.text(lang)))
+            Button(action: accept) {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.black)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Color.white))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L19CityChannelCopy.accept.text(lang)))
+        }
+        .padding(.leading, 11)
+        .padding(.trailing, 8)
+        .padding(.vertical, 9)
+        .background(Capsule().fill(L19CityChannelPalette.raised))
+        .shadow(color: floating ? Color.black.opacity(0.7) : .clear, radius: 20, y: 16)
+    }
+}
+
+/// After ✓: "你在木木的队里了 · 故事停在刚才的地方".
+struct L19CityJoinedPill: View {
+    let name: String
+    let lang: CheinLang
+
+    var body: some View {
+        HStack(spacing: 11) {
+            Image(systemName: "checkmark")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(Color.black)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.white))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L19CityChannelCopy.inTeamOf(name).text(lang)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.white)
+                Text(L19CityChannelCopy.storyKept.text(lang)).font(.footnote).foregroundStyle(L19CityChannelPalette.name)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 11)
+        .background(Capsule().fill(L19CityChannelPalette.raised))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
