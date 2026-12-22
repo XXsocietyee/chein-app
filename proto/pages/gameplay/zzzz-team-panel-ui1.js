@@ -59,7 +59,8 @@
   const solo = () => pageState() === 'menu-free' || P.teamPanelSolo === true;
   const bc = () => GP.teamBc || { BC: { left: 5, text: '', to: 'team', allAt: 0 }, MAX: 50, TO: { team: { n: 5 }, all: { n: 18 } }, allLocked: () => false };
   const bcOff = () => pageState() === 'broadcast-off' || P.teamBcAllowed === false;
-  const initial = (s) => Array.from(s)[0] || '';
+  // the B1 phone shows 柚 / 周 / 南 for 阿柚 / 老周 / 小南: the last character in Chinese, the first letter in English
+  const initial = (s) => { const c = Array.from(s || ''); return (P.lang && P.lang() === 'en' ? c[0] : c[c.length - 1]) || ''; };
 
   function summary() {
     const here = TEAM.mates.filter((m) => m.at).length; const away = TEAM.mates.length - here;
