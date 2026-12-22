@@ -590,8 +590,9 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
         .modifier(RoamHistoryHeroDestination(id: timestamp, hero: hero))
         .cyPageTitle("roam.experience.session")
         .cyHideTabBar()
-        .task(id: readKey) { showShare = false; showWalkShare = false; selectedMedal = nil; load() }
-        .onChange(of: readKey) { _, _ in showShare = false; showWalkShare = false; selectedMedal = nil }
+        .task(id: readKey) { showShare = false; selectedMedal = nil; load() }
+        .onChange(of: readKey) { _, _ in showShare = false; selectedMedal = nil }
+        .onChange(of: readKey) { _, _ in showWalkShare = false }
         .cySheet(isPresented: $showShare) {
             // subpackageRoam/session: image card, 正在生成足迹卡, 保存到相册, 返回本次漫游.
             // The map-home C2 composer stays on the finish report.
@@ -657,6 +658,7 @@ struct RoamHexagon: Shape {
     var publishesLink = true
     @Environment(\.locale) private var locale
     @Environment(\.roamShareSnapshotPublisher) private var makePublisher
+    @Environment(\.socialRoamCapabilities) private var capabilities
     @State private var content: CYShareCardContent?
 
     var body: some View {
@@ -684,7 +686,9 @@ struct RoamHexagon: Shape {
     private func prepare() async {
         var scan: URL? = nil
         if publishesLink, let publisher = makePublisher?(), record.serverSessionID != nil {
-            let reason = await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone)
+            let reason = await RoamShareRevokeFirst.publish(capabilities) {
+                await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone)
+            }
             if case .ready(let token) = reason,
                let link = RoamShareSnapshotPublisher.link(token: token), PlayerShareScanLink.accepts(link) {
                 scan = link

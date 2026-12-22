@@ -7,6 +7,7 @@ import SwiftUI
     let includeRoute: Bool
     let routeName: String?
     @Environment(\.roamShareSnapshotPublisher) private var makePublisher
+    @Environment(\.socialRoamCapabilities) private var capabilities
     @State private var reason: RoamShareLinkReason?
     @State private var publishing = false
 
@@ -49,9 +50,38 @@ import SwiftUI
         guard record.serverSessionID != nil else { reason = .unavailable; return }
         publishing = true; reason = nil
         defer { publishing = false }
-        let result = await publisher.publish(record, includeRoute: includeRoute, routeName: routeName)
+        // A failed 停止分享 is retried first; while it still fails no new link is made (shows the failed row).
+        let result = await RoamShareRevokeFirst.publish(capabilities) {
+            await publisher.publish(record, includeRoute: includeRoute, routeName: routeName)
+        }
         guard !Task.isCancelled else { return }
         reason = result
+    }
+}
+
+/// ui-1 walk-share (review on #700): every caller that makes a share link goes through Core
+/// `RoamWalkShareFlow.publishAfterPendingRevoke` — a pending revoke (`RoamShareRevokePending`, per account) is
+/// retried first, and no new link is made until it worked.
+extension SocialRoamCapabilities {
+    func walkShareFlow(publish: @escaping (_ trimPercent: Int) async -> RoamShareLinkReason = { _ in .unavailable }) -> RoamWalkShareFlow {
+        let accountID = self.accountID, client = self.client
+        return RoamWalkShareFlow(
+            isPending: { UserDefaults.standard.bool(forKey: RoamShareRevokePending.key(accountID)) },
+            setPending: { RoamShareRevokePending.mark($0, accountID: accountID) },
+            revoke: { await RoamPlayerExtrasService(client: client).revokeShareSnapshots() },
+            publish: publish)
+    }
+}
+
+enum RoamShareRevokeFirst {
+    /// The older share rows (fixed clip). No capabilities (no account to check the mark against) → no link.
+    @MainActor static func publish(_ capabilities: SocialRoamCapabilities?,
+                                   _ makeLink: () async -> RoamShareLinkReason) async -> RoamShareLinkReason {
+        guard let capabilities else { return .failed }
+        switch await capabilities.walkShareFlow().publishAfterPendingRevoke(makeLink) {
+        case .link(let token): return .ready(token)
+        case .imageOnly, .revokeStillPending, .failed: return .failed
+        }
     }
 }
 

@@ -158,10 +158,10 @@ public enum RoamWalkShareTrim {
     }
 }
 
-/// 谁能看. 只有我 never creates a link. The snapshot route takes no audience field: 任何人 and 朋友 differ only in where the
-/// player may post the link (mini-program: 朋友 = 朋友圈 only).
+/// 谁能看: 有链接的人 or 只有我. 只有我 never creates a link. The snapshot route takes no audience field and the app cannot
+/// limit a link to Moments, so there is no 朋友 choice (owner review on #700).
 public enum RoamWalkShareAudience: String, CaseIterable, Equatable, Sendable {
-    case anyone, friends, onlyMe
+    case withLink, onlyMe
     public var makesLink: Bool { self != .onlyMe }
 }
 
@@ -194,11 +194,18 @@ public struct RoamWalkShareFlow {
 
     public func share(audience: RoamWalkShareAudience, trimPercent: Int) async -> Outcome {
         guard audience.makesLink else { return .imageOnly }
+        let percent = RoamWalkShareTrim.clamp(trimPercent)
+        return await publishAfterPendingRevoke { await publish(percent) }
+    }
+
+    /// The shared "retry first, no new link if it fails" step for every caller that makes a link, including the older
+    /// share rows that publish with the fixed clip.
+    public func publishAfterPendingRevoke(_ makeLink: () async -> RoamShareLinkReason) async -> Outcome {
         if isPending() {
             guard await revoke() else { return .revokeStillPending }
             setPending(false)
         }
-        switch await publish(RoamWalkShareTrim.clamp(trimPercent)) {
+        switch await makeLink() {
         case .ready(let token): return .link(token)
         case .failed, .unavailable: return .failed
         }

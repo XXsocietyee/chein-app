@@ -5,7 +5,7 @@ import CheinRoute
 
 // ui-1 walk-share — design/ui1-1222 `ui1-play/index.html` phone B1 「分享这次漫游」.
 // A system sheet over the 本次漫游 record: a flat dark MapKit map (whole walk dotted grey, the shared part white),
-// 藏起出发和结束的一段 (10–40 %, default 10), 谁能看 (任何人 · 朋友 · 只有我), one note line, one primary button, and
+// 藏起出发和结束的一段 (10–40 %, default 10), 谁能看 (有链接的人 · 只有我; no 朋友, owner review on #700), one note line, one primary button, and
 // 停止分享我的全部足迹 (system confirmation first). Close sits at the leading edge.
 // Rules (trim before upload, places in a trimmed end lose their coordinates, 只有我 never makes a link, a failed revoke
 // is retried before the next link) live in Core (`RoamWalkShareTrim`, `RoamWalkShareFlow`); the App maps them into the
@@ -26,8 +26,9 @@ public struct RecordSharePlace: Hashable, Sendable {
     public init(name: String, point: RecordSharePoint) { self.name = name; self.point = point }
 }
 
+/// 有链接的人 / 只有我. No 朋友: the server takes no audience and the app cannot limit a link to Moments.
 public enum RecordShareAudience: String, CaseIterable, Sendable {
-    case anyone, friends, onlyMe
+    case withLink, onlyMe
     public var makesLink: Bool { self != .onlyMe }
 }
 
@@ -77,14 +78,11 @@ enum RecordShareText {
     static let trim = c("藏起出发和结束的一段", "Hide the start and the end")
     static func each(_ percent: Int) -> CheinCopy { c("各 \(percent)%", "\(percent)% each") }
     static let audience = c("谁能看", "Who can see it")
-    static let anyone = c("任何人", "Anyone")
-    static let friends = c("朋友", "Friends")
+    static let withLink = c("有链接的人", "Anyone with the link")
     static let onlyMe = c("只有我", "Only me")
-    static let noteAnyone = c("点开链接的人能看到这段路线、距离和路过的地点。", "People who open the link see this part of the route, the distance and the places on it.")
-    static let noteFriends = c("只能发到朋友圈，不会出现在广场。", "Moments only. It never shows on the square.")
+    static let noteWithLink = c("点开链接的人能看到这段路线、距离和路过的地点。", "People who open the link see this part of the route, the distance and the places on it.")
     static let noteOnlyMe = c("不生成链接，只能把图片存到手机。", "No link. You can only save the picture to your phone.")
     static let shareLink = c("分享链接", "Share link")
-    static let moments = c("发到朋友圈", "Post to Moments")
     static let saveImage = c("存成图片", "Save as picture")
     static let sendLink = c("发送链接", "Send link")
     static let linkReady = c("链接已生成。", "The link is ready.")
@@ -105,13 +103,13 @@ enum RecordShareText {
     static let map = c("路线地图，藏起的部分不会上传", "Route map. The hidden parts are not uploaded")
 
     static func label(_ audience: RecordShareAudience) -> CheinCopy {
-        switch audience { case .anyone: anyone; case .friends: friends; case .onlyMe: onlyMe }
+        switch audience { case .withLink: withLink; case .onlyMe: onlyMe }
     }
     static func note(_ audience: RecordShareAudience) -> CheinCopy {
-        switch audience { case .anyone: noteAnyone; case .friends: noteFriends; case .onlyMe: noteOnlyMe }
+        switch audience { case .withLink: noteWithLink; case .onlyMe: noteOnlyMe }
     }
     static func button(_ audience: RecordShareAudience) -> CheinCopy {
-        switch audience { case .anyone: shareLink; case .friends: moments; case .onlyMe: saveImage }
+        switch audience { case .withLink: shareLink; case .onlyMe: saveImage }
     }
     static func reason(_ imageOnly: RecordShareImageOnly) -> CheinCopy {
         switch imageOnly { case .signedOut: signedOut; case .noSession: noSession; case .trackExpired: expired }
@@ -189,7 +187,7 @@ private struct RecordSharePresenter: ViewModifier {
     @State private var walk: RecordShareWalk?
     @State private var loaded = false
     @State private var percent: Double = 10
-    @State private var audience: RecordShareAudience = .anyone
+    @State private var audience: RecordShareAudience = .withLink
     @State private var busy = false
     @State private var link: URL?
     @State private var problem: CheinCopy?
@@ -350,7 +348,7 @@ private struct RecordSharePresenter: ViewModifier {
 
     // MARK: 谁能看
 
-    /// `.seg`: three equal buttons on a #232326 well, the chosen one white with black text (design B1). Buttons, so
+    /// `.seg`: two equal buttons on a #232326 well, the chosen one white with black text (design B1). Buttons, so
     /// VoiceOver reads each with its selected state; at accessibility sizes they stack.
     private var audiencePicker: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 0))

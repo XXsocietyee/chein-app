@@ -566,22 +566,17 @@ import L04Passport
 
     private func flow(_ record: RoamHistoryRecord?) -> RoamWalkShareFlow? {
         guard let session, let capabilities = session.socialRoamCapabilities() else { return nil }
-        let accountID = capabilities.accountID, client = capabilities.client
         let publisher = record == nil ? nil : session.makeRoamShareSnapshotPublisher()
-        return RoamWalkShareFlow(
-            isPending: { UserDefaults.standard.bool(forKey: RoamShareRevokePending.key(accountID)) },
-            setPending: { RoamShareRevokePending.mark($0, accountID: accountID) },
-            revoke: { await RoamPlayerExtrasService(client: client).revokeShareSnapshots() },
-            publish: { percent in
-                guard let publisher, let record else { return .unavailable }
-                return await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone, trimPercent: percent)
-            })
+        return capabilities.walkShareFlow { percent in
+            guard let publisher, let record else { return .unavailable }
+            return await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone, trimPercent: percent)
+        }
     }
 
     func recordShareLink(_ runID: String, percent: Int, audience: RecordShareAudience) async -> RecordShareOutcome {
         guard let record = record(runID), imageOnly(record) == nil, audience.makesLink else { return .imageOnly }
         guard let flow = flow(record) else { return .failed }
-        switch await flow.share(audience: audience == .friends ? .friends : .anyone, trimPercent: percent) {
+        switch await flow.share(audience: .withLink, trimPercent: percent) {
         case .link(let token): return RoamShareSnapshotPublisher.link(token: token).map(RecordShareOutcome.link) ?? .failed
         case .imageOnly: return .imageOnly
         case .revokeStillPending: return .revokeStillPending

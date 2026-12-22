@@ -86,8 +86,8 @@ final class RoamWalkShareTests: XCTestCase {
         let outcome = await flow.share(audience: .onlyMe, trimPercent: 10)
         XCTAssertEqual(outcome, .imageOnly)
         XCTAssertEqual(published, 0)
-        XCTAssertTrue(RoamWalkShareAudience.anyone.makesLink)
-        XCTAssertTrue(RoamWalkShareAudience.friends.makesLink)
+        XCTAssertTrue(RoamWalkShareAudience.withLink.makesLink)
+        XCTAssertEqual(RoamWalkShareAudience.allCases, [.withLink, .onlyMe])
     }
 
     func testImageOnlyReasons() throws {
@@ -105,7 +105,7 @@ final class RoamWalkShareTests: XCTestCase {
         let flow = RoamWalkShareFlow(isPending: { pending }, setPending: { pending = $0; log.append("mark \($0)") },
                                      revoke: { log.append("revoke"); return true },
                                      publish: { pct in log.append("publish \(pct)"); return .ready(String(repeating: "b", count: 32)) })
-        let outcome = await flow.share(audience: .anyone, trimPercent: 55)
+        let outcome = await flow.share(audience: .withLink, trimPercent: 55)
         XCTAssertEqual(outcome, .link(String(repeating: "b", count: 32)))
         XCTAssertEqual(log, ["revoke", "mark false", "publish 40"])
         XCTAssertFalse(pending)
@@ -116,10 +116,30 @@ final class RoamWalkShareTests: XCTestCase {
         var pending = true
         let flow = RoamWalkShareFlow(isPending: { pending }, setPending: { pending = $0 }, revoke: { false },
                                      publish: { _ in published = true; return .failed })
-        let outcome = await flow.share(audience: .friends, trimPercent: 10)
+        let outcome = await flow.share(audience: .withLink, trimPercent: 10)
         XCTAssertEqual(outcome, .revokeStillPending)
         XCTAssertFalse(published)
         XCTAssertTrue(pending)
+    }
+
+    /// The older share rows (fixed clip) go through the same step: revoke first, no link when it still fails.
+    func testOlderPublishPathRetriesThePendingRevokeFirst() async {
+        var log: [String] = []
+        var pending = true
+        var revokeWorks = false
+        let flow = RoamWalkShareFlow(isPending: { pending }, setPending: { pending = $0 },
+                                     revoke: { log.append("revoke"); return revokeWorks }, publish: { _ in .failed })
+        let blocked = await flow.publishAfterPendingRevoke { log.append("publish"); return .ready(String(repeating: "c", count: 32)) }
+        XCTAssertEqual(blocked, .revokeStillPending)
+        XCTAssertEqual(log, ["revoke"])
+        revokeWorks = true
+        let made = await flow.publishAfterPendingRevoke { log.append("publish"); return .ready(String(repeating: "c", count: 32)) }
+        XCTAssertEqual(made, .link(String(repeating: "c", count: 32)))
+        XCTAssertEqual(log, ["revoke", "revoke", "publish"])
+        XCTAssertFalse(pending)
+        let none = await flow.publishAfterPendingRevoke { log.append("publish"); return .failed }
+        XCTAssertEqual(none, .failed)
+        XCTAssertEqual(log, ["revoke", "revoke", "publish", "publish"])
     }
 
     func testStopAllMarksBeforeAndClearsOnlyOnSuccess() async {
