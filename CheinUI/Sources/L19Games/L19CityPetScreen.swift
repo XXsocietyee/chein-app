@@ -3,15 +3,17 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-/// 宠物 / Pet, the right of City Orienteering's three screens (owner 12-22; phones B1, B2, B3 in `design/ui1-1222`).
+/// 宠物 / Pet (phones B1, B2, B3 in `design/ui1-1222`). Not shown anywhere now: the owner took it out of the game on 12-22,
+/// where the pet already has its own button.
 /// The running story's own character, drawn as the owner drew it, standing on a cabinet of what this account really
-/// found. Everything it says comes from `Visit.story` (opening, questions, replies); nothing is generated, so it never
+/// found. Everything it says comes from `story` (opening, questions, replies); nothing is generated, so it never
 /// gives a clue or an answer. 它记得 keeps only answers the player tapped, on this phone. 收工 writes a letter of fixed
 /// sentences with real numbers. No hunger, no energy, no streaks.
-///
-/// The bar above it (Close, 消息 / 故事 / 宠物, channel) is the container's (#723, `L19CityBar`).
 public struct L19CityPetScreen: View {
-    private let visit: CheinCityShell.Visit
+    private let pageID: String
+    private let story: CheinCityStory?
+    /// Back to the game.
+    private let toStory: @MainActor () -> Void
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,11 +36,12 @@ public struct L19CityPetScreen: View {
     @State private var askedPlace: String?
     @State private var shelfWidth: CGFloat = 0
 
-    public init(visit: CheinCityShell.Visit) {
-        self.visit = visit
+    public init(pageID: String, story: CheinCityStory?, toStory: @escaping @MainActor () -> Void) {
+        self.pageID = pageID
+        self.story = story
+        self.toStory = toStory
     }
 
-    private var story: CheinCityStory? { visit.story }
     private var data: L19CityPetData? { L19CityPetScreen.source() }
     private var account: String? { data?.l19CityPetAccount }
     private var figure: L19CityPetRules.Figure? {
@@ -249,7 +252,7 @@ public struct L19CityPetScreen: View {
                     }
                     chip(L19CityPetCopy.skip.text(lang), quiet: true) { skip(question) }
                 } else if story == nil {
-                    chip(L19CityPetCopy.toStory.text(lang), primary: true) { visit.show(.story) }
+                    chip(L19CityPetCopy.toStory.text(lang), primary: true) { toStory() }
                 } else if let story {
                     if L19CityPetRules.finished(story) {
                         chip(L19CityPetCopy.callItADay.text(lang), primary: true) { writeLetter() }
@@ -411,7 +414,7 @@ public struct L19CityPetScreen: View {
     private func writeLetter() {
         guard let story else { return }
         let new = L19CityPetLetter(day: L19CityPetRules.day(Date()), character: story.character, stopsDone: story.stopsDone,
-                                   stopsTotal: story.stopsTotal, meters: data?.l19CityPetWalkedMeters(pageID: visit.pageID))
+                                   stopsTotal: story.stopsTotal, meters: data?.l19CityPetWalkedMeters(pageID: pageID))
         if reduceMotion { letter = new } else { withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { letter = new } }
     }
 
@@ -848,14 +851,14 @@ struct L19CityPetFlow: Layout {
 
 #if DEBUG
 #Preview("宠物 · 第六站") {
-    L19CityPetScreen(visit: CheinCityShell.Visit(pageID: "orienteering", lang: .zh, story: CheinCityStory(
+    L19CityPetScreen(pageID: "orienteering", story: CheinCityStory(
         themeID: "9914601", themeName: "白袜团长", chapter: "第二章", stopsDone: 6, stopsTotal: 8, nextStop: "嘉澜庭",
         character: "白袜团长", opening: "喵。你也是来找我的？先说好，下午三点我要去永嘉路墙根晒太阳。",
         questions: ["你到底有几个主人？", "这条街以前什么样？", "你最喜欢哪个弄堂？"],
-        replies: ["喵……这个问题要用小鱼干来换。", "三条街，三个饭碗，一只猫。很合理吧？"]), show: { _ in }))
+        replies: ["喵……这个问题要用小鱼干来换。", "三条街，三个饭碗，一只猫。很合理吧？"]), toStory: {})
 }
 
 #Preview("宠物 · 故事没开始") {
-    L19CityPetScreen(visit: CheinCityShell.Visit(pageID: "orienteering", lang: .zh, story: nil, show: { _ in }))
+    L19CityPetScreen(pageID: "orienteering", story: nil, toStory: {})
 }
 #endif

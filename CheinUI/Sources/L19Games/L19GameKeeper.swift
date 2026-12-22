@@ -67,7 +67,7 @@ final class L19GameKeeper {
         let relay: L19GameHapticRelay
         var onScreen: Bool
         var account: String?
-        /// The visit goes on, but the messages or pet screen is showing instead of the game (L19CityPager).
+        /// The visit goes on, but a page of the app is in front of the game (CheinCityShell.held).
         var covered = false
     }
 
@@ -165,9 +165,9 @@ final class L19GameKeeper {
         return true
     }
 
-    // MARK: - Called by the three-screen shell (L19CityPager)
+    // MARK: - Called by L19GameShell
 
-    /// Another screen of the same visit settled in front of the game: it pauses where it is and the phone may dim again.
+    /// A page of the app, e.g. the channel, is in front of the game: it pauses where it is and the phone may dim again.
     /// The web view stays with its shell (not parked), so nothing is rewired. Safe to call twice.
     func cover() {
         guard var entry = kept, entry.onScreen, !entry.covered else { return }
@@ -177,7 +177,7 @@ final class L19GameKeeper {
         pause(entry.web)
     }
 
-    /// The game's own screen settled again: it goes on from the same point.
+    /// Nothing is in front of the game any more: it goes on from the same point.
     func uncover() {
         guard var entry = kept, entry.onScreen, entry.covered else { return }
         entry.covered = false
@@ -188,18 +188,10 @@ final class L19GameKeeper {
     }
 
     /// The page finished loading. A game left before that (or reloaded after its web process ended) starts behind the
-    /// other screen, so it is paused again: the earlier call reached a page that is gone.
+    /// other page, so it is paused again: the earlier call reached a page that is gone.
     func loaded(_ web: WKWebView) {
         guard let entry = kept, entry.web === web, entry.covered else { return }
         pause(web)
-    }
-
-    /// Reads where the player is in the story, for the screens beside it. Works while the page is paused.
-    func readStory(_ done: @escaping @MainActor (CheinCityStory?) -> Void) {
-        guard let entry = kept, entry.onScreen, CheinCityShellRules.hosts(entry.pageID) else { return done(nil) }
-        entry.web.evaluateJavaScript(L19CityStoryProbe.call) { answer, _ in
-            MainActor.assumeIsolated { done(CheinCityStory.read(answer)) }
-        }
     }
 
     /// Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.

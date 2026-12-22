@@ -68,16 +68,11 @@ struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
     @State private var gaveUp = false
-    /// City Orienteering only: 消息 · 故事 · 宠物 (CheinCityShell). Every visit starts on the game.
+    /// City Orienteering only: pauses the game while the channel page is open.
     @ObservedObject private var city = CheinCityShell.shared
-    @State private var screen: CheinCityShell.Screen = .story
-    /// The screen that came to rest last; `screen` changes when the move starts.
-    @State private var resting: CheinCityShell.Screen = .story
-    @State private var story: CheinCityStory?
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -133,22 +128,26 @@ struct L19GameShell: View {
         """
     }
 
-    /// The two side screens, once another lane supplies them; nil keeps the game a single screen, as before.
-    /// Never depends on the page state: it changes during a visit, and leaving the pager then would rebuild the game's web view.
-    private var slots: CheinCityShell.Slots? {
+    /// 城市定向 from the games list or the theme-world home, in a signed-in visit: the channel button may stand over the game.
+    private var hostsChannel: Bool {
         #if os(iOS)
-        guard sessionPage != nil, CheinCityShellRules.hosts(model.pageID) else { return nil }
-        return city.slots
+        sessionPage != nil && CheinCityShellRules.hosts(model.pageID)
         #else
-        return nil
+        false
         #endif
     }
 
-    /// Room for the navigation bar above a page that draws its own first row under it.
-    private var barInset: CGFloat { CheinHit.minimum + CheinRadius.s }
+    /// Room for the navigation bar above a page that draws its own first row there: both maps their first counter, 城市定向 its
+    /// title row with sound, music and the bag. Under the bar that row is dimmed.
+    private var barInset: CGFloat {
+        switch model.pageID {
+        case "city-fog", "monopoly": return CheinHit.minimum + CheinRadius.s
+        default: return CheinCityShellRules.hosts(model.pageID) ? CheinHit.minimum + CheinRadius.s : 0
+        }
+    }
 
     private var frame: some View {
-        stage
+        game
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .cheinGround(.settings)
             .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost,
@@ -157,67 +156,17 @@ struct L19GameShell: View {
             .task(id: model.state) { model.openPlayMenuState() }
             // A game that gave up must not keep the next game of the same shell on the "missing" page.
             .onChange(of: model.pageID) { gaveUp = false }
-    }
-
-    @ViewBuilder private var stage: some View {
-        #if os(iOS)
-        if let slots {
-            let visit = CheinCityShell.Visit(pageID: model.pageID, lang: lang, story: story, show: { screen = $0 })
-            ZStack(alignment: .top) {
-                L19CityPager(
-                    screen: $screen, messages: slots.messages(visit), story: AnyView(game), pet: slots.pet(visit),
-                    animated: !reduceMotion, edgeSwipe: city.storyEdgeSwipe, onSettled: settled
-                )
-                .ignoresSafeArea()
-                // Right under the bar, over whichever screen is showing.
-                if let notice = slots.notice { notice(visit) }
-            }
-            .modifier(L19CityBar(screen: $screen, channel: slots.channel?(visit)))
-            .onChange(of: screen) { readStory() }
             .onChange(of: city.held) { runGame() }
-        } else {
-            game
-        }
-        #else
-        game
-        #endif
     }
 
-    #if os(iOS)
-    /// Where an edge swipe starts, on top of the game page and under the app's own controls; the page gets no touches there.
-    @ViewBuilder private var storyEdges: some View {
-        if slots != nil, city.storyEdgeSwipe {
-            HStack(spacing: 0) {
-                L19StoryEdge().frame(width: CheinCityShellRules.edge)
-                Spacer(minLength: 0)
-                L19StoryEdge().frame(width: CheinCityShellRules.edge)
-            }
-            .accessibilityHidden(true)
-        }
-    }
-    #endif
-
-    /// The game pauses behind the messages and pet screens and goes on when its own screen is back.
-    private func settled(on screen: CheinCityShell.Screen) {
-        resting = screen
-        runGame()
-        readStory()
-    }
-
-    /// Also when the channel sheet opens or closes in front of the game (`CheinCityShell.hold`).
+    /// The game pauses while a page of the app is in front of it (`cheinHoldsCityGame`) and goes on from the same point.
     private func runGame() {
         #if canImport(WebKit)
-        if CheinCityShellRules.gameRuns(settled: resting, held: city.held) {
-            L19GameKeeper.shared.uncover()
-        } else {
+        if city.held {
             L19GameKeeper.shared.cover()
+        } else {
+            L19GameKeeper.shared.uncover()
         }
-        #endif
-    }
-
-    private func readStory() {
-        #if canImport(WebKit)
-        L19GameKeeper.shared.readStory { story = $0 }
         #endif
     }
 
@@ -229,9 +178,7 @@ struct L19GameShell: View {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
                           onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
                           pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
-                    // Both maps draw their first counter under the navigation bar's Close; in the three-screen shell the bar
-                    // holds the screen control, so Orienteering's own title row goes under it too.
-                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" || slots != nil ? barInset : 0)
+                    .padding(.top, barInset)
                     .ignoresSafeArea()
                     .cheinFrameMeter(.web)
                     .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
@@ -240,9 +187,6 @@ struct L19GameShell: View {
             }
             #else
             missing
-            #endif
-            #if os(iOS)
-            storyEdges
             #endif
             if let reviewPhase, !orientGame, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
                 let preset = L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase)
@@ -258,7 +202,11 @@ struct L19GameShell: View {
             if showsTeamPanel {
                 // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
                 // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
-                L19TeamPanelOverlay()
+                if hostsChannel {
+                    L19CityCorner(pageID: model.pageID)
+                } else {
+                    L19TeamPanelOverlay()
+                }
             }
             if sessionPage != nil {
                 Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
@@ -268,8 +216,8 @@ struct L19GameShell: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.leading, CheinRadius.s)
-                    // Below the game's own title row, which starts under the bar in the three-screen shell.
-                    .padding(.top, slots == nil ? 0 : barInset)
+                    // 城市定向: below the game's own title row.
+                    .padding(.top, CheinCityShellRules.hosts(model.pageID) ? barInset : 0)
                     .allowsHitTesting(false)
             }
         }

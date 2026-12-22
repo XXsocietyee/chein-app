@@ -100,27 +100,20 @@ Waits for #614 (usage records only with consent). Do not add any counting before
   `The game itself has no English version yet.` with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
 - The rows in 关于 say `Local game · In Chinese` in English (the owner wants the games labelled 本地试玩 / Local game).
 
-## Three screens: messages, story, pet (City Orienteering only)
+## The channel button (City Orienteering only)
 
-- Owner, 12-22: City Orienteering becomes three screens, 消息 / Messages · 故事 / Story · 宠物 / Pet, plus an in-game channel.
-  Story is the owner's page, unchanged. The two side screens and the channel button come from the lane that draws them:
-  `CheinCityShell.shared.fill(messages:pet:channel:notice:)`, at launch. Until then the game opens as a single screen. A second
-  call (the channel once the server allows it) keeps an open game page. `notice` is drawn under the bar over all three screens.
-- A sheet in front of the game pauses it with `.cheinHoldsCityGame(while: sheetIsOpen)`: the same pause as behind another screen.
-- `L19CityPager` is the system page view controller. A visit starts on Story. The segmented control in the bar always works;
-  Messages and Pet can be swiped anywhere, Story from the left and right edge. No swipe starts in the middle of Story: a
-  sideways drag there turns the game's own pages, and its maps, dice, pictures and pet are dragged too.
-- The game pauses when another screen has settled (the G3 pause) and goes on when Story is back. The phone may dim meanwhile.
-  Closing from any screen keeps the game paused. A page that finishes loading behind another screen is paused as well.
-- The edge swipe (`CheinCityShell.shared.storyEdgeSwipe`, on) starts on two clear native strips, 16 pt wide, over the game's
-  empty side margins. The game gets no touches there, so none is ever taken away from it. Holding the touch back with a gesture
-  recognizer does not work: a web view hears of a touch first.
-- Tried on a simulator, 12-22, with a small test app around the unchanged page: both edges, over the chapter, the map, the d20 and
-  the cat; middle drags on each; swipes back; the text field. No touch stayed open, no screen jumped, the page was not reloaded.
-  Not tried: a real iPhone, sound, the whole app.
-- `Visit.story` tells the side screens where the player is: theme, chapter, stops done, next stop, the character and its lines.
-  It is read from the page when the screen changes, and never holds answers, clues or later chapters. Nothing is stored.
-- The game starts below the bar, like Monopoly and Mist, so its own title row stays visible. The keyboard never resizes it.
-- "In this game now" needs a source from the server. Until one exists the screens show members, never 在线.
-- To check on an iPhone: the web page is not reloaded when the screen changes, sound stops and returns, the title row is free
-  of the bar, a drag on the map or the pet never changes the screen.
+- Owner, 12-22: the game fills the screen. The app adds one button, for the channel. The pet has its own button inside the game.
+  No switcher, no swipe screens, no messages screen (they were built first and taken out again).
+- The button (`L19CityChannelButton`, 48 pt, bottom leading) takes the place of the 队伍 button once `L19CityPlay.shared.available`
+  is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
+  this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
+- It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
+  language, `close` and `signIn`. To show another page, change `L19CityChannelButton.page`.
+- The game stays loaded under the page and pauses (the G3 pause). Anything in front of the game can pause it with
+  `.cheinHoldsCityGame(while:)`; each holder lets go for itself, and the game goes on when none is left.
+- The channel hears "game opened" and "game closed" from `L19CityVisitMark`, not from onAppear / onDisappear: the full page may
+  count as the button disappearing, and leaving the game ends the player's open invites on the server.
+- An arriving invite is drawn under the bar over the game (`L19CityInviteNotice`).
+- The game starts below the bar, like Monopoly and Mist: under the bar its own title row was dimmed.
+- To check on an iPhone: the game is not reloaded when the page opens and closes, sound stops and returns, an invite that was sent
+  stays open while the page is open, the title row is free of the bar.

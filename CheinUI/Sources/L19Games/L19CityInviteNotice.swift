@@ -2,10 +2,9 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-/// Phone C4: an invite that just came in, as a pill under the bar over all three city screens, for 8 seconds. Then it
+/// Phone C4: an invite that just came in, as a pill under the bar over the game, for 8 seconds. Then it
 /// lives on as the number on the channel button and as the first row of the channel. ✓ accepts, ✕ declines, both 44 pt
-/// with a haptic. Accepting while in another team asks once whether to leave that one. Supplied as `notice` in
-/// `CheinCityShell.fill`; it takes touches only where it draws.
+/// with a haptic. Accepting while in another team asks once whether to leave that one. It takes touches only where it draws.
 public struct L19CityInviteNotice: View {
     let visit: CheinCityShell.Visit
     @ObservedObject private var play = L19CityPlay.shared
@@ -55,6 +54,13 @@ public struct L19CityInviteNotice: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: play.arriving?.inviteID)
+        // ALREADY_IN_TEAM on an accept from the pill, team unchanged: ask "leave first". While the channel sheet is open
+        // (it holds the game), the sheet asks instead.
+        .onChange(of: play.leaveFirst) { _, invite in
+            guard let invite, !CheinCityShell.shared.held else { return }
+            askLeave = invite
+            play.leaveFirstShown()
+        }
         .onChange(of: play.notice) { _, notice in if notice != nil { joinedWith = nil } }
         .confirmationDialog(L19CityChannelCopy.leaveForInvite.text(lang),
                             isPresented: Binding(get: { askLeave != nil }, set: { if !$0 { askLeave = nil } }),

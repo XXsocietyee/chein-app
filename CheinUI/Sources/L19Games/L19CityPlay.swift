@@ -58,14 +58,18 @@ public enum L19CityPlayRules {
         case invite
         /// 已邀请 · N 分钟内有效, with 撤回.
         case sent(minutes: Int)
-        /// Declined or expired: the same to the sender.
+        /// Expired. A decline is never shown: the server keeps it `SENT` until it runs out, so the sender sees the same.
         case expired
+        /// This person already invited this player (a send answered `RECEIVED`): the row offers accept. Never by itself.
+        case accept(L19CityInvite)
         case inTeam
         case none
     }
 
-    public static func button(for person: L19CityPerson, sent: L19CitySentInvite?, now: Date = Date()) -> InviteButton {
+    public static func button(for person: L19CityPerson, sent: L19CitySentInvite?, received: L19CityInvite? = nil,
+                              now: Date = Date()) -> InviteButton {
         if person.invite == .inYourTeam || person.relation == .team { return .inTeam }
+        if let received, received.expiresAt > now { return .accept(received) }
         if let sent {
             switch sent.state {
             case .accepted: return .inTeam
@@ -73,6 +77,8 @@ public enum L19CityPlayRules {
             case .waiting:
                 guard sent.expiresAt > now else { return .expired }
                 return .sent(minutes: max(1, Int((sent.expiresAt.timeIntervalSince(now) / 60).rounded(.up))))
+            case .received:
+                break
             }
         }
         switch person.invite {
@@ -161,8 +167,13 @@ public final class L19CityPlay: ObservableObject {
     @Published public private(set) var visible = false
     /// Other people in this game now, as the server counted them; nil when it did not say.
     @Published public private(set) var count: Int?
-    /// Invites this player sent in this visit, by `personRef`. Memory only.
+    /// Invites this player sent in this visit, by `personRef`. Memory only. A `SENT` the server knows of without an id
+    /// here (the app was restarted) is not in it: that row shows waiting without 撤回, and no id is guessed.
     @Published public private(set) var sent: [String: L19CitySentInvite] = [:]
+    /// People whose send answered `RECEIVED`: their open invite to this player, by `personRef`, so the row offers accept.
+    @Published public private(set) var incoming: [String: L19CityInvite] = [:]
+    /// `ALREADY_IN_TEAM` on accept and the player's team did not change: the view asks "leave first" for this invite.
+    @Published public private(set) var leaveFirst: L19CityInvite?
     @Published public private(set) var slots: [String: Int] = [:]
     @Published public private(set) var notice: Notice?
     /// An invite that just came in, for the pill over the three screens (C4).
@@ -180,6 +191,9 @@ public final class L19CityPlay: ObservableObject {
     private var data: (any L19CityPlayData)?
     private var flagOn = false
     private var scope: L19CityScope?
+    /// The scope the list on screen was read with; block and report use it, also after the switch went off or presence
+    /// ended.
+    private var listScope: L19CityScope?
     private var onScreen = false
     private var appActive = true
     private var poll: Task<Void, Never>?
@@ -260,6 +274,9 @@ public final class L19CityPlay: ObservableObject {
         people = []
         invites = []
         sent = [:]
+        incoming = [:]
+        leaveFirst = nil
+        listScope = nil
         slots = [:]
         count = nil
         notice = nil
@@ -385,6 +402,7 @@ public final class L19CityPlay: ObservableObject {
         guard onScreen || sending != nil else { return }
         switch answer {
         case .success(let presence):
+            listScope = scope
             if visibleToSend == sending { visibleToSend = nil }
             apply(presence, keepVisible: superseded)
             phase = .ready
@@ -407,6 +425,11 @@ public final class L19CityPlay: ObservableObject {
         }
     }
 
+    /// Only this game's invites: the lists hold "my open invites, any game".
+    static func ofGame(_ invites: [L19CityInvite], _ game: String?, now: Date = Date()) -> [L19CityInvite] {
+        invites.filter { $0.expiresAt > now && $0.gameID == game }
+    }
+
     private func apply(_ presence: L19CityPresence, keepVisible: Bool = false) {
         if !keepVisible { asked = presence.asked }
         if visibleToSend == nil, !keepVisible { visible = presence.visible }
@@ -414,7 +437,8 @@ public final class L19CityPlay: ObservableObject {
         count = presence.count
         slots = L19CityPlayRules.slots(previous: slots, people: people)
         let now = Date()
-        invites = presence.invites.filter { $0.expiresAt > now }
+        invites = Self.ofGame(presence.invites, scope?.id, now: now)
+        incoming = incoming.filter { pair in invites.contains { $0.inviteID == pair.value.inviteID } }
         if let newest = invites.last(where: { !announced.contains($0.inviteID) }) {
             announced.formUnion(invites.map(\.inviteID))
             arriving = newest
@@ -597,7 +621,8 @@ public final class L19CityPlay: ObservableObject {
 
     // MARK: - Invites (C2, C4, C5)
 
-    /// 邀请一起玩, one person at a time. After a timeout the sent list is read first, then 重试 sends the same request id.
+    /// 邀请一起玩, one person at a time. After a timeout or no network the same request id is sent once more (the server
+    /// answers with the same invite); without an answer again, 还没确认 and the id is kept for the player's own 重试.
     public func invite(_ person: L19CityPerson) {
         guard let data, let scope, available, !busy, person.invite == .canInvite || sent[person.personRef]?.state == .expired else { return }
         let request = inviteRequests[person.personRef] ?? UUID()
@@ -607,20 +632,22 @@ public final class L19CityPlay: ObservableObject {
         tapped += 1
         let stamp = generation
         Task {
-            let answer = await data.l19InviteSend(requestID: request, scope: scope, personRef: person.personRef)
+            var answer = await data.l19InviteSend(requestID: request, scope: scope, personRef: person.personRef)
             guard self.generation == stamp else { return }
+            if case .failure(let first) = answer, first == .timeout || first == .offline {
+                answer = await data.l19InviteSend(requestID: request, scope: scope, personRef: person.personRef)
+                guard self.generation == stamp else { return }
+            }
             switch answer {
+            case .success(let invite) where invite.state == .received:
+                // They already invited this player: nothing was sent. Show their invite on this row; the player taps.
+                self.inviteRequests[person.personRef] = nil
+                await self.takeReceived(invite.inviteID, from: person, stamp: stamp)
             case .success(let invite):
                 self.sent[person.personRef] = invite
                 self.inviteRequests[person.personRef] = nil
             case .failure(.timeout), .failure(.offline):
-                if case .success(let lists) = await data.l19Invites(),
-                   let row = lists.sent.first(where: { $0.personRef == person.personRef }) {
-                    self.sent[person.personRef] = row.invite
-                    self.inviteRequests[person.personRef] = nil
-                } else {
-                    self.notice = .unsure
-                }
+                self.notice = .unsure
             case .failure(.limit):
                 self.inviteRequests[person.personRef] = nil
                 self.notice = .inviteLimit
@@ -643,6 +670,28 @@ public final class L19CityPlay: ObservableObject {
         }
     }
 
+    /// A send answered `RECEIVED` with `inviteID`: read the open invites and put that one on the person's row. Never
+    /// accepted by itself.
+    private func takeReceived(_ inviteID: String, from person: L19CityPerson, stamp: Int) async {
+        guard let data else { return }
+        let lists = await data.l19Invites()
+        guard generation == stamp else { return }
+        guard case .success(let lists) = lists,
+              let invite = Self.ofGame(lists.received, scope?.id).first(where: { $0.inviteID == inviteID }) else {
+            // Not readable now (or it ran out meanwhile): the next presence read shows it if it is still open.
+            await read()
+            return
+        }
+        if !invites.contains(where: { $0.inviteID == invite.inviteID }) { invites.append(invite) }
+        announced.insert(invite.inviteID)
+        incoming[person.personRef] = invite
+    }
+
+    /// The open invite this person sent to this player, when a send found it (`RECEIVED`).
+    public func received(from person: L19CityPerson) -> L19CityInvite? {
+        incoming[person.personRef]
+    }
+
     /// 撤回.
     public func cancelInvite(to person: L19CityPerson) {
         guard let data, available, let invite = sent[person.personRef] else { return }
@@ -652,6 +701,11 @@ public final class L19CityPlay: ObservableObject {
             let answer = await data.l19InviteCancel(inviteID: invite.inviteID)
             guard self.generation == stamp else { return }
             switch answer {
+            case .success(.accepted):
+                // They were faster: read the team and the list again.
+                self.sent[person.personRef] = nil
+                await self.readTeam()
+                await self.read()
             case .success, .failure(.gone):
                 self.sent[person.personRef] = nil
             case .failure(let failure):
@@ -706,19 +760,25 @@ public final class L19CityPlay: ObservableObject {
                 }
                 self.team = nil
             }
+            let teamBefore = self.team?.teamID
             let answer = await data.l19InviteAccept(inviteID: invite.inviteID)
             guard self.generation == stamp else { return }
             switch answer {
             case .success(let team):
-                self.invites.removeAll { $0.inviteID == invite.inviteID }
+                self.forgetInvite(invite)
                 self.adopt(team)
             case .failure(.gone):
-                self.invites.removeAll { $0.inviteID == invite.inviteID }
+                self.forgetInvite(invite)
                 self.notice = .inviteGone
             case .failure(.full):
-                self.invites.removeAll { $0.inviteID == invite.inviteID }
+                self.forgetInvite(invite)
                 self.notice = .teamFull
-            case .failure(.alreadyInTeam), .failure(.changed):
+            case .failure(.alreadyInTeam):
+                // Read the team; when it did not change, ask "leave first" (the view's existing question).
+                await self.readTeam()
+                guard self.generation == stamp else { return }
+                if let now = self.team, now.teamID == teamBefore || teamBefore == nil { self.leaveFirst = invite }
+            case .failure(.changed):
                 await self.readTeam()
             case .failure(.timeout), .failure(.offline):
                 // Read first; with no team yet, say it is not confirmed instead of showing nothing.
@@ -733,10 +793,20 @@ public final class L19CityPlay: ObservableObject {
         }
     }
 
-    /// ✕. Gone from the screen at once.
+    private func forgetInvite(_ invite: L19CityInvite) {
+        invites.removeAll { $0.inviteID == invite.inviteID }
+        incoming = incoming.filter { $0.value.inviteID != invite.inviteID }
+    }
+
+    /// The view showed the "leave first" question for `leaveFirst`.
+    public func leaveFirstShown() {
+        leaveFirst = nil
+    }
+
+    /// ✕. Gone from the screen at once. The answer `{state}` shows nothing.
     public func decline(_ invite: L19CityInvite) {
         guard let data, available else { return }
-        invites.removeAll { $0.inviteID == invite.inviteID }
+        forgetInvite(invite)
         if arriving == invite { arriving = nil }
         tapped += 1
         Task { _ = await data.l19InviteDecline(inviteID: invite.inviteID) }
@@ -755,11 +825,12 @@ public final class L19CityPlay: ObservableObject {
 
     /// 拉黑: the person is gone from this screen at once; both sides stop seeing each other (server rule).
     public func block(_ person: L19CityPerson) {
-        guard let data, available, safetyAvailable else { return }
+        // Not tied to `available`: blocking works also when the switch just went off or presence ended.
+        guard let data, safetyAvailable, let scope = listScope ?? scope else { return }
         notice = nil
         let stamp = generation
         Task {
-            let answer = await data.l19PersonBlock(personRef: person.personRef)
+            let answer = await data.l19PersonBlock(personRef: person.personRef, scope: scope)
             guard self.generation == stamp else { return }
             switch answer {
             case .success:
@@ -780,12 +851,12 @@ public final class L19CityPlay: ObservableObject {
 
     /// 举报 with one of the fixed reasons (`CheinReportReason` code) and an optional note.
     public func report(_ person: L19CityPerson, reason: String, note: String? = nil) {
-        guard let data, available, safetyAvailable else { return }
+        guard let data, safetyAvailable, let scope = listScope ?? scope else { return }
         notice = nil
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let stamp = generation
         Task {
-            let answer = await data.l19PersonReport(personRef: person.personRef, reason: reason,
+            let answer = await data.l19PersonReport(personRef: person.personRef, scope: scope, reason: reason,
                                                     note: (trimmed?.isEmpty ?? true) ? nil : trimmed)
             guard self.generation == stamp else { return }
             switch answer {
