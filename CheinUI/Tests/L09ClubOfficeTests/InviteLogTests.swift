@@ -222,3 +222,45 @@ private let drawing: [InviteLogRecord] = [
     #expect(InviteLogRules.pickerLink(topicID: nil, stationID: 103) == "club-director?state=merchant-invite&stationId=103")
     #expect(InviteLogRules.pickerLink(topicID: 0, stationID: 7) == "club-director?state=merchant-invite&stationId=7")
 }
+
+// MARK: Past its time, before the server's expiry task ran
+
+@Test func aWaitingInvitationPastItsTimeIsExpiredFromThatInstant() {
+    let due = at(25, 10, 12)
+    let records = [
+        rec(5, station: 103, "夜泊小馆", .withdrawn, sent: at(19, 15, 20), handled: at(21, 10, 30)),
+        rec(6, station: 103, "街角酒馆", .pending, sent: at(22, 10, 12), expires: due)
+    ]
+    // One second before: still waiting, 撤回 on the newest entry.
+    let before = InviteLogGrouping.stations(snap(records, stations: 3), now: due.addingTimeInterval(-1))[2]
+    #expect(before.isWaiting && before.current?.id == 6 && before.word == .invited)
+    let waiting = InviteLogTimeline.entries(before, reminders: [])
+    #expect(InviteLogRules.withdrawEntryID(waiting, station: before, canDirect: true) == waiting[0].id)
+    #expect(InviteLogRules.canRemind(before.current!, reminders: [], now: due.addingTimeInterval(-1), timeZone: shanghai, canDirect: true))
+
+    // At the instant and after: 已过期, a 系统 entry at expireTime, nothing to withdraw or remind, 再找一家 (no current).
+    for now in [due, due.addingTimeInterval(60)] {
+        let after = InviteLogGrouping.stations(snap(records, stations: 3), now: now)[2]
+        #expect(after.current == nil && !after.isWaiting)
+        #expect(after.word == .expired)
+        #expect(after.earlier.map(\.id) == [5, 6])
+        let entries = InviteLogTimeline.entries(after, reminders: [])
+        #expect(entries.first?.kind == .expire)
+        #expect(entries.first?.actor == .system)
+        #expect(entries.first?.at == due)
+        #expect(InviteLogRules.withdrawEntryID(entries, station: after, canDirect: true) == nil)
+        let expired = after.attempts.first { $0.id == 6 }!
+        #expect(InviteLogRules.canWithdraw(expired, canDirect: true) == false)
+        #expect(InviteLogRules.canRemind(expired, reminders: [], now: now, timeZone: shanghai, canDirect: true) == false)
+    }
+    // Without `now` the server's row is taken as it is.
+    #expect(InviteLogGrouping.stations(snap(records, stations: 3))[2].isWaiting)
+}
+
+@Test func onlyAWaitingRowIsProjected() {
+    let late = at(30, 9)
+    let accepted = rec(1, station: 101, "A", .accepted, sent: at(20, 9), handled: at(20, 10), expires: at(23, 9))
+    #expect(accepted.projected(at: late) == accepted)
+    let noExpiry = rec(2, station: 101, "B", .pending, sent: at(20, 9))
+    #expect(noExpiry.projected(at: late) == noExpiry)
+}

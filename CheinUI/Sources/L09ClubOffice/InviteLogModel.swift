@@ -49,6 +49,15 @@ public struct InviteLogRecord: Sendable, Equatable, Identifiable {
         self.expiresAt = expiresAt
     }
 
+    /// The row as it stands at `now`. The server's expiry task runs every 10 minutes, so a 待确认 row can still say 0
+    /// after its `expireTime`: from that instant on it is 已过期 (系统, at `expireTime`), cannot be withdrawn or
+    /// reminded, and its station offers 再找一家.
+    func projected(at now: Date) -> InviteLogRecord {
+        guard status == .pending, let expiresAt, now >= expiresAt else { return self }
+        return InviteLogRecord(id: id, stationID: stationID, merchantName: merchantName, status: .expired, sentAt: sentAt,
+                               sentBy: sentBy, handledAt: expiresAt, handledBy: nil, reason: nil, expiresAt: expiresAt)
+    }
+
     /// The director desk's invitation model (`L09MerchantInvite`) for the same row.
     var deskStatus: L09MerchantInvite.Status {
         switch status {
@@ -176,9 +185,11 @@ enum InviteLogWord: Equatable {
 
 enum InviteLogGrouping {
     /// Stations in route order, each with its attempts oldest first. Records for a station the session does not list
-    /// (or with no station) are left out: they belong to no stop on this route.
-    static func stations(_ snapshot: InviteLogSnapshot) -> [InviteLogStation] {
-        let byStation = Dictionary(grouping: snapshot.records.filter { $0.stationID != nil }, by: { $0.stationID ?? 0 })
+    /// (or with no station) are left out: they belong to no stop on this route. With `now`, every row is read as it
+    /// stands at that instant (`InviteLogRecord.projected(at:)`).
+    static func stations(_ snapshot: InviteLogSnapshot, now: Date? = nil) -> [InviteLogStation] {
+        let records = now.map { instant in snapshot.records.map { $0.projected(at: instant) } } ?? snapshot.records
+        let byStation = Dictionary(grouping: records.filter { $0.stationID != nil }, by: { $0.stationID ?? 0 })
         return snapshot.stations
             .sorted { $0.number < $1.number }
             .map { ref in

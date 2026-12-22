@@ -70,7 +70,8 @@ struct InviteLogScreen: View {
         _phase = State(initialValue: "not-open")
     }
 
-    private var stations: [InviteLogStation] { snapshot.map(InviteLogGrouping.stations) ?? [] }
+    /// Read at `now`: a waiting invitation whose time has passed is already 已过期 here.
+    private var stations: [InviteLogStation] { snapshot.map { InviteLogGrouping.stations($0, now: now) } ?? [] }
     private var titleCopy: CheinCopy {
         phase == "normal" && snapshot != nil ? InviteLogGrouping.title(stations) : CheinCopy(zh: "邀请记录", en: "Invitations")
     }
