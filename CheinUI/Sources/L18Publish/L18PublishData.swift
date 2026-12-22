@@ -120,8 +120,10 @@ public struct L18TemplateDraft: Sendable, Equatable {
     public var cover: String
     /// 玩法看点.
     public var highlights: String
-    /// 玩法类别 keys (`city`, `culture`, …).
+    /// 玩法类别 keys of the page's own list (`city`, `culture`, …; samples).
     public var categories: [String]
+    /// 玩法类别 from the server's list (`l18Options(.topicCategories)`, `/api/category/list`), by id.
+    public var categoryIDs: [Int]
     /// 需要准备.
     public var materials: String
     public var rules: [String]
@@ -180,7 +182,7 @@ public struct L18TemplateDraft: Sendable, Equatable {
     public var tools: [String]
 
     public init(title: String = "", cover: String = "", highlights: String = "", categories: [String] = [],
-                materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",
+                categoryIDs: [Int] = [], materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",
                 present: String = "inline", join: String = "gps", scanReply: Bool = false, scanText: String = "",
                 question: String = "", answer: String = "", options: [L18TemplateOption] = [], questionImage: String = "",
                 questionAudio: Bool = false, photoPrompt: String = "", dc: Int = 12, bonus: Int = 0, roll: String = "normal",
@@ -195,6 +197,7 @@ public struct L18TemplateDraft: Sendable, Equatable {
         self.cover = cover
         self.highlights = highlights
         self.categories = categories
+        self.categoryIDs = categoryIDs
         self.materials = materials
         self.rules = rules
         self.modules = modules

@@ -37,6 +37,8 @@ struct TemplateEditorScreen: View {
     @State private var gameOpened = false
     @State private var gamePick = ""
     @State private var catPick: [String] = []
+    /// Live: the server's categories.
+    @State private var serverCats: [EditorCat] = []
     @State private var scrollTarget: String?
     @State private var preview = PreviewPlay()
     @State private var toastSeq = 0
@@ -195,6 +197,7 @@ struct TemplateEditorScreen: View {
             liveGate()
             await openFreshPicker()
         }
+        .task { if liveBuild, serverCats.isEmpty { await loadCategories() } }
         .accessibilityIdentifier(opened ?? "template-editor")
         .navigationTitle(kitForm || ["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
         // The kit form draws its own large title (CheinFormHeader); the bar stays inline above it.
@@ -672,7 +675,7 @@ struct TemplateEditorScreen: View {
                         } label: {
                             HStack(spacing: 6) {
                                 // Prototype catChip: the category's own icon (assets/topic-template/cat/<key>.png), contained.
-                                CheinPicture(EditorPictures.cat(key), mode: .fit)
+                                CheinPicture(EditorPictures.cat(EditorGames.catIcon(key)), mode: .fit)
                                     .frame(width: CheinSpace.side + 4, height: CheinSpace.side + 4)
                                 L18Label(copy: EditorGames.cat(key), style: .footnote, weight: .medium)
                                 Image(systemName: "xmark").font(.chein(.caption, weight: .bold))
@@ -1296,7 +1299,7 @@ struct TemplateEditorScreen: View {
                 L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multi-select · Selected \(catPick.count)"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
-                    ForEach(EditorGames.cats, id: \.key) { cat in
+                    ForEach(catChoices, id: \.key) { cat in
                         let on = catPick.contains(cat.key)
                         Button {
                             withAnimation(CheinMotion.glass) {
@@ -1304,7 +1307,7 @@ struct TemplateEditorScreen: View {
                             }
                         } label: {
                             VStack(spacing: 6) {
-                                CheinPicture(EditorPictures.cat(cat.key), mode: .fit).frame(width: 38, height: 38)
+                                CheinPicture(EditorPictures.cat(cat.icon ?? cat.key), mode: .fit).frame(width: 38, height: 38)
                                 L18Label(copy: cat.title, style: .caption, align: .center)
                             }
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -1329,9 +1332,31 @@ struct TemplateEditorScreen: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
+                if liveBuild, catChoices.isEmpty {
+                    L18Label(copy: CheinCopy(zh: "类别未加载", en: "Categories not loaded"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                        .frame(maxWidth: .infinity)
+                    Button { Task { @MainActor in await loadCategories() } } label: {
+                        L18Label(copy: L18Copy.retry, style: .footnote, weight: .semibold, color: CheinColor.accent, align: .center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L18PressStyle())
+                }
             }
         }
         .l18Sheet()
+    }
+
+    /// Live: the server's categories (none offered when they did not load); the review host: the page's own list.
+    private var catChoices: [EditorCat] { liveBuild ? serverCats : EditorGames.cats }
+
+    /// Live: `l18Options(.topicCategories)` (`/api/category/list`). Without it 完成 from a story still saves.
+    private func loadCategories() async {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        if case .loaded(let rows) = await data.l18Options(.topicCategories) {
+            let cats = rows.filter { $0.id > 0 }.map { EditorGames.serverCat(id: $0.id, name: $0.name) }
+            serverCats = cats
+            EditorGames.serverCats = cats
+        }
     }
 
     private var addSheet: some View {
@@ -3349,7 +3374,6 @@ private enum EditorPhotoTarget: Equatable {
 }
 
 /// Live: photos picked on this device, by a local token, until the save uploads them.
-@MainActor
 private enum EditorPicked {
     static let prefix = "picked-photo:"
     static var data: [String: Data] = [:]
@@ -3525,7 +3549,8 @@ private struct EditorDraft: Equatable {
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {
         L18TemplateDraft(
-            title: title, cover: cover, highlights: desc, categories: cats, materials: materials,
+            title: title, cover: cover, highlights: desc, categories: cats.filter { !$0.hasPrefix("cat:") },
+            categoryIDs: cats.compactMap { $0.hasPrefix("cat:") ? Int($0.dropFirst(4)) : nil }, materials: materials,
             rules: rules.map(\.text), modules: modules, game: game, present: present, join: join,
             scanReply: scanReply, scanText: scanText, question: q, answer: a,
             options: opts.map { L18TemplateOption(text: $0.text, correct: $0.ok) }, questionImage: qImg,
@@ -3649,6 +3674,8 @@ private struct EditorCat {
     var key: String
     var title: CheinCopy
     var ink: Color
+    /// The icon's key in `EditorPictures.cat` (a server category borrows the matching local one).
+    var icon: String? = nil
 }
 
 private struct EditorChoiceOption: Identifiable {
@@ -3738,8 +3765,17 @@ private enum EditorGames {
         EditorCat(key: "other", title: CheinCopy(zh: "其他", en: "Other"), ink: CheinColor.textTertiary)
     ]
 
-    static func cat(_ key: String) -> CheinCopy { cats.first { $0.key == key }?.title ?? CheinCopy(zh: key, en: key) }
-    static func catInk(_ key: String) -> Color { cats.first { $0.key == key }?.ink ?? CheinColor.textSecondary }
+    /// Live: the server's categories (`cat:<id>` keys), loaded by the page; empty in the review host.
+    static var serverCats: [EditorCat] = []
+    static func cat(_ key: String) -> CheinCopy { (serverCats + cats).first { $0.key == key }?.title ?? CheinCopy(zh: key, en: key) }
+    static func catInk(_ key: String) -> Color { (serverCats + cats).first { $0.key == key }?.ink ?? CheinColor.textSecondary }
+    static func catIcon(_ key: String) -> String { (serverCats + cats).first { $0.key == key }?.icon ?? key }
+
+    /// A server row as a category of this page: the icon and tint of the local one with the same name, else 其他.
+    static func serverCat(id: Int, name: String) -> EditorCat {
+        let local = cats.first { $0.title.zh == name } ?? cats[cats.count - 1]
+        return EditorCat(key: "cat:\(id)", title: CheinCopy(zh: name, en: L18English.of(name)), ink: local.ink, icon: local.key)
+    }
 
     static func coupon(_ key: String) -> (title: CheinCopy, sub: CheinCopy)? {
         switch key {

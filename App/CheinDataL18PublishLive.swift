@@ -867,8 +867,15 @@ enum L18TemplateWire {
         d.isSync = mode == .story ? 0 : 1
         // The page uploads every picture the user picked; one without a URL is an untouched sample and stays out.
         if remote(form.cover) { d.imgUrl = trim(form.cover) }
-        // The editor's categories are a fixed local list; the core takes server category ids.
-        if !form.categories.isEmpty { lost("categories") }
+        // 玩法类别: the server's ids (`activityCategoryids`, the first one as `categoryId`). The page's own sample list
+        // has no server ids.
+        let categoryIDs = form.categoryIDs.filter { $0 > 0 }
+        if !categoryIDs.isEmpty {
+            d.activityCategoryids = categoryIDs.map(String.init).joined(separator: ",")
+            d.categoryId = categoryIDs[0]
+        } else if !form.categories.isEmpty {
+            lost("categories")
+        }
         let materials = trim(form.materials)
         if !materials.isEmpty { d.requiredMaterials = materials }
         let rules = form.rules.map(trim).filter { !$0.isEmpty }
