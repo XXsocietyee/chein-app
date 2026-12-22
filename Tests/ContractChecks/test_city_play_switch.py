@@ -62,7 +62,11 @@ class CityPlaySwitchContracts(unittest.TestCase):
     def test_no_placeholder_text_on_any_screen(self):
         for folder in ('App', 'Core', 'CheinUI/Sources'):
             for path in (ROOT / folder).rglob('*.swift'):
-                self.assertNotIn('待 UI 设计', path.read_text(encoding='utf-8', errors='replace'), str(path))
+                code = re.sub(r'//[^\n]*', '', path.read_text(encoding='utf-8', errors='replace'))
+                self.assertNotIn('待 UI', code, str(path))
+        catalog = read('Resources/Localizable.xcstrings')
+        self.assertNotIn('待 UI', catalog)
+        self.assertNotIn('UI pending', catalog)
 
     def test_release_info_plist_has_no_debug_only_keys(self):
         info = plistlib.loads((ROOT / 'Config/Info.plist').read_bytes())

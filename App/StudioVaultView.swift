@@ -56,7 +56,7 @@ struct StudioVaultVisit: Identifiable {
                         StudioPublisherGrantView(session: session, api: api)
                     }
                     .accessibilityIdentifier("studio.publisher.grant.open")
-                    NavigationLink("TEST 采用公开玩法结构 · 待 UI") {
+                    NavigationLink("TEST 采用公开玩法结构") {
                         StudioAdaptationBrowser(session: session, api: api, store: store)
                     }
                     .accessibilityIdentifier("studio.adaptation.browse")
@@ -64,7 +64,7 @@ struct StudioVaultVisit: Identifiable {
                         StudioHistoryView(session: session, api: api, store: store)
                     }
                     .accessibilityIdentifier("studio.submissions.history")
-                    NavigationLink("TEST 已审版本管理 · 功能测试（待 UI）") {
+                    NavigationLink("TEST 已审版本管理 · 功能测试") {
                         StudioReleaseLibrary(session: session, api: api)
                     }
                     .accessibilityIdentifier("studio.releases.mine")
@@ -146,7 +146,7 @@ struct StudioVaultVisit: Identifiable {
             if project.latestVersion < 6 { uploadMenu(vault, project) }
             ForEach((1...project.latestVersion).reversed(), id: \.self) { number in
                 Menu(number == project.currentVersion ? "第 \(number) 版 · 当前" : "第 \(number) 版") {
-                    Button("送审与状态 · 功能测试（待 UI）") {
+                    Button("送审与状态 · 功能测试") {
                         submission = .draft(vault, project, number)
                     }
                     .accessibilityIdentifier("studio.submission.open.\(number)")
@@ -753,7 +753,7 @@ private enum StudioReviewSelection: Identifiable {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        Section("TEST 分享发布 · 功能测试（待 UI）") {
+        Section("TEST 分享发布 · 功能测试") {
             if api.current {
                 if operation != nil { ProgressView() }
                 if !message.isEmpty { Text(message) }

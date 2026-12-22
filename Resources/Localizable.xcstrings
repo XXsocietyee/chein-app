@@ -647,19 +647,19 @@
         }
       }
     },
-    "TEST 站点核验 · 功能测试 · 待 UI 设计" : {
+    "TEST 站点核验 · 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST site review · Functional test · UI pending"
+            "value" : "TEST site review · Functional test"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 站点核验 · 功能测试 · 待 UI 设计"
+            "value" : "TEST 站点核验 · 功能测试"
           }
         }
       }
@@ -1446,19 +1446,19 @@
         }
       }
     },
-    "TEST 公开作品 · 待 UI" : {
+    "TEST 公开作品" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST Public projects · UI pending"
+            "value" : "TEST Public projects"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 公开作品 · 待 UI"
+            "value" : "TEST 公开作品"
           }
         }
       }
@@ -1650,19 +1650,19 @@
         }
       }
     },
-    "TEST 采用公开玩法结构 · 待 UI" : {
+    "TEST 采用公开玩法结构" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST Reuse public game structure · UI pending"
+            "value" : "TEST Reuse public game structure"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 采用公开玩法结构 · 待 UI"
+            "value" : "TEST 采用公开玩法结构"
           }
         }
       }
@@ -2619,19 +2619,19 @@
         }
       }
     },
-    "本周地点挑战 · 功能测试 · 待 UI 设计" : {
+    "本周地点挑战 · 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weekly sites · Test UI pending design"
+            "value" : "Weekly sites · Test"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本周地点挑战 · 功能测试 · 待 UI 设计"
+            "value" : "本周地点挑战 · 功能测试"
           }
         }
       }
@@ -2840,19 +2840,19 @@
         }
       }
     },
-    "功能测试 · 待 UI 设计。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。" : {
+    "功能测试。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Test UI pending design. Pick a partner and an option to discuss. Each role answers independently. Notes disappear when the scene ends."
+            "value" : "Test. Pick a partner and an option to discuss. Each role answers independently. Notes disappear when the scene ends."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "功能测试 · 待 UI 设计。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。"
+            "value" : "功能测试。选择另一角色和候选项后发送讨论。双方仍须独立作答，过场后不再显示选项讨论。"
           }
         }
       }
@@ -4795,19 +4795,19 @@
         }
       }
     },
-    "我的私密记忆 · 功能测试 · 待 UI 设计" : {
+    "我的私密记忆 · 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My private memory · Functional test · UI pending"
+            "value" : "My private memory · Functional test"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我的私密记忆 · 功能测试 · 待 UI 设计"
+            "value" : "我的私密记忆 · 功能测试"
           }
         }
       }
@@ -5866,19 +5866,19 @@
         }
       }
     },
-    "本队短句 · TEST 功能测试，待 UI 设计" : {
+    "本队短句 · TEST 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Team phrases · TEST preview, design pending"
+            "value" : "Team phrases · TEST preview"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本队短句 · TEST 功能测试，待 UI 设计"
+            "value" : "本队短句 · TEST 功能测试"
           }
         }
       }
@@ -7039,19 +7039,19 @@
         }
       }
     },
-    "TEST 免费公开作品 · 待 UI 设计" : {
+    "TEST 免费公开作品" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Free public stories in TEST · UI design pending"
+            "value" : "Free public stories in TEST"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 免费公开作品 · 待 UI 设计"
+            "value" : "TEST 免费公开作品"
           }
         }
       }
@@ -14043,19 +14043,19 @@
         }
       }
     },
-    "TEST 功能测试 · 待 UI 设计" : {
+    "TEST 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST · Functional preview · UI pending"
+            "value" : "TEST · Functional preview"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 功能测试 · 待 UI 设计"
+            "value" : "TEST 功能测试"
           }
         }
       }
@@ -14672,36 +14672,36 @@
         }
       }
     },
-    "TEST 已审版本管理 · 功能测试（待 UI）" : {
+    "TEST 已审版本管理 · 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST · Manage approved editions · UI pending"
+            "value" : "TEST · Manage approved editions"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 已审版本管理 · 功能测试（待 UI）"
+            "value" : "TEST 已审版本管理 · 功能测试"
           }
         }
       }
     },
-    "送审与状态 · 功能测试（待 UI）" : {
+    "送审与状态 · 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Submit and check status · UI pending"
+            "value" : "Submit and check status"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送审与状态 · 功能测试（待 UI）"
+            "value" : "送审与状态 · 功能测试"
           }
         }
       }
@@ -15012,19 +15012,19 @@
         }
       }
     },
-    "TEST 分享发布 · 功能测试（待 UI）" : {
+    "TEST 分享发布 · 功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST · Share and release · UI pending"
+            "value" : "TEST · Share and release"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEST 分享发布 · 功能测试（待 UI）"
+            "value" : "TEST 分享发布 · 功能测试"
           }
         }
       }
@@ -16746,19 +16746,19 @@
         }
       }
     },
-    "功能测试 · 待 UI 设计" : {
+    "功能测试" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Functional test · UI design pending"
+            "value" : "Functional test"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "功能测试 · 待 UI 设计"
+            "value" : "功能测试"
           }
         }
       }
@@ -17868,19 +17868,19 @@
         }
       }
     },
-    "本机试玩评审 · 待 UI 设计" : {
+    "本机试玩评审" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Local playtest review · UI design pending"
+            "value" : "Local playtest review"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本机试玩评审 · 待 UI 设计"
+            "value" : "本机试玩评审"
           }
         }
       }
@@ -18021,19 +18021,19 @@
         }
       }
     },
-    "创作与试玩 · 待 UI 设计" : {
+    "创作与试玩" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create and playtest · UI design pending"
+            "value" : "Create and playtest"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创作与试玩 · 待 UI 设计"
+            "value" : "创作与试玩"
           }
         }
       }

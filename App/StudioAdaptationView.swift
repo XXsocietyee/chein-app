@@ -20,7 +20,7 @@ import CheinDesign
     var body: some View {
         List {
             if active {
-                Section("TEST 公开作品 · 待 UI") {
+                Section("TEST 公开作品") {
                     TextField("城市代码（六位，留空看全国作品）", text: $city).keyboardType(.numberPad)
                     Button("查看公开作品") { load(nil) }
                         .disabled(!StudioPublicPanelState.validRegion(region))
