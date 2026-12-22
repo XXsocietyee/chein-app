@@ -453,7 +453,7 @@ struct L02Square: View {
         case .signInRequired: return CheinCopy(zh: "请先登录", en: "Sign in first")
         case .failed(let message) where !message.isEmpty: return CheinCopy(zh: message, en: message)
         case .unknown: return CheinCopy(zh: "结果待确认，请稍后刷新", en: "Not confirmed yet. Refresh later.")
-        default: return CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't work. Try again later.")
+        default: return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
     }
 

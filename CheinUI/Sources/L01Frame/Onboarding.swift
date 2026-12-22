@@ -1925,9 +1925,9 @@ fileprivate struct L01OnbStampCamera: View {
                 case .saved:
                     session.toast(CheinCopy(zh: "已存到相册", en: "Saved to Photos"))
                 case .denied:
-                    session.toast(CheinCopy(zh: "没有相册权限，照片仍存在这台手机上", en: "No access to Photos. The photo is still on this phone."))
+                    session.toast(CheinCopy(zh: "没有相册权限，照片仍保留在本机", en: "No access to Photos. The photo is still on this phone."))
                 case .failed:
-                    session.toast(CheinCopy(zh: "没能存到相册，照片仍存在这台手机上", en: "Couldn't save to Photos. The photo is still on this phone."))
+                    session.toast(CheinCopy(zh: "保存到相册失败，照片仍保留在本机", en: "Couldn't save to Photos. The photo is still on this phone."))
                 }
             }
             saving = false
