@@ -23,11 +23,12 @@ final class LoginPasswordPageModel: ObservableObject {
         isOpen = true
         flow.onStateChange = { [weak self] in self?.sync() }
         flow.open()
+        maskedPhone = flow.knownStatus?.phoneMasked
     }
     /// The number to show. The page itself works without it.
     func loadPhone() async {
-        let read = await flow.status()?.phoneMasked
-        if isOpen { maskedPhone = read }
+        guard let read = await flow.status(), isOpen else { return }
+        maskedPhone = read.phoneMasked
     }
     /// Back or a swipe. Safe to call twice.
     func close() {

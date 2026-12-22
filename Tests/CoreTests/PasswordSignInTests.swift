@@ -461,6 +461,28 @@ private func person(_ id: Int) -> Account { Account(id: id, nickname: "", avatar
         }
     }
 
+    func testAfterASaveTheStatusSaysSet() async {
+        let host = SettingsHost(); host.flow.open()
+        host.service.statuses = [.success(LoginPasswordStatus(enabled: true, available: true, isSet: false, phoneMasked: nil))]
+        _ = await host.flow.status()
+        host.service.saves = [nil]
+        await host.flow.save(code: "123456", password: secret)
+        XCTAssertEqual(host.flow.knownStatus?.isSet, true)
+    }
+
+    func testAnotherMembersStatusIsNeverUsed() async {
+        let host = SettingsHost(); host.flow.open()
+        host.service.statuses = [.success(LoginPasswordStatus(enabled: true, available: true, isSet: false, phoneMasked: "138****0000"))]
+        _ = await host.flow.status()
+        XCTAssertEqual(host.flow.knownStatus?.phoneMasked, "138****0000")
+        host.snapshot = AuthChannelSessionSnapshot(epoch: 5, accountID: 43)
+        XCTAssertNil(host.flow.knownStatus)
+        host.service.saves = [.network]
+        host.service.statuses = [.success(LoginPasswordStatus(enabled: true, available: true, isSet: true, phoneMasked: nil))]
+        await host.flow.save(code: "123456", password: secret)
+        XCTAssertNil(host.flow.state.outcome); XCTAssertEqual(host.flow.state.issue, .answerLost)
+    }
+
     func testTheWaitForACodeOutlivesThePage() async {
         let host = SettingsHost(); host.flow.open()
         await host.flow.sendCode(); host.flow.close(); host.flow.open()

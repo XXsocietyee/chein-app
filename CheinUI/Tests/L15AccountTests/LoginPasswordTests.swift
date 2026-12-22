@@ -8,10 +8,16 @@ import Testing
     #expect(LoginPasswordCopy.set == CheinCopy(zh: "已设置", en: "Set"))
     #expect(LoginPasswordCopy.notSet == CheinCopy(zh: "未设置", en: "Not Set"))
     #expect(LoginPasswordCopy.save == CheinCopy(zh: "保存", en: "Save"))
-    #expect(LoginPasswordCopy.prompt == CheinCopy(zh: "至少 8 位", en: "At least 8 characters"))
+    #expect(LoginPasswordCopy.helper == CheinCopy(zh: "至少 8 位", en: "At least 8 characters"))
     #expect(LoginPasswordCopy.saved == CheinCopy(zh: "密码已保存，其他设备已退出登录", en: "Password saved. Other devices signed out."))
+    #expect(LoginPasswordCopy.saveNote == CheinCopy(zh: "保存后，其他设备将退出登录", en: "Saving signs out your other devices"))
     #expect(LoginPasswordCopy.wrongCode == CheinCopy(zh: "验证码错误或已过期", en: "Incorrect or expired code"))
     #expect(LoginPasswordCopy.tooSimple == CheinCopy(zh: "密码至少 8 位，不能过于简单", en: "Use at least 8 characters and avoid common passwords"))
+}
+
+@MainActor @Test func loginPasswordNumberIsWrittenAsOnTheCodeStep() {
+    #expect(L15LoginPasswordForm.shown("138****0000") == "+86 138 **** 0000")
+    #expect(L15LoginPasswordForm.shown("0000") == "+86 0000")
 }
 
 #if DEBUG

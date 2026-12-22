@@ -47,12 +47,12 @@ public enum LoginPasswordCopy {
     static let title = C("登录密码", "Password")
     static let set = C("已设置", "Set")
     static let notSet = C("未设置", "Not Set")
-    static let phone = C("手机号", "Phone number")
     static let code = C("短信验证码", "SMS verification code")
     static let getCode = C("获取验证码", "Get code")
     static let newPassword = C("新密码", "New Password")
-    static let prompt = C("至少 8 位", "At least 8 characters")
+    static let helper = C("至少 8 位", "At least 8 characters")
     static let save = C("保存", "Save")
+    static let saveNote = C("保存后，其他设备将退出登录", "Saving signs out your other devices")
     static let saved = C("密码已保存，其他设备已退出登录", "Password saved. Other devices signed out.")
     static let unavailable = C("登录密码暂不可用", "Password is unavailable")
 
@@ -108,6 +108,8 @@ struct LoginPasswordScreen: View {
 /// Masked number, code with its send button, new password, 保存. Driven by plain values.
 public struct L15LoginPasswordForm: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let maskedPhone: String?
     private let code: Binding<String>
     private let password: Binding<String>
@@ -140,11 +142,11 @@ public struct L15LoginPasswordForm: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                AccountLargeTitle(title: LoginPasswordCopy.title)
+                AccountLargeTitle(title: LoginPasswordCopy.title, subtitle: maskedPhone.map { C(Self.shown($0), Self.shown($0)) },
+                                  subtitleSpoken: maskedPhone.map(CheinPhoneLinkText.spoken))
                 VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
-                    if let maskedPhone { phoneRow(maskedPhone) }
                     codeRow
-                    CheinPasswordField(hub.text(LoginPasswordCopy.newPassword), text: password, isNew: true, prompt: hub.text(LoginPasswordCopy.prompt),
+                    CheinPasswordField(hub.text(LoginPasswordCopy.newPassword), text: password, isNew: true, helper: hub.text(LoginPasswordCopy.helper),
                                        error: passwordError.map(hub.text), submitLabel: .done) { if canSave { save() } }
                         .disabled(saving)
                         .accessibilityIdentifier("loginPassword.new")
@@ -159,29 +161,21 @@ public struct L15LoginPasswordForm: View {
             CheinCapsuleButton(hub.text(LoginPasswordCopy.save), isLoading: saving, action: save)
                 .disabled(!canSave && !saving)
                 .accessibilityIdentifier("loginPassword.save")
+            CheinLegalLine(hub.text(LoginPasswordCopy.saveNote))
         }
     }
 
-    private func phoneRow(_ masked: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(hub.text(LoginPasswordCopy.phone))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-            Text(masked)
-                .font(.chein(.body))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-        }
-        .frame(maxWidth: .infinity, minHeight: CheinFormMetrics.fieldHeight, alignment: .leading)
-        .padding(.horizontal, CheinFormMetrics.fieldInset)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(hub.text(LoginPasswordCopy.phone)))
-        .accessibilityValue(Text(CheinPhoneLinkText.spoken(masked)))
+    /// `138****0000` → `+86 138 **** 0000`, as the code step of the sign-in page writes a number.
+    static func shown(_ masked: String) -> String {
+        let parts = masked.split(separator: "*", omittingEmptySubsequences: true)
+        return "+86 " + (parts.count == 2 ? "\(parts[0]) **** \(parts[1])" : masked)
     }
 
-    /// The same pair as on 账号注销: the kit field beside the 获取验证码 pill.
+    /// The code field beside 获取验证码; one under the other at accessibility sizes.
     private var codeRow: some View {
-        HStack(alignment: .top, spacing: AccountMetrics.tight) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinFormMetrics.codeGap))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinFormMetrics.codeGap))
+        return layout {
             CheinTextField(hub.text(LoginPasswordCopy.code), text: Binding(
                 get: { code.wrappedValue },
                 set: { code.wrappedValue = String($0.filter { $0.isASCII && $0.isNumber }.prefix(6)) }
@@ -189,19 +183,21 @@ public struct L15LoginPasswordForm: View {
                 .disabled(saving)
                 .accessibilityIdentifier("loginPassword.code")
             Button(action: send) {
-                HStack(spacing: AccountMetrics.hair) {
-                    if sending { AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.s + 2) }
+                ZStack {
                     Text(sendTitle)
                         .font(.chein(.footnote, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(cooldown > 0 ? palette.textTertiary : palette.textPrimary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .opacity(sending ? 0 : 1)
+                    if sending { AccountSpinner(color: palette.textPrimary, size: CheinRadius.s + 2) }
                 }
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinFormMetrics.fieldHeight)
-                .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.raised, in: Capsule())
-                .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
+                .padding(.horizontal, CheinFormMetrics.codeGap)
+                .frame(minHeight: CheinFormMetrics.fieldHeight)
+                .frame(minWidth: Self.sendWidth, maxWidth: typeSize.isAccessibilitySize ? .infinity : Self.sendWidth)
+                .background(palette.secondaryButton, in: Capsule(style: .continuous))
+                .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(LanePressStyle())
             .disabled(cooldown > 0 || sending || saving)
@@ -209,6 +205,8 @@ public struct L15LoginPasswordForm: View {
             .accessibilityIdentifier("loginPassword.sendCode")
         }
     }
+
+    private static let sendWidth: CGFloat = 116
 
     private var sendTitle: String {
         if cooldown > 0 { return "\(cooldown)s" }

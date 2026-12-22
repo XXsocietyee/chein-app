@@ -5,6 +5,7 @@ import Testing
 @Test func passwordSignInWords() {
     #expect(L01PasswordCopy.usePassword == CheinCopy(zh: "密码登录", en: "Password Sign-In"))
     #expect(L01PasswordCopy.useCode == CheinCopy(zh: "验证码登录", en: "Code Sign-In"))
+    #expect(L01PasswordCopy.forgot == CheinCopy(zh: "忘记密码", en: "Forgot password"))
     #expect(L01PasswordCopy.incorrect == CheinCopy(zh: "手机号或密码错误", en: "Incorrect phone number or password"))
     #expect(L01PasswordCopy.locked(minutes: 10) == CheinCopy(zh: "尝试次数过多，请 10 分钟后重试", en: "Too many attempts. Try again in 10 minutes."))
     #expect(L01PasswordCopy.locked(minutes: 1).en == "Too many attempts. Try again in 1 minute.")

@@ -32,10 +32,18 @@ public struct L01PasswordOption {
     }
 }
 
+enum L01PasswordMetrics {
+    /// Least room between the error and the switch, and the height of their line.
+    static let lineGap: CGFloat = 12
+    static let lineHeight: CGFloat = 24
+}
+
 enum L01PasswordCopy {
     static let password = CheinCopy(zh: "密码", en: "Password")
     static let usePassword = CheinCopy(zh: "密码登录", en: "Password Sign-In")
     static let useCode = CheinCopy(zh: "验证码登录", en: "Code Sign-In")
+    static let forgot = CheinCopy(zh: "忘记密码", en: "Forgot password")
+    static let forgotHelp = CheinCopy(zh: "通过验证码登录后，可在「设置 · 登录密码」中重新设置。", en: "Sign in with a code, then set a new one in Settings · Password.")
     static let incorrect = CheinCopy(zh: "手机号或密码错误", en: "Incorrect phone number or password")
     static func locked(minutes: Int) -> CheinCopy {
         CheinCopy(zh: "尝试次数过多，请 \(minutes) 分钟后重试", en: "Too many attempts. Try again in \(minutes) minute\(minutes == 1 ? "" : "s").")
@@ -161,6 +169,9 @@ public struct L01SignInForm: View {
     @State private var previewCode = ""
     @State private var previewPassword = ""
     @State private var previewUsesPassword = false
+    /// The number was left once, so its rule may speak (the kit field's own rule, read here for the line it shares with the switch).
+    @State private var phoneTouched = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// `login@consent`: 开始之前 first; 同意并继续 → the phone step.
     @State private var consent = false
     /// Fixture error shown until the player edits the field (prototype clears `.err` on input).
@@ -243,6 +254,8 @@ public struct L01SignInForm: View {
                                  toggle: { previewUsesPassword.toggle(); previewPassword = ""; errorCleared = true }, submit: {})
     }
     private var usesPassword: Bool { password?.isActive == true }
+    /// The phone step with the password under the number.
+    private var asksPassword: Bool { usesPassword && !codeStep }
     private func canSignIn(_ password: L01PasswordOption) -> Bool {
         phoneValid && !password.text.wrappedValue.isEmpty && !password.locked && !locked
     }
@@ -320,9 +333,9 @@ public struct L01SignInForm: View {
         )) { gate(.send) }
         .cheinInfoSheet(
             isPresented: $helpSheet,
-            title: codeStep ? CheinCopy(zh: "收不到验证码？", en: "No code?").text(lang)
+            title: asksPassword ? L01PasswordCopy.forgot.text(lang) : codeStep ? CheinCopy(zh: "收不到验证码？", en: "No code?").text(lang)
                             : CheinCopy(zh: "为什么要手机号", en: "Why a phone number").text(lang),
-            message: codeStep ? CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check blocked messages; you can resend after 60 seconds or use Apple instead.").text(lang)
+            message: asksPassword ? L01PasswordCopy.forgotHelp.text(lang) : codeStep ? CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check blocked messages; you can resend after 60 seconds or use Apple instead.").text(lang)
                               : CheinCopy(zh: "手机号只用于登录和活动当天的联系，不会展示给其他玩家。", en: "Your number is only used to sign in and to reach you on event day. Other players never see it.").text(lang),
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
@@ -345,6 +358,7 @@ public struct L01SignInForm: View {
             phoneFocus = true
         }
         .onChange(of: previewPhone) { _, _ in errorCleared = true }
+        .onChange(of: phoneFocus) { _, now in if !now { phoneTouched = true } }
         .onChange(of: previewCode) { _, _ in errorCleared = true }
         .onChange(of: previewPassword) { _, _ in errorCleared = true }
         .onChange(of: phone.wrappedValue) { _, value in
@@ -395,26 +409,62 @@ public struct L01SignInForm: View {
             ) { countrySheet = true }
             .disabled(locked)
         }
-        CheinTextField(
-            CheinCopy(zh: "手机号", en: "Phone number").text(lang),
-            text: phone,
-            helper: link == nil ? CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices").text(lang) : nil,
-            rule: region.rule,
-            error: codeStep || usesPassword ? nil : errorLine,
-            prefix: region.dialCode,
-            keyboard: usesPassword ? .phoneUsername : .phone,
-            submitLabel: usesPassword ? .next : .send,
-            focus: $phoneFocus,
-            onSubmit: { if !usesPassword { askSend() } }
-        )
-        .disabled(locked)
-        .accessibilityIdentifier("auth.phone")
-        if let password, password.isActive {
-            CheinPasswordField(L01PasswordCopy.password.text(lang), text: password.text, error: errorLine) {
-                if canSignIn(password) { gate(.password) }
-            }
+        // One stack in every mode: the field stays the same view when the server's answer brings the switch.
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+            CheinTextField(
+                CheinCopy(zh: "手机号", en: "Phone number").text(lang),
+                text: phone,
+                helper: link == nil && password == nil ? Self.phoneHelper.text(lang) : nil,
+                rule: sharesPhoneLine ? nil : region.rule,
+                error: sharesPhoneLine ? (phoneLineError(region) == nil ? nil : "") : (codeStep || usesPassword ? nil : errorLine),
+                prefix: region.dialCode,
+                keyboard: usesPassword ? .phoneUsername : .phone,
+                submitLabel: usesPassword ? .next : .send,
+                focus: $phoneFocus,
+                onSubmit: { if !usesPassword { askSend() } }
+            )
             .disabled(locked)
-            .accessibilityIdentifier("auth.password")
+            .accessibilityIdentifier("auth.phone")
+            if sharesPhoneLine, let password {
+                switchLine(password, helper: Self.phoneHelper.text(lang), error: phoneLineError(region))
+            }
+        }
+        if let password, password.isActive {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+                CheinPasswordField(L01PasswordCopy.password.text(lang), text: password.text, error: errorLine == nil ? nil : "") {
+                    if canSignIn(password) { gate(.password) }
+                }
+                .disabled(locked)
+                .accessibilityIdentifier("auth.password")
+                switchLine(password, helper: nil, error: errorLine)
+            }
+        }
+    }
+
+    private static let phoneHelper = CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices")
+    /// Code mode with the switch: the number's helper or error stands in one line with it.
+    private var sharesPhoneLine: Bool { password != nil && !usesPassword }
+    private func phoneLineError(_ region: L01PhoneRegion) -> String? {
+        errorLine ?? (phoneTouched ? region.rule.error(for: phone.wrappedValue)?.text(lang) : nil)
+    }
+
+    /// proto `zzzzz-login-password-1222`: the line under the last field, its helper or error left and 密码登录 / 验证码登录 right.
+    /// A long error wraps in front of the switch. At accessibility sizes the switch gets its own line.
+    @ViewBuilder private func switchLine(_ password: L01PasswordOption, helper: String?, error: String?) -> some View {
+        if typeSize.isAccessibilitySize {
+            CheinFieldFooter(helper: helper, error: error)
+            passwordSwitch(password)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                CheinFieldFooter(helper: helper, error: error)
+                    .padding(.trailing, L01PasswordMetrics.lineGap - CheinFormMetrics.fieldInset)
+                Spacer(minLength: 0)
+                passwordSwitch(password)
+                    .fixedSize()
+                    // The 44 pt target reaches over the line without making it taller.
+                    .padding(.vertical, (L01PasswordMetrics.lineHeight - CheinHit.minimum) / 2)
+            }
         }
     }
 
@@ -454,7 +504,6 @@ public struct L01SignInForm: View {
                     .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
                     .accessibilityIdentifier("auth.sendCode")
             }
-            if let password { passwordSwitch(password) }
             if link == nil { appleButton }
             if let otherRegion {
                 CheinCapsuleButton(CheinCopy(
@@ -502,12 +551,12 @@ public struct L01SignInForm: View {
             Text((password.isActive ? L01PasswordCopy.useCode : L01PasswordCopy.usePassword).text(lang))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.trailing, CheinFormMetrics.fieldInset)
+                .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(locked)
-        .cheinFormDockRole(.other)
         .accessibilityIdentifier("auth.passwordSwitch")
     }
 

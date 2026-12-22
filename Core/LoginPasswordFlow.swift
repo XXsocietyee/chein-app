@@ -42,8 +42,10 @@ public final class LoginPasswordFlow {
     private let now: () -> Date
     /// Replaced when the page closes; an answer for an older value belongs to a closed page.
     private var page = UUID()
-    /// From the last status that was read, so a lost answer to the first save can be settled.
-    private var wasSet: Bool?
+    /// The last status, with the sign-in it was read for: another member's is never used.
+    private var known: (status: LoginPasswordStatus, session: AuthChannelSessionSnapshot)?
+    /// What the Settings row already read for this sign-in.
+    public var knownStatus: LoginPasswordStatus? { known.flatMap { $0.session == session() ? $0.status : nil } }
 
     public init(service: (any LoginPasswordServing)?, session: @escaping () -> AuthChannelSessionSnapshot,
                 token: @escaping () -> String?,
@@ -62,7 +64,7 @@ public final class LoginPasswordFlow {
         guard session() == snapshot else { return nil }
         if case .failure(.signInExpired) = reply { onSignInExpired(token) }
         let status = try? reply.get()
-        if let status { wasSet = status.isSet }
+        if let status { known = (status, snapshot) }
         return status
     }
 
@@ -118,13 +120,16 @@ public final class LoginPasswordFlow {
         guard opened == page else { return }
         if failure == .network {
             // The save may have worked and used the code, so it is not sent again: the server is asked once.
-            let before = wasSet
+            let before = knownStatus?.isSet
             let read = await status()
             guard opened == page else { return }
             guard session() == snapshot else { return end(outcome: .signedOut) }
             return before == false && read?.isSet == true ? end(outcome: .saved) : end(.answerLost)
         }
         if let failure { return fail(failure) }
+        if let old = knownStatus {
+            known = (LoginPasswordStatus(enabled: old.enabled, available: old.available, isSet: true, phoneMasked: old.phoneMasked), snapshot)
+        }
         // This session keeps its token. An answer for another session is not this member's.
         end(outcome: session() == snapshot ? .saved : .signedOut)
     }

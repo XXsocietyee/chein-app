@@ -304,7 +304,6 @@ public struct CheinTextField<Trailing: View>: View {
     private let multiline: Bool
     private let secure: Bool
     private let compact: Bool
-    private let prompt: String?
     private let submitLabel: SubmitLabel
     private let onSubmit: (() -> Void)?
     private let focusBinding: FocusState<Bool>.Binding?
@@ -325,7 +324,6 @@ public struct CheinTextField<Trailing: View>: View {
         multiline: Bool = false,
         secure: Bool = false,
         compact: Bool = false,
-        prompt: String? = nil,
         submitLabel: SubmitLabel = .next,
         focus: FocusState<Bool>.Binding? = nil,
         onSubmit: (() -> Void)? = nil,
@@ -342,7 +340,6 @@ public struct CheinTextField<Trailing: View>: View {
         self.multiline = multiline
         self.secure = secure
         self.compact = compact
-        self.prompt = prompt
         self.submitLabel = submitLabel
         self.focusBinding = focus
         self.onSubmit = onSubmit
@@ -351,9 +348,7 @@ public struct CheinTextField<Trailing: View>: View {
 
     private var focus: FocusState<Bool>.Binding { focusBinding ?? $ownFocus }
     private var isFocused: Bool { focus.wrappedValue }
-    /// A field with a prompt keeps its label on top, so the prompt is readable before the first tap.
-    private var floated: Bool { isFocused || !text.isEmpty || prompt != nil }
-    private var promptText: Text? { prompt.map { Text($0).foregroundStyle(palette.textTertiary) } }
+    private var floated: Bool { isFocused || !text.isEmpty }
     private var shownError: String? {
         // An empty external error tints the field without a message (split fields share one message below).
         if let externalError { return externalError }
@@ -387,7 +382,8 @@ public struct CheinTextField<Trailing: View>: View {
                     .opacity(floated ? 1 : 0.011)
                 }
                 .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
-                if isFocused, !text.isEmpty, isEnabled {
+                // A password field has its show / hide button in this place.
+                if isFocused, !text.isEmpty, isEnabled, !keyboard.isPassword {
                     Button {
                         text = ""
                     } label: {
@@ -423,12 +419,12 @@ public struct CheinTextField<Trailing: View>: View {
     @ViewBuilder private var input: some View {
         Group {
             if secure {
-                SecureField("", text: $text, prompt: promptText)
+                SecureField("", text: $text)
             } else if multiline {
                 TextField("", text: $text, axis: .vertical)
                     .lineLimit(3...8)
             } else {
-                TextField("", text: $text, prompt: promptText)
+                TextField("", text: $text)
             }
         }
         .font(.chein(.body))
@@ -461,14 +457,13 @@ extension CheinTextField where Trailing == EmptyView {
         multiline: Bool = false,
         secure: Bool = false,
         compact: Bool = false,
-        prompt: String? = nil,
         submitLabel: SubmitLabel = .next,
         focus: FocusState<Bool>.Binding? = nil,
         onSubmit: (() -> Void)? = nil
     ) {
         self.init(
             label, text: text, helper: helper, limit: limit, rule: rule, error: error, prefix: prefix,
-            keyboard: keyboard, multiline: multiline, secure: secure, compact: compact, prompt: prompt, submitLabel: submitLabel,
+            keyboard: keyboard, multiline: multiline, secure: secure, compact: compact, submitLabel: submitLabel,
             focus: focus, onSubmit: onSubmit, trailing: { EmptyView() }
         )
     }
@@ -481,19 +476,19 @@ public struct CheinPasswordField: View {
     private let label: String
     @Binding private var text: String
     private let isNew: Bool
-    private let prompt: String?
+    private let helper: String?
     private let error: String?
     private let submitLabel: SubmitLabel
     private let onSubmit: () -> Void
     @State private var revealed = false
     @FocusState private var focused: Bool
 
-    public init(_ label: String, text: Binding<String>, isNew: Bool = false, prompt: String? = nil, error: String? = nil,
+    public init(_ label: String, text: Binding<String>, isNew: Bool = false, helper: String? = nil, error: String? = nil,
                 submitLabel: SubmitLabel = .go, onSubmit: @escaping () -> Void = {}) {
         self.label = label
         self._text = text
         self.isNew = isNew
-        self.prompt = prompt
+        self.helper = helper
         self.error = error
         self.submitLabel = submitLabel
         self.onSubmit = onSubmit
@@ -501,8 +496,8 @@ public struct CheinPasswordField: View {
 
     public var body: some View {
         CheinTextField(
-            label, text: $text, error: error, keyboard: isNew ? .newPassword : .password, secure: !revealed,
-            prompt: prompt, submitLabel: submitLabel, focus: $focused, onSubmit: onSubmit
+            label, text: $text, helper: helper, error: error, keyboard: isNew ? .newPassword : .password, secure: !revealed,
+            submitLabel: submitLabel, focus: $focused, onSubmit: onSubmit
         ) {
             Button(action: reveal) {
                 Image(systemName: revealed ? "eye.slash" : "eye")

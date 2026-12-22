@@ -787,6 +787,8 @@ struct AccountLargeTitle: View {
     @EnvironmentObject private var scroll: AccountScrollModel
     let title: CheinCopy
     var subtitle: CheinCopy?
+    /// What VoiceOver says for a subtitle that reads badly, such as a masked number.
+    var subtitleSpoken: String? = nil
     /// The marketing title is set at 28 pt in the prototype.
     var style: CheinTextStyle = .largeTitle
 
@@ -817,6 +819,7 @@ struct AccountLargeTitle: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(1 - scroll.collapse)
+                    .accessibilityLabel(Text(subtitleSpoken ?? hub.text(subtitle)))
             }
         }
         .padding(.horizontal, CheinSpace.side)
