@@ -74,7 +74,8 @@ public struct LeadGroupEvening: Sendable, Equatable {
     /// The club's duty phone (attendance config `phone` / `role`), nil when the club left none.
     public let dutyName: String?
     public let dutyPhone: String?
-    /// The region of the event (ISO 3166 alpha-2), for the emergency numbers; nil uses the device's region.
+    /// The region of the event (ISO 3166 alpha-2), for the emergency numbers. Never the phone's own region setting:
+    /// a phone set to the US in Shanghai must not show 911. Nil shows no number, only a plain line and the duty phone.
     public let region: String?
 
     public init(eventID: Int, people: [LeadGroupPerson], steps: [LeadGroupStep], stopNumber: Int,
@@ -247,6 +248,13 @@ public enum LeadGroupEmergency {
         if euro112.contains(code) { return [Number(digits: "112", label: both)] }
         return []
     }
+
+    /// No number for the event's region: the page says 拨当地的急救电话 without digits.
+    public static func needsLocalLine(region: String?) -> Bool {
+        numbers(region: region).isEmpty
+    }
+
+    static let localLine = CheinCopy(zh: "拨当地的急救电话", en: "Call the local emergency number")
 
     /// `tel:` with the digits (and a leading +) only; nil when nothing callable is left.
     public static func telURL(_ phone: String) -> URL? {

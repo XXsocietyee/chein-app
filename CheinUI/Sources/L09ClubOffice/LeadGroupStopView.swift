@@ -6,7 +6,7 @@ import SwiftUI
 //
 // Hold the circle 0.8 s and the whole group gets 原地等我; 继续走 ends it. With VoiceOver, Switch Control or Reduce
 // Motion the circle is a normal button that asks for confirmation instead. A haptic marks the end of the hold; no
-// sound. The phone numbers are always on this screen and do not need the stop: the emergency numbers of the region
+// sound. The phone numbers are always on this screen and do not need the stop: the emergency numbers of the event's region
 // (one table, never guessed) and the club's duty phone. Calling opens the phone app. The page never says that a
 // message was read or that help is coming.
 
@@ -242,7 +242,8 @@ struct LeadGroupStopView: View {
 
     // MARK: phone numbers
 
-    private var region: String? { store.evening?.region ?? Locale.current.region?.identifier }
+    /// The event's region only; the phone's region setting says nothing about where the group is.
+    private var region: String? { store.evening?.region }
 
     private var calls: some View {
         let numbers = LeadGroupEmergency.numbers(region: region)
@@ -251,7 +252,13 @@ struct LeadGroupStopView: View {
                 if index > 0 { divider }
                 callButton(title: number.digits, detail: number.label.text(lang), phone: number.digits)
             }
-            if !numbers.isEmpty { divider }
+            if numbers.isEmpty {
+                Text(LeadGroupEmergency.localLine.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(ink2)
+                    .frame(maxWidth: .infinity, minHeight: callRow, alignment: .leading)
+            }
+            divider
             if let phone = store.evening?.dutyPhone, LeadGroupEmergency.telURL(phone) != nil {
                 callButton(title: store.evening?.dutyName ?? CheinCopy(zh: "值班", en: "Duty").text(lang),
                            detail: CheinCopy(zh: "俱乐部值班", en: "Club duty phone").text(lang), phone: phone)

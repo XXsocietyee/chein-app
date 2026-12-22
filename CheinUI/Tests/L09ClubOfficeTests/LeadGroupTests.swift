@@ -177,6 +177,16 @@ private let people = [
     }
 }
 
+@Test func leadGroupNoEventRegionGivesNoNumber() {
+    // The phone's region setting is never used: without the event's region there is no number, only the plain line.
+    #expect(LeadGroupEmergency.numbers(region: nil).isEmpty)
+    #expect(LeadGroupEmergency.needsLocalLine(region: nil))
+    #expect(LeadGroupEmergency.needsLocalLine(region: "BR"))
+    #expect(!LeadGroupEmergency.needsLocalLine(region: "CN"))
+    #expect(LeadGroupEmergency.localLine.zh == "拨当地的急救电话")
+    #expect(!LeadGroupEmergency.localLine.zh.contains(where: \.isNumber))
+}
+
 @Test func leadGroupTelURLKeepsDigitsOnly() {
     #expect(LeadGroupEmergency.telURL("120")?.absoluteString == "tel:120")
     #expect(LeadGroupEmergency.telURL("+86 21-1234 5678")?.absoluteString == "tel:+862112345678")
