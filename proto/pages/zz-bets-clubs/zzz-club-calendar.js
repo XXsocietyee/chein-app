@@ -1,7 +1,9 @@
 /* club-calendar (ui2-1222 round 5, spec handoff/ui2-1222/r5-phones.html #cd, brief briefs/club-calendar.md).
    The dates are the pictures: every coming event is one big day number with the event's photo inside the digits.
    Black and white until I am going; then the colour runs in from the left. Tap a number: it grows until its photo
-   fills the screen (the event). The calendar button opens 加到日历 (ticked events go to the system calendar; there is
+   fills the screen, then the one event page `club-event` opens (state going / normal / cancelled); back repaints the list.
+   Answers are 我去 or nothing (club-event knows no 感兴趣). Two events on one day: each title sits under its own number and
+   the button sentence starts with the title. The calendar button opens 加到日历 (ticked events go to the system calendar; there is
    no feed, so nothing here says 订阅). Past events follow with smaller numbers; colour only when the server says 去过.
    Replaces the older club-calendar in event.js (same page id; the old state id `subscribed` shows the normal page).
    No member route exists for 有新活动告诉我, so that row is left out.
@@ -12,13 +14,14 @@
   const esc = P.esc || ((s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const XM = (n) => `games/world/assets/xmas/img/${n}.jpg`;
   const CLUB = { id: 'c1', name: '外滩夜行俱乐部', img: 'assets/club_apply_hero.jpg' };
-  /* sample upcoming events. r: 1 我去, 2 感兴趣, 0 nothing. time:null = 时间还没定. im:null = no photo (plain grey digits) */
+  /* sample upcoming events. r: 1 我去, 0 nothing. time:null = 时间还没定. im:null = no photo (plain grey digits) */
   const UP0 = [
     { id: 'e1', y: 2026, mo: 12, d: 25, wd: '周五', time: '19:30', t: '外滩夜行', p: '外白渡桥北堍', im: 'assets/fe-night.jpg', pos: '34% 50%', r: 1 },
-    { id: 'e2', y: 2026, mo: 12, d: 27, wd: '周日', time: '14:00', t: '苏州河胶片散步', p: '四行仓库', im: XM('sh-moneyshops'), pos: '50% 42%', r: 2 },
+    { id: 'e2', y: 2026, mo: 12, d: 27, wd: '周日', time: '14:00', t: '苏州河胶片散步', p: '四行仓库', im: XM('sh-moneyshops'), pos: '50% 42%', r: 0 },
+    { id: 'e6', y: 2026, mo: 12, d: 27, wd: '周日', time: '21:00', t: '河边夜宵', p: '乍浦路桥', im: 'assets/flavor-tour.jpg', pos: '50% 50%', r: 1 },
     { id: 'e3', y: 2027, mo: 1, d: 9, wd: '周六', time: '08:30', t: '弄堂里吃早饭', p: '建国西路', im: 'assets/shanghai-slice.jpg', pos: '50% 60%', r: 0 },
     { id: 'e4', y: 2027, mo: 1, d: 16, wd: '周六', time: null, t: '老城厢灯会', p: '豫园九曲桥', im: null, pos: '', r: 0 },
-    { id: 'e5', y: 2027, mo: 1, d: 23, wd: '周六', time: '19:00', t: '北外滩夜跑', p: '北外滩滨江', im: XM('sh-lapie'), pos: '50% 50%', r: 2, cancelled: true },
+    { id: 'e5', y: 2027, mo: 1, d: 23, wd: '周六', time: '19:00', t: '北外滩夜跑', p: '北外滩滨江', im: XM('sh-lapie'), pos: '50% 50%', r: 0, cancelled: true },
   ];
   /* went: true 去过 (server says so), false not there, null unknown → grey without a word */
   const PAST = [
@@ -30,10 +33,8 @@
   ];
   const NOW = { y: 2026, mo: 12 };
   const PATHS = {
-    back: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12.5l4.5 4.5L19 7',
+    back: 'M15 5l-7 7 7 7', check: 'M5 12.5l4.5 4.5L19 7',
     cal: 'M4 8.5a3 3 0 013-3h10a3 3 0 013 3V17a3 3 0 01-3 3H7a3 3 0 01-3-3zM4 10h16M8.5 3.5v4M15.5 3.5v4',
-    share: 'M12 15V4M8 7.5L12 3.5l4 4M6.5 11H6a1.5 1.5 0 00-1.5 1.5V18A1.5 1.5 0 006 19.5h12a1.5 1.5 0 001.5-1.5v-5.5A1.5 1.5 0 0018 11h-.5',
-    pin: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6z',
   };
   const ic = (n) => `<svg class="ccal-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
   const RM = () => !!document.querySelector('#phone.reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -42,11 +43,11 @@
   const two = (n) => String(n).padStart(2, '0');
   // month heading; the year is added only when the same month a year later could be mistaken for this one
   const monthHead = (e) => ((e.y - NOW.y) * 12 + e.mo - NOW.mo >= 12 ? `${e.y}年${e.mo}月` : `${e.mo}月`);
-  const answer = (e) => (e.cancelled ? '取消了' : e.r === 1 ? '我去' : e.r === 2 ? '感兴趣' : '');
+  const answer = (e) => (e.cancelled ? '取消了' : e.r === 1 ? '我去' : '');
   const going = (e) => e.r === 1 && !e.cancelled;
   const when = (e) => `${e.wd} ${e.time || '时间还没定'}`;
   const tickable = (e) => !e.cancelled && !!e.time;
-  const label = (e) => [`${e.mo}月${e.d}日`, e.t, when(e), e.p, answer(e)].filter(Boolean).join('，');
+  const label = (e) => [e.t, `${e.mo}月${e.d}日`, when(e), e.p, answer(e)].filter(Boolean).join('，');
   const pastLabel = (e) => [`${e.mo}月${e.d}日 ${e.wd}`, e.t, e.went === true ? '去过' : ''].filter(Boolean).join('，');
 
   /* ---------- drawing ---------- */
@@ -56,7 +57,8 @@
     const st = `style="background-image:url(${e.im});--p:${e.pos}"`;
     return `<span class="ccal-num" aria-hidden="true"><span class="ccal-g" ${st}>${n}</span><span class="ccal-c" ${st}>${n}</span></span>`;
   };
-  const st = (e) => (e.cancelled ? '取消了' : e.r === 1 ? ic('check') + '我去' : e.r === 2 ? '感兴趣' : '');
+  const st = (e) => (e.cancelled ? '取消了' : e.r === 1 ? ic('check') + '我去' : '');
+  const evState = (e) => (e.cancelled ? 'cancelled' : e.r === 1 ? 'going' : 'normal');
   const day = (e, i) => `<button type="button" class="ccal-day${going(e) ? ' on' : ''}${e.cancelled ? ' x' : ''}" data-e="${i}" aria-label="${esc(label(e))}">${digits(e)}
     <span class="ccal-inf"><span class="ccal-tx"><b>${esc(e.t)}</b><small>${esc(when(e))} · ${esc(e.p)}</small></span><em class="ccal-st">${st(e)}</em></span></button>`;
   const past = (e) => `<button type="button" class="ccal-pst${e.went === true ? ' on' : ''}" data-p="${e.id}" aria-label="${esc(pastLabel(e))}">
@@ -83,9 +85,6 @@
       return `<div class="club-calendar">${top(false)}<div class="ccal-dys"><div class="ccal-frame" aria-hidden="true"></div><p class="ccal-none">还没有排期</p></div></div>`;
     }
     return `<div class="club-calendar">${top(true)}<div class="ccal-list"></div>
-      <div class="ccal-zm" role="dialog" aria-modal="true" aria-label="活动"><div class="ccal-bg"></div><div class="ccal-bgf"></div>
-        <div class="ccal-top"><button type="button" class="ccal-xb" data-ccal="close" aria-label="关闭">${ic('x')}</button><button type="button" class="ccal-xb" data-ccal="share" aria-label="分享">${ic('share')}</button></div>
-        <div class="ccal-evb"></div></div>
       <div class="ccal-shd" data-ccal="shut"></div><div class="ccal-sht" role="dialog" aria-modal="true" aria-label="加到日历"></div></div>`;
   };
 
@@ -111,50 +110,32 @@
       const paint = () => { const y = $('.ccal-dys') ? $('.ccal-dys').scrollTop : 0; $('.ccal-list').innerHTML = list(s); $('.ccal-dys').scrollTop = y; };
       paint();
 
-      /* ----- tap a number: it grows until its photo fills the screen ----- */
-      const z = $('.ccal-zm');
-      const paintEvent = () => {
-        const e = s.up[s.cur]; const on = going(e);
-        z.classList.toggle('on', on);
-        z.style.setProperty('--im', e.im ? `url(${e.im})` : 'none'); z.style.setProperty('--p', e.pos || '50% 50%');
-        const act = e.cancelled ? '<p class="ccal-off">取消了</p>'
-          : on ? `<div class="ccal-two"><button type="button" class="ccal-wb g" data-ccal="add1"${e.time ? '' : ' disabled'}>${ic('cal')}加到日历</button><button type="button" class="ccal-wb g" data-ccal="share">${ic('share')}叫朋友</button></div><button type="button" class="ccal-tb" data-r="0">不去了</button>`
-            : `<button type="button" class="ccal-wb" data-r="1">我去</button><p class="ccal-legal">回复即同意《用户协议》《隐私政策》</p>`;
-        z.querySelector('.ccal-evb').innerHTML = `<div class="ccal-hst">${CLUB.name}</div><h2 style="font-size:${e.t.length > 5 ? 34 : 46}px">${esc(e.t)}</h2>
-          <div class="ccal-wn">${e.wd} ${e.mo}月${e.d}日 ${e.time || '时间还没定'}</div><button type="button" class="ccal-wr" data-ccal="place">${ic('pin')}${esc(e.p)}</button><div class="ccal-act">${act}</div>`;
+      /* ----- tap a number: it grows until its photo fills the screen, then the one event page opens ----- */
+      let busy = false;
+      const open = (b) => {
+        if (busy) return; busy = true;
+        const e = s.up[+b.dataset.e];
+        const go = () => {
+          busy = false; if (!root.isConnected) return;
+          P.nav.push('club-event', { id: e.id, clubId: CLUB.id }, evState(e), RM() ? undefined : { instant: true });
+          if (!RM()) { const pg = [...document.querySelectorAll('section.screen[data-page="club-event"]')].pop(); if (pg && pg.animate) pg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); }
+        };
+        if (RM()) return go();
+        const n = b.querySelector('.ccal-num'); const r = n.getBoundingClientRect(); const q = root.getBoundingClientRect(); const k = q.width / root.offsetWidth || 1;
+        const w = document.createElement('div'); w.className = 'ccal-day ccal-flyw' + (going(e) ? ' on' : '') + (e.cancelled ? ' x' : '');
+        const fly = n.cloneNode(true); fly.classList.add('ccal-fly');
+        fly.style.cssText = `left:${(r.left - q.left) / k}px;top:${(r.top - q.top) / k}px;width:${r.width / k}px`;
+        w.appendChild(fly); root.appendChild(w); void fly.offsetWidth; fly.style.transform = 'scale(7)'; b.style.visibility = 'hidden';
+        setTimeout(() => { go(); setTimeout(() => { w.remove(); b.style.visibility = ''; }, 260); }, 460);
       };
-      const open = (b, kb) => {
-        s.cur = +b.dataset.e; paintEvent();
-        if (!RM()) {
-          const n = b.querySelector('.ccal-num'); const r = n.getBoundingClientRect(); const q = root.getBoundingClientRect(); const k = q.width / root.offsetWidth || 1;
-          const w = document.createElement('div'); w.className = 'ccal-day ccal-flyw' + (going(s.up[s.cur]) ? ' on' : '') + (s.up[s.cur].cancelled ? ' x' : '');
-          const fly = n.cloneNode(true); fly.classList.add('ccal-fly');
-          fly.style.cssText = `left:${(r.left - q.left) / k}px;top:${(r.top - q.top) / k}px;width:${r.width / k}px`;
-          w.appendChild(fly); root.appendChild(w); void fly.offsetWidth; fly.style.transform = 'scale(7)'; b.style.visibility = 'hidden';
-          setTimeout(() => { w.remove(); b.style.visibility = ''; }, 520);
-        }
-        z.classList.add('in'); root.classList.add('zmd'); if (kb) setTimeout(() => { const c = z.querySelector('[data-ccal="close"]'); if (c && root.isConnected) c.focus(); }, 80);
-      };
-      const close = () => {
-        const i = s.cur; z.classList.remove('in'); root.classList.remove('zmd');
-        const b = $(`[data-e="${i}"]`); if (b) { setTimeout(() => { if (root.isConnected) paint(); const b2 = $(`[data-e="${i}"]`); if (b2) b2.focus({ preventScroll: true }); }, RM() ? 0 : 260); }
-      };
+      /* back from the event page: paint the calendar again */
+      const onBack = () => { if (!root.isConnected) { window.removeEventListener('hashchange', onBack); return; } const t = P.nav.stack().slice(-1)[0]; if (t && t.id === 'club-calendar') paint(); };
+      window.addEventListener('hashchange', onBack);
       $('.ccal-list').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-e]'); if (b) return open(b, e.detail === 0);
+        const b = e.target.closest('[data-e]'); if (b) return open(b);
         const p = e.target.closest('[data-p]');
         if (p) P.nav.push('topic-detail', { via: 'session', id: p.dataset.p, clubId: CLUB.id }, 'club-ended');
       });
-      z.addEventListener('click', (e) => {
-        const r = e.target.closest('[data-r]');
-        if (r) { s.up[s.cur].r = +r.dataset.r; paintEvent(); P.haptic && P.haptic('selection'); return; }
-        const a = e.target.closest('[data-ccal]'); if (!a) return;
-        const ev = s.up[s.cur];
-        if (a.dataset.ccal === 'close') close();
-        else if (a.dataset.ccal === 'share') P.openSheet ? openShare(ev) : P.toast('已打开分享');
-        else if (a.dataset.ccal === 'place') P.toast(ev.p);
-        else if (a.dataset.ccal === 'add1') sheet(s.cur, e.detail === 0);
-      });
-      const openShare = (ev) => { const t = document.createElement('button'); t.setAttribute('data-bcshare', JSON.stringify({ title: ev.t, sub: `${ev.mo}月${ev.d}日 ${ev.wd} · ${ev.p}`, img: ev.im || CLUB.img })); t.hidden = true; root.appendChild(t); t.click(); t.remove(); };
 
       /* ----- 加到日历: ticked events go to the system calendar ----- */
       const sh = $('.ccal-sht');
@@ -178,7 +159,7 @@
         const g = e.target.closest('[data-ccal="go"]'); if (!g || !s.picks.size) return;
         shut(); P.toast(`已交给系统日历 · ${s.picks.size} 场`);
       });
-      root.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (root.classList.contains('op')) shut(); else if (z.classList.contains('in')) close(); });
+      root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('op')) shut(); });
 
       if (ctx.state === 'add') sheet(null);
       if (ctx.state === 'past') requestAnimationFrame(() => { const d = $('.ccal-dys'); const h = $('[data-past]'); if (d && h) d.scrollTop = h.offsetTop - 112; });
@@ -242,27 +223,9 @@
 .club-calendar .ccal-wb{height:54px;border-radius:27px;background:#fff;color:#000;font-weight:600;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;width:100%;cursor:pointer}
 .club-calendar .ccal-wb.g{background:rgba(60,60,64,.72);color:#fff}
 .club-calendar .ccal-wb.off,.club-calendar .ccal-wb:disabled{background:#2c2c2e;color:#a1a1a6;cursor:default}
-.club-calendar .ccal-tb{border:0;background:none;color:#a1a1a6;font-size:15px;height:44px;width:100%;cursor:pointer;margin-top:4px;margin-bottom:-8px}
 /* the number grows into the event */
 .club-calendar .ccal-flyw{position:static;margin:0}
 .club-calendar .ccal-fly{position:absolute;z-index:19;margin:0;pointer-events:none;transform-origin:34% 50%;transition:transform .46s cubic-bezier(.5,0,.3,1)}
-.club-calendar .ccal-zm{position:absolute;inset:0;z-index:20;opacity:0;pointer-events:none;visibility:hidden;background:#000;transition:opacity .34s .08s,visibility 0s .42s}
-.club-calendar .ccal-zm.in{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .34s .08s}
-.club-calendar.zmd>.ccal-top,.club-calendar.zmd>.ccal-club{visibility:hidden}
-.club-calendar .ccal-bg{position:absolute;left:0;right:0;top:0;height:600px;-webkit-mask:linear-gradient(180deg,#000 52%,transparent 97%);mask:linear-gradient(180deg,#000 52%,transparent 97%);background:var(--im) var(--p,50% 50%)/cover #1c1c1e;filter:grayscale(1) contrast(1.06) brightness(.78);transition:filter 1.1s cubic-bezier(.3,.7,.2,1),transform 1.6s cubic-bezier(.2,.8,.2,1);transform:scale(1.05)}
-.club-calendar .ccal-zm.on .ccal-bg{filter:none;transform:none}
-.club-calendar .ccal-bgf{position:absolute;left:0;right:0;top:0;height:584px;background:linear-gradient(180deg,rgba(0,0,0,.42),rgba(0,0,0,0) 24%,rgba(0,0,0,0) 50%,rgba(0,0,0,.5) 84%,rgba(0,0,0,0))}
-.club-calendar .ccal-evb{position:absolute;left:18px;right:18px;bottom:22px;z-index:5;transform:translateY(16px);opacity:0;transition:transform .5s .2s cubic-bezier(.2,.9,.25,1),opacity .4s .2s}
-.club-calendar .ccal-zm.in .ccal-evb{transform:none;opacity:1}
-.club-calendar .ccal-hst{font-size:14px;color:#d6d6da}
-.club-calendar .ccal-evb h2{font-weight:800;letter-spacing:-.03em;line-height:1.06;margin:3px 0 10px}
-.club-calendar .ccal-wn{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.club-calendar .ccal-wr{display:inline-flex;align-items:center;gap:5px;font-size:15px;color:#c9c9ce;margin-top:3px;background:none;border:0;padding:0;min-height:44px;cursor:pointer}
-.club-calendar .ccal-wr .ccal-i{width:17px;height:17px}
-.club-calendar .ccal-act{margin-top:22px}
-.club-calendar .ccal-two{display:flex;gap:10px}
-.club-calendar .ccal-legal{color:#8e8e93;font-size:12.5px;text-align:center;margin:10px 0 0}
-.club-calendar .ccal-off{color:#a1a1a6;font-size:17px;font-weight:600;text-align:center;margin:0 0 8px}
 /* 加到日历 sheet */
 .club-calendar .ccal-shd{position:absolute;inset:0;background:rgba(0,0,0,.62);z-index:12;opacity:0;pointer-events:none;transition:opacity .3s}
 .club-calendar .ccal-sht{position:absolute;left:0;right:0;bottom:0;background:#1c1c1e;border-radius:34px 34px 52px 52px;z-index:13;padding:20px 18px 22px;transform:translateY(105%);transition:transform .46s cubic-bezier(.2,.9,.25,1);visibility:hidden}
