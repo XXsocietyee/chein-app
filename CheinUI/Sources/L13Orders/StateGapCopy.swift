@@ -6,7 +6,7 @@ extension L13Copy {
     static let orderMissingDetail = CheinCopy(zh: "链接已失效，或这笔订单不属于当前账号", en: "The link has expired, or this order belongs to another account")
     static let viewMyOrders = CheinCopy(zh: "查看我的订单", en: "View my orders")
     static let refundErrorTitle = CheinCopy(zh: "退款信息加载失败", en: "Couldn't load refund details")
-    static let refundErrorDetail = CheinCopy(zh: "没拿到这笔订单的可退金额，钱没有变动，请稍后重试", en: "We couldn't get the refundable amount. Nothing was charged or refunded. Please try again later")
+    static let refundErrorDetail = CheinCopy(zh: "暂时无法获取可退金额，款项未变动，请稍后重试", en: "Couldn't get the refundable amount. Nothing was charged or refunded. Try again later")
     static let refundSignedOutTitle = CheinCopy(zh: "登录后申请退款", en: "Log in to request a refund")
     static let refundSignedOutDetail = CheinCopy(zh: "登录下单的账号，才能为这笔订单申请退款", en: "Log in with the account that placed this order to request a refund")
     static let voidTicket = CheinCopy(zh: "这张票已作废", en: "This ticket is void")
