@@ -8,7 +8,7 @@ import Foundation
 /// old features answer 426 too (comments, square posts, chapter editing, after-care proofs, retired self-reported
 /// hours), see `AuthChannelUpgradeRequiredTests.testOtherHTTPStatusesAndBusiness426DoNotAcquireUpgradeMeaning`. So:
 /// - raise only when the answer is 426 (HTTP or business `code`) AND carries the app-wide marker
-///   `errorCode == "APP_VERSION_UNSUPPORTED"` (name pending backend confirmation);
+///   `errorCode == "APP_VERSION_UNSUPPORTED"` (confirmed by the backend lead on #712);
 /// - clear only when a path that was refused succeeds again (public or storage addresses succeed whatever the
 ///   version, so another path's 2xx says nothing);
 /// - every other answer leaves the state as it is.
