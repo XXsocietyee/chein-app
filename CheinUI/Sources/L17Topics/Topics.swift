@@ -185,6 +185,7 @@ struct L17TopicDetail: View {
     @ObservedObject private var reading = L17Reading.shared
     @ObservedObject private var prep = L17PrepStore.shared
     @Environment(\.cheinPushedPage) private var pushed
+    @Environment(\.cheinSendToChat) private var sendToChat
     @State private var tab = 0
     @State private var openChapters: Set<String> = []
     @State private var revealed: Set<String> = []
@@ -396,7 +397,14 @@ struct L17TopicDetail: View {
 
     private func handleMenu(_ pick: String?) {
         switch pick {
-        case "tdt-share": session.present(.share(shareText))
+        case "tdt-share":
+            // 发给朋友 for a live theme (app root); otherwise the old share sheet. The ⋯ menu closes first.
+            if let sendToChat, liveMode, let id = L17Live.serverID(topicID),
+               let request = U3TopicConnect.themeRequest(serverID: id, title: topic.title.text(lang), line: topicLine.text(lang), picture: topic.cover) {
+                U3TopicConnect.afterMenu { sendToChat(request) }
+            } else {
+                session.present(.share(shareText))
+            }
         case "tdt-poster": openPoster()
         case "tdt-history": if !L17Live.isLive { session.presentFace(.history) }
         case "tdt-text": session.presentFace(.textSize)

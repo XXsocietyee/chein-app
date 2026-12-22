@@ -20,6 +20,15 @@ enum U3TopicConnect {
                                       picture: picture, link: themeLink(serverID: serverID))
     }
 
+    /// A ⋯ menu is a system action sheet with no onDismiss: hand over once it has finished closing, so the
+    /// app root's send sheet is not refused while the menu is still on screen.
+    @MainActor static func afterMenu(_ step: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            step()
+        }
+    }
+
     /// `journey-report` params for one finished run (`JourneyReportAsk.paramKeys`: topicId, runId, activityId).
     /// Nil for an unfinished run or a missing id. `activityId` only when above 0.
     static func reportParams(topicID: Int, runID: Int, activityID: Int? = nil, unfinished: Bool) -> [String: String]? {
