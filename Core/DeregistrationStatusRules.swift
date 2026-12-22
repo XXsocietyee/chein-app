@@ -94,7 +94,7 @@ public enum DeregistrationStatusRules {
         guard eligible, confirmed else { return false }
         switch method {
         // fix/1128-apple-delete: Apple-only accounts confirm with a Sign in with Apple re-auth proof, checked by the coordinator.
-        case .wechat, .apple: return true
+        case .wechat, .wechatApp, .apple: return true
         case .sms: return !smsCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .unavailable: return false
         }

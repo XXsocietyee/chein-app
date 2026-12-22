@@ -3441,19 +3441,18 @@ final class AppSession: ObservableObject {
         return try self.commitChannelLogin(result, expected: expected)
     })
     func commitChannelLogin(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool {
-        guard self.authChannelSnapshot == expected, self.account == nil, !self.isWorking else { return false }
-        try self.vault.write(result.token)
-        self.invalidateInvoiceLaunch()
-        self.invalidateWorkshopReadBindings()
+        guard self.account == nil else { return false }; return try commitNewSession(result, expected: expected)
+    }
+    lazy var phoneLinkFlow: AccountPhoneLinkFlow = makePhoneLinkFlow(auth: authChannelService)
+    func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
+        guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
+        try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }
+        self.invalidateInvoiceLaunch(); self.invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
-        self.gate.invalidate()
-        sessionDefaults.set(false,forKey:self.restoreBlockedKey)
+        self.gate.invalidate(); sessionDefaults.set(false,forKey:self.restoreBlockedKey)
         if result.linkedMiniProgram { noteLinkedMiniProgramAccount() }; self.commitAuthenticatedSession(token: result.token, account: result.account);self.errorKey=nil
-        self.participantCoordinator.synchronizeSession();self.synchronizeRegistration()
-        self.clubActionCoordinator.synchronizeSession()
-        clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
-        self.merchantOnboardingCoordinator.synchronizeSession()
-        return true
+        self.participantCoordinator.synchronizeSession();self.synchronizeRegistration();self.clubActionCoordinator.synchronizeSession();self.merchantOnboardingCoordinator.synchronizeSession()
+        clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession(); return true
     }
     // Source-backed production factory, dormant until exact scoped approvals are injected.
     private var retainedOfficialActions: OfficialActionCoordinator?
@@ -7475,24 +7474,17 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
-        MyDataCopyCleanup.purge(); PlayNodesFileCache.shared.removeAll() // st-data-copy: the data-copy file and the offline play copy never outlive the account
-        retainedPersonalLocationShareHost?.prepareLogout()
-        nativeWeChatPaymentAdapter.cancelPending()
+        forgetMember()
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
-        expiredPages.release()
         invalidateInvoiceLaunch()
         invalidateWorkshopReadBindings()
-        ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         gate.invalidate()
         // Persist a non-secret tombstone before deletion. A Keychain failure cannot
         // silently restore a logged-out account at the next cold start.
         sessionDefaults.set(true,forKey:restoreBlockedKey)
-        storedRoles?.clear(); cachedSessionAccount?.clear()
-        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
-        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("lead-group.outbox.") { UserDefaults.standard.removeObject(forKey: key) } // lead-group: waiting changes never outlive the account (LeadGroupOutboxStore.prefix)
-        QuestCertLabels.clearAll() // quest-cert: the device-kept story titles never outlive the account (sign-out and deletion)
+        token=nil;account=nil;isWorking=false;errorKey=nil;pendingDeepLink=nil;nativeEntry=nil // QA-195: no link outlives the account
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
@@ -7502,6 +7494,13 @@ final class AppSession: ObservableObject {
             // Captured old credential only. Completion cannot mutate a newer login.
             try? await accountSessionService.logout(token:oldToken)
         }
+    }
+    /// What this phone keeps for one member. Signing out and a changed member (phone linking) both call it, before `account` changes; add the next cache here.
+    private func forgetMember() {
+        DeletedAccountLocalData.clearCaches(); ClubPinnedNoticeReads.clearAll(); clearLinkedMiniProgramAccountNote()
+        retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release()
+        ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
+        storedRoles?.clear(); cachedSessionAccount?.clear(); roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil
     }
 
     func activities(page:Int,keyword:String) async throws -> [ActivitySummary] {
@@ -7551,14 +7550,14 @@ final class AppSession: ObservableObject {
     /// is nil, so a burst of 401s expires the session — and raises the one 登录已过期 notice — exactly once.
     /// A user-confirmed sign-out in flight keeps its own path (its 401 already means "signed out").
     func expireIfCurrentCredential(_ credential: String) {
-        guard let current = token, !logoutInFlight, !committingAuthenticatedSession,
+        guard let current = token, !logoutInFlight, !committingAuthenticatedSession, !phoneLinkFlow.holdsCredential,
               credential == current || credential == "Bearer " + current else { return }
         expireIfMatching(error: APIError.unauthorized, stamp: gate.currentStamp, credential: current)
     }
 
     func expireIfMatching(error:Error,stamp:UInt64,credential:String?) {
         guard error as? APIError == .unauthorized, credential != nil,
-              gate.isCurrent(stamp), credential == token else { return }
+              gate.isCurrent(stamp), credential == token, !phoneLinkFlow.holdsCredential else { return }
         expiredPages.sessionExpired(accountID: account?.id, current: stamp)
         sessionRestorationRetry.discard(); retainedPersonalLocationShareHost?.prepareLogout()
         nativeWeChatPaymentAdapter.cancelPending(); weChatAuth.cancel(); authChannels.cancel()

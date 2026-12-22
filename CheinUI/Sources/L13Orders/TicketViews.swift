@@ -2210,6 +2210,10 @@ struct L13CoverHost: View {
                 closeTop()
                 session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
             }
+            serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                closeTop()
+                CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
+            }
             serviceRow(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
                 closeTop()
                 session.go(CheinLink.to("complaint"))

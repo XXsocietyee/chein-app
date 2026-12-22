@@ -243,7 +243,7 @@ private final class QuestCertScripted: QuestCertSource {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
     let now = Date(timeIntervalSince1970: 1_766_394_000) // 2025-12-22 17:00 +08
-    #expect(QuestCertRules.dayLabel(card(savedAt: QuestCertRules.millis(now) - 3_600_000), now: now, calendar: calendar, en: false) == "今天收下")
+    #expect(QuestCertRules.dayLabel(card(savedAt: QuestCertRules.millis(now) - 3_600_000), now: now, calendar: calendar, en: false) == "今天")
     #expect(QuestCertRules.dayLabel(card(savedAt: QuestCertRules.millis(now) - 86_400_000), now: now, calendar: calendar, en: false) == "12月21日")
 }
 
@@ -287,7 +287,7 @@ private final class QuestCertScripted: QuestCertSource {
 
 @MainActor @Test func questCertTitleCountsOnlyWhenAllLoaded() async {
     #expect(QuestCertCopy.heading(ready: true, count: 20, hasMore: true) == QuestCertCopy.title)
-    #expect(QuestCertCopy.heading(ready: true, count: 4, hasMore: false).zh == "4 张票根")
+    #expect(QuestCertCopy.heading(ready: true, count: 4, hasMore: false).zh == "4 张凭证")
     #expect(QuestCertCopy.heading(ready: true, count: 0, hasMore: false) == QuestCertCopy.title)
     #expect(QuestCertCopy.heading(ready: false, count: 4, hasMore: false) == QuestCertCopy.title)
 
@@ -296,7 +296,7 @@ private final class QuestCertScripted: QuestCertSource {
     await store.load()
     #expect(QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore) == QuestCertCopy.title)
     await store.loadOlder()
-    #expect(QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore).zh == "26 张票根")
+    #expect(QuestCertCopy.heading(ready: store.phase == .ready, count: store.cards.count, hasMore: store.hasMore).zh == "26 张凭证")
     #endif
 }
 
@@ -306,8 +306,8 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(QuestCertFinishPhase.after(.notFinished) != QuestCertFinishPhase.after(.failed))
     #expect(!QuestCertFinishPhase.notFinished.retries)
     #expect(QuestCertFinishPhase.failed.retries)
-    #expect(QuestCertCopy.notFinished.zh == "走完这个故事才能收")
-    #expect(QuestCertCopy.notFinished.en == "Finish the story to keep it")
+    #expect(QuestCertCopy.notFinished.zh == "故事未完成")
+    #expect(QuestCertCopy.notFinished.en == "Story not finished")
     #expect(QuestCertCopy.notFinished != QuestCertCopy.failed)
     #expect(QuestCertFinishPhase.after(.signedOut) == .signedOut)
     #expect(QuestCertFinishPhase.after(.notOpen) == .notOpen)
@@ -405,3 +405,15 @@ private final class QuestCertScripted: QuestCertSource {
     #expect(await store.keep(QuestCertSample.finished) == .signedOut)
 }
 #endif
+
+@Test func questCertCopyIsShort() {
+    let card = QuestCertCard(cardId: UUID(), stages: 4, partners: 2, decisions: 1, savedAt: 1_766_000_000_000,
+                             shareVersion: UUID(), shareExpiresAt: nil)
+    #expect(QuestCertRules.shared(card, en: false) == "通关凭证：4 章 · 2 题 · 1 个分支")
+    #expect(QuestCertRules.shared(card, en: true) == "Certificate: 4 chapters · 2 puzzles · 1 branch")
+    #expect(QuestCertCopy.numbers(1, 0, 0).en == "1 chapter · 0 puzzles · 0 branches")
+    #expect(QuestCertCopy.keep.zh == "收藏" && QuestCertCopy.keep.en == "Collect")
+    #expect(QuestCertCopy.onlyYou.zh == "仅自己可见")
+    #expect(QuestCertCopy.removeDetail.zh == "删除后无法恢复")
+    #expect(QuestCertCopy.revokedLine.zh == "已分享的链接已失效")
+}

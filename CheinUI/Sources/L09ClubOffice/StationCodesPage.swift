@@ -196,18 +196,18 @@ struct StationCodesPage: View {
             .officeTitleMode(large: true)
             .toolbar { toolbar }
             .alert(t("换一套码？", "Replace every code?"), isPresented: $confirmRenew) {
-                Button(t("换一套", "Replace"), role: .destructive) {
+                Button(t("更换", "Replace"), role: .destructive) {
                     Task { @MainActor in
                         let ok = await store.renew()
-                        office.report(ok ? CheinCopy(zh: "已换成新码", en: "New codes are ready") : CheinCopy(zh: "没换成，旧码还能用", en: "Not replaced. The old codes still work"),
+                        office.report(ok ? CheinCopy(zh: "已换成新码", en: "New codes are ready") : CheinCopy(zh: "更换失败，原码仍有效", en: "Couldn't replace. Old codes still work"),
                                       ok ? .success : .error)
                     }
                 }
                 Button(t("取消", "Cancel"), role: .cancel) {}
             } message: {
-                Text(t("打印出来的码马上失效，要重新打印、重新贴。", "The printed codes stop working at once. Print and put up the new ones."))
+                Text(t("更换后，已打印的码立即失效。", "Printed codes stop working at once."))
             }
-            .alert(t("没能打开打印", "Can't print here"), isPresented: $printFailed) {
+            .alert(t("无法打印", "Can't print"), isPresented: $printFailed) {
                 Button(t("好", "OK"), role: .cancel) {}
             }
             .navigationDestination(isPresented: $checking) {
@@ -253,7 +253,7 @@ struct StationCodesPage: View {
         switch store.phase {
         case .ready:
             let n = store.printCount
-            return n == 0 ? t("一个码也没选", "No code selected") : t("\(n) 个码，\(store.printSheets) 张纸", StationCodesCount.english(codes: n, sheets: store.printSheets))
+            return n == 0 ? t("未选择", "None selected") : t("\(n) 个码，\(store.printSheets) 张纸", StationCodesCount.english(codes: n, sheets: store.printSheets))
         default:
             return t("站点码", "Station codes")
         }
@@ -266,7 +266,7 @@ struct StationCodesPage: View {
         if store.phase == .ready {
             ToolbarItem(placement: .officeTrail) {
                 Menu {
-                    Button { checking = true } label: { Label(t("挨个扫一遍", "Check each door"), systemImage: "qrcode.viewfinder") }
+                    Button { checking = true } label: { Label(t("逐个检查", "Check codes"), systemImage: "qrcode.viewfinder") }
                     Button { confirmRenew = true } label: { Label(t("换一套码", "Replace codes"), systemImage: "arrow.triangle.2.circlepath") }
                         .disabled(store.renewing)
                 } label: {
@@ -292,9 +292,9 @@ struct StationCodesPage: View {
             .accessibilityLabel(Text(t("正在加载", "Loading")))
         case .error:
             ContentUnavailableView {
-                Label(t("站点码没加载出来", "Station codes didn't load"), systemImage: "exclamationmark.triangle")
+                Label(t("加载失败", "Couldn't load"), systemImage: "exclamationmark.triangle")
             } actions: {
-                Button(t("重试", "Try again")) {
+                Button(t("重试", "Retry")) {
                     Task { @MainActor in await store.load(sessionID: StationCodesSources.sessionID(params) ?? (isSample ? 1222 : nil)) }
                 }
                 .buttonStyle(.cheinSecondary)
@@ -303,13 +303,13 @@ struct StationCodesPage: View {
             CheinUnavailable(.notOpen, actionTitle: CheinCopy(zh: "返回", en: "Back")) { office.back() }
         case .noPermission:
             ContentUnavailableView {
-                Label(t("只有主办和管理员能打印站点码", "Only the host and admins can print station codes"), systemImage: "lock")
+                Label(t("无权限", "No access"), systemImage: "lock")
             } actions: {
                 Button(t("返回", "Back")) { office.back() }.buttonStyle(.cheinSecondary)
             }
         case .missingParam:
             ContentUnavailableView {
-                Label(t("没有找到这一场", "Session not found"), systemImage: "calendar.badge.exclamationmark")
+                Label(t("场次不存在", "Session not found"), systemImage: "calendar.badge.exclamationmark")
             } actions: {
                 Button(t("返回", "Back")) { office.back() }.buttonStyle(.cheinSecondary)
             }
@@ -333,12 +333,6 @@ struct StationCodesPage: View {
                 ), options: [(.four, t("一页四张", "4 per page")), (.one, t("一张一页", "1 per page")), (.stickers, t("小贴纸", "Stickers"))])
                 paper
                 if store.previewSheets > 1 { pager }
-                if store.renewed {
-                    Text(t("新码，旧的已失效", "New codes. The old ones no longer work"))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.cardGap)
@@ -529,43 +523,49 @@ struct StationCodesCheckView: View {
         let total = stations.count, right = store.check.rightCount(stations)
         if let id = store.check.focus, let verdict = store.check.results[id], let at = stations.first(where: { $0.id == id }) {
             switch verdict {
-            case .wrongDoor(_, let swap):
-                return (t("贴错门了", "Wrong door"), t("把第 \(swap.0) 站和第 \(swap.1) 站的换过来，再扫一次", "Swap stops \(swap.0) and \(swap.1), then scan again"))
+            case .wrongDoor(let found, _):
+                return (t("位置错误", "Wrong stop"), shouldBe(found))
             case .otherSession:
-                return (t("不是这一场的码", "Not this session's code"), t("第 \(at.number) 站贴的是别的场次的码，换成这一场的", "Stop \(at.number) has another session's code"))
+                return (t("场次不符", "Wrong session"), t("请重新打印", "Print again"))
             case .oldSet:
-                return (t("这是旧码", "An old code"), t("第 \(at.number) 站贴的码已经换掉了，贴新打印的", "Stop \(at.number) has a replaced code. Put up the new one"))
+                return (t("已失效", "Expired"), t("请重新打印", "Print again"))
             case .notOurs:
-                return (t("不是城瘾的码", "Not a Chein code"), t("第 \(at.number) 站扫到的不是站点码，贴这一站的码", "Stop \(at.number) has no station code"))
+                return (t("非站点码", "Not a station code"), "")
             case .right:
                 break
             }
         }
-        let title = right == total ? t("\(total) 张都贴对了", "All \(total) are right") : t("还差 \(total - right) 张", "\(total - right) to go")
-        return (title, t("站到门口，点这一站，扫墙上的码", "At each door, tap the stop and scan the code"))
+        let title = right == total ? t("全部正确", "All correct") : t("剩余 \(total - right) 张", "\(total - right) left")
+        return (title, "")
+    }
+
+    /// 应为第 N 站: the stop the scanned code belongs to.
+    private func shouldBe(_ found: Int) -> String {
+        let number = stations.indices.contains(found) ? stations[found].number : found + 1
+        return t("应为第 \(number) 站", "Should be stop \(number)")
     }
 
     private func line(_ verdict: StationCodesVerdict?) -> String {
         switch verdict {
-        case nil: return t("点一下，开始扫", "Tap to scan")
-        case .right?: return t("贴对了", "Right")
-        case .wrongDoor(let found, _)?:
-            let number = stations.indices.contains(found) ? stations[found].number : found + 1
-            return t("扫到第 \(number) 站的码", "Has stop \(number)'s code")
-        case .otherSession?: return t("别的场次的码", "Another session")
-        case .oldSet?: return t("换掉的旧码", "Old code")
-        case .notOurs?: return t("不是城瘾的码", "Not ours")
+        case nil: return ""
+        case .right?: return t("正确", "Correct")
+        case .wrongDoor(let found, _)?: return shouldBe(found)
+        case .otherSession?: return t("场次不符", "Wrong session")
+        case .oldSet?: return t("已失效", "Expired")
+        case .notOurs?: return t("非站点码", "Not a station code")
         }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(head.1)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
+                if !head.1.isEmpty {
+                    Text(head.1)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(stations) { station in card(station) }
                 }
@@ -578,8 +578,8 @@ struct StationCodesCheckView: View {
         .navigationTitle(head.0)
         .officeTitleMode(large: true)
         .safeAreaInset(edge: .bottom) {
-            Button(t("贴完了", "All up")) {
-                office.report(CheinCopy(zh: "已贴完 \(stations.count) 张", en: "All \(stations.count) codes are up"), .success)
+            Button(t("完成", "Done")) {
+                office.report(CheinCopy(zh: "已完成", en: "Done"), .success)
                 dismiss()
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
@@ -614,7 +614,7 @@ struct StationCodesCheckView: View {
     private func feedback(_ verdict: StationCodesVerdict) {
         if verdict.isRight { rightTick += 1 } else { problemTick += 1 }
         let (title, sub) = head
-        L09LiveAnnounce.post("\(title)。\(sub)")
+        L09LiveAnnounce.post(sub.isEmpty ? title : "\(title)。\(sub)")
     }
 
     private func card(_ station: StationCodesStation) -> some View {
@@ -647,10 +647,12 @@ struct StationCodesCheckView: View {
                 Text(station.name)
                     .font(.chein(.body, weight: .semibold))
                     .multilineTextAlignment(.leading)
-                Text(line(verdict))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(right ? CheinColor.primaryText.opacity(0.6) : problem ? CheinColor.textPrimary : CheinColor.textSecondary)
-                    .multilineTextAlignment(.leading)
+                if verdict != nil {
+                    Text(line(verdict))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(right ? CheinColor.primaryText.opacity(0.6) : problem ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
             }
             .foregroundStyle(right ? CheinColor.primaryText : CheinColor.textPrimary)
             .padding(16)
@@ -666,7 +668,7 @@ struct StationCodesCheckView: View {
         .buttonStyle(.cheinCard)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(t("第 \(station.number) 站 \(station.name)", "Stop \(station.number) \(station.name)")))
-        .accessibilityValue(Text(line(verdict)))
+        .accessibilityValue(Text(verdict == nil ? t("未检查", "Not checked") : line(verdict)))
         .accessibilityHint(Text(t("扫这一站的码", "Scan this stop's code")))
     }
 
@@ -698,7 +700,7 @@ struct StationCodesCheckView: View {
                     typeAfterScan = station
                     scanning = nil
                 } label: {
-                    Label(t("扫不出来，输入码下面的字母", "Type the letters instead"), systemImage: "keyboard")
+                    Label(t("手动输入", "Enter code"), systemImage: "keyboard")
                 }
                 .buttonStyle(.cheinSecondary)
                 .padding(CheinSpace.side)
@@ -754,7 +756,7 @@ struct StationCodesTypeSheet: View {
                         Text(verbatim: StationCodesFormat.prefix)
                             .foregroundStyle(CheinColor.textSecondary)
                             .accessibilityHidden(true)
-                        TextField(t("码下面的字母", "Letters under the code"), text: $text)
+                        TextField(t("编码", "Code"), text: $text)
                             .focused($focused)
                             .autocorrectionDisabled()
                             #if os(iOS)
@@ -768,16 +770,16 @@ struct StationCodesTypeSheet: View {
                     .font(.chein(.title3))
                     .fontDesign(.monospaced)
                 } header: {
-                    Text(refused ? t("相机没打开。输入码下面的字母", "Camera is off. Type the letters under the code") : t("输入码下面的字母", "Type the letters under the code"))
+                    if refused { Text(t("相机未开启", "Camera is off")) }
                 } footer: {
                     if showsError {
-                        Text(t("码是 CHEIN- 后面 3 到 24 位字母或数字", "A code is CHEIN- and 3 to 24 letters or digits"))
+                        Text(t("编码格式不正确", "Invalid code"))
                     }
                 }
                 #if canImport(UIKit) && os(iOS)
                 if refused {
                     Section {
-                        Button(t("去设置打开相机", "Turn on the camera in Settings")) {
+                        Button(t("打开设置", "Open Settings")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }

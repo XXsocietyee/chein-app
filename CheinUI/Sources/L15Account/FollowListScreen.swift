@@ -199,7 +199,7 @@ struct FollowListScreen: View {
             AccountStatus(
                 systemImage: "person.2.slash",
                 title: C("名单暂不可用", "List not available yet"),
-                detail: C("当前账号的关注与粉丝名单暂时无法查看，请稍后再来", "Following and followers for this account can't be viewed yet. Check back later.")
+                detail: C("请稍后再来", "Check back later")
             )
         } else if phase == "empty" {
             AccountStatus(

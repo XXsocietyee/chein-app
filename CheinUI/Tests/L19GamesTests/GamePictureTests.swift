@@ -150,5 +150,5 @@ private func rectMessage(_ button: String, kind: String = "share", id: Any = 1) 
     #expect(L19GamePicture.note(for: .denied).copy.zh == "没有保存，请在设置里允许添加到相册")
     #expect(L19GamePicture.note(for: .failed).copy == L19GamePicture.notSaved)
     #expect(L19GamePicture.failed.zh == "图片生成失败")
-    #expect(L19GamePicture.failed.en == "Couldn't make the picture. Try again")
+    #expect(L19GamePicture.failed.en == "Picture not created")
 }

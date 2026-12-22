@@ -55,9 +55,12 @@ struct L19ThemeEditor: View {
                     familyControl
                     sectionTitle(L19Proto.text(L19LookTable.head(model.look.family), lang))
                     swatches
-                    L19Text(text: L19Proto.text(L19Copy.xmasOnly, lang), style: .footnote, color: CheinColor.textSecondary)
-                        .padding(.top, 7)
-                        .padding(.horizontal, CheinSpace.side)
+                    // The 圣诞 swatch exists only for 星尘, so its note shows only there.
+                    if L19EditorRules.showsXmasNote(family: model.look.family) {
+                        L19Text(text: L19Proto.text(L19Copy.xmasOnly, lang), style: .footnote, color: CheinColor.textSecondary)
+                            .padding(.top, 7)
+                            .padding(.horizontal, CheinSpace.side)
+                    }
                     sectionTitle(L19Proto.text(L19Copy.font, lang))
                     chipScroll(L19LookTable.fonts.map { ($0.0, L19Proto.text($0.1, lang)) }, selected: model.look.font, fonts: true) { model.setFont($0) }
                     sectionTitle(L19Copy.background.text(lang))
@@ -173,7 +176,9 @@ struct L19ThemeEditor: View {
         }
         .padding(.horizontal, CheinSpace.side + 2)
         .padding(.vertical, CheinSpace.side + 6)
-        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.preview, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : L19EditorMetric.preview, alignment: .topLeading)
+        // QA-361: the card keeps its 360 pt minimum and grows with its content (纸本 + 宋体 is taller than 360 pt),
+        // so 到了，开始 is never cut off.
+        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.preview, alignment: .topLeading)
         .background { previewGround }
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 1))
@@ -451,18 +456,20 @@ struct L19ThemeEditor: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 18)
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.xs)
+        .frame(maxWidth: .infinity)
+        // QA-362: a solid bar over the whole width, down to the screen edge, with its own hit area. The old gradient
+        // was clear at the top, so a row (楷体) showed through it and a tap there opened 试玩一下. Nothing scrolls
+        // visibly behind the bar now, and safeAreaInset lets every row scroll fully above it.
         .background {
-            LinearGradient(
-                stops: [
-                    .init(color: dynamicTypeSize.isAccessibilitySize ? CheinColor.settingsGround : .clear, location: 0),
-                    .init(color: CheinColor.settingsGround, location: 0.4)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
+            CheinColor.settingsGround
+                .overlay(alignment: .top) {
+                    Rectangle().fill(CheinColor.textPrimary.opacity(0.08)).frame(height: 1)
+                }
+                .ignoresSafeArea(edges: .bottom)
         }
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -625,6 +632,14 @@ enum L19EditorSample {
 外公的怀表，我送…
 """,
     ]
+}
+
+/// Theme editor rules, pure so they are tested (Tests/L19GamesTests/ThemeEditorTests.swift).
+enum L19EditorRules {
+    /// 圣诞配色只给「星尘」外观: the note is true, and its swatch shown, only for the 星尘 family.
+    static func showsXmasNote(family: String) -> Bool {
+        family == "stardust"
+    }
 }
 
 fileprivate enum L19EditorMetric {

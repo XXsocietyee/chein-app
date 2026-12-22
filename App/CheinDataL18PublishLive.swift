@@ -777,10 +777,57 @@ extension L18PublishLive {
     }
 }
 
+/// 我的模板 for studio2-editor's 玩法 sheet: the own shelf the old app reads (`/api/template/my-list`), read only.
+/// Every page is read before the list is shown: a list that is cut short would look complete.
+@MainActor
+final class Studio2TemplatesLive: Studio2TemplatesData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) { self.session = session }
+
+    func studio2Templates() async -> CheinLoad<[Studio2GameRef]> {
+        guard let session, session.isSignedIn, let account = session.account?.id else { return .failed(message: "") }
+        let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
+        reader.operationScope = nil
+        await reader.refresh()
+        while reader.hasMore, !Task.isCancelled {
+            let page: Int = reader.page
+            await reader.loadMore()
+            // The next page failed: the sheet offers 重试.
+            guard reader.page > page else { return .failed(message: "") }
+        }
+        guard !Task.isCancelled, session.account?.id == account else { return .failed(message: "") }
+        // `pageLimit` = the most the shelf reads; every other key except `empty` is a failed read.
+        switch reader.messageKey {
+        case nil, "templateAuthor.shelf.empty", "templateAuthor.shelf.pageLimit": break
+        default: return .failed(message: "")
+        }
+        var games: [Studio2GameRef] = []
+        for row in reader.rows {
+            guard let status = Self.status(reader.rowStates[row.id]?.personal ?? .unknown) else { continue }
+            games.append(Studio2GameRef(templateID: row.id, title: row.title,
+                                        cover: QuestifyCardArtwork.safeURL(row.imgUrl)?.absoluteString,
+                                        players: row.playersRange, minutes: row.durationMinutes, status: status))
+        }
+        return games.isEmpty ? .empty : .loaded(games)
+    }
+
+    /// Nil = not offered: a rejected template can't go into a story. Without a state from the server the row shows no word.
+    private static func status(_ personal: TemplateOwnShelfStateProjection.Personal) -> Studio2GameRef.Status? {
+        switch personal {
+        case .approved, .unknown: return .ready
+        case .draft: return .draft
+        case .reviewing: return .review
+        case .rejected: return nil
+        }
+    }
+}
+
 @MainActor
 enum L18PublishLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L18PublishData.self, L18PublishLive(session: session))
+        CheinData.register(Studio2TemplatesData.self, Studio2TemplatesLive(session: session))
         CheinData.register(Studio2Account.self, Studio2Account(
             id: { [weak session] in
                 guard let session, session.isSignedIn, let account = session.account else { return nil }

@@ -3,8 +3,9 @@ import CheinRoute
 import MapKit
 import SwiftUI
 
-/// Before a chapter with a place: the system map, the distance, 走到<place>, the arrival area and 模拟到达.
-/// 模拟到达 walks the avatar along the dotted line into the circle; the chapter then opens.
+/// Before a chapter with a place: the system map, the distance, 走到<place> and 模拟到达.
+/// 模拟到达 walks the avatar along the dotted line to the place. Nothing on screen says the position opens the
+/// chapter: in the studio engine it never does.
 /// The start is the last place visited (or a simulated start for chapter 1): the real location is never read.
 struct Studio2TestGate: View {
     @Environment(\.cheinLang) private var lang
@@ -36,7 +37,6 @@ struct Studio2TestGate: View {
                     .accessibilityHidden(true)
                     Txt(copy: Studio2TestCopy.walkTo(place.name), style: .title3, weight: .bold)
                         .accessibilityAddTraits(.isHeader)
-                    Txt(copy: Studio2TestCopy.arrivalArea(place.radius, engine.index + 1), style: .subhead, role: .secondary)
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.cardGap)
@@ -110,7 +110,7 @@ struct Studio2TestGate: View {
             }
         }
         walkTick += 1
-        announce(Studio2TestCopy.arrived(place.name, engine.index + 1))
+        announce(Studio2TestCopy.arrived(place.name))
         try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 420))
         guard !Task.isCancelled, engine.phase == .walking, engine.entry == started else { return }
         withAnimation(reduceMotion ? nil : CheinMotion.push) { engine.walk(progress: 1) }
@@ -201,6 +201,10 @@ struct Studio2TestReportView: View {
     @ViewBuilder private func stats(_ report: Studio2TestReport, spread: Bool) -> some View {
         stat("\(report.passed) / \(report.total)", Studio2TestCopy.chaptersPassed)
         if spread { Spacer(minLength: CheinSpace.cardGap) }
+        stat("\(report.completed)", Studio2TestCopy.completed)
+        if spread { Spacer(minLength: CheinSpace.cardGap) }
+        stat("\(report.skipped)", Studio2TestCopy.skippedWord)
+        if spread { Spacer(minLength: CheinSpace.cardGap) }
         stat(String(format: "%.1f", report.routeMetres / 1000), Studio2TestCopy.routeKm)
         if spread { Spacer(minLength: CheinSpace.cardGap) }
         stat("\(report.minutes)", Studio2TestCopy.minutes)
@@ -284,11 +288,8 @@ struct Studio2TestReportView: View {
     }
 
     static func how(_ passage: Studio2TestPassage) -> CheinCopy {
-        if passage.unchecked { return Studio2TestCopy.uncheckedPass }
-        if !passage.hadPuzzle { return Studio2TestCopy.noPuzzle }
-        if passage.hints > 0 { return Studio2TestCopy.hintsSeen(passage.hints) }
-        if passage.wrong > 0 { return Studio2TestCopy.wrongTimes(passage.wrong) }
-        return Studio2TestCopy.firstTry
+        if !passage.hadGame { return Studio2TestCopy.noGame }
+        return passage.skipped ? Studio2TestCopy.skippedWord : Studio2TestCopy.completed
     }
 }
 
@@ -300,11 +301,11 @@ enum Studio2TestSample {
         return Studio2Draft(id: "sample", title: "外滩的信", chapters: [
             Studio2Chapter(id: "c1", title: "外滩源", place: Studio2Place(name: "外滩源 33 号", address: "中山东一路 33 号", latitude: 31.2428, longitude: 121.4893), blocks: [
                 .placeGate, text("雨停的时候，你在外滩源 33 号门口捡到一封没有署名的信。"), .image(file: "rain.jpg", caption: ""),
-                .puzzle(Studio2Puzzle(question: "海关大楼的钟，三点会敲几下？", answers: ["3", "三", "三下"], hints: ["站到马路对面，再数一次。", "钟声和时间一样多。"]))
+                .game(Studio2GameRef(templateID: 101, title: "钟声几下", players: "1–4", minutes: 10))
             ]),
             Studio2Chapter(id: "c2", title: "钟楼下", place: Studio2Place(name: "海关大楼", address: "中山东一路 13 号", latitude: 31.2377, longitude: 121.4906), blocks: [
                 .placeGate, text("信封里只有一张旧船票，背面用铅笔写着：中山东一路 13 号。"), .clue(title: "旧船票", body: "背面：中山东一路 13 号"),
-                .puzzle(Studio2Puzzle(question: "楼顶的大钟有几面？", answers: ["4", "四", "四面"], hints: ["绕着楼走半圈，数一数钟面。", "东南西北各一面。"]))
+                .game(Studio2GameRef(templateID: 102, title: "数钟面", players: "2–4", minutes: 15, status: .review))
             ]),
             Studio2Chapter(id: "c3", title: "靠窗的位子", place: Studio2Place(name: "和平饭店", address: "南京东路 20 号", latitude: 31.2406, longitude: 121.4904), blocks: [
                 .placeGate, text("二楼靠窗的位子上，有人留了一杯还温着的茶。"), .dialogue(speaker: "服务生", line: "他说你会来的。")
@@ -329,26 +330,29 @@ enum Studio2TestSample {
         switch state {
         case "walking":
             engine.startWalk()
-        case "quiz":
+        case "game":
             engine.arrive()
-        case "wrong":
+        case "playing":
             engine.arrive()
-            engine.submit("5")
-        case "hint":
+            engine.startGame()
+        case "completed":
             engine.arrive()
-            engine.submit("3")
-            engine.advance()
+            engine.startGame()
+            engine.completeGame()
+        case "skipped":
             engine.arrive()
-            engine.revealHint()
-        case "solved":
-            engine.arrive()
-            engine.submit("3")
+            engine.skipGame()
         case "report", "report-clean":
             while engine.phase != .finished {
                 if engine.phase == .gate { engine.arrive() }
-                if let puzzle = engine.puzzle {
-                    if engine.index == 1 { engine.revealHint() }
-                    engine.submit(puzzle.answers[0])
+                if engine.game != nil {
+                    // Chapter 2's template is skipped, so the report shows both counts.
+                    if engine.index == 1 {
+                        engine.skipGame()
+                    } else {
+                        engine.startGame()
+                        engine.completeGame()
+                    }
                 }
                 engine.advance()
             }
@@ -359,9 +363,9 @@ enum Studio2TestSample {
     }
 }
 
-#Preview("试玩 · 谜题") {
+#Preview("试玩 · 玩法") {
     Studio2TestPage()
-        .environmentObject(L20Session(pageID: "studio2-test", state: "quiz"))
+        .environmentObject(L20Session(pageID: "studio2-test", state: "game"))
 }
 
 #Preview("试玩 · 结束") {
