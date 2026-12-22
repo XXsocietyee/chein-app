@@ -15,15 +15,32 @@ struct L17TopicTeamCard: View {
     @State private var team: L17TopicTeam?
     @State private var open = false
     @State private var members: CheinLoad<[L17TopicTeamMember]>?
+    /// Bumped when the page comes back (from the team page) or a team was left / disbanded, so the card reads again.
+    @State private var round = 0
+    @State private var appeared = false
+
+    /// Posted by the app once the server acknowledged leaving or disbanding a team (`.cheinTeamLeft`).
+    static let teamLeft = Notification.Name("chein.team.left")
 
     var body: some View {
-        Group {
-            if let team { card(team) }
+        // A zero-height anchor keeps the read alive while there is no card (an empty Group never appears).
+        ZStack(alignment: .top) {
+            Color.clear.frame(height: 0).accessibilityHidden(true)
+            if let team { card(team).padding(.bottom, 30) }
         }
-        .task(id: topicID) {
-            team = await L17Live.provider?.l17MyTopicTeam(topicID: topicID)
-            members = nil
-            open = false
+        .task(id: "\(topicID)|\(round)") {
+            let next = await L17Live.provider?.l17MyTopicTeam(topicID: topicID)
+            if next?.id != team?.id { members = nil; open = false }
+            team = next
+        }
+        .onAppear {
+            // Back from the team page: the team may have changed (the mini program kept a left team's card).
+            if appeared { round += 1 }
+            appeared = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Self.teamLeft)) { _ in
+            team = nil; members = nil; open = false
+            round += 1
         }
     }
 

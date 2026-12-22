@@ -514,7 +514,6 @@ struct L17TopicDetail: View {
                                 session.go(CheinLink.to("team-detail"), params: ["teamId": String(teamID)])
                             }
                             .padding(.horizontal, CheinPaperMetric.side)
-                            .padding(.bottom, 30)
                         }
                         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                             Section {
