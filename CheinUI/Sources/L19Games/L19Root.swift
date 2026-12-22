@@ -156,7 +156,7 @@ struct L19Stage: View {
                 }
             }
             .modifier(L19ScenePhaseResume())
-        case "monopoly", "city-fog", "orienteering":
+        case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.state == L19Recovery.web.rawValue {
                 L19PlayRecoveryView(recovery: .web)
             } else if model.cityGameAllowed {
@@ -170,8 +170,6 @@ struct L19Stage: View {
         case "theme-picker":
             L19ThemePicker()
                 .cheinPerfOpen(.themePicker)
-        case "orient-world":
-            L19ThemePicker(world: true)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":
