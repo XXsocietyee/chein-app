@@ -98,12 +98,13 @@ enum U3PushAskPolicy {
 // MARK: - Payload
 
 /// A push as the server sends it. Every field is optional and unknown fields are ignored.
-struct U3PushPayload: Decodable, Equatable {
-    struct Alert: Decodable, Equatable {
+/// Public for the app's tap router (UI-3 notification taps): it decodes `userInfo` and asks `U3PushTap` where a tap goes.
+public struct U3PushPayload: Decodable, Equatable, Sendable {
+    struct Alert: Decodable, Equatable, Sendable {
         var title: String?
         var body: String?
     }
-    struct APS: Decodable, Equatable {
+    struct APS: Decodable, Equatable, Sendable {
         var alert: Alert?
         var category: String?
         var threadID: String?
@@ -141,7 +142,7 @@ struct U3PushPayload: Decodable, Equatable {
         self.activityID = activityID; self.ticketID = ticketID
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         aps = try? c.decodeIfPresent(APS.self, forKey: .aps)
         page = try? c.decodeIfPresent(String.self, forKey: .page)
@@ -158,7 +159,7 @@ struct U3PushPayload: Decodable, Equatable {
     }
 
     /// `UNNotificationContent.userInfo` / `didReceiveRemoteNotification` hand over `[AnyHashable: Any]`.
-    static func decode(userInfo: [AnyHashable: Any]) -> U3PushPayload? {
+    public static func decode(userInfo: [AnyHashable: Any]) -> U3PushPayload? {
         var plain: [String: Any] = [:]
         for (key, value) in userInfo { if let key = key as? String { plain[key] = value } }
         guard JSONSerialization.isValidJSONObject(plain),
@@ -177,7 +178,7 @@ struct U3PushPayload: Decodable, Equatable {
 
 // MARK: - Where a tap goes
 
-enum U3PushDestination: Equatable {
+public enum U3PushDestination: Equatable, Sendable {
     /// The chat itself (by conversationId).
     case chat(conversationID: String)
     /// The event the start reminder is about; only when the push says which one.
@@ -192,9 +193,9 @@ enum U3PushDestination: Equatable {
     case none
 }
 
-enum U3PushTap {
+public enum U3PushTap {
     /// A mini-program path: letters, digits, `_`, `-`, `/`, optional query. Never a web address.
-    static func isMiniProgramPath(_ value: String) -> Bool {
+    public static func isMiniProgramPath(_ value: String) -> Bool {
         let path = value.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
         guard !path.isEmpty, !value.contains("://"), !value.hasPrefix("//") else { return false }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-/"))
@@ -202,7 +203,7 @@ enum U3PushTap {
     }
 
     /// `action`: the button that was pressed (`UNNotificationResponse.actionIdentifier`); nil for a plain tap.
-    static func destination(for payload: U3PushPayload, action: String? = nil) -> U3PushDestination {
+    public static func destination(for payload: U3PushPayload, action: String? = nil) -> U3PushDestination {
         if payload.isMessage, let id = payload.conversationID, !id.isEmpty { return .chat(conversationID: id) }
         if payload.isStartReminder {
             let activity = payload.activityID.flatMap { $0.isEmpty ? nil : $0 }
