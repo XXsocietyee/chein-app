@@ -460,7 +460,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新接收快照"
+            "value": "刷新"
           }
         }
       }
@@ -966,13 +966,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recipient %@, mode %@, up to %@ seconds; policy %@ v%@. Confirmation and capture share this time limit, so waiting reduces the remaining time. The latest device location is uploaded to the server. The recipient sees only the selected precision projection; the original point is retained temporarily under the approved policy. Sharing is foreground-only, and information already seen cannot be recalled. Reduced system accuracy cannot be shared as EXACT. If the permission prompt takes the app out of the foreground, recheck and confirm after returning; sharing will not resume automatically."
+            "value": "Recipient %@, mode %@, up to %@ seconds; policy %@ v%@. Time spent confirming counts toward this limit, so waiting reduces the time left. Your device’s latest location is uploaded to the platform. The recipient sees only the precision you chose; your exact point is kept temporarily under the approved policy. Sharing works only while the app is open, and what has been seen can’t be taken back. If the system reduces accuracy, exact sharing isn’t possible. If the permission prompt takes you out of the app, check and confirm again when you return; sharing won’t resume automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接收成员 %@，模式 %@，最多 %@ 秒；政策 %@ v%@。确认窗口与采集共用此时长上限，等待会缩短可用时间。设备最新位置会上传服务端；接收方仅看到所选精度投影，原点按获批策略暂存。仅前台共享，已看见的信息无法收回。系统降低精度时不能按 EXACT 共享。若权限窗口使应用离开前台，返回后须重新核验与确认，不会自动恢复。"
+            "value": "接收成员 %@，模式 %@，最多 %@ 秒；政策 %@ v%@。确认等待的时间也计入时长上限，等待越久可用时间越短。设备最新位置会上传到平台；对方只能看到所选精度的位置，精确位置按已批准的政策暂存。仅在应用打开时共享，对方已看到的信息无法收回。系统降低精度时不能按精确位置共享。若权限提示让应用离开前台，返回后须重新核验并确认，不会自动恢复。"
           }
         }
       }
@@ -1404,7 +1404,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该政策要求接收者接受，但接受流程尚未接通，已禁止共享。"
+            "value": "此政策要求对方先接受，但暂不支持接受，已停止共享。"
           }
         }
       }
@@ -1766,7 +1766,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上次读取快照，并非实时状态。"
+            "value": "截至上次刷新，可能不是实时状态。"
           }
         },
         "en": {

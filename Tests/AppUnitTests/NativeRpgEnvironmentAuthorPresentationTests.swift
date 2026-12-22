@@ -7,18 +7,19 @@ final class NativeRpgEnvironmentAuthorPresentationTests: XCTestCase {
     private let zh = NativeRpgEnvironmentAuthorPresentation(locale: Locale(identifier: "zh-Hans"))
     func testKnownStatesHaveBothPackagedLanguages() {
         for (source, key) in NativeRpgEnvironmentAuthorPresentation.keys {
-            XCTAssertEqual(zh.message(source), source)
+            XCTAssertEqual(zh.message(source), zh.text(key))
+            XCTAssertNotEqual(zh.text(key), key)
             XCTAssertNotEqual(en.message(source), source)
             XCTAssertNotEqual(en.message(source), key)
         }
     }
     func testUnsupportedCapabilitiesRemainExplicit() {
         let boundary = en.text("rpgEnvironment.copy.014")
-        // B: the English layout pass contracted "are not" to "aren't" (90663aed1, kept by 089b71d84); still explicitly unconnected.
-        XCTAssertTrue(boundary.contains("aren't connected"))
-        XCTAssertTrue(boundary.contains("neither live observations nor location authorization"))
-        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("remain unknown without a source"))
-        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Do not enter player coordinates or credentials"))
+        // Third plain-words pass: still says plainly that template editing is unavailable.
+        XCTAssertTrue(boundary.contains("can’t be edited yet"))
+        XCTAssertTrue(boundary.contains("neither live observations nor location access"))
+        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Without a source, weather, altitude and distance stay unknown"))
+        XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Don’t enter player coordinates or credentials"))
     }
     func testLocalSaveFailureRetainsEditsWithoutClaimingPublication() {
         let failure = en.text("rpgEnvironment.copy.003")

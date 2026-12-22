@@ -105,6 +105,6 @@ class NativeChannelNotificationPresentationSourceContracts(unittest.TestCase):
         self.assertIn("couldn't confirm your changes",en('state.outcomeUnknown'))
         self.assertIn("couldn't load the latest settings",en('state.refreshFailed'))
         self.assertIn('the details are hidden',en('state.appliedRedacted'))
-        self.assertIn('empty list does not mean all channels are enabled',en('global.overrideBoundary'))
+        self.assertIn('empty list doesn’t mean every channel is on',en('global.overrideBoundary'))
         self.assertIn('you still have access',en('recovery.confirm'))
 if __name__=='__main__':unittest.main()

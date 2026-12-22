@@ -101,12 +101,12 @@ import XCTest
         XCTAssertTrue(text("walkingAuthor.unsupported", language: "en").contains("Unknown fields have not been overwritten"))
     }
     func testUpgradeDiscardAndScopeCopyPreservesExplicitLocalOnlyActions() {
-        XCTAssertTrue(text("walkingAuthor.legacy.scope", language: "en").contains("explicit upgrade, save and the original review"))
-        XCTAssertTrue(text("walkingAuthor.legacy.scope", language: "zh-Hans").contains("明确升级、保存并经原审核"))
+        XCTAssertTrue(text("walkingAuthor.legacy.scope", language: "en").contains("only after you upgrade, save and pass review"))
+        XCTAssertTrue(text("walkingAuthor.legacy.scope", language: "zh-Hans").contains("明确升级、保存并通过审核"))
         XCTAssertTrue(text("walkingAuthor.discard.message", language: "en").contains("does not write changes, undo a save or confirm an earlier unconfirmed save"))
         XCTAssertTrue(text("walkingAuthor.discard.message", language: "zh-Hans").contains("不会写入、撤销或确认此前未确认的保存结果"))
-        XCTAssertTrue(text("walkingAuthor.saveScope", language: "en").contains("does not save to the server, request permissions or enable location"))
-        XCTAssertTrue(text("walkingAuthor.saveScope", language: "zh-Hans").contains("不在此保存服务器、申请新权限或启用定位"))
+        XCTAssertTrue(text("walkingAuthor.saveScope", language: "en").contains("doesn’t save to the platform, request permissions or turn on location"))
+        XCTAssertTrue(text("walkingAuthor.saveScope", language: "zh-Hans").contains("不会保存到平台、申请新权限或开启定位"))
     }
     func testOriginalNodeAndStoredDurationFormatsKeepTheActualSourceValues() {
         for (language, expectedNode, expectedDuration) in [("en", "Original node #22", "60 seconds"), ("zh-Hans", "原节点 #22", "60 秒")] {

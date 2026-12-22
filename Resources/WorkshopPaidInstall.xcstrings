@@ -646,13 +646,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目标内容校验值"
+            "value": "目标内容校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Target payload hash"
+            "value": "Target content checksum"
           }
         }
       }
@@ -678,13 +678,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所购冻结版本"
+            "value": "所购版本"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen purchased version"
+            "value": "Purchased version"
           }
         }
       }
@@ -694,13 +694,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "源版本校验值"
+            "value": "原版本校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source content hash"
+            "value": "Source version checksum"
           }
         }
       }
@@ -758,13 +758,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "商业用途：是，仍以冻结条款为准"
+            "value": "商业用途：是，以购买时的条款为准"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Commercial use: yes, subject to frozen terms"
+            "value": "Commercial use: yes, under the terms at purchase"
           }
         }
       }
@@ -854,13 +854,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次安装预留已到期，不代表长期授权到期。"
+            "value": "本次安装预留已到期，长期授权不受影响。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This installation hold expired; it does not expire the durable license."
+            "value": "This installation hold expired; your license isn’t affected."
           }
         }
       }
@@ -918,13 +918,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "冻结条款校验值"
+            "value": "条款校验码"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen terms hash"
+            "value": "Terms checksum"
           }
         }
       }
