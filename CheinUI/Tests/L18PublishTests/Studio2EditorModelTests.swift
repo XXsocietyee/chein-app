@@ -379,3 +379,34 @@ private func tempRoot() -> URL {
     #expect(store.chapterIndex == 3)
     #expect(store.fieldFocus == .title)
 }
+
+// MARK: arrival (studio2-versions quote, studio2-results focus)
+
+@Test func studio2EditorArrivalFindsTheQuote() {
+    let blocks: [Studio2Block] = [
+        para([run("你在 "), run("外滩源", place: true), run(" 门口捡到信。")]),
+        .puzzle(Studio2Puzzle(question: "几下？")),
+        para("门口没有人。"),
+    ]
+    // Found once: the offset is a display offset (the chip before it counts as one character).
+    let once = Studio2EditorArrival.find("捡到信", near: nil, in: blocks)
+    #expect(once == Studio2EditorArrival.Match(block: 0, offset: 7, length: 3))
+
+    // Found twice: "门口" is in both paragraphs; `start` picks the nearer one.
+    // Chapter text: "你在 外滩源 门口捡到信。\n门口没有人。" → the second "门口" starts at UTF-16 position 14.
+    #expect(Studio2EditorArrival.find("门口", near: 0, in: blocks) == Studio2EditorArrival.Match(block: 0, offset: 5, length: 2))
+    #expect(Studio2EditorArrival.find("门口", near: 14, in: blocks) == Studio2EditorArrival.Match(block: 2, offset: 0, length: 2))
+
+    // Gone: no match, the chapter opens at the top.
+    #expect(Studio2EditorArrival.find("不在这里", near: 3, in: blocks) == nil)
+    #expect(Studio2EditorArrival.find("", near: nil, in: blocks) == nil)
+}
+
+@Test func studio2EditorArrivalFocusTargets() {
+    let blocks: [Studio2Block] = [para("开头"), para([run("在 "), run("桥", place: true)]), .puzzle(Studio2Puzzle()), para("")]
+    #expect(Studio2EditorArrival.target(.question, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, 0])
+    #expect(Studio2EditorArrival.target(.hint, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, 3])
+    #expect(Studio2EditorArrival.target(.game, in: blocks).map { [$0.block, $0.field ?? -1] } == [2, -1])
+    #expect(Studio2EditorArrival.target(.place, in: blocks).map { [$0.block, $0.field ?? -1] } == [1, -1])
+    #expect(Studio2EditorArrival.target(.question, in: [para("没有谜题")]) == nil)
+}

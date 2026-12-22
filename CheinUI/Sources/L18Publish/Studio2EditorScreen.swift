@@ -30,6 +30,11 @@ struct Studio2EditorScreen: View {
     @State private var caretRects: [Int: CGRect] = [:]
     @State private var photoFailed = false
     @State private var saveFailTick = 0
+    /// The draft is read once per page; coming back from a pushed page does not read it again.
+    @State private var loaded = false
+    /// Arrival from another page, applied once after the first load.
+    @State private var arrived = false
+    @State private var scrollTarget: String?
 
     init(state: String, params: [String: String] = [:]) {
         self.state = state
@@ -52,7 +57,12 @@ struct Studio2EditorScreen: View {
             }
             .l18Push($pushed)
             .environmentObject(store)
-            .task { load() }
+            .task {
+                guard !loaded else { return }
+                loaded = true
+                load()
+                arrive()
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { store.flush() }
             }
@@ -99,7 +109,7 @@ struct Studio2EditorScreen: View {
                 Text(s2c("草稿按账户存在本机", "Drafts are kept on this device per account").text(lang))
             } actions: {
                 Button(s2c("登录", "Sign in").text(lang)) { pushed = L18Route("login") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
             }
         case .failed:
             ContentUnavailableView {
@@ -108,7 +118,7 @@ struct Studio2EditorScreen: View {
                 Text(s2c("文件还在本机", "The file is still on this device").text(lang))
             } actions: {
                 Button(s2c("重试", "Try again").text(lang)) { load(retry: true) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
             }
         case .ready:
             editor
@@ -134,6 +144,7 @@ struct Studio2EditorScreen: View {
     // MARK: editor
 
     private var editor: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 TextField(s2c("章节名", "Chapter title").text(lang), text: titleBinding, axis: .vertical)
@@ -145,6 +156,7 @@ struct Studio2EditorScreen: View {
                     .padding(.bottom, 12)
                 ForEach(store.segments) { segment in
                     segmentView(segment)
+                        .id(segment.id)
                 }
             }
             .padding(.horizontal, 20)
@@ -157,6 +169,12 @@ struct Studio2EditorScreen: View {
                 Studio2EditorToolbar(keyboardUp: keyboardUp, onShowKeyboard: showKeyboard, onPhoto: addPhoto)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .onChange(of: scrollTarget) { _, target in
+            guard let target else { return }
+            withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(target, anchor: .center) }
+            scrollTarget = nil
+        }
         }
         .animation(reduceMotion ? nil : .snappy, value: store.formatting)
     }
@@ -259,7 +277,7 @@ struct Studio2EditorScreen: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button { done() } label: { Label(s2c("完成", "Done").text(lang), systemImage: "checkmark") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
                 .disabled(store.phase != .ready)
         }
     }
@@ -309,6 +327,34 @@ struct Studio2EditorScreen: View {
         #endif
         // Release without a provider: there is no account to keep drafts under.
         store.load(files: nil, accountID: nil, chapterID: nil)
+    }
+
+    /// Opens at the spot another page sent the author to, once per arrival (not after an undo or a return).
+    /// studio2-versions: `quote` / `start` / `length` selects the quote; studio2-results: `focus` goes to the first
+    /// block of that kind. When the spot is gone the chapter simply opens at the top.
+    private func arrive() {
+        guard !arrived, store.phase == .ready else { return }
+        arrived = true
+        let blocks = store.chapter.blocks
+        let segments = store.segments
+        let segment: (Int) -> String? = { block in segments.first(where: { $0.range.contains(block) })?.id }
+        if let quote = params["quote"], !quote.isEmpty {
+            guard let match = Studio2EditorArrival.find(quote, near: params["start"].flatMap { Int($0) }, in: blocks) else { return }
+            Task { @MainActor in
+                scrollTarget = segment(match.block)
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                store.textFocusLength = match.length
+                store.textFocus = Studio2EditorCaret(block: match.block, offset: match.offset)
+            }
+        } else if let raw = params["focus"], let kind = Studio2EditorArrival.Focus(rawValue: raw),
+                  let target = Studio2EditorArrival.target(kind, in: blocks) {
+            Task { @MainActor in
+                scrollTarget = segment(target.block)
+                guard let field = target.field else { return }
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                focus = .field(block: target.block, field: field)
+            }
+        }
     }
 
     private func showKeyboard() {
@@ -394,6 +440,8 @@ struct Studio2EditorFlowSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(store.draft.title.isEmpty ? s2c("未命名故事", "Untitled story").text(lang) : store.draft.title)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {

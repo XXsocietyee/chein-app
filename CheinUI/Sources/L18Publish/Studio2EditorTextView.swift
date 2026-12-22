@@ -347,10 +347,14 @@ struct Studio2EditorTextView: UIViewRepresentable {
         func take(_ focus: Studio2EditorCaret, in view: UITextView) {
             guard store.textFocus == focus else { return }
             store.textFocus = nil
+            let select = store.textFocusLength
+            store.textFocusLength = 0
             let paragraph = focus.block - parent.range.lowerBound
             let location = Studio2EditorDocument.location(rendered, paragraph: paragraph, offset: focus.offset)
             if !view.isFirstResponder { view.becomeFirstResponder() }
-            view.selectedRange = NSRange(location: min(location, (view.text as NSString).length), length: 0)
+            let total = (view.text as NSString).length
+            let start = min(location, total)
+            view.selectedRange = NSRange(location: start, length: min(select, total - start))
             reveal(view)
         }
 

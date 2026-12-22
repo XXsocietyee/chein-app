@@ -90,6 +90,8 @@ final class Studio2EditorStore: ObservableObject {
     @Published var selection: Selection?
     /// Set to move the keyboard into a text segment; the segment clears it once it has taken focus.
     @Published var textFocus: Studio2EditorCaret?
+    /// Characters to select from `textFocus` (an arrival from studio2-versions selects the quote).
+    var textFocusLength = 0
     /// Set to move the keyboard into a block field; the page copies it into its `FocusState`.
     @Published var fieldFocus: Studio2EditorFocus?
     /// Bumped when the chapter is replaced as a whole (undo, chapter switch) so text views re-render.

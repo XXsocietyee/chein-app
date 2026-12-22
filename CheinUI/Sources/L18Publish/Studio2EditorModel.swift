@@ -424,6 +424,88 @@ enum Studio2EditorDocument {
     }
 }
 
+// MARK: - Arrival
+
+/// Where the editor opens when another page sends the author to a spot: studio2-versions (去改这一句: `quote`,
+/// `start`, `length`) or studio2-results (改这一章: `focus`).
+enum Studio2EditorArrival {
+    struct Match: Equatable {
+        var block: Int
+        /// Display offset and length (a place chip is one character).
+        var offset: Int
+        var length: Int
+    }
+
+    enum Focus: String {
+        case question, hint, place, game
+    }
+
+    /// The quote in the chapter's text. When it occurs more than once, `start` (its UTF-16 position in the
+    /// chapter's text, paragraphs joined by a newline, chips as their names) picks the nearest one. Nil when the
+    /// quote is no longer there.
+    static func find(_ quote: String, near start: Int?, in blocks: [Studio2Block]) -> Match? {
+        guard !quote.isEmpty else { return nil }
+        var best: (match: Match, distance: Int)?
+        var base = 0
+        for (index, block) in blocks.enumerated() {
+            guard case .text(let paragraph) = block else { continue }
+            let plain = paragraph.runs.map(\.text).joined() as NSString
+            var from = 0
+            while from < plain.length {
+                let found = plain.range(of: quote, options: [], range: NSRange(location: from, length: plain.length - from))
+                if found.location == NSNotFound { break }
+                let lower = display(paragraph.runs, found.location)
+                let upper = display(paragraph.runs, found.location + found.length)
+                let match = Match(block: index, offset: lower, length: upper - lower)
+                let distance = start.map { abs(base + found.location - $0) } ?? 0
+                if best == nil || distance < best!.distance { best = (match, distance) }
+                if start == nil { return match }
+                from = found.location + 1
+            }
+            base += plain.length + 1
+        }
+        return best?.match
+    }
+
+    /// Plain (chip names spelled out) UTF-16 position → display position.
+    static func display(_ runs: [Studio2Run], _ position: Int) -> Int {
+        var plain = 0
+        var shown = 0
+        for run in runs {
+            let length = run.text.utf16.count
+            if position <= plain + length {
+                if run.isPlace { return shown + (position > plain ? 1 : 0) }
+                return shown + (position - plain)
+            }
+            plain += length
+            shown += Studio2EditorRuns.length(run)
+        }
+        return shown
+    }
+
+    /// The first block for a results-page focus, and the field that takes the cursor (nil = scroll only).
+    static func target(_ focus: Focus, in blocks: [Studio2Block]) -> (block: Int, field: Int?)? {
+        switch focus {
+        case .question, .hint, .game:
+            guard let index = blocks.firstIndex(where: { if case .puzzle = $0 { return true } else { return false } }) else { return nil }
+            switch focus {
+            case .question: return (index, 0)
+            case .hint: return (index, 3)
+            default: return (index, nil)
+            }
+        case .place:
+            let index = blocks.firstIndex { block in
+                switch block {
+                case .placeGate: return true
+                case .text(let paragraph): return paragraph.runs.contains(where: \.isPlace)
+                default: return false
+                }
+            }
+            return index.map { ($0, nil) }
+        }
+    }
+}
+
 // MARK: - Undo
 
 /// Snapshots for the top bar's undo. Typing within `window` seconds of the last snapshot joins it, so one undo
